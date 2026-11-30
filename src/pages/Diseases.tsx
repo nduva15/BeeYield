@@ -618,6 +618,215 @@ const Diseases = () => {
                 </div>
             </section>
 
+            {/* ── 1. COLLABORATION ───────────────────────────────────────────── */}
+            {/* ═══════════════════════════════════════════════════════════════
+                PARTNERSHIP NARRATIVE
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="partnership" className="py-32 lg:py-48 relative overflow-hidden bg-white">
+                <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-100 to-transparent" />
+                <div className="container mx-auto px-4">
+                    <div className="grid lg:grid-cols-2 gap-24 items-center">
+                        <motion.div
+                            initial={{ opacity: 0, x: -30 }}
+                            whileInView={{ opacity: 1, x: 0 }}
+                            viewport={{ once: true }}
+                            className="relative"
+                        >
+                            <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
+                                <img
+                                    src={HIVE_INSPECTION_2}
+                                    alt="BeeYield in-hive sensor probe installed inside active beehive cluster"
+                                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
+                                    style={{ transitionDuration: '2000ms' }}
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-white/95 via-white/40 to-transparent" />
+                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-white/90 backdrop-blur-2xl rounded-[2rem] border border-neutral-200/80 shadow-xl">
+                                    <div className="flex items-center gap-3 mb-4">
+                                        <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20" />
+                                        <div className="h-0.5 w-10 bg-emerald-600" />
+                                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder & CEO</span>
+                                    </div>
+                                    <p className="text-neutral-900 text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
+                                        “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
+                                    </p>
+                                    <div className="mt-4 flex items-center gap-3 pt-3 border-t border-neutral-200/60">
+                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
+                                      <div>
+                                        <div className="font-bold text-neutral-900 text-sm flex items-center gap-2">
+                                          Timothy Nduva
+                                          <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder & CEO</span>
+                                        </div>
+                                        <div className="text-xs text-neutral-500 font-medium">BeeYield Colony Health & Disease Defense</div>
+                                      </div>
+                                    </div>
+                                </div>
+                            </div>
+                            {/* Decorative corners */}
+                            <div className="absolute -top-6 -left-6 w-32 h-32 border-t-2 border-l-2 border-beeyield-green/20 rounded-tl-[3rem] -z-10" />
+                            <div className="absolute -bottom-6 -right-6 w-32 h-32 border-b-2 border-r-2 border-amber-400/20 rounded-br-[3rem] -z-10" />
+                        </motion.div>
+
+                        <div className="space-y-10">
+                            <div>
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+                                    BeeYield × Apisense Field Partnership
+                                </Badge>
+                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
+                                    Listening Inside the Hive <br />
+                                    <span className="text-beeyield-green">to Protect Every Colony</span>
+                                </h2>
+                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
+                                    At <strong className="text-neutral-900">BeeYield</strong>, dependable crop pollination starts with healthy bees. Our work centers on keeping African honeybee colonies thriving so East African farms see stronger, more predictable harvests.
+                                </p>
+                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
+                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries — 20 in-hive probes, 1 in-land monitoring station, and 2 precision hive scales tested daily in real tropical orchard conditions.
+                                </p>
+                                <p className="text-base text-neutral-600 leading-relaxed font-medium">
+                                    By uniting internal hive scent and gas readings, colony acoustics, comb inspection photos, and satellite weather context inside Ceba AI, field crews can spot hidden stress long before an outbreak spreads across the yard.
+                                </p>
+                            </div>
+
+                            <div className="grid gap-6 pt-2">
+                                <div className="flex items-start gap-5 group">
+                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-beeyield-green group-hover:border-beeyield-green transition-all shadow-sm">
+                                        <Microscope className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Continuous inside-the-box monitoring</h4>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">Compact probes sit quietly between brood frames, logging air chemistry, thermal stability, and colony soundscapes around the clock without disturbing the bees.</p>
+                                    </div>
+                                </div>
+                                <div className="flex items-start gap-5 group">
+                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-amber-400 group-hover:border-amber-400 transition-all shadow-sm">
+                                        <Shield className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
+                                    </div>
+                                    <div>
+                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Fast action against colony threats</h4>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">Ceba AI screens live sensor streams and frame photos for early indicators of foulbrood, Nosema, and Varroa so keepers can verify and isolate affected hives before neighboring colonies are exposed.</p>
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div className="pt-2">
+                                <a
+                                    href={APISENSE_BEE_HEALTH_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg"
+                                >
+                                    Explore Apisense Technology <ExternalLink className="w-4 h-4" />
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ───────────────────────────────────────────────────────────────
+                EXECUTIVE VISION • TIMOTHY NDUVA STATEMENT ON COLONY HEALTH
+            ─────────────────────────────────────────────────────────────── */}
+            <section className="py-20 lg:py-28 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/80">
+                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-beeyield-green/5 via-transparent to-transparent pointer-events-none" />
+                <div className="container mx-auto px-4 max-w-4xl relative z-10 text-center">
+                    <motion.div
+                        initial={{ opacity: 0, y: 20 }}
+                        whileInView={{ opacity: 1, y: 0 }}
+                        viewport={{ once: true }}
+                        transition={{ duration: 0.6 }}
+                    >
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-beeyield-green/10 border border-beeyield-green/20 text-beeyield-green text-[11px] font-bold uppercase tracking-widest mb-8">
+                            <Quote className="w-3.5 h-3.5 fill-beeyield-green/20" />
+                            Executive Vision • Colony Health & Conservation
+                        </div>
+                        <blockquote className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug sm:leading-tight text-neutral-900 mb-10 max-w-3xl mx-auto italic">
+                            “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
+                        </blockquote>
+                        <div className="flex items-center justify-center gap-4">
+                            <img
+                                src={TIMOTHY_PHOTO}
+                                alt="Timothy Nduva"
+                                className="w-14 h-14 rounded-full object-cover border-2 border-beeyield-green shadow-xl"
+                            />
+                            <div className="text-left">
+                                <div className="font-bold text-neutral-900 text-base sm:text-lg flex items-center gap-2">
+                                    Timothy Nduva
+                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
+                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Founder & CEO
+                                    </span>
+                                </div>
+                                <div className="text-xs sm:text-sm text-neutral-500 font-medium">
+                                    BeeYield • Precision Pollination & Early Disease Detection
+                                </div>
+                            </div>
+                        </div>
+                    </motion.div>
+                </div>
+            </section>
+
+            {/* ── 2. THE PROBLEM ───────────────────────────────────────────── */}
+            {/* ═══════════════════════════════════════════════════════════════
+                THE PROBLEM - COLONY LOSSES IN KENYA, EAST AFRICA & AFRICA
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="problem" className="py-24 bg-[#FAFAF8] relative overflow-hidden border-y border-neutral-200/80">
+                <div className="container mx-auto px-4 relative z-10">
+                    {/* TODO(owner): replace the placeholder figures and source notes below with verified colony-loss data. */}
+                    <div className="text-center mb-16 max-w-3xl mx-auto">
+                        <Badge className="bg-rose-50 text-rose-700 border-none mb-4 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+                            The Problem
+                        </Badge>
+                        <h2 className="text-3xl lg:text-5xl font-bold tracking-tight mb-4 text-neutral-900">
+                            Colony Losses in <span className="text-beeyield-green">Kenya, East Africa &amp; Africa</span>
+                        </h2>
+                        <div className="h-1 w-20 bg-beeyield-green mx-auto rounded-full" />
+                    </div>
+                    <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-16">
+                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
+                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">Kenya</span>
+                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
+                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
+                        </div>
+                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
+                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">East Africa</span>
+                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
+                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
+                        </div>
+                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
+                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">Africa</span>
+                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
+                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
+                        </div>
+                    </div>
+
+            {/* THREAT CARDS */}
+            <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
+                    <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <AlertTriangle className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Limited possibilities</h3>
+                    <p className="text-neutral-500 leading-relaxed font-medium">Inspecting hives manually takes time and relies on proficiency in detecting signs of disease.</p>
+                </motion.div>
+                
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-rose-200 transition-all duration-300 group">
+                    <div className="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <Activity className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Low detection rate</h3>
+                    <p className="text-neutral-500 leading-relaxed font-medium">Bee diseases are often detected too late, which hinders effective treatment.</p>
+                </motion.div>
+
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-violet-200 transition-all duration-300 group">
+                    <div className="w-14 h-14 bg-violet-50 text-violet-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
+                        <Bug className="h-7 w-7" />
+                    </div>
+                    <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Rising threat</h3>
+                    <p className="text-neutral-500 leading-relaxed font-medium">Incidence of foulbrood, varroosis, and nosemosis is growing consistently.</p>
+                </motion.div>
+            </div>
+                </div>
+            </section>
+
+            {/* ── 3. THE SOLUTION ───────────────────────────────────────────── */}
       {/* ═══════════════════════════════════════════════════════════════
           TURNING NATURE INTO INTELLIGENCE — BIOLOGICAL INTELLIGENCE FOUNDATION
       ═══════════════════════════════════════════════════════════════ */}
@@ -755,33 +964,6 @@ const Diseases = () => {
                       </motion.div>
                   </div>
               </div>
-
-              {/* THREAT CARDS */}
-              <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                  <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
-                      <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                          <AlertTriangle className="h-7 w-7" />
-                      </div>
-                      <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Limited possibilities</h3>
-                      <p className="text-neutral-500 leading-relaxed font-medium">Inspecting hives manually takes time and relies on proficiency in detecting signs of disease.</p>
-                  </motion.div>
-                  
-                  <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-rose-200 transition-all duration-300 group">
-                      <div className="w-14 h-14 bg-rose-50 text-rose-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                          <Activity className="h-7 w-7" />
-                      </div>
-                      <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Low detection rate</h3>
-                      <p className="text-neutral-500 leading-relaxed font-medium">Bee diseases are often detected too late, which hinders effective treatment.</p>
-                  </motion.div>
-
-                  <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-violet-200 transition-all duration-300 group">
-                      <div className="w-14 h-14 bg-violet-50 text-violet-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
-                          <Bug className="h-7 w-7" />
-                      </div>
-                      <h3 className="text-xl font-bold text-neutral-900 mb-4 tracking-tight">Rising threat</h3>
-                      <p className="text-neutral-500 leading-relaxed font-medium">Incidence of foulbrood, varroosis, and nosemosis is growing consistently.</p>
-                  </motion.div>
-              </div>
           </div>
       </section>
 
@@ -880,148 +1062,43 @@ const Diseases = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                PARTNERSHIP NARRATIVE
+{/* ═══════════════════════════════════════════════════════════════
+                HOW BEEYIELD BEE HEALTH WORKS
             ═══════════════════════════════════════════════════════════════ */}
-            <section id="partnership" className="py-32 lg:py-48 relative overflow-hidden bg-white">
-                <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-100 to-transparent" />
-                <div className="container mx-auto px-4">
-                    <div className="grid lg:grid-cols-2 gap-24 items-center">
-                        <motion.div
-                            initial={{ opacity: 0, x: -30 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            className="relative"
-                        >
-                            <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
-                                <img
-                                    src={HIVE_INSPECTION_2}
-                                    alt="BeeYield in-hive sensor probe installed inside active beehive cluster"
-                                    className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
-                                    style={{ transitionDuration: '2000ms' }}
-                                />
-                                <div className="absolute inset-0 bg-gradient-to-t from-white/95 via-white/40 to-transparent" />
-                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-white/90 backdrop-blur-2xl rounded-[2rem] border border-neutral-200/80 shadow-xl">
-                                    <div className="flex items-center gap-3 mb-4">
-                                        <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20" />
-                                        <div className="h-0.5 w-10 bg-emerald-600" />
-                                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder & CEO</span>
-                                    </div>
-                                    <p className="text-neutral-900 text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
-                                        “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
-                                    </p>
-                                    <div className="mt-4 flex items-center gap-3 pt-3 border-t border-neutral-200/60">
-                                      <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-9 h-9 rounded-full object-cover border-2 border-emerald-500 shadow-sm" />
-                                      <div>
-                                        <div className="font-bold text-neutral-900 text-sm flex items-center gap-2">
-                                          Timothy Nduva
-                                          <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder & CEO</span>
-                                        </div>
-                                        <div className="text-xs text-neutral-500 font-medium">BeeYield Colony Health & Disease Defense</div>
-                                      </div>
-                                    </div>
-                                </div>
-                            </div>
-                            {/* Decorative corners */}
-                            <div className="absolute -top-6 -left-6 w-32 h-32 border-t-2 border-l-2 border-beeyield-green/20 rounded-tl-[3rem] -z-10" />
-                            <div className="absolute -bottom-6 -right-6 w-32 h-32 border-b-2 border-r-2 border-amber-400/20 rounded-br-[3rem] -z-10" />
-                        </motion.div>
-
-                        <div className="space-y-10">
-                            <div>
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
-                                    BeeYield × Apisense Field Partnership
-                                </Badge>
-                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
-                                    Listening Inside the Hive <br />
-                                    <span className="text-beeyield-green">to Protect Every Colony</span>
-                                </h2>
-                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    At <strong className="text-neutral-900">BeeYield</strong>, dependable crop pollination starts with healthy bees. Our work centers on keeping African honeybee colonies thriving so East African farms see stronger, more predictable harvests.
-                                </p>
-                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries — 20 in-hive probes, 1 in-land monitoring station, and 2 precision hive scales tested daily in real tropical orchard conditions.
-                                </p>
-                                <p className="text-base text-neutral-600 leading-relaxed font-medium">
-                                    By uniting internal hive scent and gas readings, colony acoustics, comb inspection photos, and satellite weather context inside Ceba AI, field crews can spot hidden stress long before an outbreak spreads across the yard.
-                                </p>
-                            </div>
-
-                            <div className="grid gap-6 pt-2">
-                                <div className="flex items-start gap-5 group">
-                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-beeyield-green group-hover:border-beeyield-green transition-all shadow-sm">
-                                        <Microscope className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
-                                    </div>
-                                    <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Continuous inside-the-box monitoring</h4>
-                                        <p className="text-neutral-500 font-medium leading-relaxed">Compact probes sit quietly between brood frames, logging air chemistry, thermal stability, and colony soundscapes around the clock without disturbing the bees.</p>
-                                    </div>
-                                </div>
-                                <div className="flex items-start gap-5 group">
-                                    <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-amber-400 group-hover:border-amber-400 transition-all shadow-sm">
-                                        <Shield className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
-                                    </div>
-                                    <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Fast action against colony threats</h4>
-                                        <p className="text-neutral-500 font-medium leading-relaxed">Ceba AI screens live sensor streams and frame photos for early indicators of foulbrood, Nosema, and Varroa so keepers can verify and isolate affected hives before neighboring colonies are exposed.</p>
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div className="pt-2">
-                                <a
-                                    href={APISENSE_BEE_HEALTH_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg"
-                                >
-                                    Explore Apisense Technology <ExternalLink className="w-4 h-4" />
-                                </a>
-                            </div>
-                        </div>
+            <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
+                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
+                <div className="container mx-auto px-4 relative z-10">
+                    <div className="text-center mb-24">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                            BeeYield Colony Health Stack
+                        </Badge>
+                        <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
+                        <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
+                        <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
+                            BeeYield connects living bee colonies with real-time biological sensing, satellite telemetry, and Ceba AI—turning unseen hive signals into timely colony protection.
+                        </p>
                     </div>
-                </div>
-            </section>
 
-            
-            {/* ───────────────────────────────────────────────────────────────
-                EXECUTIVE VISION • TIMOTHY NDUVA STATEMENT ON COLONY HEALTH
-            ─────────────────────────────────────────────────────────────── */}
-            <section className="py-20 lg:py-28 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/80">
-                <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-beeyield-green/5 via-transparent to-transparent pointer-events-none" />
-                <div className="container mx-auto px-4 max-w-4xl relative z-10 text-center">
-                    <motion.div
-                        initial={{ opacity: 0, y: 20 }}
-                        whileInView={{ opacity: 1, y: 0 }}
-                        viewport={{ once: true }}
-                        transition={{ duration: 0.6 }}
-                    >
-                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-beeyield-green/10 border border-beeyield-green/20 text-beeyield-green text-[11px] font-bold uppercase tracking-widest mb-8">
-                            <Quote className="w-3.5 h-3.5 fill-beeyield-green/20" />
-                            Executive Vision • Colony Health & Conservation
-                        </div>
-                        <blockquote className="text-2xl sm:text-3xl lg:text-4xl font-extrabold tracking-tight leading-snug sm:leading-tight text-neutral-900 mb-10 max-w-3xl mx-auto italic">
-                            “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
-                        </blockquote>
-                        <div className="flex items-center justify-center gap-4">
-                            <img
-                                src={TIMOTHY_PHOTO}
-                                alt="Timothy Nduva"
-                                className="w-14 h-14 rounded-full object-cover border-2 border-beeyield-green shadow-xl"
-                            />
-                            <div className="text-left">
-                                <div className="font-bold text-neutral-900 text-base sm:text-lg flex items-center gap-2">
-                                    Timothy Nduva
-                                    <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" /> Founder & CEO
-                                    </span>
+                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12">
+                        {howItWorks.map((item, index) => (
+                            <motion.div
+                                key={index}
+                                initial={{ opacity: 0, y: 20 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: index * 0.1 }}
+                                className="bg-white p-12 rounded-[2.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
+                            >
+                                <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
+                                    {item.icon}
                                 </div>
-                                <div className="text-xs sm:text-sm text-neutral-500 font-medium">
-                                    BeeYield • Precision Pollination & Early Disease Detection
-                                </div>
-                            </div>
-                        </div>
-                    </motion.div>
+                                <h3 className="text-xl font-bold text-neutral-900 mb-5 tracking-tight">{item.title}</h3>
+                                <p className="text-sm text-muted-foreground leading-relaxed">
+                                    {item.description}
+                                </p>
+                            </motion.div>
+                        ))}
+                    </div>
                 </div>
             </section>
 
@@ -1105,46 +1182,7 @@ const Diseases = () => {
                 </div>
             </section>
 
-{/* ═══════════════════════════════════════════════════════════════
-                HOW BEEYIELD BEE HEALTH WORKS
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
-                <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
-                <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-24">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                            BeeYield Colony Health Stack
-                        </Badge>
-                        <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
-                        <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
-                        <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            BeeYield connects living bee colonies with real-time biological sensing, satellite telemetry, and Ceba AI—turning unseen hive signals into timely colony protection.
-                        </p>
-                    </div>
-
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-12">
-                        {howItWorks.map((item, index) => (
-                            <motion.div
-                                key={index}
-                                initial={{ opacity: 0, y: 20 }}
-                                whileInView={{ opacity: 1, y: 0 }}
-                                viewport={{ once: true }}
-                                transition={{ delay: index * 0.1 }}
-                                className="bg-white p-12 rounded-[2.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
-                            >
-                                <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
-                                    {item.icon}
-                                </div>
-                                <h3 className="text-xl font-bold text-neutral-900 mb-5 tracking-tight">{item.title}</h3>
-                                <p className="text-sm text-muted-foreground leading-relaxed">
-                                    {item.description}
-                                </p>
-                            </motion.div>
-                        ))}
-                    </div>
-                </div>
-            </section>
-
+            {/* ── 4. PROOF IT WORKS ───────────────────────────────────────────── */}
             {/* ═══════════════════════════════════════════════════════════════
                 HIGH EFFICIENCY PROVEN BY RESEARCH
             ═══════════════════════════════════════════════════════════════ */}
@@ -1172,6 +1210,118 @@ const Diseases = () => {
                                 <p className="text-neutral-600 text-sm leading-relaxed">Proactive spread forecasting and alerts help beekeepers verify and act before a threat affects more colonies across the apiary.</p>
                             </div>
                         </div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                AI CAPABILITIES — What the Algorithms Do
+            ═══════════════════════════════════════════════════════════════ */}
+            <section className="py-24 bg-white border-b border-neutral-100">
+                <div className="container mx-auto px-4">
+                    <div className="grid lg:grid-cols-2 gap-20 items-center max-w-6xl mx-auto">
+                        <div>
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-[10px]">
+                                Instant Alerts & Guidance
+                            </Badge>
+                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-8">
+                                AI-Powered <span className="text-beeyield-green">Decision Making</span>
+                            </h2>
+                            <p className="text-lg text-muted-foreground leading-relaxed mb-10">
+                                When BeeYield detects a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
+                            </p>
+                            <div className="space-y-5">
+                                {aiCapabilities.map((cap, index) => (
+                                    <motion.div
+                                        key={index}
+                                        initial={{ opacity: 0, x: -15 }}
+                                        whileInView={{ opacity: 1, x: 0 }}
+                                        viewport={{ once: true }}
+                                        transition={{ delay: index * 0.08 }}
+                                        className="flex items-start gap-4 group"
+                                    >
+                                        <CheckCircle2 className="h-5 w-5 text-beeyield-green mt-0.5 shrink-0" />
+                                        <p className="text-neutral-600 font-medium leading-relaxed text-sm">{cap}</p>
+                                    </motion.div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <motion.div
+                            initial={{ opacity: 0, x: 30 }}
+                            whileInView={{ opacity: 1, x: 0 }}
+                            viewport={{ once: true }}
+                            className="space-y-6"
+                        >
+                            {/* App Screen Tab Selector */}
+                            <div className="flex flex-wrap gap-2 justify-center lg:justify-start">
+                                {REAL_APP_SCREENS.map((screen, idx) => (
+                                    <button
+                                        key={idx}
+                                        onClick={() => setActiveAppScreenIdx(idx)}
+                                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                                            activeAppScreenIdx === idx
+                                                ? "bg-beeyield-green text-neutral-950 shadow-md shadow-beeyield-green/20"
+                                                : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
+                                        }`}
+                                    >
+                                        {screen.tabLabel}
+                                    </button>
+                                ))}
+                            </div>
+
+                            {/* Desktop Platform Frame Container */}
+                            <div className="relative mx-auto w-full">
+                                <div className="rounded-[2rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
+                                    <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
+                                        <div className="flex items-center gap-1.5">
+                                            <div className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
+                                            <div className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
+                                            <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
+                                        </div>
+                                        <div className="text-[11px] font-mono text-neutral-500 font-medium truncate max-w-[220px]">
+                                            app.beeyield.com/pathology
+                                        </div>
+                                        <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[9px] font-bold px-2 py-0.5">
+                                            Live Platform
+                                        </Badge>
+                                    </div>
+                                    <div className="relative overflow-hidden bg-[#FAF9F5] p-2 sm:p-3 flex items-center justify-center">
+                                        <motion.img
+                                            key={activeAppScreenIdx}
+                                            initial={{ opacity: 0, scale: 0.98 }}
+                                            animate={{ opacity: 1, scale: 1 }}
+                                            transition={{ duration: 0.3 }}
+                                            src={REAL_APP_SCREENS[activeAppScreenIdx].src}
+                                            alt={REAL_APP_SCREENS[activeAppScreenIdx].title}
+                                            className="w-full h-auto object-contain rounded-xl"
+                                        />
+                                    </div>
+                                </div>
+
+                                {/* Active Screen Info Card Overlay */}
+                                <div className="mt-4 p-4 rounded-2xl bg-neutral-50 border border-neutral-200 shadow-sm">
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <Badge className="bg-beeyield-green/10 text-beeyield-green text-[9px] font-bold px-2 py-0.5">
+                                            {REAL_APP_SCREENS[activeAppScreenIdx].badge}
+                                        </Badge>
+                                        <span className="text-[10px] text-neutral-400 font-mono">Live Telemetry</span>
+                                    </div>
+                                    <h4 className="font-bold text-neutral-900 text-sm">
+                                        {REAL_APP_SCREENS[activeAppScreenIdx].title}
+                                    </h4>
+                                    <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
+                                        {REAL_APP_SCREENS[activeAppScreenIdx].detail}
+                                    </p>
+                                </div>
+
+                                {/* Floating badges */}
+                                <div className="absolute -top-3 -right-3 bg-white rounded-2xl shadow-xl border border-neutral-100 px-3.5 py-2 flex items-center gap-2">
+                                    <CheckCircle className="h-4 w-4 text-beeyield-green" />
+                                    <span className="text-xs font-bold text-neutral-900">Live 2026 Data</span>
+                                </div>
+                            </div>
+                        </motion.div>
                     </div>
                 </div>
             </section>
@@ -1302,6 +1452,10 @@ const Diseases = () => {
                 </div>
             </section>
 
+            {/* CEBA AI — disease & colony-health intelligence + the tech behind it */}
+            <CebaAISection variant="health" />
+
+            {/* ── 5. WHY IT MATTERS ───────────────────────────────────────────── */}
             {/* ═══════════════════════════════════════════════════════════════
                 WHY THIS MATTERS FOR PRECISION POLLINATION
             ═══════════════════════════════════════════════════════════════ */}
@@ -1396,118 +1550,6 @@ const Diseases = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-                AI CAPABILITIES — What the Algorithms Do
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-24 bg-white border-b border-neutral-100">
-                <div className="container mx-auto px-4">
-                    <div className="grid lg:grid-cols-2 gap-20 items-center max-w-6xl mx-auto">
-                        <div>
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-[10px]">
-                                Instant Alerts & Guidance
-                            </Badge>
-                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-8">
-                                AI-Powered <span className="text-beeyield-green">Decision Making</span>
-                            </h2>
-                            <p className="text-lg text-muted-foreground leading-relaxed mb-10">
-                                When BeeYield detects a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
-                            </p>
-                            <div className="space-y-5">
-                                {aiCapabilities.map((cap, index) => (
-                                    <motion.div
-                                        key={index}
-                                        initial={{ opacity: 0, x: -15 }}
-                                        whileInView={{ opacity: 1, x: 0 }}
-                                        viewport={{ once: true }}
-                                        transition={{ delay: index * 0.08 }}
-                                        className="flex items-start gap-4 group"
-                                    >
-                                        <CheckCircle2 className="h-5 w-5 text-beeyield-green mt-0.5 shrink-0" />
-                                        <p className="text-neutral-600 font-medium leading-relaxed text-sm">{cap}</p>
-                                    </motion.div>
-                                ))}
-                            </div>
-                        </div>
-
-                        <motion.div
-                            initial={{ opacity: 0, x: 30 }}
-                            whileInView={{ opacity: 1, x: 0 }}
-                            viewport={{ once: true }}
-                            className="space-y-6"
-                        >
-                            {/* App Screen Tab Selector */}
-                            <div className="flex flex-wrap gap-2 justify-center lg:justify-start">
-                                {REAL_APP_SCREENS.map((screen, idx) => (
-                                    <button
-                                        key={idx}
-                                        onClick={() => setActiveAppScreenIdx(idx)}
-                                        className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
-                                            activeAppScreenIdx === idx
-                                                ? "bg-beeyield-green text-neutral-950 shadow-md shadow-beeyield-green/20"
-                                                : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
-                                        }`}
-                                    >
-                                        {screen.tabLabel}
-                                    </button>
-                                ))}
-                            </div>
-
-                            {/* Desktop Platform Frame Container */}
-                            <div className="relative mx-auto w-full">
-                                <div className="rounded-[2rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
-                                    <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
-                                        <div className="flex items-center gap-1.5">
-                                            <div className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
-                                            <div className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
-                                            <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
-                                        </div>
-                                        <div className="text-[11px] font-mono text-neutral-500 font-medium truncate max-w-[220px]">
-                                            app.beeyield.com/pathology
-                                        </div>
-                                        <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[9px] font-bold px-2 py-0.5">
-                                            Live Platform
-                                        </Badge>
-                                    </div>
-                                    <div className="relative overflow-hidden bg-[#FAF9F5] p-2 sm:p-3 flex items-center justify-center">
-                                        <motion.img
-                                            key={activeAppScreenIdx}
-                                            initial={{ opacity: 0, scale: 0.98 }}
-                                            animate={{ opacity: 1, scale: 1 }}
-                                            transition={{ duration: 0.3 }}
-                                            src={REAL_APP_SCREENS[activeAppScreenIdx].src}
-                                            alt={REAL_APP_SCREENS[activeAppScreenIdx].title}
-                                            className="w-full h-auto object-contain rounded-xl"
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* Active Screen Info Card Overlay */}
-                                <div className="mt-4 p-4 rounded-2xl bg-neutral-50 border border-neutral-200 shadow-sm">
-                                    <div className="flex items-center justify-between gap-2 mb-1">
-                                        <Badge className="bg-beeyield-green/10 text-beeyield-green text-[9px] font-bold px-2 py-0.5">
-                                            {REAL_APP_SCREENS[activeAppScreenIdx].badge}
-                                        </Badge>
-                                        <span className="text-[10px] text-neutral-400 font-mono">Live Telemetry</span>
-                                    </div>
-                                    <h4 className="font-bold text-neutral-900 text-sm">
-                                        {REAL_APP_SCREENS[activeAppScreenIdx].title}
-                                    </h4>
-                                    <p className="text-xs text-neutral-500 mt-1 leading-relaxed">
-                                        {REAL_APP_SCREENS[activeAppScreenIdx].detail}
-                                    </p>
-                                </div>
-
-                                {/* Floating badges */}
-                                <div className="absolute -top-3 -right-3 bg-white rounded-2xl shadow-xl border border-neutral-100 px-3.5 py-2 flex items-center gap-2">
-                                    <CheckCircle className="h-4 w-4 text-beeyield-green" />
-                                    <span className="text-xs font-bold text-neutral-900">Live 2026 Data</span>
-                                </div>
-                            </div>
-                        </motion.div>
-                    </div>
-                </div>
-            </section>
-
-            {/* ═══════════════════════════════════════════════════════════════
                 BENEFITS GRID — 8 Benefits
             ═══════════════════════════════════════════════════════════════ */}
             <section className="py-32 bg-neutral-50/50 border-b border-neutral-100">
@@ -1551,9 +1593,6 @@ const Diseases = () => {
                     </div>
                 </div>
             </section>
-
-            {/* CEBA AI — disease & colony-health intelligence + the tech behind it */}
-            <CebaAISection variant="health" />
 
             {/* ═══════════════════════════════════════════════════════════════
                 FAQ + CONTACT
