@@ -7,6 +7,9 @@ on:
     branches: [main, staging]
   workflow_dispatch:
 
+permissions:
+  contents: read
+
 env:
   VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
   VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
@@ -26,10 +29,10 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "has_token=false" >> $GITHUB_OUTPUT
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Vercel credentials are not fully configured. Skipping Vercel deployment."
           else
-            echo "has_token=true" >> $GITHUB_OUTPUT
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
@@ -41,7 +44,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.check_credentials.outputs.has_token == 'true'
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
       - name: Install Dependencies
         if: steps.check_credentials.outputs.has_token == 'true'
@@ -51,13 +54,19 @@ jobs:
         run: npm install -g vercel@50.28.0
       - name: Pull Vercel Environment
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel pull --yes --environment=production --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
       - name: Build
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel build --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
       - name: Deploy
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel deploy --prebuilt --prod --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
 
   deploy-staging:
     name: Deploy to Vercel (Staging)
@@ -73,10 +82,10 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "has_token=false" >> $GITHUB_OUTPUT
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Vercel credentials are not fully configured. Skipping Vercel deployment."
           else
-            echo "has_token=true" >> $GITHUB_OUTPUT
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
@@ -88,7 +97,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.check_credentials.outputs.has_token == 'true'
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
       - name: Install Dependencies
         if: steps.check_credentials.outputs.has_token == 'true'
@@ -98,13 +107,19 @@ jobs:
         run: npm install -g vercel@50.28.0
       - name: Pull Vercel Environment
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
       - name: Build
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel build --token="$VERCEL_TOKEN"
       - name: Deploy
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel deploy --prebuilt --token="$VERCEL_TOKEN"
 
   deploy-preview:
     name: Deploy Preview (PR)
@@ -129,10 +144,10 @@ jobs:
           VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
         run: |
           if [ -z "$VERCEL_TOKEN" ] || [ -z "$VERCEL_ORG_ID" ] || [ -z "$VERCEL_PROJECT_ID" ]; then
-            echo "has_token=false" >> $GITHUB_OUTPUT
+            echo "has_token=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Vercel credentials are not fully configured. Skipping Vercel preview deployment."
           else
-            echo "has_token=true" >> $GITHUB_OUTPUT
+            echo "has_token=true" >> "$GITHUB_OUTPUT"
           fi
 
       - uses: actions/checkout@v4
@@ -144,7 +159,7 @@ jobs:
       - uses: actions/setup-node@v4
         if: steps.check_credentials.outputs.has_token == 'true'
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
       - name: Install Dependencies
         if: steps.check_credentials.outputs.has_token == 'true'
@@ -154,24 +169,32 @@ jobs:
         run: npm install -g vercel@50.28.0
       - name: Pull Vercel Environment
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel pull --yes --environment=preview --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel pull --yes --environment=preview --token="$VERCEL_TOKEN"
       - name: Build
         if: steps.check_credentials.outputs.has_token == 'true'
-        run: vercel build --token=${{ secrets.VERCEL_TOKEN }}
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        run: vercel build --token="$VERCEL_TOKEN"
       - name: Deploy Preview
         if: steps.check_credentials.outputs.has_token == 'true'
         id: deploy
         shell: bash
+        env:
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          url="$(vercel deploy --prebuilt --token=${{ secrets.VERCEL_TOKEN }})"
+          url="$(vercel deploy --prebuilt --token="$VERCEL_TOKEN")"
           echo "url=$url" >> "$GITHUB_OUTPUT"
       - uses: actions/github-script@v7
         if: steps.check_credentials.outputs.has_token == 'true'
+        env:
+          DEPLOY_URL: ${{ steps.deploy.outputs.url }}
         with:
           script: |
-            github.rest.issues.createComment({
+            await github.rest.issues.createComment({
               issue_number: context.issue.number,
               owner: context.repo.owner,
               repo: context.repo.repo,
-              body: `Preview deployment ready: ${{ steps.deploy.outputs.url }}`
+              body: `Preview deployment ready: ${process.env.DEPLOY_URL}`
             })

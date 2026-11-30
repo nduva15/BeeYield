@@ -48,6 +48,13 @@ def get_supabase_config():
             "Database is not configured. Missing Supabase URL or key.",
         )
 
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme not in ("https", "http") or not parsed.netloc:
+        raise FormError(
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+            "Database URL must use http or https.",
+        )
+
     return url.rstrip("/"), key
 
 
@@ -62,8 +69,10 @@ def read_json_body(request):
 
     try:
         return json.loads(request.rfile.read(length).decode("utf-8"))
-    except json.JSONDecodeError:
-        raise FormError(HTTPStatus.BAD_REQUEST, "Invalid JSON request body.")
+    except json.JSONDecodeError as error:
+        raise FormError(
+            HTTPStatus.BAD_REQUEST, "Invalid JSON request body."
+        ) from error
 
 
 def require_string(data, field):
@@ -97,8 +106,10 @@ def number_or_none(data, field):
     try:
         number = float(value)
         return int(number) if number.is_integer() else number
-    except (TypeError, ValueError):
-        raise FormError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{field} must be a number.")
+    except (TypeError, ValueError) as error:
+        raise FormError(
+            HTTPStatus.UNPROCESSABLE_ENTITY, f"{field} must be a number."
+        ) from error
 
 
 def int_or_none(data, field):
@@ -107,8 +118,10 @@ def int_or_none(data, field):
         return None
     try:
         return int(value)
-    except (TypeError, ValueError):
-        raise FormError(HTTPStatus.UNPROCESSABLE_ENTITY, f"{field} must be an integer.")
+    except (TypeError, ValueError) as error:
+        raise FormError(
+            HTTPStatus.UNPROCESSABLE_ENTITY, f"{field} must be an integer."
+        ) from error
 
 
 def compact(payload):
@@ -125,13 +138,19 @@ def supabase_write(table, payload, on_conflict=None, ignore_duplicates=False):
     if query:
         endpoint = f"{endpoint}?{urllib.parse.urlencode(query)}"
 
-    prefer_parts = ["return=representation"]
-    if on_conflict:
-        prefer_parts.append(
-            f"resolution={'ignore-duplicates' if ignore_duplicates else 'merge-duplicates'}"
+    parsed = urllib.parse.urlparse(endpoint)
+    if parsed.scheme not in ("https", "http"):
+        raise FormError(
+            HTTPStatus.INTERNAL_SERVER_ERROR,
+            "Invalid database endpoint scheme.",
         )
 
-    request = urllib.request.Request(
+    prefer_parts = ["return=representation"]
+    if on_conflict:
+        mode = "ignore-duplicates" if ignore_duplicates else "merge-duplicates"
+        prefer_parts.append(f"resolution={mode}")
+
+    request = urllib.request.Request(  # noqa: S310
         endpoint,
         data=json.dumps(payload).encode("utf-8"),
         method="POST",
@@ -144,7 +163,7 @@ def supabase_write(table, payload, on_conflict=None, ignore_duplicates=False):
     )
 
     try:
-        with urllib.request.urlopen(request, timeout=15) as response:
+        with urllib.request.urlopen(request, timeout=15) as response:  # noqa: S310
             body = response.read().decode("utf-8")
             return json.loads(body) if body else []
     except urllib.error.HTTPError as error:
@@ -152,12 +171,12 @@ def supabase_write(table, payload, on_conflict=None, ignore_duplicates=False):
         raise FormError(
             HTTPStatus.INTERNAL_SERVER_ERROR,
             f"Database insert failed: {detail or error.reason}",
-        )
+        ) from error
     except urllib.error.URLError as error:
         raise FormError(
             HTTPStatus.SERVICE_UNAVAILABLE,
             f"Database unavailable: {error.reason}",
-        )
+        ) from error
 
 
 def newsletter_payload(data):
@@ -249,7 +268,14 @@ def handle_options(handler):
     json_response(handler, HTTPStatus.NO_CONTENT, {})
 
 
-def handle_form(handler, build_payload, table, success_message, on_conflict=None, ignore_duplicates=False):
+def handle_form(
+    handler,
+    build_payload,
+    table,
+    success_message,
+    on_conflict=None,
+    ignore_duplicates=False,
+):
     try:
         data = read_json_body(handler)
         payload = build_payload(data)
@@ -261,7 +287,9 @@ def handle_form(handler, build_payload, table, success_message, on_conflict=None
         )
         message = success_message
         if on_conflict and isinstance(rows, list) and not rows:
-            message = "You're already subscribed! Check your inbox for our latest updates."
+            message = (
+                "You're already subscribed! Check your inbox for our latest updates."
+            )
 
         json_response(
             handler,
@@ -274,9 +302,9 @@ def handle_form(handler, build_payload, table, success_message, on_conflict=None
         )
     except FormError as error:
         json_response(handler, error.status_code, {"detail": error.detail})
-    except Exception as error:
+    except Exception:
         json_response(
             handler,
             HTTPStatus.INTERNAL_SERVER_ERROR,
-            {"detail": f"Submission failed: {error}"},
+            {"detail": "Submission failed due to an internal error."},
         )

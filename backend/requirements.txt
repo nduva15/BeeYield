@@ -1,12 +1,12 @@
 # BeeYield Backend Dependencies
 # FastAPI Core
-fastapi>=0.104.1
+fastapi>=0.115.0
 uvicorn[standard]>=0.24.0
-python-multipart>=0.0.20
-pydantic>=2.5.0
+python-multipart>=0.0.31
+pydantic>=2.9.0
 pydantic-settings
 email-validator
-pyjwt[crypto]>=2.8.0
+pyjwt[crypto]>=2.15.0
 passlib[bcrypt]
 
 # Database
@@ -15,9 +15,9 @@ asyncpg>=0.29.0
 sqlmodel
 sqlalchemy
 
-# HTTP Client  
+# HTTP Client
 httpx>=0.25.1
-requests>=2.32.3
+requests>=2.33.0
 
 # Audio Processing (BEE-SOUND-ANALYSIS dependencies)
 librosa>=0.10.1
@@ -32,8 +32,8 @@ shapely
 web3
 
 # Utilities
-python-dotenv>=1.0.0
-pillow>=11.1.0
+python-dotenv>=1.2.2
+pillow>=13.0.0
 google-genai
 resend
 qrcode
@@ -44,20 +44,19 @@ openpyxl>=3.1.0
 stripe
 
 # Testing & Quality
-pytest>=8.0.0
+pytest>=9.0.3
 pytest-cov>=4.1.0
 pytest-asyncio>=0.23.0
+
 # Security Overrides & Fixes
-pip>=26.0
-setuptools>=84.0.0
-msgpack>=1.1.0
-jaraco.context>=6.0.0
-cryptography>=42.0.0
+pip>=26.2
+setuptools>=84.1.0
+msgpack>=1.2.3
+jaraco.context>=6.1.0
+cryptography>=49.0.0
 wheel>=0.48.0
-urllib3>=2.2.2
+urllib3>=2.8.0
 jinja2>=3.1.6
-aiohttp>=3.10.11
-certifi>=2024.7.4
-starlette>=0.40.0
-
-
+aiohttp>=3.14.4
+certifi>=2026.10.18
+starlette>=1.3.1

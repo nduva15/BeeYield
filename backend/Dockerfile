@@ -16,8 +16,8 @@ COPY requirements.txt .
 
 # Install Python dependencies to /install
 RUN --mount=type=cache,target=/root/.cache/pip \
-    pip install --upgrade "pip>=26.0" "setuptools>=84.0.0" "wheel>=0.48.0" && \
-    pip install --prefix=/install --no-warn-script-location --upgrade "setuptools>=84.0.0" "wheel>=0.48.0" "msgpack>=1.1.0" -r requirements.txt
+    pip install --upgrade "pip>=26.2" "setuptools>=84.1.0" "wheel>=0.48.0" && \
+    pip install --prefix=/install --no-warn-script-location --upgrade "setuptools>=84.1.0" "wheel>=0.48.0" "msgpack>=1.2.3" -r requirements.txt
 
 # Production stage
 FROM python:3.11-slim
@@ -36,7 +36,7 @@ COPY --from=builder /install /usr/local
 
 # Ensure patched runtime libraries, then purge build and packaging tools (pip, setuptools, wheel)
 # This completely eliminates all pip CVEs (#341, #342, #343, #344, #345, #392), setuptools CVEs, and wheel CVEs from the runtime image
-RUN pip install --upgrade --no-cache-dir "msgpack>=1.1.0" && \
+RUN pip install --upgrade --no-cache-dir "msgpack>=1.2.3" && \
     pip uninstall -y pip setuptools wheel && \
     rm -rf /usr/local/lib/python3.11/site-packages/pip* \
            /usr/local/lib/python3.11/site-packages/setuptools* \

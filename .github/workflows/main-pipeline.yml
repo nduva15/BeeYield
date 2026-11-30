@@ -22,6 +22,9 @@ env:
   FRONTEND_IMAGE: beeyield-frontend
   BACKEND_IMAGE: beeyield-backend
 
+permissions:
+  contents: read
+
 jobs:
   # ============================================================
   # STAGE 1: Code Quality & Testing
@@ -45,7 +48,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
 
       - name: Install Dependencies
@@ -92,7 +95,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           cache: 'pnpm'
 
       - name: Install Dependencies
@@ -409,9 +412,12 @@ jobs:
 
       - name: Configure Kubernetes Context
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_DEV }}
         run: |
-          mkdir -p $HOME/.kube
-          echo "${{ secrets.KUBE_CONFIG_DEV }}" | base64 -d > $HOME/.kube/config
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
 
       - name: Deploy to Kubernetes
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
@@ -471,10 +477,13 @@ jobs:
 
       - name: Configure Kubernetes Context
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_STAGING }}
         run: |
-          mkdir -p $HOME/.kube
-          echo "${{ secrets.KUBE_CONFIG_STAGING }}" | base64 -d > $HOME/.kube/config
-          echo "KUBECONFIG=$HOME/.kube/config" >> $GITHUB_ENV
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          echo "KUBECONFIG=$HOME/.kube/config" >> "$GITHUB_ENV"
 
       - name: Deploy to Kubernetes
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
@@ -540,10 +549,13 @@ jobs:
 
       - name: Configure Kubernetes Context
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          KUBE_CONFIG: ${{ secrets.KUBE_CONFIG_PROD }}
         run: |
-          mkdir -p $HOME/.kube
-          echo "${{ secrets.KUBE_CONFIG_PROD }}" | base64 -d > $HOME/.kube/config
-          echo "KUBECONFIG=$HOME/.kube/config" >> $GITHUB_ENV
+          mkdir -p "$HOME/.kube"
+          printf '%s' "$KUBE_CONFIG" | base64 -d > "$HOME/.kube/config"
+          chmod 600 "$HOME/.kube/config"
+          echo "KUBECONFIG=$HOME/.kube/config" >> "$GITHUB_ENV"
 
       - name: Create Backup
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'

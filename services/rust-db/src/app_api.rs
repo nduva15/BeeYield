@@ -770,8 +770,16 @@ fn reports_dir() -> PathBuf {
 }
 
 async fn download_report(path: web::Path<String>) -> Result<NamedFile> {
-    let file_path = reports_dir().join(path.into_inner());
-    NamedFile::open_async(file_path).await.map_err(Into::into)
+    let filename = path.into_inner();
+    if filename.is_empty()
+        || filename.contains("..")
+        || filename.contains('/')
+        || filename.contains('\\')
+    {
+        return Err(actix_web::error::ErrorBadRequest("Invalid report filename"));
+    }
+    let file_path = reports_dir().join(&filename);
+    NamedFile::open(file_path).map_err(Into::into)
 }
 
 fn safe_slug(input: &str) -> String {

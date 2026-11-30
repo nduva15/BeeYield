@@ -15,6 +15,9 @@ on:
         required: true
         type: string
 
+permissions:
+  contents: read
+
 env:
   REGISTRY: ghcr.io
   IMAGE_NAMESPACE: ${{ github.repository_owner }}
@@ -40,13 +43,13 @@ jobs:
           ENV_NAME: ${{ github.event.inputs.environment }}
         run: |
           if [ "$ENV_NAME" == "production" ] && [ -z "$KUBE_CONFIG_PROD" ]; then
-            echo "has_kubeconfig=false" >> $GITHUB_OUTPUT
+            echo "has_kubeconfig=false" >> "$GITHUB_OUTPUT"
             echo "::warning::KUBE_CONFIG_PROD secret is not configured. Skipping rollback."
           elif [ "$ENV_NAME" == "staging" ] && [ -z "$KUBE_CONFIG_STAGING" ]; then
-            echo "has_kubeconfig=false" >> $GITHUB_OUTPUT
+            echo "has_kubeconfig=false" >> "$GITHUB_OUTPUT"
             echo "::warning::KUBE_CONFIG_STAGING secret is not configured. Skipping rollback."
           else
-            echo "has_kubeconfig=true" >> $GITHUB_OUTPUT
+            echo "has_kubeconfig=true" >> "$GITHUB_OUTPUT"
           fi
 
       - name: Setup kubectl
@@ -55,44 +58,56 @@ jobs:
 
       - name: Configure Kubernetes Context
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          ENV_NAME: ${{ github.event.inputs.environment }}
+          KUBE_CONFIG_PROD: ${{ secrets.KUBE_CONFIG_PROD }}
+          KUBE_CONFIG_STAGING: ${{ secrets.KUBE_CONFIG_STAGING }}
         run: |
-          mkdir -p $HOME/.kube
-          if [ "${{ github.event.inputs.environment }}" == "production" ]; then
-            echo "${{ secrets.KUBE_CONFIG_PROD }}" | base64 -d > $HOME/.kube/config
+          mkdir -p "$HOME/.kube"
+          if [ "$ENV_NAME" == "production" ]; then
+            printf '%s' "$KUBE_CONFIG_PROD" | base64 -d > "$HOME/.kube/config"
             NAMESPACE="beeyield-prod"
           else
-            echo "${{ secrets.KUBE_CONFIG_STAGING }}" | base64 -d > $HOME/.kube/config
+            printf '%s' "$KUBE_CONFIG_STAGING" | base64 -d > "$HOME/.kube/config"
             NAMESPACE="beeyield-staging"
           fi
-          echo "NAMESPACE=$NAMESPACE" >> $GITHUB_ENV
-          echo "KUBECONFIG=$HOME/.kube/config" >> $GITHUB_ENV
+          chmod 600 "$HOME/.kube/config"
+          echo "NAMESPACE=$NAMESPACE" >> "$GITHUB_ENV"
+          echo "KUBECONFIG=$HOME/.kube/config" >> "$GITHUB_ENV"
 
       - name: Rollback Deployment
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          VERSION: ${{ github.event.inputs.version }}
         run: |
-          VERSION="${{ github.event.inputs.version }}"
+          if [[ ! "$VERSION" =~ ^[a-zA-Z0-9._-]+$ ]]; then
+            echo "::error::Invalid version tag format."
+            exit 1
+          fi
 
           kubectl set image deployment/frontend \
-            frontend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.FRONTEND_IMAGE }}:${VERSION} \
-            -n $NAMESPACE
+            "frontend=${REGISTRY}/${IMAGE_NAMESPACE}/${FRONTEND_IMAGE}:${VERSION}" \
+            -n "$NAMESPACE"
           kubectl set image deployment/backend \
-            backend=${{ env.REGISTRY }}/${{ env.IMAGE_NAMESPACE }}/${{ env.BACKEND_IMAGE }}:${VERSION} \
-            -n $NAMESPACE
+            "backend=${REGISTRY}/${IMAGE_NAMESPACE}/${BACKEND_IMAGE}:${VERSION}" \
+            -n "$NAMESPACE"
 
-          kubectl rollout status deployment/frontend -n $NAMESPACE
-          kubectl rollout status deployment/backend -n $NAMESPACE
+          kubectl rollout status deployment/frontend -n "$NAMESPACE"
+          kubectl rollout status deployment/backend -n "$NAMESPACE"
 
       - name: Verify Rollback
         if: steps.check_credentials.outputs.has_kubeconfig == 'true'
+        env:
+          ENV_NAME: ${{ github.event.inputs.environment }}
         run: |
-          if [ "${{ github.event.inputs.environment }}" == "production" ]; then
+          if [ "$ENV_NAME" == "production" ]; then
             URL="https://beeyield.com"
           else
             URL="https://staging.beeyield.com"
           fi
 
-          curl -f ${URL}/ || exit 1
-          curl -f ${URL}/api/health || exit 1
+          curl -f "${URL}/" || exit 1
+          curl -f "${URL}/api/health" || exit 1
 
       - name: Notify Slack
         uses: slackapi/slack-github-action@v3.0.1
