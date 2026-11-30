@@ -66,29 +66,27 @@ import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { CebaAISection } from "@/components/ceba/CebaAISection";
-import { ThreePhotoSlideshow, SlideItem } from "@/components/ThreePhotoSlideshow";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 
 import LOGO from "@/assets/Logo.png";
 
-// Apisense partnership & real field inspection images (public/images/diseases/)
+// BeeYield bee health & real field inspection images (public/images/diseases/)
 const HIVE_INSPECTION_1 = "/images/diseases/hive-inspection-1.png";
 const HIVE_INSPECTION_2 = "/images/diseases/hive-inspection-2.png";
 const HIVE_INSPECTION_3 = "/images/diseases/hive-inspection-3.png";
 const HIVE_INSPECTION_4 = "/images/diseases/hive-inspection-4.png";
 const HIVE_INSPECTION_5 = "/images/diseases/hive-inspection-5.png";
-const APISENSE_APP = "/images/diseases/apisense-app.png";
-const APISENSE_SENSOR_LANDSCAPE = "/images/diseases/apisense-sensor-landscape.png";
+const BEEYIELD_HEALTH_APP = "/images/diseases/apisense-app.png";
+const BEEYIELD_SENSOR_LANDSCAPE = "/images/diseases/apisense-sensor-landscape.png";
 const SATELLITE_HEATMAP = "/images/diseases/satellite-heatmap.jpg";
-const APISENSE_BEE_HEALTH_URL = "https://apisense.ai/bee-health-intelligence";
 
-const APISENSE_WORKFLOW_STEPS = [
+const BEEYIELD_WORKFLOW_STEPS = [
     {
         step: "01",
-        title: "1. Install Apisense in the hive",
+        title: "1. Install BeeYield Sensor in the hive",
         shortTitle: "Install in the hive",
         summary: "The device is placed inside the hive and works continuously, without interfering with the natural rhythm of the colony.",
-        detail: "Apisense VitalSensor installs directly inside the hive between brood frames in minutes—no wiring, no calibration, and no disturbance to colony behavior. Field-validated across BeeYield's Kenyan apiaries.",
+        detail: "BeeYield VitalSensor installs directly inside the hive between brood frames in minutes—no wiring, no calibration, and no disturbance to colony behavior. Field-validated across BeeYield's Kenyan apiaries.",
         image: "/images/diseases/hive-inspection-1.png",
         badge: "VitalSensor Deployment",
         signalLabel: "Zero-Disturbance Fit"
@@ -107,7 +105,7 @@ const APISENSE_WORKFLOW_STEPS = [
         step: "03",
         title: "3. Photograph frames during inspection",
         shortTitle: "Photograph frames",
-        summary: "Capture brood comb photos and log beekeeper notes directly inside Apisense Pro AI during routine inspections.",
+        summary: "Capture brood comb photos and log beekeeper notes directly inside Ceba AI during routine inspections.",
         detail: "Combining frame photography and field observations with continuous in-hive telemetry creates a complete, evolving record of each colony's biological state over time.",
         image: "/images/diseases/hive-comb-inspection-7.png",
         badge: "Visual & Field Context",
@@ -117,10 +115,10 @@ const APISENSE_WORKFLOW_STEPS = [
         step: "04",
         title: "4. Analyze disease risk",
         shortTitle: "Analyze disease risk",
-        summary: "Apisense Pro AI analyzes pheromone-related signals, sounds, photos, notes, and satellite data to detect risk patterns early.",
-        detail: "Built on Apisense Biological Intelligence, Pro AI identifies early warning patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—with up to 95% accuracy in disease recognition.",
+        summary: "Ceba AI analyzes pheromone-related signals, sounds, photos, notes, and satellite data to detect risk patterns early.",
+        detail: "Powered by BeeYield Biological Intelligence, Ceba AI identifies early warning patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—with up to 95% accuracy in disease recognition.",
         image: "/images/diseases/apisense-app.png",
-        badge: "Apisense Pro AI",
+        badge: "Ceba AI",
         signalLabel: "Up to 95% Recognition"
     },
     {
@@ -149,7 +147,7 @@ const FIELD_INSPECTION_PHOTOS = [
     {
         src: "/images/diseases/hive-inspection-1.png",
         title: "In-Hive Sensor Deployment",
-        subtitle: "Apisense IoT device installed vertically between brood frames",
+        subtitle: "BeeYield in-hive sensor installed vertically between brood frames",
         tag: "Active Telemetry",
         detail: "Real-time gas & acoustic sampling probe monitoring hive environment without disturbing colony routine."
     },
@@ -177,7 +175,7 @@ const FIELD_INSPECTION_PHOTOS = [
     {
         src: "/images/diseases/hive-inspection-5.png",
         title: "2026 Global Field Research",
-        subtitle: "BeeYield × Apisense precision pollination and disease research",
+        subtitle: "BeeYield precision pollination and bee disease research",
         tag: "Field Validated",
         detail: "Field-tested under real East African climatic conditions for resilient colony management."
     },
@@ -382,7 +380,7 @@ const Diseases = () => {
                 state: "Nairobi",
                 country: "Kenya",
                 inquiry_type: "diseases",
-                topic: "Disease Detection & Apisense Partnership Inquiry",
+                topic: "BeeYield Bee Health & Disease Detection Inquiry",
                 message: formData.message
             });
 
@@ -414,7 +412,7 @@ const Diseases = () => {
     const howItWorks = [
         {
             title: "Pheromone & Gas Signals",
-            description: "Apisense VitalSensor continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
+            description: "BeeYield VitalSensor continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
             icon: <Thermometer className="h-7 w-7" />,
         },
         {
@@ -424,11 +422,11 @@ const Diseases = () => {
         },
         {
             title: "Geospatial & Satellite Data",
-            description: "Apisense fuses hive telemetry with environmental, geospatial, and satellite-derived data to map temperature, humidity, weather shifts, and local forage availability.",
+            description: "BeeYield fuses hive telemetry with environmental, geospatial, and satellite-derived data to map temperature, humidity, weather shifts, and local forage availability.",
             icon: <Satellite className="h-7 w-7" />,
         },
         {
-            title: "Apisense Pro AI Analytics",
+            title: "Ceba AI Analytics",
             description: "Biological Intelligence combines in-hive signals, satellite data, frame inspection photos, and beekeeper notes into one clear view—detecting Foulbrood, Nosema, and Varroa early.",
             icon: <Cpu className="h-7 w-7" />,
         },
@@ -437,19 +435,19 @@ const Diseases = () => {
     const pollinationAdvantages = [
         {
             title: "Strategic & Safe Hive Placement",
-            description: "By leveraging Apisense's satellite data analysis and interactive risk maps, BeeYield gains a precise understanding of the environmental conditions surrounding each apiary. This enables field teams to place hives in locations with the lowest disease risk and highest forage potential — a direct upgrade to BeeYield's precision pollination model.",
+            description: "By combining satellite data analysis and interactive risk maps, BeeYield gains a precise understanding of the environmental conditions surrounding each apiary. This enables field teams to place hives in locations with the lowest disease risk and highest forage potential — strengthening BeeYield's precision pollination model.",
             icon: <MapPin className="h-7 w-7" />,
             badge: "Precision Placement",
         },
         {
             title: "Reduced Chemical Intervention",
-            description: "Because Apisense detects diseases at their absolute earliest stages, BeeYield can drastically reduce the need for heavy chemical treatments. This not only lowers apiary management costs but also ensures that the pollination process remains as natural and safe as possible for the surrounding agricultural ecosystem.",
+            description: "Because BeeYield detects colony diseases at their earliest stages, beekeepers can drastically reduce the need for heavy chemical treatments. This lowers apiary management costs and keeps pollination natural and safe for bees and the surrounding agricultural ecosystem.",
             icon: <Droplets className="h-7 w-7" />,
             badge: "Natural Pollination",
         },
         {
             title: "Instant Alerts & Actionable Guidance",
-            description: "BeeYield's apiary managers receive instant mobile notifications the moment a risk is detected. The Apisense system provides a clear diagnosis and actionable treatment recommendations — enabling rapid response against threats like Foulbrood, Nosema, or Varroa, protecting the entire apiary.",
+            description: "BeeYield's apiary managers receive instant mobile notifications the moment a risk is detected. The BeeYield platform provides a clear diagnosis and actionable treatment recommendations — enabling rapid response against threats like Foulbrood, Nosema, or Varroa, protecting the entire apiary.",
             icon: <BellRing className="h-7 w-7" />,
             badge: "Real-Time Response",
         }
@@ -470,12 +468,12 @@ const Diseases = () => {
         },
         {
             feature: "Disease Spread Prediction",
-            technology: "Apisense Pro AI models pathogen spread risk across apiaries with up to 85% accuracy before symptoms become visible.",
+            technology: "Ceba AI models pathogen spread risk across apiaries with up to 85% accuracy before symptoms become visible.",
             benefit: "Protects the overall pollination workforce; affected hives are verified and treated before impacting neighboring colonies or crops.",
             icon: <BarChart3 className="h-5 w-5" />,
         },
         {
-            feature: "Pro AI Alerts & Guidance",
+            feature: "Ceba AI Alerts & Guidance",
             technology: "Fuses in-hive signals, inspection photos, and beekeeper notes into clear diagnostics and treatment recommendations.",
             benefit: "Tells field teams why, what happens next, and what to do—reducing chemical use and operational downtime.",
             icon: <Target className="h-5 w-5" />,
@@ -585,28 +583,28 @@ const Diseases = () => {
 
     const faqs = [
         {
-            question: "What is Apisense and Biological Intelligence?",
-            answer: "Apisense is a Biological Intelligence company combining advanced in-hive sensing (VitalSensor), bioacoustics, environmental and satellite data, and Apisense Pro AI to understand what is happening inside pollination systems before problems become visible. BeeYield is an official partner in the 2026 Apisense Global Field Research program."
+            question: "What is BeeYield Biological Intelligence?",
+            answer: "BeeYield Biological Intelligence combines biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental telemetry with Ceba AI to understand what is happening inside honey bee colonies before health problems become visible."
         },
         {
-            question: "What is the difference between Apisense VitalSensor and Apisense Pro AI?",
-            answer: "Apisense VitalSensor is installed directly inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Apisense Pro AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view—providing early disease risk detection and actionable recommendations."
+            question: "What is the difference between BeeYield VitalSensor and Ceba AI?",
+            answer: "BeeYield VitalSensor is installed directly inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Ceba AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view—providing early disease risk detection and actionable recommendations."
         },
         {
-            question: "How accurate is Apisense in detecting bee diseases and predicting spread?",
-            answer: "Apisense VitalSensor and Pro AI support early recognition of risk patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
+            question: "How accurate is BeeYield in detecting bee diseases and predicting spread?",
+            answer: "BeeYield VitalSensor paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
         },
         {
-            question: "How does BeeYield's partnership with Apisense benefit precision pollination?",
-            answer: "Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to resilient agriculture. By integrating Apisense's Bee Health Intelligence and Pollination Intelligence into BeeYield's field operations, our teams detect threats earlier, place hives strategically using environmental risk maps, and deploy only vigorous colonies to partner farms."
+            question: "How does BeeYield Bee Health Intelligence benefit precision pollination?",
+            answer: "Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to resilient agriculture. By uniting BeeYield's Bee Health Intelligence and Pollination Intelligence across our field operations, our teams detect threats earlier, place hives strategically using environmental risk maps, and deploy only vigorous colonies to partner farms."
         },
         {
-            question: "Is the Apisense system resistant to harsh weather conditions?",
-            answer: "When installed according to instructions, Apisense sensors are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across both European and East African climates."
+            question: "Is the BeeYield monitoring system resistant to harsh weather conditions?",
+            answer: "When installed according to instructions, BeeYield sensors are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
         },
         {
-            question: "Can I test Apisense before deciding on full implementation?",
-            answer: "Yes. Through BeeYield's participation in the 2026 Apisense Global Field Research program, select commercial apiaries and partner farms can experience VitalSensor and Pro AI in live operations and help shape next-generation bee health tools."
+            question: "Can I pilot BeeYield Bee Health in my apiary before full deployment?",
+            answer: "Yes. Through BeeYield's 2026 Bee Health Field Program, commercial apiaries and partner farms can pilot VitalSensor and Ceba AI in live honey bee colonies and experience early disease detection in action."
         },
         {
             question: "Why does the system combine in-hive signals with satellite data and inspection photos?",
@@ -617,15 +615,15 @@ const Diseases = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
-                title="Bee Health Intelligence & Disease Detection | BeeYield × Apisense"
-                description="Turning nature into intelligence. BeeYield partners with Apisense to combine VitalSensor, Pro AI, pheromone-related hive signals, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, and Varroa."
-                keywords="Apisense, Biological Intelligence, Bee Health Intelligence, Pollination Intelligence, Apisense VitalSensor, Apisense Pro AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
+                title="Bee Health Intelligence & Disease Detection | BeeYield"
+                description="Protecting honey bees through biological intelligence. BeeYield combines in-hive VitalSensor telemetry, Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
+                keywords="BeeYield, Bee Health, Biological Intelligence, Bee Health Intelligence, Pollination Intelligence, VitalSensor, Ceba AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"
             />
 
             {/* ═══════════════════════════════════════════════════════════════
-                HERO SECTION — BeeYield × Apisense Partnership
+                HERO SECTION — BeeYield Bee Health
             ═══════════════════════════════════════════════════════════════ */}
             <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 {/* Hero background image */}
@@ -643,7 +641,7 @@ const Diseases = () => {
                             className="h-24 md:h-32 w-auto mb-10 drop-shadow-2xl"
                         />
                         <Badge className="mb-6 bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-[11px] rounded-full backdrop-blur-sm">
-                            Official BeeYield × Apisense Partnership • 2026 Global Field Research
+                            BeeYield Bee Health Intelligence • Protecting Honey Bees
                         </Badge>
                         <motion.h1
                             initial={{ opacity: 0, y: 20 }}
@@ -667,7 +665,7 @@ const Diseases = () => {
                             transition={{ delay: 0.2 }}
                             className="text-base md:text-xl text-muted-foreground leading-relaxed mb-10 max-w-3xl mx-auto"
                         >
-                            Through BeeYield&apos;s partnership with <strong className="text-neutral-900">Apisense</strong>, we combine in-hive biological signals, environmental and satellite data with AI to understand what is happening inside pollination systems, predict what comes next, and help beekeepers act earlier.
+                            At <strong className="text-neutral-900">BeeYield</strong>, we combine in-hive biological signals, environmental and satellite data with AI to understand what is happening inside honey bee colonies, predict what comes next, and help beekeepers protect their bees earlier.
                         </motion.p>
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}
@@ -680,17 +678,15 @@ const Diseases = () => {
                                 className="h-14 px-8 bg-beeyield-green text-neutral-950 font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                Explore Our Partnership <ArrowRight className="ml-2 h-4 w-4" />
+                                Explore Bee Health Science <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
-                                asChild
                                 size="lg"
                                 variant="outline"
                                 className="h-14 px-8 border-emerald-200 bg-white/85 text-emerald-900 font-bold text-xs rounded-2xl hover:bg-emerald-50 transition-all backdrop-blur-sm"
+                                onClick={() => document.getElementById('vitalsensor-workflow')?.scrollIntoView({ behavior: 'smooth' })}
                             >
-                                <a href={APISENSE_BEE_HEALTH_URL} target="_blank" rel="noopener noreferrer">
-                                    Explore Bee Health Intelligence <ExternalLink className="ml-2 h-4 w-4" />
-                                </a>
+                                How Bee Health Works <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                             <Button
                                 size="lg"
@@ -713,7 +709,7 @@ const Diseases = () => {
                                 { value: "Up to 95%", label: "Disease recognition accuracy" },
                                 { value: "Up to 85%", label: "Spread prediction accuracy" },
                                 { value: "VitalSensor", label: "In-hive biological & acoustic sensing" },
-                                { value: "Pro AI", label: "Satellite, photo & signal intelligence" },
+                                { value: "Ceba AI", label: "Satellite, photo & signal intelligence" },
                             ].map((stat, idx) => (
                                 <div
                                     key={idx}
@@ -742,20 +738,20 @@ const Diseases = () => {
                       className="space-y-6"
                   >
                       <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider mb-2 inline-block">
-                          BeeYield × Apisense Mission
+                          BeeYield Colony Health Mission
                       </Badge>
                       <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight">
                         The future of resilient agriculture starts with{" "}
                         <span className="text-beeyield-green">healthier bees.</span>
                       </h2>
                       <p className="text-lg text-muted-foreground leading-relaxed pt-2">
-                        <strong className="text-neutral-900">Apisense</strong> was born from the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening inside the hive. Together with BeeYield in the field, we deploy smart, accessible technology that combines biological signals, environmental data, and AI with easy-to-use digital tools, turning complex data into clear, actionable insights.
+                        <strong className="text-neutral-900">BeeYield Bee Health</strong> was built from the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. In the field, <strong className="text-neutral-900">BeeYield</strong> deploys smart, accessible technology that combines biological signals, environmental data, and AI with clear digital tools, turning complex hive telemetry into timely action for bees.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
                         This helps beekeepers and pollination teams understand what is happening earlier, detect risks before problems become visible, and make better-informed decisions.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
-                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Today, our partnership applies this technology to both <strong className="text-neutral-900">understanding bee health</strong> and <strong className="text-neutral-900">measuring pollination performance</strong>.
+                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Today, BeeYield applies this technology to both <strong className="text-neutral-900">understanding bee health</strong> and <strong className="text-neutral-900">measuring pollination performance</strong>.
                       </p>
                   </motion.div>
  
@@ -773,10 +769,10 @@ const Diseases = () => {
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 leading-tight">
                           Biological Intelligence, <br />
-                          <span className="text-beeyield-green">the foundation behind Apisense</span>
+                          <span className="text-beeyield-green">the foundation behind BeeYield</span>
                       </h3>
                       <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                          <strong className="text-neutral-900">Biological Intelligence</strong> is the technology layer that connects living systems with data and AI. Apisense combines advanced sensing with biological, acoustic, environmental, geospatial, and satellite-derived data, creating a continuously evolving picture of how biological systems behave and change.
+                          <strong className="text-neutral-900">Biological Intelligence</strong> is the technology layer that connects living systems with data and AI. <strong className="text-neutral-900">BeeYield</strong> combines advanced in-hive sensing with biological, acoustic, environmental, geospatial, and satellite-derived data, creating a continuously evolving picture of how honey bee colonies behave and thrive.
                       </p>
                       <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
                           <p className="font-bold text-neutral-900 leading-relaxed flex items-start gap-3">
@@ -785,17 +781,12 @@ const Diseases = () => {
                           </p>
                       </div>
                       <p className="text-sm text-neutral-600 leading-relaxed font-medium">
-                          Built on this foundation, <strong className="text-neutral-900">Bee Health Intelligence</strong> and <strong className="text-neutral-900">Pollination Intelligence</strong> translate the same technological capability into two real-world applications powering BeeYield&apos;s apiaries.
+                          Built on this foundation, <strong className="text-neutral-900">Colony Health Intelligence</strong> and <strong className="text-neutral-900">Pollination Intelligence</strong> translate the same technological capability into two real-world applications powering BeeYield&apos;s apiaries.
                       </p>
                       
                       <div className="pt-2 flex flex-col sm:flex-row gap-3">
                           <Button size="lg" className="flex-1 bg-beeyield-green hover:bg-emerald-600 text-neutral-950 hover:text-white shadow-xl shadow-beeyield-green/20 transition-all rounded-xl font-bold" onClick={() => document.getElementById('vitalsensor-workflow')?.scrollIntoView({ behavior: 'smooth' })}>
-                              See VitalSensor & Pro AI <ArrowRight className="ml-2 h-4 w-4" />
-                          </Button>
-                          <Button asChild size="lg" variant="outline" className="rounded-xl font-bold border-neutral-200 hover:bg-white">
-                              <a href={APISENSE_BEE_HEALTH_URL} target="_blank" rel="noopener noreferrer">
-                                  apisense.ai <ExternalLink className="ml-2 h-4 w-4" />
-                              </a>
+                              See VitalSensor & Ceba AI <ArrowRight className="ml-2 h-4 w-4" />
                           </Button>
                       </div>
                   </motion.div>
@@ -821,24 +812,22 @@ const Diseases = () => {
                           <div className="space-y-4">
                               <div className="flex items-center justify-between gap-3">
                                   <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-100/80 px-3 py-1 rounded-full">
-                                      Protect Bee Health
+                                      Protect Colony Health
                                   </span>
                                   <HeartPulse className="h-6 w-6 text-beeyield-green" />
                               </div>
-                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Bee Health Intelligence</h4>
+                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">In-Hive Monitoring</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Understand, monitor, and predict colony health before visible symptoms appear &mdash; combining Apisense VitalSensor, Pro AI, pheromone-related signals, bioacoustics, and inspection records to detect Foulbrood, Nosema, and Varroa early.
+                                  Our BeeYield PLIP in-hive device sits under every monitored hive, recording weight, temperature, humidity and bee sound around the clock &mdash; so sudden drops, swarming, absconding or early signs of Foulbrood, Nosema and Varroa are flagged before visible symptoms appear.
                               </p>
                           </div>
                           <div>
-                              <a
-                                  href={APISENSE_BEE_HEALTH_URL}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                              <Link
+                                  to="/in-land-pollination#plip-device"
                                   className="inline-flex items-center gap-2 font-bold text-sm text-beeyield-green hover:text-emerald-700 transition-colors"
                               >
-                                  Explore Bee Health Intelligence <ExternalLink className="h-4 w-4" />
-                              </a>
+                                  Explore Our In-Hive Monitoring <ArrowRight className="h-4 w-4" />
+                              </Link>
                           </div>
                       </motion.div>
 
@@ -903,14 +892,14 @@ const Diseases = () => {
       </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-                BEE HEALTH INTELLIGENCE — APISENSE VITALSENSOR & PRO AI
+                BEE HEALTH INTELLIGENCE — BEEYIELD VITALSENSOR & CEBA AI
             ═══════════════════════════════════════════════════════════════ */}
             <section id="vitalsensor-workflow" className="py-24 lg:py-32 bg-[#FAFAF8] border-b border-neutral-200/80 relative overflow-hidden">
                 <div className="container mx-auto px-4 max-w-6xl relative z-10 space-y-20">
                     {/* Intro — Translating the language of bees into clear data */}
                     <div className="text-center max-w-3xl mx-auto">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
-                            Bee Health Intelligence · VitalSensor &amp; Pro AI
+                            Colony Health Intelligence · VitalSensor &amp; Ceba AI
                         </Badge>
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-5 leading-tight">
                             Translating the language of bees into{" "}
@@ -935,10 +924,10 @@ const Diseases = () => {
                                     <span className="text-beeyield-green">before problems become visible</span>
                                 </h3>
                                 <p className="text-base text-neutral-700 leading-relaxed">
-                                    <strong className="text-neutral-900">Apisense VitalSensor and Pro AI</strong> is an intelligent hive monitoring system created to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                    <strong className="text-neutral-900">BeeYield VitalSensor and Ceba AI</strong> is an intelligent hive monitoring system created to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
                                 </p>
                                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                                    Installed directly in the hive, <strong className="text-neutral-900">Apisense VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Apisense Pro AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
+                                    Installed directly in the hive, <strong className="text-neutral-900">BeeYield VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Ceba AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
                                 </p>
                             </div>
 
@@ -948,7 +937,7 @@ const Diseases = () => {
                                     { label: "Bioacoustic data", icon: Mic },
                                     { label: "Satellite data", icon: Satellite },
                                     { label: "Inspection photos & notes", icon: Camera },
-                                    { label: "Pro AI analysis", icon: Brain },
+                                    { label: "Ceba AI analysis", icon: Brain },
                                 ].map((sig) => (
                                     <span
                                         key={sig.label}
@@ -997,13 +986,13 @@ const Diseases = () => {
                             {/* VitalSensor In-Hive Visual */}
                             <div className="relative rounded-[2rem] overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[220px]">
                                 <img
-                                    src={APISENSE_SENSOR_LANDSCAPE}
-                                    alt="Apisense VitalSensor installed directly inside the hive without unnecessary disturbance"
+                                    src={BEEYIELD_SENSOR_LANDSCAPE}
+                                    alt="BeeYield VitalSensor installed directly inside the hive without unnecessary disturbance"
                                     className="w-full h-full object-cover"
                                 />
                                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5">
                                     <p className="text-xs font-semibold text-white/95 leading-relaxed">
-                                        Apisense VitalSensor — installed directly inside the hive for continuous, disturbance-free colony monitoring.
+                                        BeeYield VitalSensor — installed directly inside the hive for continuous, disturbance-free colony monitoring.
                                     </p>
                                 </div>
                             </div>
@@ -1018,14 +1007,14 @@ const Diseases = () => {
                                 <span className="text-beeyield-green">clear beekeeping decisions</span>
                             </h3>
                             <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                                Every colony leaves traces of its condition: in the air inside the hive, in its sound, and the environment around the apiary. Apisense collects in-hive signals and satellite data, analyzes them and turns them into practical information for the beekeeper.
+                                Every colony leaves traces of its condition: in the air inside the hive, in its sound, and the environment around the apiary. BeeYield collects in-hive signals and satellite data, analyzes them, and turns them into practical insights for the beekeeper.
                             </p>
                         </div>
 
                         <div className="grid lg:grid-cols-12 gap-8 items-start">
                             {/* 6-Step Selector List */}
-                            <div className="lg:col-span-5 space-y-3" role="tablist" aria-label="Apisense 6-step workflow">
-                                {APISENSE_WORKFLOW_STEPS.map((item, idx) => {
+                            <div className="lg:col-span-5 space-y-3" role="tablist" aria-label="BeeYield 6-step bee health workflow">
+                                {BEEYIELD_WORKFLOW_STEPS.map((item, idx) => {
                                     const isActive = activeWorkflowStep === idx;
                                     return (
                                         <button
@@ -1076,35 +1065,35 @@ const Diseases = () => {
                             >
                                 <div className="relative h-64 sm:h-80 bg-neutral-100 overflow-hidden">
                                     <img
-                                        src={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].image}
-                                        alt={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                        src={BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].image}
+                                        alt={BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].title}
                                         className="w-full h-full object-cover"
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
                                     <div className="absolute top-5 left-5 flex flex-wrap gap-2">
                                         <Badge className="bg-beeyield-green text-white border-none text-[10px] font-bold px-3 py-1 rounded-full">
-                                            Step {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].step} of 06
+                                            Step {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].step} of 06
                                         </Badge>
                                         <Badge className="bg-white/90 text-neutral-900 border-none text-[10px] font-bold px-3 py-1 rounded-full backdrop-blur-sm">
-                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].badge}
+                                            {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].badge}
                                         </Badge>
                                     </div>
                                     <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-4">
                                         <span className="text-xs font-semibold text-white/95 bg-black/45 backdrop-blur-sm px-3.5 py-1.5 rounded-full border border-white/15">
-                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].signalLabel}
+                                            {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].signalLabel}
                                         </span>
                                     </div>
                                 </div>
 
                                 <div className="p-8 sm:p-10 space-y-5">
                                     <h4 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                        {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].title}
                                     </h4>
                                     <p className="text-base text-neutral-700 font-medium leading-relaxed">
-                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].summary}
+                                        {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].summary}
                                     </p>
                                     <p className="text-sm text-muted-foreground leading-relaxed">
-                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].detail}
+                                        {BEEYIELD_WORKFLOW_STEPS[activeWorkflowStep].detail}
                                     </p>
 
                                     <div className="pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-4">
@@ -1116,7 +1105,7 @@ const Diseases = () => {
                                                 className="rounded-xl"
                                                 onClick={() =>
                                                     setActiveWorkflowStep(
-                                                        (prev) => (prev - 1 + APISENSE_WORKFLOW_STEPS.length) % APISENSE_WORKFLOW_STEPS.length
+                                                        (prev) => (prev - 1 + BEEYIELD_WORKFLOW_STEPS.length) % BEEYIELD_WORKFLOW_STEPS.length
                                                     )
                                                 }
                                                 aria-label="Previous workflow step"
@@ -1128,7 +1117,7 @@ const Diseases = () => {
                                                 size="sm"
                                                 className="rounded-xl bg-beeyield-green hover:bg-emerald-600 text-white"
                                                 onClick={() =>
-                                                    setActiveWorkflowStep((prev) => (prev + 1) % APISENSE_WORKFLOW_STEPS.length)
+                                                    setActiveWorkflowStep((prev) => (prev + 1) % BEEYIELD_WORKFLOW_STEPS.length)
                                                 }
                                                 aria-label="Next workflow step"
                                             >
@@ -1136,14 +1125,13 @@ const Diseases = () => {
                                             </Button>
                                         </div>
 
-                                        <a
-                                            href={`${APISENSE_BEE_HEALTH_URL}#w-tabs-0-data-w-pane-${activeWorkflowStep}`}
-                                            target="_blank"
-                                            rel="noopener noreferrer"
+                                        <button
+                                            type="button"
+                                            onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
                                             className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green hover:underline"
                                         >
-                                            View step on apisense.ai <ExternalLink className="h-3.5 w-3.5" />
-                                        </a>
+                                            Book a Bee Health Demo <ArrowRight className="h-3.5 w-3.5" />
+                                        </button>
                                     </div>
                                 </div>
                             </motion.div>
@@ -1183,7 +1171,7 @@ const Diseases = () => {
                                 Detect disease earlier
                             </h3>
                             <p className="text-neutral-600 leading-relaxed">
-                                Apisense helps identify the first signs of foulbrood, Nosema and Varroa, so the beekeeper can verify and act before the problem affects more colonies.
+                                BeeYield helps identify the first signs of foulbrood, Nosema, and Varroa, so the beekeeper can verify and act before the problem affects more colonies.
                             </p>
                         </motion.div>
                     </div>
@@ -1206,7 +1194,7 @@ const Diseases = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
                                 <img
                                     src={HIVE_INSPECTION_2}
-                                    alt="Apisense IoT Sensor probe installed inside active beehive cluster"
+                                    alt="BeeYield in-hive sensor probe installed inside active beehive cluster"
                                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -1240,7 +1228,7 @@ const Diseases = () => {
                         <div className="space-y-10">
                             <div>
                                 <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
-                                    The BeeYield × Apisense Partnership
+                                    BeeYield Bee Health in the Field
                                 </Badge>
                                 <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
                                     Translating the Language of Bees <br />
@@ -1250,7 +1238,7 @@ const Diseases = () => {
                                     At <strong className="text-neutral-900">BeeYield</strong>, our mission is to deliver precision pollination that boosts farm yields while safeguarding the world&apos;s most vital agricultural workforce: the bees.
                                 </p>
                                 <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    As an official <strong className="text-neutral-900">Apisense 2026 Global Field Research Partner</strong>, BeeYield deploys <strong className="text-neutral-900">Apisense VitalSensor</strong> and <strong className="text-neutral-900">Apisense Pro AI</strong> across live East African apiaries (20 in-hive devices, 1 in-land monitoring station, and precision weight scales) — validating Biological Intelligence under real tropical and commercial orchard conditions.
+                                    Across live East African apiaries, <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">VitalSensor</strong> probes paired with <strong className="text-neutral-900">Ceba AI</strong>, in-land field stations, and precision hive weight scales — protecting honey bees under real tropical and commercial orchard conditions.
                                 </p>
                                 <p className="text-base text-neutral-600 leading-relaxed font-medium">
                                     Together, we combine in-hive biological signals, satellite data, frame inspection photos, and AI analysis to detect threats before they spread through the apiary.
@@ -1273,20 +1261,19 @@ const Diseases = () => {
                                     </div>
                                     <div>
                                         <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Detect disease earlier</h4>
-                                        <p className="text-neutral-500 font-medium leading-relaxed">Apisense helps identify the first signs of foulbrood, Nosema, and Varroa, so the beekeeper can verify and act before the problem affects more colonies.</p>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">BeeYield helps identify the first signs of foulbrood, Nosema, and Varroa, so the beekeeper can verify and act before the problem affects more colonies.</p>
                                     </div>
                                 </div>
                             </div>
 
                             <div className="pt-2">
-                                <a
-                                    href={APISENSE_BEE_HEALTH_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
+                                <button
+                                    type="button"
+                                    onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
                                     className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg"
                                 >
-                                    Visit Apisense Bee Health Intelligence <ExternalLink className="w-4 h-4" />
-                                </a>
+                                    Protect Your Bees With BeeYield <ArrowRight className="w-4 h-4" />
+                                </button>
                             </div>
                         </div>
                     </div>
@@ -1295,7 +1282,7 @@ const Diseases = () => {
 
             
             {/* ───────────────────────────────────────────────────────────────
-                EXECUTIVE VISION • TIMOTHY NDUVA STATEMENT ON BEE HEALTH
+                EXECUTIVE VISION • TIMOTHY NDUVA STATEMENT ON COLONY HEALTH
             ─────────────────────────────────────────────────────────────── */}
             <section className="py-20 lg:py-28 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/80">
                 <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-beeyield-green/5 via-transparent to-transparent pointer-events-none" />
@@ -1416,19 +1403,19 @@ const Diseases = () => {
             </section>
 
 {/* ═══════════════════════════════════════════════════════════════
-                HOW APISENSE WORKS
+                HOW BEEYIELD BEE HEALTH WORKS
             ═══════════════════════════════════════════════════════════════ */}
             <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-24">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                            Apisense Technology Stack
+                            BeeYield Bee Health Stack
                         </Badge>
-                        <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does Apisense Work?</h2>
+                        <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            Apisense connects living bee colonies with real-time biological sensing, satellite telemetry, and Pro AI—turning unseen hive signals into timely colony protection.
+                            BeeYield connects living bee colonies with real-time biological sensing, satellite telemetry, and Ceba AI—turning unseen hive signals into timely colony protection.
                         </p>
                     </div>
 
@@ -1487,153 +1474,6 @@ const Diseases = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-                LIVE FIELD INSPECTION GALLERY — Multiple 3-Photo Slideshows
-            ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-24 bg-white text-neutral-900 border-b border-neutral-200/80 relative overflow-hidden">
-                <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-16 max-w-3xl mx-auto">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
-                            Real Hive Deployments
-                        </Badge>
-                        <h2 className="text-3xl lg:text-5xl font-bold tracking-tight mb-4 text-neutral-900">
-                            Live In-Hive <span className="text-beeyield-green">Sensor Inspections</span>
-                        </h2>
-                        <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
-                        <p className="text-neutral-600 text-base leading-relaxed">
-                            4 specialized 3-photo slideshows demonstrating early pathogen screening, autonomous field hardware, in-hive bio-sensors, and biocompatible comb integration.
-                        </p>
-                    </div>
-
-                    {/* 4 Themed 3-Photo Slideshows Grid */}
-                    <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
-                        {/* Slideshow 1: In-Hive Disease Screening */}
-                        <ThreePhotoSlideshow
-                            slides={[
-                                {
-                                    image: "/images/diseases/hive-inspection-1.png",
-                                    title: "In-Hive Sensor Deployment",
-                                    subtitle: "Vertical probe between brood frames",
-                                    badge: "Early Detection",
-                                    description: "Gas & thermal gradient sensor tracking early Foulbrood and Varroa distress before visible comb symptoms appear."
-                                },
-                                {
-                                    image: "/images/diseases/hive-inspection-3.png",
-                                    title: "Brood Pathogen Screening",
-                                    subtitle: "Microclimate thermal anomaly tracking",
-                                    badge: "Thermal Profiling",
-                                    description: "Monitors core brood nest thermoregulation stability within 0.1°C precision to detect fungal and viral stress."
-                                },
-                                {
-                                    image: "/images/diseases/hive-comb-inspection-6.png",
-                                    title: "Acoustic AI Diagnostic Sampling",
-                                    subtitle: "High-fidelity bio-acoustic frequency analysis",
-                                    badge: "Acoustic AI",
-                                    description: "Continuous hive frequency FFT audio spectrum analysis detecting queenlessness and defensive agitation."
-                                }
-                            ]}
-                            badge="Pathogen Defense"
-                            title="Disease & Thermal Probes"
-                            subtitle="In-hive VOC, acoustic & thermal sensors"
-                            dark={false}
-                        />
-
-                        {/* Slideshow 2: Field Telemetry & Gateway */}
-                        <ThreePhotoSlideshow
-                            slides={[
-                                {
-                                    image: "/images/diseases/gateway-solar-node.png",
-                                    title: "Autonomous Solar IoT Gateway",
-                                    subtitle: "High-gain dual antenna LTE gateway",
-                                    badge: "Solar Hub",
-                                    description: "Off-grid transmission hub powering up to 100 sensor nodes across a commercial apiary."
-                                },
-                                {
-                                    image: "/images/story/deployed-hive-antenna-1.png",
-                                    title: "IoT Hive Stand Deployment",
-                                    subtitle: "Solar antenna module on galvanized tin lid",
-                                    badge: "22 Deployed Hives",
-                                    description: "Autonomous transmission node standing on metal pole in Kenyan apiary during nighttime field check."
-                                },
-                                {
-                                    image: "/images/story/deployed-hive-antenna-2.png",
-                                    title: "Kenyan Top-Bar Hive Station",
-                                    subtitle: "Anti-termite pole mount with solar transmission unit",
-                                    badge: "45 Acres Served",
-                                    description: "Field station deployed at orchard boundaries to monitor pollinator foraging density in real time."
-                                }
-                            ]}
-                            badge="Field Hardware"
-                            title="Solar Gateways & Stands"
-                            subtitle="Autonomous field telemetry hubs"
-                            dark={false}
-                        />
-
-                        {/* Slideshow 3: Bio-Sensor Interaction */}
-                        <ThreePhotoSlideshow
-                            slides={[
-                                {
-                                    image: "/images/story/apisense-bees-closeup-2.png",
-                                    title: "Bee Interaction on ApiSense PCB",
-                                    subtitle: "Live forager on non-toxic sensor board",
-                                    badge: "Zero Rejection",
-                                    description: "Direct observation of healthy worker bee landing on the ApiSense probe without distress signals."
-                                },
-                                {
-                                    image: "/images/story/apisense-bees-cluster-1.png",
-                                    title: "Active Colony Surrounding Probe",
-                                    subtitle: "Hundreds of African honeybees on sensor",
-                                    badge: "Bee Behavior",
-                                    description: "Proves complete biological acceptance of the sensor probe inside the hive cavity."
-                                },
-                                {
-                                    image: "/images/story/apisense-bees-closeup-1.png",
-                                    title: "ApiSense Bio-Sensor Probe",
-                                    subtitle: "Multi-sensor probe in traditional log cavity",
-                                    badge: "Log Hive Validated",
-                                    description: "Real-time acoustic and temperature tracking inside occupied traditional log hives."
-                                }
-                            ]}
-                            badge="Biocompatibility"
-                            title="ApiSense Bio-Sensors"
-                            subtitle="Live bee interaction on PCB"
-                            dark={false}
-                        />
-
-                        {/* Slideshow 4: Scales & Comb Wax */}
-                        <ThreePhotoSlideshow
-                            slides={[
-                                {
-                                    image: "/images/diseases/hive-scale-loadcell.png",
-                                    title: "Under-Hive Continuous Scale",
-                                    subtitle: "Sub-milligram load cell telemetry",
-                                    badge: "Weight Telemetry",
-                                    description: "Tracks daily honey accumulation, nectar flow dynamics, robbing events, and biomass departures."
-                                },
-                                {
-                                    image: "/images/diseases/hive-comb-inspection-7.png",
-                                    title: "Detect Bee Diseases & Brood Health",
-                                    subtitle: "Early pathology detection on drawn brood frames",
-                                    badge: "Disease Detection",
-                                    description: "Visual and sensor-based screening of brood comb for American Foulbrood, chalkbrood, and Varroa-induced deformities."
-                                },
-                                {
-                                    image: "/images/story/bee-colony-device-wide.jpg",
-                                    title: "Thriving African Bee Cluster",
-                                    subtitle: "Dense colony mass around sensor",
-                                    badge: "Colony Vitality",
-                                    description: "Full-depth cluster density confirms non-invasive sensor presence with zero colony disruption."
-                                }
-                            ]}
-                            badge="Pathogen & Scales"
-                            title="Scales & Disease Screening"
-                            subtitle="Continuous scales & pathogen defense"
-                            dark={false}
-                        />
-                    </div>
-                </div>
-            </section>
-
-            {/* ═══════════════════════════════════════════════════════════════
                 SATELLITE DATA MONITORING — Split Layout
             ═══════════════════════════════════════════════════════════════ */}
             <section className="py-32 bg-neutral-50 relative overflow-hidden border-b border-neutral-200">
@@ -1650,7 +1490,7 @@ const Diseases = () => {
                                     Environmental Risk <span className="text-beeyield-green">Mapping</span>
                                 </h2>
                                 <p className="text-lg text-muted-foreground leading-relaxed">
-                                    The Apisense system harnesses real-time satellite telemetry to provide comprehensive insights into the macro-environmental conditions surrounding BeeYield apiaries in the <strong className="text-neutral-900">Kibwezi-Makueni agricultural corridor</strong>.
+                                    BeeYield harnesses real-time satellite telemetry to provide comprehensive insights into the macro-environmental conditions surrounding apiaries across the <strong className="text-neutral-900">Kibwezi-Makueni agricultural corridor</strong>.
                                 </p>
                             </div>
                             
@@ -1661,7 +1501,7 @@ const Diseases = () => {
                                     </div>
                                     <div>
                                         <h4 className="font-bold text-neutral-900 mb-2">Forage & Threat Overlay</h4>
-                                        <p className="text-sm text-muted-foreground leading-relaxed">By cross-referencing precise hive coordinates with satellite data on local flora blooms and agricultural chemical drift, Apisense dynamically generates heatmaps of potential environmental risks unique to the Kenyan climate.</p>
+                                        <p className="text-sm text-muted-foreground leading-relaxed">By cross-referencing precise hive coordinates with satellite data on local flora blooms and agricultural chemical drift, BeeYield dynamically generates heatmaps of potential environmental risks unique to the Kenyan climate.</p>
                                     </div>
                                 </div>
                                 <div className="bg-white p-6 hover:p-7 rounded-2xl shadow-[0_8px_30px_rgb(0,0,0,0.04)] hover:shadow-[0_20px_40px_rgb(0,0,0,0.08)] border border-neutral-100 hover:border-beeyield-green/30 transition-all duration-300 flex flex-col sm:flex-row gap-5 group">
@@ -1772,7 +1612,7 @@ const Diseases = () => {
                             Why This Matters for <span className="text-beeyield-green">Precision Pollination</span>
                         </h2>
                         <p className="text-lg text-muted-foreground leading-relaxed">
-                            In precision agriculture, the health of the hive directly correlates to the quality of the pollination and the ultimate crop yield. The integration of Apisense into BeeYield's operations provides crucial advantages for both the bees and the growers.
+                            In precision agriculture, the health of the hive directly correlates to the quality of the pollination and the ultimate crop yield. BeeYield's Bee Health Intelligence delivers crucial advantages for both honey bee colonies and the growers who depend on them.
                         </p>
                     </div>
 
@@ -1807,7 +1647,7 @@ const Diseases = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-                ADVANTAGE TABLE — BeeYield × Apisense
+                ADVANTAGE TABLE — BeeYield Bee Health
             ═══════════════════════════════════════════════════════════════ */}
             <section className="py-24 bg-[#FAFAF8] text-neutral-900 border-b border-neutral-200/80 relative overflow-hidden">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-5 pointer-events-none" />
@@ -1817,7 +1657,7 @@ const Diseases = () => {
                             Technology × Pollination
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-4 text-neutral-900">
-                            The BeeYield & Apisense <span className="text-beeyield-green">Advantage</span>
+                            The BeeYield <span className="text-beeyield-green">Bee Health Advantage</span>
                         </h2>
                     </div>
 
@@ -1825,7 +1665,7 @@ const Diseases = () => {
                         {/* Table Header */}
                         <div className="hidden md:grid md:grid-cols-3 gap-4 px-8 pb-4 border-b border-neutral-200">
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Feature</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Apisense Technology</span>
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Technology</span>
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Pollination Benefit</span>
                         </div>
 
@@ -1866,7 +1706,7 @@ const Diseases = () => {
                                 AI-Powered <span className="text-beeyield-green">Decision Making</span>
                             </h2>
                             <p className="text-lg text-muted-foreground leading-relaxed mb-10">
-                                When the Apisense system detects a risk in the hive, you immediately receive a notification with a diagnosis and recommendations for treating the colony and preventing the spread of disease within the apiary.
+                                When BeeYield detects a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
                             </p>
                             <div className="space-y-5">
                                 {aiCapabilities.map((cap, index) => (
@@ -1977,7 +1817,7 @@ const Diseases = () => {
                             Discover All the Benefits
                         </h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
-                        <p className="text-muted-foreground text-sm max-w-xl mx-auto">Why BeeYield's integration with Apisense delivers unmatched value for your apiary and pollination operations</p>
+                        <p className="text-muted-foreground text-sm max-w-xl mx-auto">Why BeeYield Bee Health Intelligence delivers unmatched protection for your bees and pollination operations</p>
                     </div>
 
                     <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto">
@@ -2010,27 +1850,26 @@ const Diseases = () => {
             </section>
 
             {/* ═══════════════════════════════════════════════════════════════
-                SYSTEM APISENSE — App Features + Hardware
+                BEEYIELD SYSTEM — App Features + Hardware
             ═══════════════════════════════════════════════════════════════ */}
             <section className="py-32 bg-beeyield-green text-white relative overflow-hidden">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-20 max-w-3xl mx-auto">
                         <Badge className="bg-white/20 text-white border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                            Apisense Pro AI & VitalSensor
+                            Ceba AI & BeeYield VitalSensor
                         </Badge>
-                        <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-6">Apisense Pro AI Platform</h2>
+                        <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-6">Ceba AI Platform</h2>
                         <p className="text-lg opacity-90 leading-relaxed mb-8">
-                            Apisense Pro AI combines pheromone-related hive signals, bioacoustic data, satellite data, frame inspection photos, and beekeeper notes with Biological Intelligence AI in one clear view of colony condition.
+                            Ceba AI combines pheromone-related hive signals, bioacoustic data, satellite data, frame inspection photos, and beekeeper notes with Biological Intelligence in one clear view of colony condition.
                         </p>
-                        <a
-                            href={APISENSE_BEE_HEALTH_URL}
-                            target="_blank"
-                            rel="noopener noreferrer"
+                        <button
+                            type="button"
+                            onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })}
                             className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-neutral-900 hover:bg-amber-300 font-bold text-xs transition-all shadow-lg"
                         >
-                            Explore Bee Health Intelligence on apisense.ai <ExternalLink className="w-4 h-4" />
-                        </a>
+                            Request BeeYield Colony Monitoring <ArrowRight className="w-4 h-4" />
+                        </button>
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-20">
@@ -2057,7 +1896,7 @@ const Diseases = () => {
                         <div className="text-center mb-12">
                             <h3 className="text-2xl font-bold mb-4">What Does the Solution Consist Of?</h3>
                             <p className="opacity-80 max-w-2xl mx-auto text-sm">
-                                The Apisense solution is built on modern monitoring devices that collect data from the hive in real time, combined with satellite data and weather forecasts.
+                                The BeeYield solution is built on modern in-hive monitoring devices that collect colony data in real time, combined with satellite telemetry and local weather forecasts.
                             </p>
                         </div>
                         {/* Sensor close-up image from field inspection */}
@@ -2069,7 +1908,7 @@ const Diseases = () => {
                         >
                             <img
                                 src={HIVE_INSPECTION_4}
-                                alt="Apisense IoT sensor probe installed between comb frames with worker bees"
+                                alt="BeeYield in-hive sensor probe installed between comb frames with worker bees"
                                 className="w-full h-56 md:h-80 object-cover"
                             />
                         </motion.div>
@@ -2113,10 +1952,10 @@ const Diseases = () => {
                                 Shaping the Future of Beekeeping
                             </Badge>
                             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-6">
-                                Try Apisense in Your Apiary — <span className="text-beeyield-green">2026 & Beyond</span>
+                                Protect Your Bees With BeeYield — <span className="text-beeyield-green">2026 & Beyond</span>
                             </h2>
                             <p className="text-neutral-600 mb-10 max-w-2xl mx-auto leading-relaxed font-medium">
-                                BeeYield's participation in the 2026 Apisense Global Field Research is more than just a technological upgrade — it is a commitment to the future of global food security. You will gain early access to innovative solutions and have a real impact on their development.
+                                BeeYield's 2026 Bee Health Field Program is more than a technological upgrade — it is a commitment to protecting honey bee colonies and strengthening food security. Partner apiaries gain early access to real-time colony health monitoring and disease prevention tools.
                             </p>
                             <Button
                                 size="lg"
@@ -2137,13 +1976,13 @@ const Diseases = () => {
                             Building a Global <span className="text-beeyield-green">Network of Partners</span>
                         </h2>
                         <p className="text-muted-foreground max-w-2xl mx-auto mb-16 leading-relaxed">
-                            BeeYield collaborates with leading partners worldwide, joining forces with beekeeping equipment manufacturers, industry organizations, and renowned universities. Apisense is supported by national and international beekeeping associations.
+                            BeeYield collaborates with commercial growers, beekeeping stewards, equipment builders, and research institutions to protect honey bees and advance sustainable pollination across East Africa.
                         </p>
 
                         <div className="grid sm:grid-cols-4 gap-6 max-w-4xl mx-auto">
                             {[
                                 { label: "Farmers", subtitle: "Community Orchards", icon: Globe, href: "" },
-                                { label: "Apisense", subtitle: "Biological Intelligence Partner", icon: Cpu, href: APISENSE_BEE_HEALTH_URL },
+                                { label: "BeeYield Labs", subtitle: "Colony Health & Diagnostics", icon: Cpu, href: "" },
                                 { label: "Intelligent Hives", subtitle: "Telemetry & Bio-Sensors", icon: Activity, href: "" },
                                 { label: "Global Research", subtitle: "Universities & Labs", icon: Sparkles, href: "" },
                             ].map((partner, i) => {

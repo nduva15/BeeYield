@@ -48,7 +48,7 @@ const Layout = ({ children }: LayoutProps) => {
 
   // "Building a Global Network of Partners" only shows on these pages.
   const partnersPaths = new Set([
-    '/diseases',
+
     '/ourstory',
     '/about',
     '/commitment',
