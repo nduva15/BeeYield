@@ -420,7 +420,7 @@ The core lesson for precision beekeeping is simple: **similar temperature number
 
 ![Shaded yellow Langstroth hives on raised stands in Kibwezi equipped for continuous telemetry](/images/apiary/beeyield-apiary-36.jpg)
 
-That is why **BeeYield In-Hive Intelligence**—deploying **ApiSense** in-hive sensing hardware in the field as part of our partnership—never reads temperature in isolation. By combining internal thermal profiles with **ambient weather, relative humidity, acoustic frequency signatures, and under-hive scale weight**, our platform gives beekeepers and commercial orchards clear, verified insight into what their colonies are actually doing—before a swarm leaves, before chalkbrood takes hold, and before heat stress costs a harvest.
+That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive sensing hardware in the field as part of our partnership—never reads temperature in isolation. By combining internal thermal profiles with **ambient weather, relative humidity, acoustic frequency signatures, and under-hive scale weight**, our platform gives beekeepers and commercial orchards clear, verified insight into what their colonies are actually doing—before a swarm leaves, before chalkbrood takes hold, and before heat stress costs a harvest.
 
 ---
 
@@ -1982,11 +1982,11 @@ Our field data across commercial mango blocks in Makueni proves that growers dep
 
 ---
 
-## The Technological Breakthrough: ApiSense Sensors Deployed by BeeYield
+## The Technological Breakthrough: Apisense Sensors Deployed by BeeYield
 
 How can a grower verify hive quality before boxes are placed in the orchard? 
 
-At **BeeYield**, we eliminate the guesswork. As part of our partnership with ApiSense, hives deployed under our commercial programs are monitored using **ApiSense IoT technology**:
+At **BeeYield**, we eliminate the guesswork. As part of our partnership with Apisense, hives deployed under our commercial programs are monitored using **Apisense IoT technology**:
 
 ![BeeYield Apisense sensor inserted into comb frames](/images/pollination/apisense-sensor-comb-inspection.png)
 
