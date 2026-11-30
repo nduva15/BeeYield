@@ -1536,7 +1536,7 @@ export default function About() {
                 <span className="text-amber-400 font-semibold uppercase tracking-wider text-[11px]">Global Partners:</span>
                 <span className="font-medium text-foreground">Farmers</span>
                 <span>•</span>
-                <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="text-foreground hover:text-amber-400 transition-colors">ApiSense</a>
+                <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="text-foreground hover:text-amber-400 transition-colors">Apisense</a>
                 <span>•</span>
                 <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer" className="text-foreground hover:text-amber-400 transition-colors">Intelligent Hives</a>
               </div>

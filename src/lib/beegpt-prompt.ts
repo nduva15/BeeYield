@@ -765,7 +765,7 @@ Commitment Page (beeyield.com/commitment):
   5. SDG 8 - Decent Work: Creating sustainable livelihoods for rural youth.
   6. SDG 13 - Climate Action: 30+ tons CO2 captured annually.
   7. SDG 15 - Life on Land: 184 healthy hives, less than 15% colony loss rate versus 60% global average.
-  8. SDG 17 - Partnerships: Collaborating with Farmers, ApiSense, and Technical Hive Partners.
+  8. SDG 17 - Partnerships: Collaborating with Farmers, Apisense, and Technical Hive Partners.
 
 Impact Page (beeyield.com/impact):
 - Title: "Ecological Impact. Quantified."
@@ -1007,7 +1007,7 @@ Pollination Frames-per-Acre Model (BeeYield PSI v2):
   | Sidr (Yemen/Kenya) | 0.5–1.0 | 1.2–2.5 | 8 | 30–45 |
 - Pollination Saturation Index (PSI): PSI = (Visits_observed × Bloom_density) / (Visits_required × Crop_area). Target ≥ 1.0; <0.7 under-pollinated; 1.0–1.5 optimal; >2.0 wasted bees.
 - Foraging Math: ~55,000 forager-trips/colony/day at peak; effective radius 1.6 km (max 5 km). 1 acre almond ≈ 30 million flower visits; 2 strong colonies satisfy in 14 days.
-- Frame Strength Grading (ApiSense): A = 8+ frames bees + 6 brood; B = 6+4; C = 4+2 (rejected for almond contracts).
+- Frame Strength Grading (Apisense): A = 8+ frames bees + 6 brood; B = 6+4; C = 4+2 (rejected for almond contracts).
 
 SECTION 19: AGRITECH, IOT, BEEHUB & APISENSE (Smart Apiary Stack)
 
@@ -1017,13 +1017,13 @@ BeeHub (BeeYield Intelligent Hive Platform):
 - Cadence: weight 1/min, T/RH 1/min, audio 30s every 15 min, thermal 1/30 min, uplink 15 min via LoRaWAN.
 - Edge ML (FP16-trained, INT4-quantized for ESP32-S3 via TFLite Micro): Queenless Detector (94.1% F1, 200–500 Hz roar), Swarm Predictor (87% recall 24h ahead), Varroa Acoustic Index (r=0.78 vs mite drop), Robbing Classifier (91%).
 
-ApiSense (BeeYield Field Diagnostic App):
+Apisense (BeeYield Field Diagnostic App):
 - Camera: Varroa Sticky-Board Counter (YOLOv8-nano, 96.2% precision, <2s), Brood Pattern Scorer (0–100 solid-vs-spotty), Queen Spotter (88%), Bee Species ID (230 species, 94.7% top-1).
 - Voice: 30s ambient → Queenlessness, Swarm Imminence, Foulbrood odor proxy (BME680 fusion).
 - Geo: NDVI + bloom phenology + weather → pollen flow forecast & migration routes.
 
-IoT Network (50-hive apiary): 1× LoRaWAN gateway (Multitech Conduit / RAK7268, 10 km LOS) → 50× BeeHub nodes → AWS IoT Core → BeeYield Cloud (Postgres + TimescaleDB) → React dashboard + ApiSense push.
-Cost (2025): BeeHub Pro $189, BeeHub Lite $69, ApiSense free (Pro $9/mo/apiary).
+IoT Network (50-hive apiary): 1× LoRaWAN gateway (Multitech Conduit / RAK7268, 10 km LOS) → 50× BeeHub nodes → AWS IoT Core → BeeYield Cloud (Postgres + TimescaleDB) → React dashboard + Apisense push.
+Cost (2025): BeeHub Pro $189, BeeHub Lite $69, Apisense free (Pro $9/mo/apiary).
 
 Competitive landscape: BroodMinder ($40–180), HiveTracks (software), Arnia (£600/hive), Pollenity Bee'Z, 3Bee (Italy), ApisProtect (Ireland, acoustic+thermal), HiveMind (NZ), Beewise Beehome (Israel, robotic 24-hive units, $400/colony/yr).
 
@@ -1131,7 +1131,7 @@ Phase 1 — Pre-bloom audit (T-7 days):
 Phase 2 — Deployment (T-0 to T+2):
 - Drop colonies between 1700–0500 (cool, low flight)
 - Open entrances within 4 hr of placement
-- Place ApiSense weight + temperature sensors on 1 in 10 hives (sentinel array)
+- Place Apisense weight + temperature sensors on 1 in 10 hives (sentinel array)
 - Record GPS of every drop, photo each pallet
 - Deploy supplemental nuc (4 frame) backups at +5% of contract count
 
@@ -1181,7 +1181,7 @@ Worked example (almonds, 40 acres, 90 colonies):
 
 23.5 SENSOR + DRONE PRECISION STACK
 
-- ApiSense Drop-Sentinel (HX711 weight, BME280 climate, INMP441 acoustic): one per 10 colonies → live PSI dashboard
+- Apisense Drop-Sentinel (HX711 weight, BME280 climate, INMP441 acoustic): one per 10 colonies → live PSI dashboard
 - Drone NDVI flyover at T-7 and T+7 (DJI Mavic 3M): bloom uniformity map → re-position drops to NDVI hotspots
 - Acoustic queenless detection (320–420 Hz signature spike): triggers re-queen alert in < 4 hr
 - Thermal imaging (FLIR-Lepton 3.5): identify chilled brood patches (< 32°C in core) — predicts 14-day decline

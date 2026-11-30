@@ -535,7 +535,7 @@ export const DEVICE_CATEGORIES: {
     badgeColor: "bg-purple-500/10 text-purple-700 dark:text-purple-400 border-purple-500/30",
     description: "Early Varroa detection, American Foulbrood scanner & biosecurity traps",
     defaultTypes: [
-      "ApiSense Early Varroa Optical & Acoustic Detector",
+      "Apisense Early Varroa Optical & Acoustic Detector",
       "AI Brood Disease & Foulbrood (AFB) Diagnostic Scanner",
       "Small Hive Beetle (SHB) & Wax Moth Telemetry Trap",
       "Colony Depletion & Queen Mortality Warning Sensor",
@@ -740,49 +740,49 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-dis-001",
     category: "disease_devices",
-    deviceType: "ApiSense Early Varroa Optical & Acoustic Detector",
+    deviceType: "Apisense Early Varroa Optical & Acoustic Detector",
     serial: "VARROA-KBZ-001",
     hiveCode: "KIB-001",
     status: "optimal",
     lastSync: "5 mins ago",
     telemetrySummary: "Mite Load: 0.2 / 100 bees (Safe Below 1.0 Threshold)",
-    model: "ApiSense VarroaSense Acoustic AI",
+    model: "Apisense VarroaSense Acoustic AI",
     installedAt: "2025-06-15",
   },
   {
     id: "dev-dis-002",
     category: "disease_devices",
-    deviceType: "ApiSense Early Varroa Optical & Acoustic Detector",
+    deviceType: "Apisense Early Varroa Optical & Acoustic Detector",
     serial: "VARROA-KBZ-002",
     hiveCode: "KIB-002",
     status: "optimal",
     lastSync: "9 mins ago",
     telemetrySummary: "Mite Load: 0.3 / 100 bees (Safe)",
-    model: "ApiSense VarroaSense Acoustic AI",
+    model: "Apisense VarroaSense Acoustic AI",
     installedAt: "2025-06-15",
   },
   {
     id: "dev-dis-003",
     category: "disease_devices",
-    deviceType: "ApiSense Early Varroa Optical & Acoustic Detector",
+    deviceType: "Apisense Early Varroa Optical & Acoustic Detector",
     serial: "VARROA-KBZ-003",
     hiveCode: "KIB-003",
     status: "optimal",
     lastSync: "18 mins ago",
     telemetrySummary: "Mite Load: 0.1 / 100 bees (Clean)",
-    model: "ApiSense VarroaSense Acoustic AI",
+    model: "Apisense VarroaSense Acoustic AI",
     installedAt: "2025-07-02",
   },
   {
     id: "dev-dis-004",
     category: "disease_devices",
-    deviceType: "ApiSense Early Varroa Optical & Acoustic Detector",
+    deviceType: "Apisense Early Varroa Optical & Acoustic Detector",
     serial: "VARROA-KBZ-004",
     hiveCode: "KIB-004",
     status: "optimal",
     lastSync: "22 mins ago",
     telemetrySummary: "Mite Load: 0.2 / 100 bees (Safe)",
-    model: "ApiSense VarroaSense Acoustic AI",
+    model: "Apisense VarroaSense Acoustic AI",
     installedAt: "2025-07-02",
   },
   {
@@ -1752,8 +1752,8 @@ function PairVitalSensorModal({
                     <option value="Intelligent Hives Brood Monitor BM-300">
                       Intelligent Hives Brood Monitor BM-300
                     </option>
-                    <option value="ApiSense VarroaSense Acoustic AI (Pathogen & Swarm Detection)">
-                      ApiSense VarroaSense Acoustic AI (Optical/Acoustic)
+                    <option value="Apisense VarroaSense Acoustic AI (Pathogen & Swarm Detection)">
+                      Apisense VarroaSense Acoustic AI (Optical/Acoustic)
                     </option>
                   </>
                 )}
@@ -5565,8 +5565,8 @@ function AddDeviceModal({
       setDeviceType("Microclimate Weather Station (Open-Meteo Gateway)");
       setModel("Apisense Solar LoRa Gateway v3");
     } else if (category === "disease_devices") {
-      setDeviceType("ApiSense Early Varroa Optical & Acoustic Detector");
-      setModel("ApiSense VarroaSense Acoustic AI");
+      setDeviceType("Apisense Early Varroa Optical & Acoustic Detector");
+      setModel("Apisense VarroaSense Acoustic AI");
     }
   }, [category]);
 
@@ -5670,7 +5670,7 @@ function AddDeviceModal({
                 } else if (e.target.value.toLowerCase().includes("vital")) {
                   setModel("Apisense VitalSensor v2.4");
                 } else if (e.target.value.toLowerCase().includes("varroa")) {
-                  setModel("ApiSense VarroaSense Acoustic AI");
+                  setModel("Apisense VarroaSense Acoustic AI");
                 } else if (e.target.value.toLowerCase().includes("weather")) {
                   setModel("Apisense Solar LoRa Gateway v3");
                 }

@@ -1295,7 +1295,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     rel="noopener noreferrer"
                     className="hover:text-honey transition-colors inline-flex items-center gap-1"
                   >
-                    ApiSense <ExternalLink className="w-3 h-3" />
+                    Apisense <ExternalLink className="w-3 h-3" />
                   </a>
                   <span>•</span>
                   <a

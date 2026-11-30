@@ -635,7 +635,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
                   className={inputCls}
                   value={assumptions.hhi_source || ""}
                   onChange={(e) => setAssumptions((a) => ({ ...a, hhi_source: e.target.value }))}
-                  placeholder="e.g. ApiSense IoT 30-day rolling avg, calibrated 2025-04-10"
+                  placeholder="e.g. Apisense IoT 30-day rolling avg, calibrated 2025-04-10"
                 />
               </Field>
               <Field label="Data caveats">

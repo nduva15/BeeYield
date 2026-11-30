@@ -84,7 +84,7 @@ const FIELD_INSPECTION_PHOTOS = [
     {
         src: "/images/diseases/hive-inspection-1.png",
         title: "In-Hive Sensor Deployment",
-        subtitle: "ApiSense in-hive VitalSensor installed vertically between brood frames",
+        subtitle: "Apisense in-hive VitalSensor installed vertically between brood frames",
         tag: "Active Telemetry",
         detail: "Real-time gas & acoustic sampling probe monitoring hive environment without disturbing colony routine."
     },
@@ -348,7 +348,7 @@ const Diseases = () => {
     const howItWorks = [
         {
             title: "Pheromone & Gas Signals",
-            description: "ApiSense VitalSensor—deployed by BeeYield as part of our partnership—continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
+            description: "Apisense VitalSensor—deployed by BeeYield as part of our partnership—continuously analyzes pheromone-related signals and air composition inside the hive, tracking volatile organic compounds (VOCs), CO₂, and NOx without disturbing the colony.",
             icon: <Thermometer className="h-7 w-7" />,
         },
         {
@@ -377,7 +377,7 @@ const Diseases = () => {
         },
         {
             title: "Reduced Chemical Intervention",
-            description: "Because ApiSense VitalSensor and Ceba AI detect colony diseases at their earliest stages, beekeepers can drastically reduce the need for heavy chemical treatments. This lowers apiary management costs and keeps pollination natural and safe for bees and the surrounding agricultural ecosystem.",
+            description: "Because Apisense VitalSensor and Ceba AI detect colony diseases at their earliest stages, beekeepers can drastically reduce the need for heavy chemical treatments. This lowers apiary management costs and keeps pollination natural and safe for bees and the surrounding agricultural ecosystem.",
             icon: <Droplets className="h-7 w-7" />,
             badge: "Natural Pollination",
         },
@@ -477,16 +477,16 @@ const Diseases = () => {
 
     const faqs = [
         {
-            question: "What is ApiSense Biological Intelligence and how does BeeYield deploy it?",
-            answer: "Biological Intelligence is ApiSense's technology combining biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental telemetry. As part of our partnership, BeeYield deploys ApiSense sensors alongside Ceba AI across East African colonies to spot health risks before problems become visible."
+            question: "What is Apisense Biological Intelligence and how does BeeYield deploy it?",
+            answer: "Biological Intelligence is Apisense's technology combining biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental telemetry. As part of our partnership, BeeYield deploys Apisense sensors alongside Ceba AI across East African colonies to spot health risks before problems become visible."
         },
         {
-            question: "What is the difference between ApiSense VitalSensor and Ceba AI?",
-            answer: "ApiSense VitalSensor—deployed in our hives through the BeeYield × ApiSense partnership—is installed directly inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Ceba AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view—providing early disease risk detection and actionable recommendations."
+            question: "What is the difference between Apisense VitalSensor and Ceba AI?",
+            answer: "Apisense VitalSensor—deployed in our hives through the BeeYield × Apisense partnership—is installed directly inside the hive to continuously monitor pheromone-related signals, bioacoustic soundscapes, and microclimate conditions without unnecessary disturbance. Ceba AI brings together those in-hive signals, satellite data, frame inspection photos, and beekeeper notes in one clear view—providing early disease risk detection and actionable recommendations."
         },
         {
             question: "How accurate is BeeYield in detecting bee diseases and predicting spread?",
-            answer: "ApiSense VitalSensor deployed by BeeYield and paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
+            answer: "Apisense VitalSensor deployed by BeeYield and paired with Ceba AI supports early recognition of risk patterns associated with serious colony threats—including Foulbrood, Nosema, and Varroa—achieving up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction."
         },
         {
             question: "How does BeeYield Colony Health Intelligence benefit precision pollination?",
@@ -494,11 +494,11 @@ const Diseases = () => {
         },
         {
             question: "Is the BeeYield monitoring system resistant to harsh weather conditions?",
-            answer: "When installed according to instructions, ApiSense in-hive sensors deployed through BeeYield are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
+            answer: "When installed according to instructions, Apisense in-hive sensors deployed through BeeYield are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
         },
         {
             question: "Can I pilot BeeYield Colony Health in my apiary before full deployment?",
-            answer: "Yes. Through BeeYield's participation in the 2026 ApiSense Global Field Research program, commercial apiaries and partner farms can pilot ApiSense VitalSensor and Ceba AI in live honey bee colonies and experience early disease detection in action."
+            answer: "Yes. Through BeeYield's participation in the 2026 Apisense Global Field Research program, commercial apiaries and partner farms can pilot Apisense VitalSensor and Ceba AI in live honey bee colonies and experience early disease detection in action."
         },
         {
             question: "Why does the system combine in-hive signals with satellite data and inspection photos?",
@@ -510,7 +510,7 @@ const Diseases = () => {
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
                 title="Colony Health Intelligence & Disease Detection | BeeYield"
-                description="Protecting honey bees through biological intelligence. BeeYield partners with ApiSense, combining in-hive VitalSensor telemetry with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
+                description="Protecting honey bees through biological intelligence. BeeYield partners with Apisense, combining in-hive VitalSensor telemetry with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
                 keywords="BeeYield, Colony Health, Biological Intelligence, Colony Health Intelligence, Pollination Intelligence, VitalSensor, Ceba AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"
@@ -635,7 +635,7 @@ const Diseases = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
                                 <img
                                     src={HIVE_INSPECTION_2}
-                                    alt="ApiSense in-hive VitalSensor probe deployed inside active BeeYield beehive cluster"
+                                    alt="Apisense in-hive VitalSensor probe deployed inside active BeeYield beehive cluster"
                                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -852,20 +852,20 @@ const Diseases = () => {
                       className="space-y-6"
                   >
                       <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider mb-2 inline-block">
-                          BeeYield × ApiSense Field Mission
+                          BeeYield × Apisense Field Mission
                       </Badge>
                       <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight">
                         The future of resilient agriculture starts with{" "}
                         <span className="text-beeyield-green">healthier bees.</span>
                       </h2>
                       <p className="text-lg text-muted-foreground leading-relaxed pt-2">
-                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">ApiSense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. Together, we bring ApiSense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive telemetry into timely action for bees.
+                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">Apisense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. Together, we bring Apisense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive telemetry into timely action for bees.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
                         This helps beekeepers and pollination teams understand what is happening earlier, detect risks before problems become visible, and make better-informed decisions.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
-                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Through our partnership with ApiSense, BeeYield deploys this technology to both <strong className="text-neutral-900">understand colony health</strong> and <strong className="text-neutral-900">measure pollination performance</strong>.
+                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Through our partnership with Apisense, BeeYield deploys this technology to both <strong className="text-neutral-900">understand colony health</strong> and <strong className="text-neutral-900">measure pollination performance</strong>.
                       </p>
                   </motion.div>
  
@@ -883,10 +883,10 @@ const Diseases = () => {
                       </div>
                       <h3 className="text-2xl sm:text-3xl font-bold tracking-tight text-neutral-900 leading-tight">
                           Biological Intelligence, <br />
-                          <span className="text-beeyield-green">powered by ApiSense, deployed by BeeYield</span>
+                          <span className="text-beeyield-green">powered by Apisense, deployed by BeeYield</span>
                       </h3>
                       <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
-                          <strong className="text-neutral-900">Biological Intelligence</strong> is ApiSense&apos;s technology layer that connects living systems with data and AI. As part of our partnership, <strong className="text-neutral-900">BeeYield</strong> deploys ApiSense&apos;s in-hive sensing alongside biological, acoustic, environmental, geospatial, and satellite-derived data, creating a continuously evolving picture of how honey bee colonies behave and thrive.
+                          <strong className="text-neutral-900">Biological Intelligence</strong> is Apisense&apos;s technology layer that connects living systems with data and AI. As part of our partnership, <strong className="text-neutral-900">BeeYield</strong> deploys Apisense&apos;s in-hive sensing alongside biological, acoustic, environmental, geospatial, and satellite-derived data, creating a continuously evolving picture of how honey bee colonies behave and thrive.
                       </p>
                       <div className="bg-white p-5 rounded-2xl border border-emerald-200/80 shadow-sm">
                           <p className="font-bold text-neutral-900 leading-relaxed flex items-start gap-3">
@@ -895,7 +895,7 @@ const Diseases = () => {
                           </p>
                       </div>
                       <p className="text-sm text-neutral-600 leading-relaxed font-medium">
-                          Built on ApiSense&apos;s foundation and deployed across BeeYield&apos;s apiaries as part of our partnership, <strong className="text-neutral-900">Colony Health Intelligence</strong> and <strong className="text-neutral-900">Pollination Intelligence</strong> translate this capability into real-world protection for bees and harvests.
+                          Built on Apisense&apos;s foundation and deployed across BeeYield&apos;s apiaries as part of our partnership, <strong className="text-neutral-900">Colony Health Intelligence</strong> and <strong className="text-neutral-900">Pollination Intelligence</strong> translate this capability into real-world protection for bees and harvests.
                       </p>
                       
                       <div className="pt-2 flex flex-col sm:flex-row gap-3">
@@ -932,7 +932,7 @@ const Diseases = () => {
                               </div>
                               <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Colony Health Intelligence</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Through our official partnership with <strong className="text-neutral-900">ApiSense</strong>, in-hive VitalSensor probes monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
+                                  Through our official partnership with <strong className="text-neutral-900">Apisense</strong>, in-hive VitalSensor probes monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
                               </p>
                           </div>
                           <div>
@@ -940,7 +940,7 @@ const Diseases = () => {
                                   to="/partners"
                                   className="inline-flex items-center gap-2 font-bold text-sm text-beeyield-green hover:text-emerald-700 transition-colors"
                               >
-                                  Explore Our ApiSense Partnership <ArrowRight className="h-4 w-4" />
+                                  Explore Our Apisense Partnership <ArrowRight className="h-4 w-4" />
                               </Link>
                           </div>
                       </motion.div>
@@ -996,7 +996,7 @@ const Diseases = () => {
                                     <span className="text-beeyield-green">before problems become visible</span>
                                 </h2>
                                 <p className="text-base text-neutral-700 leading-relaxed">
-                                    <strong className="text-neutral-900">ApiSense VitalSensor with Ceba AI</strong>, deployed by BeeYield, is an intelligent hive monitoring system built to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                    <strong className="text-neutral-900">Apisense VitalSensor with Ceba AI</strong>, deployed by BeeYield, is an intelligent hive monitoring system built to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
                                 </p>
                                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                                     Installed directly in the hive, <strong className="text-neutral-900">VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Ceba AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
@@ -1239,7 +1239,7 @@ const Diseases = () => {
                                 AI-Powered <span className="text-beeyield-green">Decision Making</span>
                             </h2>
                             <p className="text-lg text-muted-foreground leading-relaxed mb-10">
-                                When ApiSense VitalSensor and Ceba AI detect a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
+                                When Apisense VitalSensor and Ceba AI detect a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
                             </p>
                             <div className="space-y-5">
                                 {aiCapabilities.map((cap, index) => (
@@ -1533,7 +1533,7 @@ const Diseases = () => {
                         {/* Table Header */}
                         <div className="hidden md:grid md:grid-cols-3 gap-4 px-8 pb-4 border-b border-neutral-200">
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Feature</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Technology (ApiSense + Ceba AI)</span>
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Technology (Apisense + Ceba AI)</span>
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Pollination Benefit</span>
                         </div>
 

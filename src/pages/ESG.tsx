@@ -308,7 +308,7 @@ const ESG = () => {
               slides={[
                 {
                   image: ESG_IMAGES.apisenseCloseup1,
-                  title: "ApiSense Probe in Log Hive",
+                  title: "Apisense Probe in Log Hive",
                   subtitle: "Multi-sensor probe in traditional log cavity",
                   badge: "Social Impact",
                   description: "Traditional log and top-bar hives modernized with non-invasive sensors to train local beekeepers."
@@ -318,19 +318,19 @@ const ESG = () => {
                   title: "Worker Bee on Sensor PCB",
                   subtitle: "Live forager on non-toxic sensor board",
                   badge: "Zero Rejection",
-                  description: "Direct observation of healthy worker bee landing on the ApiSense probe without distress signals."
+                  description: "Direct observation of healthy worker bee landing on the Apisense probe without distress signals."
                 },
                 {
                   image: ESG_IMAGES.apisenseCluster1,
                   title: "Active Colony Around Probe",
                   subtitle: "Hundreds of bees clustered on sensor",
                   badge: "105+ Acres Served (and counting)",
-                  description: "Dense bee cluster surrounding the in-hive ApiSense probe, showing zero repellent behavior."
+                  description: "Dense bee cluster surrounding the in-hive Apisense probe, showing zero repellent behavior."
                 }
               ]}
               badge="Social Impact"
               title="Community Bio-Sensors"
-              subtitle="ApiSense sensor adoption"
+              subtitle="Apisense sensor adoption"
               dark={false}
             />
 
@@ -512,7 +512,7 @@ const ESG = () => {
               <div className="rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 aspect-[4/3] bg-neutral-900">
                 <img
                   src={ESG_IMAGES.apisenseCluster2}
-                  alt="ApiSense sensor node surrounded by worker bees in hive"
+                  alt="Apisense sensor node surrounded by worker bees in hive"
                   className="w-full h-full object-cover"
                 />
               </div>

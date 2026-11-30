@@ -8,7 +8,7 @@ const partners = [
     icon: Globe,
   },
   {
-    name: "ApiSense",
+    name: "Apisense",
     url: "https://apisense.ai/en",
     logo: "/partners/apisense.png",
     subtitle: "IoT Disease Detection • Poland",

@@ -1023,7 +1023,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
               <span className="text-amber-400 font-semibold uppercase tracking-wider text-[10px]">Partners:</span>
               <span className="text-foreground/80">Farmers</span>
               <span>•</span>
-              <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="hover:text-amber-400 transition-colors">ApiSense</a>
+              <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="hover:text-amber-400 transition-colors">Apisense</a>
               <span>•</span>
               <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer" className="hover:text-amber-400 transition-colors">Intelligent Hives</a>
             </div>

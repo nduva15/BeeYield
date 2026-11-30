@@ -206,8 +206,8 @@ const Media = () => {
       acres: 18,
       iotRole: "Early Hive Disease Alerts",
       quote:
-        "BeeYield has been completely life changing for our farm. When a varroa mite infestation threatened our colonies, ApiSense tech identified the hive unusual buzzing sounds early, warning us before the bees got sick. That timely intervention saved our hives and protected all 18 acres of blooming mangoes.",
-      shortQuote: "BeeYield has been life changing. ApiSense tech helped identify varroa in time to save our hives.",
+        "BeeYield has been completely life changing for our farm. When a varroa mite infestation threatened our colonies, Apisense tech identified the hive unusual buzzing sounds early, warning us before the bees got sick. That timely intervention saved our hives and protected all 18 acres of blooming mangoes.",
+      shortQuote: "BeeYield has been life changing. Apisense tech helped identify varroa in time to save our hives.",
       image: "/images/pollination/mango-orchard-pink-panicles.png",
       badgeColor: "bg-rose-500/15 text-rose-800 border-rose-300 dark:text-rose-200",
     },
@@ -437,7 +437,7 @@ const Media = () => {
       badge: "Canopy in Full Bloom",
       badgeColor: "bg-rose-500/15 text-rose-700 border-rose-300 dark:text-rose-300",
       description:
-        "Flowering mango panicles exhibiting vibrant pink hues across Farmer Christopher's 18-acre orchard in Kiunduani. Protected by ApiSense early varroa detection, vigorous colonies push foragers into the high branches where natural wind pollination fails.",
+        "Flowering mango panicles exhibiting vibrant pink hues across Farmer Christopher's 18-acre orchard in Kiunduani. Protected by Apisense early varroa detection, vigorous colonies push foragers into the high branches where natural wind pollination fails.",
       image: "/images/pollination/mango-orchard-pink-panicles.png",
       thumbLabel: "Pink Panicles",
       cropType: "Mangoes",
@@ -755,12 +755,12 @@ const Media = () => {
         {
           farmer: "Farmer Christopher",
           location: "Kiunduani, Makueni",
-          role: "Commercial Mango Farmer • ApiSense Partner",
+          role: "Commercial Mango Farmer • Apisense Partner",
           acres: 18,
           description:
-            "BeeYield has been genuinely life-changing for our family and farm. When Varroa mite threatened our apiaries during the flowering surge, ApiSense technology detected the subtle acoustic frequency shifts inside the brood chamber in time. That early warning allowed us to treat colonies immediately, preserving pollination vigor across all 18 acres of mango blooms.",
+            "BeeYield has been genuinely life-changing for our family and farm. When Varroa mite threatened our apiaries during the flowering surge, Apisense technology detected the subtle acoustic frequency shifts inside the brood chamber in time. That early warning allowed us to treat colonies immediately, preserving pollination vigor across all 18 acres of mango blooms.",
           quote:
-            "BeeYield has been life changing. ApiSense tech helped identify varroa in time to save our hives and secure our best harvest ever.",
+            "BeeYield has been life changing. Apisense tech helped identify varroa in time to save our hives and secure our best harvest ever.",
           stats: [
             { label: "Early Detection", value: "Varroa Saved" },
             { label: "Acres Pollinated", value: "18" },
@@ -806,7 +806,7 @@ const Media = () => {
           stats: [
             { label: "Fruit Retention", value: "+30%" },
             { label: "Acres Pollinated", value: "25" },
-            { label: "Device Tier", value: "ApiSense IoT" },
+            { label: "Device Tier", value: "Apisense IoT" },
           ],
           image: "/images/pollination/citrus-grove-drip-irrigation.jpg",
           fieldPhotoCaption: "25 Acres Drip Citrus Grove • Farmer Clement, Kibarani",

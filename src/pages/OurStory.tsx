@@ -358,7 +358,7 @@ const OurStory = () => {
                 "Timothy left his job to work on the hives full time. On 28 July 2025 we started offering pollination, and the farms we served got noticeably better yields. In 2026 we partnered with Apisense and Intelligent Hives, put sensors inside our hives and out in the fields, and became an IoT precision pollination company.",
               ],
               image: STORY_IMAGES.apisenseCloseup2,
-              alt: "ApiSense sensor PCB with worker bee landed on the device inside a Kenyan hive",
+              alt: "Apisense sensor PCB with worker bee landed on the device inside a Kenyan hive",
               caption: "Sensors in the hive · data in the farmer's hands",
             },
           ].map((ch, i) => (
@@ -607,14 +607,14 @@ const OurStory = () => {
               slides={[
                 {
                   image: STORY_IMAGES.apisenseCloseup1,
-                  title: "ApiSense Bio-Sensor Probe",
+                  title: "Apisense Bio-Sensor Probe",
                   subtitle: "In-hive probe installed inside log hive cavity",
                   badge: "Kibwezi Origin",
                   description: "Initial hardware prototypes tested in traditional log hives to monitor internal brood microclimate non-invasively."
                 },
                 {
                   image: STORY_IMAGES.apisenseCloseup2,
-                  title: "Forager Bee on ApiSense PCB",
+                  title: "Forager Bee on Apisense PCB",
                   subtitle: "Live worker bee landed directly on sensor board",
                   badge: "Zero Rejection",
                   description: "Worker bees accept the electronic hardware immediately, navigating the sensor board without alarm responses."

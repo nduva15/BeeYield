@@ -112,7 +112,7 @@ const CommitmentPage = () => {
       title: "Partnerships for the Goals",
       description:
         "We collaborate with strategic partners to scale our impact and share knowledge across borders, building a resilient ecosystem for bees and people.",
-      impact: "Partnering with Farmers, ApiSense & Intelligent Hives",
+      impact: "Partnering with Farmers, Apisense & Intelligent Hives",
       color: "from-blue-700 to-blue-900",
       icon: Heart,
     },

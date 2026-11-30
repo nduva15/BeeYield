@@ -326,7 +326,7 @@ class ApisenseSyncManager {
         { name: targetSerial },
         { namePrefix: "H261" },
         { namePrefix: "Apisense" },
-        { namePrefix: "ApiSense" }
+        { namePrefix: "Apisense" }
       ];
 
       const optionalServices = [
