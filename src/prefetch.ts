@@ -18,6 +18,7 @@ export const routeMap: Record<string, () => Promise<any>> = {
 
     '/precision-pollination': () => import('@/pages/PrecisionPollination'),
     '/pollination-solutions': () => import('@/pages/PollinationSolutions'),
+    '/partners': () => import('@/pages/PollinationSolutions'),
     '/in-land-pollination': () => import('@/pages/InLandPollinationPlatform'),
     '/crops-we-pollinate': () => import('@/pages/CropsWePollinate'),
     '/pollination-request': () => import('@/pages/PollinationRequest'),

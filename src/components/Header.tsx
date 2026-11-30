@@ -130,8 +130,8 @@ const Header = () => {
             Colony Health
           </Link>
 
-          <Link to="/pollination-solutions" className={tileClass("teal", isActive("/pollination-solutions"))}>
-            Investors
+          <Link to="/partners" className={tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))}>
+            Partners
           </Link>
 
           <Link to="/shop" onPrefetch={prefetchShop} className={tileClass("orange", isActive("/shop"))}>
@@ -197,7 +197,7 @@ const Header = () => {
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
                     { label: 'Colony Health', to: '/diseases' },
-                    { label: 'Investors', to: '/pollination-solutions' },
+                    { label: 'Partners', to: '/partners' },
                     { label: 'Shop', to: '/shop' },
                   ].map((item) => (
                     <DropdownMenuItem key={item.to} asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
@@ -297,11 +297,11 @@ const Header = () => {
                 Colony Health
               </Link>
               <Link
-                to="/pollination-solutions"
+                to="/partners"
                 onClick={() => setIsMenuOpen(false)}
-                className={`${tileClass("teal", isActive("/pollination-solutions"))} rounded-xl py-2.5`}
+                className={`${tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))} rounded-xl py-2.5`}
               >
-                Investors
+                Partners
               </Link>
               <Link
                 to="/shop"

@@ -204,6 +204,7 @@ root.render(
                                                         <Route path="/verify/:code" element={<Traceability />} />
                                                         <Route path="/precision-pollination" element={<PrecisionPollination />} />
                                                         <Route path="/pollination-solutions" element={<PollinationSolutions />} />
+                                                        <Route path="/partners" element={<PollinationSolutions />} />
                                                         <Route path="/in-land-pollination" element={<InLandPollination />} />
                                                         <Route path="/crops-we-pollinate" element={<CropsWePollinate />} />
                                                         <Route path="/pollination-request" element={<PollinationRequest />} />
