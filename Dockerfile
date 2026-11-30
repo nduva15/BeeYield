@@ -2,7 +2,7 @@
 # checkov:skip=CKV_DOCKER_2:Healthcheck is defined in final stage
 # checkov:skip=CKV_DOCKER_3:Multi-stage build uses official patched alpine bases
 # Multi-stage build for BeeYield Frontend
-FROM node:lts-alpine AS deps
+FROM node:22-alpine AS deps
 
 RUN apk upgrade --no-cache
 
@@ -16,10 +16,10 @@ COPY package.json pnpm-lock.yaml ./
 
 # Install dependencies with cache mount
 RUN --mount=type=cache,target=/root/.local/share/pnpm/store \
-    pnpm install --frozen-lockfile
+    PUPPETEER_SKIP_DOWNLOAD=true pnpm install --frozen-lockfile
 
 # Builder stage
-FROM node:lts-alpine AS builder
+FROM node:22-alpine AS builder
 
 RUN apk upgrade --no-cache
 
@@ -63,7 +63,7 @@ RUN VITE_SUPABASE_URL="${VITE_SUPABASE_URL}" \
     VITE_STRIPE_PUBLISHABLE_KEY="${VITE_STRIPE_PUBLISHABLE_PUB:-$VITE_STRIPE_PUBLISHABLE_KEY}" \
     VITE_STRIPE_API_URL="${VITE_STRIPE_API_URL}" \
     VITE_SUPER_ADMIN_EMAIL="${VITE_SUPER_ADMIN_EMAIL}" \
-    pnpm run build
+    SKIP_PRERENDER=1 NODE_OPTIONS="--max-old-space-size=4096" pnpm run build
 
 # Production stage with latest stable patched nginx alpine image
 FROM nginx:stable-alpine-slim
