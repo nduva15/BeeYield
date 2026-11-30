@@ -63,7 +63,7 @@ RUN VITE_SUPABASE_URL="${VITE_SUPABASE_URL}" \
     VITE_STRIPE_PUBLISHABLE_KEY="${VITE_STRIPE_PUBLISHABLE_PUB:-$VITE_STRIPE_PUBLISHABLE_KEY}" \
     VITE_STRIPE_API_URL="${VITE_STRIPE_API_URL}" \
     VITE_SUPER_ADMIN_EMAIL="${VITE_SUPER_ADMIN_EMAIL}" \
-    SKIP_PRERENDER=1 NODE_OPTIONS="--max-old-space-size=4096" pnpm run build
+    SKIP_PRERENDER=1 NODE_OPTIONS="--max-old-space-size=4096" pnpm exec vite build
 
 # Production stage with latest stable patched nginx alpine image
 FROM nginx:stable-alpine-slim

@@ -17,6 +17,7 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
+import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -198,13 +199,13 @@ const InLandPollination = () => {
 
     const howItWorks = [
         {
-            title: "BeeHUB Queen",
-            description: "Main unit with LTE/SIM and offline buffer. Measures internal/external temperature, internal humidity, acoustics, weight (via hive scale) and location.",
+            title: "BeeYield PLIP Device",
+            description: "Electronic hive scale with built-in LTE Cat-M1 / NB-IoT modem. Measures hive weight (0.1 kg resolution), internal temperature & humidity, bee acoustics and GPS location, then sends it automatically to the BeeYield Dashboard.",
             icon: <Cpu className="h-7 w-7" />,
         },
         {
-            title: "BeeHUB Sense",
-            description: "BLE expansion module that connects to the Queen or mobile/web app. Flexible add-ons for additional temperature/humidity points and industrial inputs.",
+            title: "PLIP Sense Module",
+            description: "BLE expansion module that pairs with the PLIP device or the BeeYield app. Flexible add-ons for extra temperature/humidity points and industrial inputs.",
             icon: <Mic className="h-7 w-7" />,
         },
         {
@@ -213,7 +214,7 @@ const InLandPollination = () => {
             icon: <Signal className="h-7 w-7" />,
         },
         {
-            title: "PLIP Dashboard",
+            title: "BeeYield Dashboard",
             description: "All key data — visits per minute, forage rates, synchronized bloom, and coverage density — processed and displayed for complete in-land accountability.",
             icon: <LayoutDashboard className="h-7 w-7" />,
         },
@@ -228,7 +229,7 @@ const InLandPollination = () => {
         },
         {
             feature: "Sound Spectrum (FFT)",
-            technology: "BeeHUB Queen captures acoustic signatures to distinguish bee flight from ambient noise.",
+            technology: "The BeeYield PLIP device captures acoustic signatures (up to 3 kHz) to distinguish bee flight from ambient noise.",
             benefit: "Prevents swarming losses and identifies queenless colonies before visual inspection.",
             icon: <Mic className="h-5 w-5" />,
         },
@@ -442,7 +443,7 @@ const InLandPollination = () => {
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does PLIP Work?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            BeeYield's In-Land system combines BeeHUB devices with outdoor acoustic sensors to measure bee activity in the field and deliver per-flower visit analytics.
+                            BeeYield's PLIP device is a smart hive scale with a built-in cellular modem. It weighs the hive, measures temperature, humidity and bee sound, and sends the data automatically to the BeeYield Dashboard. Combined with outdoor acoustic sensors, it delivers per-flower visit analytics.
                         </p>
                     </div>
 
@@ -455,11 +456,11 @@ const InLandPollination = () => {
                             className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
-                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeHUB Queen unit with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeYield PLIP device with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeHUB Queen</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">Main unit with LTE/SIM, offline buffer, multiple sensor connectors, and integrated hive scale mount.</p>
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield PLIP Device</Badge>
+                                <p className="text-sm text-neutral-500 font-medium">Smart hive scale with LTE Cat-M1 / NB-IoT modem, 2×18650 batteries with solar MPPT charging, and up to 5 months autonomy.</p>
                             </div>
                         </motion.div>
                         <motion.div
@@ -470,11 +471,11 @@ const InLandPollination = () => {
                             className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-50 flex items-center justify-center p-8">
-                                <img src={BEEHUB_SENSE_UNIT} alt="BeeHUB Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeHUB Sense</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">BLE expansion module for Queen with extra T/RH sensors, industrial inputs, and flexible add-ons.</p>
+                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">PLIP Sense Module</Badge>
+                                <p className="text-sm text-neutral-500 font-medium">BLE expansion module for the PLIP device with extra T/RH sensors, industrial inputs, and flexible add-ons.</p>
                             </div>
                         </motion.div>
                     </div>
