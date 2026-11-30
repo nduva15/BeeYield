@@ -1,0 +1,651 @@
+"""
+Shared Public BeeGPT / CEBA AI Streaming Service.
+
+Used by BOTH:
+  - backend/main.py (local dev, Docker, Kubernetes FastAPI server)
+  - api/index.py    (Vercel serverless deployment)
+
+Provides:
+  1. Prompt-injection sanitization and output scrubbing (via ceba_context_engine).
+  2. Strict user/tenant isolation (never defaults to Timothy Nduva for guests or other users).
+  3. Compact telemetry serialization (caps large hive/harvest lists so LLM calls never blow token limits).
+  4. Biosecurity & agronomic guardrails in the system prompt.
+  5. Live LLM execution: Anthropic Claude (primary) -> Google Gemini (secondary) -> OpenAI (optional)
+     -> strictly scoped deterministic fallback.
+  6. OpenAI-compatible Server-Sent Events (SSE) streaming with an `X-Ceba-Provider` header.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+import os
+import re
+from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
+
+import httpx
+from fastapi import Request
+from fastapi.responses import Response, StreamingResponse
+
+from app.core.config import settings
+from app.services.ceba_context_engine import (
+    sanitize_user_prompt,
+    validate_and_sanitize_output,
+)
+
+logger = logging.getLogger("beeyield.beegpt_public")
+
+BEEGPT_CORS_HEADERS: Dict[str, str] = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Expose-Headers": "X-Ceba-Provider",
+}
+
+MAX_HISTORY_MESSAGES = 10
+MAX_HIVES_IN_PROMPT = 15
+MAX_HARVESTS_IN_PROMPT = 10
+MAX_DEVICES_IN_PROMPT = 15
+
+
+def _is_usable_key(key: Optional[str]) -> bool:
+    if not key:
+        return False
+    cleaned = key.strip()
+    if not cleaned:
+        return False
+    upper = cleaned.upper()
+    if "REPLACE" in upper or "YOUR_" in upper or cleaned.startswith("sk-ant-REPLACE"):
+        return False
+    return True
+
+
+def _fmt_metric(value: Any, unit: str = "") -> str:
+    if value is None or value == "":
+        return "N/A"
+    return f"{value}{unit}"
+
+
+def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Produces a bounded, prompt-safe snapshot of the client's telemetryContext.
+    Preserves aggregate counts in `user` while capping large arrays so LLM
+    requests stay fast and within token limits.
+    """
+    if not isinstance(telemetry_context, dict) or not telemetry_context:
+        return {}
+
+    user = telemetry_context.get("user") if isinstance(telemetry_context.get("user"), dict) else {}
+    hives = telemetry_context.get("hives") if isinstance(telemetry_context.get("hives"), list) else []
+    apiaries = telemetry_context.get("apiaries") if isinstance(telemetry_context.get("apiaries"), list) else []
+    harvests = telemetry_context.get("harvests") if isinstance(telemetry_context.get("harvests"), list) else []
+    synced_devices = (
+        telemetry_context.get("syncedDevices")
+        if isinstance(telemetry_context.get("syncedDevices"), list)
+        else []
+    )
+    weather_by_apiary = (
+        telemetry_context.get("weatherByApiary")
+        if isinstance(telemetry_context.get("weatherByApiary"), dict)
+        else {}
+    )
+
+    compact_hives = [
+        {
+            "hive_code": h.get("hive_code") or h.get("id"),
+            "apiary_name": h.get("apiary_name"),
+            "hive_type": h.get("hive_type"),
+            "status": h.get("status"),
+            "frame_count": h.get("frame_count"),
+            "brood_frames": h.get("brood_frames"),
+            "has_sensors": bool(h.get("has_sensors")),
+            "latest_temp": h.get("latest_temp"),
+            "latest_weight": h.get("latest_weight"),
+        }
+        for h in hives[:MAX_HIVES_IN_PROMPT]
+        if isinstance(h, dict)
+    ]
+
+    compact_harvests = [
+        {
+            "batch_code": hr.get("batch_code") or hr.get("id"),
+            "harvest_date": hr.get("harvest_date"),
+            "quantity_kg": hr.get("quantity_kg"),
+            "moisture_content_percent": hr.get("moisture_content_percent"),
+            "nectar_source": hr.get("nectar_source"),
+            "honey_type": hr.get("honey_type"),
+            "is_verified": hr.get("is_verified"),
+        }
+        for hr in harvests[:MAX_HARVESTS_IN_PROMPT]
+        if isinstance(hr, dict)
+    ]
+
+    compact_devices = [
+        {
+            "serial": d.get("serial"),
+            "name": d.get("name"),
+            "hiveCode": d.get("hiveCode"),
+            "syncStatus": d.get("syncStatus"),
+            "batteryPct": d.get("batteryPct"),
+            "broodTempC": d.get("broodTempC"),
+            "internalHumidityPct": d.get("internalHumidityPct"),
+            "hiveWeightKg": d.get("hiveWeightKg"),
+            "acousticHz": d.get("acousticHz"),
+            "acousticVerdict": d.get("acousticVerdict"),
+            "lastReport": d.get("lastReport"),
+        }
+        for d in synced_devices[:MAX_DEVICES_IN_PROMPT]
+        if isinstance(d, dict)
+    ]
+
+    return {
+        "user": {
+            "name": user.get("name") or "Guest Beekeeper",
+            "email": user.get("email"),
+            "isTimothy": bool(user.get("isTimothy") is True),
+            "isGuest": bool(user.get("isGuest", not bool(user.get("id") or user.get("email")))),
+            "totalHives": user.get("totalHives", len(hives)),
+            "activeHives": user.get("activeHives", 0),
+            "totalYieldKg": user.get("totalYieldKg", 0),
+            "totalBatches": user.get("totalBatches", len(harvests)),
+        },
+        "apiaries": [
+            {
+                "id": a.get("id"),
+                "name": a.get("name"),
+                "location_name": a.get("location_name"),
+                "hive_count": a.get("hive_count"),
+                "forage_type": a.get("forage_type"),
+            }
+            for a in apiaries[:10]
+            if isinstance(a, dict)
+        ],
+        "hives_sample": compact_hives,
+        "hives_total": len(hives),
+        "harvests_recent": compact_harvests,
+        "harvests_total": len(harvests),
+        "weatherByApiary": weather_by_apiary,
+        "syncedDevices": compact_devices,
+        "timestamp": telemetry_context.get("timestamp"),
+    }
+
+
+def _strip_embedded_context_block(text: str) -> str:
+    """
+    If the client appended a huge `[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:` block
+    directly onto the user message AND also passed `telemetryContext`, strip the raw
+    duplicate block from the user turn so we don't send it twice.
+    """
+    marker = "[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:"
+    idx = text.find(marker)
+    if idx > 0:
+        return text[:idx].strip()
+    return text
+
+
+def build_beegpt_system_prompt(
+    compact_ctx: Dict[str, Any],
+    prompt_variant: str = "",
+) -> str:
+    user = compact_ctx.get("user") or {}
+    user_name = user.get("name") or "Beekeeper"
+    is_guest = bool(user.get("isGuest", True))
+    is_timothy = bool(user.get("isTimothy") is True)
+
+    variant_note = ""
+    if prompt_variant in ("bloom-only", "bloom"):
+        variant_note = "Focus on bloom phenology, nectar/pollen timing, and floral corridor management.\n"
+    elif prompt_variant in ("flight-only", "flight"):
+        variant_note = "Focus on weather-driven foraging flight viability, wind/temperature thresholds, and daily flight windows.\n"
+    elif prompt_variant == "bloom-flight":
+        variant_note = "Combine bloom phenology with weather-driven flight viability for deployment timing.\n"
+
+    isolation_rule = (
+        f"You are advising {user_name}. Reference ONLY this user's own apiaries, hives, harvests, weather, and sensor records."
+        if not is_guest
+        else "This is an unauthenticated guest session with NO private account data loaded. Do NOT invent or reveal any other user's private records."
+    )
+    if not is_timothy:
+        isolation_rule += " Never mention or leak another beekeeper's private data (including Timothy Nduva's Kibwezi fleet or harvests)."
+
+    prompt = (
+        "You are CEBA AI, BeeYield's apicultural intelligence assistant.\n"
+        f"{isolation_rule}\n"
+        f"{variant_note}\n"
+        "Strict Operating & Safety Rules:\n"
+        "1. Never invent, estimate, or hallucinate sensor readings, temperatures, weights, or batch numbers. "
+        "If a hive, sensor reading, or metric is absent or null, state clearly that it is not reported / N/A.\n"
+        "2. Biosecurity: NEVER recommend synthetic chemical miticides (such as amitraz, Apivar, fluvalinate, Apistan, coumaphos, CheckMite, or Bayvarol) during an active honey flow.\n"
+        "3. Agronomy: NEVER advise opening a hive or performing internal brood frame inspections when ambient temperature is below 12°C.\n"
+        "4. Sound analysis honesty: BeeYield's in-browser acoustic model is corpus-calibrated (Gaussian MFCC), not a retrained neural network, and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it.\n"
+        "5. Keep answers clear, well-structured in Markdown, and practical for beekeepers and growers.\n"
+    )
+
+    if compact_ctx:
+        prompt += f"\nAuthorized Telemetry & Account Context (JSON):\n{json.dumps(compact_ctx, indent=2)}"
+
+    return prompt
+
+
+def _normalize_messages(
+    raw_messages: List[Any],
+    fallback_prompt: str,
+    has_compact_ctx: bool,
+) -> List[Dict[str, str]]:
+    normalized: List[Dict[str, str]] = []
+    for m in raw_messages[-MAX_HISTORY_MESSAGES:]:
+        if not isinstance(m, dict):
+            continue
+        role = m.get("role")
+        if role not in ("user", "assistant"):
+            continue
+        content = m.get("content")
+        if isinstance(content, list):
+            content = " ".join(
+                str(p.get("text", "")) for p in content if isinstance(p, dict)
+            )
+        if not isinstance(content, str) or not content.strip():
+            continue
+        text = content.strip()
+        if role == "user":
+            if has_compact_ctx:
+                text = _strip_embedded_context_block(text)
+            text = sanitize_user_prompt(text)
+        normalized.append({"role": role, "content": text})
+
+    if not normalized:
+        clean_prompt = sanitize_user_prompt(fallback_prompt or "How are my hives?")
+        normalized.append({"role": "user", "content": clean_prompt})
+
+    # Ensure conversation starts with a user message (required by Anthropic)
+    while normalized and normalized[0]["role"] != "user":
+        normalized.pop(0)
+    if not normalized:
+        normalized.append({"role": "user", "content": "Hello"})
+
+    return normalized
+
+
+async def _call_anthropic(
+    api_key: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> Optional[str]:
+    model = os.environ.get("ANTHROPIC_MODEL") or "claude-3-5-sonnet-20241022"
+    claude_messages: List[Dict[str, Any]] = []
+    for idx, msg in enumerate(messages):
+        is_last_user = idx == len(messages) - 1 and msg["role"] == "user"
+        if is_last_user and image_base64:
+            media_type = image_type or "image/jpeg"
+            raw_b64 = image_base64.split(",", 1)[-1]
+            claude_messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": media_type,
+                                "data": raw_b64,
+                            },
+                        },
+                        {"type": "text", "text": msg["content"]},
+                    ],
+                }
+            )
+        else:
+            claude_messages.append({"role": msg["role"], "content": msg["content"]})
+
+    try:
+        async with httpx.AsyncClient(timeout=30.0) as client:
+            res = await client.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "max_tokens": 2048,
+                    "system": system_prompt,
+                    "messages": claude_messages,
+                    "temperature": 0.2,
+                },
+            )
+            if res.status_code == 200:
+                data = res.json()
+                parts = [
+                    b.get("text", "")
+                    for b in data.get("content", [])
+                    if isinstance(b, dict) and b.get("type") == "text"
+                ]
+                text = "".join(parts).strip()
+                if text:
+                    return text
+            else:
+                logger.warning("Anthropic returned HTTP %s: %s", res.status_code, res.text[:240])
+    except Exception as exc:
+        logger.warning("Anthropic request failed: %s", exc)
+    return None
+
+
+async def _call_gemini(
+    api_key: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+) -> Optional[str]:
+    model = os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash"
+    payload_messages = [{"role": "system", "content": system_prompt}, *messages]
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            res = await client.post(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": payload_messages,
+                    "temperature": 0.2,
+                    "stream": False,
+                },
+            )
+            if res.status_code == 200:
+                data = res.json()
+                choices = data.get("choices") or []
+                if choices:
+                    text = (choices[0].get("message", {}).get("content") or "").strip()
+                    if text:
+                        return text
+            else:
+                logger.warning("Gemini returned HTTP %s: %s", res.status_code, res.text[:240])
+    except Exception as exc:
+        logger.warning("Gemini request failed: %s", exc)
+    return None
+
+
+async def _call_openai(
+    api_key: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+) -> Optional[str]:
+    model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
+    payload_messages = [{"role": "system", "content": system_prompt}, *messages]
+    try:
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            res = await client.post(
+                "https://api.openai.com/v1/chat/completions",
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "messages": payload_messages,
+                    "temperature": 0.2,
+                    "stream": False,
+                },
+            )
+            if res.status_code == 200:
+                data = res.json()
+                choices = data.get("choices") or []
+                if choices:
+                    text = (choices[0].get("message", {}).get("content") or "").strip()
+                    if text:
+                        return text
+            else:
+                logger.warning("OpenAI returned HTTP %s: %s", res.status_code, res.text[:240])
+    except Exception as exc:
+        logger.warning("OpenAI request failed: %s", exc)
+    return None
+
+
+def generate_scoped_fallback_response(
+    user_text: str,
+    prompt_variant: str = "",
+    compact_ctx: Optional[Dict[str, Any]] = None,
+) -> str:
+    """
+    Strictly tenant-isolated deterministic fallback used ONLY when no live LLM
+    provider is configured or reachable. Never invents sensor values and never
+    leaks another user's records.
+    """
+    ctx = compact_ctx or {}
+    user = ctx.get("user") or {}
+    is_guest = bool(user.get("isGuest", True))
+    user_name = user.get("name") or "Beekeeper"
+    user_email = user.get("email") or ""
+    hives = ctx.get("hives_sample") or []
+    total_hives = int(user.get("totalHives") or ctx.get("hives_total") or len(hives))
+    active_hives = int(user.get("activeHives") or 0)
+    total_yield = float(user.get("totalYieldKg") or 0)
+    total_batches = int(user.get("totalBatches") or ctx.get("harvests_total") or 0)
+    apiaries = ctx.get("apiaries") or []
+    harvests = ctx.get("harvests_recent") or []
+    weather_map = ctx.get("weatherByApiary") or {}
+    synced_devices = ctx.get("syncedDevices") or []
+
+    lower = (user_text or "").lower()
+
+    is_sensor = any(
+        k in lower
+        for k in (
+            "sensor", "iot", "apisense", "telemetry", "device", "weight",
+            "brood temp", "acoustic", "frequency", "hz", "battery", "reading",
+        )
+    )
+    is_weather = any(
+        k in lower
+        for k in ("weather", "outside", "forecast", "rain", "wind", "ambient", "flight viability", "can bees fly")
+    )
+    is_harvest = any(
+        k in lower
+        for k in ("harvest", "batch", "honey yield", "total yield", "kg", "moisture", "extraction", "traceability")
+    )
+    is_hive = any(
+        k in lower
+        for k in ("hive", "colony", "colonies", "queen", "frame", "inspection", "brood", "apiary", "apiaries")
+    )
+
+    if is_guest:
+        return (
+            "### 🐝 Ceba AI — Guest Preview\n\n"
+            "No private account data is loaded in guest mode. Sign in to your BeeYield account to query "
+            "your own apiaries, hives, harvest batches, live weather, and paired Apisense sensors.\n\n"
+            "*Note: Live AI language-model service is currently unavailable, so this response is served from Ceba's built-in summary engine.*"
+        )
+
+    if is_weather:
+        if weather_map:
+            rows = "\n".join(
+                f"| **{w.get('apiaryName', 'Apiary')}** | {_fmt_metric(w.get('outsideTemp'), '°C')} "
+                f"({_fmt_metric(w.get('todayMin'), '°C')}–{_fmt_metric(w.get('todayMax'), '°C')}) | "
+                f"{_fmt_metric(w.get('outsideHumidity'), '%')} | {_fmt_metric(w.get('outsideWind'), ' km/h')} | "
+                f"{w.get('conditionText', 'N/A')} | **{str(w.get('flightViability', 'N/A')).upper()}** |"
+                for w in weather_map.values()
+                if isinstance(w, dict)
+            )
+            return (
+                f"### 🌦️ Outside Weather & Foraging Viability — {user_name}\n\n"
+                "| Apiary | Ambient Temp | Humidity | Wind | Sky | Flight Viability |\n"
+                "|:---|:---|:---|:---|:---|:---|\n"
+                f"{rows}\n\n"
+                "**Safety Reminder**: Do not open hives for internal brood inspections when ambient temperature is below 12°C."
+            )
+        return (
+            f"### 🌦️ Outside Weather — {user_name}\n\n"
+            "No live weather readings are available yet. Add latitude/longitude coordinates to an apiary in **Apiaries** to enable Open-Meteo weather and flight viability."
+        )
+
+    if is_sensor:
+        if not synced_devices:
+            return (
+                f"### 📡 IoT Sensor Telemetry — {user_name}\n\n"
+                "No paired Apisense or IoT sensor devices are currently reporting for your account. "
+                "Pair a device in **Devices** to stream brood temperature, humidity, hive weight, and acoustic frequency."
+            )
+        rows = "\n".join(
+            f"| **{d.get('serial', 'N/A')}** | {d.get('hiveCode') or 'Unassigned'} | "
+            f"{str(d.get('syncStatus') or 'unknown').upper()} | {_fmt_metric(d.get('batteryPct'), '%')} | "
+            f"{_fmt_metric(d.get('broodTempC'), '°C')} | {_fmt_metric(d.get('internalHumidityPct'), '%')} | "
+            f"{_fmt_metric(d.get('hiveWeightKg'), ' kg')} | {_fmt_metric(d.get('acousticHz'), ' Hz')} |"
+            for d in synced_devices
+        )
+        return (
+            f"### 📡 IoT Sensor Telemetry — {user_name}\n\n"
+            "| Device Serial | Linked Hive | Status | Battery | Brood Temp | Humidity | Weight | Acoustic |\n"
+            "|:---|:---|:---|:---|:---|:---|:---|:---|\n"
+            f"{rows}"
+        )
+
+    if is_harvest:
+        if not harvests:
+            return (
+                f"### 🍯 Harvest Records — {user_name}\n\n"
+                f"**Total Recorded Yield**: 0.0 kg (no harvest batches logged yet for {user_email or user_name})."
+            )
+        rows = "\n".join(
+            f"| **{h.get('batch_code') or 'N/A'}** | {h.get('harvest_date') or 'N/A'} | "
+            f"**{_fmt_metric(h.get('quantity_kg'), ' kg')}** | {_fmt_metric(h.get('moisture_content_percent'), '%')} | "
+            f"{h.get('nectar_source') or 'N/A'} | {h.get('honey_type') or 'Raw Honey'} |"
+            for h in harvests
+        )
+        return (
+            f"### 🍯 Harvest Records — {user_name}\n\n"
+            f"**Total Recorded Yield**: **{total_yield:.1f} kg** across **{total_batches} batches** (showing {len(harvests)} most recent)\n\n"
+            "| Batch Code | Date | Net Yield | Moisture | Floral Source | Honey Type |\n"
+            "|:---|:---|:---|:---|:---|:---|\n"
+            f"{rows}"
+        )
+
+    if is_hive or total_hives > 0:
+        if total_hives == 0:
+            return (
+                f"### 🐝 Apiary Workspace — {user_name}\n\n"
+                "You have **0 hives** configured under your account. Register your first apiary and hive stands in the dashboard to begin monitoring."
+            )
+        rows = "\n".join(
+            f"| **{h.get('hive_code') or 'N/A'}** | {h.get('apiary_name') or 'Primary Apiary'} | "
+            f"{h.get('hive_type') or 'Langstroth'} | {h.get('status') or 'N/A'} | "
+            f"{'Synced' if h.get('has_sensors') else 'Manual'} | {_fmt_metric(h.get('latest_temp'), '°C')} | "
+            f"{_fmt_metric(h.get('latest_weight'), ' kg')} |"
+            for h in hives
+        )
+        return (
+            f"### 🐝 Apiary & Hive Summary — {user_name}\n\n"
+            f"**Apiaries**: {len(apiaries)} | **Hives**: {total_hives} ({active_hives} active) | "
+            f"**Recorded Harvests**: {total_yield:.1f} kg ({total_batches} batches) | **Paired Sensors**: {len(synced_devices)}\n\n"
+            "| Hive Code | Apiary | Type | Status | Sensors | Brood Temp | Weight |\n"
+            "|:---|:---|:---|:---|:---|:---|:---|\n"
+            f"{rows}"
+        )
+
+    return (
+        f"### 🐝 Ceba AI Workspace — {user_name}\n\n"
+        f"**Apiaries**: {len(apiaries)} | **Hives**: {total_hives} | **Harvests**: {total_yield:.1f} kg | **Sensors**: {len(synced_devices)}\n\n"
+        "Ask about your hives, harvests, local weather, or paired sensors."
+    )
+
+
+async def generate_beegpt_completion(
+    body: Dict[str, Any],
+    header_anthropic_key: Optional[str] = None,
+    header_gemini_key: Optional[str] = None,
+) -> Tuple[str, str]:
+    """
+    Resolves the best available provider (Anthropic -> Gemini -> OpenAI -> scoped fallback)
+    and returns `(sanitized_text, provider_name)`.
+    """
+    raw_messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    prompt_variant = str(body.get("promptVariant") or "")
+    raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context") or {}
+    image_base64 = body.get("imageBase64") if isinstance(body.get("imageBase64"), str) else None
+    image_type = body.get("imageType") if isinstance(body.get("imageType"), str) else None
+
+    compact_ctx = compact_telemetry_context(raw_telemetry if isinstance(raw_telemetry, dict) else {})
+    fallback_prompt = str(body.get("prompt") or "")
+    messages = _normalize_messages(raw_messages, fallback_prompt, has_compact_ctx=bool(compact_ctx))
+    last_user_text = messages[-1]["content"]
+    system_prompt = build_beegpt_system_prompt(compact_ctx, prompt_variant)
+
+    anthropic_key = (
+        header_anthropic_key
+        or getattr(settings, "ANTHROPIC_API_KEY", None)
+        or os.environ.get("ANTHROPIC_API_KEY")
+    )
+    gemini_key = (
+        header_gemini_key
+        or os.environ.get("GEMINI_API_KEY")
+        or getattr(settings, "GOOGLE_API_KEY", None)
+        or os.environ.get("GOOGLE_API_KEY")
+    )
+    openai_key = getattr(settings, "OPENAI_API_KEY", None) or os.environ.get("OPENAI_API_KEY")
+
+    if _is_usable_key(anthropic_key):
+        text = await _call_anthropic(
+            anthropic_key.strip(), system_prompt, messages, image_base64=image_base64, image_type=image_type
+        )
+        if text:
+            return validate_and_sanitize_output(text), "anthropic"
+
+    if _is_usable_key(gemini_key):
+        text = await _call_gemini(gemini_key.strip(), system_prompt, messages)
+        if text:
+            return validate_and_sanitize_output(text), "gemini"
+
+    if _is_usable_key(openai_key):
+        text = await _call_openai(openai_key.strip(), system_prompt, messages)
+        if text:
+            return validate_and_sanitize_output(text), "openai"
+
+    fallback = generate_scoped_fallback_response(last_user_text, prompt_variant, compact_ctx)
+    return validate_and_sanitize_output(fallback), "fallback"
+
+
+async def _sse_word_stream(text: str) -> AsyncIterator[str]:
+    words = re.split(r"(\s+)", text)
+    chunk_size = 6
+    for i in range(0, len(words), chunk_size):
+        piece = "".join(words[i : i + chunk_size])
+        if piece:
+            payload = json.dumps({"choices": [{"delta": {"content": piece}}]})
+            yield f"data: {payload}\n\n"
+            await asyncio.sleep(0.008)
+    yield "data: [DONE]\n\n"
+
+
+async def handle_beegpt_request(request: Request) -> StreamingResponse:
+    """FastAPI route handler shared by `backend/main.py` and `api/index.py`."""
+    body: Dict[str, Any] = {}
+    if request.method == "POST":
+        try:
+            parsed = await request.json()
+            if isinstance(parsed, dict):
+                body = parsed
+        except Exception:
+            body = {}
+    else:
+        body = dict(request.query_params)
+
+    content, provider = await generate_beegpt_completion(
+        body=body,
+        header_anthropic_key=request.headers.get("x-anthropic-key"),
+        header_gemini_key=request.headers.get("x-gemini-key"),
+    )
+
+    headers = {**BEEGPT_CORS_HEADERS, "X-Ceba-Provider": provider}
+    return StreamingResponse(
+        _sse_word_stream(content),
+        media_type="text/event-stream",
+        headers=headers,
+    )
+
+
+def handle_beegpt_options() -> Response:
+    return Response(status_code=200, headers=BEEGPT_CORS_HEADERS)

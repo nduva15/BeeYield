@@ -685,6 +685,7 @@ async def log_ceba_audit(
     response: str,
     latency_ms: int,
     status_code: int = 200,
+    model_executed: str = "claude-3-5-sonnet",
 ) -> None:
     """
     Section 6 NFR: Immutable security audit log tagged with tenant_id and user_id.
@@ -698,7 +699,7 @@ async def log_ceba_audit(
                 "user_name": user_name,
                 "prompt_sanitized": prompt_sanitized[:1000],
                 "response_preview": response[:1000],
-                "model_executed": "claude-3-5-sonnet",
+                "model_executed": model_executed,
                 "latency_ms": latency_ms,
                 "status_code": status_code,
             },

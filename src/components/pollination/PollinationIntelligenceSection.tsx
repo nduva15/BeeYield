@@ -3,14 +3,15 @@ import { motion, AnimatePresence } from "framer-motion";
 import {
   Signal, Cpu, Satellite, CloudSun,
   FlaskConical, Hexagon, TrendingUp,
+  MapPin, Activity, Compass, History, GitCompare, ArrowRight,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
 /* ────────────────────────────────────────────────────────────────────
-   Pollination Intelligence — BeeYield
-   Connects in-land (PLIP acoustic canopy nodes) and in-hive (BeeYield PLIP device)
-   signals with satellite + weather context to make pollination
-   measurable during the bloom window.
+   In-Hive Pollination Architecture — BeeYield
+   Pairs internal colony telemetry (temperature, acoustics, load-cell
+   weight) with canopy flight tracking, orbital crop imagery, and local
+   weather to keep pollination measurable throughout bloom.
    ──────────────────────────────────────────────────────────────────── */
 
 type Variant = "in_land" | "in_hive";
@@ -40,60 +41,60 @@ const PHOTOS = {
 };
 
 const MOSAIC = [
-  { src: PHOTOS.apiaryRow, tag: "Our apiary", caption: "Langstroth colonies on raised stands, Makueni", big: true },
-  { src: PHOTOS.deployedHive1, tag: "Deployed tech", caption: "Solar telemetry module on a field hive" },
+  { src: PHOTOS.apiaryRow, tag: "Active apiary", caption: "Langstroth colonies on raised stands, Makueni", big: true },
+  { src: PHOTOS.deployedHive1, tag: "Field link", caption: "Solar telemetry module on a field hive" },
   { src: PHOTOS.hiveScale, tag: "In-hive", caption: "Load-cell scale tracking nectar flow" },
-  { src: PHOTOS.langstrothCloseup, tag: "Our hives", caption: "Locally built, painted for thermal control" },
-  { src: PHOTOS.beekeeperTwilight, tag: "Field team", caption: "Evening colony inspection" },
+  { src: PHOTOS.langstrothCloseup, tag: "Colony boxes", caption: "Locally built, painted for thermal control" },
+  { src: PHOTOS.beekeeperTwilight, tag: "Apiary crew", caption: "Evening colony inspection" },
 ];
 
-const LAYERS = [
+const TIERS = [
   {
-    tag: "Layer 1",
+    tag: "Tier 1",
     status: "live" as const,
     icon: Hexagon,
-    title: "Pollinator activity & colony condition",
-    lead: "Are the bees present, active and strong enough to do the work?",
+    title: "Colony readiness & foraging reach",
+    lead: "Verify that colonies are thriving inside the box and actively working the target crop.",
     questions: [
-      "Are the colonies queen-right, strong and foraging?",
-      "Are foragers actually reaching the crop rows?",
-      "How does visitation differ between blocks of the field?",
+      "Are brood warmth, hive mass, and acoustic stability holding strong?",
+      "Are worker bees leaving the stands to visit target blossoms?",
+      "Which orchard rows see steady traffic and which pockets stay quiet?",
     ],
-    body: "PLIP acoustic nodes count bee flights in the canopy while BeeYield PLIP devices report brood temperature, weight and colony sound. Together they show whether hives are working the crop — not just whether boxes were dropped off.",
+    body: "BeeYield in-hive telemetry logs brood temperature, weight shifts, and colony sound alongside canopy flight sensors — giving proof of real pollination effort rather than a count of delivered boxes.",
     accent: "emerald",
     image: PHOTOS.apisenseCluster,
     imageAlt: "Worker bees clustered around a BeeYield in-hive sensor probe",
   },
   {
-    tag: "Layer 2",
+    tag: "Tier 2",
     status: "live" as const,
     icon: Satellite,
-    title: "Environmental & satellite context",
-    lead: "Read bee activity against the crop and its surroundings.",
+    title: "Crop, canopy & climate context",
+    lead: "Separate hive shortfalls from external bloom and weather shifts.",
     questions: [
-      "Is the crop at the right flowering stage?",
-      "Do temperature, wind and rain allow flight?",
-      "Is competing forage pulling bees off the crop?",
-      "Is a dip caused by the colony, the crop or the weather?",
+      "Has the orchard entered peak floral receptivity?",
+      "Do ambient heat, gusts, and rain support safe foraging flight?",
+      "Could neighboring trees or wildflowers be pulling workers off-crop?",
+      "Is slower traffic caused by hive health, bloom timing, or weather?",
     ],
-    body: "Sentinel-2 vegetation indices, bloom phenology and Open-Meteo flight-window data are layered over activity, so growers can separate a weak colony from a cold morning or a late bloom.",
+    body: "Orbital vegetation tracking, flowering curves, and hourly Open-Meteo forecasts sit directly beside hive readings — helping teams tell a windy, overcast morning apart from an underperforming colony.",
     accent: "amber",
     image: PHOTOS.apiaryField2,
     imageAlt: "BeeYield hives placed in the surrounding forage landscape",
   },
   {
-    tag: "Layer 3 · R&D",
+    tag: "Tier 3 · Research",
     status: "rnd" as const,
     icon: TrendingUp,
-    title: "Fruit set, yield & quality forecasting",
-    lead: "Translate pollination performance into expected harvest.",
+    title: "Fruit set & harvest modeling",
+    lead: "Link seasonal pollination records with expected tonnage and crop grade.",
     questions: [
-      "Was pollination sufficient for this crop?",
-      "What fruit set can current visitation support?",
-      "What does this season's activity imply for yield?",
-      "How might pollination quality affect grade & size?",
+      "Did cumulative bee visits clear the threshold for this crop?",
+      "What level of early fruit set can this bloom traffic sustain?",
+      "What harvest volume does current colony output point toward?",
+      "How does even orchard coverage shape fruit size and market grade?",
     ],
-    body: "We are building crop-specific models that link measured visitation and conditions to fruit set, tonnage and export grade — moving from \"were bees active?\" to \"what will that pollination deliver?\".",
+    body: "Together with partner farms and agronomy researchers, we are calibrating crop-specific models that connect multi-week hive and canopy logs to fruit set, total tonnage, and export grade.",
     accent: "violet",
     image: PHOTOS.combProbe,
     imageAlt: "Top-down view of brood frames in a precision-pollination hive",
@@ -102,48 +103,86 @@ const LAYERS = [
 
 const SIGNALS = [
   {
-    id: "field",
-    where: "In the field",
-    title: "Direct pollinator activity",
-    icon: Signal,
-    body: "Solar-powered PLIP acoustic nodes sit in the crop canopy and isolate bee wingbeat signatures (≈180–240 Hz) from tractors, wind and other insects — giving visit counts where pollination actually happens.",
-    metrics: [["Flights / min", "Per node"], ["Coverage", "Per block"], ["Peak hours", "Daily curve"]],
-    image: PHOTOS.deployedHive2,
-    caption: "Solar node on a hive stand at an orchard boundary",
-  },
-  {
     id: "hive",
-    where: "In the hive",
-    title: "Colony condition",
+    where: "Inside the hive",
+    title: "Colony vital signs",
     icon: Cpu,
-    body: "BeeYield PLIP devices and Sense modules track brood-nest temperature, humidity, hive weight and acoustic state, flagging queenless, weak or pre-swarm colonies before they cost you pollination days.",
-    metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen state"]],
+    body: "In-hive BeeYield probes and Sense expansion modules continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
+    metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen status"]],
     image: PHOTOS.apisenseCloseup,
     caption: "Forager bee walking across a BeeYield sensor board",
   },
   {
+    id: "field",
+    where: "Across the crop",
+    title: "Canopy foraging traffic",
+    icon: Signal,
+    body: "Solar acoustic stations positioned along orchard blocks filter honeybee wingbeat frequencies (≈180–240 Hz) from wind and farm machinery, logging real blossom traffic across the canopy.",
+    metrics: [["Flights / min", "Per station"], ["Block share", "Zone spread"], ["Peak hours", "Daily curve"]],
+    image: PHOTOS.deployedHive2,
+    caption: "Solar telemetry stand at an orchard boundary",
+  },
+  {
     id: "space",
-    where: "From space",
-    title: "Satellite observations",
+    where: "Orbital views",
+    title: "Vegetation & bloom imagery",
     icon: Satellite,
-    body: "Sentinel-2 NDVI and bloom-stage signals show crop vigour, flowering progress and surrounding forage — revealing when nearby vegetation competes with your crop for foragers.",
-    metrics: [["NDVI", "5-day revisit"], ["Bloom stage", "% anthesis"], ["Forage", "2 km radius"]],
+    body: "Sentinel-2 multispectral passes map orchard vigor, flowering stages, and nearby forage corridors — highlighting when surrounding greenery starts competing for your bees.",
+    metrics: [["NDVI", "5-day pass"], ["Bloom curve", "% open"], ["Forage map", "2 km radius"]],
     image: PHOTOS.apiaryField1,
-    caption: "Apiary and surrounding forage — what the satellite sees",
+    caption: "Apiary yard and surrounding floral corridor",
   },
   {
     id: "weather",
-    where: "From the environment",
-    title: "Weather",
+    where: "Local climate",
+    title: "Flight-window conditions",
     icon: CloudSun,
-    body: "Hourly Open-Meteo temperature, wind, solar radiation and rainfall compute effective flight hours, so low activity on a cold, windy morning is not mistaken for a colony problem.",
-    metrics: [["Flight hours", "Per day"], ["Wind", "< 18 km/h"], ["Temp", "> 13 °C"]],
+    body: "Hourly Open-Meteo temperature, wind speed, rainfall, and solar intensity calculate effective daily flight windows so weather pauses are never confused with colony decline.",
+    metrics: [["Flight hours", "Daily total"], ["Wind limit", "< 18 km/h"], ["Min temp", "> 13 °C"]],
     image: PHOTOS.solarGateway,
     caption: "Autonomous solar LTE gateway in the apiary yard",
   },
 ] as const;
 
+const PIPELINE_STEPS = [
+  { step: "01", label: "Hive & canopy readings" },
+  { step: "02", label: "Block-level patterns" },
+  { step: "03", label: "Orchard coverage view" },
+  { step: "04", label: "Timely field adjustments" },
+] as const;
 
+const COVERAGE_CAPABILITIES = [
+  {
+    icon: MapPin,
+    title: "Orchard & apiary map",
+    body: "Track active hive drop-points alongside real-time foraging hotspots across every block of the farm.",
+  },
+  {
+    icon: Activity,
+    title: "Coverage & tempo trends",
+    body: "Follow how in-hive strength and blossom visitation rise or dip by zone throughout the bloom window.",
+  },
+  {
+    icon: CloudSun,
+    title: "Bloom & climate overlay",
+    body: "Inspect hourly weather, flowering progress, and satellite crop vigor right next to colony telemetry.",
+  },
+  {
+    icon: Compass,
+    title: "Placement & care alerts",
+    body: "Spot quiet rows or sluggish colonies early so crews can shift hive stands or reinforce weak boxes in time.",
+  },
+  {
+    icon: History,
+    title: "Full-season archive",
+    body: "Keep a timestamped log of colony performance and flight density to review against fruit set and harvest grade.",
+  },
+  {
+    icon: GitCompare,
+    title: "Block-to-block benchmarks",
+    body: "Compare foraging momentum and local conditions across neighboring blocks or crop varieties to see what drives stronger set.",
+  },
+] as const;
 
 const accentClasses: Record<string, { ring: string; chip: string; icon: string }> = {
   emerald: { ring: "hover:border-emerald-300", chip: "bg-emerald-500/10 text-emerald-700", icon: "bg-emerald-500/10 text-emerald-600" },
@@ -151,24 +190,24 @@ const accentClasses: Record<string, { ring: string; chip: string; icon: string }
   violet: { ring: "hover:border-violet-300", chip: "bg-violet-500/10 text-violet-700", icon: "bg-violet-500/10 text-violet-600" },
 };
 
-export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) => {
+export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) => {
   const [signal, setSignal] = useState<string>(variant === "in_hive" ? "hive" : "field");
   const active = SIGNALS.find((s) => s.id === signal) ?? SIGNALS[0];
 
   return (
     <section id="pollination-intelligence" className="relative overflow-hidden bg-[#FBFAF6] border-y border-neutral-200/70">
-      {/* ── Intro / Problem ── */}
+      {/* ── Intro / Blind Spot vs Method ── */}
       <div className="container mx-auto px-4 max-w-6xl pt-28 pb-20">
         <div className="text-center max-w-3xl mx-auto">
           <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full uppercase tracking-wider">
-            Pollination Intelligence
+            In-Hive Pollination Architecture
           </Badge>
           <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
-            Making pollination <span className="text-beeyield-green">visible</span>
+            Bringing bloom activity into <span className="text-beeyield-green">clear view</span>
           </h2>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            BeeYield combines in-canopy bee activity, in-hive colony condition, satellite imagery and weather into one
-            measurable view of pollination — across the whole bloom window, not after harvest.
+            BeeYield unites internal hive vital signs with canopy flight tracking, orbital crop imagery, and hourly
+            local weather — turning an invisible flowering period into measurable field data from day one to petal fall.
           </p>
         </div>
 
@@ -177,23 +216,23 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
             className="p-8 rounded-3xl bg-white border border-neutral-200/80"
           >
-            <div className="text-[10px] uppercase tracking-wider font-bold text-rose-500 mb-3">The gap</div>
-            <h3 className="text-xl font-bold text-neutral-900 mb-3">Pollination drives the harvest — yet it goes unmeasured.</h3>
+            <div className="text-[10px] uppercase tracking-wider font-bold text-rose-500 mb-3">The blind spot</div>
+            <h3 className="text-xl font-bold text-neutral-900 mb-3">Hive deliveries alone never prove crop coverage.</h3>
             <p className="text-sm text-neutral-500 leading-relaxed">
-              A hive count tells you how many boxes arrived. It doesn't tell you whether bees are working the crop,
-              whether visits are spread evenly across blocks, or whether activity is enough for good fruit set.
+              Counting wooden boxes dropped along an orchard edge cannot reveal whether colonies are healthy inside,
+              whether worker flights reach distant rows evenly, or whether blossom traffic is strong enough for reliable fruit set.
             </p>
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }}
             className="p-8 rounded-3xl bg-emerald-50 text-neutral-900 border border-emerald-200"
           >
-            <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-3">The BeeYield approach</div>
-            <h3 className="text-xl font-bold mb-3">Measure inside the pollination window.</h3>
+            <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-3">The BeeYield method</div>
+            <h3 className="text-xl font-bold mb-3">Live telemetry while flowers are still receptive.</h3>
             <p className="text-sm text-neutral-600 leading-relaxed">
               {variant === "in_hive"
-                ? "BeeYield PLIP devices verify colony strength in every hive while PLIP nodes confirm those bees are reaching the flowers — while there's still time to act."
-                : "PLIP nodes measure bee visits in the canopy while the BeeYield PLIP device confirms colony strength — so you see what's happening and can respond while flowers are still open."}
+                ? "Continuous in-hive probes confirm colony strength inside every box while field nodes verify foragers are working the canopy — giving your team time to intervene before bloom closes."
+                : "Canopy acoustic stations verify active flower visitation while in-hive units track colony readiness — letting growers respond while blossoms are still open."}
             </p>
           </motion.div>
         </div>
@@ -223,17 +262,19 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
         <p className="text-[11px] text-neutral-400 mt-3 text-center">Real photos from BeeYield apiaries and deployments in Kenya.</p>
       </div>
 
-      {/* ── Three layers ── */}
+      {/* ── Three tiers ── */}
       <div className="container mx-auto px-4 max-w-6xl pb-24">
         <div className="text-center max-w-2xl mx-auto mb-12">
-          <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">From bee activity to crop outcomes</h3>
+          <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">
+            Three tiers linking hive strength to harvest potential
+          </h3>
           <p className="text-muted-foreground">
-            Three connected layers. Two are running in Kenyan fields today; the third is being validated with growers and research partners.
+            Two telemetry tiers operate across Kenyan orchards today; the third is under active calibration with partner growers and researchers.
           </p>
         </div>
 
         <div className="grid lg:grid-cols-3 gap-6">
-          {LAYERS.map((l, i) => {
+          {TIERS.map((l, i) => {
             const a = accentClasses[l.accent];
             return (
               <motion.div
@@ -256,11 +297,11 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
                   </div>
                   {l.status === "live" ? (
                     <span className="flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-1 rounded-full">
-                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> In the field
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" /> Active in field
                     </span>
                   ) : (
                     <span className="flex items-center gap-1.5 text-[10px] font-bold text-violet-700 bg-violet-50 px-2.5 py-1 rounded-full">
-                      <FlaskConical className="w-3 h-3" /> Validating
+                      <FlaskConical className="w-3 h-3" /> Calibrating
                     </span>
                   )}
                 </div>
@@ -280,20 +321,20 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
           })}
         </div>
         <p className="text-[11px] text-neutral-400 mt-4 text-center">
-          Layer 3 forecasting is under active development and validation with growers and research partners.
+          *Tier 3 harvest modeling is actively being calibrated and field-tested with partner farms and research institutions.
         </p>
       </div>
 
-      {/* ── Signals tabs ── */}
+      {/* ── Four Data Streams Tabs ── */}
       <div className="bg-white border-y border-neutral-200/70">
         <div className="container mx-auto px-4 max-w-6xl py-24">
           <div className="text-center max-w-2xl mx-auto mb-12">
-            <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">Connecting the signals behind pollination</h3>
-            <p className="text-muted-foreground">The bee, the colony, the crop and the environment — read together, not in isolation.</p>
+            <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">Four data streams read together</h3>
+            <p className="text-muted-foreground">Colony internals, canopy movement, orbital crop tracking, and local weather unified in one view.</p>
           </div>
 
           <div className="grid lg:grid-cols-[320px_1fr] gap-8">
-            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3" role="tablist" aria-label="Pollination signal sources">
+            <div className="grid grid-cols-2 lg:grid-cols-1 gap-3" role="tablist" aria-label="Pollination data streams">
               {SIGNALS.map((s) => {
                 const on = s.id === signal;
                 return (
@@ -347,6 +388,60 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
               </motion.div>
             </AnimatePresence>
           </div>
+        </div>
+      </div>
+
+      {/* ── Spatial Coverage Pipeline & Orchard Capabilities ── */}
+      <div className="container mx-auto px-4 max-w-6xl py-24">
+        <div className="text-center max-w-3xl mx-auto mb-12">
+          <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+            From Hive Telemetry to Field Decisions
+          </Badge>
+          <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">
+            Turning colony &amp; canopy readings into orchard-wide coverage
+          </h3>
+          <p className="text-muted-foreground leading-relaxed">
+            Every instrumented hive and field station contributes a local data point. Combined across your farm, those
+            readings form a living spatial picture — showing where colonies are working hardest, where coverage thins
+            out, and where quick adjustments will pay off before bloom ends.
+          </p>
+        </div>
+
+        {/* Compact 4-stage flow */}
+        <div className="flex flex-wrap items-center justify-center gap-2 sm:gap-3 mb-14">
+          {PIPELINE_STEPS.map((item, idx) => (
+            <div key={item.step} className="flex items-center gap-2 sm:gap-3">
+              <div className="flex items-center gap-2.5 px-4 py-2.5 rounded-2xl bg-white border border-neutral-200/80 shadow-sm">
+                <span className="text-[10px] font-black text-beeyield-green bg-beeyield-green/10 px-2 py-0.5 rounded-md">
+                  {item.step}
+                </span>
+                <span className="text-xs sm:text-sm font-bold text-neutral-900">{item.label}</span>
+              </div>
+              {idx < PIPELINE_STEPS.length - 1 && (
+                <ArrowRight className="w-4 h-4 text-neutral-400 shrink-0 hidden sm:block" />
+              )}
+            </div>
+          ))}
+        </div>
+
+        {/* 6 operational capabilities */}
+        <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {COVERAGE_CAPABILITIES.map((cap, i) => (
+            <motion.div
+              key={cap.title}
+              initial={{ opacity: 0, y: 14 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: i * 0.06 }}
+              className="group p-7 rounded-3xl bg-white border border-neutral-200/80 hover:border-beeyield-green/35 hover:shadow-lg transition-all"
+            >
+              <div className="w-11 h-11 rounded-2xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center mb-5 group-hover:bg-beeyield-green group-hover:text-white transition-colors">
+                <cap.icon className="w-5 h-5" />
+              </div>
+              <h4 className="font-bold text-neutral-900 mb-2">{cap.title}</h4>
+              <p className="text-sm text-neutral-500 leading-relaxed">{cap.body}</p>
+            </motion.div>
+          ))}
         </div>
       </div>
 

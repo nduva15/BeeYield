@@ -75,6 +75,7 @@ async def ceba_scoped_chat(
         response=ai_response,
         latency_ms=latency_ms,
         status_code=200,
+        model_executed=model_used,
     )
 
     return CebaChatResponse(
