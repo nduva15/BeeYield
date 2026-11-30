@@ -903,6 +903,294 @@ const Diseases = () => {
       </section>
 
             {/* ═══════════════════════════════════════════════════════════════
+                BEE HEALTH INTELLIGENCE — APISENSE VITALSENSOR & PRO AI
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="vitalsensor-workflow" className="py-24 lg:py-32 bg-[#FAFAF8] border-b border-neutral-200/80 relative overflow-hidden">
+                <div className="container mx-auto px-4 max-w-6xl relative z-10 space-y-20">
+                    {/* Intro — Translating the language of bees into clear data */}
+                    <div className="text-center max-w-3xl mx-auto">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+                            Bee Health Intelligence · VitalSensor &amp; Pro AI
+                        </Badge>
+                        <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-5 leading-tight">
+                            Translating the language of bees into{" "}
+                            <span className="text-beeyield-green">clear data</span>
+                        </h2>
+                        <p className="text-lg text-muted-foreground leading-relaxed">
+                            We combine in-hive biological signals, satellite data and AI analysis to help beekeepers better understand their colonies&apos; condition.
+                        </p>
+                    </div>
+
+                    {/* Understand colony health before problems become visible */}
+                    <div className="grid lg:grid-cols-12 gap-10 items-stretch">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-[2.5rem] border border-neutral-200/80 shadow-sm flex flex-col justify-between gap-6"
+                        >
+                            <div className="space-y-5">
+                                <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight leading-tight">
+                                    Understand colony health{" "}
+                                    <span className="text-beeyield-green">before problems become visible</span>
+                                </h3>
+                                <p className="text-base text-neutral-700 leading-relaxed">
+                                    <strong className="text-neutral-900">Apisense VitalSensor and Pro AI</strong> is an intelligent hive monitoring system created to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                </p>
+                                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                                    Installed directly in the hive, <strong className="text-neutral-900">Apisense VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Apisense Pro AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 pt-2">
+                                {[
+                                    { label: "Pheromone-related hive signals", icon: Layers },
+                                    { label: "Bioacoustic data", icon: Mic },
+                                    { label: "Satellite data", icon: Satellite },
+                                    { label: "Inspection photos & notes", icon: Camera },
+                                    { label: "Pro AI analysis", icon: Brain },
+                                ].map((sig) => (
+                                    <span
+                                        key={sig.label}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-50 border border-neutral-200/80 text-xs font-semibold text-neutral-700"
+                                    >
+                                        <sig.icon className="h-3.5 w-3.5 text-beeyield-green" />
+                                        {sig.label}
+                                    </span>
+                                ))}
+                            </div>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="lg:col-span-5 flex flex-col justify-between gap-6"
+                        >
+                            {/* Accuracy Metrics */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
+                                        Up to
+                                    </span>
+                                    <div className="text-4xl sm:text-5xl font-black text-beeyield-green tracking-tighter mb-2">
+                                        95%
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
+                                        accuracy in disease recognition
+                                    </p>
+                                </div>
+                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
+                                        Up to
+                                    </span>
+                                    <div className="text-4xl sm:text-5xl font-black text-amber-500 tracking-tighter mb-2">
+                                        85%
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
+                                        accuracy in disease spread prediction
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* VitalSensor In-Hive Visual */}
+                            <div className="relative rounded-[2rem] overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[220px]">
+                                <img
+                                    src={APISENSE_SENSOR_LANDSCAPE}
+                                    alt="Apisense VitalSensor installed directly inside the hive without unnecessary disturbance"
+                                    className="w-full h-full object-cover"
+                                />
+                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5">
+                                    <p className="text-xs font-semibold text-white/95 leading-relaxed">
+                                        Apisense VitalSensor — installed directly inside the hive for continuous, disturbance-free colony monitoring.
+                                    </p>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </div>
+
+                    {/* From hive signals to clear beekeeping decisions — 6-Step Interactive Tabs */}
+                    <div className="space-y-10">
+                        <div className="text-center max-w-3xl mx-auto">
+                            <h3 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight mb-4">
+                                From hive signals to{" "}
+                                <span className="text-beeyield-green">clear beekeeping decisions</span>
+                            </h3>
+                            <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                                Every colony leaves traces of its condition: in the air inside the hive, in its sound, and the environment around the apiary. Apisense collects in-hive signals and satellite data, analyzes them and turns them into practical information for the beekeeper.
+                            </p>
+                        </div>
+
+                        <div className="grid lg:grid-cols-12 gap-8 items-start">
+                            {/* 6-Step Selector List */}
+                            <div className="lg:col-span-5 space-y-3" role="tablist" aria-label="Apisense 6-step workflow">
+                                {APISENSE_WORKFLOW_STEPS.map((item, idx) => {
+                                    const isActive = activeWorkflowStep === idx;
+                                    return (
+                                        <button
+                                            key={item.step}
+                                            type="button"
+                                            role="tab"
+                                            aria-selected={isActive}
+                                            onClick={() => setActiveWorkflowStep(idx)}
+                                            className={`w-full text-left p-5 rounded-2xl border transition-all duration-300 ${
+                                                isActive
+                                                    ? "bg-white border-beeyield-green shadow-lg shadow-beeyield-green/10"
+                                                    : "bg-white/75 border-neutral-200/70 hover:bg-white hover:border-neutral-300"
+                                            }`}
+                                        >
+                                            <div className="flex items-start gap-4">
+                                                <span
+                                                    className={`h-9 w-9 shrink-0 rounded-xl flex items-center justify-center text-xs font-black transition-colors ${
+                                                        isActive
+                                                            ? "bg-beeyield-green text-white"
+                                                            : "bg-neutral-100 text-neutral-500"
+                                                    }`}
+                                                >
+                                                    {item.step}
+                                                </span>
+                                                <div className="min-w-0 flex-1">
+                                                    <h4 className={`font-bold text-sm sm:text-base leading-snug ${isActive ? "text-neutral-900" : "text-neutral-700"}`}>
+                                                        {item.title}
+                                                    </h4>
+                                                    {isActive && (
+                                                        <p className="text-xs sm:text-sm text-neutral-600 mt-2 leading-relaxed">
+                                                            {item.summary}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Active Step Visual & Technical Detail Panel */}
+                            <motion.div
+                                key={activeWorkflowStep}
+                                initial={{ opacity: 0, y: 12 }}
+                                animate={{ opacity: 1, y: 0 }}
+                                transition={{ duration: 0.25 }}
+                                className="lg:col-span-7 bg-white rounded-[2.5rem] border border-neutral-200/80 shadow-[0_24px_60px_rgba(0,0,0,0.06)] overflow-hidden"
+                            >
+                                <div className="relative h-64 sm:h-80 bg-neutral-100 overflow-hidden">
+                                    <img
+                                        src={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].image}
+                                        alt={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                        className="w-full h-full object-cover"
+                                    />
+                                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/15 to-transparent" />
+                                    <div className="absolute top-5 left-5 flex flex-wrap gap-2">
+                                        <Badge className="bg-beeyield-green text-white border-none text-[10px] font-bold px-3 py-1 rounded-full">
+                                            Step {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].step} of 06
+                                        </Badge>
+                                        <Badge className="bg-white/90 text-neutral-900 border-none text-[10px] font-bold px-3 py-1 rounded-full backdrop-blur-sm">
+                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].badge}
+                                        </Badge>
+                                    </div>
+                                    <div className="absolute bottom-5 left-5 right-5 flex items-center justify-between gap-4">
+                                        <span className="text-xs font-semibold text-white/95 bg-black/45 backdrop-blur-sm px-3.5 py-1.5 rounded-full border border-white/15">
+                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].signalLabel}
+                                        </span>
+                                    </div>
+                                </div>
+
+                                <div className="p-8 sm:p-10 space-y-5">
+                                    <h4 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                    </h4>
+                                    <p className="text-base text-neutral-700 font-medium leading-relaxed">
+                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].summary}
+                                    </p>
+                                    <p className="text-sm text-muted-foreground leading-relaxed">
+                                        {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].detail}
+                                    </p>
+
+                                    <div className="pt-4 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-4">
+                                        <div className="flex items-center gap-2">
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                variant="outline"
+                                                className="rounded-xl"
+                                                onClick={() =>
+                                                    setActiveWorkflowStep(
+                                                        (prev) => (prev - 1 + APISENSE_WORKFLOW_STEPS.length) % APISENSE_WORKFLOW_STEPS.length
+                                                    )
+                                                }
+                                                aria-label="Previous workflow step"
+                                            >
+                                                <ChevronLeft className="h-4 w-4 mr-1" /> Prev
+                                            </Button>
+                                            <Button
+                                                type="button"
+                                                size="sm"
+                                                className="rounded-xl bg-beeyield-green hover:bg-emerald-600 text-white"
+                                                onClick={() =>
+                                                    setActiveWorkflowStep((prev) => (prev + 1) % APISENSE_WORKFLOW_STEPS.length)
+                                                }
+                                                aria-label="Next workflow step"
+                                            >
+                                                Next <ChevronRight className="h-4 w-4 ml-1" />
+                                            </Button>
+                                        </div>
+
+                                        <a
+                                            href={`${APISENSE_BEE_HEALTH_URL}#w-tabs-0-data-w-pane-${activeWorkflowStep}`}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green hover:underline"
+                                        >
+                                            View step on apisense.ai <ExternalLink className="h-3.5 w-3.5" />
+                                        </a>
+                                    </div>
+                                </div>
+                            </motion.div>
+                        </div>
+                    </div>
+
+                    {/* Two Core Value Callouts — Inside Out + Detect Disease Earlier */}
+                    <div className="grid md:grid-cols-2 gap-8">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="bg-white p-8 sm:p-10 rounded-[2.25rem] border border-neutral-200/80 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all space-y-4"
+                        >
+                            <div className="h-12 w-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                                <Layers className="h-6 w-6" />
+                            </div>
+                            <h3 className="text-2xl font-bold text-neutral-900 tracking-tight">
+                                Understand your bees from the inside out
+                            </h3>
+                            <p className="text-neutral-600 leading-relaxed">
+                                Sensors placed inside the hive monitor pheromone-related signals and colony sounds, helping reveal changes that may not yet be visible during a regular inspection.
+                            </p>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="bg-white p-8 sm:p-10 rounded-[2.25rem] border border-neutral-200/80 shadow-sm hover:shadow-lg hover:border-amber-300 transition-all space-y-4"
+                        >
+                            <div className="h-12 w-12 rounded-2xl bg-amber-500/10 text-amber-600 flex items-center justify-center">
+                                <ShieldCheck className="h-6 w-6" />
+                            </div>
+                            <h3 className="text-2xl font-bold text-neutral-900 tracking-tight">
+                                Detect disease earlier
+                            </h3>
+                            <p className="text-neutral-600 leading-relaxed">
+                                Apisense helps identify the first signs of foulbrood, Nosema and Varroa, so the beekeeper can verify and act before the problem affects more colonies.
+                            </p>
+                        </motion.div>
+                    </div>
+                </div>
+            </section>
+
+            {/* ═══════════════════════════════════════════════════════════════
                 PARTNERSHIP NARRATIVE
             ═══════════════════════════════════════════════════════════════ */}
             <section id="partnership" className="py-32 lg:py-48 relative overflow-hidden bg-white">
@@ -1128,19 +1416,201 @@ const Diseases = () => {
             </section>
 
 {/* ═══════════════════════════════════════════════════════════════
-                HOW APISENSE WORKS
+                APISENSE VITALSENSOR & PRO AI — 6-STEP BEE HEALTH WORKFLOW
             ═══════════════════════════════════════════════════════════════ */}
-            <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
+            <section id="vitalsensor-workflow" className="py-28 bg-neutral-50/70 border-y border-neutral-100 relative overflow-hidden">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
-                    <div className="text-center mb-24">
+                    {/* VitalSensor & Pro AI Overview Card */}
+                    <div className="max-w-6xl mx-auto mb-24 bg-white rounded-[2.75rem] border border-neutral-200/80 shadow-[0_24px_60px_rgba(0,0,0,0.05)] overflow-hidden">
+                        <div className="grid lg:grid-cols-12 items-center">
+                            <div className="lg:col-span-7 p-8 sm:p-12 lg:p-14 space-y-6">
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+                                    Apisense VitalSensor & Pro AI
+                                </Badge>
+                                <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
+                                    Understand colony health <span className="text-beeyield-green">before problems become visible</span>
+                                </h2>
+                                <p className="text-base sm:text-lg text-muted-foreground leading-relaxed">
+                                    <strong className="text-neutral-900">Apisense VitalSensor and Pro AI</strong> is an intelligent hive monitoring system created to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema, and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                </p>
+                                <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                                    Installed directly in the hive, <strong className="text-neutral-900">Apisense VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Apisense Pro AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos, and beekeeper notes as well as AI analysis in one clear view of colony condition.
+                                </p>
+                                <div className="grid sm:grid-cols-2 gap-4 pt-2">
+                                    <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200/70">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Up to</div>
+                                        <div className="text-3xl sm:text-4xl font-black text-beeyield-green tracking-tight">95%</div>
+                                        <div className="text-xs font-semibold text-neutral-700 mt-1">Accuracy in disease recognition</div>
+                                    </div>
+                                    <div className="p-4 rounded-2xl bg-amber-50/70 border border-amber-200/70">
+                                        <div className="text-[11px] font-bold uppercase tracking-wider text-amber-700">Up to</div>
+                                        <div className="text-3xl sm:text-4xl font-black text-amber-600 tracking-tight">85%</div>
+                                        <div className="text-xs font-semibold text-neutral-700 mt-1">Accuracy in disease spread prediction</div>
+                                    </div>
+                                </div>
+                            </div>
+                            <div className="lg:col-span-5 h-full bg-neutral-100 relative min-h-[300px] lg:min-h-[460px]">
+                                <img
+                                    src={APISENSE_SENSOR_LANDSCAPE}
+                                    alt="Apisense VitalSensor in-hive monitoring hardware"
+                                    className="w-full h-full object-cover"
+                                />
+                                <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/65 via-transparent to-transparent" />
+                                <div className="absolute bottom-5 left-5 right-5 bg-white/95 backdrop-blur-md rounded-2xl p-4 shadow-lg border border-white/60">
+                                    <div className="flex items-center justify-between gap-2 mb-1">
+                                        <span className="text-[10px] font-bold uppercase tracking-wider text-beeyield-green">Active in BeeYield Apiaries</span>
+                                        <span className="inline-flex items-center gap-1 text-[10px] font-bold text-neutral-500">
+                                            <Camera className="w-3 h-3 text-beeyield-green" /> VitalSensor + Pro AI
+                                        </span>
+                                    </div>
+                                    <p className="text-xs font-semibold text-neutral-800">
+                                        Pheromone-related signals • Bioacoustics • Satellite data • Frame inspection photos
+                                    </p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Interactive 6-Step Workflow — From hive signals to clear beekeeping decisions */}
+                    <div className="max-w-6xl mx-auto mb-24">
+                        <div className="text-center mb-14 max-w-3xl mx-auto">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+                                End-to-End Colony Workflow
+                            </Badge>
+                            <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">
+                                From hive signals to <span className="text-beeyield-green">clear beekeeping decisions</span>
+                            </h2>
+                            <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
+                            <p className="text-muted-foreground leading-relaxed">
+                                Every colony leaves traces of its condition: in the air inside the hive, in its sound, and the environment around the apiary. Apisense collects in-hive signals and satellite data, analyzes them, and turns them into practical information for the beekeeper.
+                            </p>
+                        </div>
+
+                        <div className="grid lg:grid-cols-12 gap-8 items-start">
+                            {/* Left: 6 Interactive Step Buttons */}
+                            <div className="lg:col-span-5 space-y-3">
+                                {APISENSE_WORKFLOW_STEPS.map((item, idx) => {
+                                    const isSelected = activeWorkflowStep === idx;
+                                    return (
+                                        <button
+                                            key={item.step}
+                                            type="button"
+                                            onClick={() => setActiveWorkflowStep(idx)}
+                                            className={`w-full text-left p-4 sm:p-5 rounded-2xl border transition-all duration-300 ${
+                                                isSelected
+                                                    ? "bg-white border-beeyield-green shadow-[0_12px_32px_rgba(16,185,129,0.12)]"
+                                                    : "bg-white/70 border-neutral-200/70 hover:bg-white hover:border-neutral-300"
+                                            }`}
+                                        >
+                                            <div className="flex items-start gap-4">
+                                                <div className={`w-9 h-9 rounded-xl shrink-0 flex items-center justify-center font-extrabold text-xs transition-colors ${
+                                                    isSelected
+                                                        ? "bg-beeyield-green text-neutral-950"
+                                                        : "bg-neutral-100 text-neutral-500"
+                                                }`}>
+                                                    {item.step}
+                                                </div>
+                                                <div className="min-w-0">
+                                                    <div className={`font-bold text-sm sm:text-base tracking-tight ${isSelected ? "text-neutral-900" : "text-neutral-700"}`}>
+                                                        {item.title}
+                                                    </div>
+                                                    {isSelected && (
+                                                        <p className="text-xs sm:text-sm text-neutral-600 mt-1.5 leading-relaxed">
+                                                            {item.summary}
+                                                        </p>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        </button>
+                                    );
+                                })}
+                            </div>
+
+                            {/* Right: Active Step Showcase Card */}
+                            <div className="lg:col-span-7">
+                                <motion.div
+                                    key={activeWorkflowStep}
+                                    initial={{ opacity: 0, y: 12 }}
+                                    animate={{ opacity: 1, y: 0 }}
+                                    transition={{ duration: 0.3 }}
+                                    className="bg-white rounded-[2.5rem] border border-neutral-200/80 shadow-[0_24px_60px_rgba(0,0,0,0.06)] overflow-hidden"
+                                >
+                                    <div className="relative h-64 sm:h-80 bg-neutral-100 overflow-hidden">
+                                        <img
+                                            src={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].image}
+                                            alt={APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                            className="w-full h-full object-cover"
+                                        />
+                                        <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/70 via-neutral-950/15 to-transparent" />
+                                        <div className="absolute top-4 left-4 flex flex-wrap items-center gap-2">
+                                            <Badge className="bg-beeyield-green text-neutral-950 border-none font-bold text-[10px] px-3 py-1 rounded-full">
+                                                Step {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].step} of 06
+                                            </Badge>
+                                            <Badge className="bg-white/90 text-neutral-900 border-none font-semibold text-[10px] px-3 py-1 rounded-full">
+                                                {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].badge}
+                                            </Badge>
+                                        </div>
+                                        <div className="absolute bottom-4 left-5 right-5 text-white">
+                                            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-300 mb-1">
+                                                {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].signalLabel}
+                                            </div>
+                                            <h3 className="text-xl sm:text-2xl font-bold tracking-tight">
+                                                {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].title}
+                                            </h3>
+                                        </div>
+                                    </div>
+                                    <div className="p-7 sm:p-9 space-y-5">
+                                        <p className="text-base sm:text-lg font-semibold text-neutral-900 leading-relaxed">
+                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].summary}
+                                        </p>
+                                        <p className="text-sm sm:text-base text-neutral-600 leading-relaxed">
+                                            {APISENSE_WORKFLOW_STEPS[activeWorkflowStep].detail}
+                                        </p>
+                                        <div className="pt-3 border-t border-neutral-100 flex flex-wrap items-center justify-between gap-4">
+                                            <div className="flex items-center gap-2">
+                                                <Button
+                                                    type="button"
+                                                    variant="outline"
+                                                    size="sm"
+                                                    className="rounded-xl"
+                                                    onClick={() => setActiveWorkflowStep((prev) => (prev - 1 + APISENSE_WORKFLOW_STEPS.length) % APISENSE_WORKFLOW_STEPS.length)}
+                                                >
+                                                    <ChevronLeft className="h-4 w-4 mr-1" /> Previous
+                                                </Button>
+                                                <Button
+                                                    type="button"
+                                                    size="sm"
+                                                    className="rounded-xl bg-beeyield-green text-neutral-950 hover:bg-emerald-600 hover:text-white font-bold"
+                                                    onClick={() => setActiveWorkflowStep((prev) => (prev + 1) % APISENSE_WORKFLOW_STEPS.length)}
+                                                >
+                                                    Next Step <ChevronRight className="h-4 w-4 ml-1" />
+                                                </Button>
+                                            </div>
+                                            <a
+                                                href={APISENSE_BEE_HEALTH_URL}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green hover:text-emerald-700 transition-colors"
+                                            >
+                                                Explore on apisense.ai <ExternalLink className="h-3.5 w-3.5" />
+                                            </a>
+                                        </div>
+                                    </div>
+                                </motion.div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* How Does Apisense Work — 4 Sensing & AI Pillars */}
+                    <div className="text-center mb-16">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                            Apisense Technology
+                            Apisense Technology Stack
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does Apisense Work?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            Apisense is equipped with specialized, non-invasive IoT sensors that continuously analyze the air composition inside the hive. All data is transmitted in real time to the cloud, where Apisense's proprietary AI algorithms detect early signs of diseases and threats.
+                            Apisense connects living bee colonies with real-time biological sensing, satellite telemetry, and AI—turning unseen hive signals into timely colony protection.
                         </p>
                     </div>
 
@@ -1182,14 +1652,16 @@ const Diseases = () => {
                         </div>
                         <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-10 border-t md:border-t-0 md:border-l border-neutral-200 pt-10 md:pt-0 md:pl-12">
                             <div>
+                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-1">Up to</span>
                                 <h3 className="text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Disease detection</h4>
-                                <p className="text-neutral-600 text-sm leading-relaxed">Early-stage anomaly warning across thermal, acoustic, and gas metrics before visual hive collapse.</p>
+                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease recognition</h4>
+                                <p className="text-neutral-600 text-sm leading-relaxed">Early recognition of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records.</p>
                             </div>
                             <div>
-                                <h3 className="text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">10x</h3>
-                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Faster intervention</h4>
-                                <p className="text-neutral-600 text-sm leading-relaxed">Automated cloud alerts allow targeted organic treatments days before comb cross-contamination.</p>
+                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-1">Up to</span>
+                                <h3 className="text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</h3>
+                                <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease spread prediction</h4>
+                                <p className="text-neutral-600 text-sm leading-relaxed">Proactive spread forecasting and alerts help beekeepers verify and act before a threat affects more colonies across the apiary.</p>
                             </div>
                         </div>
                     </div>
@@ -1727,12 +2199,20 @@ const Diseases = () => {
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-20 max-w-3xl mx-auto">
                         <Badge className="bg-white/20 text-white border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                            System Apisense
+                            Apisense Pro AI & VitalSensor
                         </Badge>
-                        <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-6">Apisense App</h2>
-                        <p className="text-lg opacity-90 leading-relaxed">
-                            Apisense is the central hub for managing your entire apiary — it combines data from hive-installed devices, weather information, satellite data, beekeeper's notes and inspections, and AI analyses into one clear system.
+                        <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-6">Apisense Pro AI Platform</h2>
+                        <p className="text-lg opacity-90 leading-relaxed mb-8">
+                            Apisense Pro AI combines pheromone-related hive signals, bioacoustic data, satellite data, frame inspection photos, and beekeeper notes with Biological Intelligence AI in one clear view of colony condition.
                         </p>
+                        <a
+                            href={APISENSE_BEE_HEALTH_URL}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-2 px-6 py-3 rounded-2xl bg-white text-neutral-900 hover:bg-amber-300 font-bold text-xs transition-all shadow-lg"
+                        >
+                            Explore Bee Health Intelligence on apisense.ai <ExternalLink className="w-4 h-4" />
+                        </a>
                     </div>
 
                     <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto mb-20">

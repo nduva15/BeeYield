@@ -80,7 +80,7 @@ func (g *Gateway) ProxyAITokenize(w http.ResponseWriter, r *http.Request) {
 
 // proxyToRust forwards a request to the Rust DB service.
 func (g *Gateway) proxyToRust(w http.ResponseWriter, r *http.Request, path string, method string) {
-	body, err := io.ReadAll(r.Body)
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 10<<20))
 	if err != nil {
 		http.Error(w, `{"success":false,"error":"failed to read request body"}`, http.StatusBadRequest)
 		return
@@ -98,7 +98,7 @@ func (g *Gateway) proxyToRust(w http.ResponseWriter, r *http.Request, path strin
 	resp, err := g.HTTPClient.Do(req)
 	if err != nil {
 		log.Printf("[Gateway] Rust proxy error: %v", err)
-		http.Error(w, fmt.Sprintf(`{"success":false,"error":"rust service unavailable: %s"}`, err), http.StatusBadGateway)
+		http.Error(w, `{"success":false,"error":"rust service unavailable"}`, http.StatusBadGateway)
 		return
 	}
 	defer resp.Body.Close()
@@ -156,7 +156,7 @@ func (g *Gateway) TriggerKaggleInference(w http.ResponseWriter, r *http.Request)
 		return
 	}
 
-	log.Printf("[Kaggle] Remote inference requested for Hive: %s, Audio: %s (not implemented)", data.HiveID, data.AudioURL)
+	log.Printf("[Kaggle] Remote inference requested for Hive: %q, Audio: %q (not implemented)", data.HiveID, data.AudioURL)
 
 	// No Kaggle API integration exists yet. Fail loudly instead of returning a
 	// fabricated job so callers never mistake a stub for a real inference.
@@ -170,7 +170,7 @@ func (g *Gateway) TriggerKaggleInference(w http.ResponseWriter, r *http.Request)
 
 // GetKaggleInferenceStatus returns the status of a Kaggle job.
 func (g *Gateway) GetKaggleInferenceStatus(w http.ResponseWriter, r *http.Request) {
-	log.Printf("[Kaggle] Status requested for Job: %s (not implemented)", r.URL.Path[len("/inference/kaggle/status/"):])
+	log.Printf("[Kaggle] Status requested for Job: %q (not implemented)", r.URL.Path[len("/inference/kaggle/status/"):])
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusNotImplemented)

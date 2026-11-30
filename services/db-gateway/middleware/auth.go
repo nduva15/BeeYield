@@ -43,7 +43,6 @@ func AuthMiddleware(cfg *config.Config, next http.Handler) http.Handler {
 
 		secret := cfg.JWTSecretKey()
 		if secret == "" {
-			// No JWT secret configured — skip verification in dev
 			if cfg.Debug {
 				log.Println("[Auth] No JWT secret configured — skipping verification (debug mode)")
 				next.ServeHTTP(w, r)
@@ -57,28 +56,13 @@ func AuthMiddleware(cfg *config.Config, next http.Handler) http.Handler {
 			return []byte(secret), nil
 		}, jwt.WithValidMethods([]string{"HS256"}))
 
-		if err != nil {
-			if cfg.Debug {
-				// In debug mode, extract claims without verification
-				parser := jwt.NewParser(jwt.WithoutClaimsValidation())
-				token, _, _ = parser.ParseUnverified(tokenString, jwt.MapClaims{})
-				if token != nil {
-					ctx := context.WithValue(r.Context(), UserClaimsKey, token.Claims)
-					next.ServeHTTP(w, r.WithContext(ctx))
-					return
-				}
-			}
+		if err != nil || !token.Valid {
 			http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
 			return
 		}
 
-		if token.Valid {
-			ctx := context.WithValue(r.Context(), UserClaimsKey, token.Claims)
-			next.ServeHTTP(w, r.WithContext(ctx))
-			return
-		}
-
-		http.Error(w, `{"error":"invalid token"}`, http.StatusUnauthorized)
+		ctx := context.WithValue(r.Context(), UserClaimsKey, token.Claims)
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
