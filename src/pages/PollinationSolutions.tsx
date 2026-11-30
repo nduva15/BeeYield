@@ -1080,46 +1080,6 @@ const PollinationSolutions = () => {
         </div>
       </section>
 
-      {/* Initiative & Goals */}
-      <section className="py-24 bg-background">
-        <div className="container mx-auto px-4">
-          <div className="max-w-3xl mx-auto text-center mb-16">
-            <h2 className="text-4xl font-bold mb-6 text-foreground">A Research-Based Approach to African Agriculture</h2>
-            <p className="text-xl text-muted-foreground leading-relaxed">
-              BeeYield is bringing precision pollination to African farmers. We partner with local beekeepers and farming communities to monitor hive health, improve pollination, and raise yields for crops that feed millions.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-            <Card className="border-none shadow-xl text-center">
-              <CardContent className="p-8">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"><Globe className="h-8 w-8 text-primary" /></div>
-                <p className="text-sm font-bold text-primary uppercase tracking-wider mb-2">Goal 1</p>
-                <h3 className="text-2xl font-bold mb-4 text-foreground">Intelligent Hives Network</h3>
-                <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Target: 2M hives</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">A network of sensor-equipped hives across Makueni and Kitui. Beekeepers get real-time colony health and pollination data.</p>
-              </CardContent>
-            </Card>
-            <Card className="border-none shadow-xl text-center">
-              <CardContent className="p-8">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"><Activity className="h-8 w-8 text-primary" /></div>
-                <p className="text-sm font-bold text-primary uppercase tracking-wider mb-2">Goal 2</p>
-                <h3 className="text-2xl font-bold mb-4 text-foreground">Health Monitoring</h3>
-                <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Target: 100M+ signals</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">Daily bee health data builds a clear picture of hive condition so farmers can time crop pollination better.</p>
-              </CardContent>
-            </Card>
-            <Card className="border-none shadow-xl text-center">
-              <CardContent className="p-8">
-                <div className="bg-primary/10 w-16 h-16 rounded-full flex items-center justify-center mx-auto mb-6"><BookOpen className="h-8 w-8 text-primary" /></div>
-                <p className="text-sm font-bold text-primary uppercase tracking-wider mb-2">Goal 3</p>
-                <h3 className="text-2xl font-bold mb-4 text-foreground">Farmer Education</h3>
-                <p className="text-xs font-semibold text-primary uppercase tracking-wider mb-3">Target: 50K farmers</p>
-                <p className="text-muted-foreground text-sm leading-relaxed">Training local farmers and beekeepers in sustainable pollination practices, improving yields for mango, oranges, citrus, maize, vegetables, beans and sunflower.</p>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </section>
 
       {/* Case Studies */}
       <section className="py-24 bg-muted/30">
