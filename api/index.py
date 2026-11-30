@@ -616,11 +616,18 @@ async def vercel_toggle_wishlist(product_id: str):
 # Delegates to backend/app/services/beegpt_public_service.py for live LLM
 # streaming (Claude -> Gemini -> OpenAI -> strictly scoped fallback).
 # ==========================================
-from app.services.beegpt_public_service import (  # noqa: E402
-    BEEGPT_CORS_HEADERS,
-    handle_beegpt_options,
-    handle_beegpt_request,
-)
+try:
+    from api._beegpt import (  # noqa: E402
+        BEEGPT_CORS_HEADERS,
+        handle_beegpt_options,
+        handle_beegpt_request,
+    )
+except ImportError:
+    from _beegpt import (  # noqa: E402
+        BEEGPT_CORS_HEADERS,
+        handle_beegpt_options,
+        handle_beegpt_request,
+    )
 
 @app.options("/api/public/beegpt")
 @app.options("/api/public/beegpt/")

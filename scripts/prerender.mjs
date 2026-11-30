@@ -36,8 +36,8 @@ const deadline = setTimeout(() => {
 deadline.unref();
 
 async function main() {
-    if (process.env.SKIP_PRERENDER === '1') {
-        console.log('[prerender] SKIP_PRERENDER=1, skipping.');
+    if (process.env.SKIP_PRERENDER === '1' || process.env.VERCEL_ENV === 'preview') {
+        console.log(`[prerender] Skipping (${process.env.VERCEL_ENV === 'preview' ? 'Vercel preview' : 'SKIP_PRERENDER=1'}).`);
         return;
     }
 
