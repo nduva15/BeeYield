@@ -1,8 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
-import { Menu, X, ChevronDown, ShoppingBag, Shield } from "lucide-react";
-import { Button } from "./ui/button";
-import { useCart } from "@/contexts/CartContext";
+import { Menu, X, ChevronDown, Shield } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { getProducts } from "@/services/shopService";
 import {
@@ -56,7 +54,6 @@ const Header = () => {
   const pollinationRef = useRef<HTMLDivElement>(null);
   const closeTimerRef = useRef<number | null>(null);
   const location = useLocation();
-  const { toggleCart, getTotalItems } = useCart();
   const queryClient = useQueryClient();
 
   const openPollination = () => {
@@ -217,7 +214,7 @@ const Header = () => {
           </Link>
         </div>
 
-        {/* Right side - Dashboard, Cart, Verify & Menu (all devices) */}
+        {/* Right side - Dashboard & Menu (all devices) */}
         <div className="flex items-center space-x-1.5 sm:space-x-2.5">
           <Link
             to="/beeyield-dashboard"
@@ -226,30 +223,6 @@ const Header = () => {
           >
             <Shield className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
           </Link>
-
-          <button
-            onClick={toggleCart}
-            className={`${iconBtn} relative`}
-            aria-label="View shopping cart"
-          >
-            <ShoppingBag className="h-[18px] w-[18px] sm:h-5 sm:w-5 text-neutral-700 group-hover:text-beeyield-green transition-colors" />
-            {getTotalItems() > 0 && (
-              <span className="absolute -top-0.5 -right-0.5 bg-gradient-to-br from-beeyield-orange to-beeyield-gold text-[#17210d] text-[10px] font-black h-4 w-4 sm:h-5 sm:w-5 flex items-center justify-center rounded-full shadow-lg">
-                {getTotalItems()}
-              </span>
-            )}
-          </button>
-
-          <Button
-            variant="default"
-            size="sm"
-            className="bg-beeyield-gold hover:bg-[#f7da59] text-[#17210d] font-bold px-4 sm:px-5 text-xs sm:text-sm h-8 sm:h-9 transition-all active:scale-95 rounded-full shadow-sm hover:shadow-md uppercase tracking-wider"
-            asChild
-          >
-            <Link to="/traceability">
-              Verify
-            </Link>
-          </Button>
 
           {/* Navigation Directory Dropdown (Desktop / Laptop) */}
           <div className="hidden lg:block relative z-[200]">

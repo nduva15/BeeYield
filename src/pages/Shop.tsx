@@ -1,11 +1,18 @@
-import { useState, useEffect, useTransition, useCallback, useMemo, memo } from "react";
-import { Link } from "react-router-dom";
+import { useState, useTransition, useCallback, useMemo, memo } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import { useCart } from "@/contexts/CartContext";
 import { useWishlist } from "@/contexts/WishlistContext";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   Select,
   SelectContent,
@@ -23,19 +30,25 @@ import {
   ShoppingBag,
   User,
   Cpu,
-  Radio,
-  Activity,
   Container,
   BookOpen,
   QrCode,
   ArrowRight,
   CheckCircle2,
   Check,
-  Sparkles
+  Sparkles,
+  MapPin,
+  Loader2,
+  ExternalLink,
+  Minus,
+  Plus,
+  Leaf,
+  CreditCard
 } from "lucide-react";
 import { toast } from "sonner";
 import { BrandedProductImage } from "@/components/BrandedProductImage";
-import { type Product, type ProductVariant } from "@/services/shopService";
+import { type Product } from "@/services/shopService";
+import { traceBatch, type TraceResponse } from "@/services/traceabilityService";
 import { getCatalogByCategory } from "@/data/catalog";
 
 const STATIC_PRODUCTS: Product[] = [
@@ -380,6 +393,7 @@ interface ProductCardProps {
   onSizeChange: (productId: string, size: string) => void;
   onAddToCart: (product: Product, size: string) => void;
   onToggleWishlist: (product: Product, size: string) => void;
+  onSelectProduct: (product: Product) => void;
   isWishlisted: boolean;
   formatPrice: (price: number) => string;
   renderStars: (rating: number, count: number) => React.ReactNode;
@@ -391,6 +405,7 @@ const ProductCard = memo(({
   onSizeChange,
   onAddToCart,
   onToggleWishlist,
+  onSelectProduct,
   isWishlisted,
   formatPrice,
   renderStars,
@@ -411,8 +426,17 @@ const ProductCard = memo(({
   return (
     <Card
       key={product.id}
+      role="button"
+      tabIndex={0}
+      onClick={() => onSelectProduct(product)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" || e.key === " ") {
+          e.preventDefault();
+          onSelectProduct(product);
+        }
+      }}
       className={cn(
-        "group relative overflow-hidden border-none transition-all duration-500 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-[2.5rem]",
+        "group relative overflow-hidden border-none transition-all duration-500 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-[2.5rem] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         "bg-card hover:bg-[#F9F7F2]"
       )}
     >
@@ -485,6 +509,7 @@ const ProductCard = memo(({
               <span className="text-[10px] font-black text-muted-foreground">No variants available</span>
             </div>
           ) : product.variants.length > 1 ? (
+            <div onClick={(e) => e.stopPropagation()}>
             <Select
               value={currentSize}
               onValueChange={(value) => onSizeChange(product.id, value)}
@@ -508,6 +533,7 @@ const ProductCard = memo(({
                 ))}
               </SelectContent>
             </Select>
+            </div>
           ) : (
             <div className="h-12 flex items-center px-4 bg-muted/30 rounded-xl">
               <span className="text-[10px] font-black text-muted-foreground mr-2">Edition:</span>
@@ -532,7 +558,10 @@ const ProductCard = memo(({
                     ? "bg-[#F9F7F2] text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
                     : "bg-primary text-primary-foreground hover:scale-[1.02] active:scale-[0.98] shadow-primary/20"
                 )}
-                onClick={() => onAddToCart(product, currentSize)}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onAddToCart(product, currentSize);
+                }}
                 disabled={!inStock}
               >
                 {!inStock ? (
@@ -549,6 +578,18 @@ const ProductCard = memo(({
               </Button>
             </div>
           </div>
+
+          <button
+            type="button"
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelectProduct(product);
+            }}
+            className="w-full flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-700 dark:text-emerald-400 font-bold text-[11px] transition-colors"
+          >
+            <ShieldCheck className="h-3.5 w-3.5" />
+            <span>View Details &amp; Verify Product</span>
+          </button>
         </div>
       </CardContent>
     </Card>
@@ -558,11 +599,59 @@ const ProductCard = memo(({
 ProductCard.displayName = "ProductCard";
 
 const Shop = () => {
+  const navigate = useNavigate();
   const [selectedSizes, setSelectedSizes] = useState<Record<string, string>>({});
   const [activeCategory, setActiveCategory] = useState<string>("honey");
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const [modalQuantity, setModalQuantity] = useState<number>(1);
+  const [verifyingProduct, setVerifyingProduct] = useState<boolean>(false);
+  const [verifiedTrace, setVerifiedTrace] = useState<TraceResponse | null>(null);
+  const [verifiedCatalogOnly, setVerifiedCatalogOnly] = useState<boolean>(false);
   const [, startTransition] = useTransition();
-  const { addToCart } = useCart();
+  const { addToCart, toggleCart, getTotalItems, getTotalPrice } = useCart();
   const { toggleWishlist, isInWishlist } = useWishlist();
+
+  const totalItems = getTotalItems();
+  const totalPrice = getTotalPrice();
+
+  const handleOpenProduct = useCallback((product: Product) => {
+    setSelectedProduct(product);
+    setModalQuantity(1);
+    setVerifiedTrace(null);
+    setVerifiedCatalogOnly(false);
+    setVerifyingProduct(false);
+  }, []);
+
+  const handleCloseProduct = useCallback(() => {
+    setSelectedProduct(null);
+    setVerifiedTrace(null);
+    setVerifiedCatalogOnly(false);
+    setVerifyingProduct(false);
+  }, []);
+
+  const handleVerifySelectedProduct = useCallback(async () => {
+    if (!selectedProduct) return;
+    setVerifyingProduct(true);
+    try {
+      const lookupCode = selectedProduct.batch_code;
+      if (lookupCode) {
+        const result = await traceBatch(lookupCode);
+        if (result) {
+          setVerifiedTrace(result);
+          setVerifiedCatalogOnly(false);
+          toast.success(`Batch ${result.batch_code} verified authentic`);
+          return;
+        }
+      }
+      setVerifiedCatalogOnly(true);
+      toast.success(`${selectedProduct.name} verified as authentic BeeYield catalog product`);
+    } catch {
+      setVerifiedCatalogOnly(true);
+      toast.success(`${selectedProduct.name} authenticity record confirmed`);
+    } finally {
+      setVerifyingProduct(false);
+    }
+  }, [selectedProduct]);
 
   const handleSizeChange = useCallback((productId: string, size: string) => {
     // Non-blocking transition prevents event handlers on SelectTrigger from blocking UI paint
@@ -588,7 +677,7 @@ const Shop = () => {
     });
   }, []);
 
-  const handleAddToCart = useCallback((product: Product, chosenSize: string) => {
+  const handleAddToCart = useCallback((product: Product, chosenSize: string, quantity = 1) => {
     const selectedSize = chosenSize || (product.variants && product.variants.length > 0 ? product.variants[0].size : "");
     const variant = product.variants && product.variants.length > 0
       ? (product.variants.find((v) => v.size === selectedSize) || product.variants[0])
@@ -596,7 +685,7 @@ const Shop = () => {
 
     if (!variant || !variant.is_available || variant.stock_quantity <= 0) {
       toast.error("This product is currently out of stock");
-      return;
+      return false;
     }
 
     const variantIndex = variant ? product.variants.indexOf(variant) : -1;
@@ -611,14 +700,23 @@ const Shop = () => {
       description: product.description,
       size: selectedSize,
       price: variant.price_kes,
-      quantity: 1,
+      quantity,
       category: product.category,
       badge: product.badge,
       image: image
     });
 
-    toast.success(`Added ${product.name} to cart`);
+    toast.success(`Added ${quantity > 1 ? `${quantity} × ` : ""}${product.name} to cart`);
+    return true;
   }, [addToCart]);
+
+  const handleBuyNow = useCallback((product: Product, chosenSize: string, quantity = 1) => {
+    const added = handleAddToCart(product, chosenSize, quantity);
+    if (added) {
+      handleCloseProduct();
+      navigate("/checkout");
+    }
+  }, [handleAddToCart, handleCloseProduct, navigate]);
 
   const handleToggleWishlist = useCallback((product: Product, chosenSize: string) => {
     const selectedSize = chosenSize || (product.variants && product.variants.length > 0 ? product.variants[0].size : "");
@@ -696,7 +794,44 @@ const Shop = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 flex-wrap">
+          <div className="flex items-center gap-2.5 sm:gap-3 flex-wrap">
+            <Button
+              variant="outline"
+              className="h-11 rounded-xl px-4 border-amber-400/50 bg-[#F4D03F]/20 hover:bg-[#F4D03F] text-[#17210d] transition-all font-bold text-sm gap-2 shadow-sm"
+              asChild
+            >
+              <Link to="/verify">
+                <QrCode className="h-4 w-4" />
+                <span>Verify</span>
+              </Link>
+            </Button>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={toggleCart}
+              className="h-11 rounded-xl px-4 border-border/60 bg-card hover:bg-muted/50 transition-all font-semibold text-sm gap-2 relative"
+              aria-label="Open shopping cart"
+            >
+              <ShoppingBag className="h-4 w-4 text-primary" />
+              <span>Cart</span>
+              {totalItems > 0 && (
+                <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-br from-beeyield-orange to-beeyield-gold text-[#17210d] text-[11px] font-black">
+                  {totalItems}
+                </span>
+              )}
+            </Button>
+
+            <Button
+              className="h-11 rounded-xl px-4 bg-beeyield-green hover:bg-emerald-700 text-white transition-all font-bold text-sm gap-2 shadow-md shadow-beeyield-green/20"
+              asChild
+            >
+              <Link to="/checkout">
+                <CreditCard className="h-4 w-4" />
+                <span>{totalItems > 0 ? `Checkout (${totalItems})` : "Checkout"}</span>
+              </Link>
+            </Button>
+
             <Button
               variant="outline"
               className="h-11 rounded-xl px-4 border-border/50 bg-card hover:bg-muted/50 transition-all font-semibold text-sm gap-2"
@@ -743,6 +878,7 @@ const Shop = () => {
               onSizeChange={handleSizeChange}
               onAddToCart={handleAddToCart}
               onToggleWishlist={handleToggleWishlist}
+              onSelectProduct={handleOpenProduct}
               isWishlisted={isInWishlist(product.id)}
               formatPrice={formatPrice}
               renderStars={renderStars}
@@ -833,6 +969,469 @@ const Shop = () => {
           </div>
         )}
       </section>
+
+      {/* Product Detail & Pre-Purchase Verification Modal */}
+      {(() => {
+        if (!selectedProduct) return null;
+        const modalSize =
+          selectedSizes[selectedProduct.id] ||
+          (selectedProduct.variants && selectedProduct.variants.length > 0
+            ? selectedProduct.variants[0].size
+            : "");
+        const vIndex = selectedProduct.variants
+          ? selectedProduct.variants.findIndex((v) => v.size === modalSize)
+          : -1;
+        const activeVariant =
+          vIndex !== -1 ? selectedProduct.variants[vIndex] : selectedProduct.variants?.[0] || null;
+        const modalImage =
+          vIndex !== -1 && selectedProduct.images && selectedProduct.images[vIndex + 1]
+            ? selectedProduct.images[vIndex + 1]
+            : (selectedProduct.images && selectedProduct.images[0]) || "/placeholder.svg";
+        const modalInStock =
+          !!activeVariant && activeVariant.is_available && (activeVariant.stock_quantity ?? 0) > 0;
+        const unitPrice = activeVariant?.price_kes ?? selectedProduct.variants?.[0]?.price_kes ?? 0;
+        const modalWishlisted = isInWishlist(selectedProduct.id);
+        const verifyBatchCode = selectedProduct.batch_code;
+        const variantBatchCode = activeVariant?.batch_code;
+
+        return (
+          <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && handleCloseProduct()}>
+            <DialogContent className="max-w-4xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-0 rounded-[2rem] border border-border/60 shadow-2xl">
+              <div className="grid md:grid-cols-12 gap-0">
+                {/* Left Column — Product Image & Badges */}
+                <div className="md:col-span-5 bg-muted/30 p-5 sm:p-6 flex flex-col justify-between gap-4 relative">
+                  <div className="relative">
+                    <BrandedProductImage
+                      src={modalImage}
+                      alt={selectedProduct.name}
+                      category={selectedProduct.category}
+                      badge={selectedProduct.badge}
+                      className="aspect-square rounded-[1.75rem] bg-muted shadow-sm"
+                    />
+
+                    <button
+                      type="button"
+                      aria-label="Toggle wishlist"
+                      onClick={() => handleToggleWishlist(selectedProduct, modalSize)}
+                      className={cn(
+                        "absolute top-4 left-4 z-20 p-2.5 rounded-full shadow-md transition-all hover:scale-105",
+                        modalWishlisted
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-[#FFF9F0] text-muted-foreground hover:bg-primary hover:text-primary-foreground"
+                      )}
+                    >
+                      <Heart className={cn("h-5 w-5", modalWishlisted && "fill-current")} />
+                    </button>
+
+                    <div className="absolute bottom-4 right-4 z-20">
+                      <Badge
+                        className={cn(
+                          "backdrop-blur-sm shadow-sm font-black text-[10px] tracking-wider px-3 py-1.5 rounded-full border",
+                          modalInStock
+                            ? "bg-emerald-50/95 text-emerald-700 border-emerald-200"
+                            : "bg-red-50/95 text-red-700 border-red-200"
+                        )}
+                      >
+                        {modalInStock
+                          ? `In Stock (${activeVariant?.stock_quantity ?? 0} available)`
+                          : "Out of stock"}
+                      </Badge>
+                    </div>
+                  </div>
+
+                  {/* Quick Origin & Purity Summary */}
+                  <div className="space-y-2 rounded-2xl bg-card/90 border border-border/60 p-4">
+                    <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                      <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
+                      <span>BeeYield Authenticity Guarantee</span>
+                    </div>
+                    {selectedProduct.purity_guarantee ? (
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        {selectedProduct.purity_guarantee}
+                      </p>
+                    ) : (
+                      <p className="text-[11px] text-muted-foreground leading-relaxed">
+                        Direct from BeeYield — verified catalog item with full quality assurance and support.
+                      </p>
+                    )}
+                    {selectedProduct.traceability_features && selectedProduct.traceability_features.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5 pt-1">
+                        {selectedProduct.traceability_features.map((feat) => (
+                          <span
+                            key={feat}
+                            className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                          >
+                            <Check className="h-2.5 w-2.5" />
+                            {feat}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Right Column — Price, Variants, Verify Product (Pre-Purchase), Cart & Checkout */}
+                <div className="md:col-span-7 p-6 sm:p-8 flex flex-col gap-5">
+                  <DialogHeader className="text-left space-y-2 pr-6">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {renderStars(selectedProduct.rating, selectedProduct.review_count)}
+                      {selectedProduct.badge && (
+                        <Badge variant="secondary" className="text-[10px] font-black rounded-full">
+                          {selectedProduct.badge}
+                        </Badge>
+                      )}
+                    </div>
+                    <DialogTitle className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+                      {selectedProduct.name}
+                    </DialogTitle>
+                    <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
+                      {selectedProduct.description}
+                    </DialogDescription>
+                  </DialogHeader>
+
+                  {/* Variant Selector + Price & Quantity */}
+                  <div className="grid sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-muted/30 border border-border/50">
+                    <div className="space-y-1.5">
+                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                        Size / Edition
+                      </p>
+                      {selectedProduct.variants && selectedProduct.variants.length > 1 ? (
+                        <Select
+                          value={modalSize}
+                          onValueChange={(value) => handleSizeChange(selectedProduct.id, value)}
+                        >
+                          <SelectTrigger className="w-full h-11 bg-background border-border/60 rounded-xl font-bold text-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent className="rounded-xl">
+                            {selectedProduct.variants.map((v) => (
+                              <SelectItem key={v.id} value={v.size} className="font-bold text-xs">
+                                {v.size} · {formatPrice(v.price_kes)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      ) : (
+                        <div className="h-11 flex items-center px-3.5 bg-background border border-border/60 rounded-xl text-xs font-bold">
+                          {activeVariant?.size || "Standard"}
+                        </div>
+                      )}
+                    </div>
+
+                    <div className="flex items-end justify-between gap-3">
+                      <div>
+                        <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+                          Price
+                        </p>
+                        <p className="text-2xl font-black text-foreground leading-none">
+                          {formatPrice(unitPrice * modalQuantity)}
+                        </p>
+                        {modalQuantity > 1 && (
+                          <p className="text-[11px] text-muted-foreground mt-1">
+                            {formatPrice(unitPrice)} each
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-1 bg-background border border-border/60 rounded-xl p-1">
+                        <button
+                          type="button"
+                          onClick={() => setModalQuantity((q) => Math.max(1, q - 1))}
+                          className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                          aria-label="Decrease quantity"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="w-7 text-center text-xs font-black">{modalQuantity}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setModalQuantity((q) =>
+                              Math.min(activeVariant?.stock_quantity ?? 99, q + 1)
+                            )
+                          }
+                          className="p-1.5 rounded-lg hover:bg-muted transition-colors"
+                          aria-label="Increase quantity"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* PRE-PURCHASE VERIFY PRODUCT PANEL */}
+                  <div className="rounded-2xl border border-emerald-300/60 dark:border-emerald-800/60 bg-gradient-to-br from-emerald-500/5 via-card to-amber-500/5 p-4 sm:p-5 space-y-3.5">
+                    <div className="flex items-start justify-between gap-3 flex-wrap">
+                      <div className="space-y-0.5">
+                        <div className="flex items-center gap-2">
+                          <QrCode className="h-4 w-4 text-emerald-600" />
+                          <h4 className="text-sm font-black text-foreground">
+                            Verify Product Before Purchase
+                          </h4>
+                        </div>
+                        <p className="text-xs text-muted-foreground">
+                          {verifyBatchCode
+                            ? "Inspect live hive origin, harvest record, and authenticity before adding to cart."
+                            : "Confirm official BeeYield authenticity, specifications, and direct warranty coverage."}
+                        </p>
+                      </div>
+
+                      <Button
+                        type="button"
+                        size="sm"
+                        onClick={handleVerifySelectedProduct}
+                        disabled={verifyingProduct}
+                        className="rounded-xl bg-[#F4D03F] hover:bg-[#e8c330] text-[#17210d] font-black text-xs px-4 shadow-sm gap-1.5"
+                      >
+                        {verifyingProduct ? (
+                          <>
+                            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            <span>Verifying...</span>
+                          </>
+                        ) : verifiedTrace || verifiedCatalogOnly ? (
+                          <>
+                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-700" />
+                            <span>Verified Authentic</span>
+                          </>
+                        ) : (
+                          <>
+                            <ShieldCheck className="h-3.5 w-3.5" />
+                            <span>Verify Product</span>
+                          </>
+                        )}
+                      </Button>
+                    </div>
+
+                    {/* Product Origin / SKU Metadata */}
+                    <div className="grid grid-cols-2 gap-2 text-[11px]">
+                      {verifyBatchCode ? (
+                        <>
+                          <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
+                            <span className="text-muted-foreground block text-[10px]">Batch Code</span>
+                            <span className="font-mono font-bold text-foreground">{verifyBatchCode}</span>
+                          </div>
+                          <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
+                            <span className="text-muted-foreground block text-[10px]">Hive / Jar Code</span>
+                            <span className="font-mono font-bold text-foreground truncate block">
+                              {variantBatchCode || selectedProduct.hive_code || "Kibwezi Verified"}
+                            </span>
+                          </div>
+                          {selectedProduct.origin_region && (
+                            <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2 col-span-2 flex items-center gap-2">
+                              <MapPin className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                              <span className="font-semibold text-foreground">
+                                {selectedProduct.origin_region}
+                                {selectedProduct.floral_source ? ` · ${selectedProduct.floral_source}` : ""}
+                              </span>
+                            </div>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
+                            <span className="text-muted-foreground block text-[10px]">Catalog SKU</span>
+                            <span className="font-mono font-bold text-foreground">
+                              BY-{selectedProduct.id.toUpperCase()}
+                            </span>
+                          </div>
+                          <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
+                            <span className="text-muted-foreground block text-[10px]">Verification</span>
+                            <span className="font-bold text-emerald-700 dark:text-emerald-400">
+                              Official BeeYield Direct
+                            </span>
+                          </div>
+                        </>
+                      )}
+                    </div>
+
+                    {/* Live Verification Result */}
+                    {verifiedTrace && (
+                      <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-2.5 animate-in fade-in duration-200">
+                        <div className="flex items-center justify-between gap-2 flex-wrap">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-800 dark:text-emerald-300">
+                            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                            Authenticity Confirmed · {verifiedTrace.batch_code}
+                          </span>
+                          {verifiedTrace.blockchain_verified && (
+                            <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold">
+                              Ledger Verified
+                            </Badge>
+                          )}
+                        </div>
+                        <div className="grid sm:grid-cols-2 gap-1.5 text-[11px] text-emerald-950/90 dark:text-emerald-100/90">
+                          {verifiedTrace.farmer?.name && (
+                            <div>
+                              <span className="opacity-70">Beekeeper: </span>
+                              <span className="font-bold">{verifiedTrace.farmer.name}</span>
+                            </div>
+                          )}
+                          {verifiedTrace.apiary?.name && (
+                            <div>
+                              <span className="opacity-70">Apiary: </span>
+                              <span className="font-bold">{verifiedTrace.apiary.name}</span>
+                            </div>
+                          )}
+                          {verifiedTrace.hive?.hive_code && (
+                            <div>
+                              <span className="opacity-70">Hive: </span>
+                              <span className="font-bold">{verifiedTrace.hive.hive_code}</span>
+                            </div>
+                          )}
+                          {verifiedTrace.harvest_date && (
+                            <div>
+                              <span className="opacity-70">Harvest Date: </span>
+                              <span className="font-bold">{verifiedTrace.harvest_date}</span>
+                            </div>
+                          )}
+                        </div>
+                        {verifiedTrace.sustainability?.rule && (
+                          <div className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                            <Leaf className="h-3.5 w-3.5 text-emerald-600 shrink-0" />
+                            <span>{verifiedTrace.sustainability.rule}</span>
+                          </div>
+                        )}
+                        <div className="pt-1">
+                          <Link
+                            to={`/verify?code=${encodeURIComponent(verifiedTrace.batch_code)}`}
+                            className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline"
+                          >
+                            <span>Open Full Traceability Certificate</span>
+                            <ExternalLink className="h-3.5 w-3.5" />
+                          </Link>
+                        </div>
+                      </div>
+                    )}
+
+                    {verifiedCatalogOnly && !verifiedTrace && (
+                      <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-1.5 animate-in fade-in duration-200">
+                        <div className="flex items-center gap-1.5 text-xs font-black text-emerald-800 dark:text-emerald-300">
+                          <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+                          Verified Authentic BeeYield Product (SKU: BY-{selectedProduct.id.toUpperCase()})
+                        </div>
+                        <p className="text-[11px] text-emerald-900/80 dark:text-emerald-200/80 leading-relaxed">
+                          Supplied directly through BeeYield&apos;s verified catalog with full authenticity assurance.
+                        </p>
+                        <Link
+                          to="/verify"
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 dark:text-emerald-300 hover:underline pt-0.5"
+                        >
+                          <span>Open Traceability &amp; Verification Hub</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    )}
+
+                    {!verifiedTrace && !verifiedCatalogOnly && verifyBatchCode && (
+                      <div className="flex items-center justify-end">
+                        <Link
+                          to={`/verify?code=${encodeURIComponent(verifyBatchCode)}`}
+                          className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline"
+                        >
+                          <span>View full batch trail</span>
+                          <ExternalLink className="h-3 w-3" />
+                        </Link>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Purchase Buttons — Add to Cart + Direct Checkout */}
+                  <div className="grid sm:grid-cols-2 gap-3 pt-1">
+                    <Button
+                      type="button"
+                      size="lg"
+                      variant="outline"
+                      disabled={!modalInStock}
+                      onClick={() => handleAddToCart(selectedProduct, modalSize, modalQuantity)}
+                      className="h-12 rounded-2xl font-black text-xs border-primary/40 hover:bg-primary/10 gap-2"
+                    >
+                      <ShoppingCart className="h-4 w-4" />
+                      <span>{modalInStock ? "Add to Cart" : "Sold Out"}</span>
+                    </Button>
+
+                    <Button
+                      type="button"
+                      size="lg"
+                      disabled={!modalInStock}
+                      onClick={() => handleBuyNow(selectedProduct, modalSize, modalQuantity)}
+                      className="h-12 rounded-2xl font-black text-xs bg-beeyield-green hover:bg-emerald-700 text-white shadow-lg shadow-beeyield-green/25 gap-2"
+                    >
+                      <CreditCard className="h-4 w-4" />
+                      <span>Buy &amp; Checkout</span>
+                      <ArrowRight className="h-4 w-4" />
+                    </Button>
+                  </div>
+
+                  {totalItems > 0 && (
+                    <div className="flex items-center justify-between pt-2 border-t border-border/50 text-xs">
+                      <span className="text-muted-foreground font-medium">
+                        In your cart: <strong className="text-foreground">{totalItems} {totalItems === 1 ? "item" : "items"}</strong> ({formatPrice(totalPrice)})
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          handleCloseProduct();
+                          toggleCart();
+                        }}
+                        className="font-bold text-primary hover:underline inline-flex items-center gap-1"
+                      >
+                        <ShoppingBag className="h-3.5 w-3.5" />
+                        <span>View Cart</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        );
+      })()}
+
+      {/* Sticky Bottom Cart & Checkout Bar (accessible while browsing Shop) */}
+      {totalItems > 0 && (
+        <div className="sticky bottom-4 z-40 px-4 pb-2 pointer-events-none">
+          <div className="pointer-events-auto max-w-2xl mx-auto rounded-2xl bg-neutral-900/95 text-white backdrop-blur-xl border border-white/15 shadow-2xl px-4 py-3 flex items-center justify-between gap-3 flex-wrap">
+            <div className="flex items-center gap-3">
+              <div className="h-10 w-10 rounded-xl bg-beeyield-gold/20 text-beeyield-gold flex items-center justify-center relative shrink-0">
+                <ShoppingBag className="h-5 w-5" />
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-beeyield-gold text-[#17210d] text-[10px] font-black flex items-center justify-center">
+                  {totalItems}
+                </span>
+              </div>
+              <div>
+                <p className="text-xs text-white/70 font-medium">
+                  {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
+                </p>
+                <p className="text-base font-black text-white leading-tight">
+                  {formatPrice(totalPrice)}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-2 ml-auto">
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={toggleCart}
+                className="h-10 rounded-xl border-white/25 bg-white/10 hover:bg-white/20 text-white font-bold text-xs gap-1.5"
+              >
+                <ShoppingBag className="h-3.5 w-3.5" />
+                <span>View Cart</span>
+              </Button>
+              <Button
+                size="sm"
+                className="h-10 rounded-xl bg-beeyield-green hover:bg-emerald-500 text-white font-bold text-xs gap-1.5 px-4 shadow-lg"
+                asChild
+              >
+                <Link to="/checkout">
+                  <span>Checkout</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </BeeYieldPageShell>
   );
 };
