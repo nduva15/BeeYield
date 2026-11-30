@@ -77,14 +77,14 @@ const HIVE_INSPECTION_4 = "/images/diseases/hive-inspection-4.png";
 const HIVE_INSPECTION_5 = "/images/diseases/hive-inspection-5.png";
 const REAL_DEVICE_FIELD_PHOTO = "/images/story/bee-colony-device-wide.jpg";
 const BEEYIELD_HEALTH_APP = "/images/diseases/apisense-app.png";
-const APISENSE_BEE_HEALTH_URL = "https://apisense.ai/bee-health-intelligence";
+
 const SATELLITE_HEATMAP = "/images/diseases/satellite-heatmap.jpg";
 
 const FIELD_INSPECTION_PHOTOS = [
     {
         src: "/images/diseases/hive-inspection-1.png",
         title: "In-Hive Sensor Deployment",
-        subtitle: "BeeYield in-hive sensor installed vertically between brood frames",
+        subtitle: "ApiSense in-hive VitalSensor installed vertically between brood frames",
         tag: "Active Telemetry",
         detail: "Real-time gas & acoustic sampling probe monitoring hive environment without disturbing colony routine."
     },
@@ -494,7 +494,7 @@ const Diseases = () => {
         },
         {
             question: "Is the BeeYield monitoring system resistant to harsh weather conditions?",
-            answer: "When installed according to instructions, BeeYield sensors are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
+            answer: "When installed according to instructions, ApiSense in-hive sensors deployed through BeeYield are engineered for demanding field environments—resistant to moisture, rain, heat, and extreme temperatures across East African and commercial orchard climates."
         },
         {
             question: "Can I pilot BeeYield Colony Health in my apiary before full deployment?",
@@ -635,7 +635,7 @@ const Diseases = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
                                 <img
                                     src={HIVE_INSPECTION_2}
-                                    alt="BeeYield in-hive sensor probe installed inside active beehive cluster"
+                                    alt="ApiSense in-hive VitalSensor probe deployed inside active BeeYield beehive cluster"
                                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -708,14 +708,7 @@ const Diseases = () => {
                             </div>
 
                             <div className="pt-2">
-                                <a
-                                    href={APISENSE_BEE_HEALTH_URL}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg"
-                                >
-                                    Explore Apisense Technology <ExternalLink className="w-4 h-4" />
-                                </a>
+                                <button type="button" onClick={() => document.getElementById('contact')?.scrollIntoView({ behavior: 'smooth' })} className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg">Request Field Deployment <ArrowRight className="w-4 h-4" /></button>
                             </div>
                         </div>
                     </div>
@@ -937,17 +930,17 @@ const Diseases = () => {
                                   </span>
                                   <HeartPulse className="h-6 w-6 text-beeyield-green" />
                               </div>
-                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">In-Hive Monitoring</h4>
+                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Colony Health Intelligence</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Our BeeYield PLIP in-hive device sits under every monitored hive, recording weight, temperature, humidity and bee sound around the clock &mdash; so sudden drops, swarming, absconding or early signs of Foulbrood, Nosema and Varroa are flagged before visible symptoms appear.
+                                  Through our official partnership with <strong className="text-neutral-900">ApiSense</strong>, in-hive VitalSensor probes monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
                               </p>
                           </div>
                           <div>
                               <Link
-                                  to="/in-land-pollination#plip-device"
+                                  to="/partners"
                                   className="inline-flex items-center gap-2 font-bold text-sm text-beeyield-green hover:text-emerald-700 transition-colors"
                               >
-                                  Explore Our In-Hive Monitoring <ArrowRight className="h-4 w-4" />
+                                  Explore Our ApiSense Partnership <ArrowRight className="h-4 w-4" />
                               </Link>
                           </div>
                       </motion.div>
@@ -966,17 +959,17 @@ const Diseases = () => {
                                   </span>
                                   <Layers className="h-6 w-6 text-amber-600" />
                               </div>
-                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Pollination Intelligence</h4>
+                              <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">In-Land Pollination (PLIP)</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Apply the same Biological Intelligence foundation across BeeYield&apos;s partner orchards to measure colony vigor, foraging density, and environmental conditions &mdash; advancing resilient agriculture from stronger colonies to stronger harvests.
+                                  BeeYield&apos;s in-land <strong className="text-neutral-900">PLIP</strong> platform measures real-time bee foraging activity in partner orchards alongside bloom timing and local weather &mdash; connecting strong colonies to stronger harvests.
                               </p>
                           </div>
                           <div>
                               <Link
-                                  to="/precision-pollination"
+                                  to="/in-land-pollination"
                                   className="inline-flex items-center gap-2 font-bold text-sm text-amber-700 hover:text-amber-800 transition-colors"
                               >
-                                  Explore BeeYield Precision Pollination <ArrowRight className="h-4 w-4" />
+                                  Explore BeeYield In-Land PLIP <ArrowRight className="h-4 w-4" />
                               </Link>
                           </div>
                       </motion.div>
