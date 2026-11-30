@@ -739,6 +739,71 @@ const PrecisionPollination = () => {
       {/* ═══════════════════════════════════════════════════════════════
           EDUCATION DOWNLOAD
       ═══════════════════════════════════════════════════════════════ */}
+      {/* ═══════════════════════════════════════════════════════════════
+          COMPACT IN-HIVE THERMAL SCIENCE BAND
+      ═══════════════════════════════════════════════════════════════ */}
+      <section className="py-16 bg-[#FAFAF8] border-b border-neutral-200/70">
+        <div className="container mx-auto px-4">
+          <div className="max-w-6xl mx-auto rounded-3xl bg-white border border-neutral-200/80 p-6 sm:p-8 lg:p-10 shadow-sm">
+            <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 mb-8">
+              <div className="max-w-2xl">
+                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-3 px-3.5 py-1 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+                  In-Hive Thermoregulation Science
+                </Badge>
+                <h3 className="text-2xl lg:text-3xl font-bold text-neutral-900 tracking-tight">
+                  Why Reading a Colony Takes More Than One Thermometer
+                </h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Two sensors inside the same hive can differ by up to 20 °C and both be right. BeeYield pairs brood-zone temperature with acoustics, humidity, and hive weight so normal seasonal shifts, swarming, and disease stress are never confused.
+                </p>
+              </div>
+              <Link
+                to="/blogs/what-hive-temperature-tells-you-about-a-honey-bee-colony"
+                className="inline-flex items-center gap-2 text-sm font-bold text-beeyield-green hover:text-beeyield-green-dark transition-colors shrink-0 group"
+              >
+                Read Timothy Nduva&apos;s Full Article
+                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+              </Link>
+            </div>
+
+            <div className="grid md:grid-cols-3 gap-4">
+              <div className="rounded-2xl bg-[#FAFAF8] border border-neutral-200/70 p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">Brood Set Point</span>
+                  <Thermometer className="h-4 w-4 text-beeyield-green" />
+                </div>
+                <p className="text-2xl font-black text-neutral-900 mb-1.5">34–36 °C</p>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Optimal pupal warmth preserves adult memory and foraging performance. Sustained cooling toward ~30 °C triggers chilled brood and opens the exact growth window for chalkbrood (<em>Ascosphaera apis</em>).
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#FAFAF8] border border-neutral-200/70 p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-amber-700">Pre-Swarm Spike</span>
+                  <Activity className="h-4 w-4 text-amber-600" />
+                </div>
+                <p className="text-2xl font-black text-neutral-900 mb-1.5">+1.5–3.4 °C</p>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  Rapid 8–20 minute heat surges (34–35 °C to 37–38 °C) paired with acoustic buzz shifts warn of imminent swarming before bees depart—distinct from gradual seasonal brood expansion.
+                </p>
+              </div>
+
+              <div className="rounded-2xl bg-[#FAFAF8] border border-neutral-200/70 p-5">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-xs font-bold uppercase tracking-wider text-rose-700">Heat Stress Limit</span>
+                  <Zap className="h-4 w-4 text-rose-600" />
+                </div>
+                <p className="text-2xl font-black text-neutral-900 mb-1.5">&gt; 40 °C</p>
+                <p className="text-xs text-neutral-600 leading-relaxed">
+                  When fanning and evaporative cooling lag extreme heat, adult bees trigger Hsp70 stress responses while developing brood suffers—flagging an urgent need for shade and water.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <section className="py-24 bg-neutral-50 border-y border-neutral-100">
         <div className="container mx-auto px-4">
           <div className="grid lg:grid-cols-2 gap-16 items-center max-w-6xl mx-auto">
