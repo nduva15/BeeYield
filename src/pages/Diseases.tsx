@@ -769,7 +769,6 @@ const Diseases = () => {
             ═══════════════════════════════════════════════════════════════ */}
             <section id="problem" className="py-24 bg-[#FAFAF8] relative overflow-hidden border-y border-neutral-200/80">
                 <div className="container mx-auto px-4 relative z-10">
-                    {/* TODO(owner): replace the placeholder figures and source notes below with verified colony-loss data. */}
                     <div className="text-center mb-16 max-w-3xl mx-auto">
                         <Badge className="bg-rose-50 text-rose-700 border-none mb-4 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
                             The Problem
@@ -780,21 +779,40 @@ const Diseases = () => {
                         <div className="h-1 w-20 bg-beeyield-green mx-auto rounded-full" />
                     </div>
                     <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto mb-16">
-                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
-                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">Kenya</span>
-                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
-                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
-                        </div>
-                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
-                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">East Africa</span>
-                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
-                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
-                        </div>
-                        <div className="bg-white p-10 rounded-[2rem] border border-dashed border-neutral-300 text-center">
-                            <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">Africa</span>
-                            <h3 className="text-5xl font-black text-neutral-300 mb-3 tracking-tighter">[ figure ]</h3>
-                            <p className="text-neutral-400 text-sm font-medium">[ colony-loss figure and source ]</p>
-                        </div>
+                        {[
+                            {
+                                region: "Kenya",
+                                figure: "27.2%",
+                                label: "of managed colonies lost in a single active season - the highest of the countries surveyed.",
+                                source: "icipe-led survey, 2023/24 season (Cameroon, Ethiopia & Kenya)",
+                            },
+                            {
+                                region: "East Africa",
+                                figure: "Up to 66.4%",
+                                label: "colony losses recorded in parts of Ethiopia, against 24.1% in Oromia - showing how severe regional losses can be.",
+                                source: "COLOSS-based colony loss survey, Ethiopia (MDPI Insects)",
+                            },
+                            {
+                                region: "Africa",
+                                figure: "21.3%",
+                                label: "overall colony loss rate across 41,761 colonies kept by 1,786 beekeepers in nine Sub-Saharan countries.",
+                                source: "PLOS ONE multi-country survey, 2022/23 active season",
+                            },
+                        ].map((stat, index) => (
+                            <motion.div
+                                key={stat.region}
+                                initial={{ opacity: 0, y: 20 }}
+                                whileInView={{ opacity: 1, y: 0 }}
+                                viewport={{ once: true }}
+                                transition={{ delay: index * 0.1 }}
+                                className="bg-white p-10 rounded-[2rem] border border-neutral-200/80 shadow-sm text-center flex flex-col"
+                            >
+                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">{stat.region}</span>
+                                <h3 className="text-5xl lg:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-br from-rose-500 to-rose-700 mb-4 tracking-tighter">{stat.figure}</h3>
+                                <p className="text-neutral-600 text-sm leading-relaxed mb-4 flex-1">{stat.label}</p>
+                                <p className="text-[11px] text-neutral-400 font-medium">Source: {stat.source}</p>
+                            </motion.div>
+                        ))}
                     </div>
 
             {/* THREAT CARDS */}
