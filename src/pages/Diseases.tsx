@@ -377,7 +377,7 @@ const Diseases = () => {
         },
         {
             title: "Reduced Chemical Intervention",
-            description: "Because BeeYield detects colony diseases at their earliest stages, beekeepers can drastically reduce the need for heavy chemical treatments. This lowers apiary management costs and keeps pollination natural and safe for bees and the surrounding agricultural ecosystem.",
+            description: "Because ApiSense VitalSensor and Ceba AI detect colony diseases at their earliest stages, beekeepers can drastically reduce the need for heavy chemical treatments. This lowers apiary management costs and keeps pollination natural and safe for bees and the surrounding agricultural ecosystem.",
             icon: <Droplets className="h-7 w-7" />,
             badge: "Natural Pollination",
         },
@@ -498,7 +498,7 @@ const Diseases = () => {
         },
         {
             question: "Can I pilot BeeYield Colony Health in my apiary before full deployment?",
-            answer: "Yes. Through BeeYield's 2026 Colony Health Field Program, commercial apiaries and partner farms can pilot VitalSensor and Ceba AI in live honey bee colonies and experience early disease detection in action."
+            answer: "Yes. Through BeeYield's participation in the 2026 ApiSense Global Field Research program, commercial apiaries and partner farms can pilot ApiSense VitalSensor and Ceba AI in live honey bee colonies and experience early disease detection in action."
         },
         {
             question: "Why does the system combine in-hive signals with satellite data and inspection photos?",
@@ -510,7 +510,7 @@ const Diseases = () => {
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
                 title="Colony Health Intelligence & Disease Detection | BeeYield"
-                description="Protecting honey bees through biological intelligence. BeeYield combines in-hive VitalSensor telemetry, Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
+                description="Protecting honey bees through biological intelligence. BeeYield partners with ApiSense, combining in-hive VitalSensor telemetry with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
                 keywords="BeeYield, Colony Health, Biological Intelligence, Colony Health Intelligence, Pollination Intelligence, VitalSensor, Ceba AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"
@@ -996,7 +996,7 @@ const Diseases = () => {
                                     <span className="text-beeyield-green">before problems become visible</span>
                                 </h2>
                                 <p className="text-base text-neutral-700 leading-relaxed">
-                                    <strong className="text-neutral-900">BeeYield &amp; Apisense VitalSensor with Ceba AI</strong> is an intelligent hive monitoring system built to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                    <strong className="text-neutral-900">ApiSense VitalSensor with Ceba AI</strong>, deployed by BeeYield, is an intelligent hive monitoring system built to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
                                 </p>
                                 <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
                                     Installed directly in the hive, <strong className="text-neutral-900">VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Ceba AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
@@ -1239,7 +1239,7 @@ const Diseases = () => {
                                 AI-Powered <span className="text-beeyield-green">Decision Making</span>
                             </h2>
                             <p className="text-lg text-muted-foreground leading-relaxed mb-10">
-                                When BeeYield detects a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
+                                When ApiSense VitalSensor and Ceba AI detect a risk in the hive, you immediately receive a notification with a clear diagnosis and actionable recommendations to protect the colony and prevent spread across the apiary.
                             </p>
                             <div className="space-y-5">
                                 {aiCapabilities.map((cap, index) => (
@@ -1533,7 +1533,7 @@ const Diseases = () => {
                         {/* Table Header */}
                         <div className="hidden md:grid md:grid-cols-3 gap-4 px-8 pb-4 border-b border-neutral-200">
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Feature</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Technology</span>
+                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Technology (ApiSense + Ceba AI)</span>
                             <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Pollination Benefit</span>
                         </div>
 
