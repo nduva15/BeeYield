@@ -5,7 +5,7 @@ import {
   ArrowRight, Activity, Sprout, BarChart3,
   Cpu, Wifi, Check, Shield, Globe,
   BookOpen, Heart, AlertTriangle, MapPin, Mail,
-  ChevronLeft, ChevronRight, Play, Pause
+  ChevronLeft, ChevronRight, Play, Pause, ExternalLink, Handshake
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -175,38 +175,300 @@ const PollinationSolutions = () => {
   return (
     <BeeYieldPageShell className="pt-8 p-0">
       <SEO
-        title="Pollination Solutions & Apiary Hardware | Precision Pollination"
-        description="End-to-end precision pollination and in-land pollination solutions. Calibrated hives per acre models, in-hive pollination probes, and smart apiary telemetry protecting bees."
-        keywords="precision pollination, hives per acre model, in hive pollination, in land pollination, bees, apiary, protecting bees, apiary management, hive telemetry hardware, crop pollination solutions"
-        url="/pollination-solutions"
-        image="/images/pollination/gateway-solar-node.png"
+        title="Partners | BeeYield — ApiSense, Intelligent Hives & Farmers"
+        description="Meet BeeYield's partners: ApiSense for in-hive disease intelligence, Intelligent Hives for precision apiary hardware & scales, and Kenyan farmers powering resilient pollination."
+        keywords="BeeYield partners, ApiSense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive telemetry hardware"
+        url="/partners"
+        image="/images/story/bee-colony-device-wide.jpg"
         schema={{
           "@context": "https://schema.org",
-          "@type": "Product",
-          "name": "BeeYield Pollination Solutions & Hardware Ecosystem",
-          "description": "Comprehensive precision pollination hardware, in-hive monitoring probes, hives per acre modeling, and apiary services designed for commercial farms.",
-          "brand": {
-            "@type": "Brand",
-            "name": "BeeYield"
-          }
+          "@type": "WebPage",
+          "name": "BeeYield Partners — ApiSense, Intelligent Hives & Farmers",
+          "description": "BeeYield collaborates with ApiSense, Intelligent Hives, and commercial and smallholder farmers to protect bee colonies and improve crop pollination."
         }}
       />
-      {/* Hub Hero */}
+      {/* Partners Hero */}
       <section className="relative py-24 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
         <div className="container mx-auto px-4 text-center max-w-4xl relative z-10">
-          <Badge className="mb-6 bg-primary/10 text-primary border-primary/20">
-            End-to-End Visibility
+          <Badge className="mb-6 bg-primary/10 text-primary border-primary/20 inline-flex items-center gap-1.5 px-4 py-1.5">
+            <Handshake className="h-3.5 w-3.5" />
+            BeeYield Partner Ecosystem
           </Badge>
           <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-foreground">
-            Pollination Solutions
+            Our <span className="text-[#1B9157]">Partners</span>
           </h1>
-          <p className="text-xl md:text-2xl text-muted-foreground font-light leading-relaxed max-w-2xl mx-auto mb-10">
-            We combine biological understanding with technological innovation to monitor pollination from the inside out.
+          <p className="text-xl md:text-2xl text-muted-foreground font-light leading-relaxed max-w-3xl mx-auto mb-8">
+            We collaborate with leading sensing innovators, hardware engineers, and farming communities — uniting ApiSense, Intelligent Hives, and Farmers to protect colonies and deliver measurable pollination.
           </p>
         </div>
-        {/* Background elements */}
         <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
+      </section>
+
+      {/* Our Three Core Partners — Dedicated Containers */}
+      <section id="our-partners" className="py-20 bg-[#FAFAF8] border-b border-neutral-200/80">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <Badge className="mb-4 bg-[#1B9157]/10 text-[#1B9157] border-none px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider">
+              3 Core Partners
+            </Badge>
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 mb-4">
+              Built Together With <span className="text-[#1B9157]">Our Partners</span>
+            </h2>
+            <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
+              Each partner brings a vital layer to BeeYield — from in-hive biological diagnostics and rugged field telemetry hardware to the growers hosting strong colonies across East African orchards.
+            </p>
+          </div>
+
+          <div className="space-y-10">
+            {/* Partner Container 1: ApiSense */}
+            <motion.article
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              className="rounded-[2.5rem] bg-white border border-emerald-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+            >
+              <div className="h-2 w-full bg-[#1B9157]" />
+              <div className="grid lg:grid-cols-12 gap-0 items-stretch">
+                <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between gap-6">
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200/80 p-2 flex items-center justify-center shrink-0">
+                          <img
+                            src="/images/partners/apisense.png"
+                            alt="ApiSense logo"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700 block">
+                            Partner 01 · Colony Health &amp; Disease Intelligence
+                          </span>
+                          <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                            ApiSense
+                          </h3>
+                        </div>
+                      </div>
+                      <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs font-semibold px-3 py-1">
+                        Poland · 2026 Field Research
+                      </Badge>
+                    </div>
+
+                    <p className="text-base sm:text-lg text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">ApiSense</strong> is BeeYield&apos;s official 2026 Global Field Research partner for in-hive biological diagnostics. Their <strong className="text-neutral-900">VitalSensor</strong> hardware tracks pheromone-related hive signals, VOCs, brood microclimate, and bioacoustics to recognize early risk patterns of Foulbrood, Nosema, and Varroa before problems become visible.
+                    </p>
+
+                    <ul className="space-y-3 pt-1">
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-[#1B9157] shrink-0 mt-0.5" />
+                        <span>20 live in-hive VitalSensor probes deployed across BeeYield&apos;s Kenyan apiaries</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-[#1B9157] shrink-0 mt-0.5" />
+                        <span>Up to 95% accuracy in disease recognition and up to 85% in spread prediction</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-[#1B9157] shrink-0 mt-0.5" />
+                        <span>Combines in-hive biological signals with satellite data and inspection notes</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <Button asChild className="bg-[#1B9157] hover:bg-emerald-700 text-white rounded-xl font-bold">
+                      <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer">
+                        Visit ApiSense <ExternalLink className="ml-2 h-4 w-4" />
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className="rounded-xl font-bold border-neutral-200">
+                      <Link to="/diseases">
+                        Explore Colony Health <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-full bg-neutral-900">
+                  <img
+                    src="/images/story/bee-colony-device-wide.jpg"
+                    alt="Real ApiSense in-hive sensor deployed inside an active BeeYield colony in Kenya"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
+                    <p className="text-xs font-semibold text-white/95">
+                      Real field deployment: ApiSense VitalSensor inside an active Kenyan honeybee colony.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </motion.article>
+
+            {/* Partner Container 2: Intelligent Hives */}
+            <motion.article
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.05 }}
+              className="rounded-[2.5rem] bg-white border border-sky-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+            >
+              <div className="h-2 w-full bg-sky-600" />
+              <div className="grid lg:grid-cols-12 gap-0 items-stretch">
+                <div className="lg:col-span-5 order-2 lg:order-1 relative min-h-[280px] lg:min-h-full bg-neutral-900">
+                  <img
+                    src="/images/pollination/hive-scale-loadcell.png"
+                    alt="Intelligent Hives electronic load-cell hive scale mounted beneath a BeeYield hive"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
+                    <p className="text-xs font-semibold text-white/95">
+                      Real field hardware: under-hive aluminium load-cell scale and telemetry station.
+                    </p>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-7 order-1 lg:order-2 p-8 sm:p-12 flex flex-col justify-between gap-6">
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="h-14 w-14 rounded-2xl bg-sky-50 border border-sky-200/80 p-2 flex items-center justify-center shrink-0">
+                          <img
+                            src="/images/partners/intelligenthives.png"
+                            alt="Intelligent Hives logo"
+                            className="h-full w-full object-contain"
+                          />
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-widest text-sky-700 block">
+                            Partner 02 · Precision Hardware &amp; Telemetry
+                          </span>
+                          <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                            Intelligent Hives
+                          </h3>
+                        </div>
+                      </div>
+                      <Badge className="bg-sky-50 text-sky-800 border-sky-200 text-xs font-semibold px-3 py-1">
+                        Poland · Smart Apiary IoT
+                      </Badge>
+                    </div>
+
+                    <p className="text-base sm:text-lg text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">Intelligent Hives</strong> partners with BeeYield on rugged precision beekeeping hardware — powering continuous electronic hive scales, brood temperature and humidity probes, solar-backed LTE-M / NB-IoT connectivity, and weatherproof field enclosures built for remote commercial apiaries.
+                    </p>
+
+                    <ul className="space-y-3 pt-1">
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
+                        <span>Continuous under-hive load-cell scales (up to 150 kg at 0.1 kg resolution)</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
+                        <span>Autonomous solar power with up to 5 months battery autonomy &amp; GPS anti-theft</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
+                        <span>IP66 weather-resistant telemetry streaming directly into BeeYield Cloud</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <Button asChild className="bg-sky-600 hover:bg-sky-700 text-white rounded-xl font-bold">
+                      <a href="https://intelligenthives.eu/" target="_blank" rel="noopener noreferrer">
+                        Visit Intelligent Hives <ExternalLink className="ml-2 h-4 w-4" />
+                      </a>
+                    </Button>
+                    <Button asChild variant="outline" className="rounded-xl font-bold border-neutral-200">
+                      <Link to="/in-land-pollination">
+                        See Field Hardware <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            </motion.article>
+
+            {/* Partner Container 3: Farmers */}
+            <motion.article
+              initial={{ opacity: 0, y: 20 }}
+              whileInView={{ opacity: 1, y: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.1 }}
+              className="rounded-[2.5rem] bg-white border border-amber-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+            >
+              <div className="h-2 w-full bg-amber-500" />
+              <div className="grid lg:grid-cols-12 gap-0 items-stretch">
+                <div className="lg:col-span-7 p-8 sm:p-12 flex flex-col justify-between gap-6">
+                  <div className="space-y-5">
+                    <div className="flex flex-wrap items-center justify-between gap-4">
+                      <div className="flex items-center gap-4">
+                        <div className="h-14 w-14 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-center justify-center text-amber-600 shrink-0">
+                          <Sprout className="h-7 w-7" />
+                        </div>
+                        <div>
+                          <span className="text-[11px] font-bold uppercase tracking-widest text-amber-700 block">
+                            Partner 03 · Commercial Growers &amp; Community Orchards
+                          </span>
+                          <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                            Farmers
+                          </h3>
+                        </div>
+                      </div>
+                      <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs font-semibold px-3 py-1">
+                        Kenya · Makueni &amp; Kitui
+                      </Badge>
+                    </div>
+
+                    <p className="text-base sm:text-lg text-neutral-700 leading-relaxed">
+                      <strong className="text-neutral-900">Farmers</strong> are at the heart of every BeeYield deployment. Across Kibarani, Kiunduani, Kibwezi, and Kitui, commercial orchardists and smallholder growers partner with us to host sensor-monitored hives during critical bloom windows — lifting fruit set across mangoes, oranges, citrus, avocados, beans, and vegetables.
+                    </p>
+
+                    <ul className="space-y-3 pt-1">
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                        <span>Pioneer IoT farm recipients across 18–25+ acre mango and citrus holdings</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                        <span>9–18% observed yield lift on mango and up to 30% better pod fill on beans</span>
+                      </li>
+                      <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
+                        <Check className="h-5 w-5 text-amber-600 shrink-0 mt-0.5" />
+                        <span>50+ local farmers and beekeepers trained in sustainable pollination stewardship</span>
+                      </li>
+                    </ul>
+                  </div>
+
+                  <div className="flex flex-wrap gap-3 pt-2">
+                    <Button asChild className="bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold rounded-xl">
+                      <Link to="/media">
+                        Meet Our Farmers <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                    <Button asChild variant="outline" className="rounded-xl font-bold border-neutral-200">
+                      <Link to="/contact">
+                        Partner With BeeYield <ArrowRight className="ml-2 h-4 w-4" />
+                      </Link>
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-full bg-neutral-900">
+                  <img
+                    src="/images/pollination/mango-orchard-pink-panicles.png"
+                    alt="Partner farmer mango orchard in full bloom in Makueni County, Kenya"
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
+                    <p className="text-xs font-semibold text-white/95">
+                      Partner mango and citrus orchards in Makueni County supported by monitored BeeYield hives.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </motion.article>
+          </div>
+        </div>
       </section>
 
       {/* The Two Paths Section */}
@@ -348,45 +610,17 @@ const PollinationSolutions = () => {
         </div>
       </section>
 
-      {/* Partners Section */}
-      <section className="py-24 bg-muted/20">
+      {/* Partner Program CTA */}
+      <section className="py-20 bg-muted/20">
         <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto text-center mb-20 bg-background p-8 rounded-2xl shadow-xl">
-            <h2 className="text-3xl font-bold mb-4">Try BeeYield in your apiary</h2>
-            <p className="text-muted-foreground mb-6">
-              BeeYield is constantly evolving. We invite you to take part in the international testing of our system ΓÇô together, we can advance technology that protects bees worldwide.
+          <div className="max-w-4xl mx-auto text-center bg-background p-8 sm:p-12 rounded-3xl shadow-xl border border-border/60">
+            <h2 className="text-3xl font-bold mb-4">Partner with BeeYield in your apiary or orchard</h2>
+            <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
+              BeeYield is constantly evolving alongside ApiSense, Intelligent Hives, and local growers. Join our field network to advance technology that protects colonies and lifts crop yields.
             </p>
             <Button size="lg" className="w-full sm:w-auto" asChild>
-              <Link to="/contact">Join the Program</Link>
+              <Link to="/contact">Become a Partner</Link>
             </Button>
-          </div>
-
-          <div className="text-center">
-            <h2 className="text-3xl font-bold mb-6">We are building a global network of partners</h2>
-            <p className="text-muted-foreground max-w-2xl mx-auto mb-12">
-              BeeYield collaborates with leading partners worldwide, joining forces with beekeeping equipment manufacturers, industry organizations, and renowned universities.
-            </p>
-            {/* Partners */}
-            <div className="flex flex-wrap justify-center gap-6 sm:gap-8 items-center opacity-70 hover:opacity-100 transition-opacity">
-              <div className="flex items-center gap-3 px-6 py-4 bg-muted/30 rounded-2xl border border-border/50">
-                <div className="h-10 w-10 bg-primary/20 rounded-full flex items-center justify-center">
-                  <Globe className="h-5 w-5 text-primary" />
-                </div>
-                <span className="font-bold text-lg">Farmers</span>
-              </div>
-              <div className="flex items-center gap-3 px-6 py-4 bg-muted/30 rounded-2xl border border-border/50">
-                <div className="h-10 w-10 bg-primary/20 rounded-full flex items-center justify-center">
-                  <Activity className="h-5 w-5 text-primary" />
-                </div>
-                <span className="font-bold text-lg">ApiSense</span>
-              </div>
-              <div className="flex items-center gap-3 px-6 py-4 bg-muted/30 rounded-2xl border border-border/50">
-                <div className="h-10 w-10 bg-primary/20 rounded-full flex items-center justify-center">
-                  <Cpu className="h-5 w-5 text-primary" />
-                </div>
-                <span className="font-bold text-lg">Intelligent Hives</span>
-              </div>
-            </div>
           </div>
         </div>
       </section>
