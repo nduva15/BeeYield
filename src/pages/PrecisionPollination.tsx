@@ -548,7 +548,7 @@ const PrecisionPollination = () => {
                   <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does It Work?</h2>
                   <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                   <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                      BeeYield Hives are equipped with the Apisense monitoring suite (with BeeYield Sense coming soon) designed to measure activity and deliver analytics to growers without interfering with the natural process of the bees.
+                      BeeYield hives deploy ApiSense&apos;s monitoring suite in the field as part of our partnership (with BeeYield Sense coming soon), measuring colony activity and delivering analytics to growers without interfering with the natural process of the bees.
                   </p>
               </div>
 

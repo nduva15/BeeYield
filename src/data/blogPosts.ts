@@ -1982,11 +1982,11 @@ Our field data across commercial mango blocks in Makueni proves that growers dep
 
 ---
 
-## The Technological Breakthrough: BeeYield Apisense Sensors
+## The Technological Breakthrough: ApiSense Sensors Deployed by BeeYield
 
 How can a grower verify hive quality before boxes are placed in the orchard? 
 
-At **BeeYield**, we eliminate the guesswork. Every hive deployed under our commercial programs is monitored by **Apisense IoT technology**:
+At **BeeYield**, we eliminate the guesswork. As part of our partnership with ApiSense, hives deployed under our commercial programs are monitored using **ApiSense IoT technology**:
 
 ![BeeYield Apisense sensor inserted into comb frames](/images/pollination/apisense-sensor-comb-inspection.png)
 
