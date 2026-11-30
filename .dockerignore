@@ -85,6 +85,7 @@ supabase
 
 # Scripts and maintenance
 scripts
+!scripts/prerender.mjs
 *.py
 !backend/**/*.py
 
