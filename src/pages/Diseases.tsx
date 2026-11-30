@@ -949,42 +949,56 @@ const Diseases = () => {
                             <div className="absolute -bottom-6 -right-6 w-32 h-32 border-b-2 border-r-2 border-amber-400/20 rounded-br-[3rem] -z-10" />
                         </motion.div>
 
-                        <div className="space-y-12">
+                        <div className="space-y-10">
                             <div>
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-[10px]">
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
                                     The BeeYield × Apisense Partnership
                                 </Badge>
-                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-8">
-                                    Intelligent <br />
-                                    <span className="text-beeyield-green">Protection</span>
+                                <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
+                                    Translating the Language of Bees <br />
+                                    <span className="text-beeyield-green">into Clear Data</span>
                                 </h2>
-                                <p className="text-lg text-muted-foreground leading-relaxed mb-6">
-                                    At <strong className="text-neutral-900">BeeYield</strong>, the core mission is to deliver unparalleled precision pollination that maximizes crop yields while safeguarding the health of the most critical agricultural workforce: the bees.
+                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
+                                    At <strong className="text-neutral-900">BeeYield</strong>, our mission is to deliver precision pollination that boosts farm yields while safeguarding the world&apos;s most vital agricultural workforce: the bees.
                                 </p>
-                                <p className="text-lg text-muted-foreground leading-relaxed">
-                                    BeeYield is proud to announce an official partnership with <strong className="text-neutral-900">Apisense</strong> as a key participant in their <strong className="text-neutral-900">2026 Global Field Research</strong> program. By integrating Apisense's state-of-the-art IoT disease sensors and AI-driven analytics into the BeeYield ecosystem, this partnership represents a revolutionary step forward in proactive apiary management, precision hive placement, and early threat detection.
+                                <p className="text-lg text-muted-foreground leading-relaxed mb-5">
+                                    As an official <strong className="text-neutral-900">Apisense 2026 Global Field Research Partner</strong>, BeeYield deploys <strong className="text-neutral-900">Apisense VitalSensor</strong> and <strong className="text-neutral-900">Apisense Pro AI</strong> across live East African apiaries (20 in-hive devices, 1 in-land monitoring station, and precision weight scales) — validating Biological Intelligence under real tropical and commercial orchard conditions.
+                                </p>
+                                <p className="text-base text-neutral-600 leading-relaxed font-medium">
+                                    Together, we combine in-hive biological signals, satellite data, frame inspection photos, and AI analysis to detect threats before they spread through the apiary.
                                 </p>
                             </div>
 
-                            <div className="grid gap-8 pt-6">
-                                <div className="flex items-start gap-6 group">
+                            <div className="grid gap-6 pt-2">
+                                <div className="flex items-start gap-5 group">
                                     <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-beeyield-green group-hover:border-beeyield-green transition-all shadow-sm">
                                         <Microscope className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Non-Invasive Monitoring</h4>
-                                        <p className="text-neutral-400 font-medium leading-relaxed">Apisense is a compact IoT device easily installed inside a hive — monitoring bee health without disturbing their natural rhythm of life.</p>
+                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Understand your bees from the inside out</h4>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">Sensors placed inside the hive monitor pheromone-related signals and colony sounds, helping reveal changes that may not yet be visible during a regular inspection.</p>
                                     </div>
                                 </div>
-                                <div className="flex items-start gap-6 group">
+                                <div className="flex items-start gap-5 group">
                                     <div className="h-14 w-14 shrink-0 rounded-2xl bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-amber-400 group-hover:border-amber-400 transition-all shadow-sm">
                                         <Shield className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
                                     </div>
                                     <div>
-                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Proactive Disease Defense</h4>
-                                        <p className="text-neutral-400 font-medium leading-relaxed">Real-time cloud AI analysis detects early signs of Foulbrood, Nosema, and Varroa before they become critical threats.</p>
+                                        <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Detect disease earlier</h4>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">Apisense helps identify the first signs of foulbrood, Nosema, and Varroa, so the beekeeper can verify and act before the problem affects more colonies.</p>
                                     </div>
                                 </div>
+                            </div>
+
+                            <div className="pt-2">
+                                <a
+                                    href={APISENSE_BEE_HEALTH_URL}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center gap-2 px-6 py-3.5 rounded-2xl bg-neutral-900 text-white hover:bg-beeyield-green hover:text-neutral-950 font-bold text-xs transition-all shadow-lg"
+                                >
+                                    Visit Apisense Bee Health Intelligence <ExternalLink className="w-4 h-4" />
+                                </a>
                             </div>
                         </div>
                     </div>
