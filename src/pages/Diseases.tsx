@@ -60,6 +60,7 @@ import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { ThreePhotoSlideshow, SlideItem } from "@/components/ThreePhotoSlideshow";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 
@@ -1673,6 +1674,9 @@ const Diseases = () => {
                 subtitle="Field evidence of BeeYield's multi-layered defense: corrugated tree-trunk shields preventing honey badger attacks, anti-termite raised stands, and thermal log cavity regulation." 
                 limit={8} 
             />
+
+            {/* CEBA AI — disease & bee-health intelligence + the tech behind it */}
+            <CebaAISection variant="health" />
 
             {/* ═══════════════════════════════════════════════════════════════
                 FAQ + CONTACT

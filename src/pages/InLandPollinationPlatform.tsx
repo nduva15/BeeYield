@@ -15,6 +15,7 @@ import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
@@ -50,16 +51,16 @@ const FeatureShowcaseSection = () => {
             <div className="container mx-auto px-4">
                 <div className="text-center max-w-3xl mx-auto mb-20">
                     <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                        BeeHUB Platform
+                        BeeYield PLIP Platform
                     </Badge>
                     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
                         Gain time before the <span className="text-beeyield-green">swarm takes it away.</span>
                     </h2>
                     <p className="text-lg text-muted-foreground leading-relaxed">
-                        Peace of mind begins with knowledge and you'll gain it with the free Intelligent Hives app and AI-powered BeeHUB devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
+                        Peace of mind begins with knowledge and you'll gain it with the BeeYield Dashboard and AI-powered BeeYield PLIP devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
                     </p>
                     <p className="text-lg text-neutral-900 font-semibold mt-4">
-                        With BeeHUB, you work calmer, smarter, more confidently — and your bees stay safer.
+                        With BeeYield PLIP, you work calmer, smarter, more confidently — and your bees stay safer.
                     </p>
                 </div>
 
@@ -281,7 +282,7 @@ const InLandPollination = () => {
       ═══════════════════════════════════════════════════════════════ */}
             <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 <div className="absolute inset-0">
-                    <img src={BEEHUB_APIARY_HERO} alt="BeeHUB sensors deployed in lavender apiary" className="w-full h-full object-cover" />
+                    <img src={BEEHUB_APIARY_HERO} alt="BeeYield PLIP devices deployed in lavender apiary" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
                 </div>
                 <div className="container mx-auto px-4 relative z-10">
@@ -355,7 +356,7 @@ const InLandPollination = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-900 group">
                                 <img
                                     src={BEEHUB_DEPLOYED}
-                                    alt="BeeHUB Queen deployed on active hive with bees"
+                                    alt="BeeYield PLIP device deployed on active hive with bees"
                                     className="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -506,6 +507,8 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           ADVANTAGE TABLE
       ═══════════════════════════════════════════════════════════════ */}
+            <PlipDeviceSpecsSection />
+
             <section className="py-24 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/60">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
@@ -672,6 +675,9 @@ const InLandPollination = () => {
           BEEHUB FEATURE SHOWCASE — "Gain time before the swarm"
       ═══════════════════════════════════════════════════════════════ */}
             <FeatureShowcaseSection />
+
+            {/* CEBA AI — what it does in the field + the tech behind it */}
+            <CebaAISection variant="inland" />
 
             {/* ═══════════════════════════════════════════════════════════════
           CONTACT FORM
