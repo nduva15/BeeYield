@@ -108,7 +108,7 @@ const SIGNALS = [
     where: "Inside the hive",
     title: "Colony vital signs",
     icon: Cpu,
-    body: "In-hive BeeYield probes and Sense expansion modules continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
+    body: "In-hive Apisense VitalSensor probes (with BeeYield Sense expansion coming soon) continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
     metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen status"]],
     image: PHOTOS.apisenseCloseup,
     caption: "Forager bee walking across a BeeYield sensor board",

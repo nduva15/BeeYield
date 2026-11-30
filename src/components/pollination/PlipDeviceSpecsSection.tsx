@@ -79,7 +79,7 @@ const SPEC_GROUPS: SpecGroup[] = [
         icon: Wifi,
         rows: [
             ["Wi-Fi", "IEEE 802.11 b/g/n"],
-            ["Bluetooth", "v4.2 BR/EDR + BLE (pairs with PLIP Sense modules)"],
+            ["Bluetooth", "v4.2 BR/EDR + BLE (pairs with Apisense & upcoming BeeYield Sense modules)"],
             ["Positioning", "GPS / GLONASS / BeiDou / LBS"],
             ["Hardware interfaces", "UART, SPI, SDIO, I2C, PWM, I2S, ADC"],
         ],

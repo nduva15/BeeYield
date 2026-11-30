@@ -75,6 +75,7 @@ const HIVE_INSPECTION_2 = "/images/diseases/hive-inspection-2.png";
 const HIVE_INSPECTION_3 = "/images/diseases/hive-inspection-3.png";
 const HIVE_INSPECTION_4 = "/images/diseases/hive-inspection-4.png";
 const HIVE_INSPECTION_5 = "/images/diseases/hive-inspection-5.png";
+const REAL_DEVICE_FIELD_PHOTO = "/images/story/bee-colony-device-wide.jpg";
 const BEEYIELD_HEALTH_APP = "/images/diseases/apisense-app.png";
 const APISENSE_BEE_HEALTH_URL = "https://apisense.ai/bee-health-intelligence";
 const SATELLITE_HEATMAP = "/images/diseases/satellite-heatmap.jpg";
@@ -569,7 +570,7 @@ const Diseases = () => {
                             <Button
                                 size="lg"
                                 className="h-14 px-8 bg-beeyield-green text-neutral-950 font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/25"
-                                onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}
+                                onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
                             >
                                 Explore Bee Health Science <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
@@ -644,7 +645,7 @@ const Diseases = () => {
                         This helps beekeepers and pollination teams understand what is happening earlier, detect risks before problems become visible, and make better-informed decisions.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
-                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Today, BeeYield applies this technology to both <strong className="text-neutral-900">understanding bee health</strong> and <strong className="text-neutral-900">measuring pollination performance</strong>.
+                        Healthy, strong colonies are fundamental to effective pollination, and pollination is fundamental to agriculture and food production. Today, BeeYield applies this technology to both <strong className="text-neutral-900">understanding colony health</strong> and <strong className="text-neutral-900">measuring pollination performance</strong>.
                       </p>
                   </motion.div>
  
@@ -783,6 +784,101 @@ const Diseases = () => {
               </div>
           </div>
       </section>
+
+            {/* ═══════════════════════════════════════════════════════════════
+                COLONY HEALTH OVERVIEW — VITALSENSOR & CEBA AI (REAL FIELD MEDIA)
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="vitalsensor-overview" className="py-20 bg-[#FAFAF8] border-b border-neutral-200/80 relative overflow-hidden">
+                <div className="container mx-auto px-4 max-w-6xl relative z-10">
+                    <div className="grid lg:grid-cols-12 gap-8 items-stretch">
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-[2.5rem] border border-neutral-200/80 shadow-sm flex flex-col justify-between gap-6"
+                        >
+                            <div className="space-y-5">
+                                <h2 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
+                                    Understand colony health{" "}
+                                    <span className="text-beeyield-green">before problems become visible</span>
+                                </h2>
+                                <p className="text-base text-neutral-700 leading-relaxed">
+                                    <strong className="text-neutral-900">BeeYield &amp; Apisense VitalSensor with Ceba AI</strong> is an intelligent hive monitoring system built to help beekeepers detect threats before they spread through the apiary. It supports early recognition of risk patterns associated with serious colony threats, including <strong className="text-neutral-900">foulbrood, Nosema and Varroa</strong>, giving the beekeeper time to react when it matters most.
+                                </p>
+                                <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
+                                    Installed directly in the hive, <strong className="text-neutral-900">VitalSensor</strong> monitors key signals from the colony and its environment without unnecessary disturbance. <strong className="text-neutral-900">Ceba AI</strong> combines pheromone-related hive signals, bioacoustic data, satellite data, inspection photos and beekeeper notes as well as AI analysis in one clear view of colony condition.
+                                </p>
+                            </div>
+
+                            <div className="flex flex-wrap gap-2 pt-2">
+                                {[
+                                    { label: "Pheromone-related hive signals", icon: Layers },
+                                    { label: "Bioacoustic data", icon: Mic },
+                                    { label: "Satellite data", icon: Satellite },
+                                    { label: "Inspection photos & notes", icon: Camera },
+                                    { label: "Ceba AI analysis", icon: Brain },
+                                ].map((sig) => (
+                                    <span
+                                        key={sig.label}
+                                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-neutral-50 border border-neutral-200/80 text-xs font-semibold text-neutral-700"
+                                    >
+                                        <sig.icon className="h-3.5 w-3.5 text-beeyield-green" />
+                                        {sig.label}
+                                    </span>
+                                ))}
+                            </div>
+                        </motion.div>
+
+                        <motion.div
+                            initial={{ opacity: 0, y: 20 }}
+                            whileInView={{ opacity: 1, y: 0 }}
+                            viewport={{ once: true }}
+                            transition={{ delay: 0.1 }}
+                            className="lg:col-span-5 flex flex-col justify-between gap-6"
+                        >
+                            {/* Accuracy Metrics */}
+                            <div className="grid grid-cols-2 gap-4">
+                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
+                                        Up to
+                                    </span>
+                                    <div className="text-4xl sm:text-5xl font-black text-beeyield-green tracking-tighter mb-2">
+                                        95%
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
+                                        accuracy in disease recognition
+                                    </p>
+                                </div>
+                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                    <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
+                                        Up to
+                                    </span>
+                                    <div className="text-4xl sm:text-5xl font-black text-amber-500 tracking-tighter mb-2">
+                                        85%
+                                    </div>
+                                    <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
+                                        accuracy in disease spread prediction
+                                    </p>
+                                </div>
+                            </div>
+
+                            {/* Real BeeYield Field Device Photo */}
+                            <div className="relative rounded-[2rem] overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[240px]">
+                                <img
+                                    src={REAL_DEVICE_FIELD_PHOTO}
+                                    alt="Real in-hive VitalSensor device deployed inside a live Kenyan bee colony in BeeYield's apiary"
+                                    className="w-full h-full object-cover object-center"
+                                />
+                                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/35 to-transparent p-5">
+                                    <p className="text-xs font-semibold text-white/95 leading-relaxed">
+                                        Real BeeYield field deployment — in-hive VitalSensor monitoring an active African honeybee colony without disturbance.
+                                    </p>
+                                </div>
+                            </div>
+                        </motion.div>
+                    </div>
+                </div>
+            </section>
 
             {/* ═══════════════════════════════════════════════════════════════
                 PARTNERSHIP NARRATIVE

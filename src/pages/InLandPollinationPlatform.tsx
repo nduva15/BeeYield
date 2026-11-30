@@ -205,8 +205,8 @@ const InLandPollination = () => {
             icon: <Cpu className="h-7 w-7" />,
         },
         {
-            title: "PLIP Sense Module",
-            description: "BLE expansion module that pairs with the PLIP device or the BeeYield app. Flexible add-ons for extra temperature/humidity points and industrial inputs.",
+            title: "BeeYield Sense (Coming Soon)",
+            description: "Upcoming BeeYield expansion sensor module that pairs with Apisense gateways or the BeeYield app for extra temperature/humidity points and custom field inputs.",
             icon: <Mic className="h-7 w-7" />,
         },
         {
@@ -475,8 +475,8 @@ const InLandPollination = () => {
                                 <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">PLIP Sense Module</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">BLE expansion module for the PLIP device with extra T/RH sensors, industrial inputs, and flexible add-ons.</p>
+                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
+                                <p className="text-sm text-neutral-500 font-medium">Upcoming BeeYield expansion module with extra T/RH sensors, industrial inputs, and flexible field add-ons.</p>
                             </div>
                         </motion.div>
                     </div>

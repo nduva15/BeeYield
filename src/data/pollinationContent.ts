@@ -109,13 +109,13 @@ export const HOW_IT_WORKS: HowItWorksItem[] = [
   {
     title: 'BeeYield Sense (Coming Soon)',
     description:
-      'BLE expansion module that connects to the Queen or mobile/web app. Flexible add-ons for additional temperature/humidity points and industrial inputs.',
+      'Upcoming BeeYield expansion sensor module designed to pair with our gateways and mobile/web app for extra temperature/humidity points and custom field inputs.',
     icon: Mic,
   },
   {
     title: 'Secure Transmission',
     description:
-      'The BeeHUB Queen sends telemetry info securely via LTE to our cloud system for real-time review, with offline buffering for remote locations.',
+      'Apisense gateways send telemetry info securely via LTE to our cloud system for real-time review, with offline buffering for remote locations.',
     icon: Wifi,
   },
   {
@@ -171,13 +171,13 @@ export interface AdvantageRow {
 export const ADVANTAGE_TABLE: AdvantageRow[] = [
   {
     feature: 'Internal Temperature',
-    technology: 'BeeHUB Sense tracks colony condition and brood development in real-time.',
+    technology: 'Apisense in-hive sensors track colony condition and brood development in real time (BeeYield Sense expansion coming soon).',
     benefit: 'Early detection of stress, disease risk, and optimal brood-rearing conditions.',
     icon: Thermometer,
   },
   {
     feature: 'Sound Spectrum (FFT)',
-    technology: 'BeeHUB Queen captures acoustic signatures for pre-swarm detection and colony mood analysis.',
+    technology: 'Apisense VitalSensor captures acoustic signatures for pre-swarm detection and colony mood analysis.',
     benefit: 'Prevents swarming losses and identifies queenless colonies before visual inspection.',
     icon: Mic,
   },
@@ -189,7 +189,7 @@ export const ADVANTAGE_TABLE: AdvantageRow[] = [
   },
   {
     feature: 'GPS Location',
-    technology: 'BeeHUB Queen tracks moves, theft attempts, and maintains historical route data.',
+    technology: 'Apisense gateways track moves, theft attempts, and maintain historical route data.',
     benefit: 'Anti-theft protection with instant vandalism alerts and geofencing capability.',
     icon: MapPin,
   },

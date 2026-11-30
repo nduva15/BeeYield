@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/accordion";
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
+import { CebaAISection } from "@/components/ceba/CebaAISection";
 
 const PollinationServices = () => {
     return (
@@ -402,6 +403,9 @@ const PollinationServices = () => {
                 ECOLOGICAL PROBLEM STATEMENT: THE DECLINE OF AFRICAN BEES & FOOD SECURITY
                 Clean Warm Ecological Theme (Non-Black, Premium Surface)
             ═══════════════════════════════════════════════════════════════ */}
+            {/* Ceba AI — How it helps farmers, live data & factual architecture */}
+            <CebaAISection variant="home" />
+
             <section id="african-pollinator-crisis" className="py-24 sm:py-32 bg-white text-stone-900 relative overflow-hidden border-y border-stone-100" aria-label="African Bee Decline and Ecological Emergency Problem Statement">
 
 

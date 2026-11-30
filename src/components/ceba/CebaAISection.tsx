@@ -18,25 +18,36 @@ import {
   Waves,
   Wind,
   ClipboardList,
+  WifiOff,
+  CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 /**
- * Ceba AI explainer, shown on the In Land, In Hive and Colony Health pages.
+ * Ceba AI explainer, shown on Home, In Land, In Hive and Colony Health pages.
  *
  * Every figure below mirrors the live implementation — keep them in sync:
- *  - Routing thresholds & escalation keywords: backend/app/services/ceba_router.py
- *  - Models (Claude primary, Gemini backup):  backend/app/services/ceba_context_engine.py
- *  - Flight-weather rules & 10-min cache:      src/lib/ceba-intelligence.ts (evaluateFlightWeather)
- *  - Safety rules:                             backend/scripts/filter_distillation_dataset.py
- *  - Sound analysis classes / bands:           src/lib/bee-sound.ts, src/lib/bee-sound-model.ts
+ *  - Routing thresholds & 16 escalation keywords: backend/app/services/ceba_router.py
+ *  - Models (Claude primary, Gemini backup) & RLS: backend/app/services/ceba_context_engine.py
+ *  - Flight-weather rules & 10-min cache:         src/lib/ceba-intelligence.ts (evaluateFlightWeather)
+ *  - Offline snapshot cache & action queue:       src/services/offlineTelemetryCache.ts
+ *  - Safety rules:                                backend/scripts/filter_distillation_dataset.py
+ *  - Sound analysis classes / bands (22.05 kHz):  src/lib/bee-sound.ts, src/lib/bee-sound-model.ts
  * The edge (Llama 3.1 8B) student model is NOT deployed yet — do not describe it as live.
  */
 
-export type CebaVariant = "inland" | "inhive" | "health";
+export type CebaVariant = "home" | "inland" | "inhive" | "health";
 
 type Card = { icon: JSX.Element; title: string; body: string };
+
+const FACTUAL_SPECS = [
+  { value: "25", label: "Diseases & pests in reference library" },
+  { value: "16", label: "Auto-escalated biosecurity triggers" },
+  { value: "128-Mel", label: "On-device browser sound DSP (22.05 kHz)" },
+  { value: "34.5–35.5 °C", label: "Brood target (alerts ≥37 °C / ≤32 °C)" },
+  { value: "10 min", label: "Live Open-Meteo cache + offline mode" },
+] as const;
 
 const STEPS: Card[] = [
   {
@@ -79,13 +90,18 @@ const TECH: { icon: JSX.Element; label: string; detail: string }[] = [
   },
   {
     icon: <Waves className="h-4 w-4" />,
-    label: "On-device sound analysis",
-    detail: "Hive audio is analysed in your browser, so the recording never leaves your phone.",
+    label: "On-device sound analysis (22.05 kHz DSP)",
+    detail: "Runs 2.0 s overlapping windows, 100 Hz–8 kHz bandpass, and 128-mel MFCC feature extraction directly in your browser — recordings never leave your phone.",
+  },
+  {
+    icon: <WifiOff className="h-4 w-4" />,
+    label: "Offline field cache & zero-guesswork contract",
+    detail: "Unreported sensor fields render as N/A (never invented). Remote farms keep last-known snapshots and queue field actions locally until signal returns.",
   },
   {
     icon: <Cpu className="h-4 w-4" />,
-    label: "Offline farm model (in development)",
-    detail: "A Llama 3.1 8B model trained on BeeYield data, built to run on a farm gateway. Not live yet.",
+    label: "Complexity router & edge model (in development)",
+    detail: "Logs escalated biosecurity queries to train an on-farm Llama 3.1 8B / Qwen 2.5 7B gateway model for low-latency rural deployment. Not live yet.",
   },
 ];
 
@@ -93,6 +109,35 @@ const VARIANTS: Record<
   CebaVariant,
   { eyebrow: string; title: string; highlight: string; intro: string; cards: Card[] }
 > = {
+  home: {
+    eyebrow: "Ceba AI · Farm & Apiary Intelligence",
+    title: "Meet Ceba AI —",
+    highlight: "Built for Real Farm Data",
+    intro:
+      "Unlike generic chatbots, Ceba AI connects directly to your live Apisense sensors, per-apiary weather, hive audio scans, and harvest records to help farmers act before yield or colonies are lost.",
+    cards: [
+      {
+        icon: <Wind className="h-5 w-5" />,
+        title: "Daily flight-window decisions",
+        body: "Checks live Open-Meteo weather for each apiary (refreshed every 10 min): flags Grounded (<10 °C, >35 km/h wind, rain), Restricted (<15 °C or >25 km/h), or Optimal (>18 °C) foraging windows.",
+      },
+      {
+        icon: <Thermometer className="h-5 w-5" />,
+        title: "Early colony & swarm alerts",
+        body: "Watches Apisense brood warmth (critical ≥37 °C or ≤32 °C), daily weight drops (≥1.0 kg/24h flags swarm or robbing), and hive hum (≥270 Hz distress, 300–500 Hz queen piping).",
+      },
+      {
+        icon: <Stethoscope className="h-5 w-5" />,
+        title: "Disease screening & bee safety rules",
+        body: "Draws on 25 documented bee diseases and scores 7 acoustic risk areas — while blocking unsafe advice like miticides during honey flow or opening brood below 12 °C.",
+      },
+      {
+        icon: <CheckCircle2 className="h-5 w-5" />,
+        title: "Honest data & remote-field ready",
+        body: "Strict per-account RLS privacy, zero invented numbers (missing sensors always show N/A), and local offline snapshot caching when cellular signal drops on the farm.",
+      },
+    ],
+  },
   inland: {
     eyebrow: "Ceba AI · In Land",
     title: "Ceba AI in the",
@@ -218,6 +263,19 @@ export function CebaAISection({ variant }: { variant: CebaVariant }) {
               <h3 className="font-bold text-neutral-900 text-sm mb-2">{c.title}</h3>
               <p className="text-sm text-neutral-600 leading-relaxed">{c.body}</p>
             </motion.div>
+          ))}
+        </div>
+
+        {/* Factual Engineering & Data Specs Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-12">
+          {FACTUAL_SPECS.map((spec) => (
+            <div
+              key={spec.label}
+              className="rounded-2xl bg-[#FAFAF8] border border-neutral-200/80 px-4 py-3.5 text-center"
+            >
+              <div className="text-lg sm:text-xl font-black text-beeyield-green tracking-tight">{spec.value}</div>
+              <div className="text-[11px] font-medium text-neutral-600 mt-0.5 leading-snug">{spec.label}</div>
+            </div>
           ))}
         </div>
 
