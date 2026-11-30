@@ -173,29 +173,30 @@ const Header = () => {
                 role="menu"
                 className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-[100]"
               >
-                <div className="min-w-[176px] flex flex-col gap-0.5 rounded-2xl bg-white/95 backdrop-blur-xl border border-neutral-200/80 p-1.5 shadow-[0_14px_36px_rgba(23,33,13,0.12)] animate-in fade-in zoom-in-95 duration-150">
+                <div className="inline-flex items-center gap-1 rounded-full bg-white/95 backdrop-blur-xl border border-beeyield-green/20 p-1 shadow-[0_12px_30px_rgba(23,33,13,0.12)] animate-in fade-in slide-in-from-top-1 duration-150">
                   {[
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
-                  ].map((item) => {
+                  ].map((item, idx) => {
                     const active = isActive(item.to);
                     return (
-                      <Link
-                        key={item.to}
-                        role="menuitem"
-                        to={item.to}
-                        onClick={() => setIsPollinationOpen(false)}
-                        className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
-                          active
-                            ? "bg-beeyield-green/12 text-beeyield-green-dark"
-                            : "text-neutral-700 hover:bg-beeyield-green/10 hover:text-beeyield-green-dark"
-                        }`}
-                      >
-                        <span>{item.label}</span>
-                        {active && (
-                          <span className="h-1.5 w-1.5 rounded-full bg-beeyield-green flex-shrink-0" />
+                      <div key={item.to} className="inline-flex items-center gap-1">
+                        {idx > 0 && (
+                          <span aria-hidden="true" className="h-3.5 w-px bg-neutral-200/90" />
                         )}
-                      </Link>
+                        <Link
+                          role="menuitem"
+                          to={item.to}
+                          onClick={() => setIsPollinationOpen(false)}
+                          className={`rounded-full px-3.5 py-1.5 text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-all ${
+                            active
+                              ? "bg-beeyield-green text-white shadow-sm"
+                              : "text-beeyield-green-dark hover:bg-beeyield-green/12"
+                          }`}
+                        >
+                          {item.label}
+                        </Link>
+                      </div>
                     );
                   })}
                 </div>

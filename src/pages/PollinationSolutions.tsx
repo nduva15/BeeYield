@@ -73,7 +73,7 @@ const SCALES_TELEMETRY_SLIDES: SlideItem[] = [
 const APISENSE_BEE_SLIDES: SlideItem[] = [
   {
     image: '/images/story/apisense-bees-closeup-2.png',
-    title: 'Forager Bee on ApiSense PCB',
+    title: 'Forager Bee on Apisense PCB',
     subtitle: 'Live worker bee landed directly on sensor board',
     badge: 'Zero Rejection',
     description: 'Worker bees accept the electronic hardware immediately, navigating the sensor board without alarm pheromones.',
@@ -87,7 +87,7 @@ const APISENSE_BEE_SLIDES: SlideItem[] = [
   },
   {
     image: '/images/story/apisense-bees-closeup-1.png',
-    title: 'ApiSense Probe in Log Hive',
+    title: 'Apisense Probe in Log Hive',
     subtitle: 'In-hive multi-sensor installed in log cavity',
     badge: 'Field Validated',
     description: 'Real-time telemetry unit measuring core brood temperature and acoustic vibration inside occupied Kenyan log hives.',
@@ -132,7 +132,7 @@ const InHiveHardwareSlideshow = () => {
           </h2>
           <div className="h-1 w-20 bg-beeyield-green mx-auto mb-5 rounded-full" />
           <p className="text-neutral-600 text-sm md:text-base leading-relaxed">
-            4 specialized 3-photo slideshows showing solar LTE gateways, continuous load-cell scales, in-hive ApiSense sensors, and comb disease detection.
+            4 specialized 3-photo slideshows showing solar LTE gateways, continuous load-cell scales, in-hive Apisense sensors, and comb disease detection.
           </p>
         </div>
 
@@ -155,7 +155,7 @@ const InHiveHardwareSlideshow = () => {
           <ThreePhotoSlideshow
             slides={APISENSE_BEE_SLIDES}
             badge="In-Hive Probes"
-            title="ApiSense Bio-Sensors"
+            title="Apisense Bio-Sensors"
             subtitle="Live bee interaction on PCB"
             dark={false}
           />
@@ -249,16 +249,16 @@ const PollinationSolutions = () => {
   return (
     <BeeYieldPageShell className="pt-8 p-0">
       <SEO
-        title="Partners | BeeYield — ApiSense, Intelligent Hives & Farmers"
-        description="Meet BeeYield's partners: ApiSense for in-hive disease intelligence, Intelligent Hives for precision apiary hardware & scales, and Kenyan farmers powering resilient pollination."
-        keywords="BeeYield partners, ApiSense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive telemetry hardware"
+        title="Partners | BeeYield — Apisense, Intelligent Hives & Farmers"
+        description="Meet BeeYield's partners: Apisense for in-hive disease intelligence, Intelligent Hives for precision apiary hardware & scales, and Kenyan farmers powering resilient pollination."
+        keywords="BeeYield partners, Apisense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive telemetry hardware"
         url="/partners"
         image="/images/story/bee-colony-device-wide.jpg"
         schema={{
           "@context": "https://schema.org",
           "@type": "WebPage",
-          "name": "BeeYield Partners — ApiSense, Intelligent Hives & Farmers",
-          "description": "BeeYield collaborates with ApiSense, Intelligent Hives, and commercial and smallholder farmers to protect bee colonies and improve crop pollination."
+          "name": "BeeYield Partners — Apisense, Intelligent Hives & Farmers",
+          "description": "BeeYield collaborates with Apisense, Intelligent Hives, and commercial and smallholder farmers to protect bee colonies and improve crop pollination."
         }}
       />
       {/* Partners Hero */}
@@ -273,7 +273,7 @@ const PollinationSolutions = () => {
             Our <span className="text-[#1B9157]">Partners</span>
           </h1>
           <p className="text-xl md:text-2xl text-muted-foreground font-light leading-relaxed max-w-3xl mx-auto mb-8">
-            We collaborate with leading sensing innovators, hardware engineers, and farming communities — uniting ApiSense, Intelligent Hives, and Farmers to protect colonies and deliver measurable pollination.
+            We collaborate with leading sensing innovators, hardware engineers, and farming communities — uniting Apisense, Intelligent Hives, and Farmers to protect colonies and deliver measurable pollination.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Button
@@ -312,7 +312,7 @@ const PollinationSolutions = () => {
           </div>
 
           <div className="space-y-10">
-            {/* Partner Container 1: ApiSense */}
+            {/* Partner Container 1: Apisense */}
             <motion.article
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
@@ -328,7 +328,7 @@ const PollinationSolutions = () => {
                         <div className="h-14 w-14 rounded-2xl bg-emerald-50 border border-emerald-200/80 p-2 flex items-center justify-center shrink-0">
                           <img
                             src="/images/partners/apisense.png"
-                            alt="ApiSense logo"
+                            alt="Apisense logo"
                             className="h-full w-full object-contain"
                           />
                         </div>
@@ -337,7 +337,7 @@ const PollinationSolutions = () => {
                             Partner 01 · Colony Health &amp; Disease Intelligence
                           </span>
                           <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
-                            ApiSense
+                            Apisense
                           </h3>
                         </div>
                       </div>
@@ -347,7 +347,7 @@ const PollinationSolutions = () => {
                     </div>
 
                     <p className="text-base sm:text-lg text-neutral-700 leading-relaxed">
-                      <strong className="text-neutral-900">ApiSense</strong> is BeeYield&apos;s official 2026 Global Field Research partner for in-hive biological diagnostics. Their <strong className="text-neutral-900">VitalSensor</strong> hardware tracks pheromone-related hive signals, VOCs, brood microclimate, and bioacoustics to recognize early risk patterns of Foulbrood, Nosema, and Varroa before problems become visible.
+                      <strong className="text-neutral-900">Apisense</strong> is BeeYield&apos;s official 2026 Global Field Research partner for in-hive biological diagnostics. Their <strong className="text-neutral-900">VitalSensor</strong> hardware tracks pheromone-related hive signals, VOCs, brood microclimate, and bioacoustics to recognize early risk patterns of Foulbrood, Nosema, and Varroa before problems become visible.
                     </p>
 
                     <ul className="space-y-3 pt-1">
@@ -369,7 +369,7 @@ const PollinationSolutions = () => {
                   <div className="flex flex-wrap gap-3 pt-2">
                     <Button asChild className="bg-[#1B9157] hover:bg-emerald-700 text-white rounded-xl font-bold">
                       <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer">
-                        Visit ApiSense <ExternalLink className="ml-2 h-4 w-4" />
+                        Visit Apisense <ExternalLink className="ml-2 h-4 w-4" />
                       </a>
                     </Button>
                     <Button asChild variant="outline" className="rounded-xl font-bold border-neutral-200">
@@ -383,12 +383,12 @@ const PollinationSolutions = () => {
                 <div className="lg:col-span-5 relative min-h-[280px] lg:min-h-full bg-neutral-900">
                   <img
                     src="/images/story/bee-colony-device-wide.jpg"
-                    alt="Real ApiSense in-hive sensor deployed inside an active BeeYield colony in Kenya"
+                    alt="Real Apisense in-hive sensor deployed inside an active BeeYield colony in Kenya"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
                     <p className="text-xs font-semibold text-white/95">
-                      Real field deployment: ApiSense VitalSensor inside an active Kenyan honeybee colony.
+                      Real field deployment: Apisense VitalSensor inside an active Kenyan honeybee colony.
                     </p>
                   </div>
                 </div>
@@ -929,7 +929,7 @@ const PollinationSolutions = () => {
           <div className="max-w-4xl mx-auto text-center bg-background p-8 sm:p-12 rounded-3xl shadow-xl border border-border/60">
             <h2 className="text-3xl font-bold mb-4">Partner with BeeYield in your apiary or orchard</h2>
             <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
-              BeeYield is constantly evolving alongside ApiSense, Intelligent Hives, and local growers. Join our field network to advance technology that protects colonies and lifts crop yields.
+              BeeYield is constantly evolving alongside Apisense, Intelligent Hives, and local growers. Join our field network to advance technology that protects colonies and lifts crop yields.
             </p>
             <Button
               size="lg"
@@ -1016,7 +1016,7 @@ const PollinationSolutions = () => {
               <div className="w-px h-8 bg-primary/20 hidden sm:block"></div>
               <div className="flex items-center gap-2">
                 <div className="h-8 w-8 bg-primary/10 rounded-full flex items-center justify-center"><Activity className="h-4 w-4 text-primary" /></div>
-                <span className="font-bold text-base text-foreground/80">ApiSense</span>
+                <span className="font-bold text-base text-foreground/80">Apisense</span>
               </div>
               <div className="w-px h-8 bg-primary/20 hidden sm:block"></div>
               <div className="flex items-center gap-2">
@@ -1229,7 +1229,7 @@ const PollinationSolutions = () => {
         <div className="container mx-auto px-4 max-w-3xl text-center space-y-5">
           <h2 className="text-3xl sm:text-4xl font-bold text-foreground">Ready to Build With BeeYield?</h2>
           <p className="text-muted-foreground text-base sm:text-lg">
-            Join ApiSense, Intelligent Hives, and East African farmers in protecting colonies and scaling precision pollination.
+            Join Apisense, Intelligent Hives, and East African farmers in protecting colonies and scaling precision pollination.
           </p>
           <Button
             size="lg"
