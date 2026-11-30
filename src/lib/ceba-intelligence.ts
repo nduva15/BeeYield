@@ -529,6 +529,17 @@ function evaluateFlightWeather(
  * Builds the comprehensive prompt context string to prepend to user queries,
  * enforcing strict user data isolation and personalization.
  */
+/** Returns a bounded telemetry payload safe to send over HTTP to LLM endpoints. */
+export function compactCebaTelemetryContext(ctx: CebaTelemetryContext): CebaTelemetryContext {
+  return {
+    ...ctx,
+    hives: ctx.hives.slice(0, 15),
+    harvests: ctx.harvests.slice(0, 10),
+    batches: ctx.batches.slice(0, 10),
+    latestReadings: ctx.latestReadings.slice(0, 15),
+  };
+}
+
 export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
   const { user } = ctx;
 
@@ -536,14 +547,16 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
   // PROMPT FOR NEW USER / OTHER USER: STRICT DATA ISOLATION
   // -------------------------------------------------------------
   if (!user.isGuest) {
-    const userHives = ctx.hives.map((h) => {
+    const shownHives = ctx.hives.slice(0, 15);
+    const userHives = shownHives.map((h) => {
       const apiaryName = ctx.apiaries.find((a) => a.id === h.apiary_id)?.name || h.apiary_name || "Primary Apiary";
       return `• **${h.hive_code}** (${apiaryName}): Architecture: ${h.hive_type || "Langstroth"} | Status: ${h.status || "active"} | Frames: ${h.frame_count || 10} (${h.brood_frames || 0} brood) | Sensors: ${h.has_sensors ? "Installed" : "None"} | Internal Temp: ${h.latest_temp ?? "N/A"}°C | Weight: ${h.latest_weight ?? "N/A"} kg`;
-    }).join("\n");
+    }).join("\n") + (ctx.hives.length > shownHives.length ? `\n• ...and ${ctx.hives.length - shownHives.length} more registered hives` : "");
 
-    const userHarvests = ctx.harvests.map((hr) => {
+    const shownHarvests = ctx.harvests.slice(0, 10);
+    const userHarvests = shownHarvests.map((hr) => {
       return `• **Batch ${hr.batch_code || hr.id}**: Date: ${hr.harvest_date} | Net Yield: ${hr.quantity_kg} kg | Moisture: ${hr.moisture_content_percent || "N/A"}% | Forage: ${hr.nectar_source || "Unspecified"} | Type: ${hr.honey_type || "Raw Honey"}`;
-    }).join("\n");
+    }).join("\n") + (ctx.harvests.length > shownHarvests.length ? `\n• ...and ${ctx.harvests.length - shownHarvests.length} more logged harvest batches` : "");
 
     const userWeather = Object.values(ctx.weatherByApiary).map((w) => {
       return `• **${w.apiaryName}** (Lat: ${w.latitude}, Lon: ${w.longitude}): Outside Temp: ${w.outsideTemp}°C (${w.todayMin}°C–${w.todayMax}°C) | Humidity: ${w.outsideHumidity}% | Wind: ${w.outsideWind} km/h | Sky: ${w.conditionText} | Viability: ${w.flightViability.toUpperCase()}`;

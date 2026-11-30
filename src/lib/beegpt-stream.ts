@@ -4,6 +4,7 @@ import {
   matchCebaQueryDomain,
   synthesizeCebaAnswer,
   buildCebaContextPrompt,
+  compactCebaTelemetryContext,
 } from "./ceba-intelligence";
 
 export type StreamVariant = "baseline" | "bloom-only" | "flight-only" | "bloom-flight";
@@ -119,9 +120,9 @@ export function generateClientAutonomousBeeAnalysis(
     return `### 🛡️ Ceba AI Colony Health & Biosecurity Diagnostic
 
 #### 1. Diagnostic Summary & Vital Signs
-* **Colony Health Status:** **Strong & Biosecure (94/100 Vitality Score)**.
-* **Queen Performance:** Active brood pattern observed; concentric egg, larvae, and capped pupae distribution with negligible spotty brood.
-* **Varroa Mite Load:** Controlled (<1.5 mites per 100 bees). Below commercial economic injury threshold.
+* **Colony Health Status:** Sign in and connect hive records or Apisense sensors for a colony-specific reading.
+* **Brood Inspection Benchmark:** Look for concentric eggs, larvae, and capped pupae with minimal spotty brood.
+* **Varroa Action Threshold:** Monitor via alcohol wash or sugar roll; intervene before loads exceed 2–3 mites per 100 bees (never use synthetic miticides during an active honey flow).
 
 ---
 
@@ -182,7 +183,7 @@ export async function streamBeeGpt(
   const payload = JSON.stringify({
     messages: [{ role: "user", content: fullPrompt }],
     promptVariant: opts.variant ?? "baseline",
-    telemetryContext: ctx,
+    telemetryContext: ctx ? compactCebaTelemetryContext(ctx) : undefined,
   });
 
   const endpoints = [

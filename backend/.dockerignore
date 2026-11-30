@@ -71,3 +71,6 @@ seed_*.py
 *.bak
 *.backup
 offline_submissions.json
+
+# Uncompiled Rust workspace (not built inside Python runtime container)
+beeyield_core/

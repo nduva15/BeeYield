@@ -76,7 +76,7 @@ const Header = () => {
 
   return (
     <header className="sticky top-0 z-50 w-full px-3 sm:px-5 md:px-6 lg:px-8 pt-3 pb-2 pointer-events-none">
-      <nav className="pointer-events-auto mx-auto flex h-14 sm:h-[60px] max-w-6xl items-center justify-between rounded-full border border-white/70 bg-white/55 px-4 sm:px-6 lg:px-8 shadow-[0_8px_30px_rgba(23,33,13,0.08)] backdrop-blur-xl backdrop-saturate-150">
+      <nav className="pointer-events-auto mx-auto flex h-14 sm:h-[60px] max-w-6xl items-center justify-between rounded-full border border-white/80 bg-white/75 px-4 sm:px-6 lg:px-8 shadow-[0_8px_30px_rgba(23,33,13,0.08)] backdrop-blur-xl backdrop-saturate-150">
         {/* Left side - Perfect-fit Logo (all devices) */}
         <Link
           to="/"

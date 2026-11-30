@@ -35,6 +35,8 @@ jobs:
           cache: 'pnpm'
 
       - name: Install Dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Type Check
@@ -48,6 +50,8 @@ jobs:
           VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_API_URL: ${{ vars.VITE_API_URL }}
+          SKIP_PRERENDER: '1'
+          NODE_OPTIONS: '--max-old-space-size=4096'
         run: pnpm run build
 
       - name: Upload Build Artifacts

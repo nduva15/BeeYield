@@ -4,6 +4,7 @@ import {
   Signal, Cpu, Satellite, CloudSun,
   FlaskConical, Hexagon, TrendingUp,
   MapPin, Activity, Compass, History, GitCompare, ArrowRight,
+  ShieldCheck, Handshake, ExternalLink, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -184,6 +185,29 @@ const COVERAGE_CAPABILITIES = [
   },
 ] as const;
 
+const KEY_DATAPOINTS = [
+  { value: "184+", label: "Managed Hives" },
+  { value: "105+", label: "Acres Pollinated" },
+  { value: "2,000+", label: "Daily Datapoints" },
+  { value: "9–18%", label: "Observed Yield Lift" },
+  { value: "23", label: "Apisense Field Units" },
+] as const;
+
+const USP_POINTS = [
+  {
+    title: "Pay for proven strength, not empty boxes",
+    body: "We measure frames-per-acre and live brood vitals inside every hive — and swap out weak colonies before bloom slips.",
+  },
+  {
+    title: "Four live signals in one simple view",
+    body: "In-hive health, canopy bee traffic, satellite bloom maps, and hourly weather come together so you never guess why activity changed.",
+  },
+  {
+    title: "Proven on African bees & local crops",
+    body: "Field-tested across Kenyan mango, citrus, maize, and horticulture orchards under real heat, wind, and seasonal pest pressure.",
+  },
+] as const;
+
 const accentClasses: Record<string, { ring: string; chip: string; icon: string }> = {
   emerald: { ring: "hover:border-emerald-300", chip: "bg-emerald-500/10 text-emerald-700", icon: "bg-emerald-500/10 text-emerald-600" },
   amber: { ring: "hover:border-amber-300", chip: "bg-amber-500/10 text-amber-700", icon: "bg-amber-500/10 text-amber-600" },
@@ -211,30 +235,93 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
           </p>
         </div>
 
-        <div className="mt-16 grid md:grid-cols-2 gap-6">
+        <div className="mt-14 grid md:grid-cols-2 gap-6">
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
             className="p-8 rounded-3xl bg-white border border-neutral-200/80"
           >
-            <div className="text-[10px] uppercase tracking-wider font-bold text-rose-500 mb-3">The blind spot</div>
-            <h3 className="text-xl font-bold text-neutral-900 mb-3">Hive deliveries alone never prove crop coverage.</h3>
-            <p className="text-sm text-neutral-500 leading-relaxed">
-              Counting wooden boxes dropped along an orchard edge cannot reveal whether colonies are healthy inside,
-              whether worker flights reach distant rows evenly, or whether blossom traffic is strong enough for reliable fruit set.
+            <div className="text-[10px] uppercase tracking-wider font-bold text-rose-500 mb-3">The issue</div>
+            <h3 className="text-xl font-bold text-neutral-900 mb-3">Hive counts alone never prove crop coverage.</h3>
+            <p className="text-sm text-neutral-600 leading-relaxed">
+              Dropping wooden boxes at the edge of an orchard does not tell you if colonies are strong inside, if bees
+              are reaching every block, or if blossom traffic is enough for good fruit set.
             </p>
           </motion.div>
           <motion.div
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }}
             className="p-8 rounded-3xl bg-emerald-50 text-neutral-900 border border-emerald-200"
           >
-            <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-3">The BeeYield method</div>
-            <h3 className="text-xl font-bold mb-3">Live telemetry while flowers are still receptive.</h3>
-            <p className="text-sm text-neutral-600 leading-relaxed">
+            <div className="text-[10px] uppercase tracking-wider font-bold text-emerald-700 mb-3">The solution</div>
+            <h3 className="text-xl font-bold mb-3">Live visibility while flowers are still open.</h3>
+            <p className="text-sm text-neutral-700 leading-relaxed">
               {variant === "in_hive"
-                ? "Continuous in-hive probes confirm colony strength inside every box while field nodes verify foragers are working the canopy — giving your team time to intervene before bloom closes."
-                : "Canopy acoustic stations verify active flower visitation while in-hive units track colony readiness — letting growers respond while blossoms are still open."}
+                ? "BeeYield pairs in-hive sensors with canopy flight monitors, satellite bloom imagery, and local weather so you can spot weak hives or quiet rows and act before bloom ends."
+                : "Canopy acoustic stations track active flower visits while in-hive units verify colony readiness — letting growers act while blossoms are still receptive."}
             </p>
           </motion.div>
+        </div>
+
+        {/* ── Key Datapoints Strip ── */}
+        <div className="mt-6 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          {KEY_DATAPOINTS.map((stat) => (
+            <div
+              key={stat.label}
+              className="rounded-2xl bg-white border border-neutral-200/80 px-5 py-4 text-center shadow-xs"
+            >
+              <div className="text-2xl sm:text-3xl font-black text-beeyield-green tracking-tight">{stat.value}</div>
+              <div className="text-[11px] font-semibold text-neutral-500 mt-1">{stat.label}</div>
+            </div>
+          ))}
+        </div>
+
+        {/* ── USP + Apisense Partnership Row ── */}
+        <div className="mt-6 grid lg:grid-cols-[1.25fr_1fr] gap-6">
+          <div className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200/80">
+            <div className="inline-flex items-center gap-2 text-[10px] uppercase tracking-wider font-bold text-beeyield-green mb-3">
+              <ShieldCheck className="w-4 h-4" /> Why BeeYield (USP)
+            </div>
+            <h3 className="text-xl font-bold text-neutral-900 mb-4">Built for accountability, not guesswork.</h3>
+            <ul className="space-y-3">
+              {USP_POINTS.map((u) => (
+                <li key={u.title} className="flex items-start gap-2.5 text-sm text-neutral-600 leading-relaxed">
+                  <CheckCircle2 className="w-4 h-4 text-beeyield-green mt-1 shrink-0" />
+                  <span>
+                    <strong className="text-neutral-900 font-semibold">{u.title}:</strong> {u.body}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="p-7 sm:p-8 rounded-3xl bg-gradient-to-br from-amber-50/80 via-white to-emerald-50/70 border border-amber-200/80 flex flex-col justify-between gap-5">
+            <div>
+              <div className="flex items-center justify-between gap-3 mb-4">
+                <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-wider font-bold text-amber-800 bg-amber-100 px-3 py-1 rounded-full">
+                  <Handshake className="w-3.5 h-3.5" /> Official Technology Partner
+                </span>
+                <div className="h-11 w-11 rounded-xl bg-white border border-neutral-200/80 p-1.5 flex items-center justify-center shadow-xs">
+                  <img src="/partners/apisense.png" alt="Apisense logo" loading="lazy" className="h-full w-full object-contain" />
+                </div>
+              </div>
+              <h3 className="text-xl font-bold text-neutral-900 mb-2">BeeYield × Apisense (Poland)</h3>
+              <p className="text-sm text-neutral-600 leading-relaxed">
+                As an official <strong>2026 Apisense Global Field Partner</strong>, BeeYield deploys Apisense in-hive
+                sensing alongside our Kenyan apiaries and grower dashboard — combining biological colony health with
+                measurable orchard pollination.
+              </p>
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-amber-200/60 text-xs">
+              <span className="font-semibold text-neutral-700">20 in-hive · 1 in-land · 2 weight scales live</span>
+              <a
+                href="https://apisense.ai/en"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-bold text-beeyield-green hover:underline"
+              >
+                apisense.ai <ExternalLink className="w-3.5 h-3.5" />
+              </a>
+            </div>
+          </div>
         </div>
 
         {/* ── Field photo mosaic ── */}

@@ -6,11 +6,12 @@
 
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.api_v1.api import api_router
 from app.db.supabase_db import close_db_client, init_db_client
+from app.services.beegpt_public_service import handle_beegpt_options, handle_beegpt_request
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
@@ -38,6 +39,29 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+
+# Public CEBA AI / BeeGPT streaming endpoints (matches Vercel api/index.py)
+@app.options("/api/public/beegpt")
+@app.options("/api/public/beegpt/")
+@app.options("/api/beegpt")
+@app.options("/api/beegpt/")
+@app.options("/api/v1/beegpt")
+@app.options("/api/v1/beegpt/")
+async def beegpt_options():
+    return handle_beegpt_options()
+
+@app.post("/api/public/beegpt")
+@app.post("/api/public/beegpt/")
+@app.get("/api/public/beegpt")
+@app.get("/api/public/beegpt/")
+@app.post("/api/beegpt")
+@app.post("/api/beegpt/")
+@app.get("/api/beegpt")
+@app.get("/api/beegpt/")
+@app.post("/api/v1/beegpt")
+@app.post("/api/v1/beegpt/")
+async def beegpt_endpoint(request: Request):
+    return await handle_beegpt_request(request)
 
 @app.on_event("startup")
 async def startup_event():

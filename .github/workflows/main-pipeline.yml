@@ -52,6 +52,8 @@ jobs:
           cache: 'pnpm'
 
       - name: Install Dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Type Check
@@ -99,6 +101,8 @@ jobs:
           cache: 'pnpm'
 
       - name: Install Dependencies
+        env:
+          PUPPETEER_SKIP_DOWNLOAD: 'true'
         run: pnpm install --frozen-lockfile
 
       - name: Run Unit Tests
@@ -111,6 +115,8 @@ jobs:
           VITE_API_URL: ${{ vars.VITE_API_URL }}
           VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
           VITE_STRIPE_API_URL: ${{ vars.VITE_STRIPE_API_URL || 'https://api.stripe.com/v1' }}
+          SKIP_PRERENDER: '1'
+          NODE_OPTIONS: '--max-old-space-size=4096'
         run: pnpm run build
 
       - name: Upload Build Artifacts

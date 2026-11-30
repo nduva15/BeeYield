@@ -9,7 +9,8 @@ import {
     Quote, MapPin, CheckCircle2, Sparkles,
     Check, TrendingUp, TrendingDown, ShieldAlert, AlertTriangle, Shield, BarChart3, ArrowRight,
     Cpu, Eye, Zap, Target, Leaf, Award, Clock, Users,
-    Activity, Database, Radio, Smartphone, ChevronRight, Globe
+    Activity, Database, Radio, Smartphone, ChevronRight, Globe,
+    ShieldCheck, Handshake, ExternalLink, Satellite, CloudSun
 } from "lucide-react";
 import { QuickLink as Link } from "@/components/QuickLink";
 import {
@@ -245,6 +246,157 @@ const PollinationServices = () => {
             </section>
 
 
+
+            {/* ═══════════════════════════════════════════════════════════════
+                SIMPLE OVERVIEW: ISSUE & SOLUTION, USP, APISENSE PARTNERSHIP & DATAPOINTS
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="why-beeyield" className="py-20 sm:py-28 bg-[#FBFAF6] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
+                    {/* Header */}
+                    <div className="text-center max-w-3xl mx-auto mb-12">
+                        <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-none mb-4 px-4 py-1.5 font-bold text-[10px] uppercase tracking-wider rounded-full">
+                            Clear, Measurable Pollination
+                        </Badge>
+                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight mb-4">
+                            The Problem, Our Solution &amp; <span className="text-[#1B9157]">What Sets Us Apart</span>
+                        </h2>
+                        <p className="text-base sm:text-lg text-neutral-600 font-medium leading-relaxed">
+                            Simple, real-time proof that your bees are healthy and actively pollinating your crop while flowers are still open.
+                        </p>
+                    </div>
+
+                    {/* 1. Issue vs Solution */}
+                    <div className="grid md:grid-cols-2 gap-6 mb-8">
+                        <div className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200/80 shadow-xs">
+                            <span className="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-3 py-1 rounded-full mb-4">
+                                The Issue
+                            </span>
+                            <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
+                                Growers pay for hive boxes without seeing what happens inside.
+                            </h3>
+                            <p className="text-sm text-neutral-600 leading-relaxed">
+                                Counting delivered hives never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is weakening a hive — often discovered only after harvest drops.
+                            </p>
+                        </div>
+
+                        <div className="p-7 sm:p-8 rounded-3xl bg-emerald-50/90 border border-emerald-200 shadow-xs">
+                            <span className="inline-block text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
+                                The BeeYield Solution
+                            </span>
+                            <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
+                                Live in-hive &amp; field data throughout the bloom window.
+                            </h3>
+                            <p className="text-sm text-neutral-700 leading-relaxed">
+                                We place smart sensors inside hives and across orchards, pairing colony vitals (heat, sound, weight) with canopy bee traffic, satellite bloom maps, and local weather so teams can act while blossoms are still open.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* 2. USP — 3 Simple Pillars */}
+                    <div className="mb-8">
+                        <div className="flex items-center justify-between flex-wrap gap-2 mb-4 px-1">
+                            <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#1B9157]">
+                                <ShieldCheck className="w-4 h-4" /> Our Unique Advantage (USP)
+                            </span>
+                            <div className="flex items-center gap-4 text-xs font-bold">
+                                <Link to="/precision-pollination" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
+                                    Explore In-Hive <ArrowRight className="w-3.5 h-3.5" />
+                                </Link>
+                                <Link to="/in-land-pollination" className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1">
+                                    Explore In-Land <ArrowRight className="w-3.5 h-3.5" />
+                                </Link>
+                            </div>
+                        </div>
+
+                        <div className="grid md:grid-cols-3 gap-5">
+                            {[
+                                {
+                                    icon: Cpu,
+                                    title: "Verified strength, not empty boxes",
+                                    body: "We measure real colony strength (frames-per-acre + live brood sensors) and replace weak hives proactively before bloom slips.",
+                                },
+                                {
+                                    icon: Satellite,
+                                    title: "Four live signals read together",
+                                    body: "In-hive health, canopy foraging traffic, Sentinel-2 crop imagery, and hourly weather combined in one clear dashboard.",
+                                },
+                                {
+                                    icon: CloudSun,
+                                    title: "Built for African bees & local farms",
+                                    body: "Field-proven across Kenyan mango, citrus, maize, and vegetable farms under real heat, wind, and seasonal pest pressure.",
+                                },
+                            ].map((item) => (
+                                <div key={item.title} className="p-6 rounded-3xl bg-white border border-neutral-200/80 hover:border-[#1B9157]/35 transition-all shadow-xs">
+                                    <div className="w-10 h-10 rounded-2xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center mb-4">
+                                        <item.icon className="w-5 h-5" />
+                                    </div>
+                                    <h4 className="font-bold text-neutral-900 mb-2">{item.title}</h4>
+                                    <p className="text-sm text-neutral-600 leading-relaxed">{item.body}</p>
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+
+                    {/* 3. Official Apisense Partnership */}
+                    <div className="p-7 sm:p-9 rounded-3xl bg-gradient-to-br from-amber-50/80 via-white to-emerald-50/70 border border-amber-200/80 shadow-xs mb-8">
+                        <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-center">
+                            <div className="space-y-3">
+                                <div className="flex flex-wrap items-center gap-3">
+                                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-3 py-1 rounded-full">
+                                        <Handshake className="w-3.5 h-3.5" /> Official Global Field Partner
+                                    </span>
+                                    <span className="text-xs font-semibold text-neutral-500">Signed June 2026 • Kenya × Poland</span>
+                                </div>
+                                <h3 className="text-2xl font-black text-neutral-900 tracking-tight">
+                                    BeeYield × Apisense Partnership
+                                </h3>
+                                <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-3xl">
+                                    BeeYield partners officially with <strong className="text-neutral-900">Apisense (Poland)</strong> under their Global Field Partner Program — deploying <strong className="text-neutral-900">20 in-hive sensors, 1 in-land field unit, and 2 precision weight scales</strong> directly inside Kenyan apiaries to detect colony stress and verify pollination in real time.
+                                </p>
+                                <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-bold">
+                                    <Link to="/diseases" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
+                                        See Bee Health &amp; Disease Tech <ArrowRight className="w-3.5 h-3.5" />
+                                    </Link>
+                                    <a
+                                        href="https://apisense.ai/en"
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1"
+                                    >
+                                        Visit apisense.ai <ExternalLink className="w-3.5 h-3.5" />
+                                    </a>
+                                </div>
+                            </div>
+
+                            <div className="flex items-center gap-4 lg:flex-col lg:items-end">
+                                <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white border border-neutral-200/80 p-3 flex items-center justify-center shadow-sm">
+                                    <img src="/partners/apisense.png" alt="Apisense Partner Logo" loading="lazy" className="h-full w-full object-contain" />
+                                </div>
+                                <span className="text-[11px] font-bold text-neutral-600">23 Live Partner IoT Units</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* 4. Key Field Datapoints At a Glance */}
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                        {[
+                            { value: "9–18%", label: "Observed Yield Lift" },
+                            { value: "184+", label: "Managed Hives" },
+                            { value: "105+", label: "Acres Pollinated" },
+                            { value: "2,000+", label: "Daily Sensor Datapoints" },
+                            { value: "300%", label: "More Colony Visibility" },
+                        ].map((dp) => (
+                            <div
+                                key={dp.label}
+                                className="rounded-2xl bg-white border border-neutral-200/80 px-4 py-4 text-center shadow-xs"
+                            >
+                                <div className="text-2xl sm:text-3xl font-black text-[#1B9157] tracking-tight">{dp.value}</div>
+                                <div className="text-[11px] font-bold text-neutral-500 mt-1">{dp.label}</div>
+                            </div>
+                        ))}
+                    </div>
+                </div>
+            </section>
 
             {/* ═══════════════════════════════════════════════════════════════
                 ECOLOGICAL PROBLEM STATEMENT: THE DECLINE OF AFRICAN BEES & FOOD SECURITY

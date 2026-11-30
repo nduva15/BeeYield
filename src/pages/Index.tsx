@@ -1,5 +1,5 @@
 import { streamBeeGpt } from "@/lib/beegpt-stream";
-import { getCebaTelemetryContext, buildCebaContextPrompt, CebaTelemetryContext } from "@/lib/ceba-intelligence";
+import { getCebaTelemetryContext, compactCebaTelemetryContext, buildCebaContextPrompt, CebaTelemetryContext } from "@/lib/ceba-intelligence";
 import React, { useState, useRef, useEffect, useCallback } from "react";
 import {
   Send,
@@ -157,7 +157,7 @@ async function streamBeeyield(
       audioBase64,
       audioType,
       promptVariant,
-      telemetryContext,
+      telemetryContext: telemetryContext ? compactCebaTelemetryContext(telemetryContext) : undefined,
     }),
   });
 
