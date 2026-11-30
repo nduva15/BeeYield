@@ -23,7 +23,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 
 /**
- * Ceba AI explainer, shown on the In Land, In Hive and Bee Health pages.
+ * Ceba AI explainer, shown on the In Land, In Hive and Colony Health pages.
  *
  * Every figure below mirrors the live implementation — keep them in sync:
  *  - Routing thresholds & escalation keywords: backend/app/services/ceba_router.py
@@ -152,9 +152,9 @@ const VARIANTS: Record<
     ],
   },
   health: {
-    eyebrow: "Ceba AI · Bee Health",
+    eyebrow: "Ceba AI · Colony Health",
     title: "Ceba AI for",
-    highlight: "Bee Health",
+    highlight: "Colony Health",
     intro:
       "For diseases and pests, Ceba goes straight to its strongest model and follows strict biosecurity rules. You get early warnings and a safe next step.",
     cards: [

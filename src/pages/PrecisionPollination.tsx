@@ -211,16 +211,16 @@ const FeatureShowcaseSection = () => {
       <div className="container mx-auto px-4">
         <div className="text-center max-w-3xl mx-auto mb-20">
           <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-            BeeHUB Platform
+            Apisense × BeeYield Platform
           </Badge>
           <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
             Gain time before the <span className="text-beeyield-green">swarm takes it away.</span>
           </h2>
           <p className="text-lg text-muted-foreground leading-relaxed">
-            Peace of mind begins with knowledge and you'll gain it with the free Intelligent Hives app and AI-powered BeeHUB devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
+            Peace of mind begins with knowledge and you'll gain it with the BeeYield Dashboard and Apisense in-hive sensors. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
           </p>
           <p className="text-lg text-neutral-900 font-semibold mt-4">
-            With BeeHUB, you work calmer, smarter, more confidently — and your bees stay safer.
+            With Apisense & BeeYield, you work calmer, smarter, more confidently — and your bees stay safer.
           </p>
         </div>
 
@@ -483,8 +483,8 @@ const PrecisionPollination = () => {
                                   <Cpu className="w-6 h-6 text-beeyield-green group-hover:text-white transition-colors" />
                               </div>
                               <div>
-                                  <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">BeeHUB Queen</h4>
-                                  <p className="text-neutral-400 font-medium leading-relaxed">Main unit with LTE/SIM and offline buffer. Measures internal/external temperature, humidity, acoustics, weight and location with vandalism/theft alerts.</p>
+                                  <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Apisense VitalSensor &amp; Gateway</h4>
+                                  <p className="text-neutral-400 font-medium leading-relaxed">In-hive Apisense sensor paired with solar LTE gateway and offline buffer. Measures internal/external temperature, humidity, acoustics, weight, and location with movement/theft alerts.</p>
                               </div>
                           </div>
                           <div className="flex items-start gap-6 group">
@@ -492,8 +492,8 @@ const PrecisionPollination = () => {
                                   <Mic className="w-6 h-6 text-amber-500 group-hover:text-white transition-colors" />
                               </div>
                               <div>
-                                  <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">BeeHUB Sense</h4>
-                                  <p className="text-neutral-400 font-medium leading-relaxed">BLE expansion module for Queen with extra sensors and flexible add-ons. Connects to the Queen or the mobile/web app for extended monitoring.</p>
+                                  <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2 flex items-center gap-2.5 flex-wrap">BeeYield Sense <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">Coming Soon</span></h4>
+                                  <p className="text-neutral-400 font-medium leading-relaxed">Upcoming BeeYield expansion sensor module with extra microclimate sensors and flexible add-ons. Designed to connect directly to our gateways and mobile/web dashboard for extended monitoring.</p>
                               </div>
                           </div>
                       </div>
@@ -548,7 +548,7 @@ const PrecisionPollination = () => {
                   <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does It Work?</h2>
                   <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                   <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                      BeeYield Hives are equipped with the BeeHUB monitoring suite designed to measure activity and deliver analytics to growers without interfering with the natural process of the bees.
+                      BeeYield Hives are equipped with the Apisense monitoring suite (with BeeYield Sense coming soon) designed to measure activity and deliver analytics to growers without interfering with the natural process of the bees.
                   </p>
               </div>
 

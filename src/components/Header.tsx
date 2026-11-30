@@ -127,7 +127,7 @@ const Header = () => {
           </DropdownMenu>
 
           <Link to="/diseases" className={tileClass("gold", isActive("/diseases"))}>
-            Bee Health
+            Colony Health
           </Link>
 
           <Link to="/pollination-solutions" className={tileClass("teal", isActive("/pollination-solutions"))}>
@@ -196,7 +196,7 @@ const Header = () => {
                     { label: 'Pollination Intelligence', to: '/crops-we-pollinate' },
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
-                    { label: 'Bee Health', to: '/diseases' },
+                    { label: 'Colony Health', to: '/diseases' },
                     { label: 'Investors', to: '/pollination-solutions' },
                     { label: 'Shop', to: '/shop' },
                   ].map((item) => (
@@ -294,7 +294,7 @@ const Header = () => {
                 onClick={() => setIsMenuOpen(false)}
                 className={`${tileClass("gold", isActive("/diseases"))} rounded-xl py-2.5`}
               >
-                Bee Health
+                Colony Health
               </Link>
               <Link
                 to="/pollination-solutions"

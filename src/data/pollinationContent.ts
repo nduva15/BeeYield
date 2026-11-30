@@ -101,13 +101,13 @@ export interface HowItWorksItem {
 
 export const HOW_IT_WORKS: HowItWorksItem[] = [
   {
-    title: 'BeeHUB Queen',
+    title: 'Apisense VitalSensor',
     description:
-      'Main unit with LTE/SIM and offline buffer. Measures internal/external temperature, internal humidity, acoustics, weight (via hive scale) and location. Alerts include vandalism/theft, sudden weight drops and acoustic anomalies.',
+      'In-hive Apisense sensor paired with solar LTE gateway and offline buffer. Measures internal/external temperature, internal humidity, acoustics, weight (via hive scale), and location with movement/theft alerts.',
     icon: Cpu,
   },
   {
-    title: 'BeeHUB Sense',
+    title: 'BeeYield Sense (Coming Soon)',
     description:
       'BLE expansion module that connects to the Queen or mobile/web app. Flexible add-ons for additional temperature/humidity points and industrial inputs.',
     icon: Mic,
