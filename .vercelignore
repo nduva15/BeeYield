@@ -43,6 +43,7 @@
 /.claude/**
 /scripts
 /scripts/**
+!/scripts/prerender.mjs
 /tools
 /tools/**
 /tests
