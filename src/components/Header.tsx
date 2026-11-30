@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { Menu, X, ChevronDown, ShoppingBag, Shield } from "lucide-react";
 import { Button } from "./ui/button";
@@ -52,9 +52,52 @@ const menuItemClass = (active: boolean, size = "text-sm px-3 py-2.5") =>
 
 const Header = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isPollinationOpen, setIsPollinationOpen] = useState(false);
+  const pollinationRef = useRef<HTMLDivElement>(null);
+  const closeTimerRef = useRef<number | null>(null);
   const location = useLocation();
   const { toggleCart, getTotalItems } = useCart();
   const queryClient = useQueryClient();
+
+  const openPollination = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+      closeTimerRef.current = null;
+    }
+    setIsPollinationOpen(true);
+  };
+
+  const scheduleClosePollination = () => {
+    if (closeTimerRef.current !== null) {
+      window.clearTimeout(closeTimerRef.current);
+    }
+    closeTimerRef.current = window.setTimeout(() => {
+      setIsPollinationOpen(false);
+      closeTimerRef.current = null;
+    }, 120);
+  };
+
+  useEffect(() => {
+    setIsPollinationOpen(false);
+  }, [location.pathname]);
+
+  useEffect(() => {
+    const handleOutside = (e: PointerEvent) => {
+      if (pollinationRef.current && !pollinationRef.current.contains(e.target as Node)) {
+        setIsPollinationOpen(false);
+      }
+    };
+    const handleKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setIsPollinationOpen(false);
+    };
+    document.addEventListener("pointerdown", handleOutside);
+    document.addEventListener("keydown", handleKey);
+    return () => {
+      document.removeEventListener("pointerdown", handleOutside);
+      document.removeEventListener("keydown", handleKey);
+      if (closeTimerRef.current !== null) window.clearTimeout(closeTimerRef.current);
+    };
+  }, []);
 
   const isActive = (path: string) => location.pathname === path;
   const pollinationActive =
@@ -100,31 +143,65 @@ const Header = () => {
 
         {/* Center - Navigation Tiles (Desktop only) */}
         <div className="hidden lg:flex items-center gap-2 xl:gap-3">
-          <DropdownMenu>
-            <DropdownMenuTrigger className={`flex items-center gap-1 ${tileClass("green", pollinationActive)}`}>
-              Pollination Intelligence
-              <ChevronDown className="h-3.5 w-3.5 opacity-80" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="center"
-              sideOffset={12}
-              className={`w-56 flex flex-col p-2.5 gap-1 ${dropdownPanel}`}
+          <div
+            ref={pollinationRef}
+            className="relative"
+            onPointerEnter={(e) => {
+              if (e.pointerType === "mouse") openPollination();
+            }}
+            onPointerLeave={(e) => {
+              if (e.pointerType === "mouse") scheduleClosePollination();
+            }}
+          >
+            <button
+              type="button"
+              onClick={() => setIsPollinationOpen((prev) => !prev)}
+              aria-expanded={isPollinationOpen}
+              aria-haspopup="menu"
+              className={`flex items-center gap-1.5 cursor-pointer ${tileClass("green", pollinationActive)}`}
             >
-              <div className="px-3 py-1 mb-0.5">
-                <span className={sectionLabel}>Pollination Intelligence</span>
+              Pollination Intelligence
+              <ChevronDown
+                className={`h-3.5 w-3.5 opacity-80 transition-transform duration-200 ${
+                  isPollinationOpen ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+
+            {isPollinationOpen && (
+              <div
+                role="menu"
+                className="absolute left-1/2 -translate-x-1/2 top-full pt-2 z-[100]"
+              >
+                <div className="min-w-[176px] flex flex-col gap-0.5 rounded-2xl bg-white/95 backdrop-blur-xl border border-neutral-200/80 p-1.5 shadow-[0_14px_36px_rgba(23,33,13,0.12)] animate-in fade-in zoom-in-95 duration-150">
+                  {[
+                    { label: "In Land", to: "/in-land-pollination" },
+                    { label: "In Hive", to: "/precision-pollination" },
+                  ].map((item) => {
+                    const active = isActive(item.to);
+                    return (
+                      <Link
+                        key={item.to}
+                        role="menuitem"
+                        to={item.to}
+                        onClick={() => setIsPollinationOpen(false)}
+                        className={`flex items-center justify-between gap-3 rounded-xl px-3.5 py-2 text-sm font-semibold whitespace-nowrap transition-colors ${
+                          active
+                            ? "bg-beeyield-green/12 text-beeyield-green-dark"
+                            : "text-neutral-700 hover:bg-beeyield-green/10 hover:text-beeyield-green-dark"
+                        }`}
+                      >
+                        <span>{item.label}</span>
+                        {active && (
+                          <span className="h-1.5 w-1.5 rounded-full bg-beeyield-green flex-shrink-0" />
+                        )}
+                      </Link>
+                    );
+                  })}
+                </div>
               </div>
-              <DropdownMenuItem asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
-                <Link to="/in-land-pollination" className={menuItemClass(isActive("/in-land-pollination"))}>
-                  In Land
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
-                <Link to="/precision-pollination" className={menuItemClass(isActive("/precision-pollination"))}>
-                  In Hive
-                </Link>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            )}
+          </div>
 
           <Link to="/diseases" className={tileClass("gold", isActive("/diseases"))}>
             Colony Health

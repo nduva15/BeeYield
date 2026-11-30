@@ -358,14 +358,7 @@ const PollinationServices = () => {
                                     <Link to="/diseases" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
                                         See Bee Health &amp; Disease Tech <ArrowRight className="w-3.5 h-3.5" />
                                     </Link>
-                                    <a
-                                        href="https://apisense.ai/en"
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1"
-                                    >
-                                        Visit apisense.ai <ExternalLink className="w-3.5 h-3.5" />
-                                    </a>
+                                    <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-neutral-700 hover:text-[#1B9157] hover:underline inline-flex items-center gap-1">Read Partnership Announcement <ArrowRight className="w-3.5 h-3.5" /></Link>
                                 </div>
                             </div>
 

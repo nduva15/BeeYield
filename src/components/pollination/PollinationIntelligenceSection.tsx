@@ -1,10 +1,11 @@
 import { useState } from "react";
+import { Link } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Signal, Cpu, Satellite, CloudSun,
   FlaskConical, Hexagon, TrendingUp,
   MapPin, Activity, Compass, History, GitCompare, ArrowRight,
-  ShieldCheck, Handshake, ExternalLink, CheckCircle2,
+  ShieldCheck, Handshake, CheckCircle2,
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 
@@ -312,14 +313,12 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
             </div>
             <div className="flex flex-wrap items-center justify-between gap-3 pt-4 border-t border-amber-200/60 text-xs">
               <span className="font-semibold text-neutral-700">20 in-hive · 1 in-land · 2 weight scales live</span>
-              <a
-                href="https://apisense.ai/en"
-                target="_blank"
-                rel="noopener noreferrer"
+              <Link
+                to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field"
                 className="inline-flex items-center gap-1 font-bold text-beeyield-green hover:underline"
               >
-                apisense.ai <ExternalLink className="w-3.5 h-3.5" />
-              </a>
+                Read Partnership Dispatch <ArrowRight className="w-3.5 h-3.5" />
+              </Link>
             </div>
           </div>
         </div>

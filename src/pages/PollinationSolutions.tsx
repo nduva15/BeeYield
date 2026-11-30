@@ -12,7 +12,10 @@ import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
+import { submitContactForm } from "@/services/contactService";
+import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
@@ -169,8 +172,79 @@ const InHiveHardwareSlideshow = () => {
   );
 };
 
+const PARTNER_TYPES = [
+  "Technology & Hardware",
+  "Farmer / Orchard",
+  "Research & University",
+  "Investor / ESG",
+] as const;
+
 const PollinationSolutions = () => {
+  const { toast } = useToast();
   const [supportType, setSupportType] = useState("monthly");
+  const [partnerSubmitting, setPartnerSubmitting] = useState(false);
+  const [partnerSubmitted, setPartnerSubmitted] = useState(false);
+  const [partnerForm, setPartnerForm] = useState({
+    firstName: "",
+    lastName: "",
+    organization: "",
+    email: "",
+    phone: "",
+    country: "Kenya",
+    partnerType: PARTNER_TYPES[0] as string,
+    message: "",
+  });
+
+  const handlePartnerSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setPartnerSubmitting(true);
+    try {
+      const inquiryType =
+        partnerForm.partnerType === "Farmer / Orchard" ? "grower" : "general";
+      await submitContactForm({
+        first_name: partnerForm.firstName.trim(),
+        last_name: partnerForm.lastName.trim() || "Partner",
+        email: partnerForm.email.trim(),
+        phone: partnerForm.phone.trim() || "N/A",
+        city: partnerForm.country.trim() || "Nairobi",
+        state: partnerForm.country.trim() || "Nairobi",
+        country: partnerForm.country.trim() || "Kenya",
+        inquiry_type: inquiryType,
+        company: partnerForm.organization.trim(),
+        topic: `Partnership Inquiry — ${partnerForm.partnerType}`,
+        message: partnerForm.message.trim(),
+        form_specific_data: {
+          source: "partners_page",
+          partner_type: partnerForm.partnerType,
+          organization: partnerForm.organization.trim(),
+        },
+      });
+      setPartnerSubmitted(true);
+      toast({
+        title: "Partnership request received",
+        description: "Thank you — our partnerships team will follow up shortly.",
+      });
+      setPartnerForm({
+        firstName: "",
+        lastName: "",
+        organization: "",
+        email: "",
+        phone: "",
+        country: "Kenya",
+        partnerType: PARTNER_TYPES[0],
+        message: "",
+      });
+    } catch (error) {
+      console.error("Partner submission failed:", error);
+      toast({
+        title: "Could not send request",
+        description: "Please try again or email us directly at info@beeyield.com.",
+        variant: "destructive",
+      });
+    } finally {
+      setPartnerSubmitting(false);
+    }
+  };
 
   return (
     <BeeYieldPageShell className="pt-8 p-0">
@@ -201,6 +275,23 @@ const PollinationSolutions = () => {
           <p className="text-xl md:text-2xl text-muted-foreground font-light leading-relaxed max-w-3xl mx-auto mb-8">
             We collaborate with leading sensing innovators, hardware engineers, and farming communities — uniting ApiSense, Intelligent Hives, and Farmers to protect colonies and deliver measurable pollination.
           </p>
+          <div className="flex flex-wrap items-center justify-center gap-4">
+            <Button
+              size="lg"
+              className="h-12 px-8 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
+              onClick={() => document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              <Handshake className="mr-2 h-4 w-4" /> Be a Partner <ArrowRight className="ml-2 h-4 w-4" />
+            </Button>
+            <Button
+              size="lg"
+              variant="outline"
+              className="h-12 px-8 rounded-2xl border-neutral-200 font-bold"
+              onClick={() => document.getElementById("our-partners")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              Meet Our 3 Partners
+            </Button>
+          </div>
         </div>
         <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-primary/20 to-transparent"></div>
       </section>
@@ -445,10 +536,16 @@ const PollinationSolutions = () => {
                         Meet Our Farmers <ArrowRight className="ml-2 h-4 w-4" />
                       </Link>
                     </Button>
-                    <Button asChild variant="outline" className="rounded-xl font-bold border-neutral-200">
-                      <Link to="/contact">
-                        Partner With BeeYield <ArrowRight className="ml-2 h-4 w-4" />
-                      </Link>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="rounded-xl font-bold border-neutral-200"
+                      onClick={() => {
+                        setPartnerForm((prev) => ({ ...prev, partnerType: "Farmer / Orchard" }));
+                        document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" });
+                      }}
+                    >
+                      Partner With BeeYield <ArrowRight className="ml-2 h-4 w-4" />
                     </Button>
                   </div>
                 </div>
@@ -467,6 +564,222 @@ const PollinationSolutions = () => {
                 </div>
               </div>
             </motion.article>
+          </div>
+        </div>
+      </section>
+
+      {/* Be a Partner — CTA & Partnership Application Form */}
+      <section id="be-a-partner" className="py-24 bg-white border-b border-neutral-200/80 relative overflow-hidden">
+        <div className="container mx-auto px-4 max-w-6xl relative z-10">
+          <div className="grid lg:grid-cols-12 gap-12 items-start">
+            {/* Left CTA Narrative */}
+            <div className="lg:col-span-5 space-y-6">
+              <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-none px-4 py-1.5 text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-1.5">
+                <Handshake className="h-3.5 w-3.5" />
+                Be a Partner
+              </Badge>
+              <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight">
+                Partner With <span className="text-[#1B9157]">BeeYield</span>
+              </h2>
+              <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
+                Whether you build hive sensing hardware, run a commercial orchard, lead agricultural research, or back climate-resilient food systems, we&apos;d love to build with you.
+              </p>
+
+              <div className="space-y-4 pt-2">
+                {[
+                  {
+                    title: "Hardware & AI Innovators",
+                    desc: "Field-validate in-hive probes, acoustic models, scales, and off-grid gateways across live East African apiaries.",
+                  },
+                  {
+                    title: "Farmers & Commercial Growers",
+                    desc: "Deploy verified, sensor-monitored colonies during bloom windows to increase fruit set and crop uniformity.",
+                  },
+                  {
+                    title: "Research, NGOs & Impact Investors",
+                    desc: "Co-fund colony health surveillance, beekeeper training, and continental pollinator resilience programs.",
+                  },
+                ].map((track) => (
+                  <div key={track.title} className="flex items-start gap-3.5 p-4 rounded-2xl bg-[#FAFAF8] border border-neutral-200/70">
+                    <div className="h-7 w-7 rounded-lg bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center shrink-0 mt-0.5">
+                      <Check className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="font-bold text-sm text-neutral-900">{track.title}</h3>
+                      <p className="text-xs sm:text-sm text-neutral-600 leading-relaxed mt-0.5">{track.desc}</p>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="pt-2 text-sm text-neutral-600 flex items-center gap-2">
+                <Mail className="h-4 w-4 text-[#1B9157]" />
+                <span>Direct inquiries:</span>
+                <a href="mailto:info@beeyield.com" className="font-bold text-neutral-900 hover:text-[#1B9157] transition-colors">
+                  info@beeyield.com
+                </a>
+              </div>
+            </div>
+
+            {/* Right Interactive Partnership Form */}
+            <div className="lg:col-span-7">
+              <Card className="rounded-[2.25rem] border border-neutral-200/80 shadow-[0_24px_60px_rgba(0,0,0,0.06)] bg-white">
+                <CardContent className="p-8 sm:p-10">
+                  {partnerSubmitted ? (
+                    <div className="text-center py-10 space-y-5">
+                      <div className="h-16 w-16 rounded-2xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center mx-auto">
+                        <Check className="h-8 w-8" />
+                      </div>
+                      <h3 className="text-2xl font-bold text-neutral-900">Partnership Inquiry Sent</h3>
+                      <p className="text-muted-foreground max-w-md mx-auto">
+                        Thank you for reaching out to partner with BeeYield. Our team will review your details and get back to you promptly.
+                      </p>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        className="rounded-xl font-bold"
+                        onClick={() => setPartnerSubmitted(false)}
+                      >
+                        Submit Another Inquiry
+                      </Button>
+                    </div>
+                  ) : (
+                    <form onSubmit={handlePartnerSubmit} className="space-y-6">
+                      <div>
+                        <h3 className="text-2xl font-bold text-neutral-900 mb-1">Apply to Be a Partner</h3>
+                        <p className="text-sm text-muted-foreground">
+                          Tell us about your organization or farm and how you&apos;d like to collaborate.
+                        </p>
+                      </div>
+
+                      {/* Partner Type Selector */}
+                      <div className="space-y-2.5">
+                        <Label className="text-xs font-bold uppercase tracking-wider text-neutral-600">
+                          Partnership Track *
+                        </Label>
+                        <div className="grid grid-cols-2 gap-2.5">
+                          {PARTNER_TYPES.map((type) => {
+                            const selected = partnerForm.partnerType === type;
+                            return (
+                              <button
+                                key={type}
+                                type="button"
+                                onClick={() => setPartnerForm((prev) => ({ ...prev, partnerType: type }))}
+                                className={`px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-semibold border text-left transition-all ${
+                                  selected
+                                    ? "bg-[#1B9157] text-white border-[#1B9157] shadow-sm"
+                                    : "bg-neutral-50 text-neutral-700 border-neutral-200 hover:border-[#1B9157]/50"
+                                }`}
+                              >
+                                {type}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerFirstName">First Name *</Label>
+                          <Input
+                            id="partnerFirstName"
+                            placeholder="Jane"
+                            value={partnerForm.firstName}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, firstName: e.target.value }))}
+                            required
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerLastName">Last Name *</Label>
+                          <Input
+                            id="partnerLastName"
+                            placeholder="Wanjiku"
+                            value={partnerForm.lastName}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, lastName: e.target.value }))}
+                            required
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerOrg">Organization / Farm Name *</Label>
+                          <Input
+                            id="partnerOrg"
+                            placeholder="Company, Orchard, or Institution"
+                            value={partnerForm.organization}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, organization: e.target.value }))}
+                            required
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerCountry">Country / Region *</Label>
+                          <Input
+                            id="partnerCountry"
+                            placeholder="Kenya"
+                            value={partnerForm.country}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, country: e.target.value }))}
+                            required
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="grid sm:grid-cols-2 gap-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerEmail">Email *</Label>
+                          <Input
+                            id="partnerEmail"
+                            type="email"
+                            placeholder="you@organization.com"
+                            value={partnerForm.email}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, email: e.target.value }))}
+                            required
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                        <div className="space-y-2">
+                          <Label htmlFor="partnerPhone">Phone (optional)</Label>
+                          <Input
+                            id="partnerPhone"
+                            type="tel"
+                            placeholder="+254 700 000 000"
+                            value={partnerForm.phone}
+                            onChange={(e) => setPartnerForm((prev) => ({ ...prev, phone: e.target.value }))}
+                            className="h-12 rounded-xl"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor="partnerMessage">How would you like to partner? *</Label>
+                        <Textarea
+                          id="partnerMessage"
+                          placeholder="Share your hardware, acreage, research goals, or collaboration idea..."
+                          value={partnerForm.message}
+                          onChange={(e) => setPartnerForm((prev) => ({ ...prev, message: e.target.value }))}
+                          required
+                          className="min-h-[120px] rounded-xl"
+                        />
+                      </div>
+
+                      <Button
+                        type="submit"
+                        size="lg"
+                        disabled={partnerSubmitting}
+                        className="w-full h-14 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
+                      >
+                        <Mail className="h-4 w-4 mr-2" />
+                        {partnerSubmitting ? "Submitting..." : "Submit Partnership Request"}
+                      </Button>
+                    </form>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         </div>
       </section>
@@ -618,8 +931,12 @@ const PollinationSolutions = () => {
             <p className="text-muted-foreground mb-6 max-w-2xl mx-auto">
               BeeYield is constantly evolving alongside ApiSense, Intelligent Hives, and local growers. Join our field network to advance technology that protects colonies and lifts crop yields.
             </p>
-            <Button size="lg" className="w-full sm:w-auto" asChild>
-              <Link to="/contact">Become a Partner</Link>
+            <Button
+              size="lg"
+              className="w-full sm:w-auto bg-[#1B9157] hover:bg-emerald-700 text-white font-bold"
+              onClick={() => document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" })}
+            >
+              Be a Partner <ArrowRight className="ml-2 h-4 w-4" />
             </Button>
           </div>
         </div>
@@ -907,36 +1224,20 @@ const PollinationSolutions = () => {
       </section>
 
             
-      {/* Signup Form */}
-      <section className="py-24 bg-background">
-        <div className="container mx-auto px-4 max-w-2xl">
-          <div className="text-center mb-12">
-            <h2 className="text-4xl font-bold mb-4 text-foreground">Join Our Network</h2>
-            <p className="text-muted-foreground">Interested in updates about bee health, pollination research, and agricultural innovations? Stay connected with BeeYield's work.</p>
-          </div>
-          <Card className="border-none shadow-xl">
-            <CardContent className="p-8">
-              <form className="space-y-6">
-                <div className="grid md:grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label htmlFor="firstName">First Name *</Label>
-                    <Input id="firstName" placeholder="John" required />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="lastName">Last Name *</Label>
-                    <Input id="lastName" placeholder="Doe" required />
-                  </div>
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="networkEmail">Email *</Label>
-                  <Input id="networkEmail" type="email" placeholder="info@beeyield.com" required />
-                </div>
-                <Button type="submit" className="w-full">
-                  <Mail className="h-4 w-4 mr-2" /> Submit
-                </Button>
-              </form>
-            </CardContent>
-          </Card>
+      {/* Bottom Partner CTA */}
+      <section className="py-20 bg-background border-t border-neutral-100">
+        <div className="container mx-auto px-4 max-w-3xl text-center space-y-5">
+          <h2 className="text-3xl sm:text-4xl font-bold text-foreground">Ready to Build With BeeYield?</h2>
+          <p className="text-muted-foreground text-base sm:text-lg">
+            Join ApiSense, Intelligent Hives, and East African farmers in protecting colonies and scaling precision pollination.
+          </p>
+          <Button
+            size="lg"
+            className="h-13 px-10 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
+            onClick={() => document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" })}
+          >
+            <Handshake className="h-4 w-4 mr-2" /> Be a Partner <ArrowRight className="ml-2 h-4 w-4" />
+          </Button>
         </div>
       </section>
     </BeeYieldPageShell>
