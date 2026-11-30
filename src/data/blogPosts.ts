@@ -48,6 +48,134 @@ export const TIMOTHY_AUTHOR: BlogAuthor = {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    id: "what-is-beeyield",
+    slug: "what-is-beeyield",
+    title: "What Is BeeYield?",
+    subtitle: "The problem we saw in African agriculture, how our pollination intelligence and bee health platform solves it, what makes BeeYield different, and the global partnerships powering our mission",
+    excerpt: "Born from four hives in Kibwezi, Kenya and scaled to 184+ colonies and 105+ pollinated acres, BeeYield transforms beekeeping into verifiable agricultural infrastructure. Discover the real problems facing farmers and bees, our In-Land and In-Hive solutions, our unique field advantage, and how partnerships with ApiSense, Intelligent Hives, and local growers are reshaping East African food security.",
+    date: "2026-11-30",
+    displayDate: "November 30, 2026",
+    readTime: "8 min read",
+    category: "Company & Vision",
+    tags: [
+      "What Is BeeYield",
+      "Precision Pollination",
+      "Bee Health",
+      "Pollination Intelligence",
+      "ApiSense",
+      "Intelligent Hives",
+      "AgriTech Kenya",
+      "HoneyTrace"
+    ],
+    featured: true,
+    coverImage: "/images/apiary/beeyield-apiary-29.jpg",
+    coverAlt: "BeeYield yellow Langstroth hives on anti-termite raised stands under shade shelter in Kibwezi, Kenya",
+    author: TIMOTHY_AUTHOR,
+    stats: [
+      { label: "Active Hives", value: "184+", sub: "Scaled from 4 origin hives in Kibwezi" },
+      { label: "Acres Pollinated", value: "105+", sub: "Verified commercial & smallholder farms" },
+      { label: "Observed Yield Lift", value: "9–18%", sub: "Stronger fruit set & harvest consistency" },
+      { label: "Colony Data Depth", value: "300%", sub: "More continuous in-hive health visibility" },
+    ],
+    mediaGallery: [
+      {
+        src: "/images/apiary/beeyield-apiary-29.jpg",
+        alt: "BeeYield yellow Langstroth apiary row in Kibwezi, Makueni County",
+        caption: "BeeYield Central Apiary Hub in Kibwezi: 184+ colonies managed with anti-termite engineering, natural canopy shade, and continuous digital monitoring.",
+      },
+      {
+        src: "/images/apiary/beeyield-apiary-01.jpg",
+        alt: "Traditional log hives suspended in mature acacia branches in Kibwezi",
+        caption: "Where BeeYield started in December 2020: ancestral Kenyan canopy beekeeping rooted in community stewardship and zero deforestation.",
+      },
+      {
+        src: "/images/story/deployed-hive-antenna-1.png",
+        alt: "Instrumented BeeYield hive fitted with field telemetry antenna",
+        caption: "Precision pollination in the field: solar-ready wireless telemetry turning every hive into a live biological weather and pollination station.",
+      },
+      {
+        src: "/images/story/apisense-bees-closeup-2.png",
+        alt: "Live worker bee resting on a biocompatible ApiSense sensor board",
+        caption: "Global deep-tech meets East African apiculture: biocompatible ApiSense sensors validated directly with African honey bee colonies.",
+      },
+    ],
+    content: `
+# What Is BeeYield?
+
+**BeeYield** is an East African **Pollination Intelligence, Bee Health, and Verified Honey** company headquartered in Kibwezi, Makueni County, Kenya. Founded in December 2020 with just four traditional hives, BeeYield has grown into an operational network of **184+ active hives** and **105+ pollinated acres**, turning honey bee colonies from an overlooked side-activity into measurable, data-backed agricultural infrastructure.
+
+At its core, BeeYield exists for a simple reason: **agriculture cannot feed a growing continent without healthy, measurable pollination—and bees cannot thrive unless protecting them makes clear economic sense for farmers and beekeepers alike.**
+
+![BeeYield yellow Langstroth apiary hub on raised stands in Kibwezi, Kenya](/images/apiary/beeyield-apiary-29.jpg)
+
+---
+
+## The Problem We Are Solving
+
+Across Kenya and East Africa, farmers, beekeepers, and food buyers face three deeply connected breakdowns:
+
+### 1. Blind Pollination Leaves Yields on the Table
+Roughly three-quarters of high-value crops—including avocados, macadamia, berries, melons, coffee, sunflowers, and seed vegetables—depend heavily on insect pollination. Yet most farms either hope wild pollinators show up or rent unmonitored bee boxes placed along fence lines by guesswork. Growers have **zero proof** of whether colonies are strong enough to forage during peak bloom, how many active frames per acre are working the field, or whether pesticides and heat are suppressing flight.
+
+### 2. Silent Colony Losses and Late Disease Detection
+Traditional visual inspections happen weeks apart and disturb the brood nest every time a lid is cracked open. By the time a beekeeper spots chilled brood, chalkbrood (*Ascosphaera apis*), Varroa pressure, extreme heat stress, or an impending swarm, the colony has often already lost half its workforce—or absconded completely.
+
+### 3. Broken Trust in Honey Markets
+Honest rural beekeepers compete against cheap, syrup-adulterated imports and opaque middlemen. Without verifiable origin records, consumers cannot tell raw single-origin honey from blended sugar syrup, trapping smallholder producers in low-margin commodity pricing.
+
+![Traditional log hives suspended in Kibwezi acacia trees where BeeYield began](/images/apiary/beeyield-apiary-01.jpg)
+
+---
+
+## The BeeYield Solution
+
+BeeYield solves all three gaps through one connected field-to-dashboard ecosystem:
+
+### 1. Pollination Intelligence (In-Land & In-Hive)
+- **In-Land Pollination:** We map farm topography, microclimate, and crop bloom windows to calculate exact **Hives-Per-Acre** density and strategic hive orientation—eliminating dead zones across large orchards and open fields.
+- **In-Hive Pollination:** Biocompatible internal probes and under-hive load-cell scales track brood-nest temperature, relative humidity, acoustic frequency signatures, and real-time colony weight. Growers receive live, verifiable pollination records showing colony strength and foraging activity from hive drop-off to removal. Partner farms observe **9–18% higher crop yields** and **300% more colony data** than unmonitored setups.
+
+![Instrumented BeeYield hive with telemetry antenna operating in the field](/images/story/deployed-hive-antenna-1.png)
+
+### 2. Bee Health & Early Disease Screening
+Instead of reacting after a colony collapses, BeeYield monitors the subtle biological signals inside the nest—detecting abnormal brood cooling, pre-swarming heat spikes, acoustic distress, and overheating above 40 °C before visual symptoms appear. Combined with mechanical biosecurity (anti-termite stands and honey-badger trunk guards) and AI-assisted brood diagnostics, our teams protect colonies without relying on harsh chemical shortcuts.
+
+### 3. HoneyTrace™ Verified Pure Honey & Panda Miti Conservation
+Every jar of BeeYield cold-spun wild Acacia honey carries a unique **HoneyTrace™ QR seal** linking straight back to the registered apiary, harvest batch, moisture reading, and purity check. Alongside every season's harvest, our **Panda Miti** reforestation initiative plants indigenous nectar-bearing trees to restore dryland pollinator corridors across Makueni.
+
+---
+
+## BeeYield's Unique Selling Proposition (USP)
+
+Plenty of companies either sell wooden bee boxes or build software dashboards far removed from tropical fields. BeeYield stands apart on four pillars:
+
+1. **Built for African Field Realities, Powered by Global Deep-Tech:** Western precision-beekeeping sensors are rarely tested in 38 °C semi-arid bushland or inside traditional carved log hives. BeeYield has validated biocompatible IoT hardware across **both modern Langstroth yards and traditional Kenyan log hives** in live African honey bee colonies.
+2. **Verifiable Proof, Not Promises:** Farmers do not pay for empty boxes parked at the edge of a shamba. Every pollination deployment is backed by auditable telemetry—frames-per-acre strength, brood stability, and active flight-window records.
+3. **Full-Stack Circular Economics:** Better pollination boosts farm harvests, healthier colonies produce higher-grade traceable honey, and digital provenance unlocks export-ready premiums that reward both beekeepers and landowners.
+4. **Multi-Sensor Biological Context:** Because two thermometers in the same hive can differ by 20 °C, BeeYield never relies on a single naive reading—combining temperature, acoustics, humidity, weight, and local weather to deliver clear, zero-guesswork decisions.
+
+![Live worker bee on a biocompatible ApiSense sensor probe inside a BeeYield hive](/images/story/apisense-bees-closeup-2.png)
+
+---
+
+## Global & Local Partnerships Powering BeeYield
+
+Scaling precision apiculture across East Africa requires pairing deep local ecological mastery with world-class hardware and bee science. BeeYield is proud to build alongside dedicated international and community partners:
+
+- **ApiSense (Poland) — IoT Disease Detection & Bee Health Partner:** Through our official partnership in ApiSense's **Global Field Partner Program** (launched June 12), BeeYield deployed 20 in-hive probes, an in-land field station, and hive weight sensors directly into Kibwezi colonies—co-validating real-time bee health and disease-detection telemetry under East African conditions.
+- **Intelligent Hives (Poland) — Precision Hardware & Telemetry Partner:** Partnering since June 23, Intelligent Hives collaborated with BeeYield to field our first operational precision-pollination in-land unit and continuous under-hive load-cell scale, establishing the hardware backbone for verifiable field pollination metrics.
+- **Commercial Growers, Orchards & Community Stewards (Kenya & East Africa):** Our most important partners are the farmers, orchard managers, and trained local apiary stewards across Kibwezi, Makueni, and Kenya's agricultural corridors who co-design every deployment and share directly in higher crop yields and healthier ecosystems.
+
+![Frontline beekeeper inspection at the BeeYield Kibwezi apiary hub](/images/apiary/beeyield-apiary-41.jpg)
+
+---
+
+## Looking Ahead
+
+BeeYield started with four hives and a conviction that data, biology, and rural stewardship belong together. Whether you are a **commercial grower** seeking reliable yield lift, a **beekeeper** protecting your colonies from disease and heat stress, a **honey buyer** demanding 100% traceable purity, or an **investor** backing climate-resilient African food infrastructure—BeeYield is building the living network that keeps harvests thriving.
+`,
+  },
+  {
     id: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     slug: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     title: "What Hive Temperature Tells You About a Honey Bee Colony",
