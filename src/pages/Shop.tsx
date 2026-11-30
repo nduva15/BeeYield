@@ -668,8 +668,8 @@ const Shop = () => {
   return (
     <BeeYieldPageShell className="bg-background">
       <SEO
-        title="Shop Pure Honey & Apiary Supplies | Protecting Bees"
-        description="Buy 100% pure raw honey, IoT in-hive pollination sensors, and professional beekeeping supplies. Directly supporting Kenya apiary yards and protecting bees."
+        title="Traceable Honey | BeeYield Shop"
+        description="Shop 100% pure raw traceable honey from hive to jar, IoT in-hive pollination sensors, and beekeeping supplies supporting Kenya apiary yards and protecting bees."
         keywords="shop pure honey, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield shop, Kenya raw honey"
         url="/shop"
         image="/images/products/beeyield_honey_500g.png"
@@ -687,12 +687,12 @@ const Shop = () => {
       <section className="container mx-auto px-4 py-10">
         <div className="flex items-end justify-between gap-6 flex-wrap mb-8">
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-muted-foreground">Shop</p>
+            <p className="text-sm font-semibold text-muted-foreground">BeeYield Shop</p>
             <h1 className="text-3xl md:text-4xl font-black tracking-tighter text-foreground">
-              BeeYield <span className="text-[#F4D03F]">Store</span>
+              Traceable <span className="text-[#F4D03F]">Honey</span>
             </h1>
             <p className="text-sm text-muted-foreground max-w-xl">
-              Our curated collection of premium 100% pure honey.
+              100% pure, raw traceable honey from hive to jar—plus precision monitoring tools and Bee Academy resources.
             </p>
           </div>
 
@@ -713,7 +713,7 @@ const Shop = () => {
         {/* Category Tabs */}
         <div className="flex items-center gap-4 mb-12 overflow-x-auto pb-4 scrollbar-hide">
           {[
-            { id: "honey", label: "Honey products", icon: <Container className="h-4 w-4" /> },
+            { id: "honey", label: "Traceable Honey", icon: <Container className="h-4 w-4" /> },
             { id: "hardware", label: "Sensors & Tech", icon: <Cpu className="h-4 w-4" /> },
             { id: "education", label: "Bee Academy", icon: <BookOpen className="h-4 w-4" /> }
           ].map((cat) => (

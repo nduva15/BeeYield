@@ -27,7 +27,7 @@ const PollinationServices = () => {
     return (
         <BeeYieldPageShell className="bg-background">
             <SEO
-                title="Precision Pollination & In-Land Pollination | Hives Per Acre Model"
+                title="Your Partner in Pollination"
                 description="BeeYield delivers precision pollination and in-land pollination across East Africa. Data-backed hives per acre models and in-hive pollination monitoring protecting bees and boosting crop yields."
                 keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, commercial pollination services, bee colony health, crop yield optimization"
                 url="/pollination-services"
@@ -96,7 +96,7 @@ const PollinationServices = () => {
                         className="absolute left-8 top-1/2 -translate-y-1/2 hidden xl:block pointer-events-none"
                     >
                         <span className="text-[100px] font-black text-neutral-200/50 tracking-tighter leading-none select-none" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>
-                            Partner in Pollination
+                            Your Partner in Pollination
                         </span>
                     </motion.div>
                 </div>
@@ -115,7 +115,7 @@ const PollinationServices = () => {
                                 className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-50 text-[#F4D03F] text-[11px] font-black mb-8 border border-amber-100 shadow-sm"
                             >
                                 <Zap className="w-3.5 h-3.5" />
-                                Partner in Pollination
+                                Your Partner in Pollination
                             </motion.div>
 
                             <h1 className="text-5xl md:text-7xl font-black text-neutral-900 mb-8 tracking-tighter leading-[0.95]">
