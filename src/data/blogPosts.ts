@@ -48,6 +48,115 @@ export const TIMOTHY_AUTHOR: BlogAuthor = {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
+    id: "beeyield-x-apisense-partnership-20-devices-live-in-field",
+    slug: "beeyield-x-apisense-partnership-20-devices-live-in-field",
+    title: "BeeYield × ApiSense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026",
+    subtitle: "Official field partnership announcement: BeeYield and ApiSense (Poland) have deployed 20 active in-hive telemetry devices across East African colonies to deliver continuous bee health monitoring, early disease detection, and verifiable pollination intelligence",
+    excerpt: "Effective June 2026, BeeYield has officially partnered with ApiSense (Poland) under their Global Field Partner Program—bringing 20 active in-hive monitoring devices, an in-land field node, and weight telemetry directly into working colonies across Kibwezi and Makueni, Kenya. Read what the live deployment is proving in the field and what it unlocks for growers, beekeepers, and investors.",
+    date: "2026-06-12",
+    displayDate: "June 2026",
+    readTime: "6 min read",
+    category: "Partnerships & Announcements",
+    tags: [
+      "BeeYield x ApiSense",
+      "Partnership Announcement",
+      "ApiSense",
+      "In-Hive Telemetry",
+      "Bee Health",
+      "Disease Detection",
+      "Pollination Intelligence",
+      "Kenya AgriTech"
+    ],
+    featured: true,
+    coverImage: "/images/story/apisense-bees-closeup-2.png",
+    coverAlt: "Live African honey bee resting on an ApiSense in-hive telemetry board deployed inside a BeeYield colony",
+    author: TIMOTHY_AUTHOR,
+    stats: [
+      { label: "Partnership Launch", value: "June 2026", sub: "Official Global Field Partner rollout" },
+      { label: "Live Field Fleet", value: "20 Devices", sub: "Active in-hive sensors operating 24/7" },
+      { label: "Field Validation", value: "Langstroth + Log", sub: "Biocompatible in modern & traditional hives" },
+      { label: "Monitoring Scope", value: "24/7", sub: "Temperature, humidity, acoustics & disease alerts" },
+    ],
+    mediaGallery: [
+      {
+        src: "/images/story/apisense-bees-closeup-2.png",
+        alt: "Worker honey bee inspecting an ApiSense sensor board inside a BeeYield hive",
+        caption: "Zero colony disruption: live African worker bees immediately accept the biocompatible ApiSense sensor board inside the brood zone.",
+      },
+      {
+        src: "/images/story/apisense-bees-cluster-1.png",
+        alt: "Dense bee colony clustered naturally around an active ApiSense probe",
+        caption: "Active thermoregulation in the field: hundreds of workers clustering directly around one of the 20 deployed ApiSense units in Kibwezi.",
+      },
+      {
+        src: "/images/story/apisense-bees-closeup-1.png",
+        alt: "ApiSense probe installed inside a traditional Kenyan log hive",
+        caption: "Bridging heritage and deep tech: ApiSense devices validated inside both traditional Kenyan log hives and modern yellow Langstroth boxes.",
+      },
+      {
+        src: "/images/story/deployed-hive-antenna-2.png",
+        alt: "Instrumented BeeYield hive with wireless antenna deployed in semi-arid Kenyan field",
+        caption: "Continuous field uplink: live telemetry transmitted from Kibwezi dryland apiaries directly into the BeeYield intelligence dashboard.",
+      },
+    ],
+    content: `
+# BeeYield × ApiSense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026
+
+We are proud to officially announce the **BeeYield × ApiSense Partnership**, active in the field since **June 2026**. Through ApiSense's **Global Field Partner Program**, **20 live ApiSense in-hive monitoring devices**—paired with in-land field sensing and colony weight telemetry—are now actively operating inside working honey bee colonies across BeeYield's yards in Kibwezi and Makueni, Kenya.
+
+This milestone marks a turning point for East African precision apiculture: world-class European bee-health hardware is no longer sitting in a laboratory or confined to temperate European orchards—it is running day and night inside real African colonies, under 38 °C dryland skies, generating continuous biological intelligence.
+
+![Live African honey bee resting on a biocompatible ApiSense sensor board inside a BeeYield colony](/images/story/apisense-bees-closeup-2.png)
+
+---
+
+## Why BeeYield and ApiSense Joined Forces
+
+**ApiSense** (Poland) is a global leader in IoT bee-health diagnostics, microclimate profiling, and early disease detection. **BeeYield** (Kenya) operates 184+ colonies and 105+ pollinated acres in East Africa, serving commercial orchards, smallholder farmers, and verified raw honey buyers.
+
+Both teams share one core conviction: **you cannot protect pollinators or guarantee crop pollination if you are flying blind between manual hive inspections.**
+
+By combining ApiSense's biocompatible in-hive sensing hardware with BeeYield's tropical field operations, Hives-Per-Acre pollination models, and local apiary stewardship, the partnership directly tackles the biggest threats facing commercial pollination and bee survival:
+
+- **Early disease and brood stress detection** before visible colony collapse
+- **Continuous brood thermoregulation tracking** (34–36 °C target vs. chilling/chalkbrood risk and >40 °C heat stress)
+- **Pre-swarming thermal and acoustic alerts** before valuable pollination biomass departs
+- **Verifiable pollination proof** for partner farms and institutional investors
+
+---
+
+## 20 Devices Live in the Field: What We Are Measuring
+
+Since June 2026, all **20 deployed ApiSense devices** have been working continuously inside live colonies—covering both **modern Langstroth pollination hives** and **traditional Kenyan log hives**:
+
+1. **Zero-Disruption Biocompatibility:** Field inspections confirm that African honey bees (*Apis mellifera scutellata*) cluster naturally around the probes without alarm behavior, comb rejection, or propolis clogging over sensor vents.
+2. **Real-Time Microclimate & Acoustic Streams:** Each device continuously logs brood-zone temperature, relative humidity, and internal hive acoustic patterns—eliminating the blind spots of single-point manual checks.
+3. **Dryland Resilience:** Running in Kibwezi's demanding semi-arid climate stress-tests hardware endurance, solar-assisted connectivity, and thermal alerting in conditions far harsher than temperate European apiaries.
+
+![Hundreds of worker bees clustering naturally around a live ApiSense probe in Kibwezi](/images/story/apisense-bees-cluster-1.png)
+
+![ApiSense sensor installed inside a traditional Kenyan log hive](/images/story/apisense-bees-closeup-1.png)
+
+---
+
+## What This Means for Growers, Beekeepers, and Investors
+
+- **For Commercial Growers:** Pollination services are backed by live, continuous proof of colony vitality and brood activity—not just wooden boxes dropped along a field boundary.
+- **For Beekeepers & Apiary Stewards:** Fewer invasive box openings, faster intervention when a colony cools or overheats, and healthier overwintering/dearth survival rates.
+- **For Investors & Ecosystem Partners:** A proven, field-validated cross-continental technology stack (Kenya × Poland) ready to scale from our initial 20-device live fleet across hundreds of commercial pollination hives in East Africa.
+
+![Deployed BeeYield instrumented hive with telemetry antenna in Kibwezi](/images/story/deployed-hive-antenna-2.png)
+
+---
+
+## Building the Future of Pollinator Infrastructure
+
+Having 20 ApiSense devices live in the field since June 2026 is only Chapter One. Together, BeeYield and ApiSense are proving that data-driven **Bee Health** and **Pollination Intelligence** can thrive across Africa's most vital agricultural corridors—protecting millions of bees while lifting farm harvests season after season.
+
+*Interested in deploying monitored pollination on your farm or partnering with BeeYield's expanding telemetry network? Explore our [In-Hive Intelligence](/precision-pollination) platform or [reach out to our team](/contact).*
+`,
+  },
+  {
     id: "what-is-beeyield",
     slug: "what-is-beeyield",
     title: "What Is BeeYield?",
