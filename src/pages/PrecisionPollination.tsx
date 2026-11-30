@@ -90,7 +90,7 @@ const SCALES_SLIDES: SlideItem[] = [
 const COMB_DIAGNOSTICS_SLIDES: SlideItem[] = [
   {
     image: '/images/story/apisense-bees-closeup-2.png',
-    title: 'ApiSense Sensor Board & Worker Bee',
+    title: 'Apisense Sensor Board & Worker Bee',
     subtitle: 'Live forager bee landing on in-hive PCB with zero alarm pheromones',
     badge: 'Biocompatible Sensor',
     description: 'Multi-sensor probe tracking internal brood temperature, relative humidity, and acoustic frequency without hive disruption.',
@@ -104,7 +104,7 @@ const COMB_DIAGNOSTICS_SLIDES: SlideItem[] = [
   },
   {
     image: '/images/story/apisense-bees-closeup-1.png',
-    title: 'ApiSense Probe Inside Log Hive',
+    title: 'Apisense Probe Inside Log Hive',
     subtitle: 'In-hive sensor installed in traditional log cavity',
     badge: 'Log Hive Validated',
     description: 'Direct measurement of African bee colony thermoregulation inside traditional Kenyan log hives with full biocompatibility.',
@@ -173,7 +173,7 @@ const InHiveTelemetrySlideshowSection = () => {
           <ThreePhotoSlideshow
             slides={COMB_DIAGNOSTICS_SLIDES}
             badge="In-Hive Probes"
-            title="ApiSense Bio-Sensors"
+            title="Apisense Bio-Sensors"
             subtitle="Live bee interaction on PCB"
             dark={false}
           />
@@ -548,7 +548,7 @@ const PrecisionPollination = () => {
                   <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does It Work?</h2>
                   <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                   <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                      BeeYield hives deploy ApiSense&apos;s monitoring suite in the field as part of our partnership (with BeeYield Sense coming soon), measuring colony activity and delivering analytics to growers without interfering with the natural process of the bees.
+                      BeeYield hives deploy Apisense&apos;s monitoring suite in the field as part of our partnership (with BeeYield Sense coming soon), measuring colony activity and delivering analytics to growers without interfering with the natural process of the bees.
                   </p>
               </div>
 

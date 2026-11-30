@@ -767,7 +767,7 @@ const PollinationServices = () => {
                             <div className="bg-card rounded-2xl p-6 border border-border/80 shadow-sm flex flex-col justify-between relative group hover:border-[#1B9157]/40 transition-all">
                                 <Quote className="w-8 h-8 text-[#1B9157]/20 absolute top-5 right-5" />
                                 <p className="text-xs sm:text-sm text-neutral-700 dark:text-neutral-300 font-medium leading-relaxed italic mb-6">
-                                    "BeeYield has been life changing for our farm. When varroa mites threatened our colonies, ApiSense tech identified the hive acoustic anomalies in time before collapse occurred. That timely intervention saved our hives and protected all 18 acres of blooming mangoes."
+                                    "BeeYield has been life changing for our farm. When varroa mites threatened our colonies, Apisense tech identified the hive acoustic anomalies in time before collapse occurred. That timely intervention saved our hives and protected all 18 acres of blooming mangoes."
                                 </p>
                                 <div className="flex items-center gap-3 pt-4 border-t border-border/60">
                                     <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-700 font-black text-sm shrink-0">
