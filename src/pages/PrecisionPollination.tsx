@@ -17,6 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { PollinationIntelligenceSection } from "@/components/pollination/PollinationIntelligenceSection";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 
@@ -792,6 +793,9 @@ const PrecisionPollination = () => {
 
       {/* Pollination Intelligence — 3-layer measurement model */}
       <PollinationIntelligenceSection variant="in_hive" formId="in-hive-form" />
+
+      {/* CEBA AI — what it does inside the hive + the tech behind it */}
+      <CebaAISection variant="inhive" />
 
       {/* ═══════════════════════════════════════════════════════════════
           CONTACT FORM

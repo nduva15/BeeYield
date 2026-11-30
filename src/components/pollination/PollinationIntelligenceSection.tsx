@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 
 /* ────────────────────────────────────────────────────────────────────
    Pollination Intelligence — BeeYield
-   Connects in-land (PLIP acoustic canopy nodes) and in-hive (BeeHUB)
+   Connects in-land (PLIP acoustic canopy nodes) and in-hive (BeeYield PLIP device)
    signals with satellite + weather context to make pollination
    measurable during the bloom window.
    ──────────────────────────────────────────────────────────────────── */
@@ -59,7 +59,7 @@ const LAYERS = [
       "Are foragers actually reaching the crop rows?",
       "How does visitation differ between blocks of the field?",
     ],
-    body: "PLIP acoustic nodes count bee flights in the canopy while BeeHUB units report brood temperature, weight and colony sound. Together they show whether hives are working the crop — not just whether boxes were dropped off.",
+    body: "PLIP acoustic nodes count bee flights in the canopy while BeeYield PLIP devices report brood temperature, weight and colony sound. Together they show whether hives are working the crop — not just whether boxes were dropped off.",
     accent: "emerald",
     image: PHOTOS.apisenseCluster,
     imageAlt: "Worker bees clustered around a BeeYield in-hive sensor probe",
@@ -116,7 +116,7 @@ const SIGNALS = [
     where: "In the hive",
     title: "Colony condition",
     icon: Cpu,
-    body: "BeeHUB Queen and Sense units track brood-nest temperature, humidity, hive weight and acoustic state, flagging queenless, weak or pre-swarm colonies before they cost you pollination days.",
+    body: "BeeYield PLIP devices and Sense modules track brood-nest temperature, humidity, hive weight and acoustic state, flagging queenless, weak or pre-swarm colonies before they cost you pollination days.",
     metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen state"]],
     image: PHOTOS.apisenseCloseup,
     caption: "Forager bee walking across a BeeYield sensor board",
@@ -192,8 +192,8 @@ export const PollinationIntelligenceSection = ({ variant = "in_land" }: Props) =
             <h3 className="text-xl font-bold mb-3">Measure inside the pollination window.</h3>
             <p className="text-sm text-neutral-600 leading-relaxed">
               {variant === "in_hive"
-                ? "BeeHUB sensors verify colony strength in every hive while PLIP nodes confirm those bees are reaching the flowers — while there's still time to act."
-                : "PLIP nodes measure bee visits in the canopy while BeeHUB confirms colony strength — so you see what's happening and can respond while flowers are still open."}
+                ? "BeeYield PLIP devices verify colony strength in every hive while PLIP nodes confirm those bees are reaching the flowers — while there's still time to act."
+                : "PLIP nodes measure bee visits in the canopy while the BeeYield PLIP device confirms colony strength — so you see what's happening and can respond while flowers are still open."}
             </p>
           </motion.div>
         </div>

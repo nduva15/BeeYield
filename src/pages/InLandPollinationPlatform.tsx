@@ -15,8 +15,10 @@ import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
+import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -49,16 +51,16 @@ const FeatureShowcaseSection = () => {
             <div className="container mx-auto px-4">
                 <div className="text-center max-w-3xl mx-auto mb-20">
                     <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
-                        BeeHUB Platform
+                        BeeYield PLIP Platform
                     </Badge>
                     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
                         Gain time before the <span className="text-beeyield-green">swarm takes it away.</span>
                     </h2>
                     <p className="text-lg text-muted-foreground leading-relaxed">
-                        Peace of mind begins with knowledge and you'll gain it with the free Intelligent Hives app and AI-powered BeeHUB devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
+                        Peace of mind begins with knowledge and you'll gain it with the BeeYield Dashboard and AI-powered BeeYield PLIP devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
                     </p>
                     <p className="text-lg text-neutral-900 font-semibold mt-4">
-                        With BeeHUB, you work calmer, smarter, more confidently — and your bees stay safer.
+                        With BeeYield PLIP, you work calmer, smarter, more confidently — and your bees stay safer.
                     </p>
                 </div>
 
@@ -198,13 +200,13 @@ const InLandPollination = () => {
 
     const howItWorks = [
         {
-            title: "BeeHUB Queen",
-            description: "Main unit with LTE/SIM and offline buffer. Measures internal/external temperature, internal humidity, acoustics, weight (via hive scale) and location.",
+            title: "BeeYield PLIP Device",
+            description: "Electronic hive scale with built-in LTE Cat-M1 / NB-IoT modem. Measures hive weight (0.1 kg resolution), internal temperature & humidity, bee acoustics and GPS location, then sends it automatically to the BeeYield Dashboard.",
             icon: <Cpu className="h-7 w-7" />,
         },
         {
-            title: "BeeHUB Sense",
-            description: "BLE expansion module that connects to the Queen or mobile/web app. Flexible add-ons for additional temperature/humidity points and industrial inputs.",
+            title: "PLIP Sense Module",
+            description: "BLE expansion module that pairs with the PLIP device or the BeeYield app. Flexible add-ons for extra temperature/humidity points and industrial inputs.",
             icon: <Mic className="h-7 w-7" />,
         },
         {
@@ -213,7 +215,7 @@ const InLandPollination = () => {
             icon: <Signal className="h-7 w-7" />,
         },
         {
-            title: "PLIP Dashboard",
+            title: "BeeYield Dashboard",
             description: "All key data — visits per minute, forage rates, synchronized bloom, and coverage density — processed and displayed for complete in-land accountability.",
             icon: <LayoutDashboard className="h-7 w-7" />,
         },
@@ -228,7 +230,7 @@ const InLandPollination = () => {
         },
         {
             feature: "Sound Spectrum (FFT)",
-            technology: "BeeHUB Queen captures acoustic signatures to distinguish bee flight from ambient noise.",
+            technology: "The BeeYield PLIP device captures acoustic signatures (up to 3 kHz) to distinguish bee flight from ambient noise.",
             benefit: "Prevents swarming losses and identifies queenless colonies before visual inspection.",
             icon: <Mic className="h-5 w-5" />,
         },
@@ -280,7 +282,7 @@ const InLandPollination = () => {
       ═══════════════════════════════════════════════════════════════ */}
             <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 <div className="absolute inset-0">
-                    <img src={BEEHUB_APIARY_HERO} alt="BeeHUB sensors deployed in lavender apiary" className="w-full h-full object-cover" />
+                    <img src={BEEHUB_APIARY_HERO} alt="BeeYield PLIP devices deployed in lavender apiary" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
                 </div>
                 <div className="container mx-auto px-4 relative z-10">
@@ -354,7 +356,7 @@ const InLandPollination = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-900 group">
                                 <img
                                     src={BEEHUB_DEPLOYED}
-                                    alt="BeeHUB Queen deployed on active hive with bees"
+                                    alt="BeeYield PLIP device deployed on active hive with bees"
                                     className="w-full h-full object-cover opacity-80 group-hover:scale-110 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -442,7 +444,7 @@ const InLandPollination = () => {
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does PLIP Work?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            BeeYield's In-Land system combines BeeHUB devices with outdoor acoustic sensors to measure bee activity in the field and deliver per-flower visit analytics.
+                            BeeYield's PLIP device is a smart hive scale with a built-in cellular modem. It weighs the hive, measures temperature, humidity and bee sound, and sends the data automatically to the BeeYield Dashboard. Combined with outdoor acoustic sensors, it delivers per-flower visit analytics.
                         </p>
                     </div>
 
@@ -455,11 +457,11 @@ const InLandPollination = () => {
                             className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
-                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeHUB Queen unit with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_QUEEN_DETAIL} alt="BeeYield PLIP device with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeHUB Queen</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">Main unit with LTE/SIM, offline buffer, multiple sensor connectors, and integrated hive scale mount.</p>
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield PLIP Device</Badge>
+                                <p className="text-sm text-neutral-500 font-medium">Smart hive scale with LTE Cat-M1 / NB-IoT modem, 2×18650 batteries with solar MPPT charging, and up to 5 months autonomy.</p>
                             </div>
                         </motion.div>
                         <motion.div
@@ -470,11 +472,11 @@ const InLandPollination = () => {
                             className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-50 flex items-center justify-center p-8">
-                                <img src={BEEHUB_SENSE_UNIT} alt="BeeHUB Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeHUB Sense</Badge>
-                                <p className="text-sm text-neutral-500 font-medium">BLE expansion module for Queen with extra T/RH sensors, industrial inputs, and flexible add-ons.</p>
+                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">PLIP Sense Module</Badge>
+                                <p className="text-sm text-neutral-500 font-medium">BLE expansion module for the PLIP device with extra T/RH sensors, industrial inputs, and flexible add-ons.</p>
                             </div>
                         </motion.div>
                     </div>
@@ -505,6 +507,8 @@ const InLandPollination = () => {
             {/* ═══════════════════════════════════════════════════════════════
           ADVANTAGE TABLE
       ═══════════════════════════════════════════════════════════════ */}
+            <PlipDeviceSpecsSection />
+
             <section className="py-24 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/60">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
@@ -671,6 +675,9 @@ const InLandPollination = () => {
           BEEHUB FEATURE SHOWCASE — "Gain time before the swarm"
       ═══════════════════════════════════════════════════════════════ */}
             <FeatureShowcaseSection />
+
+            {/* CEBA AI — what it does in the field + the tech behind it */}
+            <CebaAISection variant="inland" />
 
             {/* ═══════════════════════════════════════════════════════════════
           CONTACT FORM

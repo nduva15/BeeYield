@@ -86,11 +86,11 @@ const SEO = ({
     const fullImage = image.startsWith("http") ? image : `${siteUrl}${image}`;
     const canonicalUrl = canonical || fullUrl;
     const fullTitle = buildTitle(title);
-    description = clamp(description, MAX_DESCRIPTION);
+    const clampedDescription = clamp(description, MAX_DESCRIPTION);
 
     document.title = fullTitle;
 
-    upsertMeta('meta[name="description"]', { name: "description", content: description });
+    upsertMeta('meta[name="description"]', { name: "description", content: clampedDescription });
     upsertMeta('meta[name="keywords"]', { name: "keywords", content: keywords });
     upsertLink('link[rel="canonical"]', { rel: "canonical", href: canonicalUrl });
 
@@ -105,7 +105,7 @@ const SEO = ({
     upsertMeta('meta[property="og:type"]', { property: "og:type", content: type });
     upsertMeta('meta[property="og:url"]', { property: "og:url", content: fullUrl });
     upsertMeta('meta[property="og:title"]', { property: "og:title", content: fullTitle });
-    upsertMeta('meta[property="og:description"]', { property: "og:description", content: description });
+    upsertMeta('meta[property="og:description"]', { property: "og:description", content: clampedDescription });
     upsertMeta('meta[property="og:image"]', { property: "og:image", content: fullImage });
     upsertMeta('meta[property="og:locale"]', { property: "og:locale", content: "en_KE" });
     upsertMeta('meta[property="og:site_name"]', { property: "og:site_name", content: "BeeYield - Your Partner in Pollination" });
@@ -113,7 +113,7 @@ const SEO = ({
     upsertMeta('meta[property="twitter:card"]', { property: "twitter:card", content: "summary_large_image" });
     upsertMeta('meta[property="twitter:url"]', { property: "twitter:url", content: fullUrl });
     upsertMeta('meta[property="twitter:title"]', { property: "twitter:title", content: fullTitle });
-    upsertMeta('meta[property="twitter:description"]', { property: "twitter:description", content: description });
+    upsertMeta('meta[property="twitter:description"]', { property: "twitter:description", content: clampedDescription });
     upsertMeta('meta[property="twitter:image"]', { property: "twitter:image", content: fullImage });
     upsertMeta('meta[name="twitter:label1"]', { name: "twitter:label1", content: "Region" });
     upsertMeta('meta[name="twitter:data1"]', { name: "twitter:data1", content: "Kenya, Africa" });

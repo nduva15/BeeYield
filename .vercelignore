@@ -41,8 +41,7 @@
 /.github/**
 /.claude
 /.claude/**
-/scripts
-/scripts/**
+/scripts/*
 !/scripts/prerender.mjs
 /tools
 /tools/**

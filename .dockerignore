@@ -84,7 +84,7 @@ data
 supabase
 
 # Scripts and maintenance
-scripts
+scripts/*
 !scripts/prerender.mjs
 *.py
 !backend/**/*.py
