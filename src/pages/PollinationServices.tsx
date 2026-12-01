@@ -195,59 +195,136 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* New Stats Section - Matching User Request */}
-            <section className="py-20 sm:py-32 bg-[#FFF9F0]">
-                <div className="container mx-auto px-4 sm:px-6">
-                    <div className="max-w-4xl mb-12 sm:mb-16">
-                        <h2 className="text-2xl md:text-4xl font-black text-neutral-900 mb-6 leading-tight tracking-tighter">
-                            BeeYield is Africa's Leading <br />
-                            Provider of Pollination Services
+            {/* ── 1. PROBLEM ── */}
+            {/* ═══════════════════════════════════════════════════════════════
+                ECOLOGICAL PROBLEM STATEMENT: THE DECLINE OF AFRICAN BEES & FOOD SECURITY
+                Clean Warm Ecological Theme (Non-Black, Premium Surface)
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="african-pollinator-crisis" className="py-24 sm:py-32 bg-white text-stone-900 relative overflow-hidden border-y border-stone-100" aria-label="African Bee Decline and Ecological Emergency Problem Statement">
+
+
+                <div className="container mx-auto px-4 sm:px-6 relative z-10">
+                    <div className="max-w-4xl mx-auto text-center mb-16 space-y-4">
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-black uppercase tracking-widest shadow-xs">
+                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
+                            Continental Ecological &amp; Agricultural Emergency
+                        </div>
+                        <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-stone-950 tracking-tight leading-tight">
+                            The Decline of African Bees: <br />
+                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-emerald-700 to-teal-800">
+                                An Ecological &amp; Agricultural Emergency
+                            </span>
                         </h2>
-                        <p className="text-lg sm:text-xl text-neutral-600 font-medium max-w-2xl leading-relaxed">
-                            We drive value by tracking and monitoring bee activity in crops to deliver
-                            quality data for quantifiable pollination results.
+                        <p className="text-base sm:text-lg md:text-xl text-stone-700 font-normal leading-relaxed max-w-3xl mx-auto pt-2">
+                            The decline of African bees has shifted from a quiet environmental concern into a severe ecological and agricultural emergency across the continent. Recent data indicates an average managed honey bee colony loss rate of <strong className="font-extrabold text-stone-950">21.3%</strong> across Sub-Saharan Africa, with high-risk agricultural corridors like Kenya and Uganda experiencing devastating seasonal losses as high as <strong className="font-extrabold text-amber-700">42% to 45%</strong>. Because approximately <strong className="font-extrabold text-emerald-800">40% of insect pollinators in Africa</strong> are currently at risk, this decline directly threatens biodiversity, ecosystem stability, and the food security of millions of people who depend on insect-pollinated crops.
                         </p>
                     </div>
 
-                    <div className="grid md:grid-cols-3 gap-6">
-                        {/* Acres Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Acres</h3>
-                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">105<sup className="text-3xl sm:text-4xl">+</sup></p>
+                    {/* Empirically Verified Crisis Stat Grid */}
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto mb-16">
+                        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-stone-200/90 shadow-sm hover:shadow-md transition-all group">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-xs font-bold tracking-wider uppercase text-stone-500">Sub-Saharan Average</span>
+                                <div className="p-2 rounded-xl bg-stone-100 text-stone-700 group-hover:scale-110 transition-transform">
+                                    <TrendingDown className="w-5 h-5 text-amber-600" />
+                                </div>
                             </div>
-                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                105 and counting acres pollinated by BeeYield Precision Pollination solutions across East Africa.
+                            <div className="text-4xl sm:text-5xl font-black text-stone-950 mb-2 tracking-tight">21.3%</div>
+                            <h3 className="text-sm font-bold text-stone-900 mb-1">Managed Colony Loss Rate</h3>
+                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
+                                Baseline annual mortality for managed honeybee colonies across Sub-Saharan Africa.
                             </p>
                         </div>
 
-                        {/* Hives Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Hives</h3>
-                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">184</p>
+                        <div className="bg-gradient-to-b from-amber-50/90 to-white rounded-3xl p-6 sm:p-7 border border-amber-200/90 shadow-sm hover:shadow-md transition-all group">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-xs font-bold tracking-wider uppercase text-amber-900">Regional Peak Loss</span>
+                                <div className="p-2 rounded-xl bg-amber-100/90 text-amber-700 group-hover:scale-110 transition-transform">
+                                    <AlertTriangle className="w-5 h-5 text-amber-600" />
+                                </div>
                             </div>
-                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                BeeYield manages a growing network of intelligent hives in the region.
+                            <div className="text-4xl sm:text-5xl font-black text-amber-700 mb-2 tracking-tight">42%–45%</div>
+                            <h3 className="text-sm font-bold text-stone-900 mb-1">Kenya &amp; Uganda Seasonal Losses</h3>
+                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
+                                Devastating seasonal die-offs in East African agricultural basins driven by forage deficits and pathogens.
                             </p>
                         </div>
 
-                        {/* Data Points Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
-                            <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Data Points</h3>
-                                <p className="text-4xl sm:text-5xl font-black text-neutral-900 leading-tight">2,000<sup className="text-2xl sm:text-3xl font-black">+</sup> <br /> Daily</p>
+                        <div className="bg-gradient-to-b from-emerald-50/90 to-white rounded-3xl p-6 sm:p-7 border border-emerald-200/90 shadow-sm hover:shadow-md transition-all group">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-xs font-bold tracking-wider uppercase text-emerald-900">Species Vulnerability</span>
+                                <div className="p-2 rounded-xl bg-emerald-100/90 text-emerald-700 group-hover:scale-110 transition-transform">
+                                    <ShieldAlert className="w-5 h-5 text-emerald-600" />
+                                </div>
                             </div>
-                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                Over 2,000 data points daily and growing, collected by BeeYield sensors for colony health and activity.
+                            <div className="text-4xl sm:text-5xl font-black text-emerald-800 mb-2 tracking-tight">~40%</div>
+                            <h3 className="text-sm font-bold text-stone-900 mb-1">Pollinators At Risk</h3>
+                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
+                                Proportion of native and managed African insect pollinator species currently facing critical population threats.
                             </p>
+                        </div>
+
+                        <div className="bg-gradient-to-b from-teal-50/90 to-white rounded-3xl p-6 sm:p-7 border border-teal-200/90 shadow-sm hover:shadow-md transition-all group">
+                            <div className="flex items-center justify-between mb-4">
+                                <span className="text-xs font-bold tracking-wider uppercase text-teal-900">Food Security Nexus</span>
+                                <div className="p-2 rounded-xl bg-teal-100/90 text-teal-700 group-hover:scale-110 transition-transform">
+                                    <Leaf className="w-5 h-5 text-teal-600" />
+                                </div>
+                            </div>
+                            <div className="text-4xl sm:text-5xl font-black text-teal-800 mb-2 tracking-tight">75%+</div>
+                            <h3 className="text-sm font-bold text-stone-900 mb-1">Crops Pollinator-Dependent</h3>
+                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
+                                Commercial crops—including mango, oranges and other citrus, sunflower, beans and vegetables—requiring bee visitation for fruit set.
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Empirically Grounded Narrative & Precision Defense Card */}
+                    <div className="bg-white/95 border border-stone-200/90 rounded-[2.5rem] p-8 sm:p-12 max-w-5xl mx-auto shadow-sm backdrop-blur-md">
+                        <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
+                            <div className="space-y-4">
+                                <h3 className="text-xl sm:text-2xl font-black text-stone-950 tracking-tight leading-snug">
+                                    Why Traditional Beekeeping Can No Longer Stop Colony Loss
+                                </h3>
+                                <p className="text-sm text-stone-600 leading-relaxed font-medium">
+                                    For decades, pollination in Africa was treated as an unmeasured natural abundance. Today, climate volatility, prolonged droughts, pesticide runoff, and undetected hive pests like <em>Varroa destructor</em> and Foulbrood have turned unmonitored apiaries into high-risk operations. When 45% of colonies collapse in a single season, commercial yields drop precipitously, driving up food prices and threatening rural livelihood resilience.
+                                </p>
+                                <p className="text-sm text-stone-600 leading-relaxed font-medium">
+                                    Without real-time hive telemetry and precision field density mapping, growers and beekeepers are forced to manage by assumption—often discovering colony death weeks after crop pollination windows have closed.
+                                </p>
+                            </div>
+                            <div className="bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 rounded-2xl p-6 sm:p-8 border border-emerald-200/90 space-y-4 shadow-xs">
+                                <div className="flex items-center gap-2.5 text-emerald-800 text-xs font-black uppercase tracking-wider">
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
+                                    The BeeYield Precision Response
+                                </div>
+                                <h4 className="text-lg font-black text-stone-900">From Blind Assumptions to Empirical Hive Defense</h4>
+                                <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
+                                    <li className="flex items-start gap-2.5">
+                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
+                                        <span><strong className="text-stone-950 font-bold">Continuous In-Hive Telemetry:</strong> Micro-sensors track brood temperature, acoustics, and weight gains to alert keepers before colony collapse occurs.</span>
+                                    </li>
+                                    <li className="flex items-start gap-2.5">
+                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
+                                        <span><strong className="text-stone-950 font-bold">Precision Density Placement:</strong> GPS-synchronized deployment guarantees optimal bee-per-flower ratios across commercial acreage.</span>
+                                    </li>
+                                    <li className="flex items-start gap-2.5">
+                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
+                                        <span><strong className="text-stone-950 font-bold">Ecological Conservation:</strong> Active habitat mapping and forage conservation safeguarding over 40% of vulnerable native pollinators.</span>
+                                    </li>
+                                </ul>
+                                <div className="pt-2">
+                                    <Button asChild className="bg-emerald-600 text-white font-bold hover:bg-emerald-700 w-full sm:w-auto shadow-xs">
+                                        <Link to="/precision-pollination">Explore Precision Defense Tech <ArrowRight className="w-4 h-4 ml-1.5" /></Link>
+                                    </Button>
+                                </div>
+                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-
-
+            {/* ── 2. SOLUTION & USP ── */}
             {/* ═══════════════════════════════════════════════════════════════
                 SIMPLE OVERVIEW: ISSUE & SOLUTION, USP, APISENSE PARTNERSHIP & DATAPOINTS
             ═══════════════════════════════════════════════════════════════ */}
@@ -392,138 +469,63 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ═══════════════════════════════════════════════════════════════
-                ECOLOGICAL PROBLEM STATEMENT: THE DECLINE OF AFRICAN BEES & FOOD SECURITY
-                Clean Warm Ecological Theme (Non-Black, Premium Surface)
-            ═══════════════════════════════════════════════════════════════ */}
+            {/* ── 3. TECHNOLOGY ── */}
             {/* Ceba AI — How it helps farmers, live data & factual architecture */}
             <CebaAISection variant="home" />
 
-            <section id="african-pollinator-crisis" className="py-24 sm:py-32 bg-white text-stone-900 relative overflow-hidden border-y border-stone-100" aria-label="African Bee Decline and Ecological Emergency Problem Statement">
-
-
-                <div className="container mx-auto px-4 sm:px-6 relative z-10">
-                    <div className="max-w-4xl mx-auto text-center mb-16 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-black uppercase tracking-widest shadow-xs">
-                            <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
-                            Continental Ecological &amp; Agricultural Emergency
-                        </div>
-                        <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-stone-950 tracking-tight leading-tight">
-                            The Decline of African Bees: <br />
-                            <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-emerald-700 to-teal-800">
-                                An Ecological &amp; Agricultural Emergency
-                            </span>
+            {/* ── 4. HOW WE DRIVE VALUE ── */}
+            {/* New Stats Section - Matching User Request */}
+            <section className="py-20 sm:py-32 bg-[#FFF9F0]">
+                <div className="container mx-auto px-4 sm:px-6">
+                    <div className="max-w-4xl mb-12 sm:mb-16">
+                        <h2 className="text-2xl md:text-4xl font-black text-neutral-900 mb-6 leading-tight tracking-tighter">
+                            BeeYield is Africa's Leading <br />
+                            Provider of Pollination Services
                         </h2>
-                        <p className="text-base sm:text-lg md:text-xl text-stone-700 font-normal leading-relaxed max-w-3xl mx-auto pt-2">
-                            The decline of African bees has shifted from a quiet environmental concern into a severe ecological and agricultural emergency across the continent. Recent data indicates an average managed honey bee colony loss rate of <strong className="font-extrabold text-stone-950">21.3%</strong> across Sub-Saharan Africa, with high-risk agricultural corridors like Kenya and Uganda experiencing devastating seasonal losses as high as <strong className="font-extrabold text-amber-700">42% to 45%</strong>. Because approximately <strong className="font-extrabold text-emerald-800">40% of insect pollinators in Africa</strong> are currently at risk, this decline directly threatens biodiversity, ecosystem stability, and the food security of millions of people who depend on insect-pollinated crops.
+                        <p className="text-lg sm:text-xl text-neutral-600 font-medium max-w-2xl leading-relaxed">
+                            We drive value by tracking and monitoring bee activity in crops to deliver
+                            quality data for quantifiable pollination results.
                         </p>
                     </div>
 
-                    {/* Empirically Verified Crisis Stat Grid */}
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-6xl mx-auto mb-16">
-                        <div className="bg-white/95 backdrop-blur-md rounded-3xl p-6 sm:p-7 border border-stone-200/90 shadow-sm hover:shadow-md transition-all group">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-bold tracking-wider uppercase text-stone-500">Sub-Saharan Average</span>
-                                <div className="p-2 rounded-xl bg-stone-100 text-stone-700 group-hover:scale-110 transition-transform">
-                                    <TrendingDown className="w-5 h-5 text-amber-600" />
-                                </div>
+                    <div className="grid md:grid-cols-3 gap-6">
+                        {/* Acres Card */}
+                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                            <div className="relative z-10">
+                                <h3 className="text-sm font-black text-neutral-800 mb-4">Acres</h3>
+                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">105<sup className="text-3xl sm:text-4xl">+</sup></p>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-stone-950 mb-2 tracking-tight">21.3%</div>
-                            <h3 className="text-sm font-bold text-stone-900 mb-1">Managed Colony Loss Rate</h3>
-                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                                Baseline annual mortality for managed honeybee colonies across Sub-Saharan Africa.
+                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
+                                105 and counting acres pollinated by BeeYield Precision Pollination solutions across East Africa.
                             </p>
                         </div>
 
-                        <div className="bg-gradient-to-b from-amber-50/90 to-white rounded-3xl p-6 sm:p-7 border border-amber-200/90 shadow-sm hover:shadow-md transition-all group">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-bold tracking-wider uppercase text-amber-900">Regional Peak Loss</span>
-                                <div className="p-2 rounded-xl bg-amber-100/90 text-amber-700 group-hover:scale-110 transition-transform">
-                                    <AlertTriangle className="w-5 h-5 text-amber-600" />
-                                </div>
+                        {/* Hives Card */}
+                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                            <div className="relative z-10">
+                                <h3 className="text-sm font-black text-neutral-800 mb-4">Hives</h3>
+                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">184</p>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-amber-700 mb-2 tracking-tight">42%–45%</div>
-                            <h3 className="text-sm font-bold text-stone-900 mb-1">Kenya &amp; Uganda Seasonal Losses</h3>
-                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                                Devastating seasonal die-offs in East African agricultural basins driven by forage deficits and pathogens.
+                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
+                                BeeYield manages a growing network of intelligent hives in the region.
                             </p>
                         </div>
 
-                        <div className="bg-gradient-to-b from-emerald-50/90 to-white rounded-3xl p-6 sm:p-7 border border-emerald-200/90 shadow-sm hover:shadow-md transition-all group">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-bold tracking-wider uppercase text-emerald-900">Species Vulnerability</span>
-                                <div className="p-2 rounded-xl bg-emerald-100/90 text-emerald-700 group-hover:scale-110 transition-transform">
-                                    <ShieldAlert className="w-5 h-5 text-emerald-600" />
-                                </div>
+                        {/* Data Points Card */}
+                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                            <div className="relative z-10">
+                                <h3 className="text-sm font-black text-neutral-800 mb-4">Data Points</h3>
+                                <p className="text-4xl sm:text-5xl font-black text-neutral-900 leading-tight">2,000<sup className="text-2xl sm:text-3xl font-black">+</sup> <br /> Daily</p>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-emerald-800 mb-2 tracking-tight">~40%</div>
-                            <h3 className="text-sm font-bold text-stone-900 mb-1">Pollinators At Risk</h3>
-                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                                Proportion of native and managed African insect pollinator species currently facing critical population threats.
+                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
+                                Over 2,000 data points daily and growing, collected by BeeYield sensors for colony health and activity.
                             </p>
-                        </div>
-
-                        <div className="bg-gradient-to-b from-teal-50/90 to-white rounded-3xl p-6 sm:p-7 border border-teal-200/90 shadow-sm hover:shadow-md transition-all group">
-                            <div className="flex items-center justify-between mb-4">
-                                <span className="text-xs font-bold tracking-wider uppercase text-teal-900">Food Security Nexus</span>
-                                <div className="p-2 rounded-xl bg-teal-100/90 text-teal-700 group-hover:scale-110 transition-transform">
-                                    <Leaf className="w-5 h-5 text-teal-600" />
-                                </div>
-                            </div>
-                            <div className="text-4xl sm:text-5xl font-black text-teal-800 mb-2 tracking-tight">75%+</div>
-                            <h3 className="text-sm font-bold text-stone-900 mb-1">Crops Pollinator-Dependent</h3>
-                            <p className="text-xs text-stone-600 leading-relaxed font-medium">
-                                Commercial crops—including mango, oranges and other citrus, sunflower, beans and vegetables—requiring bee visitation for fruit set.
-                            </p>
-                        </div>
-                    </div>
-
-                    {/* Empirically Grounded Narrative & Precision Defense Card */}
-                    <div className="bg-white/95 border border-stone-200/90 rounded-[2.5rem] p-8 sm:p-12 max-w-5xl mx-auto shadow-sm backdrop-blur-md">
-                        <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
-                            <div className="space-y-4">
-                                <h3 className="text-xl sm:text-2xl font-black text-stone-950 tracking-tight leading-snug">
-                                    Why Traditional Beekeeping Can No Longer Stop Colony Loss
-                                </h3>
-                                <p className="text-sm text-stone-600 leading-relaxed font-medium">
-                                    For decades, pollination in Africa was treated as an unmeasured natural abundance. Today, climate volatility, prolonged droughts, pesticide runoff, and undetected hive pests like <em>Varroa destructor</em> and Foulbrood have turned unmonitored apiaries into high-risk operations. When 45% of colonies collapse in a single season, commercial yields drop precipitously, driving up food prices and threatening rural livelihood resilience.
-                                </p>
-                                <p className="text-sm text-stone-600 leading-relaxed font-medium">
-                                    Without real-time hive telemetry and precision field density mapping, growers and beekeepers are forced to manage by assumption—often discovering colony death weeks after crop pollination windows have closed.
-                                </p>
-                            </div>
-                            <div className="bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 rounded-2xl p-6 sm:p-8 border border-emerald-200/90 space-y-4 shadow-xs">
-                                <div className="flex items-center gap-2.5 text-emerald-800 text-xs font-black uppercase tracking-wider">
-                                    <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-                                    The BeeYield Precision Response
-                                </div>
-                                <h4 className="text-lg font-black text-stone-900">From Blind Assumptions to Empirical Hive Defense</h4>
-                                <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
-                                    <li className="flex items-start gap-2.5">
-                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                                        <span><strong className="text-stone-950 font-bold">Continuous In-Hive Telemetry:</strong> Micro-sensors track brood temperature, acoustics, and weight gains to alert keepers before colony collapse occurs.</span>
-                                    </li>
-                                    <li className="flex items-start gap-2.5">
-                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                                        <span><strong className="text-stone-950 font-bold">Precision Density Placement:</strong> GPS-synchronized deployment guarantees optimal bee-per-flower ratios across commercial acreage.</span>
-                                    </li>
-                                    <li className="flex items-start gap-2.5">
-                                        <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                                        <span><strong className="text-stone-950 font-bold">Ecological Conservation:</strong> Active habitat mapping and forage conservation safeguarding over 40% of vulnerable native pollinators.</span>
-                                    </li>
-                                </ul>
-                                <div className="pt-2">
-                                    <Button asChild className="bg-emerald-600 text-white font-bold hover:bg-emerald-700 w-full sm:w-auto shadow-xs">
-                                        <Link to="/precision-pollination">Explore Precision Defense Tech <ArrowRight className="w-4 h-4 ml-1.5" /></Link>
-                                    </Button>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
             </section>
 
-
+            {/* ── 5. VIDEOS ── */}
             {/* Pollination Stories Section - Replacing Art and Science Section */}
             <section className="py-24 bg-background relative overflow-hidden">
                 <div className="container mx-auto px-4 sm:px-6">
@@ -555,7 +557,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-
+            {/* ── 6. CROPS WE POLLINATE & WHAT FARMERS SAY ── */}
             {/* Crops We Pollinate & Voices from the Field (Authentic Media Photos & Farmer Quotes) */}
             <section className="py-24 bg-gradient-to-b from-[#FFFDF9] via-[#FDFBF7] to-background border-t border-border/40 relative overflow-hidden">
                 <div className="container mx-auto px-4 sm:px-6">
@@ -814,6 +816,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
+            {/* ── 7. FAQS ── */}
             {/* FAQ Section */}
             <section className="py-24 bg-background relative overflow-hidden">
                 <div className="container mx-auto px-4">
@@ -897,8 +900,6 @@ const PollinationServices = () => {
                     })}
                 </script>
             </section>
-
-
 
             <section className="py-32 relative overflow-hidden bg-[#F0F7F0] text-neutral-900 rounded-[5rem] mx-4 mb-8 border border-green-100">
                 <div className="absolute inset-0 opacity-10">
