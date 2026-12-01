@@ -195,7 +195,32 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 1. PROBLEM ── */}
+            {/* ── 1. MAIN PROBLEM ── */}
+            {/* ═══════════════════════════════════════════════════════════════
+                MAIN PROBLEM - PAYING FOR HIVE BOXES WITHOUT VISIBILITY
+            ═══════════════════════════════════════════════════════════════ */}
+            <section id="main-problem" className="py-20 sm:py-28 bg-[#FBFAF6] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-4xl">
+                    <div className="text-center mb-10">
+                        <Badge className="bg-rose-50 text-rose-700 border-none mb-4 px-4 py-1.5 font-bold text-[10px] uppercase tracking-wider rounded-full">
+                            The Main Problem
+                        </Badge>
+                    </div>
+                    <div className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200/80 shadow-xs">
+                        <span className="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-3 py-1 rounded-full mb-4">
+                            The Issue
+                        </span>
+                        <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
+                            Growers pay for hive boxes without seeing what happens inside.
+                        </h3>
+                        <p className="text-sm text-neutral-600 leading-relaxed">
+                            Counting delivered hives never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is weakening a hive — often discovered only after harvest drops.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            {/* ── 2. SECOND PROBLEM: COLONY LOSSES ── */}
             {/* ═══════════════════════════════════════════════════════════════
                 ECOLOGICAL PROBLEM STATEMENT: THE DECLINE OF AFRICAN BEES & FOOD SECURITY
                 Clean Warm Ecological Theme (Non-Black, Premium Surface)
@@ -324,7 +349,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 2. SOLUTION & USP ── */}
+            {/* ── 3. SOLUTION & USP: PRECISION POLLINATION ── */}
             {/* ═══════════════════════════════════════════════════════════════
                 SIMPLE OVERVIEW: ISSUE & SOLUTION, USP, APISENSE PARTNERSHIP & DATAPOINTS
             ═══════════════════════════════════════════════════════════════ */}
@@ -336,26 +361,15 @@ const PollinationServices = () => {
                             Clear, Measurable Pollination
                         </Badge>
                         <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight mb-4">
-                            The Problem, Our Solution &amp; <span className="text-[#1B9157]">What Sets Us Apart</span>
+                            Our Solution &amp; <span className="text-[#1B9157]">What Sets Us Apart</span>
                         </h2>
                         <p className="text-base sm:text-lg text-neutral-600 font-medium leading-relaxed">
                             Simple, real-time proof that your bees are healthy and actively pollinating your crop while flowers are still open.
                         </p>
                     </div>
 
-                    {/* 1. Issue vs Solution */}
-                    <div className="grid md:grid-cols-2 gap-6 mb-8">
-                        <div className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200/80 shadow-xs">
-                            <span className="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-3 py-1 rounded-full mb-4">
-                                The Issue
-                            </span>
-                            <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
-                                Growers pay for hive boxes without seeing what happens inside.
-                            </h3>
-                            <p className="text-sm text-neutral-600 leading-relaxed">
-                                Counting delivered hives never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is weakening a hive — often discovered only after harvest drops.
-                            </p>
-                        </div>
+                    {/* 1. Solution */}
+                    <div className="grid gap-6 mb-8">
 
                         <div className="p-7 sm:p-8 rounded-3xl bg-emerald-50/90 border border-emerald-200 shadow-xs">
                             <span className="inline-block text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
@@ -374,7 +388,7 @@ const PollinationServices = () => {
                     <div className="mb-8">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-4 px-1">
                             <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#1B9157]">
-                                <ShieldCheck className="w-4 h-4" /> Our Unique Advantage (USP)
+                                <ShieldCheck className="w-4 h-4" /> Our USP: Precision Pollination
                             </span>
                             <div className="flex items-center gap-4 text-xs font-bold">
                                 <Link to="/precision-pollination" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
@@ -469,11 +483,11 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 3. TECHNOLOGY ── */}
+            {/* ── 4. TECHNOLOGY ── */}
             {/* Ceba AI — How it helps farmers, live data & factual architecture */}
             <CebaAISection variant="home" />
 
-            {/* ── 4. HOW WE DRIVE VALUE ── */}
+            {/* ── 5. HOW WE DRIVE VALUE ── */}
             {/* New Stats Section - Matching User Request */}
             <section className="py-20 sm:py-32 bg-[#FFF9F0]">
                 <div className="container mx-auto px-4 sm:px-6">
@@ -525,7 +539,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 5. VIDEOS ── */}
+            {/* ── 6. VIDEOS ── */}
             {/* Pollination Stories Section - Replacing Art and Science Section */}
             <section className="py-24 bg-background relative overflow-hidden">
                 <div className="container mx-auto px-4 sm:px-6">
@@ -557,7 +571,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 6. CROPS WE POLLINATE & WHAT FARMERS SAY ── */}
+            {/* ── 7. CROPS WE POLLINATE & WHAT FARMERS SAY ── */}
             {/* Crops We Pollinate & Voices from the Field (Authentic Media Photos & Farmer Quotes) */}
             <section className="py-24 bg-gradient-to-b from-[#FFFDF9] via-[#FDFBF7] to-background border-t border-border/40 relative overflow-hidden">
                 <div className="container mx-auto px-4 sm:px-6">
@@ -816,7 +830,7 @@ const PollinationServices = () => {
                 </div>
             </section>
 
-            {/* ── 7. FAQS ── */}
+            {/* ── 8. FAQS ── */}
             {/* FAQ Section */}
             <section className="py-24 bg-background relative overflow-hidden">
                 <div className="container mx-auto px-4">
