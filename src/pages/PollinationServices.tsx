@@ -209,7 +209,7 @@ const PollinationServices = () => {
                                 The Main Problem
                             </div>
                             <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[52px] font-black text-neutral-950 tracking-tight leading-[1.06]">
-                                Growers pay for hive boxes ?{" "}
+                                Growers pay for hive boxes —{" "}
                                 <span className="text-rose-700">without seeing what happens inside.</span>
                             </h2>
                         </div>
@@ -219,7 +219,7 @@ const PollinationServices = () => {
                             </p>
                             <p className="text-sm font-bold text-neutral-900 flex items-center gap-2">
                                 <Clock className="w-4 h-4 text-rose-600 shrink-0" />
-                                Most pollination failures are only discovered weeks later ? when harvest drops.
+                                Most pollination failures are only discovered weeks later — when harvest drops.
                             </p>
                         </div>
                     </div>
@@ -241,7 +241,7 @@ const PollinationServices = () => {
                                 label: "Coverage Blind Spot",
                                 title: "No proof bees ever worked your far rows",
                                 body: "Heat spikes, wind corridors, and competing wild blossoms regularly pull bees away from target orchards. Without live flight and block-level activity tracking, perimeter acres sit under-pollinated.",
-                                consequence: "Bloom windows close in 7?21 days with no retry",
+                                consequence: "Bloom windows close in 7–21 days with no retry",
                             },
                             {
                                 number: "03",
