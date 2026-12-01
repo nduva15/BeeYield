@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Quote, ArrowRight, CheckCircle2, Cpu, Mic, LayoutDashboard, Wifi, Brain,
-  Package, EyeOff, AlertTriangle,
+  Package, EyeOff, AlertTriangle, TrendingDown,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -31,6 +31,11 @@ const PROBLEMS = [
     icon: EyeOff,
     title: "No visibility after delivery",
     body: "Once hives are dropped in the orchard, growers can't see how strong or active they are.",
+  },
+  {
+    icon: TrendingDown,
+    title: "Colony losses",
+    body: "Kenyan beekeepers lost 27.2% of managed colonies in a single active season (icipe, 2023/24).",
   },
   {
     icon: AlertTriangle,
@@ -143,7 +148,7 @@ const PrecisionPollination = () => {
             highlight="in the Box?"
             intro="Most growers pay for pollination without knowing the strength of the hives in their field."
           />
-          <div className="grid md:grid-cols-3 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {PROBLEMS.map((p, i) => (
               <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-8 bg-neutral-50 rounded-[2rem] border border-neutral-100">
                 <div className="h-12 w-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-6">
@@ -214,7 +219,7 @@ const PrecisionPollination = () => {
       {/* ═══ 4. USP ═══ */}
       <section className="py-24 bg-[#FAFAF8] border-y border-neutral-200/60">
         <div className="container mx-auto px-4 max-w-6xl">
-          <SectionHeader badge="Why BeeYield" title="The BeeYield" highlight="Advantage" />
+          <SectionHeader badge="Our USP" title="Precision" highlight="Pollination" intro="The BeeYield advantage: every hive measured, every acre accounted for." />
           <div className="grid md:grid-cols-2 lg:grid-cols-5 gap-4 mb-14">
             {ADVANTAGE_TABLE.map((row, i) => (
               <motion.div key={row.feature} {...fadeUp(i * 0.06)} className="p-6 bg-white rounded-2xl border border-neutral-200/80 shadow-sm">
