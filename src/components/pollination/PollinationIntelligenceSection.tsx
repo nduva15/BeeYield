@@ -339,7 +339,7 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
               />
               <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-neutral-950/10 to-transparent" />
               <figcaption className="absolute bottom-0 left-0 right-0 p-4 sm:p-5">
-                <span className="inline-block mb-2 px-2.5 py-1 rounded-full bg-beeyield-green text-neutral-950 text-[9px] font-bold uppercase tracking-wider">{p.tag}</span>
+                <span className="inline-block mb-2 px-2.5 py-1 rounded-full bg-beeyield-green text-white text-[9px] font-bold uppercase tracking-wider">{p.tag}</span>
                 <p className={`text-white font-semibold leading-snug ${p.big ? "text-base sm:text-lg" : "text-xs sm:text-sm"}`}>{p.caption}</p>
               </figcaption>
             </motion.figure>
@@ -432,7 +432,7 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
                     onClick={() => setSignal(s.id)}
                     className={`text-left p-4 rounded-2xl border transition-all flex items-center gap-3 ${on ? "bg-neutral-950 border-neutral-950 text-white shadow-lg" : "bg-neutral-50 border-neutral-100 hover:border-neutral-300"}`}
                   >
-                    <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${on ? "bg-beeyield-green text-neutral-950" : "bg-white text-beeyield-green border border-neutral-100"}`}>
+                    <div className={`w-10 h-10 shrink-0 rounded-xl flex items-center justify-center ${on ? "bg-beeyield-green text-white" : "bg-white text-beeyield-green border border-neutral-100"}`}>
                       <s.icon className="w-5 h-5" />
                     </div>
                     <div>

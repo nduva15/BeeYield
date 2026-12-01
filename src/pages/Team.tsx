@@ -419,7 +419,7 @@ const Team = () => {
                                 <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/20 to-transparent" />
                                 
                                 <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
-                                    <Badge className="bg-beeyield-green text-neutral-950 border-none font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 shadow-md">
+                                    <Badge className="bg-beeyield-green text-white border-none font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 shadow-md">
                                         {originPhotos[activeStoryPhotoIdx].badge}
                                     </Badge>
                                     <div className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/90 text-[10px] font-medium flex items-center gap-1.5">
@@ -796,7 +796,7 @@ const Team = () => {
                                                     onClick={() => setMemberPhotoTab("field")}
                                                     className={cn(
                                                         "px-2.5 py-1 text-[9px] font-bold rounded-lg transition-all",
-                                                        memberPhotoTab === "field" ? "bg-beeyield-green text-neutral-950 shadow-sm" : "text-white/70 hover:text-white"
+                                                        memberPhotoTab === "field" ? "bg-beeyield-green text-white shadow-sm" : "text-white/70 hover:text-white"
                                                     )}
                                                 >
                                                     In Apiary Suit

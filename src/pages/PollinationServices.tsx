@@ -113,26 +113,26 @@ const PollinationServices = () => {
                                 initial={{ scale: 0.9, opacity: 0 }}
                                 animate={{ scale: 1, opacity: 1 }}
                                 transition={{ delay: 0.2 }}
-                                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-50 text-[#F4D03F] text-[11px] font-black mb-8 border border-amber-100 shadow-sm"
+                                className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-500/10 text-amber-800 text-xs font-semibold mb-8 border border-amber-200 shadow-sm"
                             >
                                 <Zap className="w-3.5 h-3.5" />
                                 Your Partner in Pollination
                             </motion.div>
 
-                            <h1 className="text-5xl md:text-7xl font-black text-neutral-900 mb-8 tracking-tighter leading-[0.95]">
+                            <h1 className="text-4xl md:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
                                 Your <span className="text-[#F4D03F]">Partner</span> <br />
                                 in <span className="text-[#1B9157]">Pollination.</span>
                             </h1>
 
-                            <p className="text-lg md:text-xl text-neutral-600 mb-10 max-w-xl leading-relaxed font-medium">
+                            <p className="text-lg md:text-xl text-neutral-600 mb-10 max-w-xl leading-relaxed font-normal">
                                 Professional pollination records for every field. We don't just supply bees; we provide clear proof of hive activity and colony health using reliable sensor technology.
                             </p>
 
                             <div className="flex flex-col sm:flex-row gap-4 mb-12 w-full max-w-lg">
-                                <Button size="lg" className="w-full sm:w-auto max-w-full bg-green-700 hover:bg-green-800 text-[#1A1A1A] font-black rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 shadow-xl text-xs sm:text-sm transition-all hover:scale-105 whitespace-normal text-center" asChild>
+                                <Button size="lg" className="w-full sm:w-auto max-w-full bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 shadow-xl shadow-beeyield-green/25 text-xs sm:text-sm transition-all hover:scale-[1.02] whitespace-normal text-center" asChild>
                                     <Link to="/pollination-request">Get Free Consultation</Link>
                                 </Button>
-                                <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border-2 border-neutral-200 text-neutral-900 hover:bg-neutral-50 font-black rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
+                                <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border border-neutral-200 text-neutral-900 hover:bg-neutral-50 font-bold rounded-2xl px-6 sm:px-10 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
                                     <Link to="/pollination-solutions">See How It Works</Link>
                                 </Button>
                             </div>
@@ -146,7 +146,7 @@ const PollinationServices = () => {
                                 ].map((stat, i) => (
                                     <div key={i}>
                                         <p className={`text-4xl font-black ${stat.color} tracking-tighter`}>{stat.value}</p>
-                                        <p className="text-[10px] font-bold text-neutral-400">{stat.label}</p>
+                                        <p className="text-xs font-semibold text-neutral-600">{stat.label}</p>
                                     </div>
                                 ))}
                             </div>
@@ -1043,7 +1043,7 @@ const PollinationServices = () => {
                             </Button>
                         </Link>
                     </div>
-                    <p className="text-neutral-400 text-xs font-black">Support ? Real-time Data ? Measurable Impact</p>
+                    <p className="text-neutral-600 text-xs font-semibold">Support • Real-time Data • Measurable Impact</p>
                 </div>
             </section>
         </BeeYieldPageShell>

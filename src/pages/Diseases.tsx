@@ -570,7 +570,7 @@ const Diseases = () => {
                         >
                             <Button
                                 size="lg"
-                                className="h-14 px-8 bg-beeyield-green text-neutral-950 font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/25"
+                                className="h-14 px-8 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('vitalsensor-overview')?.scrollIntoView({ behavior: 'smooth' })}
                             >
                                 Explore Bee Health Science <ArrowRight className="ml-2 h-4 w-4" />
@@ -804,7 +804,7 @@ const Diseases = () => {
                                 <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">{stat.region}</span>
                                 <h3 className="text-5xl lg:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-br from-rose-500 to-rose-700 mb-4 tracking-tighter">{stat.figure}</h3>
                                 <p className="text-neutral-600 text-sm leading-relaxed mb-4 flex-1">{stat.label}</p>
-                                <p className="text-[11px] text-neutral-400 font-medium">Source: {stat.source}</p>
+                                <p className="text-xs text-neutral-500 font-medium">Source: {stat.source}</p>
                             </motion.div>
                         ))}
                     </div>
@@ -900,7 +900,7 @@ const Diseases = () => {
                       </p>
                       
                       <div className="pt-2 flex flex-col sm:flex-row gap-3">
-                          <Button size="lg" className="flex-1 bg-beeyield-green hover:bg-emerald-600 text-neutral-950 hover:text-white shadow-xl shadow-beeyield-green/20 transition-all rounded-xl font-bold" onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}>
+                          <Button size="lg" className="flex-1 bg-beeyield-green hover:bg-beeyield-green-dark text-white shadow-xl shadow-beeyield-green/20 transition-all rounded-xl font-bold" onClick={() => document.getElementById('partnership')?.scrollIntoView({ behavior: 'smooth' })}>
                               See VitalSensor & Ceba AI <ArrowRight className="ml-2 h-4 w-4" />
                           </Button>
                       </div>
@@ -1276,7 +1276,7 @@ const Diseases = () => {
                                         onClick={() => setActiveAppScreenIdx(idx)}
                                         className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
                                             activeAppScreenIdx === idx
-                                                ? "bg-beeyield-green text-neutral-950 shadow-md shadow-beeyield-green/20"
+                                                ? "bg-beeyield-green text-white shadow-md shadow-beeyield-green/20"
                                                 : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                         }`}
                                     >
@@ -1643,11 +1643,11 @@ const Diseases = () => {
                                 <div className="absolute top-0 left-0 w-48 h-48 bg-beeyield-green/[0.02] rounded-full -translate-x-20 -translate-y-20 border border-beeyield-green/5" />
                                 <div className="relative z-10">
                                     <h3 className="text-2xl font-bold text-neutral-900 tracking-tight mb-3">Contact Us</h3>
-                                    <p className="text-sm text-neutral-400 font-medium mb-10">Interested in disease detection or the 2026 research program? Get in touch.</p>
+                                    <p className="text-sm text-neutral-600 font-normal mb-10">Interested in disease detection or the 2026 research program? Get in touch.</p>
                                     <form onSubmit={handleSubmit} className="space-y-6">
                                         <div className="grid md:grid-cols-2 gap-6">
                                             <div className="space-y-3">
-                                                <Label htmlFor="name" className="text-[10px] font-semibold text-neutral-400 ml-1">Name & Surname</Label>
+                                                <Label htmlFor="name" className="text-xs font-semibold text-neutral-600 ml-1">Name & Surname</Label>
                                                 <Input
                                                     id="name"
                                                     name="name"
@@ -1659,7 +1659,7 @@ const Diseases = () => {
                                                 />
                                             </div>
                                             <div className="space-y-3">
-                                                <Label htmlFor="email" className="text-[10px] font-semibold text-neutral-400 ml-1">Email</Label>
+                                                <Label htmlFor="email" className="text-xs font-semibold text-neutral-600 ml-1">Email</Label>
                                                 <Input
                                                     id="email"
                                                     name="email"
@@ -1673,7 +1673,7 @@ const Diseases = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-3">
-                                            <Label htmlFor="phone" className="text-[10px] font-semibold text-neutral-400 ml-1">Mobile (optional)</Label>
+                                            <Label htmlFor="phone" className="text-xs font-semibold text-neutral-600 ml-1">Mobile (optional)</Label>
                                             <Input
                                                 id="phone"
                                                 name="phone"
@@ -1685,7 +1685,7 @@ const Diseases = () => {
                                             />
                                         </div>
                                         <div className="space-y-3">
-                                            <Label htmlFor="message" className="text-[10px] font-semibold text-neutral-400 ml-1">Message</Label>
+                                            <Label htmlFor="message" className="text-xs font-semibold text-neutral-600 ml-1">Message</Label>
                                             <Textarea
                                                 id="message"
                                                 name="message"
@@ -1698,7 +1698,7 @@ const Diseases = () => {
                                         </div>
                                         <Button
                                             type="submit"
-                                            className="w-full h-16 rounded-2xl bg-beeyield-green text-neutral-950 hover:bg-emerald-600 hover:text-white font-bold text-xs shadow-2xl shadow-beeyield-green/30 hover:scale-[1.02] active:scale-95 transition-all"
+                                            className="w-full h-16 rounded-2xl bg-beeyield-green text-white hover:bg-emerald-600 hover:text-white font-bold text-xs shadow-2xl shadow-beeyield-green/30 hover:scale-[1.02] active:scale-95 transition-all"
                                             disabled={loading}
                                         >
                                             {loading ? "Sending..." : "Send Inquiry"}
@@ -1706,7 +1706,7 @@ const Diseases = () => {
                                     </form>
 
                                     <div className="mt-10 pt-8 border-t border-neutral-100 text-center">
-                                        <p className="text-[11px] text-neutral-400">
+                                        <p className="text-xs text-neutral-500">
                                             <a href="/privacy" className="hover:text-beeyield-green transition-colors">Privacy Policy</a> • <a href="/terms" className="hover:text-beeyield-green transition-colors">Terms of Service</a>
                                         </p>
                                     </div>

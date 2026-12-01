@@ -58,22 +58,22 @@ All colors MUST be HSL.
   :root {
     /* Design System — BeeYield Logo Palette */
     --background: 45 33% 96%; /* #F9F7F2 (Sand) */
-    --foreground: 0 0% 10%; /* #1A1A1A (Charcoal) */
+    --foreground: 0 0% 9%; /* #171717 (Matches neutral-900) */
 
     --card: 37 100% 97%; /* #FFF9F0 (Cream) */
-    --card-foreground: 0 0% 10%;
+    --card-foreground: 0 0% 9%;
     
     --primary: 48 89% 60%; /* #F4D03F (Gold) */
-    --primary-foreground: 0 0% 10%;
+    --primary-foreground: 0 0% 9%;
 
     --secondary: 45 33% 96%;
-    --secondary-foreground: 0 0% 10%;
+    --secondary-foreground: 0 0% 9%;
 
     --accent: 150 69% 34%; /* #1B9157 (Green center dot) */
     --accent-foreground: 0 0% 100%;
 
     --muted: 45 33% 92%;
-    --muted-foreground: 0 0% 25%;
+    --muted-foreground: 0 0% 32%; /* #525252 (Matches neutral-600) */
 
     --border: 48 89% 20% / 0.1; /* Muted gold border */
     --input: 48 89% 20% / 0.1;
@@ -204,7 +204,7 @@ All colors MUST be HSL.
     font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
     font-weight: 700;
     letter-spacing: -0.025em;
-    line-height: 1.2;
+    line-height: 1.15;
     margin-bottom: 0.75em;
     color: hsl(var(--foreground));
     scroll-margin-top: 5rem;
@@ -748,7 +748,7 @@ All colors MUST be HSL.
   }
 
   .font-serif {
-    font-family: 'Playfair Display', serif;
+    font-family: var(--font-sans);
   }
 
   .text-honey {

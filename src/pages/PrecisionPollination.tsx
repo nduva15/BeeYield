@@ -125,14 +125,14 @@ const PrecisionPollination = () => {
             <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-[10px] rounded-full backdrop-blur-sm">
               In-Hive Technology
             </Badge>
-            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-neutral-900">
+            <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
               Precision <span className="text-beeyield-green">Pollination</span>
             </motion.h1>
-            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-lg md:text-xl text-neutral-700 leading-relaxed mb-10 max-w-2xl mx-auto">
+            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto">
               Accountability. Actionable data. And a commitment to the strongest bees available for your orchards.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
-              <Button size="lg" className="h-14 px-10 bg-beeyield-green text-neutral-950 font-bold text-xs rounded-2xl hover:bg-emerald-600 hover:text-white transition-all shadow-xl shadow-beeyield-green/20" onClick={scrollToForm}>
+              <Button size="lg" className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-beeyield-green-dark transition-all shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>
                 Get a Free Consultation <ArrowRight className="ml-2 h-4 w-4" />
               </Button>
             </motion.div>

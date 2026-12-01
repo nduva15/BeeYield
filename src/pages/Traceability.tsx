@@ -2264,7 +2264,7 @@ const Traceability = () => {
                   traceSection?.scrollIntoView({ behavior: "smooth" });
                   traceSection?.focus();
                 }}
-                className="h-14 px-10 bg-beeyield-green text-neutral-950 font-bold text-xs rounded-2xl hover:bg-emerald-400 transition-all shadow-xl shadow-emerald-500/20"
+                className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-emerald-400 transition-all shadow-xl shadow-emerald-500/20"
               >
                 <Search className="mr-2 h-4 w-4" />
                 Trace a Batch Now

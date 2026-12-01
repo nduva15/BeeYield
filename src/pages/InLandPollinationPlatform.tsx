@@ -302,7 +302,7 @@ const InLandPollination = () => {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.1 }}
-                            className="text-4xl md:text-6xl font-bold mb-8 tracking-tight text-neutral-900"
+                            className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900"
                         >
                             Pollination Land <br />
                             <span className="text-beeyield-green">Insight Platform</span>
@@ -311,7 +311,7 @@ const InLandPollination = () => {
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
-                            className="text-xl text-muted-foreground leading-relaxed mb-12 max-w-2xl mx-auto"
+                            className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto"
                         >
                             PLIP delivers key in-land data on per-flower bee visits to evaluate pollination efficacy. See how many bees are actually pollinating your crop and get data in real time.
                         </motion.p>
@@ -323,7 +323,7 @@ const InLandPollination = () => {
                         >
                             <Button
                                 size="lg"
-                                className="h-14 px-10 bg-neutral-900 text-beeyield-green font-bold text-xs rounded-2xl hover:bg-neutral-800 transition-all shadow-xl shadow-neutral-900/20"
+                                className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-beeyield-green-dark transition-all shadow-xl shadow-beeyield-green/25"
                                 onClick={() => document.getElementById('in-land-form')?.scrollIntoView({ behavior: 'smooth' })}
                             >
                                 Book Pollination Service <ArrowRight className="ml-2 h-4 w-4" />
@@ -412,7 +412,7 @@ const InLandPollination = () => {
                                     </div>
                                     <div>
                                         <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">We Can Hear Bees!</h4>
-                                        <p className="text-neutral-400 font-medium leading-relaxed">Our outdoor sensor features custom analysis that can distinguish a bee's acoustic signature from a tractor engine on the same frequency.</p>
+                                        <p className="text-neutral-600 font-normal leading-relaxed">Our outdoor sensor features custom analysis that can distinguish a bee's acoustic signature from a tractor engine on the same frequency.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-6 group">
@@ -421,7 +421,7 @@ const InLandPollination = () => {
                                     </div>
                                     <div>
                                         <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Visibility Into Every Land</h4>
-                                        <p className="text-neutral-400 font-medium leading-relaxed">See actual pollinator visits on the flower, pollination efficiency, and synchronized bloom occurrence — all from the PLIP dashboard.</p>
+                                        <p className="text-neutral-600 font-normal leading-relaxed">See actual pollinator visits on the flower, pollination efficiency, and synchronized bloom occurrence — all from the PLIP dashboard.</p>
                                     </div>
                                 </div>
                             </div>
@@ -546,7 +546,7 @@ const InLandPollination = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.08 }}
-                                className="grid md:grid-cols-3 gap-6 p-8 bg-white/5 rounded-2xl border border-white/5 hover:bg-white/10 transition-all"
+                                className="grid md:grid-cols-3 gap-6 p-8 bg-white rounded-2xl border border-neutral-200/80 shadow-sm hover:shadow-md hover:border-beeyield-green/30 transition-all"
                             >
                                 <div className="flex items-center gap-4">
                                     <div className="h-10 w-10 shrink-0 rounded-xl bg-beeyield-green/20 flex items-center justify-center text-beeyield-green">
@@ -554,8 +554,8 @@ const InLandPollination = () => {
                                     </div>
                                     <span className="font-bold text-sm">{row.feature}</span>
                                 </div>
-                                <p className="text-neutral-400 text-sm leading-relaxed">{row.technology}</p>
-                                <p className="text-beeyield-green/90 text-sm leading-relaxed font-medium">{row.benefit}</p>
+                                <p className="text-neutral-600 text-sm leading-relaxed">{row.technology}</p>
+                                <p className="text-beeyield-green text-sm leading-relaxed font-semibold">{row.benefit}</p>
                             </motion.div>
                         ))}
                     </div>
@@ -587,7 +587,7 @@ const InLandPollination = () => {
                                 key={screen.id}
                                 onClick={() => setActiveInlandScreenIdx(idx)}
                                 className={`px-4 py-2 rounded-full text-xs font-bold transition-all ${activeInlandScreenIdx === idx
-                                        ? "bg-beeyield-green text-neutral-950 shadow-md shadow-beeyield-green/20"
+                                        ? "bg-beeyield-green text-white shadow-md shadow-beeyield-green/20"
                                         : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
                                     }`}
                             >

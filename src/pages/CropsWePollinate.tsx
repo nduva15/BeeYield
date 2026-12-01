@@ -68,11 +68,11 @@ const CropsWePollinate = () => {
               <Badge className="bg-green-100 text-[#1B9157] border-green-200 rounded-full px-4 py-1.5 text-sm font-bold">
                 Precision Agriculture • Active Field Deployments
               </Badge>
-              <h1 className="text-4xl font-black tracking-tighter md:text-5xl lg:text-6xl leading-tight text-neutral-900">
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900">
                 Get Data-Driven <br />
                 <span className="text-[#1B9157]">Crop Pollination</span>
               </h1>
-              <p className="max-w-xl text-lg text-neutral-600 font-medium leading-relaxed">
+              <p className="max-w-xl text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
                 BeeYield helps farmers bring bees to their crops at the exact right moment when flowers bloom, helping trees grow more and bigger fruit.
               </p>
               {/* Timothy Nduva Executive Crop Quote */}
@@ -93,7 +93,7 @@ const CropsWePollinate = () => {
               </div>
 
               <div className="flex flex-wrap gap-4">
-                <Button size="lg" className="rounded-full bg-green-700 hover:bg-green-800 text-white font-bold h-14 px-8 shadow-xl shadow-green-900/10" asChild>
+                <Button size="lg" className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold h-14 px-8 shadow-xl shadow-beeyield-green/25" asChild>
                   <Link to="/contact">Get a Free Consultation</Link>
                 </Button>
                 <Button size="lg" variant="outline" className="rounded-full border-2 border-neutral-200 text-neutral-900 hover:bg-[#F9F7F2] font-bold h-14 px-8" asChild>

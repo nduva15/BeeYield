@@ -100,7 +100,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
           </span>
           <h2
             id={`${id}-heading`}
-            className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-[1.02] text-neutral-900"
+            className="text-3xl lg:text-5xl font-bold tracking-tight leading-[1.12] text-neutral-900"
           >
             Turning <span className="text-[#1B9157]">Nature</span> into{" "}
             <span className="relative inline-block">
