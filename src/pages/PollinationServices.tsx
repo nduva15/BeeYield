@@ -22,6 +22,7 @@ import {
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import { CebaAISection } from "@/components/ceba/CebaAISection";
+import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
 const PollinationServices = () => {
     return (
@@ -587,6 +588,11 @@ const PollinationServices = () => {
             {/* ── 4. TECHNOLOGY ── */}
             {/* Ceba AI — How it helps farmers, live data & factual architecture */}
             <CebaAISection variant="home" />
+
+            <DashboardScreenshots
+                variant="home"
+                intro="Through our official partnership with Apisense, in-hive sensor data and in-land PLIP data come together in one BeeYield Dashboard."
+            />
 
             {/* ── 5. HOW WE DRIVE VALUE ── */}
             {/* New Stats Section - Matching User Request */}

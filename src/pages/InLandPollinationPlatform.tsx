@@ -19,6 +19,7 @@ import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { IoTAndFarmsMediaShowcase } from "@/components/pollination/IoTAndFarmsMediaShowcase";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
+import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -508,6 +509,12 @@ const InLandPollination = () => {
           ADVANTAGE TABLE
       ═══════════════════════════════════════════════════════════════ */}
             <PlipDeviceSpecsSection />
+
+            <DashboardScreenshots
+                variant="inland"
+                title="BeeYield In-Land Dashboard"
+                intro="PLIP field data, shown in the BeeYield Dashboard."
+            />
 
             {/* Real BeeYield Field Media: IoT Devices & Makueni Farms */}
             <IoTAndFarmsMediaShowcase variant="in_land" />
