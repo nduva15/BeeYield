@@ -122,7 +122,7 @@ const PrecisionPollination = () => {
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
             <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield Logo" className="h-20 md:h-28 w-auto mb-10 drop-shadow-2xl" />
             <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-[10px] rounded-full backdrop-blur-sm">
-              In-Hive Technology
+              In-Hive Technology · Powered by Apisense
             </Badge>
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight text-neutral-900">
               Precision <span className="text-beeyield-green">Pollination</span>
@@ -190,11 +190,20 @@ const PrecisionPollination = () => {
       <section className="py-24 bg-white">
         <div className="container mx-auto px-4 max-w-6xl">
           <SectionHeader
-            badge="Technology"
-            title="How Does It"
-            highlight="Work?"
-            intro="BeeYield deploys Apisense's in-hive monitoring through our partnership, with Ceba AI and the BeeYield Dashboard turning the data into answers."
+            badge="Technology · Powered by Apisense"
+            title="In-Hive Monitoring with"
+            highlight="Apisense"
+            intro="Every BeeYield in-hive deployment runs on Apisense VitalSensor technology, deployed through our official partnership. Ceba AI and the BeeYield Dashboard turn the data into answers."
           />
+          <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
+            <div className="h-14 w-14 rounded-2xl bg-white border border-neutral-200/80 p-2.5 flex items-center justify-center shadow-sm">
+              <img src="/partners/apisense.png" alt="Apisense logo" loading="lazy" className="h-full w-full object-contain" />
+            </div>
+            <span className="text-sm font-semibold text-neutral-700">Official Apisense Global Field Partner · 20 in-hive sensors live in Kenyan apiaries</span>
+            <Link to="/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field" className="text-sm font-bold text-beeyield-green hover:underline inline-flex items-center gap-1">
+              Read the announcement <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
           <div className="grid lg:grid-cols-2 gap-12 items-center">
             <div className="grid sm:grid-cols-2 gap-5">
               {TECH.map((t, i) => (
@@ -209,8 +218,15 @@ const PrecisionPollination = () => {
                 <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module — coming soon.</span>
               </div>
             </div>
-            <motion.div {...fadeUp(0.1)} className="rounded-[2rem] overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.15)] border border-neutral-200 bg-neutral-100 aspect-[4/3]">
-              <img src="/images/beehub/beeyield-dashboard.png" alt="BeeYield dashboard showing in-hive metrics" className="w-full h-full object-cover" />
+            <motion.div {...fadeUp(0.1)} className="space-y-4">
+              <div className="relative rounded-[2rem] overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.15)] border border-neutral-200 bg-neutral-100 aspect-[4/3]">
+                <img src="/images/pollination/apisense-internal-sensor-probe.png" alt="Apisense VitalSensor probe installed inside a BeeYield hive" loading="lazy" className="w-full h-full object-cover" />
+                <span className="absolute bottom-4 left-4 bg-white/90 backdrop-blur rounded-xl px-3 py-1.5 text-xs font-bold text-neutral-900 shadow">Apisense VitalSensor inside a BeeYield hive</span>
+              </div>
+              <div className="grid grid-cols-2 gap-4">
+                <img src="/images/pollination/beeyield-apisense-gateway-field.png" alt="Apisense solar gateway in a BeeYield apiary" loading="lazy" className="rounded-2xl border border-neutral-200 aspect-[4/3] object-cover w-full" />
+                <img src="/images/diseases/apisense-app.png" alt="Apisense hive data in the app" loading="lazy" className="rounded-2xl border border-neutral-200 aspect-[4/3] object-cover w-full bg-white" />
+              </div>
             </motion.div>
           </div>
         </div>
