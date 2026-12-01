@@ -191,7 +191,7 @@ const PrecisionPollination = () => {
         <div className="container mx-auto px-4 max-w-6xl">
           <SectionHeader
             badge="Technology · Powered by Apisense"
-            title="In-Hive Monitoring with"
+            title="BeeYield In-Hive with"
             highlight="Apisense"
             intro="Every BeeYield in-hive deployment runs on Apisense VitalSensor technology, deployed through our official partnership. Ceba AI and the BeeYield Dashboard turn the data into answers."
           />
