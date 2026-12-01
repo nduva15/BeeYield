@@ -66,6 +66,7 @@ import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { CebaAISection } from "@/components/ceba/CebaAISection";
+import { IoTAndFarmsMediaShowcase } from "@/components/pollination/IoTAndFarmsMediaShowcase";
 
 import LOGO from "@/assets/Logo.png";
 
@@ -1224,6 +1225,9 @@ const Diseases = () => {
                     </div>
                 </div>
             </section>
+
+            {/* Real BeeYield Field Media: In-Hive Disease Sensors, Gateways & Protected Farms */}
+            <IoTAndFarmsMediaShowcase variant="colony_health" />
 
             {/* ═══════════════════════════════════════════════════════════════
                 AI CAPABILITIES — What the Algorithms Do

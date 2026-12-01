@@ -10,6 +10,7 @@ import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
+import { IoTAndFarmsMediaShowcase } from "@/components/pollination/IoTAndFarmsMediaShowcase";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -17,7 +18,6 @@ import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import {
   POLLINATION_ADVANTAGES,
   ADVANTAGE_TABLE,
-  BEEHUB_IMAGES,
 } from "@/data/pollinationContent";
 
 /* ── Short, page-specific copy (condensed from the original sections) ── */
@@ -115,7 +115,7 @@ const PrecisionPollination = () => {
       {/* ═══ HERO ═══ */}
       <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-28 overflow-hidden border-b border-neutral-100">
         <div className="absolute inset-0">
-          <img src={BEEHUB_IMAGES.apiaryHero} alt="In-hive telemetry probes and active bee frames in commercial hive boxes" className="w-full h-full object-cover" />
+          <img src="/images/story/bee-colony-device-wide.jpg" alt="Real in-hive sensor device operating beside an active honeybee colony in Makueni" className="w-full h-full object-cover" />
           <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
         </div>
         <div className="container mx-auto px-4 relative z-10">
@@ -215,6 +215,9 @@ const PrecisionPollination = () => {
           </div>
         </div>
       </section>
+
+      {/* ═══ REAL IOT DEVICES & ORCHARD FARMS MEDIA ═══ */}
+      <IoTAndFarmsMediaShowcase variant="in_hive" />
 
       {/* ═══ 4. USP ═══ */}
       <section className="py-24 bg-[#FAFAF8] border-y border-neutral-200/60">

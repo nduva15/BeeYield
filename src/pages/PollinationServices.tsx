@@ -199,23 +199,124 @@ const PollinationServices = () => {
             {/* ═══════════════════════════════════════════════════════════════
                 MAIN PROBLEM - PAYING FOR HIVE BOXES WITHOUT VISIBILITY
             ═══════════════════════════════════════════════════════════════ */}
-            <section id="main-problem" className="py-20 sm:py-28 bg-[#FBFAF6] border-t border-neutral-200/70">
-                <div className="container mx-auto px-4 sm:px-6 max-w-4xl">
-                    <div className="text-center mb-10">
-                        <Badge className="bg-rose-50 text-rose-700 border-none mb-4 px-4 py-1.5 font-bold text-[10px] uppercase tracking-wider rounded-full">
-                            The Main Problem
-                        </Badge>
+            <section id="main-problem" className="py-24 sm:py-32 bg-[#FBFAF6] border-t border-neutral-200/70">
+                <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
+                    {/* Full-width Editorial Header */}
+                    <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end pb-14 border-b border-neutral-200/80">
+                        <div className="lg:col-span-7 space-y-5">
+                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-black uppercase tracking-widest">
+                                <AlertTriangle className="w-3.5 h-3.5" />
+                                The Main Problem
+                            </div>
+                            <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[52px] font-black text-neutral-950 tracking-tight leading-[1.06]">
+                                Growers pay for hive boxes ?{" "}
+                                <span className="text-rose-700">without seeing what happens inside.</span>
+                            </h2>
+                        </div>
+                        <div className="lg:col-span-5 space-y-4">
+                            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-medium">
+                                Traditional pollination contracts stop at delivery day. Counting wooden boxes on a trailer never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is quietly weakening a hive.
+                            </p>
+                            <p className="text-sm font-bold text-neutral-900 flex items-center gap-2">
+                                <Clock className="w-4 h-4 text-rose-600 shrink-0" />
+                                Most pollination failures are only discovered weeks later ? when harvest drops.
+                            </p>
+                        </div>
                     </div>
-                    <div className="p-7 sm:p-8 rounded-3xl bg-white border border-neutral-200/80 shadow-xs">
-                        <span className="inline-block text-[10px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 px-3 py-1 rounded-full mb-4">
-                            The Issue
-                        </span>
-                        <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
-                            Growers pay for hive boxes without seeing what happens inside.
-                        </h3>
-                        <p className="text-sm text-neutral-600 leading-relaxed">
-                            Counting delivered hives never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is weakening a hive — often discovered only after harvest drops.
-                        </p>
+
+                    {/* 3 Direct Blind-Spot Columns (no nested wrapper container) */}
+                    <div className="grid md:grid-cols-3 gap-8 lg:gap-10 py-14 border-b border-neutral-200/80">
+                        {[
+                            {
+                                number: "01",
+                                icon: Eye,
+                                label: "Strength Blind Spot",
+                                title: "A wooden box is not a verified colony",
+                                body: "From the outside, a thriving 8-frame colony and a weak, queenless 2-frame hive look identical. Growers pay the exact same per-hive fee regardless of brood density or real foraging power inside.",
+                                consequence: "Uneven fruit set across blocks from day one",
+                            },
+                            {
+                                number: "02",
+                                icon: MapPin,
+                                label: "Coverage Blind Spot",
+                                title: "No proof bees ever worked your far rows",
+                                body: "Heat spikes, wind corridors, and competing wild blossoms regularly pull bees away from target orchards. Without live flight and block-level activity tracking, perimeter acres sit under-pollinated.",
+                                consequence: "Bloom windows close in 7?21 days with no retry",
+                            },
+                            {
+                                number: "03",
+                                icon: ShieldAlert,
+                                label: "Health Blind Spot",
+                                title: "Disease & collapse happen silently mid-bloom",
+                                body: "Varroa pressure, brood chill, pesticide drift, or sudden swarming can hollow out a colony mid-season. Occasional manual hive checks catch collapse long after peak flowering has passed.",
+                                consequence: "Yield loss locked in before anyone opens a lid",
+                            },
+                        ].map((item) => (
+                            <div key={item.number} className="flex flex-col justify-between space-y-6">
+                                <div className="space-y-4">
+                                    <div className="flex items-center justify-between">
+                                        <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-rose-700">
+                                            <item.icon className="w-4 h-4" />
+                                            {item.label}
+                                        </span>
+                                        <span className="text-sm font-black text-neutral-300 tabular-nums">
+                                            {item.number}
+                                        </span>
+                                    </div>
+                                    <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight leading-snug">
+                                        {item.title}
+                                    </h3>
+                                    <p className="text-sm sm:text-[15px] text-neutral-600 leading-relaxed">
+                                        {item.body}
+                                    </p>
+                                </div>
+                                <div className="pt-4 border-t border-neutral-200/70 flex items-center gap-2 text-xs font-bold text-rose-700">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                                    {item.consequence}
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+
+                    {/* Direct Split Contrast Bar: Box Counting vs. Verified Pollination */}
+                    <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 pt-14 items-start">
+                        <div className="space-y-4">
+                            <p className="text-xs font-black uppercase tracking-widest text-rose-700">
+                                Today&apos;s Default: Paying Per Box
+                            </p>
+                            <div className="grid sm:grid-cols-2 gap-3.5">
+                                {[
+                                    "Billed on hive count delivered, not active bee strength",
+                                    "Zero visibility into brood temperature or queen status",
+                                    "No verification of daily foraging across orchard blocks",
+                                    "Problems surface only at grading and harvest time",
+                                ].map((point) => (
+                                    <div key={point} className="flex items-start gap-2.5 text-sm text-neutral-600 leading-snug">
+                                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                                        <span>{point}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
+
+                        <div className="space-y-4 lg:pl-10 lg:border-l border-neutral-200/80">
+                            <p className="text-xs font-black uppercase tracking-widest text-[#1B9157]">
+                                What Commercial Crops Actually Require
+                            </p>
+                            <div className="grid sm:grid-cols-2 gap-3.5">
+                                {[
+                                    "Graded active frames per acre verified before bloom",
+                                    "24/7 in-hive thermal, acoustic, and weight telemetry",
+                                    "Block-level foraging proof while blossoms are open",
+                                    "Early alerts to swap weak hives before yield is lost",
+                                ].map((point) => (
+                                    <div key={point} className="flex items-start gap-2.5 text-sm font-medium text-neutral-800 leading-snug">
+                                        <CheckCircle2 className="w-4 h-4 text-[#1B9157] mt-0.5 shrink-0" />
+                                        <span>{point}</span>
+                                    </div>
+                                ))}
+                            </div>
+                        </div>
                     </div>
                 </div>
             </section>
