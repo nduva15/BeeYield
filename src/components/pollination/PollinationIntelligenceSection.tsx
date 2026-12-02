@@ -241,7 +241,7 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
             initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
             className="p-8 rounded-3xl bg-white border border-neutral-200/80"
           >
-            <div className="text-[10px] uppercase tracking-wider font-bold text-rose-500 mb-3">The issue</div>
+            <div className="text-[10px] uppercase tracking-wider font-bold text-amber-700 mb-3">The issue</div>
             <h3 className="text-xl font-bold text-neutral-900 mb-3">Hive counts alone never prove crop coverage.</h3>
             <p className="text-sm text-neutral-600 leading-relaxed">
               Dropping wooden boxes at the edge of an orchard does not tell you if colonies are strong inside, if bees

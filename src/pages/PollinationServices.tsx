@@ -205,13 +205,13 @@ const PollinationServices = () => {
                     {/* Full-width Editorial Header */}
                     <div className="grid lg:grid-cols-12 gap-8 lg:gap-12 items-end pb-14 border-b border-neutral-200/80">
                         <div className="lg:col-span-7 space-y-5">
-                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-rose-50 border border-rose-200/80 text-rose-700 text-[11px] font-black uppercase tracking-widest">
+                            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 border border-amber-200 text-amber-800 text-xs font-semibold uppercase tracking-wider">
                                 <AlertTriangle className="w-3.5 h-3.5" />
                                 The Main Problem
                             </div>
-                            <h2 className="text-3xl sm:text-4xl lg:text-5xl xl:text-[52px] font-black text-neutral-950 tracking-tight leading-[1.06]">
+                            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight leading-[1.1]">
                                 Growers pay for hive boxes —{" "}
-                                <span className="text-rose-700">without seeing what happens inside.</span>
+                                <span className="text-amber-700">without seeing what happens inside.</span>
                             </h2>
                         </div>
                         <div className="lg:col-span-5 space-y-4">
@@ -219,7 +219,7 @@ const PollinationServices = () => {
                                 Traditional pollination contracts stop at delivery day. Counting wooden boxes on a trailer never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is quietly weakening a hive.
                             </p>
                             <p className="text-sm font-bold text-neutral-900 flex items-center gap-2">
-                                <Clock className="w-4 h-4 text-rose-600 shrink-0" />
+                                <Clock className="w-4 h-4 text-amber-700 shrink-0" />
                                 Most pollination failures are only discovered weeks later — when harvest drops.
                             </p>
                         </div>
@@ -256,7 +256,7 @@ const PollinationServices = () => {
                             <div key={item.number} className="flex flex-col justify-between space-y-6">
                                 <div className="space-y-4">
                                     <div className="flex items-center justify-between">
-                                        <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-rose-700">
+                                        <span className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-amber-800">
                                             <item.icon className="w-4 h-4" />
                                             {item.label}
                                         </span>
@@ -264,15 +264,15 @@ const PollinationServices = () => {
                                             {item.number}
                                         </span>
                                     </div>
-                                    <h3 className="text-xl sm:text-2xl font-black text-neutral-950 tracking-tight leading-snug">
+                                    <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 tracking-tight leading-snug">
                                         {item.title}
                                     </h3>
                                     <p className="text-sm sm:text-[15px] text-neutral-600 leading-relaxed">
                                         {item.body}
                                     </p>
                                 </div>
-                                <div className="pt-4 border-t border-neutral-200/70 flex items-center gap-2 text-xs font-bold text-rose-700">
-                                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                                <div className="pt-4 border-t border-neutral-200/70 flex items-center gap-2 text-xs font-semibold text-amber-800">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-600 shrink-0" />
                                     {item.consequence}
                                 </div>
                             </div>
@@ -282,7 +282,7 @@ const PollinationServices = () => {
                     {/* Direct Split Contrast Bar: Box Counting vs. Verified Pollination */}
                     <div className="grid lg:grid-cols-2 gap-8 lg:gap-12 pt-14 items-start">
                         <div className="space-y-4">
-                            <p className="text-xs font-black uppercase tracking-widest text-rose-700">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-amber-800">
                                 Today&apos;s Default: Paying Per Box
                             </p>
                             <div className="grid sm:grid-cols-2 gap-3.5">
@@ -293,7 +293,7 @@ const PollinationServices = () => {
                                     "Problems surface only at grading and harvest time",
                                 ].map((point) => (
                                     <div key={point} className="flex items-start gap-2.5 text-sm text-neutral-600 leading-snug">
-                                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-rose-500 shrink-0" />
+                                        <span className="mt-1.5 h-1.5 w-1.5 rounded-full bg-amber-600 shrink-0" />
                                         <span>{point}</span>
                                     </div>
                                 ))}
@@ -301,7 +301,7 @@ const PollinationServices = () => {
                         </div>
 
                         <div className="space-y-4 lg:pl-10 lg:border-l border-neutral-200/80">
-                            <p className="text-xs font-black uppercase tracking-widest text-[#1B9157]">
+                            <p className="text-xs font-semibold uppercase tracking-wider text-beeyield-green">
                                 What Commercial Crops Actually Require
                             </p>
                             <div className="grid sm:grid-cols-2 gap-3.5">
@@ -893,7 +893,7 @@ const PollinationServices = () => {
                                     "BeeYield has been life changing for our farm. When varroa mites threatened our colonies, Apisense tech identified the hive acoustic anomalies in time before collapse occurred. That timely intervention saved our hives and protected all 18 acres of blooming mangoes."
                                 </p>
                                 <div className="flex items-center gap-3 pt-4 border-t border-border/60">
-                                    <div className="w-10 h-10 rounded-full bg-rose-500/15 border border-rose-400/30 flex items-center justify-center text-rose-700 font-black text-sm shrink-0">
+                                    <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-800 font-bold text-sm shrink-0">
                                         CK
                                     </div>
                                     <div className="min-w-0">

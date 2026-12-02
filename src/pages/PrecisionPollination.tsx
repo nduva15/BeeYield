@@ -152,7 +152,7 @@ const PrecisionPollination = () => {
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {PROBLEMS.map((p, i) => (
               <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-8 bg-neutral-50 rounded-[2rem] border border-neutral-100">
-                <div className="h-12 w-12 rounded-2xl bg-rose-50 text-rose-600 flex items-center justify-center mb-6">
+                <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mb-6">
                   <p.icon className="h-6 w-6" />
                 </div>
                 <h3 className="text-xl font-bold text-neutral-900 mb-3 tracking-tight">{p.title}</h3>

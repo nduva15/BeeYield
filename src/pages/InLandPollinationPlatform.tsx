@@ -25,10 +25,10 @@ import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 
 // BeeHUB real product & deployment photos
-const BEEHUB_APIARY_HERO = "/images/pollination/mango-orange-farm-wide.jpg";
-const BEEHUB_QUEEN_DETAIL = "/images/pollination/hive-scale-loadcell.png";
-const BEEHUB_SENSE_UNIT = "/images/pollination/gateway-solar-node.png";
-const BEEHUB_DEPLOYED = "/images/pollination/beeyield-apisense-gateway-field.png";
+const BEEHUB_APIARY_HERO = "/images/beehub/apiary-lavender.jpg";
+const BEEHUB_QUEEN_DETAIL = "/images/beehub/queen-product-detail.png";
+const BEEHUB_SENSE_UNIT = "/images/beehub/sense-unit.png";
+const BEEHUB_DEPLOYED = "/images/beehub/deployed-hive-bees.jpg";
 const BEEYIELD_DASHBOARD = "/images/beehub/beeyield-dashboard.png";
 
 import { SHOWCASE_SLIDES, FEATURE_BADGES } from "@/data/pollinationContent";
@@ -262,7 +262,7 @@ const InLandPollination = () => {
                 description="BeeYield's in-land pollination platform pairs field mapping with in-hive telemetry. Monitor bee activity, calculate optimal hives per acre, and protect bees across agricultural acreage."
                 keywords="in land pollination, precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, bee activity mapping, smart pollination platform Kenya, apiary management"
                 url="/in-land-pollination"
-                image="/images/pollination/mango-orange-farm-wide.jpg"
+                image="/images/beehub/apiary-lavender.jpg"
                 schema={{
                     "@context": "https://schema.org",
                     "@type": "SoftwareApplication",
@@ -473,7 +473,7 @@ const InLandPollination = () => {
                             className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
-                                <img src={BEEHUB_SENSE_UNIT} alt="BeeYield solar LTE gateway node in the field" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
+                                <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700 p-6 bg-neutral-50" />
                             </div>
                             <div className="p-6 bg-white">
                                 <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
