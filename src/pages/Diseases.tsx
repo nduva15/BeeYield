@@ -244,7 +244,7 @@ const getHubIcon = () => {
 };
 
 const getSatIcon = (status: string) => {
-    const color = status === 'Warning' ? '#ef4444' : '#f59e0b'; // Amber for standard to match the screenshot vibe
+    const color = status === 'Warning' ? '#E67A2E' : '#f59e0b'; // Amber for standard to match the screenshot vibe
     const svg = `
         <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="28" height="28" fill="${color}" stroke="white" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" style="filter: drop-shadow(0px 4px 8px ${color}80); transform: rotate(-45deg);">
             <polygon points="3 11 22 2 13 21 11 13 3 11"/>
@@ -1290,7 +1290,7 @@ const Diseases = () => {
                                 <div className="rounded-[2rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
                                     <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
                                         <div className="flex items-center gap-1.5">
-                                            <div className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
+                                            <div className="w-2.5 h-2.5 rounded-full bg-beeyield-orange/80" />
                                             <div className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
                                             <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
                                         </div>
