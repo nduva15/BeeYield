@@ -29,7 +29,6 @@ const PARTNER_TYPES = [
 
 const PollinationSolutions = () => {
   const { toast } = useToast();
-  const [supportType, setSupportType] = useState("monthly");
   const [partnerSubmitting, setPartnerSubmitting] = useState(false);
   const [partnerSubmitted, setPartnerSubmitted] = useState(false);
   const [partnerForm, setPartnerForm] = useState({
@@ -255,13 +254,13 @@ const PollinationSolutions = () => {
               <div className="grid lg:grid-cols-12 gap-0 items-stretch">
                 <div className="lg:col-span-5 order-2 lg:order-1 relative min-h-[280px] lg:min-h-full bg-neutral-900">
                   <img
-                    src="/images/pollination/hive-scale-loadcell.png"
-                    alt="Intelligent Hives electronic load-cell hive scale mounted beneath a BeeYield hive"
+                    src="/images/beehub/queen-product-detail.png"
+                    alt="PLIP electronic hive scale frame and Intelligent Hives telemetry unit with sensor probes"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
                     <p className="text-xs font-semibold text-white/95">
-                      Real field hardware: under-hive aluminium load-cell scale and telemetry station.
+                      PLIP hardware: Intelligent Hives electronic hive scale frame, telemetry unit, and sensor probes.
                     </p>
                   </div>
                 </div>
@@ -632,222 +631,12 @@ const PollinationSolutions = () => {
         </div>
       </section>
 
-      {/* ── Global Hive Network Content (merged) ── */}
-
-      {/* Hero Section */}
-      <section className="relative py-16 sm:py-20 md:py-24 lg:py-32 bg-gradient-to-br from-secondary via-background to-primary/10 overflow-hidden">
-        <div className="container mx-auto px-4 sm:px-6 relative z-10 text-center max-w-4xl">
-          <Badge className="mb-4 sm:mb-6 bg-primary/10 text-primary border-primary/20 text-xs sm:text-sm">
-            A Global Effort
-          </Badge>
-          <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold mb-4 sm:mb-6 tracking-tight text-foreground px-2">
-            Saving Africa and the World's Pollinators
-          </h2>
-          <p className="text-base sm:text-lg md:text-xl lg:text-2xl text-muted-foreground leading-relaxed mb-6 sm:mb-8 max-w-3xl mx-auto px-2">
-            BeeYield is leading the charge to address the pollinator crisis in Africa and the world, where 60% of bee colonies are lost annually and 75% of food crops depend on pollination.
-          </p>
-          <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center px-4">
-            <Button size="lg" asChild className="shadow-xl w-full sm:w-auto">
-              <a href="#support-african-farmers">Support the Cause Today</a>
-            </Button>
-            <Button size="lg" variant="outline" className="w-full sm:w-auto" asChild>
-              <Link to="/media">Read the Whitepaper</Link>
-            </Button>
-          </div>
-          <div className="mt-12 pt-8 border-t border-primary/10 flex flex-col items-center">
-            <p className="text-sm font-medium text-muted-foreground mb-4">Trusted By Global Leaders</p>
-            <div className="flex flex-wrap justify-center gap-6 sm:gap-8 items-center opacity-70 hover:opacity-100 transition-opacity">
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 bg-primary/10 rounded-full flex items-center justify-center"><Globe className="h-4 w-4 text-primary" /></div>
-                <span className="font-bold text-base text-foreground/80">Farmers</span>
-              </div>
-              <div className="w-px h-8 bg-primary/20 hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 bg-primary/10 rounded-full flex items-center justify-center"><Activity className="h-4 w-4 text-primary" /></div>
-                <span className="font-bold text-base text-foreground/80">Apisense</span>
-              </div>
-              <div className="w-px h-8 bg-primary/20 hidden sm:block"></div>
-              <div className="flex items-center gap-2">
-                <div className="h-8 w-8 bg-primary/10 rounded-full flex items-center justify-center"><Cpu className="h-4 w-4 text-primary" /></div>
-                <span className="font-bold text-base text-foreground/80">Intelligent Hives</span>
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="absolute top-0 left-0 w-full h-full bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-5"></div>
-      </section>
-
       {/* Video Section */}
       <YouTubeEmbed
         title="About BeeYield"
         wrapperClassName="h-[70vh] w-full rounded-none border-0 bg-foreground shadow-none"
         iframeClassName="opacity-100"
       />
-
-      {/* Continental Bee Emergency & Food Security Section - Non-Black Light Aesthetic */}
-      <section id="african-pollinator-crisis" className="py-24 bg-gradient-to-b from-[#F5FAF5] via-[#EDF6EC] to-[#E5F2E4] text-neutral-900 border-y border-emerald-100/90 relative overflow-hidden" aria-label="African Bee Decline and Ecological Emergency">
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-12 items-center max-w-6xl mx-auto">
-            <div className="order-2 lg:order-1">
-              <Card className="bg-white/95 border-stone-200/90 shadow-sm overflow-hidden rounded-3xl">
-                <CardContent className="p-8">
-                  <div className="flex items-center gap-2 mb-4">
-                    <AlertTriangle className="h-5 w-5 text-amber-600" />
-                    <span className="text-xs font-bold text-amber-900 uppercase tracking-wider bg-amber-100/90 px-3 py-1 rounded-full border border-amber-300">Ecological &amp; Agricultural Emergency</span>
-                  </div>
-                  <h3 className="text-2xl sm:text-3xl font-bold mb-4 text-neutral-900">The African Bee Decline</h3>
-                  <p className="text-neutral-600 leading-relaxed mb-6 text-sm sm:text-base font-medium">
-                    The decline of African bees has shifted from a quiet environmental concern into a severe ecological and agricultural emergency across the continent. Recent data indicates an average managed honey bee colony loss rate of <strong className="text-neutral-900 font-bold">21.3%</strong> across Sub-Saharan Africa, with some regions like Kenya and Uganda experiencing devastating seasonal losses as high as <strong className="text-amber-700 font-bold">42% to 45%</strong>.
-                  </p>
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200">
-                      <p className="text-2xl sm:text-3xl font-black text-neutral-900">21.3%</p>
-                      <p className="text-xs text-neutral-600 leading-snug font-medium">Average Sub-Saharan managed colony loss</p>
-                    </div>
-                    <div className="bg-amber-50/80 p-4 rounded-2xl border border-amber-200">
-                      <p className="text-2xl sm:text-3xl font-black text-amber-700">42%–45%</p>
-                      <p className="text-xs text-neutral-600 leading-snug font-medium">Peak seasonal loss in Kenya &amp; Uganda</p>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </div>
-            <div className="order-1 lg:order-2">
-              <h2 className="text-3xl lg:text-5xl font-bold mb-6 text-neutral-900 tracking-tight leading-tight">The Pollinator Crisis: <br /><span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-emerald-700 to-teal-800">Continental Food Security at Risk</span></h2>
-              <p className="text-neutral-600 leading-relaxed mb-4 text-sm sm:text-base font-medium">
-                Because approximately <strong className="text-emerald-800 font-bold">40% of insect pollinators in Africa are currently at risk</strong>, this decline directly threatens biodiversity, ecosystem stability, and the food security of millions of people who depend on insect-pollinated crops.
-              </p>
-              <p className="text-neutral-600 leading-relaxed mb-8 text-sm sm:text-base font-medium">
-                With over 75% of leading food crops relying on insect pollination, protecting African bees is not just an environmental ideal—it is the bedrock of agricultural stability, commercial yields, and rural economic survival.
-              </p>
-              <Button className="gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-bold px-6 py-2.5 rounded-xl shadow-xs" asChild>
-                <Link to="/ourstory">Learn More <ArrowRight className="h-4 w-4" /></Link>
-              </Button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-
-      {/* Case Studies */}
-      <section className="py-24 bg-muted/30">
-        <div className="container mx-auto px-4">
-          <h2 className="text-4xl font-bold text-center mb-4 text-foreground">Our Work in Makueni County</h2>
-          <div className="w-20 h-1 bg-primary mx-auto rounded-full mb-16" />
-          <div className="space-y-16 max-w-6xl mx-auto">
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
-              <div>
-                <Badge className="mb-4 bg-green-100 text-[#1B9157] border-green-200"><MapPin className="h-3 w-3 mr-1" /> MAKUENI COUNTY</Badge>
-                <h3 className="text-3xl font-bold mb-4 text-foreground">Improving Mango Pollination</h3>
-                <p className="text-muted-foreground leading-relaxed mb-6">In partnership with local mango growers in Makueni County, BeeYield is deploying hive sensors to track colony conditions during flowering.</p>
-                <ul className="space-y-2 text-sm">
-                  <li className="flex items-center gap-2 text-foreground"><Check className="h-4 w-4 text-primary" /> 9–18% increase in mango yields observed</li>
-                  <li className="flex items-center gap-2 text-foreground"><Check className="h-4 w-4 text-primary" /> Training 50+ local beekeepers</li>
-                </ul>
-              </div>
-              <div className="rounded-2xl overflow-hidden shadow-xl bg-neutral-900">
-                <img src="/images/pollination/hive-comb-inspection-7.png" alt="In-hive telemetry sensor with bees undergoing brood disease screening in Makueni mango orchard apiary" className="w-full h-[300px] object-cover" />
-              </div>
-            </div>
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
-              <div className="order-2 lg:order-1 rounded-2xl overflow-hidden shadow-xl bg-neutral-900">
-                <img src="/images/pollination/hive-scale-loadcell.png" alt="Electronic load cell scale mounted under hive floor in Makueni County vegetable farm" className="w-full h-[300px] object-cover" />
-              </div>
-              <div className="order-1 lg:order-2">
-                <Badge className="mb-4 bg-blue-100 text-blue-700 border-blue-200"><MapPin className="h-3 w-3 mr-1" /> MAKUENI COUNTY</Badge>
-                <h3 className="text-3xl font-bold mb-4 text-foreground">Improved Vegetable Production</h3>
-                <p className="text-muted-foreground leading-relaxed mb-6">Working with smallholder farmers in Makueni County, we're transforming bean and tomato production through precision pollination.</p>
-                <blockquote className="border-l-4 border-primary pl-4 text-muted-foreground">
-                  "With BeeYield's technology, we've seen 30% better pod development in our bean crops and more uniform tomato sizes."
-                </blockquote>
-              </div>
-            </div>
-            <div className="grid lg:grid-cols-2 gap-8 items-center">
-              <div>
-                <Badge className="mb-4 bg-amber-50 text-amber-800 border-amber-200"><MapPin className="h-3 w-3 mr-1" /> MAKUENI COUNTY</Badge>
-                <h3 className="text-3xl font-bold mb-4 text-foreground">Sisal &amp; Honey Production</h3>
-                <p className="text-muted-foreground leading-relaxed mb-6">BeeYield is pioneering dual-benefit pollination models in sisal plantations, creating additional income streams for local beekeepers and farmers.</p>
-                <Button variant="outline" className="gap-2" asChild>
-                  <Link to="/impact">Learn About Our Impact <ArrowRight className="h-4 w-4" /></Link>
-                </Button>
-              </div>
-              <div className="rounded-2xl overflow-hidden shadow-xl bg-neutral-900">
-                <img src="/images/pollination/gateway-solar-node.png" alt="Solar LTE IoT Gateway installed on hive in Sisal plantation apiary" className="w-full h-[300px] object-cover" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Donation Section */}
-      <section id="support-african-farmers" className="py-24 bg-primary relative overflow-hidden">
-        <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10"></div>
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="text-center mb-12">
-            <Heart className="h-12 w-12 mx-auto mb-4 text-primary-foreground/80" />
-            <h2 className="text-4xl font-bold mb-4 text-primary-foreground">Support African and World Farmers</h2>
-            <p className="text-xl text-primary-foreground/80 max-w-2xl mx-auto">
-              Join our community of supporters strengthening pollinator health and food security across Makueni County today.
-            </p>
-          </div>
-          <div className="grid md:grid-cols-2 gap-8 max-w-4xl mx-auto">
-            <Card className="border-none shadow-2xl">
-              <CardContent className="p-8">
-                <div className="flex justify-center mb-6">
-                  <div className="bg-muted rounded-lg p-1 inline-flex">
-                    <button onClick={() => setSupportType("onetime")} className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${supportType === "onetime" ? "bg-background shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>One-time</button>
-                    <button onClick={() => setSupportType("monthly")} className={`px-4 py-2 rounded-md text-sm font-bold transition-colors ${supportType === "monthly" ? "bg-background shadow-sm text-primary" : "text-muted-foreground hover:text-foreground"}`}>Monthly</button>
-                  </div>
-                </div>
-                <div className="text-center mb-6">
-                  <span className="text-5xl font-bold text-foreground">{supportType === "monthly" ? "$10" : "$50"}</span>
-                  {supportType === "monthly" && <span className="text-muted-foreground">/mo</span>}
-                </div>
-                <ul className="space-y-3 mb-8">
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Fund sensor deployment</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Support beekeeper education</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Receive impact reports</li>
-                </ul>
-                <Button className="w-full" asChild><Link to="/contact">Support</Link></Button>
-              </CardContent>
-            </Card>
-            <Card className="border-2 border-primary shadow-2xl relative">
-              <div className="absolute -top-3 left-1/2 -translate-x-1/2"><Badge className="bg-primary text-primary-foreground">Most Popular</Badge></div>
-              <CardContent className="p-8 pt-10">
-                <h3 className="text-xl font-bold text-center mb-6 text-foreground">Patron of the Hive</h3>
-                <div className="text-center mb-6">
-                  <span className="text-5xl font-bold text-foreground">{supportType === "monthly" ? "$100" : "$500"}</span>
-                  {supportType === "monthly" && <span className="text-muted-foreground">/mo</span>}
-                </div>
-                <ul className="space-y-3 mb-8">
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Partner with an intelligent hive</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Access to webinars &amp; events</li>
-                  <li className="flex items-center gap-2 text-sm text-foreground"><Check className="h-4 w-4 text-primary" /> Exclusive network insights</li>
-                </ul>
-                <Button className="w-full" asChild><Link to="/contact">Support</Link></Button>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      </section>
-
-            
-      {/* Bottom Partner CTA */}
-      <section className="py-20 bg-background border-t border-neutral-100">
-        <div className="container mx-auto px-4 max-w-3xl text-center space-y-5">
-          <h2 className="text-3xl sm:text-4xl font-bold text-foreground">Ready to Build With BeeYield?</h2>
-          <p className="text-muted-foreground text-base sm:text-lg">
-            Join Apisense, Intelligent Hives, and East African farmers in protecting colonies and scaling precision pollination.
-          </p>
-          <Button
-            size="lg"
-            className="h-13 px-10 rounded-2xl bg-[#1B9157] hover:bg-emerald-700 text-white font-bold shadow-lg shadow-[#1B9157]/20"
-            onClick={() => document.getElementById("be-a-partner")?.scrollIntoView({ behavior: "smooth" })}
-          >
-            <Handshake className="h-4 w-4 mr-2" /> Be a Partner <ArrowRight className="ml-2 h-4 w-4" />
-          </Button>
-        </div>
-      </section>
     </BeeYieldPageShell>
   );
 };
