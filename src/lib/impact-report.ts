@@ -6,8 +6,18 @@ export interface ImpactLiveStats {
   hive_count?: number | string;
 }
 
+export interface ImpactProblemPillar {
+  id: string;
+  number: string;
+  category: string;
+  problem: string;
+  solution: string;
+  technology: string;
+  achieved: string;
+}
+
 export const IMPACT_REPORT_FILENAME = "BeeYield-Impact-Report-2020-2026.pdf";
-export const IMPACT_REPORT_ID = "BY-IMP-2026-R3";
+export const IMPACT_REPORT_ID = "BY-IMP-2026-R4";
 
 /** Retail direct-sale benchmark: KES 1,000/kg (250g @ KES 250, 500g @ KES 500, 1kg @ KES 1,000) */
 export const HONEY_RETAIL_KES_PER_KG = 1000;
@@ -33,6 +43,48 @@ export const HONEY_SALES_TOTALS = {
   active2026Batches: 30,
 };
 
+export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
+  {
+    id: "colony-health-climate",
+    number: "01",
+    category: "Colony Losses, Disease & Dryland Heat Stress",
+    problem:
+      "Kenya loses 27.2% of managed honey bee colonies in a single active season (icipe 2023/24 survey — highest among surveyed countries), while Sub-Saharan Africa averages 21.3% losses (PLOS ONE 2022/23) and localized East African losses reach 66.4%. Late manual inspections miss Foulbrood, Nosema, Chalkbrood (triggered when brood cools near 30 C), Varroa, pesticide drift, predators, and >40 C dryland heatwaves.",
+    solution:
+      "Proactive, non-invasive colony health surveillance combined with zero-chemical mechanical biosecurity (anti-termite elevated stands, metal honey-badger trunk guards) and indigenous canopy shade restoration under Project Panda Miti.",
+    technology:
+      "20 ApiSense VitalSensor in-hive probes (deployed by BeeYield via our official partnership with ApiSense, Poland) monitoring brood temperature (34–36 C), humidity, VOC/pheromones, and bioacoustics, paired with Ceba AI (up to 95% disease recognition & 85% spread prediction) and BeeYield Dashboard.",
+    achieved:
+      "184+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive probes operating since June 2026 in both Langstroth and Kenyan log hives.",
+  },
+  {
+    id: "blind-pollination",
+    number: "02",
+    category: "Blind Pollination & Unrealized Farm Yields",
+    problem:
+      "Roughly 75% of high-value crops depend on insect pollination, yet East African orchards and smallholder farms routinely place unmonitored hives by guesswork—with zero visibility into frames-per-acre strength, pre-swarm biomass departure, or whether bees are actively foraging during peak bloom.",
+    solution:
+      "Data-backed Pollination Intelligence uniting calibrated In-Land Hives-Per-Acre placement modeling with real-time In-Hive vitality verification so farmers receive auditable pollination proof from drop-off to harvest.",
+    technology:
+      "1 In-Land PLIP field station, 2 continuous under-hive load-cell weight scales (Intelligent Hives & ApiSense partner fleet), solar LTE gateways with offline buffering, weather/satellite overlays, and BeeYield Grower Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight changes.",
+    achieved:
+      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily telemetry datapoints at 99.9% uptime.",
+  },
+  {
+    id: "honey-fraud-markets",
+    number: "03",
+    category: "Honey Adulteration & Unfair Beekeeper Markets",
+    problem:
+      "Honey is the third most adulterated food globally—European Commission 'From the Hives' testing found nearly 46% of imported honey samples suspected of cheap corn, rice, or beet syrup dilution and origin laundering. Opaque middlemen strip honest rural beekeepers of fair margins while misleading consumers.",
+    solution:
+      "End-to-end hive-to-jar traceability (HoneyTrace) backed by our strict 50/50 Ethical Harvest Rule (leaving half the honey in every hive for the bees), gentle cold extraction (<35 C), and direct retail access.",
+    technology:
+      "HoneyTrace QR batch verification (/verify), live BeeYield Dashboard integration (apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes & colony health inspections—zero made-up data), refractometer moisture certification (<18%), and downloadable 3-page per-batch PDF certificates.",
+    achieved:
+      "843.0 kg of 100% pure raw honey harvested across 423 batches (2020–2026) with an equal 843.0 kg left for bees (KES 843,000 direct retail benchmark), 30 active 2026 batches (60.0 kg, 16.8% moisture) live for QR scanning across 6 distribution hubs, and 41+ authentic field media dispatches openly published at beeyield.com/media.",
+  },
+];
+
 export const IMPACT_REPORT_METRICS = {
   managedHives: "184+",
   livePartnerIoTUnits: "23",
@@ -54,7 +106,7 @@ export const IMPACT_REPORT_METRICS = {
 const COLORS = {
   green: [27, 145, 87] as const,
   darkGreen: [20, 83, 45] as const,
-  gold: [180, 130, 12] as const,
+  amber: [180, 83, 9] as const,
   ink: [23, 23, 23] as const,
   body: [68, 64, 60] as const,
   muted: [115, 115, 115] as const,
@@ -63,7 +115,7 @@ const COLORS = {
   border: [229, 226, 218] as const,
 };
 
-const TOTAL_PAGES = 5;
+const TOTAL_PAGES = 6;
 
 function drawHeader(doc: jsPDF, title: string, subtitle?: string) {
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -124,17 +176,19 @@ function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.2): num
 }
 
 /**
- * Generates the official 5-page BeeYield Comprehensive Impact Report PDF (2020–2026),
- * covering Honey Production & Sales (2020–2026), Farmers & Precision Pollination,
- * Field Media Archive, Project Panda Miti, 23 Live Partner IoT Devices, and UN SDGs.
+ * Generates the official 6-page BeeYield Comprehensive Impact Report PDF (2020–2026),
+ * including the 3-Category Problem -> Solution -> Technology -> Achieved matrix,
+ * Honey Production & Sales (2020–2026), Farmers & Pollination, Field Media,
+ * 23 Live IoT Devices, Project Panda Miti, and UN SDGs.
  */
 export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
+  const tableW = pageWidth - 28;
   const hiveCount = liveStats?.hive_count ? `${liveStats.hive_count}` : IMPACT_REPORT_METRICS.managedHives;
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 1: Executive Summary, Problem Context & Core KPIs
+     PAGE 1: Executive Summary & Core Verified KPIs
   ═══════════════════════════════════════════════════════════════ */
   doc.setFillColor(...COLORS.green);
   doc.rect(0, 0, pageWidth, 4, "F");
@@ -172,14 +226,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     y,
   );
 
-  y = sectionHeading(doc, "2. The Regional Challenge", y + 1);
-  y = bodyParagraph(
-    doc,
-    `Managed colony losses remain severe across the region: ${IMPACT_REPORT_METRICS.kenyaColonyLoss} in Kenya and ${IMPACT_REPORT_METRICS.africaColonyLoss}. Meanwhile, European Commission testing found nearly 46% of imported honey samples suspected of syrup dilution or origin fraud, and farmers routinely pay for hive boxes without visibility into colony strength. BeeYield closes these gaps with verifiable IoT telemetry, ethical 50/50 harvesting, and hive-to-jar QR traceability.`,
-    y,
-  );
-
-  y = sectionHeading(doc, "3. Verified 2020–2026 Headline Impact Metrics", y + 1);
+  y = sectionHeading(doc, "2. Verified 2020–2026 Headline Impact Metrics", y + 2);
 
   const kpiCards = [
     { label: "Managed Hives (4 -> 184+)", value: `${hiveCount} Active Hives` },
@@ -193,12 +240,12 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   ];
 
   const colW = (pageWidth - 34) / 2;
-  const cardH = 14.5;
+  const cardH = 15.5;
   kpiCards.forEach((card, idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
     const x = 14 + col * (colW + 6);
-    const cy = y + row * (cardH + 3.5);
+    const cy = y + row * (cardH + 4);
 
     doc.setFillColor(...COLORS.surface);
     doc.roundedRect(x, cy, colW, cardH, 2.5, 2.5, "F");
@@ -209,20 +256,28 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.2);
     doc.setTextColor(...COLORS.muted);
-    doc.text(card.label.toUpperCase(), x + 4, cy + 5);
+    doc.text(card.label.toUpperCase(), x + 4, cy + 5.3);
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(10);
+    doc.setFontSize(10.2);
     doc.setTextColor(...COLORS.green);
-    doc.text(card.value, x + 4, cy + 11.2);
+    doc.text(card.value, x + 4, cy + 11.8);
   });
 
-  y += Math.ceil(kpiCards.length / 2) * (cardH + 3.5) + 6;
+  y += Math.ceil(kpiCards.length / 2) * (cardH + 4) + 8;
 
-  y = sectionHeading(doc, "4. The 50/50 Ethical Harvest Anchor", y);
+  y = sectionHeading(doc, "3. The 50/50 Ethical Harvest Anchor", y);
   y = bodyParagraph(
     doc,
-    `For every kilogram harvested (${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg cumulative 2020–2026), BeeYield leaves an equal 50% honey reserve (${HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg) inside the hives so colonies remain strong through semi-arid dry seasons. Zero added sugar, zero overheating (cold-spun <35 C), and zero chemical miticide shortcuts.`,
+    `For every kilogram harvested (${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg cumulative 2020–2026), BeeYield leaves an equal 50% honey reserve (${HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg) inside the hives so colonies stay resilient through semi-arid dry seasons. Zero added sugar, zero overheating (cold-spun <35 C), and zero harsh chemical shortcuts.`,
+    y,
+    9.2,
+  );
+
+  y = sectionHeading(doc, "4. Three Core Challenges Addressed (Detailed on Page 2)", y + 2);
+  y = bodyParagraph(
+    doc,
+    "01. Colony Losses, Disease & Dryland Heat Stress  |  02. Blind Pollination & Unrealized Farm Yields  |  03. Honey Adulteration & Unfair Beekeeper Markets.\nEach challenge is paired on Page 2 with BeeYield's Solution, Deployed Technology, and Verified Field Achievements.",
     y,
     9,
   );
@@ -230,7 +285,68 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawFooter(doc, 1, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 2: Honey Production & Sales Ledger (2020–2026)
+     PAGE 2: 3 Problem Categories -> Solution -> Technology -> Achieved
+  ═══════════════════════════════════════════════════════════════ */
+  doc.addPage();
+  drawHeader(
+    doc,
+    "Three Problems, Our Solutions, Technology & Achievements",
+    "Structured Category-by-Category Breakdown of BeeYield's Field Execution",
+  );
+
+  y = 32;
+  IMPACT_PROBLEM_PILLARS.forEach((pillar) => {
+    const startY = y;
+    // Measure required lines dynamically so boxes never clip or overlap
+    doc.setFontSize(8.2);
+    const pLines = doc.splitTextToSize(`Problem: ${pillar.problem}`, tableW - 8);
+    const sLines = doc.splitTextToSize(`Solution: ${pillar.solution}`, tableW - 8);
+    const tLines = doc.splitTextToSize(`Technology: ${pillar.technology}`, tableW - 8);
+    const aLines = doc.splitTextToSize(`What We Achieved: ${pillar.achieved}`, tableW - 8);
+
+    const boxH =
+      11 +
+      pLines.length * 3.8 +
+      sLines.length * 3.8 +
+      tLines.length * 3.8 +
+      aLines.length * 3.8 +
+      11;
+
+    doc.setFillColor(...COLORS.surface);
+    doc.roundedRect(14, startY, tableW, boxH, 2.5, 2.5, "F");
+    doc.setDrawColor(...COLORS.border);
+    doc.setLineWidth(0.35);
+    doc.roundedRect(14, startY, tableW, boxH, 2.5, 2.5, "S");
+
+    // Category Title Strip
+    doc.setFillColor(...COLORS.darkGreen);
+    doc.roundedRect(14, startY, tableW, 8, 2.5, 2.5, "F");
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    doc.setTextColor(255, 255, 255);
+    doc.text(`CATEGORY ${pillar.number} — ${pillar.category.toUpperCase()}`, 18, startY + 5.5);
+
+    let cy = startY + 12.5;
+    const renderSub = (lines: string[], color: readonly [number, number, number]) => {
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(8.2);
+      doc.setTextColor(...color);
+      doc.text(lines, 18, cy);
+      cy += lines.length * 3.8 + 2.4;
+    };
+
+    renderSub(pLines, COLORS.amber);
+    renderSub(sLines, COLORS.ink);
+    renderSub(tLines, COLORS.body);
+    renderSub(aLines, COLORS.darkGreen);
+
+    y = startY + boxH + 5;
+  });
+
+  drawFooter(doc, 2, TOTAL_PAGES);
+
+  /* ═══════════════════════════════════════════════════════════════
+     PAGE 3: Honey Production & Sales Ledger (2020–2026)
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
@@ -248,10 +364,8 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     8.8,
   );
 
-  // Table Header
   const tableX = 14;
-  const tableW = pageWidth - 28;
-  const cols = [15, 43, 21, 22, 16, 30, 35]; // sum = 182mm (A4 210 - 28 = 182)
+  const cols = [15, 43, 21, 22, 16, 30, 35];
   const headers = ["Year", "Honey Variety", "Harvest", "50% Bees", "Batches", "Retail (KES)", "Season Status"];
 
   doc.setFillColor(...COLORS.darkGreen);
@@ -297,7 +411,6 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     y += rowH;
   });
 
-  // Totals row
   doc.setFillColor(...COLORS.surfaceAlt);
   doc.rect(tableX, y, tableW, 8.5, "F");
   doc.setDrawColor(...COLORS.green);
@@ -323,7 +436,6 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   });
   y += 14;
 
-  // Active 2026 60kg Season Spotlight
   y = sectionHeading(doc, "6. Active 2026 60.0 kg Season Reserve & Distribution Hubs", y);
   doc.setFillColor(...COLORS.surface);
   doc.roundedRect(14, y, tableW, 38, 2.5, 2.5, "F");
@@ -353,10 +465,10 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     y += 5.2;
   });
 
-  drawFooter(doc, 2, TOTAL_PAGES);
+  drawFooter(doc, 3, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 3: Farmers, Precision Pollination & Field Media Archive
+     PAGE 4: Farmers, Precision Pollination & Field Media Archive
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
@@ -435,10 +547,10 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     y += mcLines.length * 4.3 + 2.8;
   });
 
-  drawFooter(doc, 3, TOTAL_PAGES);
+  drawFooter(doc, 4, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 4: IoT Devices Fleet & Project Panda Miti
+     PAGE 5: IoT Devices Fleet & Project Panda Miti
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
@@ -526,10 +638,10 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     py += ptLines.length * 4 + 2;
   });
 
-  drawFooter(doc, 4, TOTAL_PAGES);
+  drawFooter(doc, 5, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 5: Journey (2020–2026), UN SDGs, Links & Sign-Off
+     PAGE 6: Journey (2020–2026), UN SDGs, Links & Sign-Off
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
@@ -603,7 +715,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   doc.text("Leadership: Timothy Nduva (CEO & Co-Founder) • Carole Mumbe (COO & Co-Founder) • Agatha Ndinda (CTO & Co-Founder)", 14, y + 5.5);
   doc.text("Contact: info@beeyield.com • timothy@beeyield.com • +254 742 004 187 • https://www.beeyield.com", 14, y + 11);
 
-  drawFooter(doc, 5, TOTAL_PAGES);
+  drawFooter(doc, 6, TOTAL_PAGES);
   return doc;
 }
 

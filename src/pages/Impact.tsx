@@ -204,9 +204,8 @@ const Impact = () => {
                 {HONEY_SALES_2020_2026.map((row) => (
                   <tr
                     key={row.year}
-                    className={`border-b border-neutral-100 ${
-                      row.year === 2026 ? "bg-emerald-50/60 font-semibold" : "hover:bg-neutral-50"
-                    }`}
+                    className={`border-b border-neutral-100 ${row.year === 2026 ? "bg-emerald-50/60 font-semibold" : "hover:bg-neutral-50"
+                      }`}
                   >
                     <td className="py-3.5 px-4 font-bold text-neutral-900">{row.year}</td>
                     <td className="py-3.5 px-4 text-neutral-700">{row.honeyType}</td>
@@ -218,11 +217,10 @@ const Impact = () => {
                     </td>
                     <td className="py-3.5 px-4">
                       <span
-                        className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${
-                          row.year === 2026
+                        className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${row.year === 2026
                             ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
                             : "bg-neutral-100 text-neutral-600"
-                        }`}
+                          }`}
                       >
                         {row.status}
                       </span>
