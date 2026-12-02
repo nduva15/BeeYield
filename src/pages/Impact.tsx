@@ -17,6 +17,7 @@ import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
   HONEY_SALES_2020_2026,
   HONEY_SALES_TOTALS,
+  IMPACT_PROBLEM_PILLARS,
   type ImpactLiveStats,
 } from "@/lib/impact-report";
 
@@ -121,7 +122,7 @@ const Impact = () => {
               onClick={() => setReportModalOpen(true)}
             >
               <Mail className="mr-2 h-5 w-5" />
-              Download 5-Page 2020–2026 Impact Report (PDF)
+              Download 6-Page 2020–2026 Impact Report (PDF)
             </Button>
           </motion.div>
         </div>
@@ -155,6 +156,76 @@ const Impact = () => {
                   </CardContent>
                 </Card>
               </motion.div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* ═══════════════════════════════════════════════════════════════
+          2B. THREE PROBLEMS -> SOLUTION -> TECHNOLOGY -> WHAT WE ACHIEVED
+      ═══════════════════════════════════════════════════════════════ */}
+      <section className="py-20 bg-[#FAF9F5] border-t border-neutral-100">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="text-center max-w-3xl mx-auto mb-14">
+            <Badge className="mb-3 bg-rose-50 text-rose-700 border-rose-200">
+              Problem → Solution → Technology → Proof
+            </Badge>
+            <h2 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight mb-4">
+              Three Problems We Solve &amp; What We&apos;ve Achieved
+            </h2>
+            <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
+              Every BeeYield initiative maps directly from a documented regional breakdown to the field solution, deployed technology stack, and verified results on the ground.
+            </p>
+          </div>
+
+          <div className="space-y-6">
+            {IMPACT_PROBLEM_PILLARS.map((pillar) => (
+              <Card
+                key={pillar.id}
+                className="border border-neutral-200/80 shadow-sm hover:shadow-md transition-all overflow-hidden rounded-3xl bg-white"
+              >
+                <div className="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-black">
+                      {pillar.number}
+                    </span>
+                    <h3 className="text-base md:text-lg font-bold tracking-tight">{pillar.category}</h3>
+                  </div>
+                  <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                    Category {pillar.number}
+                  </span>
+                </div>
+
+                <CardContent className="p-6 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
+                  <div className="rounded-2xl bg-orange-50/70 border border-orange-200/70 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-orange-800 mb-2">
+                      1. The Problem
+                    </p>
+                    <p className="text-xs text-neutral-700 leading-relaxed">{pillar.problem}</p>
+                  </div>
+
+                  <div className="rounded-2xl bg-neutral-50 border border-neutral-200/70 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-neutral-800 mb-2">
+                      2. Our Solution
+                    </p>
+                    <p className="text-xs text-neutral-700 leading-relaxed">{pillar.solution}</p>
+                  </div>
+
+                  <div className="rounded-2xl bg-sky-50/60 border border-sky-200/70 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-sky-900 mb-2">
+                      3. Technology Deployed
+                    </p>
+                    <p className="text-xs text-neutral-700 leading-relaxed">{pillar.technology}</p>
+                  </div>
+
+                  <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-4">
+                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-900 mb-2">
+                      4. What We Have Achieved
+                    </p>
+                    <p className="text-xs text-emerald-950 font-medium leading-relaxed">{pillar.achieved}</p>
+                  </div>
+                </CardContent>
+              </Card>
             ))}
           </div>
         </div>
