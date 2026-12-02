@@ -49,7 +49,7 @@ const CommitmentPage = () => {
       description:
         "We provide training programs and a sustainable platform for smallholder farmers and youth to earn income through beekeeping, hive management, and pollination services.",
       impact: "50+ farmers trained on bee disease prevention & sustainable agriculture",
-      color: "from-red-500 to-red-600",
+      color: "from-amber-500 to-beeyield-orange",
       icon: Users,
     },
     {
@@ -86,7 +86,7 @@ const CommitmentPage = () => {
       description:
         "We create dignified work in rural areas: beekeepers get fair pay and a direct market for their honey.",
       impact: "Creating sustainable livelihoods for rural youth",
-      color: "from-rose-600 to-rose-700",
+      color: "from-amber-600 to-amber-700",
       icon: Building,
     },
     {

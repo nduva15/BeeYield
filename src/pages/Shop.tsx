@@ -466,7 +466,7 @@ const ProductCard = memo(({
               "backdrop-blur-sm shadow-sm font-black text-[10px] tracking-wider px-3 py-1.5 rounded-full border",
               inStock
                 ? "bg-emerald-50/90 text-emerald-700 border-emerald-200"
-                : "bg-red-50/90 text-red-700 border-red-200"
+                : "bg-amber-50/90 text-amber-800 border-amber-200"
             )}
           >
             {inStock ? "In Stock" : "Out of stock"}
@@ -1029,7 +1029,7 @@ const Shop = () => {
                           "backdrop-blur-sm shadow-sm font-black text-[10px] tracking-wider px-3 py-1.5 rounded-full border",
                           modalInStock
                             ? "bg-emerald-50/95 text-emerald-700 border-emerald-200"
-                            : "bg-red-50/95 text-red-700 border-red-200"
+                            : "bg-amber-50/95 text-amber-800 border-amber-200"
                         )}
                       >
                         {modalInStock

@@ -96,7 +96,7 @@ const PollinationReports: React.FC = () => {
                                 <span className={glass.microLabel}>{item.label}</span>
                                 <span className={cn(
                                     "text-sm font-bold",
-                                    item.danger ? "text-red-500" : item.highlight ? "text-emerald-600" : "text-foreground"
+                                    item.danger ? "text-amber-700" : item.highlight ? "text-emerald-600" : "text-foreground"
                                 )}>
                                     {item.value}
                                 </span>
@@ -146,7 +146,7 @@ const PollinationReports: React.FC = () => {
                             type: 'Audit Alert',
                             message: 'Manual override detected at Gate_Beta. Logging session.',
                             icon: AlertTriangle,
-                            iconClass: 'text-red-500',
+                            iconClass: 'text-amber-700',
                         },
                     ].map((log, i) => (
                         <div key={i} className="px-5 py-4 flex items-start gap-4 hover:bg-muted/20 transition-colors">

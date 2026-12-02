@@ -49,7 +49,7 @@ const Receipt = () => {
     if (!order) {
         return (
         <BeeYieldPageShell className="min-h-screen flex flex-col items-center justify-center gap-6 bg-[#F8FAFC] m-0">
-                <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center text-red-500">
+                <div className="w-20 h-20 bg-amber-50 rounded-full flex items-center justify-center text-amber-700">
                     <ShieldCheck className="w-10 h-10" />
                 </div>
                 <div className="text-center">

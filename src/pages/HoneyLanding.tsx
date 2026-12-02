@@ -273,8 +273,8 @@ const FeaturedProductsSection = ({ handleAddToCart, formatPrice, products }: {
                       });
                     }}
                     className={`absolute top-4 right-4 p-2.5 rounded-full backdrop-blur-md transition-all z-10 ${isInWishlist(product.id)
-                      ? "bg-red-50 text-red-500 shadow-sm"
-                      : "bg-[#FFF9F0]/60 text-neutral-400 hover:bg-[#FFF9F0] hover:text-red-500 hover:shadow-md translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0"
+                      ? "bg-amber-50 text-beeyield-orange shadow-sm"
+                      : "bg-[#FFF9F0]/60 text-neutral-400 hover:bg-[#FFF9F0] hover:text-beeyield-orange hover:shadow-md translate-x-2 opacity-0 group-hover:opacity-100 group-hover:translate-x-0"
                       }`}
                   >
                     <Heart className={`h-4 w-4 ${isInWishlist(product.id) ? "fill-current" : ""}`} />

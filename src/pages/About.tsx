@@ -253,7 +253,7 @@ const TIMELINE: YearMilestone[] = [
     image: "/images/story/2025-iot-pivot.jpg",
     imageAlt:
       "IoT sensors deployed on hives — the moment BeeYield pivoted to precision pollination",
-    color: "from-red-500 to-rose-600",
+    color: "from-amber-500 to-beeyield-orange",
     stats: [
       { label: "Honey Sold", value: "300 kg" },
       { label: "Pollination Started", value: "July 28" },
@@ -619,9 +619,9 @@ export default function About() {
                 icon: Heart,
                 title: "Family-Driven Innovation",
                 desc: "Founded by siblings Timothy (Finance, Marketing & IT — Strathmore University), Agatha (IT — Strathmore), and Carole (Project Management & Sales/Finance — Strathmore). Combining agricultural passion with world-class education and relentless work ethic.",
-                color: "text-rose-600",
-                border: "border-rose-200/80",
-                bg: "from-rose-50/70 via-white to-amber-50/40",
+                color: "text-amber-700",
+                border: "border-amber-200/80",
+                bg: "from-amber-50/70 via-white to-emerald-50/40",
               },
               {
                 icon: Sprout,
@@ -1075,7 +1075,7 @@ export default function About() {
                 icon: Thermometer,
                 title: "Temperature Monitoring",
                 desc: "Real-time in-hive and outside temperature tracking for colony health assessment",
-                color: "text-red-400",
+                color: "text-beeyield-orange",
               },
               {
                 icon: Scale,

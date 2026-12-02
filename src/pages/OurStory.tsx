@@ -172,7 +172,7 @@ const TIMELINE: YearMilestone[] = [
     year: "2025",
     title: "The Pivot — Protecting Our Bees",
     subtitle: "Crisis breeds innovation — from honey to precision pollination",
-    color: "from-red-500 to-rose-600",
+    color: "from-amber-500 to-beeyield-orange",
     stats: [
       { label: "Honey Sold", value: "300 kg" },
       { label: "Pollination Started", value: "July 28" },

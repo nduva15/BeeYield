@@ -847,7 +847,7 @@ const Checkout = () => {
                                                             {item.inStock ? (
                                                                 <Badge variant="outline" className="border-green-200 text-[#1B9157] bg-green-50">In Stock</Badge>
                                                             ) : (
-                                                                <Badge variant="outline" className="border-red-200 text-red-700 bg-red-50">Out of Stock</Badge>
+                                                                <Badge variant="outline" className="border-amber-200 text-amber-800 bg-amber-50">Out of Stock</Badge>
                                                             )}
                                                         </div>
 

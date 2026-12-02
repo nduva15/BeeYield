@@ -511,7 +511,7 @@ const BeeLearn = () => {
                     className="w-full h-full" 
                   />
                   <div className="absolute top-3 right-3 flex flex-col gap-2 items-end z-20">
-                    <Badge className="bg-red-500 text-white text-[8px] font-black border-none px-2 py-0.5 rounded-lg shadow-lg uppercase tracking-wider">PDF GUIDE</Badge>
+                    <Badge className="bg-beeyield-orange text-white text-[8px] font-black border-none px-2 py-0.5 rounded-lg shadow-lg uppercase tracking-wider">PDF GUIDE</Badge>
                   </div>
                 </div>
                 
@@ -757,9 +757,9 @@ const BeeLearn = () => {
                             inStock: true
                           });
                         }}
-                        className="p-2 rounded-full bg-white/80 backdrop-blur-md shadow-sm text-neutral-400 hover:text-red-500 transition-colors"
+                        className="p-2 rounded-full bg-white/80 backdrop-blur-md shadow-sm text-neutral-400 hover:text-beeyield-orange transition-colors"
                       >
-                        <Heart className={`h-4 w-4 ${isInWishlist(product.id) ? "fill-current text-red-500" : ""}`} />
+                        <Heart className={`h-4 w-4 ${isInWishlist(product.id) ? "fill-current text-beeyield-orange" : ""}`} />
                       </button>
                       
                       <div className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-amber-100/50 shadow-sm">

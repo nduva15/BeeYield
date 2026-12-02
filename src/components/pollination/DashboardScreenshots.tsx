@@ -75,7 +75,7 @@ export const DashboardScreenshots = ({
         >
           <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center gap-3">
             <div className="flex items-center gap-1.5">
-              <div className="w-2.5 h-2.5 rounded-full bg-red-400/80" />
+              <div className="w-2.5 h-2.5 rounded-full bg-beeyield-orange/80" />
               <div className="w-2.5 h-2.5 rounded-full bg-amber-400/80" />
               <div className="w-2.5 h-2.5 rounded-full bg-emerald-400/80" />
             </div>

@@ -209,7 +209,7 @@ const Media = () => {
         "BeeYield has been completely life changing for our farm. When a varroa mite infestation threatened our colonies, Apisense tech identified the hive unusual buzzing sounds early, warning us before the bees got sick. That timely intervention saved our hives and protected all 18 acres of blooming mangoes.",
       shortQuote: "BeeYield has been life changing. Apisense tech helped identify varroa in time to save our hives.",
       image: "/images/pollination/mango-orchard-pink-panicles.png",
-      badgeColor: "bg-rose-500/15 text-rose-800 border-rose-300 dark:text-rose-200",
+      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-200",
     },
     {
       id: "redempta",
@@ -291,7 +291,7 @@ const Media = () => {
       cropScientific: "Mangifera indica (Peak Bloom Canopy)",
       category: "Intense Floral Saturation",
       badge: "Prime Export Blossom Set",
-      badgeColor: "bg-rose-500/15 text-rose-700 border-rose-300 dark:text-rose-300",
+      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-300",
       description:
         "Dramatic close shot of a mature mango tree completely engulfed in thousands of dense pink and cream flower clusters against the open sky in Ndeini. Bees visit every flower cluster, helping turn blossoms into large, sweet fruit.",
       image: "/images/pollination/mango-tree-dense-pink-blossoms.png",
@@ -435,7 +435,7 @@ const Media = () => {
       cropScientific: "Mangifera indica (Canopy Bloom)",
       category: "Upper Canopy Bloom",
       badge: "Canopy in Full Bloom",
-      badgeColor: "bg-rose-500/15 text-rose-700 border-rose-300 dark:text-rose-300",
+      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-300",
       description:
         "Flowering mango panicles exhibiting vibrant pink hues across Farmer Christopher's 18-acre orchard in Kiunduani. Protected by Apisense early varroa detection, vigorous colonies push foragers into the high branches where natural wind pollination fails.",
       image: "/images/pollination/mango-orchard-pink-panicles.png",
@@ -1830,26 +1830,26 @@ const Media = () => {
 
           {/* Side-by-side comparison */}
           <div className="grid md:grid-cols-2 gap-8 mb-12">
-            <Card className="border-rose-300/40 bg-rose-50/10 dark:bg-rose-950/10 p-6 md:p-8 rounded-3xl">
+            <Card className="border-amber-300/50 bg-amber-50/40 dark:bg-amber-950/10 p-6 md:p-8 rounded-3xl">
               <div className="flex items-center gap-2 mb-4">
-                <span className="w-8 h-8 rounded-xl bg-rose-500/20 text-rose-700 flex items-center justify-center font-bold">✕</span>
+                <span className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center font-bold">✕</span>
                 <h3 className="font-black text-xl text-foreground">Problems with Ordinary Honey</h3>
               </div>
               <ul className="space-y-3 text-sm text-muted-foreground">
                 <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold shrink-0">•</span>
+                  <span className="text-amber-600 font-bold shrink-0">•</span>
                   <span><strong>Fake blends:</strong> Mixing mystery honey from unknown sources without any origin details.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold shrink-0">•</span>
+                  <span className="text-amber-600 font-bold shrink-0">•</span>
                   <span><strong>Added sugars:</strong> Feeding bees artificial sugar syrups or watering down honey after harvest.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold shrink-0">•</span>
+                  <span className="text-amber-600 font-bold shrink-0">•</span>
                   <span><strong>Hurting bee colonies:</strong> Taking all the honey from hives and leaving bees to starve.</span>
                 </li>
                 <li className="flex items-start gap-2">
-                  <span className="text-rose-500 font-bold shrink-0">•</span>
+                  <span className="text-amber-600 font-bold shrink-0">•</span>
                   <span><strong>Poor quality:</strong> Failing food safety tests due to high moisture or artificial fillers.</span>
                 </li>
               </ul>

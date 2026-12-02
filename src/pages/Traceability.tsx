@@ -1043,9 +1043,9 @@ const Traceability = () => {
                                             <span className="text-[9px] font-black text-emerald-700">Queen Present</span>
                                           </div>
                                         ) : traceData.sensor_snapshot?.queen_status === 'absent' ? (
-                                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-red-500/20 border border-red-500/30 rounded-full">
+                                          <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-500/15 border border-amber-500/30 rounded-full">
                                             <span className="text-[10px] leading-none">⚠️</span>
-                                            <span className="text-[9px] font-black text-red-600">Colony Alert</span>
+                                            <span className="text-[9px] font-black text-amber-800">Colony Alert</span>
                                           </div>
                                         ) : (
                                           <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-white border border-emerald-200 rounded-full">

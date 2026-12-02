@@ -182,7 +182,7 @@ const FlightMapping: React.FC = () => {
         if (typeof temperature === 'number' && temperature < 10) {
             return {
                 label: 'Grounded',
-                tone: 'text-red-600 bg-red-500/10 border-red-500/20',
+                tone: 'text-amber-800 bg-amber-500/15 border-amber-500/25',
                 detail: 'Temperature is below safe bee flight threshold.',
             };
         }

@@ -220,7 +220,7 @@ const BeeCalculatorSuite = () => {
                                 <CardContent className="p-6 space-y-4">
                                     <div className="flex items-center justify-between gap-4">
                                         <div><p className="text-[10px] font-black uppercase tracking-widest text-[#1B9157]">Deployment readiness</p><h3 className="mt-2 text-2xl font-black tracking-tight text-[#1A1A1A]">{healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'Ready for premium bloom' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'Ready with monitoring' : 'Hold and strengthen'}</h3></div>
-                                        <Badge className={cn(healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'bg-[#1B9157]/10 text-[#1B9157]' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'bg-amber-100 text-amber-700' : 'bg-red-100 text-red-700')}>{healthyHiveMetrics.deploymentReadiness}</Badge>
+                                        <Badge className={cn(healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'bg-[#1B9157]/10 text-[#1B9157]' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'bg-amber-100 text-amber-700' : 'bg-amber-100 text-amber-800')}>{healthyHiveMetrics.deploymentReadiness}</Badge>
                                     </div>
                                     <p className="text-sm font-semibold leading-relaxed text-gray-600">{healthyHiveMetrics.recommendation}</p>
                                 </CardContent>

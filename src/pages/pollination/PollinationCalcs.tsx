@@ -200,7 +200,7 @@ const PollinationCalcs: React.FC = () => {
                             <button
                                 onClick={() => setCalcInputs(prev => ({ ...prev, hives: (prev.hives || []).filter((_, i) => i !== idx) }))}
                                 aria-label={`Remove unit ${idx + 1}`}
-                                className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-red-100 text-red-600 flex items-center justify-center opacity-0 group-hover:opacity-100 shadow-sm transition-opacity"
+                                className="absolute -top-2 -right-2 w-6 h-6 rounded-full bg-amber-100 text-amber-800 flex items-center justify-center opacity-0 group-hover:opacity-100 shadow-sm transition-opacity"
                             >
                                 <Minus className="w-3 h-3" />
                             </button>
