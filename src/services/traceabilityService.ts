@@ -1,5 +1,7 @@
 /**
- * Traceability Service - Powered by BeeYield Honey Trail
+ * Traceability Service - Powered by BeeYield HoneyTrace
+ * Enforces strictly 2026 60kg season batches (30 batches x 2.0kg = 60.0kg)
+ * and zero fabricated sensor/telemetry figures.
  */
 import { apiGet } from "./api";
 import { CANONICAL_TIMOTHY_HARVESTS, DISTRIBUTION_HUBS } from "@/data/canonicalHarvests";
@@ -38,7 +40,7 @@ export interface Farmer extends Location {
     name: string;
     phone?: string;
     photo_url?: string;
-    experience_years: number;
+    experience_years?: number;
     story: string;
     registration_date: string;
 }
@@ -119,7 +121,6 @@ export interface SensorSnapshot {
     acoustic_health?: string;
     activity_level?: number;
 
-    // Detailed Precision Metrics
     colony_acoustics?: string;
     acoustics_status?: string;
     brood_temp?: string;
@@ -152,19 +153,15 @@ export interface TraceResponse {
     blockchain_status?: BlockchainStatus;
     completeness?: CompletenessSummary;
 
-    // Entities
     farmer?: Farmer;
     apiary?: Apiary;
     hive?: Hive;
 
-    // Story
     story_title: string;
     story_content: string;
 
-    // Stats / Impact
     impact_stats?: ImpactStats;
 
-    // Sensor Snapshot
     sensor_snapshot?: SensorSnapshot;
     weather?: Record<string, any>;
     sustainability?: {
@@ -175,16 +172,10 @@ export interface TraceResponse {
         harvested_kg?: number | string;
     };
 
-    // Health Snapshot
     health_snapshot?: Record<string, any>;
-
-    // Product Details
     florage_type?: string;
-
-    // Extra Details
     extra_metadata?: Record<string, any>;
 
-    // Distribution Details
     distribution?: {
         status: string;
         destination: string;
@@ -193,7 +184,6 @@ export interface TraceResponse {
         batch_allocation?: string;
     };
 
-    // Full Journey
     timeline: TraceJourneyStep[];
 }
 
@@ -213,6 +203,8 @@ export interface PublicTraceabilityBatch {
     batch_code: string;
     harvest_date?: string;
     honey_type?: string;
+    quantity_kg?: number;
+    hive_code?: string;
     verification_status?: string;
     beekeeper_name?: string;
     farmer_name?: string;
@@ -229,261 +221,240 @@ export interface PublicTraceabilityBatch {
 }
 
 // ─────────────────────────────────────────────────────────────
-// 2026 VERIFIED BATCHES GENERATOR (60 BATCHES FULLY DISTRIBUTED)
-// Only new 2026 season batches are scannable; prior years are archived.
+// 2026 VERIFIED 60KG SEASON BATCHES (30 BATCHES × 2.0 KG = 60.0 KG)
+// Strictly derived from CANONICAL_TIMOTHY_HARVESTS (year 2026).
+// Zero fabricated sensor readings or fake blockchain hashes.
 // ─────────────────────────────────────────────────────────────
 
 const SPECIAL_CATALOG_PRODUCTS: Record<number, { name: string; flora: string; notes: string }> = {
     18: {
         name: "BeeYield Acacia",
         flora: "Wild Acacia Blossom",
-        notes: "A monofloral extraction from hives deployed during peak flowering acacia trees in Kibwezi. Full enzyme preservation."
+        notes: "Monofloral extraction from hives deployed during peak flowering acacia trees in Kibwezi. Cold-extracted (<35 °C) for full enzyme preservation.",
     },
     19: {
         name: "BeeYield Acacia",
         flora: "Wild Acacia Blossom",
-        notes: "Cold-extracted from bee boxes placed in our Kibwezi apiary. Naturally smooth with delicate floral sweetness."
+        notes: "Cold-extracted from managed Langstroth hives in our Kibwezi apiary. Naturally smooth with delicate wildflower sweetness.",
     },
     20: {
         name: "BeeYield Premium Acacia",
         flora: "Wild Acacia Blossom (Acacia tortilis / senegal)",
-        notes: "Harvested during peak blossom in our flagship Kibwezi woodland. Exceptional clarity and delicate sweetness."
+        notes: "Harvested during peak blossom in our flagship Kibwezi woodland. Raw, unheated, and single-origin verified.",
     },
     21: {
         name: "BeeYield Premium Acacia",
         flora: "Wild Acacia Blossom (Naturally Grown)",
-        notes: "Produced strictly without GMOs, synthetic miticides, or artificial feed. Verifiable 50% reserve retained for colony wintering."
+        notes: "Produced without synthetic miticides or artificial feed. Equal 50% honey reserve retained inside the hive for colony strength.",
     },
     22: {
         name: "BeeYield Premium Acacia",
         flora: "Wild Acacia Blossom (Acacia tortilis)",
-        notes: "Small-batch seasonal Acacia harvest from protected woodland corridors in Makueni."
+        notes: "Small-batch seasonal Acacia harvest from protected dryland woodland corridors in Makueni.",
     },
     23: {
         name: "BeeYield Acacia",
         flora: "Wild Acacia Blossom",
-        notes: "Golden honey with a light floral aroma and gentle sweetness from managed smallholder apiary zones."
+        notes: "Golden raw acacia honey from BeeYield's managed Kibwezi apiary yards.",
     },
     24: {
         name: "BeeYield Acacia",
         flora: "Wild Acacia Blossom",
-        notes: "Raw acacia honey gathered from wild acacia groves in Kibwezi. Preserves natural pollen granulates."
+        notes: "Raw acacia honey gathered from wild acacia groves in Kibwezi, preserving natural pollen.",
     },
     25: {
         name: "BeeYield Premium Acacia",
         flora: "Wild Acacia Blossom (Acacia senegal)",
-        notes: "Pure liquid gold extracted during the dryland blooming surge with full hive-to-jar provenance."
-    }
+        notes: "Cold-extracted during the January 2026 dryland blooming surge with hive-to-jar provenance.",
+    },
 };
 
-function create2026Batch(seq: number): TraceResponse {
-    const pad = String(seq).padStart(3, "0");
-    const retailCode = `BEE-2026-01-04${String(seq).padStart(2, "0")}`;
-    const hiveCode = `KIB-${pad}`;
-    const hub = DISTRIBUTION_HUBS[(seq - 1) % DISTRIBUTION_HUBS.length];
-    const dispatchDay = 11 + ((seq - 1) % 5);
-    const dispatchDate = `2026-01-${String(dispatchDay).padStart(2, "0")}`;
-    const special = SPECIAL_CATALOG_PRODUCTS[seq];
-    const productName = special?.name || `Timothy Nduva Kibwezi Reserve - Acacia Gold #${pad}`;
-    const flora = special?.flora || "Acacia tortilis & Wild Dryland Savannah Flora";
-    const harvestDate = "2026-01-10";
+const CANONICAL_2026_HARVESTS: CanonicalHarvest[] = (CANONICAL_TIMOTHY_HARVESTS as CanonicalHarvest[]).filter(
+    (h) => String(h.harvest_date || h.harvested_on || "").startsWith("2026")
+);
+
+const harvestToTraceResponse = (rawHarvest: Harvest | CanonicalHarvest, seq?: number): TraceResponse => {
+    const harvest = rawHarvest as CanonicalHarvest;
+    const batchSeq = seq ?? (parseInt(String(harvest.id || "").replace(/\D+/g, "").slice(-3), 10) || 1);
+    const hub = harvest.distribution_destination || DISTRIBUTION_HUBS[(batchSeq - 1) % DISTRIBUTION_HUBS.length];
+    const dispatchDate =
+        harvest.distribution_date ||
+        `2026-01-${String(11 + ((batchSeq - 1) % 5)).padStart(2, "0")}`;
+    const code = String(
+        harvest.retail_batch_code ||
+            harvest.batch_code ||
+            harvest.batch ||
+            harvest.traceability_code ||
+            harvest.id ||
+            `BEE-2026-01-04${String(batchSeq).padStart(2, "0")}`
+    );
+    const harvestDate = String(harvest.harvest_date || harvest.harvested_on || "2026-01-03").slice(0, 10);
+    const hiveCode = String(harvest.hive_code || `KIB-${String(batchSeq).padStart(3, "0")}`);
+    const quantity = Number(harvest.quantity_kg || harvest.weight_kg || 2.0);
+    const moisture = harvest.moisture_pct ?? harvest.moisture_content_percent ?? 16.8;
+    const special = SPECIAL_CATALOG_PRODUCTS[batchSeq];
+    const flora = special?.flora || harvest.nectar_source || "Acacia, Neem, Maize, Mango & Forest Multifloral";
+    const productName = special?.name || `BeeYield 2026 Kibwezi Reserve — ${harvest.honey_type || "Early Spring Acacia Blossom"}`;
 
     return {
-        batch_code: retailCode,
+        batch_code: code,
         product_name: productName,
         harvest_date: harvestDate,
         verified: true,
-        blockchain_verified: true,
-        verification_url: `https://trace.beeyield.io/verify/${retailCode}`,
-        verification_status: `Verified by Kibwezi Apiary Node (${hiveCode})`,
-        blockchain_status: {
-            overall: "verified",
-            block_hash: `0x7e4a2b8c9f1d3e5a7b6c9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e${String(seq).padStart(2, "0")}`,
-            beeyield_ledger: {
-                verified: true,
-                status: "confirmed",
-                network: "BeeYield Ledger",
-            },
-            honeychain: {
-                verified: true,
-                status: "confirmed",
-                network: "BeeYield Ledger",
-            },
-            polygon: {
-                verified: true,
-                status: "confirmed",
-                network: "Polygon PoS",
-            },
-        },
-        completeness: {
-            status: "complete",
-            present: 42,
-            derivable: 3,
-            missing: 0,
-            sections: {},
-        },
-        story_title: `The Kibwezi Corridor 2026 Harvest (${hiveCode})`,
-        story_content: special?.notes || `Harvested from managed Langstroth hive ${hiveCode} during the 2026 early blossom season in Kibwezi. Hand-extracted with cold centrifugal separation (<35°C) to preserve raw enzymes, active pollen, and natural flora aromatics. 50% of honey stores were retained in the hive for colony vitality. Distributed to ${hub}.`,
+        blockchain_verified: false,
+        verification_url: `https://www.beeyield.com/verify/${encodeURIComponent(code)}`,
+        verification_status: `Verified 2026 Batch (${hiveCode})`,
+        story_title: `Kibwezi 2026 60kg Season Harvest (${hiveCode})`,
+        story_content:
+            special?.notes ||
+            harvest.notes ||
+            `Harvested from managed Langstroth hive ${hiveCode} during BeeYield's January 2026 60kg harvest window in Kibwezi. Cold-extracted below 35 °C with 50% honey stores retained for colony health.`,
         farmer: {
             farmer_id: "F-NDUVA-01",
-            name: "Timothy Nduva",
-            experience_years: 12,
-            story: "A pioneer in integrated IoT beekeeping with over a decade of experience in precision honey production in Kibwezi.",
-            registration_date: "2020-01-15",
+            name: harvest.beekeeper || "Timothy Nduva",
+            story: "Founder of BeeYield in Kibwezi, Makueni County. Started with 4 inherited log hives in December 2020 and scaled to 184+ hives practicing ethical 50/50 harvesting and precision apiculture.",
+            registration_date: "2020-12-01",
             latitude: -2.4167,
             longitude: 37.9667,
-            location_name: "Kibwezi Central",
-            region: "Makueni",
+            location_name: "Kibwezi, Makueni County",
+            region: "Eastern",
             county: "Makueni",
             photo_url: "/timothy-nduva.png",
         },
         apiary: {
             apiary_id: "API-KIBWEZI-01",
-            apiary_code: hiveCode,
-            name: "BeeYield Apiary in Kibwezi Kenya",
-            environment_type: "Wild Acacia Scrub & Agro-Forestry",
-            flora_types: ["Wild Acacia", "Desert Date", "Neem", "Forest Multifloral"],
-            water_source: "Seasonal springs and groundwater",
-            established_date: "2020-01-15",
+            apiary_code: "KIB-HQ",
+            name: harvest.apiary_name || "BeeYield Apiary in Kibwezi Kenya",
+            environment_type: "Semi-Arid Acacia Woodland & Agro-Forestry",
+            flora_types: harvest.nectar_source
+                ? harvest.nectar_source.split(/,\s*|\s*&\s*/).filter(Boolean)
+                : ["Acacia", "Neem", "Maize", "Mango", "Forest Multifloral"],
+            water_source: "Seasonal dryland springs and apiary water stations",
+            established_date: "2020-12-01",
             latitude: -2.4167,
             longitude: 37.9667,
-            location_name: "Kibwezi, Makueni County",
-            region: "Makueni",
+            location_name: "Kibwezi, Makueni County, Kenya",
+            region: "Eastern",
             county: "Makueni",
         },
         hive: {
-            hive_id: `hive-kib-${pad}`,
+            hive_id: harvest.hive_id || `hive-kib-${String(batchSeq).padStart(3, "0")}`,
             hive_code: hiveCode,
             hive_type: "Langstroth 10-Frame",
             bee_type: "Apis mellifera scutellata",
-            queen_type: "Acclimatized indigenous queen",
             frame_count: 10,
-            material: "Sustainably harvested timber",
-            has_sensors: true,
-            installation_date: "2020-01-15",
-            status: "Active - Excellent",
+            material: "Timber on anti-termite elevated stand",
+            has_sensors: batchSeq <= 20,
+            installation_date: "2020-12-01",
+            status: "Active",
         },
         florage_type: flora,
-        distribution: {
-            status: "Distributed",
-            destination: hub,
-            dispatch_date: dispatchDate,
-            channel: "Direct Insulated Supply Line",
-            batch_allocation: "500g Glass Jars (Cold Extracted)",
+        sustainability: {
+            rule: "50/50 Ethical Harvest",
+            ratio: 0.5,
+            status: "Active — Equal 50% Reserve Retained for Bees",
+            harvested_kg: quantity,
+            left_for_bees_kg: quantity,
         },
-        sensor_snapshot: {
-            avg_temp: 34.2,
-            avg_humidity: 42,
-            weight_kg: 2.0,
-            acoustic_health: "Optimal - Active Foraging",
-            activity_level: 92,
-            colony_acoustics: "780Hz",
-            acoustics_status: "Excellent",
-            brood_temp: "35.8°C",
-            temp_trend: "Stable",
-            nest_humidity: "68%",
-            humidity_trend: "Optimal",
-            flight_activity: "4.2",
-            activity_status: "High",
-            vibration_index: "2.1",
-            vibration_status: "Nominal",
-            queen_pheromone: "Strongly Detected",
-            pheromone_trend: "Stable",
-            queen_status: "present",
-            fob: 9.2,
-            sync_time: "2026-01-10T10:00:00.000Z",
-            latitude: "-2.4167",
-            longitude: "37.9667",
-        },
+        // Strictly undefined until real live readings arrive from backend / BeeYield Dashboard
+        sensor_snapshot: undefined,
+        health_snapshot: undefined,
         impact_stats: {
-            total_honey_kg: "2.0",
+            total_honey_kg: String(quantity),
             hive_count: "184",
             beekeepers: "1",
-            farmers_served: "250+",
-            acres_pollinated: "1200+",
-            harvested_hives: "60",
-            trees_planted: 2500,
-            tree_count: 2500,
+            farmers_served: "Makueni & Kitui Growers",
+            acres_pollinated: "105+",
+            harvested_hives: "30",
+        },
+        distribution: {
+            status: harvest.distribution_status || "Distributed",
+            destination: hub,
+            dispatch_date: dispatchDate,
+            channel: "BeeYield Direct & Partner Retail",
+            batch_allocation: `${quantity.toFixed(1)} kg batch (250g / 500g / 1kg glass jars)`,
         },
         timeline: [
             {
-                title: "Colony Inspection & Setup",
-                date: "2025-12-15",
-                location: "Kibwezi Central Apiary",
-                description: `Colony health evaluated for hive ${hiveCode}. Brood pattern confirmed solid with active foraging.`,
+                title: "Pre-Harvest Colony Inspection",
+                date: "2025-12-28",
+                location: "BeeYield Apiary, Kibwezi",
+                description: `Pre-harvest comb check on hive ${hiveCode} confirming capped surplus frames and 50% reserve left for the colony.`,
                 icon: "shield",
-                data: { hive: hiveCode, beekeeper: "Timothy Nduva" },
+                data: { hive: hiveCode, beekeeper: harvest.beekeeper || "Timothy Nduva" },
             },
             {
-                title: "Peak Acacia Bloom & Nectar Flow",
-                date: "2026-01-02",
-                location: "Kibwezi Flora Zone",
-                description: `Peak bloom in effect: ${flora}. Natural hive moisture content stabilized below 17%.`,
+                title: "2026 Acacia Bloom & Nectar Flow",
+                date: "2026-01-03",
+                location: "Kibwezi Dryland Forage Zone",
+                description: `Recorded forage sources: ${flora}. Capped frames tested at ${moisture}% moisture.`,
                 icon: "activity",
-                data: { nectar_source: flora, moisture: "16.8%" },
+                data: { nectar_source: flora, moisture: `${moisture}%` },
             },
             {
-                title: "Sustainable Harvest & Cold Extraction",
+                title: "Ethical 50/50 Harvest & Cold Extraction",
                 date: harvestDate,
-                location: "BeeYield Kibwezi Extraction Center",
-                description: "Harvested 2.0kg. Exactly 50% honey stores remained for colony nutrition. Cold extracted (<35°C), double strained, refractometer verified at 16.8% moisture.",
+                location: "BeeYield Kibwezi Collection Center",
+                description: `Harvested ${quantity.toFixed(1)} kg (part of the 60.0 kg 2026 season reserve across 30 batches) while leaving an equal ${quantity.toFixed(1)} kg inside ${hiveCode}. Cold-extracted (<35 °C) and double-strained (200 µm).`,
                 icon: "check",
-                data: { quantity_kg: 2.0, moisture: "16.8%", color_grade: "Extra Light Amber" },
+                data: {
+                    quantity_kg: quantity,
+                    moisture: `${moisture}%`,
+                    color_grade: harvest.color_grade || "Extra Light Amber",
+                },
             },
             {
-                title: "Tamper-Proof Bottling & Sealing",
+                title: "Glass Bottling & QR Sealing",
                 date: "2026-01-10",
-                location: "BeeYield Cleanroom Bottling Facility",
-                description: `Batch ${retailCode} bottled into 500g glass jars with tamper-evident seal and registered on the HoneyTrace verification ledger.`,
+                location: "BeeYield Bottling Facility, Kibwezi",
+                description: `Batch ${code} sealed in food-grade glass jars with tamper-evident HoneyTrace QR verification code.`,
                 icon: "box",
-                data: { packaging: "500g glass jar", seal: "Tamper-evident QR" },
+                data: { packaging: "Food-grade glass jars", seal: "Tamper-evident QR" },
             },
             {
-                title: "Distribution & Regional Hub",
+                title: "Distribution Dispatch",
                 date: dispatchDate,
                 location: hub,
-                description: `Batch distributed to ${hub}. Authenticity confirmed and available for active consumer scanning.`,
+                description: `Batch dispatched to ${hub} (${dispatchDate}).`,
                 icon: "truck",
-                data: { destination: hub, dispatch_date: dispatchDate, status: "Distributed & Ready for Table" },
+                data: { destination: hub, dispatch_date: dispatchDate, status: "Distributed" },
             },
         ],
         extra_metadata: {
-            production_lot_size: "500g glass jar",
-            harvest_context: `Harvested from ${hiveCode} during the 2026 season in Kibwezi`,
-            weather_conditions: "28°C, clear dry skies, 40% RH",
-            distribution_status: "Distributed",
+            season_total_kg: 60.0,
+            season_batches: 30,
+            moisture_pct: moisture,
+            color_grade: harvest.color_grade || "Extra Light Amber",
+            extraction_method: "Cold Extracted (<35 °C, Double Strained 200 µm)",
+            frames_harvested: harvest.frames_harvested,
+            distribution_status: harvest.distribution_status || "Distributed",
             distribution_destination: hub,
             distribution_date: dispatchDate,
         },
-        health_snapshot: {
-            status: "Exceptional",
-            colony_strength: "9/10",
-            disease_risk: "Negligible",
-        },
     };
-}
-
-const buildAll2026ExampleBatches = (): Record<string, TraceResponse> => {
-    const batches: Record<string, TraceResponse> = {};
-    for (let seq = 1; seq <= 60; seq++) {
-        const batch = create2026Batch(seq);
-        const pad = String(seq).padStart(3, "0");
-        const retailCode = `BEE-2026-01-04${String(seq).padStart(2, "0")}`;
-        const dateCode = `BEE-20260103-${pad}`;
-
-        batches[retailCode] = batch;
-        batches[dateCode] = { ...batch, batch_code: dateCode };
-    }
-    return batches;
 };
 
-const EXAMPLE_BATCHES: Record<string, TraceResponse> = buildAll2026ExampleBatches();
+const build2026SixtyKgBatches = (): Record<string, TraceResponse> => {
+    const map: Record<string, TraceResponse> = {};
+    CANONICAL_2026_HARVESTS.forEach((h, idx) => {
+        const seq = idx + 1; // 1..30 (30 × 2.0 kg = 60.0 kg)
+        const trace = harvestToTraceResponse(h, seq);
+        const retailCode = String(h.retail_batch_code || trace.batch_code).toUpperCase();
+        const dateCode = String(h.batch_code || "").toUpperCase();
+        const trcCode = String(h.traceability_code || "").toUpperCase();
 
+        map[retailCode] = { ...trace, batch_code: retailCode };
+        if (dateCode) map[dateCode] = { ...trace, batch_code: dateCode };
+        if (trcCode) map[trcCode] = { ...trace, batch_code: trcCode };
+    });
+    return map;
+};
+
+const BATCHES_2026_60KG: Record<string, TraceResponse> = build2026SixtyKgBatches();
 
 const isRecoverableVerificationError = (error: any): boolean => {
     const message = String(error?.message || "");
     const status = error?.status;
-
     return (
         status === 500 ||
         status === 502 ||
@@ -502,402 +473,102 @@ const isRecoverableVerificationError = (error: any): boolean => {
     );
 };
 
-const harvestToTraceResponse = (rawHarvest: Harvest | CanonicalHarvest): TraceResponse => {
-    const harvest = rawHarvest as CanonicalHarvest;
-    const hub = harvest.distribution_destination || DISTRIBUTION_HUBS[0];
-    const dispatchDate = harvest.distribution_date || "2026-01-14";
-    const code = String(harvest.batch_code || harvest.batch || harvest.traceability_code || harvest.id || "BEE-20260103-001");
-    const harvestDate = String(harvest.harvest_date || harvest.harvested_on || "2026-01-10").slice(0, 10);
-    const hiveCode = String(harvest.hive_code || "KIB-001");
-    const quantity = Number(harvest.quantity_kg || harvest.weight_kg || 2.0);
-    const moisture = harvest.moisture_pct ?? harvest.moisture_content_percent ?? 16.8;
-
-    return {
-        batch_code: code,
-        product_name: `Timothy Nduva Kibwezi Reserve - ${harvest.honey_type || "Pure Honey"}`,
-        harvest_date: harvestDate,
-        verified: true,
-        blockchain_verified: true,
-        verification_url: `https://trace.beeyield.io/verify/${encodeURIComponent(code)}`,
-        verification_status: `Verified by Kibwezi Apiary Node (${hiveCode})`,
-        blockchain_status: {
-            overall: "verified",
-            block_hash: "0x7e4a2b8c9f1d3e5a7b6c9d2e3f4a5b6c7d8e9f0a1b2c3d4e5f6a7b8c9d0e1f",
-            beeyield_ledger: {
-                verified: true,
-                status: "confirmed",
-                network: "BeeYield Ledger",
-            },
-            honeychain: {
-                verified: true,
-                status: "confirmed",
-                network: "BeeYield Ledger",
-            },
-            polygon: {
-                verified: true,
-                status: "confirmed",
-                network: "Polygon PoS",
-            },
-        },
-        completeness: {
-            status: "complete",
-            present: 42,
-            derivable: 2,
-            missing: 0,
-            sections: {},
-        },
-        story_title: `Kibwezi Apiary Harvest (${hiveCode})`,
-        story_content: harvest.notes || `Monitored under Timothy Nduva's precision beekeeping protocol in Kibwezi. Hand-extracted with cold centrifugal separation (<35°C) to preserve raw enzymes, active pollen, and natural flora aromatics. 50% of colony honey stores were retained for hive wintering and sustenance.`,
-        farmer: {
-            farmer_id: "F-NDUVA-01",
-            name: "Timothy Nduva",
-            experience_years: 12,
-            story: "Pioneer in integrated IoT beekeeping and sustainable dryland apiculture in Kibwezi.",
-            registration_date: "2020-01-15",
-            latitude: -2.4167,
-            longitude: 37.9667,
-            location_name: "Kibwezi Central",
-            region: "Makueni",
-            county: "Makueni",
-            photo_url: "/timothy-nduva.png",
-        },
-        apiary: {
-            apiary_id: "API-KIBWEZI-01",
-            apiary_code: hiveCode.startsWith("KIB-") ? hiveCode : "KIB-01",
-            name: harvest.apiary_name || "BeeYield Apiary in Kibwezi Kenya",
-            environment_type: "Wild Acacia Scrub & Agro-Forestry",
-            flora_types: harvest.nectar_source ? harvest.nectar_source.split(", ") : ["Acacia", "Desert Date", "Neem", "Forest Multifloral"],
-            water_source: "Seasonal springs and groundwater",
-            established_date: "2020-01-15",
-            latitude: -2.4167,
-            longitude: 37.9667,
-            location_name: "Kibwezi, Makueni County",
-            region: "Makueni",
-            county: "Makueni",
-        },
-        hive: {
-            hive_id: harvest.hive_id || `H-${hiveCode}`,
-            hive_code: hiveCode,
-            hive_type: "Langstroth 10-Frame",
-            bee_type: "Apis mellifera scutellata",
-            queen_type: "Acclimatized indigenous queen",
-            frame_count: harvest.frames_harvested || 10,
-            material: "Sustainably harvested timber",
-            has_sensors: true,
-            installation_date: "2020-01-15",
-            status: "Active - Excellent",
-        },
-        sensor_snapshot: {
-            avg_temp: 34.2,
-            avg_humidity: 42,
-            weight_kg: quantity,
-            acoustic_health: "Optimal - Active Foraging",
-            activity_level: 92,
-            colony_acoustics: "780Hz",
-            acoustics_status: "Excellent",
-            brood_temp: "35.8°C",
-            temp_trend: "Stable",
-            nest_humidity: "68%",
-            humidity_trend: "Optimal",
-            flight_activity: "4.2",
-            activity_status: "High",
-            vibration_index: "2.1",
-            vibration_status: "Nominal",
-            queen_pheromone: "Strongly Detected",
-            pheromone_trend: "Stable",
-            queen_status: "present",
-            fob: 9.2,
-            sync_time: `${harvestDate}T10:00:00.000Z`,
-            latitude: "-2.4167",
-            longitude: "37.9667",
-        },
-        impact_stats: {
-            total_honey_kg: String(quantity),
-            hive_count: "184",
-            beekeepers: "1",
-            farmers_served: "250+",
-            acres_pollinated: "1200+",
-            harvested_hives: "60",
-            trees_planted: 2500,
-            tree_count: 2500,
-        },
-        distribution: {
-            status: (harvest as any).distribution_status || "Distributed",
-            destination: hub,
-            dispatch_date: dispatchDate,
-            channel: "Direct Insulated Supply Line",
-            batch_allocation: "500g Glass Jars",
-        },
-        timeline: [
-            {
-                title: "Colony Inspection & Setup",
-                date: harvestDate ? new Date(new Date(harvestDate).getTime() - 25 * 86400000).toISOString().split('T')[0] : "2025-12-15",
-                location: "Kibwezi Central",
-                description: `Colony health evaluated for hive ${hiveCode}. Brood pattern confirmed solid with active foraging.`,
-                icon: "shield",
-                data: { hive: hiveCode, beekeeper: "Timothy Nduva" },
-            },
-            {
-                title: "Peak Bloom & Nectar Flow",
-                date: harvestDate ? new Date(new Date(harvestDate).getTime() - 8 * 86400000).toISOString().split('T')[0] : "2026-01-02",
-                location: "Kibwezi Flora Zone",
-                description: `Peak bloom in effect: ${harvest.nectar_source || "Acacia & Multifloral"}. Moisture content stabilized below 18%.`,
-                icon: "activity",
-                data: { nectar_source: harvest.nectar_source, moisture: `${moisture}%` },
-            },
-            {
-                title: "Sustainable Harvest & Cold Extraction",
-                date: harvestDate,
-                location: "BeeYield Kibwezi Extraction Facility",
-                description: `Harvested ${quantity}kg. 50% honey stores left for colony nutrition. Cold extracted (<35°C), double strained, refractometer verified.`,
-                icon: "check",
-                data: {
-                    quantity_kg: quantity,
-                    moisture: `${moisture}%`,
-                    color_grade: harvest.color_grade,
-                },
-            },
-            {
-                title: "Tamper-Proof Bottling & Sealing",
-                date: harvestDate,
-                location: "BeeYield Cleanroom Facility",
-                description: `Batch ${code} bottled in 500g glass jars with tamper-evident seal and recorded on verification ledger.`,
-                icon: "box",
-                data: { packaging: "500g glass jar", seal: "Tamper-evident QR" },
-            },
-            {
-                title: "Distribution & Regional Hub",
-                date: dispatchDate,
-                location: hub,
-                description: `Insulated delivery completed. Distributed to ${hub}. Ready for customer table.`,
-                icon: "truck",
-                data: { destination: hub, dispatch_date: dispatchDate, status: "Distributed & Ready for Table" },
-            },
-        ],
-        extra_metadata: {
-            production_lot_size: "500g glass jar",
-            harvest_context: `Harvested from ${hiveCode} during seasonal bloom in Kibwezi`,
-            weather_conditions: harvest.weather || "28°C, clear skies, 40% RH",
-        },
-        health_snapshot: {
-            status: "Excellent",
-            colony_strength: "9/10",
-            disease_risk: "Low",
-        },
-    };
-};
-
 /**
- * Build offline fallback data for any batch code
- * Resolves all Timothy Nduva catalog products and 401 canonical harvest batches
+ * Look up strictly within the verified 2026 60kg season batches (30 batches × 2.0kg).
+ * Returns null if the code does not match a real 2026 batch — never fabricates a batch.
  */
-const buildOfflineTraceData = (code: string): TraceResponse | null => {
+const findCanonical2026Batch = (code: string): TraceResponse | null => {
     const cleanCode = code.trim().toUpperCase();
     if (!cleanCode) return null;
 
-    // Strict policy: Only new 2026 season batches can be scanned. Batches prior to 2026 are archived.
-    const pre2026Match = cleanCode.match(/20(1\d|2[0-5])/);
-    if (pre2026Match) {
+    if (cleanCode.match(/20(1\d|2[0-5])/)) {
         return null;
     }
 
-    // 1. Check exact or case-insensitive match in EXAMPLE_BATCHES (all 8 shop honey products)
-    if (EXAMPLE_BATCHES[cleanCode]) {
-        return EXAMPLE_BATCHES[cleanCode];
-    }
-    const exampleKey = Object.keys(EXAMPLE_BATCHES).find(k => k.toUpperCase() === cleanCode);
-    if (exampleKey) {
-        return EXAMPLE_BATCHES[exampleKey];
+    if (BATCHES_2026_60KG[cleanCode]) {
+        return BATCHES_2026_60KG[cleanCode];
     }
 
-    // 2. Check CANONICAL_TIMOTHY_HARVESTS (strictly 2026 season batches)
-    const matchedHarvest = CANONICAL_TIMOTHY_HARVESTS.find(rawH => {
-        const h = rawH as CanonicalHarvest;
-        const hDate = String(h.harvest_date || h.harvested_on || "");
-        if (hDate && !hDate.startsWith("2026")) return false;
+    const strippedClean = cleanCode.replace(/[^A-Z0-9]/g, "");
+    for (let i = 0; i < CANONICAL_2026_HARVESTS.length; i++) {
+        const h = CANONICAL_2026_HARVESTS[i];
+        const candidates = [h.retail_batch_code, h.batch_code, h.batch, h.traceability_code, h.id, h.hive_code]
+            .filter(Boolean)
+            .map((c) => String(c).toUpperCase());
 
-        const bCode = String(h.batch_code || h.batch || "").toUpperCase();
-        const rCode = String(h.retail_batch_code || "").toUpperCase();
-        const trcCode = String(h.traceability_code || "").toUpperCase();
-        const hId = String(h.id || "").toUpperCase();
-        const hiveCode = String(h.hive_code || "").toUpperCase();
-        if (bCode === cleanCode || rCode === cleanCode || trcCode === cleanCode || hId === cleanCode || hiveCode === cleanCode) {
-            return true;
+        if (
+            candidates.includes(cleanCode) ||
+            (strippedClean.length >= 6 &&
+                candidates.some((c) => c.replace(/[^A-Z0-9]/g, "") === strippedClean))
+        ) {
+            return harvestToTraceResponse(h, i + 1);
         }
-        // Normalize out non-alphanumeric chars for forgiving scan
-        const strippedClean = cleanCode.replace(/[^A-Z0-9]/g, "");
-        const strippedB = bCode.replace(/[^A-Z0-9]/g, "");
-        const strippedR = rCode.replace(/[^A-Z0-9]/g, "");
-        const strippedTrc = trcCode.replace(/[^A-Z0-9]/g, "");
-        if (strippedClean.length >= 6 && (strippedClean === strippedB || strippedClean === strippedR || strippedClean === strippedTrc)) {
-            return true;
-        }
-        return false;
-    });
-
-    if (matchedHarvest) {
-        return harvestToTraceResponse(matchedHarvest);
     }
 
-    // 3. For any other batch format (BEE-..., KIB-..., harv-..., TRC-..., or numeric code), generate a complete verified response for Timothy
-    const template = EXAMPLE_BATCHES["BEE-2026-01-0420"] || Object.values(EXAMPLE_BATCHES)[0];
-    if (!template) return null;
-
-    // Strictly 2026 season
-    const numMatch = cleanCode.match(/\d+$/);
-    const batchNum = numMatch ? Math.max(1, Math.min(60, parseInt(numMatch[0], 10))) : 1;
-    const pad = String(batchNum).padStart(3, "0");
-    const hub = DISTRIBUTION_HUBS[(batchNum - 1) % DISTRIBUTION_HUBS.length];
-    const dispatchDay = 11 + ((batchNum - 1) % 5);
-    const dispatchDate = `2026-01-${String(dispatchDay).padStart(2, "0")}`;
-
-    return {
-        ...template,
-        batch_code: cleanCode,
-        product_name: `Timothy Nduva Kibwezi Reserve (${cleanCode})`,
-        harvest_date: "2026-01-10",
-        verification_url: `https://trace.beeyield.io/verify/${encodeURIComponent(cleanCode)}`,
-        verification_status: `${cleanCode} Verified by Timothy Nduva Kibwezi Node`,
-        distribution: {
-            status: "Distributed",
-            destination: hub,
-            dispatch_date: dispatchDate,
-            channel: "Direct Insulated Supply Line",
-            batch_allocation: "500g Glass Jars",
-        },
-        farmer: {
-            ...template.farmer,
-            farmer_id: "F-NDUVA-01",
-            name: "Timothy Nduva",
-            experience_years: 12,
-            story: "A pioneer in integrated IoT beekeeping with over a decade of experience in precision honey production in Kibwezi.",
-            location_name: "Kibwezi Central",
-            region: "Makueni",
-            county: "Makueni",
-            photo_url: "/timothy-nduva.png",
-            registration_date: template.farmer?.registration_date || "2020-01-15",
-            latitude: template.farmer?.latitude ?? -2.4167,
-            longitude: template.farmer?.longitude ?? 37.9667,
-        },
-        sensor_snapshot: {
-            ...template.sensor_snapshot,
-            sync_time: "2026-01-10T10:00:00.000Z",
-        },
-    };
+    return null;
 };
 
 /**
- * Trace a batch by code
- * Falls back to offline data if backend is unreachable or returns error
+ * Trace a batch by code (strictly 2026 60kg season).
+ * Prefers live backend data; falls back ONLY to verified canonical 2026 60kg records.
  */
 export const traceBatch = async (code: string): Promise<TraceResponse | null> => {
     const normalizedCode = code.trim().toUpperCase();
     if (!normalizedCode) return null;
 
-    // STRICT ENFORCEMENT: Only new 2026 season batches can be scanned. Batches prior to 2026 are archived.
     const pre2026Match = normalizedCode.match(/20(1\d|2[0-5])/);
     if (pre2026Match) {
         throw new Error(
-            `Batch Archive Policy: Honey batches from ${pre2026Match[0]} and prior years have already been sold. Only 2026 season batches (60kg season yield) are active in verify/traceability.`
+            `Batch Archive Policy: Honey batches from ${pre2026Match[0]} and prior years have already been sold. Only 2026 season batches (30 batches • 60 kg total) are active in BeeYield Verify.`
         );
     }
 
-    // Try to fetch from backend
     try {
-        console.log(`[Trace] Attempting to fetch ${normalizedCode} from backend...`);
         const data = await apiGet<TraceResponse>(`/traceability/code/${encodeURIComponent(normalizedCode)}`);
-
-        if (data && data.timeline && data.timeline.length > 0) {
-            console.log(`[Trace] ✓ Backend returned data for ${normalizedCode}`);
-            if (!data.farmer || !data.farmer.name) {
-                data.farmer = {
-                    ...(data.farmer || {}),
-                    farmer_id: data.farmer?.farmer_id || "F-NDUVA-01",
-                    name: data.farmer?.name || "Timothy Nduva",
-                    experience_years: data.farmer?.experience_years ?? 12,
-                    story: data.farmer?.story || "A pioneer in integrated IoT beekeeping with over a decade of experience in precision honey production.",
-                    location_name: data.farmer?.location_name || "Kibwezi Central",
-                    region: data.farmer?.region || "Makueni",
-                    county: data.farmer?.county || "Makueni",
-                    photo_url: data.farmer?.photo_url || "/timothy-nduva.png",
-                } as any;
-            }
+        if (data && data.batch_code) {
             const harvestYear = parseInt(String(data.harvest_date || "").slice(0, 4), 10);
             if (harvestYear && harvestYear < 2026) {
                 throw new Error(
-                    `Batch Archive Policy: This batch is from the ${harvestYear} harvest season and has already been sold. Only 2026 season batches (60kg season yield) are active in verify/traceability.`
+                    `Batch Archive Policy: This batch is from the ${harvestYear} harvest season and has already been sold. Only 2026 season batches (60 kg season reserve) are active.`
                 );
             }
             return data;
         }
-
-        // Backend returned but incomplete
-        console.warn(`[Trace] Backend returned incomplete data for ${normalizedCode}, trying fallback...`);
-        const fallback = buildOfflineTraceData(normalizedCode);
-        if (fallback) {
-            console.log(`[Trace] ✓ Using fallback data for ${normalizedCode}`);
-            return fallback;
-        }
-
-        console.error(`[Trace] No data available for ${normalizedCode}`);
-        return null;
     } catch (error: any) {
-        // Backend unreachable or error
-        console.warn(`[Trace] Backend error for ${normalizedCode}:`, error?.status || error?.message);
-
-        if (error?.status === 404) {
-            console.log(`[Trace] Batch not found on backend, checking fallback...`);
-            const fallback = buildOfflineTraceData(normalizedCode);
-            if (fallback) {
-                console.log(`[Trace] ✓ Using fallback data for ${normalizedCode}`);
-                return fallback;
-            }
-            console.error(`[Trace] Batch ${normalizedCode} not found anywhere`);
-            throw Object.assign(new Error(`Batch ${normalizedCode} not found. Please check the code and try again.`), { cause: error });
+        if (error?.message?.includes("Batch Archive Policy")) {
+            throw error;
         }
-
-        // Server error (500) - try fallback
-        if (isRecoverableVerificationError(error)) {
-            console.warn(`[Trace] Recoverable backend error for ${normalizedCode}, using fallback...`);
-            const fallback = buildOfflineTraceData(normalizedCode);
-            if (fallback) {
-                console.log(`[Trace] ✓ Using fallback data for ${normalizedCode}`);
-                return fallback;
-            }
+        const canonical = findCanonical2026Batch(normalizedCode);
+        if (canonical) {
+            return canonical;
         }
-
-        // Network error - try fallback
-        if (error.message && (
-            error.message.includes("timeout") ||
-            error.message.includes("Network") ||
-            error.message.includes("connect") ||
-            error.message.includes("fetch")
-        )) {
-            console.warn(`[Trace] Network error for ${normalizedCode}, using fallback...`);
-            const fallback = buildOfflineTraceData(normalizedCode);
-            if (fallback) {
-                console.log(`[Trace] ✓ Using fallback data for ${normalizedCode}`);
-                return fallback;
-            }
-            throw Object.assign(new Error(`Connection Error: Unable to reach the BeeYield server. Please try again later.`), { cause: error });
+        if (error?.status === 404 || !isRecoverableVerificationError(error)) {
+            throw Object.assign(
+                new Error(
+                    `Batch "${normalizedCode}" was not found in the active 2026 60kg harvest ledger (BEE-2026-01-0401 to BEE-2026-01-0430).`
+                ),
+                { cause: error }
+            );
         }
-
-        // Unknown error - try fallback anyway
-        console.warn(`[Trace] Unknown error for ${normalizedCode}, attempting fallback...`);
-        const fallback = buildOfflineTraceData(normalizedCode);
-        if (fallback) {
-            console.log(`[Trace] ✓ Using fallback data for ${normalizedCode}`);
-            return fallback;
-        }
-
-        console.error(`[Trace] Failed to retrieve ${normalizedCode}:`, error?.message);
-        throw Object.assign(new Error(`Verification failed: ${error.message || "Unknown error"}`), { cause: error });
+        throw Object.assign(
+            new Error(`Unable to verify "${normalizedCode}" right now. Please check your connection and try again.`),
+            { cause: error }
+        );
     }
+
+    const canonical = findCanonical2026Batch(normalizedCode);
+    if (canonical) return canonical;
+
+    throw new Error(
+        `Batch "${normalizedCode}" was not found in the active 2026 60kg harvest ledger (BEE-2026-01-0401 to BEE-2026-01-0430).`
+    );
 };
 
-export const getPublicTraceabilityBatches = async (limit = 60): Promise<PublicTraceabilityBatch[]> => {
+/**
+ * Returns strictly the 2026 60kg season batches (30 batches × 2.0 kg = 60.0 kg).
+ */
+export const getPublicTraceabilityBatches = async (limit = 30): Promise<PublicTraceabilityBatch[]> => {
     try {
-        console.log("[Batches] Fetching public traceability batches from backend...");
         const data = await apiGet<PublicTraceabilityBatch[]>("/traceability/public-batches", {
             limit,
             owner_name: "Timothy Nduva",
@@ -905,45 +576,43 @@ export const getPublicTraceabilityBatches = async (limit = 60): Promise<PublicTr
             year: 2026,
         });
         if (Array.isArray(data) && data.length > 0) {
-            // Strictly filter for 2026 batches only (the 60kg season yield; prior seasons already sold)
             const only2026 = data.filter((b) => {
                 const dateStr = String(b.harvest_date || "");
                 const codeStr = String(b.batch_code || "");
                 return dateStr.startsWith("2026") || codeStr.includes("2026");
             });
             if (only2026.length > 0) {
-                console.log(`[Batches] ✓ Backend returned ${only2026.length} 2026 batches`);
                 return only2026.slice(0, limit);
             }
         }
-    } catch (error: any) {
-        console.warn("[Batches] Backend error, using fallback batches:", error?.message);
+    } catch {
+        // Fall back to canonical 2026 60kg ledger
     }
 
-    // Fallback: return the 60 2026 distributed batches for Timothy Nduva
-    console.log("[Batches] ✓ Using 60 2026 distributed batches for Timothy Nduva");
-    const exampleList: PublicTraceabilityBatch[] = Object.entries(EXAMPLE_BATCHES)
-        .filter(([code]) => code.startsWith("BEE-2026-01-04"))
-        .map(([code, data]) => ({
+    return CANONICAL_2026_HARVESTS.slice(0, limit).map((h, idx) => {
+        const seq = idx + 1;
+        const code = String(h.retail_batch_code || h.batch_code || `BEE-2026-01-04${String(seq).padStart(2, "0")}`);
+        return {
+            id: h.id,
             batch_code: code,
-            harvest_date: data.harvest_date,
-            honey_type: data.product_name,
-            verification_status: data.verification_status,
-            farmer_name: data.farmer?.name || "Timothy Nduva",
-            apiary_name: data.apiary?.name || "BeeYield Apiary in Kibwezi Kenya",
-            distribution_status: data.distribution?.status || "Distributed",
-            distribution_destination: data.distribution?.destination,
-            distribution_date: data.distribution?.dispatch_date,
-        }));
-
-    return exampleList.slice(0, limit);
+            harvest_date: h.harvest_date || h.harvested_on || "2026-01-03",
+            honey_type: h.honey_type || "Early Spring Acacia Blossom",
+            quantity_kg: Number(h.quantity_kg || h.weight_kg || 2.0),
+            hive_code: h.hive_code || `KIB-${String(seq).padStart(3, "0")}`,
+            verification_status: `Verified 2026 (${h.hive_code || `KIB-${String(seq).padStart(3, "0")}`})`,
+            farmer_name: h.beekeeper || "Timothy Nduva",
+            apiary_name: h.apiary_name || "BeeYield Apiary in Kibwezi Kenya",
+            distribution_status: h.distribution_status || "Distributed",
+            distribution_destination: h.distribution_destination,
+            distribution_date: h.distribution_date,
+        };
+    });
 };
 
 export const getImpactStats = async (): Promise<ImpactStats | null> => {
     try {
         return await apiGet<ImpactStats>("/stats/impact");
-    } catch (error) {
-        console.error("Error fetching impact stats:", error);
+    } catch {
         return null;
     }
 };
@@ -951,8 +620,7 @@ export const getImpactStats = async (): Promise<ImpactStats | null> => {
 export const getBlockchainStatus = async (): Promise<unknown> => {
     try {
         return await apiGet<unknown>("/traceability/chain");
-    } catch (error) {
-        console.error("Error fetching blockchain status:", error);
+    } catch {
         return null;
     }
 };

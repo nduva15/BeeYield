@@ -15,6 +15,8 @@ import { useToast } from "@/hooks/use-toast";
 import { Html5QrcodeScanner } from "html5-qrcode";
 import { PDFDownloadLink } from "@react-pdf/renderer";
 import HoneyTracePDF from "@/components/HoneyTracePDF";
+import BatchDashboardDataPanel from "@/components/BatchDashboardDataPanel";
+import { loadBatchDashboardData, type BatchDashboardData } from "@/services/traceDashboardData";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { cn } from "@/lib/utils";
 import {
@@ -44,7 +46,7 @@ import {
 } from "@/lib/traceabilityNarrative";
 
 export const DEFAULT_EXAMPLE_CODES = Array.from(
-  { length: 60 },
+  { length: 30 },
   (_, i) => `BEE-2026-01-04${String(i + 1).padStart(2, "0")}`
 );
 
@@ -57,6 +59,8 @@ const Traceability = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [exampleCodes, setExampleCodes] = useState<string[]>(DEFAULT_EXAMPLE_CODES);
   const [apiaryWeather, setApiaryWeather] = useState<ApiaryWeatherSummary | null>(null);
+  const [dashboardData, setDashboardData] = useState<BatchDashboardData | null>(null);
+  const [dashboardLoading, setDashboardLoading] = useState(false);
   const [companyStory, setCompanyStory] = useState<CompanyStory | null>(null);
   const [companyStats, setCompanyStats] = useState<CompanyStat[]>([]);
   const [esgMetrics, setEsgMetrics] = useState<ESGMetric[]>([]);
@@ -212,7 +216,7 @@ const Traceability = () => {
     let active = true;
 
     const loadExampleCodes = async () => {
-      const batches = await getPublicTraceabilityBatches(60);
+      const batches = await getPublicTraceabilityBatches(30);
       if (!active || batches.length === 0) return;
 
       const liveCodes = Array.from(
@@ -261,23 +265,33 @@ const Traceability = () => {
   useEffect(() => {
     let active = true;
 
-    const loadWeather = async () => {
-      if (!traceData?.apiary?.apiary_id) {
+    const loadDashboard = async () => {
+      if (!traceData) {
+        setDashboardData(null);
         setApiaryWeather(null);
+        setDashboardLoading(false);
         return;
       }
 
-      const summary = await beeyieldService.getApiaryWeatherSummary(traceData.apiary.apiary_id);
-      if (!active) return;
-      setApiaryWeather(summary);
+      setDashboardLoading(true);
+      try {
+        const loaded = await loadBatchDashboardData(traceData);
+        if (!active) return;
+        setDashboardData(loaded);
+        setApiaryWeather(loaded.weatherSummary);
+      } catch (err) {
+        console.warn("Dashboard trace sync skipped:", err);
+      } finally {
+        if (active) setDashboardLoading(false);
+      }
     };
 
-    void loadWeather();
+    void loadDashboard();
 
     return () => {
       active = false;
     };
-  }, [traceData?.apiary?.apiary_id]);
+  }, [traceData]);
 
   // Scroll to results when trace data is loaded
   useEffect(() => {
@@ -427,11 +441,11 @@ const Traceability = () => {
   const communityMetric = companyStats.find((stat) => /farmer|beekeeper|community/i.test(stat.stat_key) || /farmer|beekeeper|community/i.test(stat.stat_label));
   const esgHighlights = esgMetrics.slice(0, 3);
   const traceStoryParagraphs = buildDeepTraceabilityStory(traceData);
-  const harvestFacts = buildHarvestFacts(traceData);
+  const harvestFacts = buildHarvestFacts(traceData, dashboardData);
   const purityFacts = buildPurityAssuranceFacts(traceData);
   const conservationFacts = buildConservationFacts(traceData);
-  const sensorFacts = buildSensorFacts(traceData);
-  const weatherFacts = buildWeatherFacts(traceData, apiaryWeather).map((item) => {
+  const sensorFacts = buildSensorFacts(traceData, dashboardData);
+  const weatherFacts = buildWeatherFacts(traceData, dashboardData?.weatherSummary ?? apiaryWeather).map((item) => {
     if (item.value !== missingDataLabel) return item;
     return item;
   });
@@ -551,8 +565,100 @@ const Traceability = () => {
         </div>
       </section>
 
+
+      {/* ─── THE PROBLEM & OUR SOLUTION (BEFORE VERIFY) ─── */}
+      <section className="py-20 bg-white relative overflow-hidden border-b border-neutral-100">
+        <div className="container mx-auto px-4 relative z-10">
+          <div className="max-w-4xl mx-auto text-center mb-14">
+            <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full mb-5 inline-flex items-center gap-2">
+              <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
+              Why Verify Matters
+            </Badge>
+            <h2 className="text-3xl sm:text-5xl font-bold text-neutral-900 tracking-tight mb-5">
+              The Problem With Fake Honey &amp; <br />
+              <span className="text-beeyield-green">Our Verified Solution</span>
+            </h2>
+            <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-6 rounded-full" />
+            <p className="text-base sm:text-lg text-neutral-600 leading-relaxed max-w-3xl mx-auto font-medium">
+              Honey is one of the most adulterated food products in the world. Before you scan your 2026 BeeYield jar below, see what is broken in conventional honey supply chains—and how BeeYield connects every batch directly to real dashboard records.
+            </p>
+          </div>
+
+          <div className="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto">
+            {/* The Problem */}
+            <div className="bg-[#FFF9F5] border border-orange-200/80 rounded-[2.25rem] p-8 sm:p-10 relative overflow-hidden flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-orange-100 border border-orange-200 rounded-full text-orange-800 text-xs font-bold mb-5">
+                  <ShieldAlert className="h-4 w-4 text-orange-600" />
+                  The Problem
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-4 tracking-tight">
+                  Adulterated Honey &amp; Blind Supply Chains
+                </h3>
+                <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
+                  European Commission &ldquo;From the Hives&rdquo; testing found nearly 46% of imported honey samples suspected of syrup dilution or origin laundering—undercutting honest Kenyan beekeepers and misleading families.
+                </p>
+                <div className="space-y-3 mb-6">
+                  {[
+                    "Dilution with cheap corn, rice, and beet syrups disguised as pure honey",
+                    "Unknown farm origin—no link to the actual apiary, hive, or beekeeper",
+                    "High-heat processing and ultrafiltration stripping raw enzymes and pollen",
+                    "Zero visibility into colony health, forage sources, or ethical harvesting",
+                  ].map((risk, i) => (
+                    <div key={i} className="flex items-start gap-3">
+                      <div className="h-5 w-5 rounded-full bg-orange-200 text-orange-800 flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">
+                        ✕
+                      </div>
+                      <span className="text-sm text-neutral-700 font-medium">{risk}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="p-4 bg-white/85 rounded-2xl border border-orange-200/60 text-xs text-neutral-600 font-medium italic">
+                Without verifiable hive-to-jar records, buyers are forced to trust a label with zero field proof.
+              </div>
+            </div>
+
+            {/* Our Solution */}
+            <div className="bg-[#F0F7F0] border border-emerald-200/80 rounded-[2.25rem] p-8 sm:p-10 relative overflow-hidden flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="inline-flex items-center gap-2 px-4 py-1.5 bg-emerald-100 border border-emerald-300 rounded-full text-emerald-800 text-xs font-bold mb-5">
+                  <LockIcon className="h-3.5 w-3.5 text-emerald-700" />
+                  Our Solution
+                </div>
+                <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-4 tracking-tight">
+                  Real Dashboard Data Linked to Every 2026 Jar
+                </h3>
+                <p className="text-neutral-700 leading-relaxed mb-6 text-sm sm:text-base font-medium">
+                  <strong className="text-neutral-900 font-bold">BeeYield Verify</strong> ties every 2026 60 kg season batch (30 batches × 2.0 kg) directly to our live BeeYield Dashboard—so you inspect real apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes, and colony health records.
+                </p>
+                <div className="space-y-3 mb-6">
+                  {[
+                    "Strictly 2026 60 kg verified reserve (30 individual 2.0 kg batches, KIB-001 to KIB-030)",
+                    "Direct BeeYield Dashboard sync: daily temperature averages, humidity, weight changes & inspections",
+                    "Cold-extracted below 35 °C with 50% honey left in every hive for bee nutrition",
+                    "Per-batch downloadable 3-page PDF certificate showing only real available records—zero made-up data",
+                  ].map((feature, i) => (
+                    <div key={i} className="flex items-start gap-3">
+                      <div className="h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
+                        <Check className="h-3.5 w-3.5 text-emerald-800" />
+                      </div>
+                      <span className="text-sm text-neutral-800 font-semibold">{feature}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="p-4 bg-white/85 rounded-2xl border border-emerald-200/80 text-xs text-emerald-800 font-semibold flex items-center gap-2">
+                <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0" />
+                <span>Scan or select any 2026 batch below to inspect live records and download its PDF certificate.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Trace Your Honey Section */}
-      <div className="py-24 -mt-16 relative z-20">
+      <div className="py-20 bg-[#FAF9F5] relative z-20 border-b border-neutral-100">
         <div className="container mx-auto px-6 lg:px-12">
           <div className="mx-auto max-w-5xl">
             <Card className="border-none shadow-2xl overflow-hidden bg-[#FFF9F0]/95 backdrop-blur-md rounded-[2.5rem]">
@@ -604,11 +710,11 @@ const Traceability = () => {
                         <div className="flex items-center justify-between mb-3">
                           <p className="text-xs font-black text-slate-400">2026 Harvest Season • Active Batches</p>
                           <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-full">
-                            {exampleCodes.length} Batches (60kg • 2026 Only)
+                            {exampleCodes.length} Batches • 60 kg (2026 Only)
                           </span>
                         </div>
                         <p className="text-[11px] text-slate-500 mb-3 font-medium">
-                          Active verification is restricted to 2026 harvest batches (60kg season reserve). Pre-2026 harvests have already been sold and are archived:
+                          Active verification displays strictly the 2026 60 kg harvest reserve (30 batches × 2.0 kg). Prior seasons are sold and archived:
                         </p>
                         <div className="flex flex-wrap gap-2 max-h-48 overflow-y-auto pr-1">
                           {exampleCodes.map(code => (
@@ -795,7 +901,38 @@ const Traceability = () => {
                     </Badge>
 
                     <h2 className="text-3xl font-black text-neutral-900 tracking-tight">BeeYield Trace Report</h2>
-                    <p className="text-neutral-600 font-medium">Batch: <span className="text-[#1B9157] font-bold">{traceData?.batch_code}</span> • <span className="text-amber-700 font-bold text-xs uppercase tracking-wider">Verified Pure Honey</span></p>
+                    <p className="text-neutral-600 font-medium">Batch: <span className="text-[#1B9157] font-bold">{traceData?.batch_code}</span> • <span className="text-amber-700 font-bold text-xs uppercase tracking-wider">2026 60 kg Season • Verified Pure Honey</span></p>
+                    {traceData && (
+                      <div className="mt-4 flex justify-center">
+                        <PDFDownloadLink
+                          document={
+                            <HoneyTracePDF
+                              traceData={traceData}
+                              weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather}
+                              dashboardData={dashboardData}
+                            />
+                          }
+                          fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
+                        >
+                          {({ loading: pdfLoading }) => (
+                            <Button
+                              size="sm"
+                              disabled={pdfLoading || dashboardLoading}
+                              className="bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-full px-6 h-10 shadow-md inline-flex items-center gap-2"
+                            >
+                              {pdfLoading || dashboardLoading ? (
+                                <Loader2 className="h-4 w-4 animate-spin" />
+                              ) : (
+                                <FileDown className="h-4 w-4" />
+                              )}
+                              {dashboardLoading
+                                ? "Loading Dashboard Data..."
+                                : `Download PDF (${traceData.batch_code})`}
+                            </Button>
+                          )}
+                        </PDFDownloadLink>
+                      </div>
+                    )}
                   </div>
 
                   {/* Mission Story Section */}
@@ -858,6 +995,15 @@ const Traceability = () => {
                       <Badge className="bg-emerald-100 text-[#1B9157] border-emerald-200 px-4 py-2 rounded-xl font-bold text-sm">SDG 15: Life on Land</Badge>
                     </div>
                   </div>
+
+                  {/* Real BeeYield Dashboard Data (Apiary, Hive, Farmer, Forage, Weather, Daily Temp Averages, Humidity, Weight Changes, Colony Health) */}
+                  {traceData && (
+                    <BatchDashboardDataPanel
+                      traceData={traceData}
+                      dashboardData={dashboardData}
+                      loading={dashboardLoading}
+                    />
+                  )}
 
                   {/* Real-time Hive Metrics (Dashboard Data) */}
                   <div className="hidden mb-12">
@@ -1621,7 +1767,7 @@ const Traceability = () => {
                   <div className="pt-6 flex flex-col sm:flex-row gap-4">
                     {traceData && (
                       <PDFDownloadLink
-                        document={<HoneyTracePDF traceData={traceData} weatherSummary={apiaryWeather} />}
+                        document={<HoneyTracePDF traceData={traceData} weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather} dashboardData={dashboardData} />}
                         fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
                         className="w-full sm:flex-1"
                       >
@@ -1646,101 +1792,6 @@ const Traceability = () => {
         </div>
       </div>
 
-      {/* ─── SECTION 1: THE HONEY CRISIS & BEEYIELD TRACE BLOCKCHAIN ─── */}
-      <section className="py-24 bg-white relative overflow-hidden border-b border-neutral-100">
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="max-w-4xl mx-auto text-center mb-16">
-            <Badge className="bg-amber-500/10 text-amber-800 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full mb-6 inline-flex items-center gap-2">
-              <AlertTriangle className="h-3.5 w-3.5 text-amber-600" />
-              Real Honey Promise
-            </Badge>
-            <h2 className="text-3xl sm:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
-              Know Exactly Where Your <br />
-              <span className="text-beeyield-green">Honey Comes From</span>
-            </h2>
-            <div className="h-1.5 w-24 bg-beeyield-green mx-auto mb-8 rounded-full" />
-            <p className="text-lg sm:text-xl text-neutral-600 leading-relaxed max-w-3xl mx-auto font-medium">
-              Real honey is pure, natural, and healthy. But unfortunately, much of the honey sold in stores is watered down with cheap syrups and artificial sweeteners. We do things differently.
-            </p>
-          </div>
-
-          <div className="grid lg:grid-cols-2 gap-8 max-w-6xl mx-auto mb-12">
-            {/* The Authenticity Challenge Card */}
-            <div className="bg-[#FFF9F5] border border-orange-200/80 rounded-[2.5rem] p-8 sm:p-12 relative overflow-hidden flex flex-col justify-between shadow-sm">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-orange-200/30 rounded-bl-[100px] pointer-events-none" />
-              <div>
-                <div className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-orange-100 border border-orange-200 rounded-full text-orange-800 text-xs font-bold mb-6">
-                  <ShieldAlert className="h-4 w-4 text-orange-600" />
-                  The Growing Challenge
-                </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-6 tracking-tight">
-                  The Problem With Fake Honey
-                </h3>
-                <p className="text-neutral-700 leading-relaxed mb-6 font-medium">
-                  Ensuring the quality and authenticity of honey is a growing challenge for the global food industry. Non-authentic honey regularly appears throughout the supply chain due to blending low-quality batches or the addition of additives such as syrups, colours, and flavours.
-                </p>
-                <div className="space-y-3.5 mb-8">
-                  {[
-                    "Blending low-quality batches to disguise product origin and quality",
-                    "Addition of additives such as cheap industrial syrups (corn, rice, beet)",
-                    "Artificial colours, chemical clarifying agents, and synthetic flavours",
-                    "Expensive, slow spot testing that fails to detect sophisticated syrup blends",
-                  ].map((risk, i) => (
-                    <div key={i} className="flex items-start gap-3">
-                      <div className="h-5 w-5 rounded-full bg-orange-200 text-orange-800 flex items-center justify-center shrink-0 mt-0.5 text-xs font-bold">
-                        ✕
-                      </div>
-                      <span className="text-sm text-neutral-700 font-medium">{risk}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="p-4 bg-white/80 rounded-2xl border border-orange-200/60 text-xs text-neutral-600 font-medium italic">
-                Diluted honey hurts honest farmers and tricks families. Clear records keep everyone honest.
-              </div>
-            </div>
-
-            {/* The BeeYield Trace Solution Card */}
-            <div className="bg-[#F0F7F0] border border-emerald-200/80 rounded-[2.5rem] p-8 sm:p-12 relative overflow-hidden flex flex-col justify-between shadow-sm">
-              <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-200/40 rounded-bl-[100px] pointer-events-none" />
-              <div>
-                <div className="inline-flex items-center gap-2.5 px-4 py-1.5 bg-emerald-100 border border-emerald-300 rounded-full text-emerald-800 text-xs font-bold mb-6">
-                  <LockIcon className="h-3.5 w-3.5 text-emerald-700" />
-                  BeeYield • Pure Honey Guarantee
-                </div>
-                <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 mb-6 tracking-tight">
-                  Honest Honey From Hive to Jar
-                </h3>
-                <p className="text-neutral-700 leading-relaxed mb-6 font-medium">
-                  <strong className="text-neutral-900 font-bold">BeeYield Trace</strong> lets you follow real honey from the hive to your home.
-                </p>
-                <p className="text-neutral-700 leading-relaxed mb-6 font-medium">
-                  You can see exactly who cared for the bees, when the honey was harvested, and the test results proving it is 100% pure.
-                </p>
-                <div className="space-y-3.5 mb-8">
-                  {[
-                    "Permanent, tamper-proof records for every single harvest",
-                    "Direct records connecting every jar to real beekeepers and hives",
-                    "Complete tracking through harvesting, careful handling, and bottling",
-                    "Meets strict food safety standards so you can be sure your honey is genuine",
-                  ].map((feature, i) => (
-                    <div key={i} className="flex items-start gap-3">
-                      <div className="h-5 w-5 rounded-full bg-emerald-200 text-emerald-800 flex items-center justify-center shrink-0 mt-0.5">
-                        <Check className="h-3.5 w-3.5 text-emerald-800" />
-                      </div>
-                      <span className="text-sm text-neutral-800 font-semibold">{feature}</span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-              <div className="p-4 bg-white/80 rounded-2xl border border-emerald-200/80 text-xs text-emerald-800 font-semibold flex items-center gap-2">
-                <ShieldCheck className="h-4 w-4 text-beeyield-green shrink-0" />
-                <span>Complete confidence in origin, safety, and compliance at every touchpoint.</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
 
       {/* ─── SECTION 2: WHAT IS A HONEY TRACEABILITY SYSTEM? ("ONE STEP FORWARD, ONE STEP BACKWARD") ─── */}
       <section className="py-24 bg-[#FAF9F5] relative overflow-hidden border-b border-neutral-100">
