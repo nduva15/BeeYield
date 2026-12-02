@@ -1,1135 +1,766 @@
-import React, { useState, useEffect } from "react";
+import React, { useEffect, useState } from "react";
 import { useLocation, Link } from "react-router-dom";
 import {
+  Activity,
   ArrowRight,
-  Sprout,
-  MapPin,
+  Box,
   Calendar,
-  TrendingUp,
-  Users,
-  Quote,
+  Camera,
+  Check,
+  CheckCircle2,
   ChevronLeft,
   ChevronRight,
-  User,
-  Sparkles,
-  Camera,
-  CheckCircle2,
-  Layers,
-  Radio,
-  ShieldCheck,
-  Award,
-  QrCode,
+  Cpu,
   Droplets,
-  Scale,
-  Box,
-  Truck,
   FileCheck,
-  Check,
+  Layers,
+  MapPin,
+  QrCode,
+  Radio,
+  Scale,
+  ShieldCheck,
+  Sprout,
+  Truck,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
-import { HIVE_TO_HONEY_VALUE_CHAIN, BEEYIELD_TRACEABILITY_STORY } from "@/lib/traceabilityNarrative";
 import {
-  Carousel,
-  CarouselContent,
-  CarouselItem,
-  CarouselNext,
-  CarouselPrevious,
-} from "@/components/ui/carousel";
+  HIVE_TO_HONEY_VALUE_CHAIN,
+  BEEYIELD_TRACEABILITY_STORY,
+} from "@/lib/traceabilityNarrative";
+import { BLOG_POSTS } from "@/data/blogPosts";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { cn } from "@/lib/utils";
-import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 
-const Media = () => {
+type MediaTab = "bee" | "honey";
+type FieldCategory = "all" | "in-hive" | "in-land" | "farms" | "dashboards";
+
+interface FieldDispatch {
+  id: string;
+  title: string;
+  category: Exclude<FieldCategory, "all">;
+  categoryLabel: string;
+  hardwareOrCrop: string;
+  location: string;
+  date: string;
+  image: string;
+  thumbLabel: string;
+  summary: string;
+  telemetryInsight: string;
+  highlights: string[];
+  linkTo: string;
+  linkLabel: string;
+}
+
+interface CropHighlight {
+  id: string;
+  crop: string;
+  scientificName: string;
+  locations: string;
+  image: string;
+  badge: string;
+  summary: string;
+  metrics: { label: string; value: string }[];
+  notes: string[];
+}
+
+interface HoneyDispatch {
+  id: string;
+  title: string;
+  location: string;
+  batchReference: string;
+  category: string;
+  badge: string;
+  description: string;
+  image: string;
+  thumbLabel: string;
+  highlights: string[];
+  qualityGuarantee: string;
+}
+
+const KEY_METRICS = [
+  {
+    value: "105+ Acres",
+    label: "Makueni Partner Farms",
+    detail: "Mango, citrus, maize, vegetables & agroforestry",
+  },
+  {
+    value: "20 Probes",
+    label: "Live ApiSense Sensors",
+    detail: "Active in Makueni hives since June 2026",
+  },
+  {
+    value: "184 Hives",
+    label: "QR-Tracked Colonies",
+    detail: "KIB-001 to KIB-184 in Kibwezi & Makueni",
+  },
+  {
+    value: "9–18%",
+    label: "Observed Mango Lift",
+    detail: "Alongside 50+ trained Makueni farmers",
+  },
+];
+
+const FIELD_DISPATCHES: FieldDispatch[] = [
+  {
+    id: "apisense-vitalsensor-field",
+    title: "ApiSense VitalSensor Live Inside a Makueni Colony",
+    category: "in-hive",
+    categoryLabel: "In-Hive Sensing (ApiSense)",
+    hardwareOrCrop: "ApiSense VitalSensor • 20 Active Units",
+    location: "Kibwezi & Makueni County",
+    date: "June 2026 – Present",
+    image: "/images/story/apisense-bees-closeup-2.png",
+    thumbLabel: "ApiSense Probe",
+    summary:
+      "Through BeeYield's official June 2026 partnership with ApiSense (Poland), 20 biocompatible in-hive VitalSensor probes are operating continuously inside working African honey bee colonies across Makueni County.",
+    telemetryInsight:
+      "Up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction for Foulbrood, Nosema, and Varroa stress — with zero disruption to comb building.",
+    highlights: [
+      "BeeYield does not build in-hive hardware — in-hive sensing is delivered via ApiSense",
+      "Validated in both modern Langstroth hives and traditional Kenyan log hives",
+      "Tracks brood temperature (34–36°C target), humidity, and internal acoustics 24/7",
+    ],
+    linkTo: "/diseases",
+    linkLabel: "Explore Colony Health",
+  },
+  {
+    id: "apisense-cluster-thermoregulation",
+    title: "Zero-Disruption Brood Clustering Around Active Probe",
+    category: "in-hive",
+    categoryLabel: "In-Hive Sensing (ApiSense)",
+    hardwareOrCrop: "Colony Health & Brood Thermoregulation",
+    location: "Kibwezi Apiary Yard, Makueni",
+    date: "2026 Field Validation",
+    image: "/images/story/apisense-bees-cluster-1.png",
+    thumbLabel: "Brood Cluster",
+    summary:
+      "Worker bees cluster naturally directly across the biocompatible ApiSense sensor enclosure inside the brood chamber, enabling continuous thermal and acoustic screening under 38°C dryland conditions.",
+    telemetryInsight:
+      "Detects brood chilling, dryland heat stress (>40°C), and pre-swarming signatures days before visual symptoms appear during manual inspections.",
+    highlights: [
+      "Continuous non-invasive monitoring replaces disruptive weekly hive openings",
+      "Early warnings routed directly into BeeYield Cloud and Ceba AI",
+      "Protects pollination colony strength through peak mango and citrus bloom",
+    ],
+    linkTo: "/precision-pollination",
+    linkLabel: "Explore In Hive",
+  },
+  {
+    id: "plip-intelligent-hives-hardware",
+    title: "PLIP In-Land Station & Intelligent Hives Telemetry",
+    category: "in-land",
+    categoryLabel: "In-Land & Telemetry",
+    hardwareOrCrop: "PLIP Platform • Intelligent Hives Hardware",
+    location: "Makueni Orchard Corridors",
+    date: "2026 Deployment",
+    image: "/images/beehub/queen-product-detail.png",
+    thumbLabel: "PLIP Hardware",
+    summary:
+      "BeeYield's Pollination Land Insight Platform (PLIP) pairs field-level environmental sensing with rugged hardware from Intelligent Hives (Poland) to guide hive placement, bloom timing, and nectar-flow weight tracking.",
+    telemetryInsight:
+      "Combines ambient microclimate telemetry, solar-powered LTE-M / NB-IoT uplinks, and IP66 weatherproof enclosures built for remote semi-arid commercial farms.",
+    highlights: [
+      "PLIP is BeeYield's in-land pollination intelligence platform (distinct from in-hive sensors)",
+      "Up to 5 months solar + battery autonomy with GPS anti-theft protection",
+      "Supports calibrated hives-per-acre deployment across Makueni County farms",
+    ],
+    linkTo: "/in-land-pollination",
+    linkLabel: "Explore In Land",
+  },
+  {
+    id: "under-hive-loadcell-scale",
+    title: "Under-Hive Electronic Load-Cell Scale & Solar Gateway",
+    category: "in-land",
+    categoryLabel: "In-Land & Telemetry",
+    hardwareOrCrop: "Intelligent Hives Scale (150 kg / 0.1 kg)",
+    location: "Makueni County Orchard Apiary",
+    date: "2026 Field Deployment",
+    image: "/images/pollination/hive-scale-loadcell.png",
+    thumbLabel: "Hive Scale",
+    summary:
+      "Aluminium under-hive electronic load-cell scales track daily colony mass gains during nectar flow, foraging departure drops, and harvest readiness at 0.1 kg resolution without lifting the hive.",
+    telemetryInsight:
+      "Paired with solar LTE gateways to log net nectar gain per day and confirm when colonies have sufficient surplus for BeeYield's 50/50 ethical harvest rule.",
+    highlights: [
+      "Measures up to 150 kg gross hive weight at 0.1 kg resolution",
+      "2 active precision scales and 1 in-land station deployed alongside the 20-probe fleet",
+      "Streams weight curves directly into BeeYield Cloud",
+    ],
+    linkTo: "/partners",
+    linkLabel: "Meet Our Hardware Partners",
+  },
+  {
+    id: "solar-lte-field-uplink",
+    title: "Solar LTE Apiary Gateway in Dryland Makueni",
+    category: "in-land",
+    categoryLabel: "In-Land & Telemetry",
+    hardwareOrCrop: "Solar Telemetry Node & Antenna",
+    location: "Kibwezi, Makueni County",
+    date: "2026 Field Deployment",
+    image: "/images/pollination/beeyield-apisense-gateway-field.png",
+    thumbLabel: "Solar Gateway",
+    summary:
+      "Off-grid solar telemetry gateways aggregate in-hive and apiary-level readings across remote Makueni dryland orchards and transmit encrypted packets over cellular networks.",
+    telemetryInsight:
+      "Eliminates Wi-Fi dependency in rural agricultural corridors while maintaining reliable uplinks across seasonal heat and dust.",
+    highlights: [
+      "Solar MPPT charging built for East African dryland irradiance",
+      "Multi-hive radio aggregation feeding a single cellular uplink",
+      "Real-time heartbeat monitoring for device uptime and battery voltage",
+    ],
+    linkTo: "/in-land-pollination",
+    linkLabel: "See In-Land Architecture",
+  },
+  {
+    id: "makueni-mango-panicle-bloom",
+    title: "Peak Mango Panicle Bloom Across Makueni Orchards",
+    category: "farms",
+    categoryLabel: "Makueni Farms & Blooms",
+    hardwareOrCrop: "Mangifera indica • Active Pollination",
+    location: "Kalakalya, Mbuinzau & Kibarani, Makueni",
+    date: "2026 Flowering Season",
+    image: "/images/pollination/mango-orchard-pink-panicles.png",
+    thumbLabel: "Mango Bloom",
+    summary:
+      "Hives are positioned along orchard windbreaks at 10–15% panicle opening so peak foraging coincides with receptive mango blossoms across partner farms in Makueni County.",
+    telemetryInsight:
+      "Field deployments in Makueni mango orchards have recorded 9–18% observed yield increases alongside stronger early fruitlet retention.",
+    highlights: [
+      "Synchronized hive arrival timed to panicle anthesis windows",
+      "Reduces blossom drop caused by insufficient insect pollination",
+      "Backed by colony strength checks prior to orchard placement",
+    ],
+    linkTo: "/crops-we-pollinate",
+    linkLabel: "Explore Pollination Intelligence",
+  },
+  {
+    id: "makueni-citrus-fruiting",
+    title: "Citrus & Orange Orchards Under Precision Pollination",
+    category: "farms",
+    categoryLabel: "Makueni Farms & Blooms",
+    hardwareOrCrop: "Citrus × sinensis • Orchard Pollination",
+    location: "Kiunduani & Kaunguni, Makueni",
+    date: "2026 Harvest Cycle",
+    image: "/images/pollination/orange-heavy-fruiting-branches.jpg",
+    thumbLabel: "Citrus Groves",
+    summary:
+      "Dense citrus flowering attracts concentrated honey bee foraging across irrigated Makueni groves, supporting even fruit sizing and high-value citrus blossom honey.",
+    telemetryInsight:
+      "PLIP microclimate tracking helps time morning pollination activity when relative humidity and temperature maximize pollen viability.",
+    highlights: [
+      "Even fruit sizing and improved juice yield across commercial citrus rows",
+      "Zero harsh pesticide sprays coordinated with growers during active bloom",
+      "Dual revenue value: orchard crop set plus traceable citrus honey",
+    ],
+    linkTo: "/crops-we-pollinate",
+    linkLabel: "View Crop Programs",
+  },
+  {
+    id: "makueni-drip-vegetable-maize",
+    title: "Drip-Irrigated Horticulture & Mixed Cropping Corridors",
+    category: "farms",
+    categoryLabel: "Makueni Farms & Blooms",
+    hardwareOrCrop: "Vegetables, Beans, Maize & Sunflower",
+    location: "Mbuinzau, Ndeini & Kibwezi, Makueni",
+    date: "2026 Growing Season",
+    image: "/images/pollination/maize-vegetable-intercrop-drip.jpg",
+    thumbLabel: "Mixed Farms",
+    summary:
+      "Mixed Makueni farms intercropping horticultural beds, beans, sunflower, and maize rely on steady pollinator presence and native floral buffers across semi-arid seasons.",
+    telemetryInsight:
+      "Multi-crop forage sequencing keeps honey bee colonies active year-round between major mango and citrus flowering peaks.",
+    highlights: [
+      "Part of BeeYield's 105+ contracted acres in Makueni County",
+      "Supports bean pod fill, vegetable seed set, and sunflower head pollination",
+      "Paired with 50+ trained local beekeepers and partner growers",
+    ],
+    linkTo: "/pollination-request",
+    linkLabel: "Book Farm Assessment",
+  },
+  {
+    id: "beeyield-telemetry-dashboard",
+    title: "BeeYield Cloud Live Hive Telemetry & Microclimate View",
+    category: "dashboards",
+    categoryLabel: "Dashboards & Ceba AI",
+    hardwareOrCrop: "BeeYield Cloud • Telemetry Streams",
+    location: "Live Cloud Platform",
+    date: "2026 Platform Release",
+    image: "/images/dashboard/dashboard-hive-telemetry.png",
+    thumbLabel: "Telemetry UI",
+    summary:
+      "Unified telemetry dashboard ingesting live ApiSense in-hive readings, Intelligent Hives scale curves, and Open-Meteo 10-minute orchard weather data in one operator view.",
+    telemetryInsight:
+      "Turns raw temperature, humidity, acoustic, and mass time-series into clear colony health scores and actionable farm alerts.",
+    highlights: [
+      "Tracks brood stability, weight trends, and disease risk flags per hive",
+      "Integrates local Makueni weather forecasts for foraging window planning",
+      "Exportable pollination logs for partner farms and ESG reporting",
+    ],
+    linkTo: "/precision-pollination",
+    linkLabel: "See Platform Capabilities",
+  },
+  {
+    id: "ceba-ai-diagnostics",
+    title: "Ceba AI Beekeeping Assistant & Acoustic Diagnostics",
+    category: "dashboards",
+    categoryLabel: "Dashboards & Ceba AI",
+    hardwareOrCrop: "Ceba AI • Disease & Biosecurity Engine",
+    location: "BeeYield Software Stack",
+    date: "2026 Platform Release",
+    image: "/images/dashboard/dashboard-beeyield-ai.png",
+    thumbLabel: "Ceba AI",
+    summary:
+      "Ceba AI is BeeYield's dedicated AI beekeeping assistant, combining LLM guidance (Anthropic Claude primary with Google Gemini backup), browser-based sound analysis, and a 25-disease reference library.",
+    telemetryInsight:
+      "Guides field technicians and partner beekeepers through rapid symptom triage, Varroa/Foulbrood biosecurity rules, and seasonal feeding or swarm-prevention protocols.",
+    highlights: [
+      "Built-in 25 bee disease library with strict biosecurity rules",
+      "Browser-based colony sound analysis plus live weather awareness",
+      "Designed for East African beekeeping conditions in Makueni County",
+    ],
+    linkTo: "/diseases",
+    linkLabel: "Explore Colony Health & AI",
+  },
+];
+
+const CROP_HIGHLIGHTS: CropHighlight[] = [
+  {
+    id: "mangoes",
+    crop: "Mango Orchards",
+    scientificName: "Mangifera indica",
+    locations: "Kalakalya, Mbuinzau & Kibarani • Makueni County",
+    image: "/images/pollination/mango-pollination-fruitlet-set.jpg",
+    badge: "Primary Commercial Crop",
+    summary:
+      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by ApiSense in-hive health telemetry.",
+    metrics: [
+      { label: "Observed Yield Lift", value: "9–18%" },
+      { label: "Active Region", value: "Makueni" },
+      { label: "Bloom Timing", value: "10–15% Open" },
+    ],
+    notes: [
+      "Calibrated hives-per-acre density mapped to mature tree canopy size",
+      "Continuous colony strength and brood checks before and during bloom",
+      "Coordinated spray-free flowering protocols with orchard managers",
+    ],
+  },
+  {
+    id: "citrus",
+    crop: "Oranges & Citrus",
+    scientificName: "Citrus × sinensis",
+    locations: "Kiunduani, Kaunguni & Kibarani • Makueni County",
+    image: "/images/pollination/orange-citrus-orchard.jpg",
+    badge: "Dual Pollination + Honey",
+    summary:
+      "Commercial orange and citrus blocks in Makueni benefit from sustained bee visitation for uniform fruit development while producing aromatic monofloral citrus blossom honey tracked from hive to jar.",
+    metrics: [
+      { label: "Honey Grade", value: "Monofloral" },
+      { label: "Extraction Temp", value: "< 35°C" },
+      { label: "Colony Reserve", value: "50 / 50" },
+    ],
+    notes: [
+      "Supports uniform fruit set and market-grade sizing across citrus rows",
+      "PLIP microclimate tracking monitors morning foraging temperatures",
+      "Surplus citrus honey cold-spun and QR-serialized at Kibwezi Center",
+    ],
+  },
+  {
+    id: "maize",
+    crop: "Maize & Sunflower Blocks",
+    scientificName: "Zea mays & Helianthus annuus",
+    locations: "Mbuinzau, Kiunduani & Ndeini • Makueni County",
+    image: "/images/pollination/maize-field-panorama-mountain.png",
+    badge: "Dryland Field Crops",
+    summary:
+      "Across open Makueni dryland farms, sunflower relies directly on honey bee pollination for full seed-head fill, while bordering maize pollen flows provide essential protein forage that keeps colonies strong between tree blooms.",
+    metrics: [
+      { label: "Network Footprint", value: "105+ Acres" },
+      { label: "Forage Role", value: "Seed + Pollen" },
+      { label: "Weather Sync", value: "10-Min" },
+    ],
+    notes: [
+      "Sunflower pollination improves head fill and oil-seed uniformity",
+      "Seasonal pollen corridors reduce dry-season colony nutrition stress",
+      "Tracked via PLIP in-land field maps and colony weight scales",
+    ],
+  },
+  {
+    id: "vegetables",
+    crop: "Horticulture, Vegetables & Beans",
+    scientificName: "Phaseolus vulgaris & Mixed Horticulture",
+    locations: "Kalakalya, Ndeini & Kibwezi • Makueni County",
+    image: "/images/pollination/maize-vegetable-intercrop-drip.jpg",
+    badge: "Irrigated Smallholder Farms",
+    summary:
+      "Drip-irrigated vegetable and bean plots in Makueni County gain consistent pollinator visitation for fuller pod set, healthier flowering vegetables, and resilient smallholder farm incomes.",
+    metrics: [
+      { label: "Farmers Trained", value: "50+" },
+      { label: "County Focus", value: "Makueni Only" },
+      { label: "Spray Safety", value: "Zero-Harm" },
+    ],
+    notes: [
+      "Supports pod development on beans and pollination of fruiting vegetables",
+      "Pairs pollination placement with farmer training on pollinator-safe IPM",
+      "Extends floral diversity around nearby mango and citrus orchards",
+    ],
+  },
+  {
+    id: "restoration",
+    crop: "Agroforestry & Habitat Restoration",
+    scientificName: "Acacia & Indigenous Dryland Flora",
+    locations: "Kibwezi & Kavita • Makueni County",
+    image: "/images/pollination/mango-orange-farm-wide.jpg",
+    badge: "Conservation & ESG",
+    summary:
+      "Healthy pollinators depend on native tree corridors. BeeYield links commercial pollination and raw honey traceability with indigenous tree planting and habitat protection across Makueni drylands.",
+    metrics: [
+      { label: "Trees Planted", value: BEEYIELD_TRACEABILITY_STORY.treesPlanted },
+      { label: "Managed Hives", value: "184" },
+      { label: "Harvest Model", value: "50 / 50" },
+    ],
+    notes: [
+      "Acacia and native dryland flowering corridors anchor wild nectar flows",
+      "Biocompatible ApiSense sensors validated in both Langstroth and traditional log hives",
+      "Directly linked to BeeYield's ESG and biodiversity stewardship commitments",
+    ],
+  },
+];
+
+const HONEY_DISPATCHES: HoneyDispatch[] = [
+  {
+    id: "kibwezi-hive-registry",
+    title: "QR-Tagged Hives in Wild Acacia & Orchard Corridors",
+    location: "Kibwezi & Makueni County",
+    batchReference: "Hives KIB-001 – KIB-184",
+    category: "Origin & Hive Registry",
+    badge: "184 Tracked Hives",
+    description:
+      "Every managed hive across BeeYield's Makueni yards carries an individual identifier linking floral season, apiary coordinates, and colony health history directly to each harvest batch.",
+    image: "/images/apiary/beeyield-apiary-29.jpg",
+    thumbLabel: "Hive Registry",
+    highlights: [
+      "184 tracked hives operating across Kibwezi and Makueni County",
+      "Seasonal floral logging across Acacia, Mango, and Citrus blooms",
+      "20 hives instrumented with ApiSense VitalSensor probes for colony health verification",
+    ],
+    qualityGuarantee:
+      "100% single-origin Makueni honey — never blended with imported or unverified bulk syrups.",
+  },
+  {
+    id: "cold-centrifugal-extraction",
+    title: "Gentle Cold Extraction Below 35°C",
+    location: "Kibwezi Regional Collection Center, Makueni",
+    batchReference: "423 Verified Batches • 843.0 kg",
+    category: "Cold Extraction",
+    badge: "Cold Spun (<35°C)",
+    description:
+      "Capped honey frames are weighed and cold-spun in food-grade stainless steel extractors below 35°C. No boiling, pasteurization, or ultra-filtration — keeping natural enzymes and floral aroma intact.",
+    image: "/images/apiary/beeyield-apiary-34.jpg",
+    thumbLabel: "Cold Extraction",
+    highlights: [
+      "843.0 kg of certified raw honey tracked across 423 verified batches",
+      "Natural moisture verified below 18% before sealing",
+      "Direct, fair M-Pesa payouts to participating Makueni beekeepers",
+    ],
+    qualityGuarantee:
+      "Raw, unheated honey with 0% added sugar, corn syrup, or artificial dilution.",
+  },
+  {
+    id: "ethical-50-50-harvest",
+    title: "The 50/50 Bee-First Harvest Standard",
+    location: "Kibwezi Apiary Yards, Makueni",
+    batchReference: "50% Harvested • 50% Left for Bees",
+    category: "Ethical Stewardship",
+    badge: "50/50 Bee Promise",
+    description:
+      "We harvest only verified surplus honey and always leave half of the colony's stores inside the hive. Combined with under-hive load-cell scale curves, colonies stay nourished through dry seasons.",
+    image: "/images/apiary/beeyield-apiary-41.jpg",
+    thumbLabel: "50/50 Harvest",
+    highlights: [
+      "Equal honey reserve retained in every harvested hive",
+      "Intelligent Hives load-cell scales help confirm surplus before harvest",
+      "Protects colony survival and year-round pollination readiness",
+    ],
+    qualityGuarantee:
+      "Ethical harvesting ensures strong, well-fed colonies ready for the next flowering cycle.",
+  },
+  {
+    id: "qr-jar-traceability",
+    title: "QR-Serialized Jars Verified from Hive to Kitchen",
+    location: "Makueni Origin → Kenya Retail",
+    batchReference: "Sample: BEE-2026-01-0420",
+    category: "Digital Traceability",
+    badge: "QR Verified",
+    description:
+      "Every sealed jar carries a scannable QR batch code connecting buyers to the exact Makueni apiary zone, floral source, harvest date, moisture reading, and 50/50 reserve record.",
+    image: "/images/products/beeyield_honey_500g.png",
+    thumbLabel: "QR Jar Seal",
+    highlights: [
+      "Instant mobile verification at /traceability with no app download required",
+      "Full harvest, floral source, and cold-extraction timeline per batch",
+      "Backed by 2,500+ trees planted alongside apiary conservation",
+    ],
+    qualityGuarantee:
+      "Transparent digital records built to defeat honey adulteration with verifiable field proof.",
+  },
+];
+
+const FEATURED_BLOG_SLUGS = [
+  "beeyield-x-apisense-partnership-20-devices-live-in-field",
+  "what-is-beeyield",
+  "what-hive-temperature-tells-you-about-a-honey-bee-colony",
+  "honey-traceability-building-trust-from-hive-to-home",
+];
+
+const CATEGORY_FILTERS: { id: FieldCategory; label: string }[] = [
+  { id: "all", label: "All Field Media" },
+  { id: "in-hive", label: "In-Hive (ApiSense)" },
+  { id: "in-land", label: "In-Land & Scales" },
+  { id: "farms", label: "Makueni Farms" },
+  { id: "dashboards", label: "Dashboards & Ceba AI" },
+];
+
+const Media: React.FC = () => {
   const location = useLocation();
-  const [selectedPhotoIndex, setSelectedPhotoIndex] = useState(0);
   const queryParams = new URLSearchParams(location.search);
-  const initialMediaTab = queryParams.get("tab") === "honey" || location.hash.includes("honey") ? "honey" : "bee";
-  const [activeMediaType, setActiveMediaType] = useState<"bee" | "honey">(initialMediaTab);
-  const [selectedHoneyPhotoIndex, setSelectedHoneyPhotoIndex] = useState(0);
+  const initialTab: MediaTab =
+    queryParams.get("tab") === "honey" || location.hash.includes("honey")
+      ? "honey"
+      : "bee";
+
+  const [activeTab, setActiveTab] = useState<MediaTab>(initialTab);
+  const [selectedCategory, setSelectedCategory] = useState<FieldCategory>("all");
+  const [selectedDispatchId, setSelectedDispatchId] = useState<string>(
+    FIELD_DISPATCHES[0].id
+  );
+  const [selectedHoneyIdx, setSelectedHoneyIdx] = useState(0);
   const [activeValueChainStep, setActiveValueChainStep] = useState(0);
 
-  // Honey Traceability Media Dispatches & Case Studies
-  const honeyMediaDispatches = [
-    {
-      id: "box-migration",
-      title: "Moving Bee Hives: Peak Acacia Bloom",
-      location: "Kibwezi Forest Apiary Zone A",
-      coordinates: "Kibwezi, Makueni",
-      beekeeper: "Timothy Nduva & Kibwezi Team",
-      category: "Hive Tracking",
-      badge: "Tracked Origin",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-200",
-      description:
-        "We move 184 hives into wild Acacia woodlands when trees are in full bloom. Every hive has its own QR code and location record so you can see exactly where your honey came from.",
-      image: "/images/apiary/beeyield-apiary-29.jpg",
-      thumbLabel: "Moving Hives",
-      cropType: "Wild Acacia",
-      provenanceHighlights: [
-        "Flowers: 100% wild Acacia blossoms in dryland forests",
-        "Hive tags: Hives KIB-001 to KIB-184 with unique QR tags",
-        "Mobile records: Hive locations logged on phone, even offline",
-      ],
-      qualityImpact:
-        "Bees feed only on wild blossoms, ensuring pure single-flower honey with no added sugar, corn syrup, or chemicals.",
-    },
-    {
-      id: "centrifugal-extraction",
-      title: "Gentle Cold Spinning at the Collection Center",
-      location: "Kibwezi Regional Collection Center",
-      coordinates: "Makueni Center #KIB-CC1",
-      beekeeper: "Makueni Extraction Team",
-      category: "Cold Extraction",
-      badge: "Cold Spun (<35°C)",
-      badgeColor: "bg-emerald-600/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-      description:
-        "We weigh honeycomb frames and spin them at normal room temperature (below 35°C). We never boil or overheat our honey, so all natural bee enzymes and healthy nutrients stay alive.",
-      image: "/images/apiary/beeyield-apiary-34.jpg",
-      thumbLabel: "Cold Spinning",
-      cropType: "Raw Honey",
-      provenanceHighlights: [
-        "Spun gently in clean stainless steel extractors without cooking",
-        "Moisture tested at 16.8% for rich, premium grade honey",
-        "Digital receipt links each jar back to its original hive",
-      ],
-      qualityImpact:
-        "No heating means you get pure, raw honey packed with natural vitamins, enzymes, and wildflower aroma.",
-    },
-    {
-      id: "refractometer-purity",
-      title: "Purity Testing & Zero Added Sugar",
-      location: "BeeYield Field Center",
-      coordinates: "Food Safety Standards",
-      beekeeper: "Quality Field Inspector",
-      category: "Pure & Real",
-      badge: "0% Added Sugar",
-      badgeColor: "bg-blue-500/15 text-blue-800 border-blue-300 dark:text-blue-200",
-      description:
-        "Every batch is tested to confirm low moisture and zero fake syrups. With our QR code tracking, we prove every jar is 100% real honey meeting strict international food standards.",
-      image: "/images/products/beeyield_honey_500g.png",
-      thumbLabel: "Purity Check",
-      cropType: "Quality Tested",
-      provenanceHighlights: [
-        "Tested 100% free of corn syrup, cane sugar, or fillers",
-        "Pollen testing confirms genuine blossom source",
-        "Batch test results attached to your jar's QR code",
-      ],
-      qualityImpact:
-        "Guarantees that you and your family are eating honest, 100% pure honey.",
-    },
-    {
-      id: "beekeeper-kyc",
-      title: "Fair Pay & Support for Local Beekeepers",
-      location: "Mbuinzau & Kiunduani Cooperatives",
-      coordinates: "105+ Local Beekeepers",
-      beekeeper: "Farmer Christopher & Clement",
-      category: "Fair Trade",
-      badge: "Fair Pay Guaranteed",
-      badgeColor: "bg-purple-500/15 text-purple-800 border-purple-300 dark:text-purple-200",
-      description:
-        "Local beekeepers use our simple mobile app to track their hives and receive fair payments directly to their phones as soon as they deliver honey.",
-      image: "/images/apiary/beeyield-apiary-41.jpg",
-      thumbLabel: "Our Beekeepers",
-      cropType: "Community Farming",
-      provenanceHighlights: [
-        "Works offline on basic smartphones in remote rural areas",
-        "Accurate digital scales ensure farmers are paid for every gram",
-        "Fair prices paid directly via mobile money (M-Pesa)",
-      ],
-      qualityImpact:
-        "Fair pay rewards beekeepers for taking great care of their bees and protecting wild trees.",
-    },
-    {
-      id: "fifty-fifty-reserve",
-      title: "Our 50/50 Promise: Feeding the Bees First",
-      location: "Kavita Nature Sanctuary",
-      coordinates: "Kavita, Kibwezi",
-      beekeeper: "Farmer Gabriel Kavita",
-      category: "Bee Care",
-      badge: "50% Saved for Bees",
-      badgeColor: "bg-teal-500/15 text-teal-800 border-teal-300 dark:text-teal-200",
-      description:
-        "Our golden rule: we always leave at least half the honey in the hive so bees have plenty of food during dry seasons. We never feed bees artificial sugar water or use harsh chemicals.",
-      image: "/images/apiary/beeyield-apiary-04.jpg",
-      thumbLabel: "50/50 Promise",
-      cropType: "Bee-Friendly Harvest",
-      provenanceHighlights: [
-        "We leave 50% in the hive so colonies stay strong and fed",
-        "Zero pesticides, artificial chemicals, or antibiotics",
-        "Over 2,500 native trees planted to give bees more flowers",
-      ],
-      qualityImpact:
-        "Healthy, well-fed bees stay strong and make clean, top-quality honey season after season.",
-    },
-  ];
-
-  // 105 Total Acres Network across Makueni Partner Farmers
-  const partnerFarmers = [
-    {
-      id: "clement",
-      name: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      role: "Commercial Mango, Orange & Citrus Grower",
-      crops: ["Mangoes", "Oranges", "Citrus"],
-      acres: 25,
-      iotRole: "First Farm Partner to Try Smart Hive Care",
-      quote:
-        "Being the first receiver of BeeYield's IoT disease and pollination devices in Kibarani has helped me truly understand bees. Seeing real-time colony health and flight patterns allowed us to time hive placement with flower blooming season. Our mangoes, oranges, and citrus have never had such dense fruit set and superior fruit size.",
-      shortQuote: "I have been able to truly understand bees and optimize pollination for our mangoes, oranges, and citrus.",
-      image: "/images/pollination/mango-panicles-close-bloom.png",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-200",
-    },
-    {
-      id: "ngumbau",
-      name: "Farmer Ngumbau",
-      location: "Kiunduani, Makueni",
-      role: "Citrus & Multi-Crop Orchardist",
-      crops: ["Citrus", "Oranges", "Companion Crops"],
-      acres: 18,
-      iotRole: "Partner Orchardist",
-      quote:
-        "As the second receiver of BeeYield's IoT devices in Kiunduani, I am excited to continue learning every single day. Tracking temperature, acoustics, and bee flight activity right from my phone gives me total visibility over pollination progress across my 18 acres.",
-      shortQuote: "I am excited to continue learning how IoT insights and bees work together to transform our orchards.",
-      image: "/images/pollination/orange-heavy-fruiting-branches.jpg",
-      badgeColor: "bg-orange-500/15 text-orange-800 border-orange-300 dark:text-orange-200",
-    },
-    {
-      id: "christopher",
-      name: "Farmer Christopher",
-      location: "Kiunduani, Makueni",
-      role: "Export Mango Producer",
-      crops: ["Mangoes", "Orchards"],
-      acres: 18,
-      iotRole: "Early Hive Disease Alerts",
-      quote:
-        "BeeYield has been completely life changing for our farm. When a varroa mite infestation threatened our colonies, Apisense tech identified the hive unusual buzzing sounds early, warning us before the bees got sick. That timely intervention saved our hives and protected all 18 acres of blooming mangoes.",
-      shortQuote: "BeeYield has been life changing. Apisense tech helped identify varroa in time to save our hives.",
-      image: "/images/pollination/mango-orchard-pink-panicles.png",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-200",
-    },
-    {
-      id: "redempta",
-      name: "Farmer Redempta",
-      location: "Mbuinzau, Makueni",
-      role: "Diversified Horticulture & Orchardist",
-      crops: ["Mangoes", "Vegetables", "Citrus"],
-      acres: 15,
-      iotRole: "Orchard & Vegetable Pollination",
-      quote:
-        "On my 15 acres in Mbuinzau, coordinating pollination across mangoes, fresh vegetables, and citrus was difficult until BeeYield. The bees work the morning citrus blooms and mid-day mango panicles seamlessly, while pollinating our vegetable beds. Rejection rates plummeted and yields broke our record.",
-      shortQuote: "Across my mangoes, veges, and citrus, BeeYield's bees ensure complete pollination and zero crop waste.",
-      image: "/images/pollination/citrus-orchard-structured-rows.jpg",
-      badgeColor: "bg-emerald-500/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-    },
-    {
-      id: "mbilu",
-      name: "Farmer Mbilu",
-      location: "Mbuinzau, Makueni",
-      role: "Commercial Maize Grower",
-      crops: ["Maize"],
-      acres: 15,
-      iotRole: "Maize Flowering & Grain Fill",
-      quote:
-        "I farm 15 acres of maize in Mbuinzau. Many believe maize only needs wind, but BeeYield proved that bees gathering tassel pollen create massive pollen shed. My cobs this season are filled completely to the tip with heavy, golden kernels, boosting my total yield per acre by over 22%.",
-      shortQuote: "Our 15 acres of maize in Mbuinzau achieved 100% cob tip fill thanks to active bee traffic during tasseling.",
-      image: "/images/pollination/maize-field-panorama-mountain.png",
-      badgeColor: "bg-yellow-500/15 text-yellow-800 border-yellow-300 dark:text-yellow-200",
-    },
-    {
-      id: "gabriel",
-      name: "Farmer Gabriel Kavita",
-      location: "Kavita, Makueni",
-      role: "Agroforestry & Ecological Restoration Farmer",
-      crops: ["Bees & Ecosystem Restoration", "Mixed Fruit"],
-      acres: 14,
-      iotRole: "Restoring Nature & Caring for Bees",
-      quote:
-        "Bees are very dear to my heart. Seeing them return and thrive across our 14 acres in Kavita has brought genuine ecological restoration to our degraded land. Partnering with BeeYield has made me so happy—our soil is reviving, tree fruit retention is up, and nature is flourishing.",
-      shortQuote: "I am happy and very dear with bees and restoration. Reviving our land with bees brings unmatched joy.",
-      image: "/images/pollination/mango-orange-farm-wide.jpg",
-      badgeColor: "bg-teal-500/15 text-teal-800 border-teal-300 dark:text-teal-200",
-    },
-  ];
-
-  // Verified Photo Gallery Dispatches across the 105 Acres
-  const latestPollinationMedia = [
-    {
-      id: "mango-fruitlet-set",
-      title: "Successful Pollination: Pea-Stage Mango Fruitlets Developing",
-      farmer: "Farmer Christopher",
-      location: "Kiunduani, Makueni",
-      acres: 18,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Bloom to Young Fruit Stage)",
-      category: "Pollination Verification & Fruit Set",
-      badge: "Verified Fruitlet Set (Pea Stage)",
-      badgeColor: "bg-emerald-600/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-      description:
-        "BeeYield at work during the mango bloom on Farmer Christopher's 18-acre orchard in Kiunduani. Flowers that honeybees pollinated have set into healthy clusters of young green mangoes.",
-      image: "/images/pollination/mango-pollination-fruitlet-set.jpg",
-      thumbLabel: "Fruitlet Set",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Christopher (Kiunduani) — 18-acre orchard showing verified fruit set",
-        "Healthy clusters of young green mangoes growing after successful pollination",
-        "Transition from flower blooming season to early fruit expansion without flower abortion",
-      ],
-      agronomicImpact:
-        "Good pollination means flowers turn into heavy clusters of even fruit and prevents fruit from falling off the tree early.",
-    },
-    {
-      id: "mango-dense-pink-spikes",
-      title: "Full Tree Canopy Smothered in Pink Flower Spikes",
-      farmer: "Farmer Christopher",
-      location: "Ndeini, Makueni",
-      acres: 18,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Peak Bloom Canopy)",
-      category: "Intense Floral Saturation",
-      badge: "Prime Export Blossom Set",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-300",
-      description:
-        "Dramatic close shot of a mature mango tree completely engulfed in thousands of dense pink and cream flower clusters against the open sky in Ndeini. Bees visit every flower cluster, helping turn blossoms into large, sweet fruit.",
-      image: "/images/pollination/mango-tree-dense-pink-blossoms.png",
-      thumbLabel: "Pink Canopy Bloom",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Christopher (Ndeini) — 18-acre orchard under active bloom protection",
-        "Exceptional blossom density with thousands of florets per major scaffold branch",
-        "Active bee pollination throughout the morning when flowers open",
-      ],
-      agronomicImpact:
-        "Helps every blossom turn into a sweet, healthy mango and stops flowers from dropping early.",
-    },
-    {
-      id: "orchard-panorama-baobab",
-      title: "Agroforestry Hillside: Mangoes, Citrus & Ancient Baobab",
-      farmer: "Farmer Redempta",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Mangoes & Citrus",
-      cropScientific: "Mangifera indica & Citrus sinensis with Adansonia digitata",
-      category: "Biodiversity & Agroforestry",
-      badge: "Landscape Agroforestry",
-      badgeColor: "bg-teal-500/15 text-teal-700 border-teal-300 dark:text-teal-300",
-      description:
-        "Spectacular panoramic vista over terraced red-earth slopes in Mbuinzau, where flowering mango orchards and citrus groves are anchored by a majestic ancient African baobab tree. Honeybees cross-forage across tree species, stabilizing the semi-arid ecosystem.",
-      image: "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg",
-      thumbLabel: "Orchard & Baobab",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Redempta (Mbuinzau) — 15 acres of coordinated citrus, mango, and companion crops",
-        "Ancient baobab tree providing wild cavity nesting sites and microclimate stability",
-        "Red loam terraces capturing seasonal rainfall while hives provide constant pollination traffic",
-      ],
-      agronomicImpact:
-        "Multi-species agroforestry buffers bee colonies against monoculture famine and keeps bee colonies well-fed all year round.",
-    },
-    {
-      id: "mango-groundcover-panicles",
-      title: "Mango Panicles with Cover Crops on Red Loam Soil",
-      farmer: "Farmer Clement",
-      location: "Kalakalya, Makueni",
-      acres: 25,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Bloom & Cover Crop Understory)",
-      category: "Bloom & Soil Microclimate",
-      badge: "Peak Flowering Season",
-      badgeColor: "bg-amber-600/15 text-amber-800 border-amber-300 dark:text-amber-200",
-      description:
-        "Vibrant mango panicles loaded with floral florets flowering alongside sweet potato cover crops on rich red loam soil in Kalakalya. Honeybees forage both the upper mango flowers and ground-cover blossoms, maintaining moisture and organic biodiversity.",
-      image: "/images/pollination/mango-bloom-panicles-groundcover.jpg",
-      thumbLabel: "Panicles & Groundcover",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Clement (Kalakalya) — 25 acres utilizing cover crops for soil moisture conservation",
-        "Dense pink flower panicles opening synchronously across lower and mid canopy",
-        "Cover crop layer retaining soil humidity and cooling root microclimates during dry spells",
-      ],
-      agronomicImpact:
-        "Cover crops keep the soil cool and moist while our bees pollinate every mango flower.",
-    },
-    {
-      id: "citrus-mango-slope",
-      title: "Citrus Grove & Mango Interplant on Red Terraces",
-      farmer: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      acres: 25,
-      crop: "Citrus & Mangoes",
-      cropScientific: "Citrus sinensis & Mangifera indica",
-      category: "Inter-Row Flight Corridors",
-      badge: "Companion Orchard Layout",
-      badgeColor: "bg-lime-600/15 text-lime-800 border-lime-300 dark:text-lime-200",
-      description:
-        "Young citrus trees flourishing in vibrant green foliage interspersed along red soil terraces with flowering mango trees in Kibarani. Structured row geometry enables honeybees to quickly navigate between blooming canopy flushes without expending excess flight energy.",
-      image: "/images/pollination/citrus-mango-orchard-slope.jpg",
-      thumbLabel: "Citrus & Mango Slope",
-      cropType: "Citrus",
-      fieldObservations: [
-        "Farmer Clement (Kibarani) — 25-acre orchard integrating drip citrus lines with mango rows",
-        "Clean under-canopy cultivation optimizing bee flight paths between parallel terraces",
-        "Contour hive placement reducing flight distances during intense mid-day heat",
-      ],
-      agronomicImpact:
-        "Reduced flight distances between hives and blossoms increase daily pollination visitation rates by up to 45%.",
-    },
-    {
-      id: "mango-terraced-canopy",
-      title: "Terraced Mango Orchards in Full Bloom",
-      farmer: "Farmer Ngumbau",
-      location: "Kaunguni, Makueni",
-      acres: 16,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Terraced Orchard)",
-      category: "Hillside Mango Bloom",
-      badge: "Terraced Forage Corridor",
-      badgeColor: "bg-emerald-600/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-      description:
-        "Upright mango trees bursting with flower clusters along red-soil hillside terraces in Kaunguni. The proximity to indigenous acacia and baobab canopies creates natural windbreaks and year-round floral corridors for managed colonies.",
-      image: "/images/pollination/mango-orchard-flowering-canopy.jpg",
-      thumbLabel: "Terraced Canopy",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Ngumbau (Kaunguni) — 16 acres of terraced hillside fruit tree cultivation",
-        "Hillside terracing preventing soil erosion while channeling bee flight paths",
-        "Indigenous woodland borders providing diverse supplementary nectar and pollen",
-      ],
-      agronomicImpact:
-        "Natural trees block dry winds, keeping flowers moist and helping fruit stay firmly on the branches.",
-    },
-    {
-      id: "mango-panicles",
-      title: "Mango Trees in Full Blossom",
-      farmer: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      acres: 25,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Apple & Ngowe Mangoes)",
-      category: "Blossoms & Bee Pollination",
-      badge: "High Bee Dependency (90%)",
-      badgeColor: "bg-amber-500/15 text-amber-700 border-amber-300 dark:text-amber-300",
-      description:
-        "Ultra close-up of dense floral panicles at critical bloom on Farmer Clement's 25-acre holding in Kibarani. As the 1st receiver of BeeYield IoT devices, Clement checks his hives to make sure bees are active when flowers open in the morning.",
-      image: "/images/pollination/mango-panicles-close-bloom.png",
-      thumbLabel: "Mango Panicles",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Clement (Kibarani) — 1st IoT device recipient monitoring hive acoustics",
-        "Thousands of tiny blossoms on every branch visited by honeybees",
-        "Targeting 2.5 - 4.0 hives per acre across Clement's 25-acre orchard",
-      ],
-      agronomicImpact:
-        "Mango flowers bloom for just a short time. Constant bee visits ensure every flower is pollinated, leading to bigger, sweeter fruit.",
-    },
-    {
-      id: "mango-pink-panicles",
-      title: "Mango Canopies Burst with Pink Flowers",
-      farmer: "Farmer Christopher",
-      location: "Kiunduani, Makueni",
-      acres: 18,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Canopy Bloom)",
-      category: "Upper Canopy Bloom",
-      badge: "Canopy in Full Bloom",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-300",
-      description:
-        "Flowering mango panicles exhibiting vibrant pink hues across Farmer Christopher's 18-acre orchard in Kiunduani. Protected by Apisense early varroa detection, vigorous colonies push foragers into the high branches where natural wind pollination fails.",
-      image: "/images/pollination/mango-orchard-pink-panicles.png",
-      thumbLabel: "Pink Panicles",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Farmer Christopher (Kiunduani) — Saved 18-acre pollination run after early varroa detection",
-        "Intense pink floral pigmentation indicating optimal nectar sugar concentration",
-        "Hive density of 3.0 hives per acre driving uniform fruitlet sets in upper branches",
-      ],
-      agronomicImpact:
-        "Secures fruit set in the high-sunlight upper canopy, producing premium blush-colored export fruits with maximum market value.",
-    },
-    {
-      id: "mango-full-tree",
-      title: "Full Blooming Mature Mango Tree in Orchard",
-      farmer: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      acres: 25,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Full Canopy Bloom)",
-      category: "Full Orchard in Bloom",
-      badge: "100% Bloom Saturation",
-      badgeColor: "bg-amber-600/15 text-amber-800 border-amber-300 dark:text-amber-200",
-      description:
-        "Spectacular wide shot of a mature mango tree smothered in golden blooms in Kibarani on Farmer Clement's farm. Data from Clement's IoT disease and pollination sensors confirmed peak flight activity during morning peak bloom.",
-      image: "/images/pollination/mango-mature-tree-full-bloom.png",
-      thumbLabel: "Full Tree Bloom",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Zero pesticide drift protocols active during open flower stages",
-        "Massive pollinator roar audible across Clement's 25-acre block",
-        "Estimated 80,000 to 120,000 open flowers on a single mature canopy",
-      ],
-      agronomicImpact:
-        "Uniform pollination across the whole canopy prevents staggered ripening, allowing synchronized harvesting and lower labor costs.",
-    },
-    {
-      id: "orange-heavy-fruiting",
-      title: "Citrus Tree in Heavy Fruiting Stage",
-      farmer: "Farmer Ngumbau",
-      location: "Kiunduani, Makueni",
-      acres: 18,
-      crop: "Oranges & Citrus",
-      cropScientific: "Citrus sinensis (Fruit Development)",
-      category: "Fruit Retention & Sizing",
-      badge: "Heavy Fruit Set",
-      badgeColor: "bg-orange-500/15 text-orange-700 border-orange-300 dark:text-orange-300",
-      description:
-        "Lush orange tree branches laden with green citrus fruitlets on Farmer Ngumbau's 18 acres in Kiunduani. As the 2nd recipient of BeeYield IoT devices, Ngumbau used real-time colony logs to verify multi-visit blossom coverage.",
-      image: "/images/pollination/orange-heavy-fruiting-branches.jpg",
-      thumbLabel: "Heavy Fruiting",
-      cropType: "Oranges",
-      fieldObservations: [
-        "Farmer Ngumbau (Kiunduani) — 2nd IoT device recipient actively tracking hive metrics",
-        "Average cluster density of 4-7 developing fruits per fruiting terminal",
-        "Zero signs of premature physiological fruit drop after complete pollination",
-      ],
-      agronomicImpact:
-        "Adequate bee visits per flower deposit enough pollen grains to trigger multi-seed development, stimulating natural fruit growth for larger, sweeter oranges.",
-    },
-    {
-      id: "orange-citrus-fruits",
-      title: "Developing Citrus Fruits in Commercial Grove",
-      farmer: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      acres: 25,
-      crop: "Oranges & Citrus",
-      cropScientific: "Citrus sinensis (Mid-Season Bulking)",
-      category: "Mid-Season Sizing Phase",
-      badge: "Export Grade Sizing",
-      badgeColor: "bg-emerald-500/15 text-emerald-700 border-emerald-300 dark:text-emerald-300",
-      description:
-        "Vibrant young oranges expanding rapidly on Farmer Clement's Kibarani farm. Bee-mediated fertilization ensures even, well-shaped fruit without deformed shapes.",
-      image: "/images/pollination/orange-citrus-fruits-developing.jpg",
-      thumbLabel: "Developing Fruits",
-      cropType: "Oranges",
-      fieldObservations: [
-        "Flawless rind surface free of early pest abrasions",
-        "Symmetric fruit profile indicating fruit growing evenly and round",
-        "Consistent fruit diameter across inner and outer canopy branches",
-      ],
-      agronomicImpact:
-        "Symmetric fruit development is required for mechanical grading and export packing lines. Even pollination guarantees high packout percentages.",
-    },
-    {
-      id: "citrus-orchard-rows",
-      title: "Structured Citrus Grove Under Managed Pollination",
-      farmer: "Farmer Redempta",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Citrus & Oranges",
-      cropScientific: "Citrus sinensis & Citrus reticulata",
-      category: "Grove Layout & Flight Corridors",
-      badge: "Commercial Alignment",
-      badgeColor: "bg-teal-500/15 text-teal-700 border-teal-300 dark:text-teal-300",
-      description:
-        "Pristine orchard rows on Farmer Redempta's 15-acre farm in Mbuinzau. Strategic hive placement creates overlapping bee foraging corridors between citrus lines and companion vegetables.",
-      image: "/images/pollination/citrus-orchard-structured-rows.jpg",
-      thumbLabel: "Grove Rows",
-      cropType: "Citrus",
-      fieldObservations: [
-        "Farmer Redempta (Mbuinzau) — 15 acres of coordinated citrus, mango and vegetable pollination",
-        "Optimal inter-row spacing allowing low-altitude bee foraging corridors",
-        "Managed ground cover providing pollen diversity while citrus flowers develop",
-      ],
-      agronomicImpact:
-        "Orchard design aligned with pollinator flight paths increases visit frequencies per flower by up to 35% compared to scattered tree arrangements.",
-    },
-    {
-      id: "citrus-bloom-buds",
-      title: "Citrus Flower Buds in Peak Bloom Season",
-      farmer: "Farmer Ngumbau",
-      location: "Kiunduani, Makueni",
-      acres: 18,
-      crop: "Citrus & Oranges",
-      cropScientific: "Citrus sinensis (Bloom Bloom)",
-      category: "Peak Bloom Season",
-      badge: "Peak Bloom Surge",
-      badgeColor: "bg-amber-500/15 text-amber-800 border-amber-300 dark:text-amber-200",
-      description:
-        "Dense floral buds and opening white citrus blossoms loaded with fragrant nectar on Farmer Ngumbau's Kiunduani holding. IoT sensor arrays record steady morning forager departures.",
-      image: "/images/pollination/citrus-bloom-buds-closeup.jpg",
-      thumbLabel: "Citrus Bloom",
-      cropType: "Citrus",
-      fieldObservations: [
-        "Plentiful flower bud clusters with high pollen viability",
-        "Multiple bee visits per blossom ensuring complete ovule fertilization",
-        "High nectar secretion attracting steady morning forager traffic",
-      ],
-      agronomicImpact:
-        "Directly prevents post-bloom flower drop, delivering heavy cluster retention across all productive branches.",
-    },
-    {
-      id: "citrus-drip-irrigation",
-      title: "Commercial Citrus Grove Under Drip Irrigation",
-      farmer: "Farmer Clement",
-      location: "Kibarani, Makueni",
-      acres: 25,
-      crop: "Citrus & Oranges",
-      cropScientific: "Citrus spp. (Irrigated Blocks)",
-      category: "Commercial Irrigation Management",
-      badge: "Commercial Operation",
-      badgeColor: "bg-emerald-600/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-      description:
-        "Neat rows of mature citrus receiving precision drip irrigation on Farmer Clement's 25-acre holding in Kibarani, while honeybees from adjacent sensor-monitored apiaries actively work the canopy.",
-      image: "/images/pollination/citrus-grove-drip-irrigation.jpg",
-      thumbLabel: "Irrigated Grove",
-      cropType: "Citrus",
-      fieldObservations: [
-        "Targeted drip lines maintaining steady tree hydration through bloom",
-        "Dedicated apiary units positioned along wind-sheltered grove corridors",
-        "Uniform flowering across all irrigated tree rows",
-      ],
-      agronomicImpact:
-        "Synchronizes moisture availability with peak pollinator activity to accelerate cell division in newly fertilized fruitlets.",
-    },
-    {
-      id: "mango-florets-new",
-      title: "Fresh Mango Inflorescence in Full Bloom",
-      farmer: "Farmer Redempta",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Mangoes",
-      cropScientific: "Mangifera indica (Peak Bloom)",
-      category: "Floral Bloom & Bloom Peak",
-      badge: "Peak Bloom Window",
-      badgeColor: "bg-amber-600/15 text-amber-800 border-amber-300 dark:text-amber-200",
-      description:
-        "Close view of flowering mango panicles with thousands of fresh florets opening synchronously on Farmer Redempta's Mbuinzau plots. Bee density guarantees hermaphrodite flowers receive cross-pollination before stigmas dry.",
-      image: "/images/pollination/mango-flowering-panicles-new.jpg",
-      thumbLabel: "Fresh Florets",
-      cropType: "Mangoes",
-      fieldObservations: [
-        "Abundant pollen grains ready for active honeybee collection",
-        "Active morning bee traffic depositing viable grains onto stigmas",
-        "Significantly lower blight and abortion in pollinated panicles",
-      ],
-      agronomicImpact:
-        "Crucial for transforming delicate inflorescences into clusters of export-grade mango fruitlets.",
-    },
-    {
-      id: "maize-intercrop",
-      title: "Maize & Vegetable Field Intercrop Under Drip Irrigation",
-      farmer: "Farmer Redempta",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Maize & Vegetables",
-      cropScientific: "Zea mays & Brassica spp.",
-      category: "Crop Intercropping & Pollination",
-      badge: "Horticulture Intercrop",
-      badgeColor: "bg-green-600/15 text-green-800 border-green-300 dark:text-green-200",
-      description:
-        "Commercial field beds showing healthy rows of vegetables under precision drip irrigation intercropped with developing maize on Farmer Redempta's 15 acres in Mbuinzau. Honeybees forage across tassels for protein, pollinating companion crops.",
-      image: "/images/pollination/maize-vegetable-intercrop-drip.jpg",
-      thumbLabel: "Maize Intercrop",
-      cropType: "Maize",
-      fieldObservations: [
-        "Uniform crop beds under high-efficiency drip irrigation tubing",
-        "Emerging maize tassels providing abundant pollen for bee colonies",
-        "Synergistic companion planting maximizing land productivity and pollinator nutrition",
-      ],
-      agronomicImpact:
-        "Promotes better ear filling and tip kernel set in maize while maintaining strong pollinator populations for intercropped vegetables.",
-    },
-    {
-      id: "maize-panoramic",
-      title: "Maize Horticultural Plantation Across Scenic Ridge",
-      farmer: "Farmer Mbilu",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Maize",
-      cropScientific: "Zea mays (Commercial Scheme)",
-      category: "Field Landscape & Crop Rows",
-      badge: "Commercial Field Block",
-      badgeColor: "bg-teal-600/15 text-teal-800 border-teal-300 dark:text-teal-200",
-      description:
-        "Panoramic perspective of Farmer Mbilu's 15-acre maize plantation in Mbuinzau. Honeybees traverse the entire planting area to gather tassel pollen during morning dehiscence, securing 100% tip fill.",
-      image: "/images/pollination/maize-horticulture-field-panoramic.jpg",
-      thumbLabel: "Horticulture Field",
-      cropType: "Maize",
-      fieldObservations: [
-        "Farmer Mbilu (Mbuinzau) — 15-acre commercial maize holding achieving full ear fill",
-        "Large-scale drip irrigation infrastructure ensuring unbroken crop growth",
-        "Consistent pollinator foraging paths connecting field blocks with nearby apiaries",
-      ],
-      agronomicImpact:
-        "Secures full cob fertilization across thousands of plants, preventing barren ear tips and loose kernels.",
-    },
-    {
-      id: "maize-vertical-rows",
-      title: "Maize Pollination Rows & Tassel Development",
-      farmer: "Farmer Mbilu",
-      location: "Mbuinzau, Makueni",
-      acres: 15,
-      crop: "Maize",
-      cropScientific: "Zea mays (Tasseling Phase)",
-      category: "Tasseling & Pollen Window",
-      badge: "Tassel Bloom",
-      badgeColor: "bg-lime-600/15 text-lime-800 border-lime-300 dark:text-lime-200",
-      description:
-        "Down-row perspective of strong maize stalks preparing for full silking on Farmer Mbilu's Mbuinzau farm. Active bee foraging shakes tassels, showering silks with viable pollen.",
-      image: "/images/pollination/maize-crop-rows-vertical.png",
-      thumbLabel: "Crop Rows",
-      cropType: "Maize",
-      fieldObservations: [
-        "Sturdy upright stalks with healthy green leaf area index",
-        "Tassels emerging synchronously across Farmer Mbilu's 15-acre blocks",
-        "Irrigation lines keeping root zones moist for peak pollen production",
-      ],
-      agronomicImpact:
-        "Ensures vigorous pollen shed coincident with silk emergence for 100% cob fill.",
-    },
-    {
-      id: "farm-panorama",
-      title: "Ecological Restoration & Mixed Orchard Farm",
-      farmer: "Farmer Gabriel Kavita",
-      location: "Kavita, Makueni",
-      acres: 14,
-      crop: "Restoration & Orchards",
-      cropScientific: "Agroforestry & Mixed Tree System",
-      category: "Ecological Habitat Revival",
-      badge: "Restoration Contract",
-      badgeColor: "bg-emerald-600/15 text-emerald-800 border-emerald-300 dark:text-emerald-200",
-      description:
-        "Comprehensive view across Farmer Gabriel Kavita's 14 acres in Kavita, Makueni. Gabriel is deeply dedicated to bees and landscape restoration, proving that bee stewardship restores native soil and tree vitality.",
-      image: "/images/pollination/mango-orange-farm-wide.jpg",
-      thumbLabel: "Restoration Farm",
-      cropType: "Restoration",
-      fieldObservations: [
-        "Farmer Gabriel Kavita (Kavita) — 14 acres dedicated to bees, restoration & fruit trees",
-        "Dual-crop synergistic foraging supporting continuous bee nutrition",
-        "Revival of degraded dryland soils into flowering multi-strata agroforest",
-      ],
-      agronomicImpact:
-        "Harmonizes native tree regeneration with high-value fruit pollination, building sustainable farm resilience and permanent pollinator sanctuaries.",
-    },
-  ];
-
   useEffect(() => {
-    if (location.hash) {
-      const id = location.hash.replace("#", "");
-      setTimeout(() => {
-        const element = document.getElementById(id);
-        if (element) {
-          element.scrollIntoView({ behavior: "smooth" });
-        }
-      }, 100);
+    const params = new URLSearchParams(location.search);
+    if (params.get("tab") === "honey" || location.hash.includes("honey")) {
+      setActiveTab("honey");
+    } else if (params.get("tab") === "bee" || params.get("tab") === "pollination") {
+      setActiveTab("bee");
     }
-  }, [location]);
+  }, [location.search, location.hash]);
 
-  // Verified Case Studies Distributed across exactly 105 Acres
-  const caseStudies = [
-    {
-      id: "mangoes",
-      title: "Mango Pollination & Export Quality",
-      category: "Fruit Orchard (58 Total Contracted Acres)",
-      description: "Precision hive placement during flower blooming season drives stigmatic coverage and eliminates fruit drop.",
-      stories: [
-        {
-          farmer: "Farmer Clement",
-          location: "Kibarani, Makueni",
-          role: "Commercial Mango & Citrus Grower • 1st IoT Device Recipient",
-          acres: 25,
-          description:
-            "Being the first receiver of BeeYield's IoT disease and pollination devices in Kibarani has completely transformed how I farm. For the first time, I truly understand honeybee behavior, flower blooming season timing, and hive acoustics. My 25-acre mango orchard has achieved unprecedented fruit retention, with branches loaded with clean, export-grade fruit.",
-          quote:
-            "BeeYield's IoT devices taught me how to read the language of the bees. Our mango fruit set has reached levels we had never seen before in Kibarani.",
-          stats: [
-            { label: "Yield Increase", value: "+34%" },
-            { label: "Acres Pollinated", value: "25" },
-            { label: "IoT Status", value: "1st Recipient" },
-          ],
-          image: "/images/pollination/mango-panicles-close-bloom.png",
-          fieldPhotoCaption: "25 Acres Mango Bloom • Farmer Clement, Kibarani",
-        },
-        {
-          farmer: "Farmer Christopher",
-          location: "Kiunduani, Makueni",
-          role: "Commercial Mango Farmer • Apisense Partner",
-          acres: 18,
-          description:
-            "BeeYield has been genuinely life-changing for our family and farm. When Varroa mite threatened our apiaries during the flowering surge, Apisense technology detected the subtle acoustic frequency shifts inside the brood chamber in time. That early warning allowed us to treat colonies immediately, preserving pollination vigor across all 18 acres of mango blooms.",
-          quote:
-            "BeeYield has been life changing. Apisense tech helped identify varroa in time to save our hives and secure our best harvest ever.",
-          stats: [
-            { label: "Early Detection", value: "Varroa Saved" },
-            { label: "Acres Pollinated", value: "18" },
-            { label: "Export Grade", value: "96%" },
-          ],
-          image: "/images/pollination/mango-orchard-pink-panicles.png",
-          fieldPhotoCaption: "18 Acres Canopy Bloom • Farmer Christopher, Kiunduani",
-        },
-        {
-          farmer: "Farmer Redempta",
-          location: "Mbuinzau, Makueni",
-          role: "Diversified Horticulture & Mango Grower",
-          acres: 15,
-          description:
-            "Managing 15 acres of mixed mangoes, citrus, and vegetables in Mbuinzau required synchronized pollination. BeeYield's strategically positioned hives ensured continuous coverage across our mango panicles during afternoon nectar secretion. Fruit drop dropped dramatically, and our export packout surged.",
-          quote:
-            "The bees transformed our flowering panicles into dense clusters of uniform fruitlets with zero early abortion.",
-          stats: [
-            { label: "Fruit Retention", value: "+38%" },
-            { label: "Acres Pollinated", value: "15" },
-            { label: "Farm Synergy", value: "Multi-Crop" },
-          ],
-          image: "/images/pollination/mango-mature-tree-full-bloom.png",
-          fieldPhotoCaption: "15 Acres Full Tree Bloom • Farmer Redempta, Mbuinzau",
-        },
-      ],
-    },
-    {
-      id: "citrus",
-      title: "Citrus & Orange Orchards",
-      category: "Citrus Fruit (58 Total Contracted Acres)",
-      description: "Multi-visit ovule pollination produces heavier, sweeter citrus with export-grade symmetry.",
-      stories: [
-        {
-          farmer: "Farmer Clement",
-          location: "Kibarani, Makueni",
-          role: "Citrus Orchardist • 1st IoT Device Recipient",
-          acres: 25,
-          description:
-            "In Kibarani, our oranges and citrus groves flowered profusely, but premature blossom drop was always a threat. Through BeeYield's IoT monitoring, I tracked forager arrival times on open blossoms. The bees ensured multiple stigmatic visits per blossom, yielding sweet, juicy, full-sized oranges.",
-          quote:
-            "Understanding our bees through IoT devices helped us eliminate flower drop across our 25 acres of mangoes and citrus.",
-          stats: [
-            { label: "Fruit Retention", value: "+30%" },
-            { label: "Acres Pollinated", value: "25" },
-            { label: "Device Tier", value: "Apisense IoT" },
-          ],
-          image: "/images/pollination/citrus-grove-drip-irrigation.jpg",
-          fieldPhotoCaption: "25 Acres Drip Citrus Grove • Farmer Clement, Kibarani",
-        },
-        {
-          farmer: "Farmer Ngumbau",
-          location: "Kiunduani, Makueni",
-          role: "Citrus Grower • 2nd IoT Device Recipient",
-          acres: 18,
-          description:
-            "As the second receiver of BeeYield's IoT devices in Kiunduani, I am excited to continue learning every single day. Seeing real-time hive sensor readouts helped me understand how ambient temperature and colony strength influence pollinator traffic on our citrus blossoms. The resulting fruit cluster density is extraordinary.",
-          quote:
-            "I am excited to continue learning with BeeYield. The IoT sensors show us exactly when our citrus flowers are getting the attention they need.",
-          stats: [
-            { label: "Yield Increase", value: "+28%" },
-            { label: "Acres Pollinated", value: "18" },
-            { label: "Recipient", value: "2nd Device Recipient" },
-          ],
-          image: "/images/pollination/orange-heavy-fruiting-branches.jpg",
-          fieldPhotoCaption: "18 Acres Citrus Fruiting • Farmer Ngumbau, Kiunduani",
-        },
-        {
-          farmer: "Farmer Redempta",
-          location: "Mbuinzau, Makueni",
-          role: "Citrus & Fruit Farmer",
-          acres: 15,
-          description:
-            "My citrus blocks in Mbuinzau had previously suffered from irregular fruit sizes. Placing managed hives right along the grove rows guaranteed that every flower received full pollen transfer. Our oranges are uniform, beautifully shaped, and highly aromatic.",
-          quote:
-            "The symmetry and sweetness of our oranges has set a new benchmark in Mbuinzau.",
-          stats: [
-            { label: "Size Uniformity", value: "98%" },
-            { label: "Acres Pollinated", value: "15" },
-            { label: "Brix Sugar", value: "12.8°" },
-          ],
-          image: "/images/pollination/citrus-orchard-structured-rows.jpg",
-          fieldPhotoCaption: "15 Acres Structured Grove • Farmer Redempta, Mbuinzau",
-        },
-      ],
-    },
-    {
-      id: "maize",
-      title: "Maize Pollination & Tasseling",
-      category: "Cereal Crop (15 Contracted Acres)",
-      description: "Honeybee foraging on emerging tassels creates vigorous pollen shed, ensuring 100% tip fill on every ear.",
-      stories: [
-        {
-          farmer: "Farmer Mbilu",
-          location: "Mbuinzau, Makueni",
-          role: "Commercial Maize Farmer",
-          acres: 15,
-          description:
-            "I cultivate 15 acres of maize in Mbuinzau. Many farmers assume maize does not benefit from bees because it is wind-pollinated, but BeeYield proved that bees actively collecting tassel pollen create continuous pollen dispersal right over the silks. My cobs this season are filled completely to the tip with heavy, deep kernels.",
-          quote:
-            "Our 15 acres of maize in Mbuinzau showed complete cob tip fill and an undeniable jump in harvested weight thanks to the bees.",
-          stats: [
-            { label: "Yield Increase", value: "+22%" },
-            { label: "Acres Pollinated", value: "15" },
-            { label: "Cob Tip Fill", value: "100%" },
-          ],
-          image: "/images/pollination/maize-field-panorama-mountain.png",
-          fieldPhotoCaption: "15 Acres Maize Tasseling • Farmer Mbilu, Mbuinzau",
-        },
-      ],
-    },
-    {
-      id: "vegetables",
-      title: "Mixed Vegetables & Horticulture",
-      category: "Horticulture (15 Contracted Acres)",
-      description: "Intensive multi-crop forager visitations eliminate unfertilized ovules in peppers, beans, and cucurbits.",
-      stories: [
-        {
-          farmer: "Farmer Redempta",
-          location: "Mbuinzau, Makueni",
-          role: "Diversified Vegetable & Orchardist",
-          acres: 15,
-          description:
-            "On our 15-acre farm in Mbuinzau, we grow high-value vegetables alongside our mangoes and citrus. The bees are diligent workers across the field beds. Vegetable flowers set full, straight pods and unblemished fruits, and our local market rejection rate dropped to zero.",
-          quote:
-            "BeeYield's bees ensure that whether it is mangoes, citrus, or fresh vegetables, every blossom translates to harvestable income.",
-          stats: [
-            { label: "Rejection Rate", value: "0%" },
-            { label: "Acres Pollinated", value: "15" },
-            { label: "Market Grade", value: "Premium" },
-          ],
-          image: "/images/pollination/maize-vegetable-intercrop-drip.jpg",
-          fieldPhotoCaption: "15 Acres Vegetable Intercrop • Farmer Redempta, Mbuinzau",
-        },
-      ],
-    },
-    {
-      id: "restoration",
-      title: "Bees & Ecological Restoration",
-      category: "Agroforestry & Habitat Revival (14 Contracted Acres)",
-      description: "Harmonizing managed honeybee colonies with indigenous tree revival to restore degraded soils.",
-      stories: [
-        {
-          farmer: "Farmer Gabriel Kavita",
-          location: "Kavita, Makueni",
-          role: "Agroforestry & Conservation Farmer",
-          acres: 14,
-          description:
-            "Bees are deeply dear to my heart. Seeing them return and thrive across our 14 acres in Kavita has brought genuine ecological restoration to our land. Partnering with BeeYield has made me so happy—our soils are regenerating, tree retention is high, and the balance between pollinators and crops is truly beautiful.",
-          quote:
-            "I am happy and very dear with bees and restoration. Working with BeeYield has brought new life to our land in Kavita.",
-          stats: [
-            { label: "Survival Rate", value: "96%" },
-            { label: "Acres Restored", value: "14" },
-            { label: "Habitat Status", value: "Thriving" },
-          ],
-          image: "/images/pollination/mango-orange-farm-wide.jpg",
-          fieldPhotoCaption: "14 Acres Agroforestry Sanctuary • Farmer Gabriel Kavita, Kavita",
-        },
-      ],
-    },
-  ];
+  const filteredDispatches =
+    selectedCategory === "all"
+      ? FIELD_DISPATCHES
+      : FIELD_DISPATCHES.filter((item) => item.category === selectedCategory);
+
+  const activeDispatch =
+    filteredDispatches.find((item) => item.id === selectedDispatchId) ??
+    filteredDispatches[0];
+
+  const activeDispatchIndex = filteredDispatches.findIndex(
+    (item) => item.id === activeDispatch.id
+  );
+
+  const handleCategoryChange = (cat: FieldCategory) => {
+    setSelectedCategory(cat);
+    const nextList =
+      cat === "all"
+        ? FIELD_DISPATCHES
+        : FIELD_DISPATCHES.filter((item) => item.category === cat);
+    if (nextList.length > 0) {
+      setSelectedDispatchId(nextList[0].id);
+    }
+  };
+
+  const featuredPosts = FEATURED_BLOG_SLUGS.map((slug) =>
+    BLOG_POSTS.find((post) => post.slug === slug)
+  ).filter((post): post is NonNullable<typeof post> => Boolean(post));
+
+  const currentHoneyDispatch = HONEY_DISPATCHES[selectedHoneyIdx];
+  const currentValueChainStage = HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep];
 
   return (
     <BeeYieldPageShell>
       <SEO
-        title="Media & Field Gallery | Precision Pollination & Apiary Stories"
-        description="Visual proof and field case studies of precision pollination, calibrated hives per acre models, in-hive pollination monitoring, and apiary stewardship protecting bees across 105+ acres in Kenya."
-        keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, pollination field gallery, Kenya beekeeping media"
+        title="Media & Field Dispatches | BeeYield Makueni County Operations"
+        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 20 live ApiSense in-hive probes, PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
+        keywords="BeeYield media, Makueni County pollination, ApiSense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
-        image="/images/pollination/mango-orchard-pink-panicles.png"
+        image="/images/story/apisense-bees-closeup-2.png"
         schema={{
           "@context": "https://schema.org",
           "@type": "ImageGallery",
-          "name": "BeeYield Pollination & Apiary Media Gallery",
-          "description": "Photographic dispatches, farmer case studies, in-hive monitoring data, and apiary conservation across Kenya.",
-          "publisher": {
+          name: "BeeYield Makueni County Field & IoT Media Archive",
+          description:
+            "Verified field photography of ApiSense in-hive probes, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, and traceable raw honey extraction.",
+          publisher: {
             "@type": "Organization",
-            "name": "BeeYield"
-          }
+            name: "BeeYield",
+          },
         }}
       />
-      {/* Hero Header with Media Switcher */}
-      <section className="relative py-20 md:py-24 overflow-hidden border-b border-border/40">
+
+      {/* Hero Section */}
+      <section className="relative py-16 md:py-24 overflow-hidden border-b border-neutral-200 bg-white">
         <StoryHeroBackground />
-        <div className="container mx-auto px-4 text-center max-w-4xl relative z-10">
-          {/* Top Primary Tab Switcher: Bee Media vs Honey Media */}
-          <div className="inline-flex p-1.5 rounded-2xl bg-secondary/80 border border-border/60 shadow-sm mb-6 max-w-md mx-auto">
+        <div className="container mx-auto px-4 max-w-5xl text-center relative z-10">
+          {/* Primary Tab Switcher */}
+          <div className="inline-flex p-1.5 rounded-2xl bg-[#FAFAF8] border border-neutral-200 shadow-sm mb-8">
             <button
               type="button"
-              onClick={() => setActiveMediaType("bee")}
+              onClick={() => setActiveTab("bee")}
               className={cn(
                 "flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all",
-                activeMediaType === "bee"
-                  ? "bg-[#1B9157] text-white shadow-md shadow-green-900/10"
-                  : "text-muted-foreground hover:text-foreground"
+                activeTab === "bee"
+                  ? "bg-beeyield-green text-white shadow-sm"
+                  : "text-neutral-600 hover:text-neutral-900"
               )}
             >
-              <Camera className="w-4 h-4" />
-              <span>🐝 Bee Media (Pollination)</span>
+              <Radio className="w-4 h-4" />
+              <span>IoT & Pollination Media</span>
             </button>
             <button
               type="button"
-              onClick={() => setActiveMediaType("honey")}
+              onClick={() => setActiveTab("honey")}
               className={cn(
                 "flex items-center gap-2 px-5 py-2.5 rounded-xl font-bold text-xs sm:text-sm transition-all",
-                activeMediaType === "honey"
-                  ? "bg-amber-600 text-white shadow-md shadow-amber-900/10"
-                  : "text-muted-foreground hover:text-foreground"
+                activeTab === "honey"
+                  ? "bg-beeyield-green text-white shadow-sm"
+                  : "text-neutral-600 hover:text-neutral-900"
               )}
             >
-              <Sparkles className="w-4 h-4" />
-              <span>🍯 Honey Media (Traceability)</span>
+              <QrCode className="w-4 h-4" />
+              <span>Honey Traceability Media</span>
             </button>
           </div>
 
-          {activeMediaType === "bee" ? (
+          {activeTab === "bee" ? (
             <>
-              <Badge
-                variant="outline"
-                className="mb-4 px-4 py-1.5 rounded-full text-[#1B9157] border-[#1B9157]/30 bg-[#1B9157]/10 font-bold uppercase tracking-wider text-xs inline-flex items-center"
-              >
-                <Sparkles className="w-3.5 h-3.5 mr-1.5 inline text-[#1B9157]" />
-                Verified Field Operations • 105 Acres and Counting
-              </Badge>
-              <h1 className="text-4xl md:text-6xl font-black mb-6 tracking-tight text-foreground">
-                Bee Media & <span className="text-[#1B9157]">105 Acres and Counting</span>
+              <div className="mb-4">
+                <Badge
+                  variant="outline"
+                  className="px-4 py-1.5 rounded-full text-beeyield-green border-beeyield-green/30 bg-beeyield-green/5 font-bold uppercase tracking-wider text-xs inline-flex items-center gap-1.5"
+                >
+                  <MapPin className="w-3.5 h-3.5" />
+                  Makueni County, Kenya • 2026 Field Operations
+                </Badge>
+              </div>
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900 mb-6">
+                Real Hardware, Live Hives &{" "}
+                <span className="text-beeyield-green">Makueni Farms</span>
               </h1>
-              <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto mb-8 leading-relaxed">
-                BeeYield at work during the mango and citrus blooms across <strong>105 acres and counting</strong> in Makueni County.
-                We pollinate mango, oranges and other citrus, maize, vegetables, beans and sunflower with our partner farmers in Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni and Ndeini.
+              <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
+                Field documentation from BeeYield&apos;s active Makueni County footprint:
+                20 live ApiSense in-hive probes operating since June 2026, PLIP in-land
+                telemetry and Intelligent Hives scales, Ceba AI dashboards, and 105+
+                pollinated acres across Kibwezi and Makueni.
               </p>
 
-              {/* Quick Filter Navigation Buttons for Bee Media */}
-              <div className="flex flex-wrap justify-center gap-2 px-2">
+              <div className="flex flex-wrap justify-center gap-2.5">
                 <Button
-                  variant="default"
                   size="sm"
-                  className="max-w-full rounded-full bg-[#1B9157] text-white hover:bg-[#157746] transition-colors font-bold shadow-md shadow-green-900/10 text-[11px] sm:text-xs py-2 px-3.5 h-auto whitespace-normal text-center"
+                  className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-4"
                   onClick={() =>
                     document
-                      .getElementById("latest-pollination")
+                      .getElementById("field-dispatch-viewer")
                       ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  <Camera className="w-3.5 h-3.5 mr-1.5 shrink-0" />
-                  <span>Field Dispatch (105 Acres and Counting)</span>
+                  <Camera className="w-4 h-4 mr-1.5" />
+                  IoT & Farm Gallery
                 </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-300 hover:bg-amber-500/25 font-bold"
-                  onClick={() =>
-                    document.getElementById("mangoes")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Mango
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-orange-500/15 text-orange-900 dark:text-orange-200 border-orange-300 hover:bg-orange-500/25 font-bold"
-                  onClick={() =>
-                    document.getElementById("citrus")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Oranges & Citrus
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-yellow-500/15 text-yellow-900 dark:text-yellow-200 border-yellow-300 hover:bg-yellow-500/25 font-bold"
-                  onClick={() =>
-                    document.getElementById("maize")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Maize & Sunflower
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 border-emerald-300 hover:bg-emerald-500/25 font-bold"
-                  onClick={() =>
-                    document.getElementById("vegetables")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Vegetables & Beans
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-teal-500/15 text-teal-900 dark:text-teal-200 border-teal-300 hover:bg-teal-500/25 font-bold"
-                  onClick={() =>
-                    document.getElementById("restoration")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  Bees & Restoration
-                </Button>
+                {[
+                  { id: "mangoes", label: "Mango" },
+                  { id: "citrus", label: "Oranges & Citrus" },
+                  { id: "maize", label: "Maize & Sunflower" },
+                  { id: "vegetables", label: "Vegetables & Beans" },
+                  { id: "restoration", label: "Agroforestry" },
+                ].map((chip) => (
+                  <Button
+                    key={chip.id}
+                    variant="outline"
+                    size="sm"
+                    className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                    onClick={() =>
+                      document
+                        .getElementById(chip.id)
+                        ?.scrollIntoView({ behavior: "smooth" })
+                    }
+                  >
+                    {chip.label}
+                  </Button>
+                ))}
               </div>
             </>
           ) : (
             <>
-              <Badge
-                variant="outline"
-                className="mb-4 px-4 py-1.5 rounded-full text-amber-700 dark:text-amber-300 border-amber-300 bg-amber-500/10 font-bold uppercase tracking-wider text-xs inline-flex items-center"
-              >
-                <Sparkles className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
-                From Hive to Jar • 100% Pure Honey
-              </Badge>
-              <h1 className="text-4xl md:text-6xl font-black mb-6 tracking-tight text-foreground">
-                Honey Media & <span className="text-amber-600">Hive-to-Jar Journey</span>
+              <div className="mb-4">
+                <Badge
+                  variant="outline"
+                  className="px-4 py-1.5 rounded-full text-beeyield-green border-beeyield-green/30 bg-beeyield-green/5 font-bold uppercase tracking-wider text-xs inline-flex items-center gap-1.5"
+                >
+                  <ShieldCheck className="w-3.5 h-3.5" />
+                  Hive-to-Jar Proof • Kibwezi & Makueni County
+                </Badge>
+              </div>
+              <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900 mb-6">
+                Honey Traceability{" "}
+                <span className="text-beeyield-green">Field Media</span>
               </h1>
-              <p className="text-lg md:text-xl text-muted-foreground max-w-3xl mx-auto mb-8 leading-relaxed">
-                Tracing honey from <strong>verified bee hives and wild flower blooms</strong> to clean cold spinning.
-                Every jar comes with honest, verified records you can check on your phone.
+              <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
+                Documenting every step from 184 QR-tagged hives in Makueni County to
+                cold-spun extraction below 35°C, 0% added sugar, and our 50/50 bee-first
+                harvest reserve.
               </p>
 
-              {/* Quick Filter Navigation Buttons for Honey Media */}
-              <div className="flex flex-wrap justify-center gap-2 px-2">
+              <div className="flex flex-wrap justify-center gap-2.5">
                 <Button
-                  variant="default"
                   size="sm"
-                  className="rounded-full bg-amber-600 text-white hover:bg-amber-700 font-bold shadow-md shadow-amber-900/10 text-xs py-2 px-4"
+                  className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-4"
                   onClick={() =>
-                    document.getElementById("honey-dispatches")?.scrollIntoView({ behavior: "smooth" })
+                    document
+                      .getElementById("honey-dispatches")
+                      ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  <Camera className="w-3.5 h-3.5 mr-1.5" />
-                  <span>Field Photos</span>
+                  <Camera className="w-4 h-4 mr-1.5" />
+                  Extraction & Apiary Photos
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-full bg-amber-500/15 text-amber-900 dark:text-amber-200 border-amber-300 hover:bg-amber-500/25 font-bold text-xs"
+                  className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
                   onClick={() =>
-                    document.getElementById("honey-value-chain")?.scrollIntoView({ behavior: "smooth" })
+                    document
+                      .getElementById("honey-value-chain")
+                      ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  🌱 The 5 Steps
+                  5-Step Value Chain
                 </Button>
                 <Button
                   variant="outline"
                   size="sm"
-                  className="rounded-full bg-emerald-500/15 text-emerald-900 dark:text-emerald-200 border-emerald-300 hover:bg-emerald-500/25 font-bold text-xs"
+                  className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
                   onClick={() =>
-                    document.getElementById("honey-purity-defense")?.scrollIntoView({ behavior: "smooth" })
+                    document
+                      .getElementById("honey-purity-defense")
+                      ?.scrollIntoView({ behavior: "smooth" })
                   }
                 >
-                  🛡️ 100% Pure Proof
+                  Purity & 50/50 Standard
                 </Button>
                 <Button
-                  variant="outline"
-                  size="sm"
-                  className="rounded-full bg-teal-500/15 text-teal-900 dark:text-teal-200 border-teal-300 hover:bg-teal-500/25 font-bold text-xs"
-                  onClick={() =>
-                    document.getElementById("honey-ethics-5050")?.scrollIntoView({ behavior: "smooth" })
-                  }
-                >
-                  ⚖️ Our 50/50 Promise
-                </Button>
-                <Button
-                  variant="default"
-                  size="sm"
-                  className="rounded-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs"
                   asChild
+                  variant="outline"
+                  size="sm"
+                  className="rounded-xl border-beeyield-green text-beeyield-green hover:bg-beeyield-green/5 font-bold"
                 >
                   <Link to="/traceability">
-                    <QrCode className="w-3.5 h-3.5 mr-1.5" />
-                    <span>Verify Your Jar</span>
+                    <QrCode className="w-4 h-4 mr-1.5" />
+                    Verify a Batch
                   </Link>
                 </Button>
               </div>
@@ -1138,906 +769,947 @@ const Media = () => {
         </div>
       </section>
 
-      {/* CONTENT TABS: BEE MEDIA vs HONEY MEDIA */}
-      {activeMediaType === "bee" ? (
+      {/* Verified 2026 Operational Metrics Strip */}
+      <section className="py-10 bg-[#FAFAF8] border-b border-neutral-200">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6">
+            {KEY_METRICS.map((metric) => (
+              <div
+                key={metric.label}
+                className="bg-white border border-neutral-200 rounded-2xl p-5 shadow-sm"
+              >
+                <p className="text-2xl md:text-3xl font-bold text-neutral-900 tracking-tight">
+                  {metric.value}
+                </p>
+                <p className="text-sm font-bold text-beeyield-green mt-1">
+                  {metric.label}
+                </p>
+                <p className="text-xs text-neutral-600 font-normal mt-1 leading-relaxed">
+                  {metric.detail}
+                </p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {activeTab === "bee" ? (
         <div id="bee-media-root">
-          {/* 105-Acre Partner Farmer Roster Grid */}
-          <section className="py-12 bg-secondary/20 border-b border-border/40">
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto text-center mb-8">
-            <Badge className="bg-primary/15 text-primary border-primary/30 rounded-full px-3 py-1 text-xs font-bold uppercase tracking-wider mb-2">
-              <Users className="w-3.5 h-3.5 mr-1.5 inline" />
-              Verified Partner Network • 105 Acres and Counting
-            </Badge>
-            <h2 className="text-2xl md:text-3xl font-bold text-foreground">
-              Meet Our Partner Farmers in Makueni County
-            </h2>
-            <p className="text-sm md:text-base text-muted-foreground mt-2">
-              Exact distribution across our 105 acres and counting in Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni, and Ndeini areas.
-            </p>
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto">
-            {partnerFarmers.map((farmer) => (
-              <Card
-                key={farmer.id}
-                className="border-border/60 bg-card hover:border-primary/50 transition-all shadow-sm hover:shadow-md flex flex-col justify-between"
-              >
-                <CardContent className="p-6 space-y-4">
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <h3 className="font-bold text-lg text-foreground flex items-center gap-1.5">
-                        {farmer.name}
-                      </h3>
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                        <MapPin className="w-3.5 h-3.5 text-primary shrink-0" />
-                        {farmer.location}
-                      </p>
-                    </div>
-                    <Badge className="bg-primary text-primary-foreground font-black px-2.5 py-1 text-xs rounded-full">
-                      {farmer.acres} Acres
-                    </Badge>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <Badge variant="outline" className={farmer.badgeColor + " text-[11px] font-semibold py-0.5"}>
-                      {farmer.iotRole}
-                    </Badge>
-                    <p className="text-xs text-muted-foreground font-medium">
-                      <span className="text-foreground font-semibold">Crops:</span> {farmer.crops.join(", ")}
-                    </p>
-                  </div>
-
-                  <p className="text-xs text-foreground/85 italic border-l-2 border-primary/40 pl-2.5 py-0.5">
-                    "{farmer.shortQuote}"
+          {/* Interactive IoT Hardware & Makueni Farm Dispatches */}
+          <section
+            id="field-dispatch-viewer"
+            className="py-16 md:py-20 bg-white border-b border-neutral-200"
+          >
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-10">
+                <div className="max-w-2xl">
+                  <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                    Verified 2026 Field Photography
                   </p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-
-          <div className="mt-8 text-center">
-            <Badge variant="outline" className="text-xs px-4 py-1.5 font-bold border-primary/30 text-primary bg-primary/5">
-              Total Verified Acreage: 25 + 18 + 18 + 15 + 15 + 14 = 105 Acres and Counting Pollinated
-            </Badge>
-          </div>
-        </div>
-      </section>
-
-      {/* Latest Pollination Deployment Section: Interactive Photo Spotlight */}
-      <section
-        id="latest-pollination"
-        className="py-16 md:py-20 bg-gradient-to-b from-background via-green-50/20 to-background border-b border-border/40"
-      >
-        <div className="container mx-auto px-4">
-          <div className="max-w-4xl mx-auto text-center mb-12">
-            <Badge className="bg-[#1B9157]/15 text-[#1B9157] hover:bg-[#1B9157]/20 border-[#1B9157]/30 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-4">
-              <Camera className="w-3.5 h-3.5 mr-1.5 inline" />
-              Field Photography • Active Pollination Contracts
-            </Badge>
-            <h2 className="text-3xl md:text-5xl font-black text-foreground tracking-tight">
-              105 Acres and Counting in Active Bloom: <br className="hidden sm:inline" />
-              <span className="text-[#1B9157]">Mango, Oranges, Citrus, Maize, Vegetables, Beans and Sunflower</span>
-            </h2>
-            <p className="mt-4 text-muted-foreground text-base md:text-lg max-w-3xl mx-auto leading-relaxed">
-              BeeYield at work during the mango and citrus blooms on our partner farms in Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni and Ndeini.
-              Every image shows our hives placed in the field and timed to the bloom.
-            </p>
-          </div>
-
-          {/* Interactive Photo Spotlight */}
-          <div className="max-w-6xl mx-auto">
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start bg-card/90 border border-border/80 rounded-3xl p-6 md:p-8 shadow-2xl backdrop-blur-sm">
-              {/* Main Photo View (7 cols) */}
-              <div className="lg:col-span-7 space-y-4">
-                <div className="relative aspect-[16/10] rounded-2xl overflow-hidden shadow-xl border-2 border-border/50 group bg-muted">
-                  <img
-                    src={latestPollinationMedia[selectedPhotoIndex].image}
-                    alt={latestPollinationMedia[selectedPhotoIndex].title}
-                    className="w-full h-full object-cover transition-all duration-700 group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/20 to-transparent" />
-
-                  {/* Badges on top */}
-                  <div className="absolute top-4 left-4 right-4 flex justify-between items-center gap-2">
-                    <Badge
-                      className={latestPollinationMedia[selectedPhotoIndex].badgeColor + " border px-3 py-1.5 text-xs font-bold backdrop-blur-md"}
-                    >
-                      {latestPollinationMedia[selectedPhotoIndex].crop} • {latestPollinationMedia[selectedPhotoIndex].category}
-                    </Badge>
-                    <Badge className="bg-background/90 text-foreground border-none backdrop-blur px-3 py-1.5 text-xs font-semibold">
-                      Photo {selectedPhotoIndex + 1} of {latestPollinationMedia.length}
-                    </Badge>
-                  </div>
-
-                  {/* Caption on bottom of image */}
-                  <div className="absolute bottom-4 left-4 right-4 text-white">
-                    <div className="flex items-center gap-2 mb-1.5">
-                      <Badge className="bg-[#1B9157] text-white border-none px-2.5 py-0.5 text-[11px] font-black">
-                        {latestPollinationMedia[selectedPhotoIndex].farmer} • {latestPollinationMedia[selectedPhotoIndex].acres} Acres
-                      </Badge>
-                      <span className="text-[11px] text-white/90 font-medium">
-                        {latestPollinationMedia[selectedPhotoIndex].location}
-                      </span>
-                    </div>
-                    <p className="text-xl md:text-2xl font-black mb-1 leading-tight drop-shadow-md">
-                      {latestPollinationMedia[selectedPhotoIndex].title}
-                    </p>
-                    <p className="text-xs text-white/80 flex items-center gap-1.5 font-medium">
-                      <MapPin className="w-3.5 h-3.5 text-[#F4D03F]" />
-                      Part of 105 Acres and Counting in Makueni County
-                    </p>
-                  </div>
+                  <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+                    IoT Hardware, Farms & Live Dashboards
+                  </h2>
+                  <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+                    Inspect real field deployments from our Makueni County apiaries and
+                    partner orchards — covering ApiSense in-hive probes, PLIP &amp;
+                    Intelligent Hives hardware, blooming crops, and BeeYield Cloud.
+                  </p>
                 </div>
 
-                {/* Micro thumbnail selector directly below main photo */}
-                <div className="grid grid-cols-5 sm:grid-cols-5 md:grid-cols-5 lg:grid-cols-5 gap-2 pt-2">
-                  {latestPollinationMedia.map((photo, pIdx) => (
+                {/* Category Filter Pills */}
+                <div className="flex flex-wrap gap-2">
+                  {CATEGORY_FILTERS.map((filter) => (
                     <button
-                      key={photo.id}
-                      onClick={() => setSelectedPhotoIndex(pIdx)}
-                      className={
-                        "relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all group/thumb " +
-                        (selectedPhotoIndex === pIdx
-                          ? "border-[#1B9157] ring-2 ring-[#1B9157]/40 scale-102 shadow-md"
-                          : "border-border/60 opacity-70 hover:opacity-100 hover:border-primary/50")
-                      }
-                    >
-                      <img
-                        src={photo.image}
-                        alt={photo.thumbLabel}
-                        className="w-full h-full object-cover"
-                      />
-                      <div className="absolute inset-0 bg-black/35 group-hover/thumb:bg-black/10 transition-colors" />
-                      <span className="absolute bottom-1 left-1 right-1 text-[9px] font-bold text-white leading-tight truncate px-1 drop-shadow">
-                        {photo.thumbLabel}
-                      </span>
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              {/* Agronomic & Field Details (5 cols) */}
-              <div className="lg:col-span-5 space-y-6">
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline" className="text-xs font-bold text-primary">
-                      {latestPollinationMedia[selectedPhotoIndex].cropScientific}
-                    </Badge>
-                    <Badge variant="secondary" className="text-xs">
-                      {latestPollinationMedia[selectedPhotoIndex].badge}
-                    </Badge>
-                  </div>
-                  <h3 className="text-2xl font-bold text-foreground">
-                    {latestPollinationMedia[selectedPhotoIndex].title}
-                  </h3>
-                  <p className="mt-3 text-sm md:text-base text-muted-foreground leading-relaxed">
-                    {latestPollinationMedia[selectedPhotoIndex].description}
-                  </p>
-                </div>
-
-                {/* Agronomic Insight Box */}
-                <div className="p-4 rounded-2xl bg-secondary/40 border border-border/60 space-y-2">
-                  <p className="text-xs font-bold text-primary flex items-center gap-1.5 uppercase tracking-wide">
-                    <Layers className="w-3.5 h-3.5" />
-                    Agronomic Impact
-                  </p>
-                  <p className="text-xs md:text-sm text-foreground/90 leading-relaxed font-medium">
-                    {latestPollinationMedia[selectedPhotoIndex].agronomicImpact}
-                  </p>
-                </div>
-
-                {/* Field Observations Checklist */}
-                <div className="space-y-2.5">
-                  <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-                    Verified Field Metrics
-                  </p>
-                  <ul className="space-y-2">
-                    {latestPollinationMedia[selectedPhotoIndex].fieldObservations.map((obs, oIdx) => (
-                      <li key={oIdx} className="text-xs md:text-sm text-foreground flex items-start gap-2">
-                        <CheckCircle2 className="w-4 h-4 text-[#1B9157] shrink-0 mt-0.5" />
-                        <span>{obs}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                {/* CTAs */}
-                <div className="pt-2 flex flex-col sm:flex-row gap-3 w-full">
-                  <Button
-                    asChild
-                    className="w-full sm:w-auto rounded-full bg-[#1B9157] hover:bg-[#157746] text-white font-bold h-auto min-h-11 py-2.5 px-5 shadow-md shadow-green-900/10 text-xs sm:text-sm whitespace-normal text-center"
-                  >
-                    <Link to="/pollination-request" className="flex items-center justify-center gap-2">
-                      <span>Book Orchard Pollination</span>
-                      <ArrowRight className="w-4 h-4 shrink-0" />
-                    </Link>
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full sm:w-auto rounded-full border-border hover:bg-secondary font-semibold h-auto min-h-11 py-2.5 px-5 text-xs sm:text-sm whitespace-normal text-center"
-                    onClick={() => {
-                      const crop = latestPollinationMedia[selectedPhotoIndex].cropType;
-                      let targetId = "mangoes";
-                      if (crop === "Oranges" || crop === "Citrus") targetId = "citrus";
-                      if (crop === "Maize") targetId = "maize";
-                      if (crop === "Restoration") targetId = "restoration";
-                      document.getElementById(targetId)?.scrollIntoView({ behavior: "smooth" });
-                    }}
-                  >
-                    View Case Study
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Verified Case Studies by Crop (105 Acres and Counting) */}
-      <div className="container mx-auto px-4 py-20">
-        <div className="space-y-32">
-          {caseStudies.map((study, index) => (
-            <section key={study.id} id={study.id} className="scroll-mt-24">
-              <div className="flex items-center gap-4 mb-8">
-                <div className="w-12 h-12 rounded-2xl bg-[#1B9157]/10 flex items-center justify-center text-[#1B9157]">
-                  <Sprout className="w-6 h-6" />
-                </div>
-                <div>
-                  <h2 className="text-3xl font-bold">{study.title}</h2>
-                  <Badge variant="secondary" className="mt-1">
-                    {study.category}
-                  </Badge>
-                </div>
-              </div>
-
-              {/* Farmer Stories Carousel for this Crop */}
-              <Carousel className="w-full relative">
-                <CarouselContent>
-                  {study.stories.map((story, storyIndex) => (
-                    <CarouselItem key={storyIndex}>
-                      <div
-                        className={
-                          "flex flex-col lg:flex-row gap-12 lg:gap-20 items-center " +
-                          (index % 2 === 1 ? "lg:flex-row-reverse" : "")
-                        }
-                      >
-                        {/* Image Column */}
-                        <div className="w-full lg:w-1/2">
-                          <div className="relative aspect-[4/3] rounded-3xl overflow-hidden shadow-2xl group border-4 border-background bg-muted">
-                            <img
-                              src={story.image}
-                              alt={story.farmer + " - " + study.title}
-                              className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
-                            />
-                            <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/30 to-transparent pointer-events-none" />
-                            <div className="absolute top-4 right-4 z-10">
-                              <Badge className="bg-[#1B9157] text-white backdrop-blur border-none shadow-xl px-3.5 py-1.5 text-xs font-bold">
-                                {story.acres} Acres Pollinated
-                              </Badge>
-                            </div>
-                            <div className="absolute bottom-6 left-6 right-6 text-white z-10">
-                              <p className="font-black text-2xl mb-2 text-white drop-shadow-md">
-                                {story.farmer}
-                              </p>
-                              <div className="flex flex-wrap items-center gap-2">
-                                <p className="text-white text-xs flex items-center font-semibold bg-black/50 backdrop-blur-md px-3 py-1 rounded-full border border-white/15">
-                                  <MapPin className="w-3.5 h-3.5 mr-1 text-[#F4D03F]" />
-                                  {story.location}
-                                </p>
-                                {story.fieldPhotoCaption && (
-                                  <p className="text-emerald-300 text-[11px] font-bold bg-black/60 border border-emerald-500/40 px-3 py-1 rounded-full backdrop-blur-md truncate max-w-[280px]">
-                                    📸 {story.fieldPhotoCaption}
-                                  </p>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-
-                          {/* Stats Grid */}
-                          <div className="grid grid-cols-3 gap-4 mt-8">
-                            {story.stats.map((stat, i) => (
-                              <Card
-                                key={i}
-                                className="border-border/50 bg-card/80 backdrop-blur shadow-sm hover:shadow-md transition-shadow"
-                              >
-                                <CardContent className="p-4 text-center">
-                                  <p className="text-xl md:text-2xl font-black text-primary mb-1">
-                                    {stat.value}
-                                  </p>
-                                  <p className="text-[10px] sm:text-xs text-muted-foreground tracking-wider font-semibold">
-                                    {stat.label}
-                                  </p>
-                                </CardContent>
-                              </Card>
-                            ))}
-                          </div>
-                        </div>
-
-                        {/* Content Column */}
-                        <div className="w-full lg:w-1/2 space-y-8">
-                          <div>
-                            <h3 className="text-2xl font-bold mb-3 flex items-center gap-2 text-primary">
-                              <User className="w-6 h-6" />
-                              Partner Farmer Dispatch
-                            </h3>
-                            <p className="text-lg md:text-xl text-muted-foreground leading-relaxed">
-                              {story.description}
-                            </p>
-                          </div>
-
-                          {/* Testimonial */}
-                          <div className="relative p-8 md:p-10 bg-primary/5 rounded-3xl border border-primary/10">
-                            <Quote className="absolute top-8 left-8 w-10 h-10 text-primary/20" />
-                            <blockquote className="relative z-10 pt-6">
-                              <p className="text-xl md:text-2xl font-medium text-foreground mb-6 leading-normal">
-                                "{story.quote}"
-                              </p>
-                              <footer className="flex items-center gap-4 border-t border-primary/10 pt-6">
-                                <div className="w-12 h-12 rounded-full bg-primary/20 flex items-center justify-center text-primary font-bold text-xl border-2 border-background shadow-sm">
-                                  {story.farmer.replace("Farmer ", "").charAt(0)}
-                                </div>
-                                <div>
-                                  <cite className="not-italic font-bold text-foreground block text-lg">
-                                    {story.farmer}
-                                  </cite>
-                                  <span className="text-sm text-muted-foreground font-medium">
-                                    {story.role} &bull; {story.acres} Acres Pollinated
-                                  </span>
-                                </div>
-                              </footer>
-                            </blockquote>
-                          </div>
-
-                          <div className="flex flex-col sm:flex-row gap-4 items-center pt-2 w-full">
-                            <Button
-                              asChild
-                              size="lg"
-                              className="w-full sm:w-auto max-w-full rounded-full font-bold shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all h-auto min-h-12 sm:h-14 py-3 px-6 sm:px-8 text-sm sm:text-base md:text-lg bg-[#1B9157] hover:bg-[#157746] text-white whitespace-normal text-center"
-                            >
-                              <Link to="/pollination-request" className="flex items-center justify-center gap-2">
-                                <span>Book Pollination</span>
-                                <ArrowRight className="ml-2 w-5 h-5 shrink-0 group-hover:translate-x-1 transition-transform" />
-                              </Link>
-                            </Button>
-                            <p className="text-sm text-muted-foreground flex items-center justify-center sm:justify-start">
-                              <MapPin className="w-3.5 h-3.5 mr-1 text-[#F4D03F] shrink-0" />
-                              <span>Verified at {story.location}</span>
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-                    </CarouselItem>
-                  ))}
-                </CarouselContent>
-
-                <div className="flex justify-center gap-4 mt-8 md:mt-0 md:absolute md:top-1/2 md:-translate-y-1/2 md:w-full md:justify-between md:pointer-events-none md:px-4 lg:px-0 lg:-mx-16">
-                  <div className="pointer-events-auto">
-                    <CarouselPrevious className="relative left-0 translate-y-0 hover:bg-primary hover:text-primary-foreground border-2 border-primary/20 h-12 w-12 md:h-14 md:w-14 bg-background shadow-xl" />
-                  </div>
-                  <div className="pointer-events-auto">
-                    <CarouselNext className="relative right-0 translate-y-0 hover:bg-primary hover:text-primary-foreground border-2 border-primary/20 h-12 w-12 md:h-14 md:w-14 bg-background shadow-xl" />
-                  </div>
-                </div>
-              </Carousel>
-            </section>
-          ))}
-        </div>
-      </div>
-    </div>
-  ) : (
-    /* HONEY MEDIA SECTION: HIVE-TO-HONEY DIGITAL TRACEABILITY */
-    <div id="honey-media-root">
-      {/* Section 1: The 5-Stage Value Chain Interactive Timeline */}
-      <section id="honey-value-chain" className="py-16 bg-secondary/20 border-b border-border/40">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <Badge className="bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-300 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-3">
-              <Sparkles className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
-              From Floral Forage to Collection Center
-            </Badge>
-            <h2 className="text-3xl md:text-5xl font-black text-foreground tracking-tight">
-              The Hive-to-Honey Value Chain
-            </h2>
-            <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-              Every jar is tracked from wild flower blossoms and the hive all the way to cold extraction and your kitchen.
-            </p>
-          </div>
-
-          {/* Step Navigation Pill Buttons */}
-          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-8">
-            {HIVE_TO_HONEY_VALUE_CHAIN.map((stage, idx) => (
-              <button
-                key={stage.id}
-                type="button"
-                onClick={() => setActiveValueChainStep(idx)}
-                className={cn(
-                  "p-3.5 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2 shadow-sm",
-                  activeValueChainStep === idx
-                    ? "bg-amber-500/15 border-amber-500 text-amber-950 dark:text-amber-100 shadow-amber-500/10 scale-[1.02]"
-                    : "bg-card border-border/60 hover:bg-muted/50 text-muted-foreground"
-                )}
-              >
-                <div className="flex items-center justify-between">
-                  <span className={cn(
-                    "w-6 h-6 rounded-full flex items-center justify-center font-black text-xs",
-                    activeValueChainStep === idx ? "bg-amber-600 text-white" : "bg-muted text-foreground"
-                  )}>
-                    {stage.stepNumber}
-                  </span>
-                  {idx === 0 && <Box className="w-4 h-4 text-amber-600" />}
-                  {idx === 1 && <Sprout className="w-4 h-4 text-amber-600" />}
-                  {idx === 2 && <Scale className="w-4 h-4 text-amber-600" />}
-                  {idx === 3 && <Truck className="w-4 h-4 text-amber-600" />}
-                  {idx === 4 && <QrCode className="w-4 h-4 text-amber-600" />}
-                </div>
-                <div>
-                  <p className="text-xs font-black text-foreground line-clamp-1">{stage.title}</p>
-                  <p className="text-[10px] text-muted-foreground truncate">{stage.subtitle}</p>
-                </div>
-              </button>
-            ))}
-          </div>
-
-          {/* Active Value Chain Step Deep Dive Card */}
-          {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep] && (
-            <div className="bg-card border border-amber-300/50 dark:border-amber-700/40 rounded-3xl p-6 md:p-10 shadow-lg">
-              <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6 pb-6 border-b border-border/40">
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2">
-                    <Badge className="bg-amber-600 text-white font-bold text-xs">
-                      Stage {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].stepNumber} of 5
-                    </Badge>
-                    <Badge variant="outline" className="text-emerald-700 border-emerald-300 bg-emerald-50/50 dark:text-emerald-300 text-xs font-semibold">
-                      <ShieldCheck className="w-3.5 h-3.5 mr-1 inline" />
-                      {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].complianceStandard}
-                    </Badge>
-                  </div>
-                  <h3 className="text-2xl md:text-3xl font-black text-foreground">
-                    {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground">
-                    {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].subtitle}
-                  </p>
-                </div>
-
-                <Link
-                  to="/traceability"
-                  className="inline-flex items-center gap-2 text-xs font-bold text-amber-700 hover:text-amber-800 dark:text-amber-400 bg-amber-500/10 px-4 py-2 rounded-xl transition-all"
-                >
-                  <QrCode className="w-4 h-4" />
-                  <span>Check Batch Records</span>
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </Link>
-              </div>
-
-              <div className="grid md:grid-cols-12 gap-8 pt-6">
-                <div className="md:col-span-7 space-y-4">
-                  <h4 className="text-sm font-bold uppercase tracking-wider text-foreground">
-                    What Happens at this Step:
-                  </h4>
-                  <p className="text-sm md:text-base text-foreground/85 leading-relaxed">
-                    {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].description}
-                  </p>
-                </div>
-
-                <div className="md:col-span-5 bg-secondary/40 border border-border/50 rounded-2xl p-5 space-y-3">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                    <FileCheck className="w-4 h-4 text-emerald-600" />
-                    What We Record & Check:
-                  </h4>
-                  <ul className="space-y-2">
-                    {HIVE_TO_HONEY_VALUE_CHAIN[activeValueChainStep].dataPoints.map((pt, pIdx) => (
-                      <li key={pIdx} className="text-xs text-foreground/90 flex items-start gap-2">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                        <span className="font-medium">{pt}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* Section 2: Honey Photo & Field Dispatches Spotlight */}
-      <section
-        id="honey-dispatches"
-        className="py-16 md:py-20 bg-gradient-to-b from-background via-amber-50/20 dark:via-amber-950/10 to-background border-b border-border/40"
-      >
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <Badge className="bg-amber-600/15 text-amber-800 dark:text-amber-200 border-amber-300 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-3">
-              <Camera className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
-              Verified Dispatches from Kibwezi & Makueni
-            </Badge>
-            <h2 className="text-3xl md:text-5xl font-black text-foreground tracking-tight">
-              Honey Traceability in the Field
-            </h2>
-            <p className="text-base text-muted-foreground mt-3">
-              Real photos from our apiaries showing hive moves, clean cold extraction, moisture testing, and our local beekeepers at work.
-            </p>
-          </div>
-
-          {/* Main Featured Honey Dispatch Display */}
-          <div className="bg-card border border-border/60 rounded-3xl overflow-hidden shadow-xl mb-8">
-            <div className="grid lg:grid-cols-12 gap-0">
-              <div className="lg:col-span-7 relative min-h-[380px] lg:min-h-[500px] bg-black/5 overflow-hidden flex items-center justify-center">
-                <img
-                  src={honeyMediaDispatches[selectedHoneyPhotoIndex].image}
-                  alt={honeyMediaDispatches[selectedHoneyPhotoIndex].title}
-                  className="w-full h-full object-cover transition-all duration-500 max-h-[550px]"
-                />
-                <div className="absolute top-4 left-4">
-                  <Badge className={honeyMediaDispatches[selectedHoneyPhotoIndex].badgeColor + " font-bold px-3 py-1 shadow-sm"}>
-                    {honeyMediaDispatches[selectedHoneyPhotoIndex].badge}
-                  </Badge>
-                </div>
-                <div className="absolute bottom-4 left-4 right-4 bg-black/60 backdrop-blur-md rounded-2xl p-3 text-white text-xs flex items-center justify-between">
-                  <span className="flex items-center gap-1.5 font-medium">
-                    <MapPin className="w-3.5 h-3.5 text-[#F4D03F]" />
-                    {honeyMediaDispatches[selectedHoneyPhotoIndex].location}
-                  </span>
-                  <span className="font-bold text-[#F4D03F]">
-                    {honeyMediaDispatches[selectedHoneyPhotoIndex].coordinates}
-                  </span>
-                </div>
-              </div>
-
-              <div className="lg:col-span-5 p-6 md:p-8 flex flex-col justify-between space-y-6">
-                <div>
-                  <div className="flex items-center gap-2 mb-2">
-                    <Badge variant="outline" className="text-xs font-semibold text-amber-700 border-amber-300 dark:text-amber-300">
-                      {honeyMediaDispatches[selectedHoneyPhotoIndex].category}
-                    </Badge>
-                    <span className="text-xs text-muted-foreground font-mono">
-                      Record {selectedHoneyPhotoIndex + 1} of {honeyMediaDispatches.length}
-                    </span>
-                  </div>
-
-                  <h3 className="text-2xl font-bold text-foreground leading-snug">
-                    {honeyMediaDispatches[selectedHoneyPhotoIndex].title}
-                  </h3>
-                  <p className="text-xs text-muted-foreground mt-1 font-medium">
-                    Led by: {honeyMediaDispatches[selectedHoneyPhotoIndex].beekeeper}
-                  </p>
-
-                  <p className="text-sm text-foreground/80 mt-4 leading-relaxed">
-                    {honeyMediaDispatches[selectedHoneyPhotoIndex].description}
-                  </p>
-
-                  <div className="mt-6 space-y-2 border-t border-border/40 pt-4">
-                    <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                      <Check className="w-3.5 h-3.5 text-emerald-600" />
-                      Where It Comes From & How It's Tracked:
-                    </p>
-                    <ul className="space-y-1.5">
-                      {honeyMediaDispatches[selectedHoneyPhotoIndex].provenanceHighlights.map((obs, idx) => (
-                        <li key={idx} className="text-xs text-foreground/85 flex items-start gap-2">
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{obs}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-4 p-3 rounded-xl bg-amber-500/10 border border-amber-300/30">
-                    <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 flex items-center gap-1.5 mb-1">
-                      <ShieldCheck className="w-3.5 h-3.5 text-amber-600" />
-                      Purity & Quality Guarantee
-                    </p>
-                    <p className="text-xs text-foreground/80">
-                      {honeyMediaDispatches[selectedHoneyPhotoIndex].qualityImpact}
-                    </p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-between pt-4 border-t border-border/40">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedHoneyPhotoIndex === 0}
-                    onClick={() => setSelectedHoneyPhotoIndex((prev) => Math.max(0, prev - 1))}
-                    className="rounded-full text-xs font-bold gap-1"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                    Previous
-                  </Button>
-                  <span className="text-xs text-muted-foreground font-medium">
-                    {selectedHoneyPhotoIndex + 1} / {honeyMediaDispatches.length}
-                  </span>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={selectedHoneyPhotoIndex === honeyMediaDispatches.length - 1}
-                    onClick={() =>
-                      setSelectedHoneyPhotoIndex((prev) =>
-                        Math.min(honeyMediaDispatches.length - 1, prev + 1)
-                      )
-                    }
-                    className="rounded-full text-xs font-bold gap-1"
-                  >
-                    Next
-                    <ChevronRight className="w-4 h-4" />
-                  </Button>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Honey Photo Thumbnails Carousel */}
-          <div className="mt-6">
-            <Carousel className="w-full">
-              <CarouselContent className="-ml-2 md:-ml-3">
-                {honeyMediaDispatches.map((media, idx) => (
-                  <CarouselItem
-                    key={media.id}
-                    className="pl-2 md:pl-3 basis-1/2 sm:basis-1/3 md:basis-1/4 lg:basis-1/5"
-                  >
-                    <button
+                      key={filter.id}
                       type="button"
-                      onClick={() => setSelectedHoneyPhotoIndex(idx)}
+                      onClick={() => handleCategoryChange(filter.id)}
                       className={cn(
-                        "w-full text-left rounded-2xl overflow-hidden border-2 transition-all p-1.5 bg-card flex flex-col gap-1.5",
-                        selectedHoneyPhotoIndex === idx
-                          ? "border-amber-600 shadow-md shadow-amber-600/20 scale-[1.02]"
-                          : "border-border/40 opacity-70 hover:opacity-100"
+                        "px-3.5 py-2 rounded-xl text-xs font-bold border transition-all",
+                        selectedCategory === filter.id
+                          ? "bg-beeyield-green text-white border-beeyield-green"
+                          : "bg-[#FAFAF8] text-neutral-700 border-neutral-200 hover:border-beeyield-green hover:text-beeyield-green"
                       )}
                     >
-                      <div className="relative aspect-video rounded-xl overflow-hidden bg-muted">
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Spotlight Panel */}
+              <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start bg-[#FAFAF8] border border-neutral-200 rounded-3xl p-5 md:p-8 shadow-sm">
+                {/* Main Photo */}
+                <div className="lg:col-span-7 space-y-4">
+                  <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-100">
+                    <img
+                      src={activeDispatch.image}
+                      alt={activeDispatch.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+
+                    <div className="absolute top-4 left-4 right-4 flex items-center justify-between gap-2">
+                      <Badge className="bg-beeyield-green text-white border-none px-3 py-1 text-xs font-bold">
+                        {activeDispatch.categoryLabel}
+                      </Badge>
+                      <span className="font-mono text-xs font-semibold bg-black/65 text-white px-3 py-1 rounded-full">
+                        {activeDispatchIndex + 1} / {filteredDispatches.length}
+                      </span>
+                    </div>
+
+                    <div className="absolute bottom-4 left-4 right-4 text-white">
+                      <p className="font-mono text-xs text-white/85 mb-1">
+                        {activeDispatch.hardwareOrCrop}
+                      </p>
+                      <p className="text-lg md:text-2xl font-bold leading-snug">
+                        {activeDispatch.title}
+                      </p>
+                      <p className="text-xs text-white/85 flex items-center gap-1.5 mt-1">
+                        <MapPin className="w-3.5 h-3.5 text-beeyield-yellow shrink-0" />
+                        <span>{activeDispatch.location}</span>
+                        <span>•</span>
+                        <span>{activeDispatch.date}</span>
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Thumbnail Selector */}
+                  <div className="grid grid-cols-3 sm:grid-cols-5 gap-2.5">
+                    {filteredDispatches.map((item) => {
+                      const isSelected = item.id === activeDispatch.id;
+                      return (
+                        <button
+                          key={item.id}
+                          type="button"
+                          onClick={() => setSelectedDispatchId(item.id)}
+                          className={cn(
+                            "relative aspect-[4/3] rounded-xl overflow-hidden border-2 transition-all text-left",
+                            isSelected
+                              ? "border-beeyield-green ring-2 ring-beeyield-green/30"
+                              : "border-neutral-200 opacity-75 hover:opacity-100"
+                          )}
+                        >
+                          <img
+                            src={item.image}
+                            alt={item.thumbLabel}
+                            className="w-full h-full object-cover"
+                          />
+                          <div className="absolute inset-0 bg-black/35" />
+                          <span className="absolute bottom-1 left-1.5 right-1.5 text-[10px] font-bold text-white truncate">
+                            {item.thumbLabel}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {/* Details Panel */}
+                <div className="lg:col-span-5 space-y-5 flex flex-col justify-between h-full">
+                  <div className="space-y-4">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className="text-xs font-bold text-beeyield-green border-beeyield-green/30 bg-white"
+                      >
+                        {activeDispatch.hardwareOrCrop}
+                      </Badge>
+                    </div>
+
+                    <h3 className="text-2xl font-bold text-neutral-900 leading-snug">
+                      {activeDispatch.title}
+                    </h3>
+
+                    <p className="text-sm md:text-base text-neutral-600 font-normal leading-relaxed">
+                      {activeDispatch.summary}
+                    </p>
+
+                    <div className="p-4 rounded-2xl bg-white border border-neutral-200 space-y-1.5">
+                      <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green flex items-center gap-1.5">
+                        <Activity className="w-3.5 h-3.5" />
+                        Field Intelligence Note
+                      </p>
+                      <p className="text-sm text-neutral-700 font-normal leading-relaxed">
+                        {activeDispatch.telemetryInsight}
+                      </p>
+                    </div>
+
+                    <div className="space-y-2">
+                      <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                        Key Verified Facts
+                      </p>
+                      <ul className="space-y-2">
+                        {activeDispatch.highlights.map((fact) => (
+                          <li
+                            key={fact}
+                            className="text-sm text-neutral-700 font-normal flex items-start gap-2"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
+                            <span>{fact}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t border-neutral-200 flex flex-wrap items-center justify-between gap-3">
+                    <Button
+                      asChild
+                      className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-5"
+                    >
+                      <Link to={activeDispatch.linkTo}>
+                        <span>{activeDispatch.linkLabel}</span>
+                        <ArrowRight className="w-4 h-4 ml-1.5" />
+                      </Link>
+                    </Button>
+
+                    <div className="flex items-center gap-2">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-xl border-neutral-200 bg-white"
+                        aria-label="Previous dispatch"
+                        onClick={() => {
+                          const prevIdx =
+                            (activeDispatchIndex - 1 + filteredDispatches.length) %
+                            filteredDispatches.length;
+                          setSelectedDispatchId(filteredDispatches[prevIdx].id);
+                        }}
+                      >
+                        <ChevronLeft className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="icon"
+                        className="rounded-xl border-neutral-200 bg-white"
+                        aria-label="Next dispatch"
+                        onClick={() => {
+                          const nextIdx =
+                            (activeDispatchIndex + 1) % filteredDispatches.length;
+                          setSelectedDispatchId(filteredDispatches[nextIdx].id);
+                        }}
+                      >
+                        <ChevronRight className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Technology & Hardware Attribution Strip */}
+          <section className="py-16 bg-[#FAFAF8] border-b border-neutral-200">
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="max-w-3xl mb-10">
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                  Platform & Partner Architecture
+                </p>
+                <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900">
+                  How Our Field Stack Works Together
+                </h2>
+                <p className="text-base text-neutral-600 font-normal mt-2 leading-relaxed">
+                  Clear attribution across BeeYield&apos;s software platforms and our
+                  specialized European hardware partners operating in Makueni County.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <Card className="bg-white border-neutral-200 rounded-2xl shadow-sm">
+                  <CardContent className="p-6 space-y-3">
+                    <div className="w-10 h-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                      <Cpu className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                      In-Hive Partner • ApiSense (Poland)
+                    </p>
+                    <h3 className="text-xl font-bold text-neutral-900">
+                      ApiSense VitalSensor
+                    </h3>
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      20 live in-hive probes active in Makueni colonies since June 2026.
+                      Delivers brood thermoregulation, acoustics, up to 95% disease
+                      recognition accuracy, and up to 85% spread prediction accuracy.
+                    </p>
+                    <Link
+                      to="/diseases"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline pt-1"
+                    >
+                      <span>Colony Health</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-white border-neutral-200 rounded-2xl shadow-sm">
+                  <CardContent className="p-6 space-y-3">
+                    <div className="w-10 h-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                      <Layers className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                      In-Land Platform &amp; Telemetry • Intelligent Hives
+                    </p>
+                    <h3 className="text-xl font-bold text-neutral-900">
+                      PLIP &amp; Precision Hive Scales
+                    </h3>
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      PLIP is BeeYield&apos;s in-land pollination platform, paired with
+                      Intelligent Hives under-hive load-cell scales (up to 150 kg at 0.1
+                      kg resolution), solar autonomy, IP66 enclosures, and GPS security.
+                    </p>
+                    <Link
+                      to="/in-land-pollination"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline pt-1"
+                    >
+                      <span>In-Land Platform</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </CardContent>
+                </Card>
+
+                <Card className="bg-white border-neutral-200 rounded-2xl shadow-sm">
+                  <CardContent className="p-6 space-y-3">
+                    <div className="w-10 h-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                      <ShieldCheck className="w-5 h-5" />
+                    </div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                      BeeYield AI • Cloud &amp; Field Triage
+                    </p>
+                    <h3 className="text-xl font-bold text-neutral-900">Ceba AI</h3>
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      BeeYield&apos;s AI beekeeping assistant combining Claude &amp; Gemini
+                      reasoning, 10-minute Open-Meteo weather context, browser sound
+                      analysis, and a 25-disease biosecurity library.
+                    </p>
+                    <Link
+                      to="/partners"
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline pt-1"
+                    >
+                      <span>Meet Our Partners</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </section>
+
+          {/* Makueni County Crop Pollination Field Studies */}
+          <section className="py-16 md:py-20 bg-white border-b border-neutral-200">
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="max-w-3xl mb-12">
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                  105+ Contracted Acres • Makueni County Only
+                </p>
+                <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+                  Crops We Pollinate in Makueni County
+                </h2>
+                <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+                  Every contracted farm sits inside Makueni County — across Kibwezi,
+                  Kalakalya, Mbuinzau, Kiunduani, Kibarani, Kaunguni, Kavita, and Ndeini.
+                </p>
+              </div>
+
+              <div className="space-y-12">
+                {CROP_HIGHLIGHTS.map((item, idx) => (
+                  <article
+                    key={item.id}
+                    id={item.id}
+                    className={cn(
+                      "scroll-mt-24 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center bg-[#FAFAF8] border border-neutral-200 rounded-3xl p-6 md:p-8"
+                    )}
+                  >
+                    <div
+                      className={cn(
+                        "lg:col-span-6",
+                        idx % 2 === 1 && "lg:order-2"
+                      )}
+                    >
+                      <div className="relative aspect-[16/10] rounded-2xl overflow-hidden border border-neutral-200 bg-neutral-100">
                         <img
-                          src={media.image}
-                          alt={media.title}
+                          src={item.image}
+                          alt={`${item.crop} in Makueni County`}
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute bottom-1 right-1 bg-black/70 rounded px-1.5 py-0.5 text-[9px] text-white font-mono">
-                          {media.thumbLabel}
+                        <div className="absolute top-4 left-4">
+                          <Badge className="bg-beeyield-green text-white border-none px-3 py-1 text-xs font-bold">
+                            {item.badge}
+                          </Badge>
                         </div>
                       </div>
-                      <div className="px-1">
-                        <p className="text-xs font-bold text-foreground truncate">{media.cropType}</p>
-                        <p className="text-[10px] text-muted-foreground truncate">{media.location}</p>
+                    </div>
+
+                    <div
+                      className={cn(
+                        "lg:col-span-6 space-y-5",
+                        idx % 2 === 1 && "lg:order-1"
+                      )}
+                    >
+                      <div>
+                        <p className="font-mono text-xs text-neutral-500 mb-1">
+                          {item.scientificName}
+                        </p>
+                        <h3 className="text-2xl md:text-3xl font-bold text-neutral-900">
+                          {item.crop}
+                        </h3>
+                        <p className="text-xs font-bold text-beeyield-green flex items-center gap-1.5 mt-1.5">
+                          <MapPin className="w-3.5 h-3.5 shrink-0" />
+                          <span>{item.locations}</span>
+                        </p>
                       </div>
-                    </button>
-                  </CarouselItem>
+
+                      <p className="text-sm md:text-base text-neutral-600 font-normal leading-relaxed">
+                        {item.summary}
+                      </p>
+
+                      <div className="grid grid-cols-3 gap-3">
+                        {item.metrics.map((m) => (
+                          <div
+                            key={m.label}
+                            className="bg-white border border-neutral-200 rounded-xl p-3 text-center"
+                          >
+                            <p className="text-lg font-bold text-neutral-900">
+                              {m.value}
+                            </p>
+                            <p className="text-[11px] font-bold text-neutral-500 mt-0.5">
+                              {m.label}
+                            </p>
+                          </div>
+                        ))}
+                      </div>
+
+                      <ul className="space-y-2">
+                        {item.notes.map((note) => (
+                          <li
+                            key={note}
+                            className="text-sm text-neutral-700 font-normal flex items-start gap-2"
+                          >
+                            <CheckCircle2 className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
+                            <span>{note}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </article>
                 ))}
-              </CarouselContent>
-              <div className="flex justify-end gap-2 mt-3">
-                <CarouselPrevious className="static translate-y-0 h-8 w-8" />
-                <CarouselNext className="static translate-y-0 h-8 w-8" />
               </div>
-            </Carousel>
-          </div>
+            </div>
+          </section>
+
+          {/* Latest 2026 Field Stories & Press Dispatches */}
+          <section className="py-16 md:py-20 bg-[#FAFAF8] border-b border-neutral-200">
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-10">
+                <div>
+                  <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                    2026 Field Notes &amp; Announcements
+                  </p>
+                  <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900">
+                    Latest BeeYield Dispatches
+                  </h2>
+                </div>
+                <Button
+                  asChild
+                  variant="outline"
+                  className="rounded-2xl border-neutral-300 bg-white text-neutral-900 font-bold"
+                >
+                  <Link to="/blogs">
+                    <span>Read All Articles</span>
+                    <ArrowRight className="w-4 h-4 ml-1.5" />
+                  </Link>
+                </Button>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+                {featuredPosts.map((post) => (
+                  <Link
+                    key={post.slug}
+                    to={`/blogs/${post.slug}`}
+                    className="group bg-white border border-neutral-200 rounded-2xl overflow-hidden shadow-sm hover:border-beeyield-green transition-all flex flex-col"
+                  >
+                    <div className="aspect-[16/10] bg-neutral-100 overflow-hidden">
+                      <img
+                        src={post.coverImage}
+                        alt={post.coverAlt}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      />
+                    </div>
+                    <div className="p-5 flex flex-col flex-1 justify-between space-y-3">
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-2 text-xs text-neutral-500">
+                          <Calendar className="w-3.5 h-3.5 text-beeyield-green" />
+                          <span>{post.displayDate}</span>
+                          <span>•</span>
+                          <span>{post.readTime}</span>
+                        </div>
+                        <h3 className="text-base font-bold text-neutral-900 group-hover:text-beeyield-green transition-colors leading-snug line-clamp-2">
+                          {post.title}
+                        </h3>
+                        <p className="text-xs text-neutral-600 font-normal leading-relaxed line-clamp-3">
+                          {post.excerpt}
+                        </p>
+                      </div>
+                      <span className="inline-flex items-center gap-1 text-xs font-bold text-beeyield-green pt-1">
+                        <span>Read dispatch</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </span>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          </section>
         </div>
-      </section>
-
-      {/* Section 3: Anti-Adulteration Purity Defense & FAO / EU Standards */}
-      <section id="honey-purity-defense" className="py-16 bg-card/60 border-b border-border/40">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <Badge className="bg-emerald-500/15 text-emerald-800 dark:text-emerald-200 border-emerald-300 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-3">
-              <ShieldCheck className="w-3.5 h-3.5 mr-1.5 inline text-emerald-600" />
-              100% Pure & Real Honey
-            </Badge>
-            <h2 className="text-3xl md:text-5xl font-black text-foreground tracking-tight">
-              Why Honey Tracking Matters to You
-            </h2>
-            <p className="text-base text-muted-foreground mt-3 leading-relaxed">
-              A lot of honey on store shelves is watered down with cheap sugar syrups or harvested unsustainably. Our tracking proves that every jar is 100% real, natural honey made by healthy bees.
-            </p>
-          </div>
-
-          {/* Side-by-side comparison */}
-          <div className="grid md:grid-cols-2 gap-8 mb-12">
-            <Card className="border-amber-300/50 bg-amber-50/40 dark:bg-amber-950/10 p-6 md:p-8 rounded-3xl">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="w-8 h-8 rounded-xl bg-amber-500/15 text-amber-800 flex items-center justify-center font-bold">✕</span>
-                <h3 className="font-black text-xl text-foreground">Problems with Ordinary Honey</h3>
-              </div>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold shrink-0">•</span>
-                  <span><strong>Fake blends:</strong> Mixing mystery honey from unknown sources without any origin details.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold shrink-0">•</span>
-                  <span><strong>Added sugars:</strong> Feeding bees artificial sugar syrups or watering down honey after harvest.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold shrink-0">•</span>
-                  <span><strong>Hurting bee colonies:</strong> Taking all the honey from hives and leaving bees to starve.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <span className="text-amber-600 font-bold shrink-0">•</span>
-                  <span><strong>Poor quality:</strong> Failing food safety tests due to high moisture or artificial fillers.</span>
-                </li>
-              </ul>
-            </Card>
-
-            <Card className="border-emerald-300/40 bg-emerald-50/10 dark:bg-emerald-950/10 p-6 md:p-8 rounded-3xl">
-              <div className="flex items-center gap-2 mb-4">
-                <span className="w-8 h-8 rounded-xl bg-emerald-500/20 text-emerald-700 flex items-center justify-center font-bold">✓</span>
-                <h3 className="font-black text-xl text-foreground">The BeeYield Promise</h3>
-              </div>
-              <ul className="space-y-3 text-sm text-muted-foreground">
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Tracked hives:</strong> Hives placed in clean Acacia, Citrus, and Mango flower fields.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>0% added sugar:</strong> 100% pure honey with natural moisture below 18%.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>50/50 promise:</strong> We leave half the honey in the hive so bees stay fed and healthy.</span>
-                </li>
-                <li className="flex items-start gap-2">
-                  <Check className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
-                  <span><strong>Scan with your phone:</strong> Every jar has a QR code showing who harvested it and where.</span>
-                </li>
-              </ul>
-            </Card>
-          </div>
-
-          {/* 4 Core Pillars Grid */}
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            <div className="p-6 rounded-2xl bg-card border border-border/60 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-amber-500/15 text-amber-700 flex items-center justify-center font-black">
-                <MapPin className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-base text-foreground">Tracked Hives</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                We record hive locations during bloom season so you know which flowers the bees visited.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card border border-border/60 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/15 text-emerald-700 flex items-center justify-center font-black">
-                <Droplets className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-base text-foreground">Gentle Cold Spin</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                Spun gently under 35°C so the honey keeps its natural enzymes, pleasant aroma, and rich taste.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card border border-border/60 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-blue-700 flex items-center justify-center font-black">
-                <Users className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-base text-foreground">Direct Farmer Pay</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                We work directly with local beekeepers and pay them fair prices directly on their phones via M-Pesa.
-              </p>
-            </div>
-
-            <div className="p-6 rounded-2xl bg-card border border-border/60 space-y-2">
-              <div className="w-10 h-10 rounded-xl bg-teal-500/15 text-teal-700 flex items-center justify-center font-black">
-                <Scale className="w-5 h-5" />
-              </div>
-              <h4 className="font-bold text-base text-foreground">50/50 Bee Promise</h4>
-              <p className="text-xs text-muted-foreground leading-relaxed">
-                We take only surplus honey and leave the rest so our bees thrive through dry seasons.
-              </p>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Section 4: Call-to-Action & Quick Batch Verification */}
-      <section id="honey-ethics-5050" className="py-16 bg-gradient-to-t from-secondary/40 via-background to-background text-center">
-        <div className="container mx-auto px-4 max-w-4xl space-y-6">
-          <Badge className="bg-amber-600/15 text-amber-800 dark:text-amber-200 border-amber-300 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider">
-            <QrCode className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
-            Check Your Honey
-          </Badge>
-          <h2 className="text-3xl md:text-5xl font-black text-foreground">
-            Check Your Jar from Hive to Table
-          </h2>
-          <p className="text-base text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-            Scan the QR code on your jar or tap a sample batch below to see the beekeeper, flowering season, and harvest details.
-          </p>
-          <div className="flex flex-wrap justify-center gap-2 pt-2">
-            {["BEE-2026-01-0420", "BEE-2026-01-0419", "BEE-2026-01-0418"].map((code) => (
-              <Link
-                key={code}
-                to={`/traceability?code=${code}`}
-                className="font-mono text-xs font-bold bg-card hover:bg-amber-600 hover:text-white border border-border/60 px-4 py-2 rounded-xl transition-all shadow-sm"
-              >
-                🔍 Batch {code}
-              </Link>
-            ))}
-          </div>
-          <div className="flex flex-col sm:flex-row justify-center gap-4 pt-4">
-            <Button asChild size="lg" className="rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold px-8">
-              <Link to="/shop">
-                <span>Explore Traceable Honey in Shop</span>
-                <ArrowRight className="w-4 h-4 ml-1.5" />
-              </Link>
-            </Button>
-            <Button asChild variant="outline" size="lg" className="rounded-full font-bold px-8">
-              <Link to="/traceability">
-                <span>Open Full Traceability Ledger</span>
-              </Link>
-            </Button>
-          </div>
-        </div>
-      </section>
-    </div>
-  )}
-
-  {/* Full 41-Photo Real Apiary & Field Photography Gallery */}
-  <ApiaryGallerySection 
-    initialCategory="all" 
-    title="BeeYield Apiary Field & High-Resolution Archive" 
-    subtitle="All 41 authentic field photographs from our Kibwezi and Makueni apiaries: ancestral log canopy hives, tree trunk predator shields, protected yellow Langstroth yards, and flowering savanna corridors." 
-    showFilters={true} 
-  />
-
-  {/* Bottom CTA Banner (Adapts for Bee vs Honey) */}
-  <section className="py-20 bg-gradient-to-t from-secondary/40 via-background to-background border-t border-border/40 text-center">
-    <div className="container mx-auto px-4 max-w-3xl">
-      {activeMediaType === "bee" ? (
-        <>
-          <Badge className="bg-[#1B9157]/15 text-[#1B9157] border-[#1B9157]/30 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-4">
-            Join Our Growing Network
-          </Badge>
-          <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">
-            Ready to Pollinate Your Land?
-          </h2>
-          <p className="text-lg text-muted-foreground mb-8">
-            Join Farmer Clement, Farmer Ngumbau, Farmer Christopher, Farmer Redempta, Farmer Mbilu, and Farmer Gabriel Kavita across Makueni County.
-          </p>
-          <Button
-            asChild
-            size="lg"
-            className="w-full sm:w-auto max-w-md mx-auto rounded-full bg-[#1B9157] hover:bg-[#157746] text-white font-bold h-auto min-h-12 sm:h-14 py-3.5 px-4 sm:px-8 text-xs xs:text-sm sm:text-base md:text-lg shadow-xl shadow-green-900/10 whitespace-normal text-center leading-tight tracking-normal sm:tracking-wider"
-          >
-            <Link to="/pollination-request" className="flex items-center justify-center text-center gap-2">
-              <span>Schedule Your Farm Inspection</span>
-              <ArrowRight className="w-4 h-4 sm:w-5 sm:h-5 shrink-0" />
-            </Link>
-          </Button>
-        </>
       ) : (
-        <>
-          <Badge className="bg-amber-600/15 text-amber-800 dark:text-amber-200 border-amber-300 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider mb-4">
-            Authentic Traceable Honey
-          </Badge>
-          <h2 className="text-3xl md:text-5xl font-black text-foreground mb-4">
-            Taste Pure Monofloral Honey from Kenya
-          </h2>
-          <p className="text-lg text-muted-foreground mb-8">
-            Every single jar is backed by geo-tagged bee box coordinates, cold centrifugal extraction, and a verified 50% reserve for the bees.
-          </p>
-          <div className="flex flex-col sm:flex-row justify-center gap-4">
-            <Button
-              asChild
-              size="lg"
-              className="rounded-full bg-amber-600 hover:bg-amber-700 text-white font-bold px-8 shadow-xl shadow-amber-900/10"
-            >
-              <Link to="/shop">
-                <span>Shop Traceable Honey Jars</span>
-                <ArrowRight className="w-4 h-4 ml-2" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              size="lg"
-              className="rounded-full font-bold px-8"
-            >
-              <Link to="/traceability">
-                <span>Scan Jar QR Code</span>
-              </Link>
-            </Button>
-          </div>
-        </>
+        /* HONEY TRACEABILITY MEDIA TAB */
+        <div id="honey-media-root">
+          {/* Section 1: Interactive 5-Step Value Chain */}
+          <section
+            id="honey-value-chain"
+            className="py-16 md:py-20 bg-white border-b border-neutral-200"
+          >
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="text-center max-w-3xl mx-auto mb-10">
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                  From Makueni Floral Corridors to Sealed Jar
+                </p>
+                <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+                  The 5-Step Hive-to-Honey Value Chain
+                </h2>
+                <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+                  Every batch is recorded across hive placement, bloom season, 50/50
+                  ethical harvest, cold extraction below 35°C, and QR jar verification.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-3 mb-8">
+                {HIVE_TO_HONEY_VALUE_CHAIN.map((stage, idx) => (
+                  <button
+                    key={stage.id}
+                    type="button"
+                    onClick={() => setActiveValueChainStep(idx)}
+                    className={cn(
+                      "p-4 rounded-2xl border text-left transition-all flex flex-col justify-between gap-2.5",
+                      activeValueChainStep === idx
+                        ? "bg-beeyield-green/5 border-beeyield-green text-neutral-900 shadow-sm"
+                        : "bg-[#FAFAF8] border-neutral-200 hover:border-neutral-300 text-neutral-600"
+                    )}
+                  >
+                    <div className="flex items-center justify-between">
+                      <span
+                        className={cn(
+                          "w-7 h-7 rounded-full flex items-center justify-center font-bold text-xs",
+                          activeValueChainStep === idx
+                            ? "bg-beeyield-green text-white"
+                            : "bg-white border border-neutral-200 text-neutral-700"
+                        )}
+                      >
+                        {stage.stepNumber}
+                      </span>
+                      {idx === 0 && <Box className="w-4 h-4 text-beeyield-green" />}
+                      {idx === 1 && <Sprout className="w-4 h-4 text-beeyield-green" />}
+                      {idx === 2 && <Scale className="w-4 h-4 text-beeyield-green" />}
+                      {idx === 3 && <Truck className="w-4 h-4 text-beeyield-green" />}
+                      {idx === 4 && <QrCode className="w-4 h-4 text-beeyield-green" />}
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-neutral-900 line-clamp-1">
+                        {stage.title}
+                      </p>
+                      <p className="text-[11px] text-neutral-600 line-clamp-1 mt-0.5">
+                        {stage.subtitle}
+                      </p>
+                    </div>
+                  </button>
+                ))}
+              </div>
+
+              {currentValueChainStage && (
+                <div className="bg-[#FAFAF8] border border-neutral-200 rounded-3xl p-6 md:p-10">
+                  <div className="flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 pb-6 border-b border-neutral-200">
+                    <div className="space-y-1.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge className="bg-beeyield-green text-white font-bold text-xs border-none">
+                          Stage {currentValueChainStage.stepNumber} of 5
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className="text-beeyield-green border-beeyield-green/30 bg-white text-xs font-bold"
+                        >
+                          <ShieldCheck className="w-3.5 h-3.5 mr-1 inline" />
+                          {currentValueChainStage.complianceStandard}
+                        </Badge>
+                      </div>
+                      <h3 className="text-2xl md:text-3xl font-bold text-neutral-900">
+                        {currentValueChainStage.title}
+                      </h3>
+                      <p className="text-sm text-neutral-600 font-normal">
+                        {currentValueChainStage.subtitle}
+                      </p>
+                    </div>
+
+                    <Button
+                      asChild
+                      variant="outline"
+                      className="rounded-xl border-beeyield-green text-beeyield-green hover:bg-beeyield-green/5 font-bold"
+                    >
+                      <Link to="/traceability">
+                        <QrCode className="w-4 h-4 mr-1.5" />
+                        <span>Inspect Live Ledger</span>
+                      </Link>
+                    </Button>
+                  </div>
+
+                  <div className="grid md:grid-cols-12 gap-8 pt-6">
+                    <div className="md:col-span-7 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
+                        Process Overview
+                      </h4>
+                      <p className="text-sm md:text-base text-neutral-700 font-normal leading-relaxed">
+                        {currentValueChainStage.description}
+                      </p>
+                    </div>
+
+                    <div className="md:col-span-5 bg-white border border-neutral-200 rounded-2xl p-5 space-y-3">
+                      <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500 flex items-center gap-1.5">
+                        <FileCheck className="w-4 h-4 text-beeyield-green" />
+                        Recorded Batch Data
+                      </h4>
+                      <ul className="space-y-2">
+                        {currentValueChainStage.dataPoints.map((pt) => (
+                          <li
+                            key={pt}
+                            className="text-xs text-neutral-700 font-normal flex items-start gap-2"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-beeyield-green shrink-0 mt-0.5" />
+                            <span>{pt}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          </section>
+
+          {/* Section 2: Honey Traceability Field Dispatches */}
+          <section
+            id="honey-dispatches"
+            className="py-16 md:py-20 bg-[#FAFAF8] border-b border-neutral-200"
+          >
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="text-center max-w-3xl mx-auto mb-10">
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                  Kibwezi &amp; Makueni Collection Records
+                </p>
+                <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+                  Honey Traceability in the Field
+                </h2>
+                <p className="text-base text-neutral-600 font-normal mt-3 leading-relaxed">
+                  Real photographs documenting our 184 managed hives, cold extraction
+                  below 35°C, 50/50 colony reserves, and QR-verified jars.
+                </p>
+              </div>
+
+              <div className="bg-white border border-neutral-200 rounded-3xl overflow-hidden shadow-sm">
+                <div className="grid lg:grid-cols-12">
+                  <div className="lg:col-span-7 relative min-h-[340px] lg:min-h-[460px] bg-neutral-100">
+                    <img
+                      src={currentHoneyDispatch.image}
+                      alt={currentHoneyDispatch.title}
+                      className="w-full h-full object-cover"
+                    />
+                    <div className="absolute top-4 left-4">
+                      <Badge className="bg-beeyield-green text-white border-none font-bold px-3 py-1">
+                        {currentHoneyDispatch.badge}
+                      </Badge>
+                    </div>
+                    <div className="absolute bottom-4 left-4 right-4 bg-black/70 backdrop-blur-sm rounded-xl p-3 text-white text-xs flex flex-wrap items-center justify-between gap-2">
+                      <span className="flex items-center gap-1.5 font-semibold">
+                        <MapPin className="w-3.5 h-3.5 text-beeyield-yellow" />
+                        {currentHoneyDispatch.location}
+                      </span>
+                      <span className="font-mono font-bold text-beeyield-yellow">
+                        {currentHoneyDispatch.batchReference}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="lg:col-span-5 p-6 md:p-8 flex flex-col justify-between space-y-6">
+                    <div className="space-y-4">
+                      <div className="flex items-center justify-between">
+                        <Badge
+                          variant="outline"
+                          className="text-xs font-bold text-beeyield-green border-beeyield-green/30"
+                        >
+                          {currentHoneyDispatch.category}
+                        </Badge>
+                        <span className="font-mono text-xs text-neutral-500">
+                          {selectedHoneyIdx + 1} / {HONEY_DISPATCHES.length}
+                        </span>
+                      </div>
+
+                      <h3 className="text-2xl font-bold text-neutral-900 leading-snug">
+                        {currentHoneyDispatch.title}
+                      </h3>
+
+                      <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                        {currentHoneyDispatch.description}
+                      </p>
+
+                      <ul className="space-y-2 pt-2 border-t border-neutral-200">
+                        {currentHoneyDispatch.highlights.map((item) => (
+                          <li
+                            key={item}
+                            className="text-xs text-neutral-700 font-normal flex items-start gap-2"
+                          >
+                            <CheckCircle2 className="w-3.5 h-3.5 text-beeyield-green shrink-0 mt-0.5" />
+                            <span>{item}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <div className="p-3.5 rounded-xl bg-[#FAFAF8] border border-neutral-200">
+                        <p className="text-xs font-bold text-beeyield-green flex items-center gap-1.5 mb-1">
+                          <ShieldCheck className="w-3.5 h-3.5" />
+                          Purity &amp; Origin Standard
+                        </p>
+                        <p className="text-xs text-neutral-700 font-normal leading-relaxed">
+                          {currentHoneyDispatch.qualityGuarantee}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-4 border-t border-neutral-200">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl border-neutral-200 font-bold text-xs"
+                        onClick={() =>
+                          setSelectedHoneyIdx(
+                            (prev) =>
+                              (prev - 1 + HONEY_DISPATCHES.length) %
+                              HONEY_DISPATCHES.length
+                          )
+                        }
+                      >
+                        <ChevronLeft className="w-4 h-4 mr-1" />
+                        Previous
+                      </Button>
+
+                      <div className="flex gap-1.5">
+                        {HONEY_DISPATCHES.map((d, idx) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            aria-label={d.thumbLabel}
+                            onClick={() => setSelectedHoneyIdx(idx)}
+                            className={cn(
+                              "h-2 rounded-full transition-all",
+                              selectedHoneyIdx === idx
+                                ? "w-6 bg-beeyield-green"
+                                : "w-2 bg-neutral-300 hover:bg-neutral-400"
+                            )}
+                          />
+                        ))}
+                      </div>
+
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="rounded-xl border-neutral-200 font-bold text-xs"
+                        onClick={() =>
+                          setSelectedHoneyIdx(
+                            (prev) => (prev + 1) % HONEY_DISPATCHES.length
+                          )
+                        }
+                      >
+                        Next
+                        <ChevronRight className="w-4 h-4 ml-1" />
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          {/* Section 3: Purity Standard & Sample Batch Verification */}
+          <section
+            id="honey-purity-defense"
+            className="py-16 md:py-20 bg-white border-b border-neutral-200"
+          >
+            <div className="container mx-auto px-4 max-w-6xl">
+              <div className="grid md:grid-cols-2 gap-6 mb-12">
+                <Card className="bg-[#FAFAF8] border-neutral-200 rounded-3xl p-6 md:p-8">
+                  <h3 className="text-xl font-bold text-neutral-900 mb-4">
+                    Risks in Untraced Bulk Honey
+                  </h3>
+                  <ul className="space-y-3 text-sm text-neutral-600 font-normal">
+                    <li className="flex items-start gap-2.5">
+                      <span className="font-bold text-neutral-400">01.</span>
+                      <span>
+                        Unverified blends combining honey from unknown sources with no
+                        floral or farm record.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="font-bold text-neutral-400">02.</span>
+                      <span>
+                        Post-harvest dilution with sugar syrups or high-heat processing
+                        that destroys raw enzymes.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <span className="font-bold text-neutral-400">03.</span>
+                      <span>
+                        Over-harvesting colonies without leaving enough dry-season stores.
+                      </span>
+                    </li>
+                  </ul>
+                </Card>
+
+                <Card className="bg-white border-beeyield-green/30 rounded-3xl p-6 md:p-8 shadow-sm">
+                  <h3 className="text-xl font-bold text-neutral-900 mb-4">
+                    The BeeYield Verified Standard
+                  </h3>
+                  <ul className="space-y-3 text-sm text-neutral-700 font-normal">
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
+                      <span>
+                        <strong>184 QR-tracked hives</strong> across Acacia, Citrus, and
+                        Mango corridors in Makueni County.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
+                      <span>
+                        <strong>0% added sugar</strong>, cold-spun below 35°C, with
+                        natural moisture tested below 18%.
+                      </span>
+                    </li>
+                    <li className="flex items-start gap-2.5">
+                      <Check className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
+                      <span>
+                        <strong>50/50 bee-first reserve</strong> leaving half the honey in
+                        the hive for colony resilience.
+                      </span>
+                    </li>
+                  </ul>
+                </Card>
+              </div>
+
+              <div
+                id="honey-ethics-5050"
+                className="bg-[#FAFAF8] border border-neutral-200 rounded-3xl p-8 md:p-10 text-center space-y-5"
+              >
+                <div className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                  <Droplets className="w-4 h-4" />
+                  <span>Try Live Batch Lookup</span>
+                </div>
+                <h3 className="text-2xl md:text-3xl font-bold text-neutral-900">
+                  Verify a Makueni Harvest Batch Right Now
+                </h3>
+                <p className="text-sm md:text-base text-neutral-600 font-normal max-w-2xl mx-auto">
+                  Select any sample batch code below to inspect apiary origin, floral
+                  source, cold-extraction log, and 50/50 bee reserve data.
+                </p>
+
+                <div className="flex flex-wrap justify-center gap-2.5">
+                  {[
+                    "BEE-2026-01-0420",
+                    "BEE-2026-01-0419",
+                    "BEE-2026-01-0418",
+                  ].map((code) => (
+                    <Link
+                      key={code}
+                      to={`/traceability?code=${code}`}
+                      className="font-mono text-xs font-bold bg-white hover:bg-beeyield-green hover:text-white text-neutral-900 border border-neutral-200 hover:border-beeyield-green px-4 py-2.5 rounded-xl transition-all"
+                    >
+                      Batch {code}
+                    </Link>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
       )}
-    </div>
-  </section>
+
+      {/* Bottom CTA Section */}
+      <section className="py-16 md:py-20 bg-[#FAFAF8] text-center">
+        <div className="container mx-auto px-4 max-w-3xl space-y-5">
+          <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+            {activeTab === "bee"
+              ? "Makueni County Precision Pollination"
+              : "100% Pure Raw Kenyan Honey"}
+          </p>
+          <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+            {activeTab === "bee"
+              ? "Bring Telemetry-Backed Pollination to Your Farm"
+              : "Explore Traceable Makueni Honey"}
+          </h2>
+          <p className="text-base md:text-lg text-neutral-600 font-normal leading-relaxed">
+            {activeTab === "bee"
+              ? "Book a Makueni County farm assessment or partner with BeeYield on commercial pollination, colony health telemetry, and apiary scaling."
+              : "Every jar is cold-spun below 35°C, verified by QR code from Makueni hives, and harvested under our 50/50 bee reserve promise."}
+          </p>
+          <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">
+            {activeTab === "bee" ? (
+              <>
+                <Button
+                  asChild
+                  size="lg"
+                  className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-8"
+                >
+                  <Link to="/pollination-request">
+                    <span>Schedule Farm Assessment</span>
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="rounded-2xl border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold px-8"
+                >
+                  <Link to="/partners">
+                    <span>Partner With BeeYield</span>
+                  </Link>
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  asChild
+                  size="lg"
+                  className="rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-8"
+                >
+                  <Link to="/shop">
+                    <span>Shop Traceable Honey</span>
+                    <ArrowRight className="w-4 h-4 ml-2" />
+                  </Link>
+                </Button>
+                <Button
+                  asChild
+                  variant="outline"
+                  size="lg"
+                  className="rounded-2xl border-neutral-300 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold px-8"
+                >
+                  <Link to="/traceability">
+                    <span>Open Traceability Ledger</span>
+                  </Link>
+                </Button>
+              </>
+            )}
+          </div>
+        </div>
+      </section>
     </BeeYieldPageShell>
   );
 };
