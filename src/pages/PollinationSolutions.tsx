@@ -255,13 +255,13 @@ const PollinationSolutions = () => {
               <div className="grid lg:grid-cols-12 gap-0 items-stretch">
                 <div className="lg:col-span-5 order-2 lg:order-1 relative min-h-[280px] lg:min-h-full bg-neutral-900">
                   <img
-                    src="/images/pollination/hive-scale-loadcell.png"
-                    alt="Intelligent Hives electronic load-cell hive scale mounted beneath a BeeYield hive"
+                    src="/images/beehub/queen-product-detail.png"
+                    alt="PLIP electronic hive scale frame and Intelligent Hives telemetry unit with sensor probes"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
                     <p className="text-xs font-semibold text-white/95">
-                      Real field hardware: under-hive aluminium load-cell scale and telemetry station.
+                      PLIP hardware: Intelligent Hives electronic hive scale frame, telemetry unit, and sensor probes.
                     </p>
                   </div>
                 </div>

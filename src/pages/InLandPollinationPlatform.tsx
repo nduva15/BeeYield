@@ -283,7 +283,7 @@ const InLandPollination = () => {
       ═══════════════════════════════════════════════════════════════ */}
             <section className="relative pt-32 pb-24 lg:pt-40 lg:pb-32 overflow-hidden border-b border-neutral-100">
                 <div className="absolute inset-0">
-                    <img src={BEEHUB_APIARY_HERO} alt="Flowering mango and citrus farm in Makueni County monitored by BeeYield PLIP" className="w-full h-full object-cover" />
+                    <img src={BEEHUB_APIARY_HERO} alt="BeeYield PLIP devices deployed in lavender apiary" className="w-full h-full object-cover" />
                     <div className="absolute inset-0 bg-gradient-to-b from-white/90 via-white/80 to-white/95" />
                 </div>
                 <div className="container mx-auto px-4 relative z-10">
