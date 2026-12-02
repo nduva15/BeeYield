@@ -706,7 +706,7 @@ const PollinationServices = () => {
                         </div>
                         <p className="text-base sm:text-lg text-neutral-600 max-w-2xl mx-auto font-medium leading-relaxed">
                             Authentic field dispatches from commercial orchards and drip-irrigated holdings across Makueni County.
-                            BeeYield IoT nodes and precision colonies maximize fruit set and protect yields across 105 acres and counting.
+                            BeeYield IoT devices and precision colonies maximize fruit set and protect yields across 105 acres and counting.
                         </p>
                     </div>
 

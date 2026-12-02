@@ -65,7 +65,7 @@ const TIERS = [
     body: "BeeYield in-hive telemetry logs brood temperature, weight shifts, and colony sound alongside canopy flight sensors — giving proof of real pollination effort rather than a count of delivered boxes.",
     accent: "emerald",
     image: PHOTOS.apisenseCluster,
-    imageAlt: "Worker bees clustered around a BeeYield in-hive sensor probe",
+    imageAlt: "Worker bees clustered around a BeeYield in-hive IoT device",
   },
   {
     tag: "Tier 2",
@@ -109,7 +109,7 @@ const SIGNALS = [
     where: "Inside the hive",
     title: "Colony vital signs",
     icon: Cpu,
-    body: "In-hive Apisense VitalSensor probes (with BeeYield Sense expansion coming soon) continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
+    body: "In-hive Apisense VitalSensor IoT devices (with BeeYield Sense expansion coming soon) continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
     metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen status"]],
     image: PHOTOS.apisenseCloseup,
     caption: "Forager bee walking across a BeeYield sensor board",

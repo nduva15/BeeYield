@@ -136,7 +136,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "2. The Problem We Solve", y + 1);
   y = bodyParagraph(
     doc,
-    `Growers traditionally pay for hive boxes without seeing colony strength inside, while colony losses remain severe across the region: ${IMPACT_REPORT_METRICS.kenyaColonyLoss} in Kenya and ${IMPACT_REPORT_METRICS.africaColonyLoss}. Through our official partnership with Apisense (Poland, signed June 2026), BeeYield deploys ${IMPACT_REPORT_METRICS.livePartnerIoTUnits} live partner IoT units (${IMPACT_REPORT_METRICS.ioTBreakdown}) paired with our Ceba AI and BeeYield Dashboard to spot disease, swarming, and pollination gaps while blossoms are still open.`,
+    `Growers traditionally pay for hive boxes without seeing colony strength inside, while colony losses remain severe across the region: ${IMPACT_REPORT_METRICS.kenyaColonyLoss} in Kenya and ${IMPACT_REPORT_METRICS.africaColonyLoss}. Through our official partnership with Apisense (Poland, signed June 2026), BeeYield deploys ${IMPACT_REPORT_METRICS.livePartnerIoTUnits} live partner IoT devices (${IMPACT_REPORT_METRICS.ioTBreakdown}) paired with our Ceba AI and BeeYield Dashboard to spot disease, swarming, and pollination gaps while blossoms are still open.`,
     y,
   );
 
@@ -144,7 +144,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
 
   const kpiCards = [
     { label: "Managed Hives", value: `${hiveCount} Active Hives` },
-    { label: "Partner IoT Units", value: "23 Live Units (Apisense + PLIP)" },
+    { label: "Partner IoT Devices", value: "23 Live IoT Devices (Apisense + PLIP)" },
     { label: "Farmland Pollinated", value: "105+ Acres (Makueni County)" },
     { label: "Observed Yield Lift", value: "9–18% in Partner Orchards" },
     { label: "Daily Telemetry", value: "2,000+ Sensor Datapoints" },
@@ -253,7 +253,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• Dec 2020: Founded by siblings Timothy, Agatha, and Carole Nduva with 4 hives on 1/2 acre in Kibwezi.",
     "• 2021–2023: Scaled to 75 hives, planted initial indigenous forage trees, and launched orchard pollination trials.",
     "• 2024–2025: Surpassed 150 hives, partnered with 40 local beekeepers, and built QR honey traceability.",
-    "• 2026: Official BeeYield x Apisense Global Field Partner agreement signed (June 2026). 184+ managed hives, 23 live IoT units (20 in-hive Apisense sensors, 1 in-land PLIP unit, 2 precision weight scales), 105+ acres pollinated across 7 crops, and Ceba AI deployed for early colony health and pollination insights.",
+    "• 2026: Official BeeYield x Apisense Global Field Partner agreement signed (June 2026). 184+ managed hives, 23 live IoT devices (20 in-hive Apisense sensors, 1 in-land PLIP unit, 2 precision weight scales), 105+ acres pollinated across 7 crops, and Ceba AI deployed for early colony health and pollination insights.",
   ];
 
   doc.setFont("helvetica", "normal");
@@ -278,7 +278,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• SDG 1 — No Poverty: 50+ local smallholders trained in modern beekeeping and colony health management.",
     "• SDG 2 — Zero Hunger: 105+ acres pollinated across 7 commercial crops with 9–18% observed yield lift.",
     "• SDG 6 — Clean Water: 2,500+ native trees stabilizing catchment soils and improving groundwater retention.",
-    "• SDG 7 — Clean Energy: Solar-powered field gateways and low-power in-hive telemetry nodes.",
+    "• SDG 7 — Clean Energy: Solar-powered field gateways and low-power in-hive IoT devices.",
     "• SDG 8 — Decent Work: Fair-trade farmer pricing and 66% women leadership in founding leadership.",
     "• SDG 13 — Climate Action: 3.0 tons CO2 sequestered annually via active semi-arid reforestation.",
     "• SDG 15 — Life on Land: Early Varroa, Nosema & Foulbrood detection and a strict chemical-free hive baseline.",

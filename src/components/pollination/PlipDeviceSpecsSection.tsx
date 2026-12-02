@@ -16,7 +16,7 @@ const HOW_STEPS = [
     {
         icon: Thermometer,
         title: "2. Senses the colony",
-        body: "Probes inside the hive measure temperature and humidity, and a microphone listens to the colony. Bee sound (up to 3 kHz) tells us if the colony is calm, stressed, queenless or about to swarm.",
+        body: "IoT devices inside the hive measure temperature and humidity, and a microphone listens to the colony. Bee sound (up to 3 kHz) tells us if the colony is calm, stressed, queenless or about to swarm.",
     },
     {
         icon: Signal,

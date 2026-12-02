@@ -43,7 +43,7 @@ const Impact = () => {
   }, []);
 
   const stats = [
-    { label: "Live partner IoT units", value: "23", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
+    { label: "Live partner IoT devices", value: "23", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
     { label: "Acres pollinated", value: "105+", icon: Sprout, color: "text-yellow-600", bg: "bg-yellow-100" },
     { label: "Tons of carbon offset", value: "3", icon: TreePine, color: "text-indigo-600", bg: "bg-indigo-100" },
     { label: "Bees protected", value: "2.4M+", icon: Bug, color: "text-orange-600", bg: "bg-orange-100" },
@@ -80,7 +80,7 @@ const Impact = () => {
               What We've Done <br /> So Far
             </h1>
             <p className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
-              184+ managed hives, 23 live partner IoT units, over 105 acres pollinated, and 2,500+ native trees planted across Makueni County, Kenya.
+              184+ managed hives, 23 live partner IoT devices, over 105 acres pollinated, and 2,500+ native trees planted across Makueni County, Kenya.
             </p>
 
             <Button size="lg" className="shadow-xl h-14 text-base px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl" onClick={() => setReportModalOpen(true)}>
@@ -146,7 +146,7 @@ const Impact = () => {
                 </div>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-1">Makueni, Kenya</p>
-                  <h4 className="text-xl font-bold text-foreground">23 IoT units. 105+ acres.</h4>
+                  <h4 className="text-xl font-bold text-foreground">23 IoT devices. 105+ acres.</h4>
                 </CardContent>
               </Card>
             </motion.div>
@@ -162,7 +162,7 @@ const Impact = () => {
                   Open About Our Numbers
                 </h2>
                 <p className="text-lg text-muted-foreground leading-relaxed">
-                  We do more than make honey. We look after the land around our hives too. We run 23 live partner IoT units (20 Apisense in-hive sensors, 1 in-land PLIP unit, and 2 precision weight scales), have pollinated over 105 acres of farms, and have planted more than 2,500 native trees.
+                  We do more than make honey. We look after the land around our hives too. We run 23 live partner IoT devices (20 Apisense in-hive sensors, 1 in-land PLIP unit, and 2 precision weight scales), have pollinated over 105 acres of farms, and have planted more than 2,500 native trees.
                 </p>
               </div>
 
@@ -188,7 +188,7 @@ const Impact = () => {
                 </div>
                 <div>
                   <p className="text-sm font-semibold">Updated live</p>
-                  <p className="text-xs text-muted-foreground">Data comes straight from our 23 live partner IoT units</p>
+                  <p className="text-xs text-muted-foreground">Data comes straight from our 23 live partner IoT devices</p>
                 </div>
               </div>
             </motion.div>

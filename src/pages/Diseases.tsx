@@ -87,7 +87,7 @@ const FIELD_INSPECTION_PHOTOS = [
         title: "In-Hive Sensor Deployment",
         subtitle: "Apisense in-hive VitalSensor installed vertically between brood frames",
         tag: "Active Telemetry",
-        detail: "Real-time gas & acoustic sampling probe monitoring hive environment without disturbing colony routine."
+        detail: "Real-time gas & acoustic in-hive IoT device monitoring hive environment without disturbing colony routine."
     },
     {
         src: "/images/diseases/hive-inspection-2.png",
@@ -122,7 +122,7 @@ const FIELD_INSPECTION_PHOTOS = [
         title: "Autonomous Solar IoT Gateway",
         subtitle: "High-gain dual antenna LTE gateway with integrated solar harvest panel",
         tag: "Solar IoT Gateway",
-        detail: "Off-grid transmission hub powering up to 100 sensor nodes across a commercial apiary with zero grid dependency."
+        detail: "Off-grid transmission hub connecting up to 100 IoT devices across a commercial apiary with zero grid dependency."
     },
     {
         src: "/images/diseases/hive-scale-loadcell.png",
@@ -636,7 +636,7 @@ const Diseases = () => {
                             <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
                                 <img
                                     src={HIVE_INSPECTION_2}
-                                    alt="Apisense in-hive VitalSensor probe deployed inside active BeeYield beehive cluster"
+                                    alt="Apisense in-hive VitalSensor IoT device deployed inside active BeeYield beehive cluster"
                                     className="w-full h-full object-cover opacity-90 group-hover:scale-105 transition-transform"
                                     style={{ transitionDuration: '2000ms' }}
                                 />
@@ -680,7 +680,7 @@ const Diseases = () => {
                                     At <strong className="text-neutral-900">BeeYield</strong>, dependable crop pollination starts with healthy bees. Our work centers on keeping African honeybee colonies thriving so East African farms see stronger, more predictable harvests.
                                 </p>
                                 <p className="text-lg text-muted-foreground leading-relaxed mb-5">
-                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries — 20 in-hive probes, 1 in-land monitoring station, and 2 precision hive scales tested daily in real tropical orchard conditions.
+                                    As a <strong className="text-neutral-900">2026 Apisense Global Field Research Partner</strong>, we operate <strong className="text-neutral-900">Apisense VitalSensor</strong> hardware alongside <strong className="text-neutral-900">Ceba AI</strong> across live Kenyan apiaries — 20 in-hive IoT devices, 1 in-land IoT device, and 2 precision hive scales tested daily in real tropical orchard conditions.
                                 </p>
                                 <p className="text-base text-neutral-600 leading-relaxed font-medium">
                                     By uniting internal hive scent and gas readings, colony acoustics, comb inspection photos, and satellite weather context inside Ceba AI, field crews can spot hidden stress long before an outbreak spreads across the yard.
@@ -694,7 +694,7 @@ const Diseases = () => {
                                     </div>
                                     <div>
                                         <h4 className="text-xl font-bold text-neutral-900 tracking-tight mb-2">Continuous inside-the-box monitoring</h4>
-                                        <p className="text-neutral-500 font-medium leading-relaxed">Compact probes sit quietly between brood frames, logging air chemistry, thermal stability, and colony soundscapes around the clock without disturbing the bees.</p>
+                                        <p className="text-neutral-500 font-medium leading-relaxed">Compact IoT devices sit quietly between brood frames, logging air chemistry, thermal stability, and colony soundscapes around the clock without disturbing the bees.</p>
                                     </div>
                                 </div>
                                 <div className="flex items-start gap-5 group">
@@ -933,7 +933,7 @@ const Diseases = () => {
                               </div>
                               <h4 className="text-2xl font-bold text-neutral-900 tracking-tight">Colony Health Intelligence</h4>
                               <p className="text-neutral-600 leading-relaxed">
-                                  Through our official partnership with <strong className="text-neutral-900">Apisense</strong>, in-hive VitalSensor probes monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
+                                  Through our official partnership with <strong className="text-neutral-900">Apisense</strong>, in-hive VitalSensor IoT devices monitor pheromone-related hive signals, air chemistry, brood microclimate, and colony acoustics around the clock &mdash; flagging early risk patterns of Foulbrood, Nosema, and Varroa before visible symptoms appear.
                               </p>
                           </div>
                           <div>
@@ -1431,7 +1431,7 @@ const Diseases = () => {
                                         <Marker key={`sat-${idx}`} position={[sat.lat, sat.lng]} icon={getSatIcon(sat.status)}>
                                             <Popup className="rounded-xl font-sans" autoClose={false}>
                                                 <div className="text-center p-1">
-                                                    <strong className="block text-xs mb-1 text-neutral-900">Node {sat.id}</strong>
+                                                    <strong className="block text-xs mb-1 text-neutral-900">Device {sat.id}</strong>
                                                     <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status: <span className={sat.status === 'Active' ? 'text-beeyield-green' : 'text-amber-500'}>{sat.status}</span></span>
                                                 </div>
                                             </Popup>

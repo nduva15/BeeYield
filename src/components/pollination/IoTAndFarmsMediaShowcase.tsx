@@ -55,7 +55,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
         ],
       },
       {
-        badge: "Scales & Nodes",
+        badge: "Scales & IoT Devices",
         title: "Hive Scales & Stations",
         subtitle: "Continuous weight & acoustic hardware",
         slides: [
@@ -70,12 +70,12 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
             image: "/images/story/deployed-hive-antenna-2.png",
             title: "Field Edge Hive Station",
             subtitle: "Solar telemetry unit positioned at crop border",
-            badge: "In-Land Node",
+            badge: "In-Land IoT Device",
             description: "Tracks pollinator foraging density and local weather right where hives meet flowering blocks.",
           },
           {
             image: "/images/story/bee-colony-device-wide.jpg",
-            title: "Active Colony Sensor Node",
+            title: "Active Colony IoT Device",
             subtitle: "In-hive telemetry hardware beside active bee cluster",
             badge: "Zero Disturbance",
             description: "Monitors colony strength alongside in-land field conditions throughout the bloom window.",
@@ -155,9 +155,9 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
         slides: [
           {
             image: "/images/diseases/hive-inspection-1.png",
-            title: "Vertical In-Hive Probe",
+            title: "Vertical In-Hive IoT Device",
             subtitle: "ApiSense VitalSensor mounted between brood frames",
-            badge: "Active Probe",
+            badge: "Active IoT Device",
             description: "Measures brood-nest temperature, humidity, air chemistry, and colony acoustics non-invasively.",
           },
           {
@@ -169,7 +169,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           },
           {
             image: "/images/story/apisense-bees-cluster-1.png",
-            title: "Dense Cluster Around Probe",
+            title: "Dense Cluster Around IoT Device",
             subtitle: "Active colony surrounding in-hive hardware",
             badge: "Live Colony",
             description: "Confirms complete colony acceptance inside working pollination hives.",
@@ -198,7 +198,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           {
             image: "/images/story/bee-colony-device-wide.jpg",
             title: "Wide In-Hive Sensor View",
-            subtitle: "Thriving brood cluster beside telemetry probe",
+            subtitle: "Thriving brood cluster beside the in-hive IoT device",
             badge: "Strong Colony",
             description: "Real field verification of colony vigor paired with continuous sensor diagnostics.",
           },
@@ -211,7 +211,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
         slides: [
           {
             image: "/images/pollination/gateway-solar-node.png",
-            title: "Solar LTE Gateway Node",
+            title: "Solar LTE Gateway Device",
             subtitle: "Dual cellular antennas with solar harvest panel",
             badge: "Solar Hub",
             description: "Links in-hive sensors across the orchard directly to the BeeYield Dashboard.",
@@ -225,7 +225,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           },
           {
             image: "/images/story/deployed-hive-antenna-2.png",
-            title: "Orchard Perimeter Node",
+            title: "Orchard Perimeter IoT Device",
             subtitle: "Weatherproof transmission hardware on hive stand",
             badge: "Field Proven",
             description: "Built to withstand East African heat, dust, and seasonal rains.",
@@ -268,30 +268,30 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
     heading: "In-Hive Health Hardware &",
     highlight: "Protected Farms",
     intro:
-      "Real photos from BeeYield's Makueni field deployments showing ApiSense VitalSensor probes, comb screening, solar gateways, under-hive scales, and the farms powered by healthy colonies.",
+      "Real photos from BeeYield's Makueni field deployments showing Apisense VitalSensor IoT devices, comb screening, solar gateways, under-hive scales, and the farms powered by healthy colonies.",
     decks: [
       {
         badge: "VitalSensor",
-        title: "In-Hive Sensor Probes",
+        title: "In-Hive IoT Devices",
         subtitle: "Real ApiSense units inside live hives",
         slides: [
           {
             image: "/images/diseases/hive-inspection-1.png",
             title: "In-Hive VitalSensor Deployment",
-            subtitle: "Vertical sensor probe between wooden brood frames",
+            subtitle: "In-hive IoT device placed between wooden brood frames",
             badge: "Early Detection",
             description: "Continuously samples pheromone-related gases, thermal stability, and colony acoustics.",
           },
           {
             image: "/images/diseases/hive-inspection-2.png",
-            title: "Live Colony & Sensor Probe",
+            title: "Live Colony & IoT Device",
             subtitle: "Active worker cluster surrounding VitalSensor",
             badge: "Zero Disturbance",
             description: "Monitors internal colony condition around the clock without unsealing the brood nest.",
           },
           {
             image: "/images/story/bee-colony-device-wide.jpg",
-            title: "Colony Cluster & Probe",
+            title: "Colony Cluster & IoT Device",
             subtitle: "Wide view of active African honeybees beside sensor",
             badge: "Field Validated",
             description: "Continuous biological signal capture in real Kenyan tropical conditions.",
@@ -347,7 +347,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           },
           {
             image: "/images/story/deployed-hive-antenna-1.png",
-            title: "Active Apiary Telemetry Node",
+            title: "Active Apiary IoT Device",
             subtitle: "Solar antenna module mounted on hive lid",
             badge: "24/7 Uplink",
             description: "Keeps remote Kenyan hives online across seasonal weather changes.",
