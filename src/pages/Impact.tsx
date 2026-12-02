@@ -283,6 +283,7 @@ const Impact = () => {
       </section>
 
       <ImpactReportModal open={reportModalOpen} onOpenChange={setReportModalOpen} liveStats={liveStats} />
+    </BeeYieldPageShell>
   );
 };
 
