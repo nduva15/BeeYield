@@ -2,13 +2,10 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import {
-  Sprout, Droplets, TreePine, Bug, Download, ArrowRight, Loader2,
-  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Activity, CheckCircle2
+  Sprout, TreePine, Bug, Mail, ArrowRight,
+  ShieldCheck, Zap, Globe, Heart, Radio,
 } from "lucide-react";
 import { Link } from "react-router-dom";
-import { jsPDF } from "jspdf";
-import { toast } from "sonner";
-import BEEYIELD_LOGO from "@/assets/Logo.png";
 import beeyieldService from "@/services/beeyieldService";
 import { useState, useEffect } from "react";
 import { motion } from "framer-motion";
@@ -16,6 +13,8 @@ import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
+import { ImpactReportModal } from "@/components/ImpactReportModal";
+import type { ImpactLiveStats } from "@/lib/impact-report";
 
 /* ── Authentic Field Photos (Zero AI Renders) ─────────────────── */
 const IMPACT_IMAGES = {
@@ -34,309 +33,17 @@ const IMPACT_IMAGES = {
 };
 
 const Impact = () => {
-  const [downloading, setDownloading] = useState(false);
-  const [liveStats, setLiveStats] = useState<any>(null);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [liveStats, setLiveStats] = useState<ImpactLiveStats | null>(null);
 
   useEffect(() => {
-    beeyieldService.getImpactStats().then(data => {
+    beeyieldService.getImpactStats().then((data) => {
       if (data) setLiveStats(data);
     });
   }, []);
 
-  const handleDownloadImpactReport = async () => {
-    setDownloading(true);
-    try {
-      const doc = new jsPDF();
-      const pageWidth = doc.internal.pageSize.getWidth();
-      const pageHeight = doc.internal.pageSize.getHeight();
-
-      /* ─────────────────────────────────────────────────────────────
-         PAGE 1: Executive Summary, Ecological KPIs & Ethical Anchor
-      ───────────────────────────────────────────────────────────── */
-      try {
-        doc.addImage(BEEYIELD_LOGO, 'PNG', 14, 10, 24, 24);
-      } catch (e) {
-        console.warn('Could not load logo for PDF');
-      }
-
-      doc.setFontSize(22);
-      doc.setTextColor(27, 145, 87); // BeeYield green
-      doc.text('BeeYield', 42, 20);
-
-      doc.setFontSize(9);
-      doc.setTextColor(107, 114, 128);
-      doc.text('Ecological Impact & Provenance Dossier • Official Record 2026', 42, 26);
-      doc.text('Provenance: BeeYield Apiary, Kibwezi & Makueni County, Kenya • Lead Farmer: Timothy Nduva', 42, 31);
-
-      doc.setDrawColor(27, 145, 87);
-      doc.setLineWidth(0.8);
-      doc.line(14, 38, pageWidth - 14, 38);
-
-      let yPos = 47;
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('1. Executive Summary & Mission', 14, yPos);
-      yPos += 7;
-
-      doc.setFontSize(9.5);
-      doc.setTextColor(75, 85, 99);
-      const summaryText =
-        'BeeYield supports healthier hives, stronger pollination, and traceable harvests. With 22 IoT devices deployed across 105 acres and counting of pollinated farmland (Lead Farmer: Timothy Nduva) across 1 county (Makueni & counting) with 7 crops (mango, oranges, citrus, maize, vegetables, beans and sunflower), we deliver precision agriculture through real-time telemetry while offsetting 3 tons of carbon through native tree restoration. Our data-informed stocking protocols increase crop yields by 9–18% while safeguarding wild and managed pollinators.';
-      const summaryLines = doc.splitTextToSize(summaryText, pageWidth - 28);
-      doc.text(summaryLines, 14, yPos);
-      yPos += summaryLines.length * 5 + 6;
-
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('2. Core Ecological & Precision Metrics', 14, yPos);
-      yPos += 6;
-
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(14, yPos, pageWidth - 28, 64, 3, 3, 'F');
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(14, yPos, pageWidth - 28, 64, 3, 3, 'S');
-
-      doc.setFontSize(9);
-      doc.setTextColor(51, 65, 85);
-      const kpis = [
-        `• Intelligent Hives: ${liveStats?.hive_count || "184"} Smart Hives in Active Deployment`,
-        '• IoT Telemetry Nodes: 22 Live Nodes (Apisense & Intelligent Hives)',
-        '• Land Under Pollination: 105 acres and counting (Verified • Lead Farmer: Timothy Nduva)',
-        '• Counties Served: 1 County (Makueni & Counting)',
-        '• Crops Covered: Mango, Oranges, Citrus, Maize, Vegetables, Beans and Sunflower',
-        '• Telemetry Ingestion: Over 2,000 data points daily & growing',
-        '• Documented Crop Yield Uplift: 9–18% average increase observed in partner orchards',
-        '• Indigenous Flora Restored: 2,500+ Indigenous Trees Planted',
-        '• Verified Carbon Offset: 3.0 Tons CO₂ Sequestered',
-      ];
-      let kpiY = yPos + 6;
-      kpis.forEach((kpi) => {
-        doc.text(kpi, 20, kpiY);
-        kpiY += 6.2;
-      });
-      yPos += 72;
-
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('3. Progress & Biological Quality Indicators', 14, yPos);
-      yPos += 7;
-
-      doc.setFontSize(9);
-      doc.setTextColor(75, 85, 99);
-      doc.text('• Habitat Fidelity Rate: 95% — optimal forage diversity index maintained', 16, yPos); yPos += 5.5;
-      doc.text('• Chemical-Free Baseline: 100% — zero synthetic pesticides or organophosphates in hives', 16, yPos); yPos += 5.5;
-      doc.text('• Acoustic Health Baseline: 88% — low stress & normal queen piping frequencies', 16, yPos); yPos += 5.5;
-      doc.text('• Traceability Integrity Score: 99.9% — tamper-proof BeeYield batch hashing', 16, yPos); yPos += 9;
-
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('4. The 50/50 Ethical Anchor', 14, yPos);
-      yPos += 7;
-
-      doc.setFontSize(9.5);
-      doc.setTextColor(75, 85, 99);
-      const promiseText =
-        'BeeYield strictly enforces our core doctrine: exactly 50% of the honey harvest resides permanently in the hive. This is non-negotiable biological resource management ensuring colony survival and disease resistance during arid climate dry cycles. The bees always eat first.';
-      const promiseLines = doc.splitTextToSize(promiseText, pageWidth - 28);
-      doc.text(promiseLines, 14, yPos);
-
-      // Page 1 Footer
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text('BeeYield Official Impact Record 2026 • Report ID: BY-IMP-2026-X7', 14, pageHeight - 10);
-      doc.text('Page 1 of 3', pageWidth - 14, pageHeight - 10, { align: 'right' });
-
-      /* ─────────────────────────────────────────────────────────────
-         PAGE 2: Traceability Batches, Tree Commitment & Our Growth
-      ───────────────────────────────────────────────────────────── */
-      doc.addPage();
-
-      doc.setFontSize(16);
-      doc.setTextColor(27, 145, 87);
-      doc.text('BeeYield Traceability Batches & Tree Commitment', 14, 20);
-
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.5);
-      doc.line(14, 24, pageWidth - 14, 24);
-
-      yPos = 33;
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('5. Authenticated Harvest Batches (BeeYield Traceability)', 14, yPos);
-      yPos += 7;
-
-      const batches = [
-        {
-          id: 'Batch KIB-ACAC-2026-01',
-          name: '100% Pure Raw Acacia Honey',
-          details: 'Apiary: Kibwezi Base | Hives: 184 Intelligent Nodes | Moisture: 17.2% (Standard <18%) | HMF: <10 mg/kg | 100% Unpasteurized & Cold-Filtered | Zero Sugar Adulteration | Verified Under-Hive Weight Telemetry',
-        },
-        {
-          id: 'Batch MAK-FLOR-2026-02',
-          name: 'Multi-Flora Orchard Blossom Honey',
-          details: 'Origin: Makueni Orchard Corridor | Pollination: Mango & Citrus Bloom | Acres: 105 and counting | Verified Yield Uplift: 9–18% | 100% Chemical-Free Standard | Batch QR Encoded',
-        },
-        {
-          id: 'Batch KIB-COMB-125',
-          name: 'Pure Natural Cut Comb Honey',
-          details: 'Apiary: Kibwezi North Apiary | Virgin Beeswax Comb | Harvested per 50/50 Ethical Rule | Tamper-Evident Food-Grade Seal | Real-Time Temperature & Humidity Bio-Audited',
-        },
-      ];
-
-      batches.forEach((b) => {
-        doc.setFillColor(248, 250, 252);
-        doc.roundedRect(14, yPos, pageWidth - 28, 22, 2, 2, 'F');
-        doc.setDrawColor(226, 232, 240);
-        doc.roundedRect(14, yPos, pageWidth - 28, 22, 2, 2, 'S');
-
-        doc.setFontSize(10);
-        doc.setTextColor(27, 145, 87);
-        doc.text(b.id, 18, yPos + 6);
-        doc.setTextColor(15, 23, 42);
-        doc.text(`— ${b.name}`, 68, yPos + 6);
-
-        doc.setFontSize(8.5);
-        doc.setTextColor(75, 85, 99);
-        const detailLines = doc.splitTextToSize(b.details, pageWidth - 36);
-        doc.text(detailLines, 18, yPos + 12);
-
-        yPos += 27;
-      });
-
-      yPos += 2;
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('6. Tree Commitment & Indigenous Reforestation', 14, yPos);
-      yPos += 7;
-
-      doc.setFontSize(9.5);
-      doc.setTextColor(75, 85, 99);
-      const treeText =
-        'BeeYield has planted over 2,500 indigenous trees across Kibwezi and Makueni to restore pollinator forage belts and combat semi-arid desertification. Our on-site tree nursery propagates drought-tolerant native species including Acacia tortilis, Melia volkensii (Mukau), and Moringa oleifera. These trees sequester 3.0 tons of CO₂ annually while restoring groundwater retention for rural community smallholders.';
-      const treeLines = doc.splitTextToSize(treeText, pageWidth - 28);
-      doc.text(treeLines, 14, yPos);
-      yPos += treeLines.length * 5 + 8;
-
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('7. Our Growth & Operational Journey (Dec 2020–2026)', 14, yPos);
-      yPos += 7;
-
-      const milestones = [
-        '• December 2020: Founded by siblings Timothy, Agatha, and Carole Nduva with 4 hives on 1/2 acre in Kibwezi.',
-        '• 2021–2023: Scaled to 75 hives, planted first 113 indigenous trees, initiated pollination trials.',
-        '• 2024–2025: Surpassed 150 hives, enrolled 40 partner beekeepers, established BeeYield traceability.',
-        '• 2026 (The Tech Year): BeeYield officially founded as an IoT precision pollination company in July 2026. 184 hives, 22 IoT devices deployed with global partners (Apisense & Intelligent Hives Poland), 105 acres and counting precision-pollinated across 1 county (Makueni & counting) for 7 crops (mango, oranges, citrus, maize, vegetables, beans and sunflower), over 2,000 data points daily & growing, 843 kg lifetime honey, 100% reinvested with zero external capital.',
-      ];
-
-      doc.setFontSize(9);
-      doc.setTextColor(51, 65, 85);
-      milestones.forEach((m) => {
-        const mLines = doc.splitTextToSize(m, pageWidth - 28);
-        doc.text(mLines, 14, yPos);
-        yPos += mLines.length * 4.8 + 2;
-      });
-
-      // Page 2 Footer
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text('BeeYield Official Impact Record 2026 • Report ID: BY-IMP-2026-X7', 14, pageHeight - 10);
-      doc.text('Page 2 of 3', pageWidth - 14, pageHeight - 10, { align: 'right' });
-
-      /* ─────────────────────────────────────────────────────────────
-         PAGE 3: UN SDGs, Media Archive & Formal Certification
-      ───────────────────────────────────────────────────────────── */
-      doc.addPage();
-
-      doc.setFontSize(16);
-      doc.setTextColor(27, 145, 87);
-      doc.text('UN Sustainable Development Goals (SDGs) & Media Verification', 14, 20);
-
-      doc.setDrawColor(226, 232, 240);
-      doc.setLineWidth(0.5);
-      doc.line(14, 24, pageWidth - 14, 24);
-
-      yPos = 33;
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('8. UN SDGs Commitment & Measurable Outcomes', 14, yPos);
-      yPos += 7;
-
-      const sdgs = [
-        '• SDG 1 - No Poverty: Trained 50+ local smallholders in modern beekeeping and disease prevention.',
-        '• SDG 2 - Zero Hunger: 105 acres and counting pollinated across 1 county (Makueni & counting) for 7 crops (mango, oranges, citrus, maize, vegetables, beans and sunflower), increasing crop yields by 9–18%.',
-        '• SDG 6 - Clean Water: 2,500+ indigenous trees planted, stabilizing catchment soil and protecting groundwater.',
-        '• SDG 7 - Clean Energy: 100% solar-powered IoT micro-grids and low-power telemetry nodes.',
-        '• SDG 8 - Decent Work: Fair-trade farmer pricing; 66% women leadership in founding engineering.',
-        '• SDG 13 - Climate Action: 3.0 tons CO₂ offset annually; active reforestation in semi-arid Kenya.',
-        '• SDG 15 - Life on Land: Varroa mite & Asian hornet early warning, strict zero-pesticide sanctuary baseline.',
-      ];
-
-      doc.setFontSize(9);
-      doc.setTextColor(51, 65, 85);
-      sdgs.forEach((sdg) => {
-        const sLines = doc.splitTextToSize(sdg, pageWidth - 28);
-        doc.text(sLines, 14, yPos);
-        yPos += sLines.length * 4.8 + 2;
-      });
-
-      yPos += 4;
-      doc.setFontSize(13);
-      doc.setTextColor(15, 23, 42);
-      doc.text('9. Authentic Media, Field Telemetry & Verification Archive', 14, yPos);
-      yPos += 7;
-
-      doc.setFontSize(9.5);
-      doc.setTextColor(75, 85, 99);
-      const mediaText =
-        'BeeYield maintains a strict authentic field photography standard. Our media archive includes acoustic frequency spectrograms trained on 350,000+ bee sound samples, time-lapse anthesis imagery, and live telemetry feeds.';
-      const mediaLines = doc.splitTextToSize(mediaText, pageWidth - 28);
-      doc.text(mediaLines, 14, yPos);
-      yPos += mediaLines.length * 5 + 6;
-
-      doc.setFillColor(248, 250, 252);
-      doc.roundedRect(14, yPos, pageWidth - 28, 26, 2, 2, 'F');
-      doc.setDrawColor(226, 232, 240);
-      doc.roundedRect(14, yPos, pageWidth - 28, 26, 2, 2, 'S');
-
-      doc.setFontSize(9);
-      doc.setTextColor(27, 145, 87);
-      doc.text('Official Public Verification Links:', 18, yPos + 6);
-      doc.setTextColor(51, 65, 85);
-      doc.text('• Field Photo & Video Archive: https://www.beeyield.com/media', 18, yPos + 12);
-      doc.text('• Field Agronomy & Blossom Research: https://www.beeyield.com/blogs', 18, yPos + 18);
-      doc.text('• Precision Pollination Telemetry: https://www.beeyield.com/pollination-services', 18, yPos + 24);
-      yPos += 34;
-
-      doc.setFontSize(11);
-      doc.setTextColor(15, 23, 42);
-      doc.text('Official Impact Certification & Sign-off', 14, yPos);
-      yPos += 6;
-
-      doc.setFontSize(8.5);
-      doc.setTextColor(100, 116, 139);
-      doc.text('Issued by BeeYield Engineering & Agronomy Directorate • Nairobi & Makueni, Kenya', 14, yPos);
-      yPos += 5;
-      doc.text('Directors & Lead Farmer: Timothy Nduva (CEO & Lead Farmer) • Agatha Nduva (CTO) • Carole Nduva (COO)', 14, yPos);
-
-      // Page 3 Footer
-      doc.setFontSize(8);
-      doc.setTextColor(148, 163, 184);
-      doc.text('BeeYield Official Impact Record 2026 • Report ID: BY-IMP-2026-X7', 14, pageHeight - 10);
-      doc.text('Page 3 of 3', pageWidth - 14, pageHeight - 10, { align: 'right' });
-
-      doc.save('BeeYield-Impact-Report-2026.pdf');
-      toast.success('Impact report downloaded (3-page official record)');
-    } catch (error) {
-      console.error('PDF generation error:', error);
-      toast.error('Download failed. Please try again.');
-    } finally {
-      setDownloading(false);
-    }
-  };
-
   const stats = [
-    { label: "Sensors in hives", value: "22", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
+    { label: "Live partner IoT units", value: "23", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
     { label: "Acres pollinated", value: "105+", icon: Sprout, color: "text-yellow-600", bg: "bg-yellow-100" },
     { label: "Tons of carbon offset", value: "3", icon: TreePine, color: "text-indigo-600", bg: "bg-indigo-100" },
     { label: "Bees protected", value: "2.4M+", icon: Bug, color: "text-orange-600", bg: "bg-orange-100" },
@@ -373,21 +80,12 @@ const Impact = () => {
               What We've Done <br /> So Far
             </h1>
             <p className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
-              22 sensors in hives. Over 105 acres pollinated. 2,500+ trees planted. These numbers come from our own apiaries in Kenya.
+              184+ managed hives, 23 live partner IoT units, over 105 acres pollinated, and 2,500+ native trees planted across Makueni County, Kenya.
             </p>
 
-            <Button size="lg" className="shadow-xl h-14 text-lg" onClick={handleDownloadImpactReport} disabled={downloading}>
-              {downloading ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Preparing report...
-                </>
-              ) : (
-                <>
-                  <Download className="mr-2 h-5 w-5" />
-                  Download Impact Report
-                </>
-              )}
+            <Button size="lg" className="shadow-xl h-14 text-base px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl" onClick={() => setReportModalOpen(true)}>
+              <Mail className="mr-2 h-5 w-5" />
+              Get the 2026 Impact Report
             </Button>
           </motion.div>
         </div>
@@ -448,7 +146,7 @@ const Impact = () => {
                 </div>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-1">Makueni, Kenya</p>
-                  <h4 className="text-xl font-bold text-foreground">22 sensors. 105+ acres.</h4>
+                  <h4 className="text-xl font-bold text-foreground">23 IoT units. 105+ acres.</h4>
                 </CardContent>
               </Card>
             </motion.div>
@@ -464,7 +162,7 @@ const Impact = () => {
                   Open About Our Numbers
                 </h2>
                 <p className="text-lg text-muted-foreground leading-relaxed">
-                  We do more than make honey. We look after the land around our hives too. We have sensors in 22 hives, we've helped pollinate over 105 acres of farms, and we've planted more than 2,500 native trees.
+                  We do more than make honey. We look after the land around our hives too. We run 23 live partner IoT units (20 Apisense in-hive sensors, 1 in-land PLIP unit, and 2 precision weight scales), have pollinated over 105 acres of farms, and have planted more than 2,500 native trees.
                 </p>
               </div>
 
@@ -490,7 +188,7 @@ const Impact = () => {
                 </div>
                 <div>
                   <p className="text-sm font-semibold">Updated live</p>
-                  <p className="text-xs text-muted-foreground">Data comes straight from our 22 hive sensors</p>
+                  <p className="text-xs text-muted-foreground">Data comes straight from our 23 live partner IoT units</p>
                 </div>
               </div>
             </motion.div>
@@ -576,15 +274,15 @@ const Impact = () => {
               <Button size="lg" asChild className="shadow-xl gap-2">
                 <Link to="/contact">Contact Us <ArrowRight className="h-4 w-4" /></Link>
               </Button>
-              <Button size="lg" variant="outline" asChild>
-                <Link to="/global-hive-network">Join Our Beekeeper Network</Link>
+              <Button size="lg" variant="outline" onClick={() => setReportModalOpen(true)} className="gap-2">
+                <Mail className="h-4 w-4" /> Email Me the Impact Report
               </Button>
             </div>
           </div>
         </div>
       </section>
 
-    </BeeYieldPageShell>
+      <ImpactReportModal open={reportModalOpen} onOpenChange={setReportModalOpen} liveStats={liveStats} />
   );
 };
 
