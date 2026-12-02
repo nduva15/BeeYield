@@ -45,6 +45,19 @@ export interface NewsletterSubscription {
     source?: string;
 }
 
+export interface ImpactReportRequest {
+    email: string;
+    first_name?: string;
+    pdf_base64?: string;
+}
+
+export interface ImpactReportResponse {
+    status: string;
+    message: string;
+    email_sent?: boolean;
+    subscribed?: boolean;
+}
+
 /** Dedicated Contact Message (PRD Engagement Module) */
 export interface ContactMessage {
     full_name: string;
@@ -344,6 +357,38 @@ export const submitNewsletterSubscription = async (data: NewsletterSubscription)
         }
 
         console.error("Error subscribing to newsletter:", apiError);
+        throw apiError;
+    }
+};
+
+/** Email the 2026 Impact Report PDF and automatically subscribe the requester to the newsletter. */
+export const requestImpactReportEmail = async (
+    data: ImpactReportRequest,
+): Promise<ImpactReportResponse> => {
+    try {
+        return await apiPost<ImpactReportResponse>("/contact/impact-report", data);
+    } catch (apiError) {
+        if (shouldUseSupabaseFallback(apiError)) {
+            console.info("[ContactService] Backend API unavailable, using Supabase fallback for impact report subscription.");
+            await upsertFallbackRow(
+                "newsletter_subscribers",
+                {
+                    email: data.email,
+                    first_name: data.first_name ?? null,
+                    source: "impact_report",
+                },
+                "email",
+            );
+
+            return {
+                status: "success",
+                email_sent: false,
+                subscribed: true,
+                message: "You're subscribed to our newsletter! Your 2026 Impact Report PDF is downloading now.",
+            };
+        }
+
+        console.error("Error requesting impact report:", apiError);
         throw apiError;
     }
 };
