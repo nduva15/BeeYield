@@ -74,67 +74,71 @@ RUN apk upgrade --no-cache
 # Copy built application
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Create nginx configuration file with proper auth headers and caching
-RUN echo 'server { \
-    listen 80; \
-    server_name _; \
-    root /usr/share/nginx/html; \
-    index index.html; \
-    client_max_body_size 10M; \
-    \
-    # Enable gzip compression \
-    gzip on; \
-    gzip_vary on; \
-    gzip_min_length 1024; \
-    gzip_types text/plain text/css text/xml text/javascript application/x-javascript application/xml+rss application/javascript application/json; \
-    \
-    # Security headers \
-    add_header X-Frame-Options "SAMEORIGIN" always; \
-    add_header X-Content-Type-Options "nosniff" always; \
-    add_header X-XSS-Protection "1; mode=block" always; \
-    add_header Referrer-Policy "strict-origin-when-cross-origin" always; \
-    \
-    # SPA routing for auth callback \
-    location / { \
-        add_header Cache-Control "no-cache, no-store, must-revalidate" always; \
-        try_files $uri $uri/ /index.html; \
-    } \
-    \
-    # Auth callback path - no cache \
-    location /auth/callback { \
-        add_header Cache-Control "no-cache, no-store, must-revalidate" always; \
-        try_files $uri $uri/ /index.html; \
-    } \
-    \
-    # API proxy with dynamic resolution (bypasses nginx -t build-time host lookup) \
-    location /api/ { \
-        resolver 127.0.0.11 valid=30s ipv6=off; \
-        set $backend_upstream http://backend:8000; \
-        rewrite ^/api/(.*) /$1 break; \
-        proxy_pass $backend_upstream; \
-        proxy_set_header Host $host; \
-        proxy_set_header X-Real-IP $remote_addr; \
-        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for; \
-        proxy_set_header X-Forwarded-Proto $scheme; \
-        proxy_buffering off; \
-    } \
-    \
-    # Cache static assets (long-term) \
-    location ~* \.(?:css|js|jpg|jpeg|gif|png|svg|ico|woff|woff2|ttf|eot)$ { \
-        expires 30d; \
-        add_header Cache-Control "public, immutable, max-age=2592000" always; \
-    } \
-    \
-    # Disable caching for service worker and manifest \
-    location ~* \.(?:sw\.js|manifest\.json)$ { \
-        add_header Cache-Control "no-cache, no-store, must-revalidate" always; \
-        add_header Pragma "no-cache" always; \
-        add_header Expires "0" always; \
-    } \
-}' > /etc/nginx/conf.d/default.conf
+# Write nginx configuration using BuildKit heredoc (avoids shell echo/escaping/dir errors)
+COPY <<'EOF' /etc/nginx/conf.d/default.conf
+server {
+    listen 80;
+    server_name _;
+    root /usr/share/nginx/html;
+    index index.html;
+    client_max_body_size 10M;
 
-# Validate nginx config
-RUN nginx -t
+    # Enable gzip compression
+    gzip on;
+    gzip_vary on;
+    gzip_min_length 1024;
+    gzip_types text/plain text/css text/xml application/x-javascript application/xml+rss application/javascript application/json;
+
+    # Security headers
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-XSS-Protection "1; mode=block" always;
+    add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+
+    # SPA routing
+    location / {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # Auth callback path - no cache
+    location /auth/callback {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        try_files $uri $uri/ /index.html;
+    }
+
+    # API proxy with dynamic resolution (bypasses nginx -t build-time host lookup)
+    location /api/ {
+        resolver 127.0.0.11 valid=30s ipv6=off;
+        set $backend_upstream http://backend:8000;
+        rewrite ^/api/(.*) /$1 break;
+        proxy_pass $backend_upstream;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_buffering off;
+    }
+
+    # Cache static assets (long-term)
+    location ~* \.(?:css|js|jpg|jpeg|gif|png|svg|ico|woff|woff2|ttf|eot)$ {
+        expires 30d;
+        add_header Cache-Control "public, immutable, max-age=2592000" always;
+    }
+
+    # Disable caching for service worker and manifest
+    location ~* \.(?:sw\.js|manifest\.json)$ {
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        add_header Pragma "no-cache" always;
+        add_header Expires "0" always;
+    }
+}
+EOF
+
+# If Alpine's apk upgrade switched nginx config dir to /etc/nginx/http.d, mirror config there too, then validate
+RUN if [ -d /etc/nginx/http.d ] && ! grep -q 'conf\.d/\*\.conf' /etc/nginx/nginx.conf; then \
+        cp /etc/nginx/conf.d/default.conf /etc/nginx/http.d/default.conf; \
+    fi && nginx -t
 
 EXPOSE 80
 
