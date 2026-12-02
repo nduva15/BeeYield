@@ -412,3 +412,4 @@ const BatchDashboardDataPanel = ({
 };
 
 export default BatchDashboardDataPanel;
+
