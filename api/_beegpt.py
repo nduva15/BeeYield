@@ -33,7 +33,7 @@ BEEGPT_CORS_HEADERS: Dict[str, str] = {
     "Access-Control-Allow-Origin": "*",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
     "Access-Control-Allow-Headers": "*",
-    "Access-Control-Expose-Headers": "X-Ceba-Provider",
+    "Access-Control-Expose-Headers": "X-Ceba-Provider, X-Ceba-Model",
 }
 
 MAX_HISTORY_MESSAGES = 10
@@ -337,6 +337,84 @@ async def _call_anthropic(
     return None
 
 
+DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
+    "gemini-flash-lite-latest",
+    "gemini-3-flash-preview",
+    "gemini-3.8-flash",
+)
+
+
+def _get_gemini_model_candidates() -> List[str]:
+    env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
+    models: List[str] = []
+    if env_model:
+        models.append(env_model)
+    for m in DEFAULT_GEMINI_MODELS:
+        if m not in models:
+            models.append(m)
+    return models
+
+
+async def _call_gemini_native(
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> Optional[str]:
+    contents: List[Dict[str, Any]] = []
+    for idx, msg in enumerate(messages):
+        role = "model" if msg["role"] == "assistant" else "user"
+        parts: List[Dict[str, Any]] = []
+        if idx == len(messages) - 1 and role == "user" and image_base64:
+            raw_b64 = image_base64.split(",", 1)[-1]
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": image_type or "image/jpeg",
+                        "data": raw_b64,
+                    }
+                }
+            )
+        parts.append({"text": msg["content"]})
+        contents.append({"role": role, "parts": parts})
+
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            res = await client.post(
+                url,
+                params={"key": api_key},
+                headers={"Content-Type": "application/json"},
+                json={
+                    "systemInstruction": {"parts": [{"text": system_prompt}]},
+                    "contents": contents,
+                    "generationConfig": {
+                        "temperature": 0.25,
+                        "maxOutputTokens": 2048,
+                    },
+                },
+            )
+            if res.status_code == 200:
+                data = res.json()
+                candidates = data.get("candidates") or []
+                if candidates:
+                    c_parts = candidates[0].get("content", {}).get("parts") or []
+                    text = "".join(
+                        p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
+                    ).strip()
+                    if text:
+                        return text
+            else:
+                logger.warning("Gemini native %s HTTP %s: %s", model, res.status_code, res.text[:240])
+    except Exception as exc:
+        logger.warning("Gemini native %s error: %s", model, exc)
+    return None
+
+
 async def _call_openai_compat(
     url: str,
     api_key: str,
@@ -503,30 +581,29 @@ async def generate_beegpt_completion(
                 gemini_keys.append(cleaned_key)
     openai_key = os.environ.get("OPENAI_API_KEY")
 
+    # 1. Primary Engine: Google Gemini (native generateContent with multimodal support)
+    if gemini_keys:
+        gemini_candidates = _get_gemini_model_candidates()
+        for g_key in gemini_keys:
+            for g_model in gemini_candidates:
+                text = await _call_gemini_native(
+                    g_key,
+                    g_model,
+                    system_prompt,
+                    messages,
+                    image_base64=image_base64,
+                    image_type=image_type,
+                )
+                if text:
+                    return validate_and_sanitize_output(text), f"gemini:{g_model}"
+
+    # 2. Secondary Engine: Anthropic Claude
     if _is_usable_key(anthropic_key):
         text = await _call_anthropic(
             anthropic_key.strip(), system_prompt, messages, image_base64=image_base64, image_type=image_type
         )
         if text:
             return validate_and_sanitize_output(text), "anthropic"
-
-    if gemini_keys:
-        gemini_candidates = (
-            [os.environ["GEMINI_MODEL"]]
-            if os.environ.get("GEMINI_MODEL")
-            else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
-        )
-        for g_key in gemini_keys:
-            for g_model in gemini_candidates:
-                text = await _call_openai_compat(
-                    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                    g_key,
-                    g_model,
-                    system_prompt,
-                    messages,
-                )
-                if text:
-                    return validate_and_sanitize_output(text), "gemini"
 
     if _is_usable_key(openai_key):
         text = await _call_openai_compat(
@@ -566,15 +643,19 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
     else:
         body = dict(request.query_params)
 
-    content, provider = await generate_beegpt_completion(
+    content, provider_raw = await generate_beegpt_completion(
         body=body,
         header_anthropic_key=request.headers.get("x-anthropic-key"),
         header_gemini_key=request.headers.get("x-gemini-key"),
     )
+    provider, _, model_name = provider_raw.partition(":")
+    headers = {**BEEGPT_CORS_HEADERS, "X-Ceba-Provider": provider}
+    if model_name:
+        headers["X-Ceba-Model"] = model_name
     return StreamingResponse(
         _sse_word_stream(content),
         media_type="text/event-stream",
-        headers={**BEEGPT_CORS_HEADERS, "X-Ceba-Provider": provider},
+        headers=headers,
     )
 
 
