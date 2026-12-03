@@ -504,7 +504,7 @@ async def generate_beegpt_completion(
         text = await _call_openai_compat(
             "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
             gemini_key.strip(),
-            os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash",
+            os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash",
             system_prompt,
             messages,
         )

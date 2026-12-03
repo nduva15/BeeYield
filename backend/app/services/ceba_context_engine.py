@@ -535,7 +535,7 @@ async def execute_ceba_ai_engine(
                         "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
                         headers={"Authorization": f"Bearer {google_key}", "Content-Type": "application/json"},
                         json={
-                            "model": "gemini-2.0-flash",
+                            "model": os.getenv("GEMINI_MODEL") or "gemini-3.8-flash",
                             "messages": [
                                 {"role": "system", "content": system_prompt},
                                 {"role": "user", "content": user_message}

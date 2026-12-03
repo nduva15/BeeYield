@@ -339,7 +339,7 @@ async def _call_gemini(
     system_prompt: str,
     messages: List[Dict[str, str]],
 ) -> Optional[str]:
-    model = os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash"
+    model = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
     payload_messages = [{"role": "system", "content": system_prompt}, *messages]
     try:
         async with httpx.AsyncClient(timeout=25.0) as client:
