@@ -229,7 +229,7 @@ const Contact = () => {
             "latitude": "-2.4167",
             "longitude": "37.9667"
           },
-          "url": "https://beeyield.care/contact"
+          "url": "https://www.beeyield.com/contact"
         }}
       />
       <div className="container mx-auto px-4">

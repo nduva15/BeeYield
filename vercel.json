@@ -20,15 +20,154 @@
   ],
   "rewrites": [
     {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/markdown.*"
+        }
+      ],
+      "destination": "/index.md"
+    },
+    {
       "source": "/api/:path*",
       "destination": "/api/index.py"
     },
     {
-      "source": "/((?!api/|assets/|images/|favicon\\.ico|robots\\.txt|sitemap\\.xml).*)",
+      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|pollination-solutions|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|ceba|admin|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login|privacy|terms)",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/auth/callback",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/oauth/consent",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/.lovable/oauth/consent",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ceba/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/login",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/blogs/:slug",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/trace/:code",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/verify/:code",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/shared-run/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/shared/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/ceba/content/editor/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/admin/content/editor/:id",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/integrations/callback/:platform",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/receipt/:orderId",
       "destination": "/index.html"
     }
   ],
   "headers": [
+    {
+      "source": "/",
+      "headers": [
+        {
+          "key": "Link",
+          "value": "<https://www.beeyield.com/llms.txt>; rel=\"describedby\"; type=\"text/plain\", <https://www.beeyield.com/index.md>; rel=\"alternate\"; type=\"text/markdown\", <https://www.beeyield.com/.well-known/mcp/server-card.json>; rel=\"service-desc\"; type=\"application/json\""
+        },
+        {
+          "key": "Vary",
+          "value": "Accept"
+        }
+      ]
+    },
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "header",
+          "key": "accept",
+          "value": ".*text/markdown.*"
+        }
+      ],
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept"
+        }
+      ]
+    },
+    {
+      "source": "/index.md",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/markdown; charset=utf-8"
+        },
+        {
+          "key": "Vary",
+          "value": "Accept"
+        }
+      ]
+    },
+    {
+      "source": "/llms.txt",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "text/plain; charset=utf-8"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
+    {
+      "source": "/.well-known/mcp/server-card.json",
+      "headers": [
+        {
+          "key": "Content-Type",
+          "value": "application/json; charset=utf-8"
+        },
+        {
+          "key": "Access-Control-Allow-Origin",
+          "value": "*"
+        }
+      ]
+    },
     {
       "source": "/assets/(.*)",
       "headers": [

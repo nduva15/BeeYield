@@ -102,6 +102,11 @@ http {
     keepalive_timeout 65;
     server_tokens off;
 
+    map $http_accept $home_target {
+        default /index.html;
+        "~*text/markdown" /index.md;
+    }
+
     include /etc/nginx/conf.d/*.conf;
 }
 EOF
@@ -114,12 +119,13 @@ server {
     root /usr/share/nginx/html;
     index index.html;
     client_max_body_size 10M;
+    error_page 404 /404.html;
 
     # Enable gzip compression
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
-    gzip_types text/css text/xml application/x-javascript application/xml+rss application/javascript application/json;
+    gzip_types text/css text/xml application/x-javascript application/xml+rss application/javascript application/json text/markdown;
 
     # Security headers
     add_header X-Frame-Options "SAMEORIGIN" always;
@@ -127,16 +133,51 @@ server {
     add_header X-XSS-Protection "1; mode=block" always;
     add_header Referrer-Policy "strict-origin-when-cross-origin" always;
 
-    # SPA routing
-    location / {
+    # Homepage: content-negotiate Markdown when Accept: text/markdown, emit RFC 8288 Link headers
+    location = / {
+        add_header Vary "Accept" always;
+        add_header Link '<https://www.beeyield.com/llms.txt>; rel="describedby"; type="text/plain", <https://www.beeyield.com/index.md>; rel="alternate"; type="text/markdown", <https://www.beeyield.com/.well-known/mcp/server-card.json>; rel="service-desc"; type="application/json"' always;
+        add_header Cache-Control "no-cache, no-store, must-revalidate" always;
+        try_files $home_target =404;
+    }
+
+    location = /index.md {
+        types { text/markdown md; }
+        default_type text/markdown;
+        charset utf-8;
+        add_header Vary "Accept" always;
+        add_header Link '<https://www.beeyield.com/llms.txt>; rel="describedby"; type="text/plain", <https://www.beeyield.com/>; rel="canonical"; type="text/html"' always;
+        try_files /index.md =404;
+    }
+
+    location = /llms.txt {
+        default_type text/plain;
+        charset utf-8;
+        add_header Access-Control-Allow-Origin "*" always;
+        try_files /llms.txt =404;
+    }
+
+    location = /.well-known/mcp/server-card.json {
+        default_type application/json;
+        charset utf-8;
+        add_header Access-Control-Allow-Origin "*" always;
+        try_files /.well-known/mcp/server-card.json =404;
+    }
+
+    location = /404.html {
+        internal;
+    }
+
+    # Known SPA routes only (missing routes fall through to a real HTTP 404)
+    location ~ ^/(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|pollination-solutions|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|auth|beeyield-dashboard|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|ceba|admin|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login|privacy|terms|shared-run|shared|oauth|integrations|receipt)(/.*)?$ {
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
         try_files $uri $uri/ /index.html;
     }
 
-    # Auth callback path - no cache
-    location /auth/callback {
+    # Static files and real 404 for unknown paths
+    location / {
         add_header Cache-Control "no-cache, no-store, must-revalidate" always;
-        try_files $uri $uri/ /index.html;
+        try_files $uri $uri/ =404;
     }
 
     # API proxy with dynamic resolution (bypasses nginx -t build-time host lookup)

@@ -1,4 +1,5 @@
 User-agent: *
+Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /admin
 Disallow: /admin-dashboard
@@ -7,4 +8,4 @@ Disallow: /account-settings
 Disallow: /auth
 Disallow: /auth/callback
 
-Sitemap: https://beeyield.com/sitemap.xml
+Sitemap: https://www.beeyield.com/sitemap.xml

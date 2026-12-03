@@ -2,11 +2,13 @@ import React, { Suspense, lazy } from 'react'
 import ReactDOM from 'react-dom/client'
 import { Buffer } from 'buffer';
 import { initPrefetch } from './prefetch'
+import { registerWebMcpTools } from './lib/webmcp'
 
 // Global Vite preload error recovery for deployments
 if (typeof window !== 'undefined') {
     globalThis.Buffer = Buffer;
     initPrefetch();
+    registerWebMcpTools();
 
     window.addEventListener('vite:preloadError', (event) => {
         event.preventDefault();
@@ -195,6 +197,7 @@ root.render(
                                                         <Route path="/commitment" element={<Commitment />} />
                                                         <Route path="/sdg" element={<Commitment />} />
                                                         <Route path="/ourstory" element={<OurStory />} />
+                                                        <Route path="/our-story" element={<OurStory />} />
                                                         <Route path="/about" element={<OurStory />} />
 
                                                         <Route path="/traceability" element={<Traceability />} />

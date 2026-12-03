@@ -1,6 +1,6 @@
 import { Link as RouterLink } from "react-router-dom";
 import { QuickLink as Link } from "./QuickLink";
-import { MessageSquare } from "lucide-react";
+import { MessageSquare, Phone, MapPin } from "lucide-react";
 import Logo from "@/assets/Logo.png";
 import { Newsletter } from "@/components/Newsletter";
 
@@ -103,6 +103,16 @@ const Footer = () => {
                   Shop
                 </Link>
               </li>
+              <li>
+                <Link to="/about" className="text-muted-foreground hover:text-primary transition-colors">
+                  About Us
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="text-muted-foreground hover:text-primary transition-colors">
+                  Contact
+                </Link>
+              </li>
             </ul>
           </div>
 
@@ -113,6 +123,14 @@ const Footer = () => {
               <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
                 <MessageSquare className="h-4 w-4 shrink-0 text-primary" />
                 <a href="mailto:info@beeyield.com" className="hover:text-primary transition-colors">info@beeyield.com</a>
+              </li>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
+                <Phone className="h-4 w-4 shrink-0 text-primary" />
+                <a href="tel:+254742004187" className="hover:text-primary transition-colors">+254 742 004 187</a>
+              </li>
+              <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
+                <MapPin className="h-4 w-4 shrink-0 text-primary" />
+                <span>Kibwezi, Makueni County, Kenya</span>
               </li>
             </ul>
           </div>

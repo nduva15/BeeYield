@@ -86,7 +86,17 @@ export const PollinationContactForm = ({ type, title, description }: Pollination
                 <p className="text-muted-foreground">{description || "Fill in your details below and our team will reach out to you."}</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form
+                onSubmit={handleSubmit}
+                className="space-y-4"
+                {...({
+                    toolname: type === "in_land" ? "request_in_land_pollination" : "request_in_hive_pollination",
+                    tooldescription:
+                        type === "in_land"
+                            ? "Submit a commercial grower inquiry for BeeYield In-Land Precision Pollination services."
+                            : "Submit a commercial grower or beekeeper inquiry for BeeYield In-Hive Telemetry and Precision Pollination.",
+                } as React.FormHTMLAttributes<HTMLFormElement>)}
+            >
                 <div className="grid grid-cols-2 gap-4">
                     <div className="space-y-2">
                         <label className="text-sm font-medium">First Name *</label>

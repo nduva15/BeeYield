@@ -31,7 +31,7 @@ const PollinationServices = () => {
                 title="Your Partner in Pollination"
                 description="BeeYield delivers precision pollination and in-land pollination across East Africa. Data-backed hives per acre models and in-hive pollination monitoring protecting bees and boosting crop yields."
                 keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, commercial pollination services, bee colony health, crop yield optimization"
-                url="/pollination-services"
+                url={typeof window !== "undefined" && window.location.pathname === "/pollination-services" ? "/pollination-services" : "/"}
                 image="/og-image.png"
                 schema={{
                     "@context": "https://schema.org",
@@ -41,6 +41,8 @@ const PollinationServices = () => {
                     "provider": {
                         "@type": "LocalBusiness",
                         "name": "BeeYield Kibwezi HQ",
+                        "telephone": "+254 742 004 187",
+                        "email": "info@beeyield.com",
                         "address": {
                             "@type": "PostalAddress",
                             "addressLocality": "Kibwezi",

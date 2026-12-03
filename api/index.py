@@ -745,6 +745,178 @@ def get_apisense_sensor_telemetry(serial: str):
     }
 
 
+_MCP_CROP_PROFILES = {
+    "mango": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "High bee dependency (~90%); place hives near panicles during morning anthesis."},
+    "citrus": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "Supports uniform fruit size and higher Brix sugar levels."},
+    "orange": {"hives_per_acre": 1.5, "frames_per_hive": 8, "notes": "High nectar flowers; sustained visitation improves fruit packout."},
+    "sunflower": {"hives_per_acre": 1.2, "frames_per_hive": 8, "notes": "Approx. 2-3 strong hives per hectare (~1.0-1.2/acre) for full head seed set."},
+    "beans": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "Improves pod set and uniformity across blooming legume blocks."},
+    "maize": {"hives_per_acre": 1.0, "frames_per_hive": 8, "notes": "Active pollen gathering during tasseling supports full cob tip filling."},
+    "vegetables": {"hives_per_acre": 2.0, "frames_per_hive": 8, "notes": "Specialty horticulture can require up to 5 hives per hectare (~2/acre)."},
+}
+
+_MCP_TOOLS = [
+    {
+        "name": "beeyield_calculate_hives_per_acre",
+        "description": "Estimate recommended strong Langstroth hives and total active brood frames for an East African crop and acreage using BeeYield's frames-per-acre model.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "crop": {"type": "string", "enum": list(_MCP_CROP_PROFILES.keys())},
+                "acres": {"type": "number", "minimum": 0.5},
+            },
+            "required": ["crop", "acres"],
+        },
+    },
+    {
+        "name": "beeyield_verify_honey_batch",
+        "description": "Verify a BeeYield raw honey batch code (e.g. BEE-2026-01-0401) and retrieve origin apiary, hive code, harvest date, and distribution hub.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {"batch_code": {"type": "string"}},
+            "required": ["batch_code"],
+        },
+    },
+    {
+        "name": "beeyield_get_business_info",
+        "description": "Retrieve structured facts about BeeYield: services, Kibwezi headquarters, contact details, Apisense partnership, Ceba AI capabilities, and key URLs.",
+        "inputSchema": {"type": "object", "properties": {}},
+    },
+]
+
+_MCP_RESOURCES = [
+    {
+        "uri": "https://www.beeyield.com/llms.txt",
+        "name": "BeeYield LLMs Index",
+        "description": "Structured directory of BeeYield public pages, services, and APIs.",
+        "mimeType": "text/plain",
+    },
+    {
+        "uri": "https://www.beeyield.com/index.md",
+        "name": "BeeYield Homepage (Markdown)",
+        "description": "Clean Markdown summary of BeeYield precision pollination, Ceba AI, and traceable honey.",
+        "mimeType": "text/markdown",
+    },
+]
+
+
+@app.get("/api/mcp")
+def mcp_info():
+    return {
+        "name": "beeyield-mcp",
+        "version": "1.0.0",
+        "protocolVersion": "2025-06-18",
+        "serverCard": "https://www.beeyield.com/.well-known/mcp/server-card.json",
+        "capabilities": {"tools": {"listChanged": False}, "resources": {"subscribe": False, "listChanged": False}},
+        "tools": [t["name"] for t in _MCP_TOOLS],
+    }
+
+
+@app.post("/api/mcp")
+async def mcp_rpc(request: Request):
+    try:
+        payload = await request.json()
+    except Exception:
+        return JSONResponse(
+            status_code=400,
+            content={"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}},
+        )
+
+    req_id = payload.get("id")
+    method = payload.get("method", "")
+    params = payload.get("params") or {}
+
+    if method == "initialize":
+        result = {
+            "protocolVersion": "2025-06-18",
+            "capabilities": {"tools": {"listChanged": False}, "resources": {"subscribe": False, "listChanged": False}},
+            "serverInfo": {"name": "beeyield-mcp", "version": "1.0.0"},
+        }
+    elif method == "notifications/initialized":
+        return Response(status_code=204)
+    elif method == "ping":
+        result = {}
+    elif method == "tools/list":
+        result = {"tools": _MCP_TOOLS}
+    elif method == "resources/list":
+        result = {"resources": _MCP_RESOURCES}
+    elif method == "resources/read":
+        uri = str(params.get("uri", ""))
+        public_dir = os.path.join(os.path.dirname(__file__), "..", "public")
+        if uri.endswith("/llms.txt"):
+            fpath = os.path.join(public_dir, "llms.txt")
+            mime = "text/plain"
+        elif uri.endswith("/index.md"):
+            fpath = os.path.join(public_dir, "index.md")
+            mime = "text/markdown"
+        else:
+            return JSONResponse(
+                content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown resource URI: {uri}"}}
+            )
+        text = open(fpath, "r", encoding="utf-8").read() if os.path.exists(fpath) else f"See {uri}"
+        result = {"contents": [{"uri": uri, "mimeType": mime, "text": text}]}
+    elif method == "tools/call":
+        tool_name = params.get("name", "")
+        args = params.get("arguments") or {}
+        if tool_name == "beeyield_calculate_hives_per_acre":
+            crop = str(args.get("crop", "mango")).lower().strip()
+            acres = max(0.5, float(args.get("acres", 1)))
+            prof = _MCP_CROP_PROFILES.get(crop, _MCP_CROP_PROFILES["mango"])
+            hives = max(1, int(-(-acres * prof["hives_per_acre"] // 1)))
+            data = {
+                "crop": crop,
+                "acres": acres,
+                "recommended_hives": hives,
+                "frames_per_hive": prof["frames_per_hive"],
+                "total_active_frames": hives * prof["frames_per_hive"],
+                "notes": prof["notes"],
+                "consultation_url": "https://www.beeyield.com/pollination-request",
+            }
+        elif tool_name == "beeyield_verify_honey_batch":
+            code = str(args.get("batch_code", "")).strip().upper()
+            batch = PUBLIC_TRACEABILITY_BATCHES.get(code)
+            data = (
+                {"verified": True, "batch": batch}
+                if batch
+                else {"verified": False, "batch_code": code, "traceability_url": "https://www.beeyield.com/traceability"}
+            )
+        elif tool_name == "beeyield_get_business_info":
+            data = {
+                "name": "BeeYield",
+                "tagline": "Your Partner in Pollination & Traceable Honey",
+                "location": "Kibwezi, Makueni County, Kenya",
+                "email": "info@beeyield.com",
+                "telephone": "+254 742 004 187",
+                "website": "https://www.beeyield.com/",
+                "metrics": {
+                    "observed_yield_lift": "9-18%",
+                    "managed_hives": "184+",
+                    "acres_pollinated": "105+",
+                    "daily_sensor_datapoints": "2,000+",
+                    "apisense_live_units": "23 (20 in-hive, 1 in-land, 2 weight scales)",
+                },
+                "links": {
+                    "about": "https://www.beeyield.com/about",
+                    "contact": "https://www.beeyield.com/contact",
+                    "privacy": "https://www.beeyield.com/privacy",
+                    "terms": "https://www.beeyield.com/terms",
+                    "llms_txt": "https://www.beeyield.com/llms.txt",
+                    "mcp_server_card": "https://www.beeyield.com/.well-known/mcp/server-card.json",
+                },
+            }
+        else:
+            return JSONResponse(
+                content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown tool: {tool_name}"}}
+            )
+        result = {"content": [{"type": "text", "text": json.dumps(data)}]}
+    else:
+        return JSONResponse(
+            content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32601, "message": f"Method not found: {method}"}}
+        )
+
+    return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": result})
+
+
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")
 async def options_handler(request: Request):
