@@ -4,6 +4,12 @@ import { YEAR_PLANS, DISTRIBUTION_HUBS } from "@/data/canonicalHarvests";
 
 export interface ImpactLiveStats {
   hive_count?: number | string;
+  total_apiaries?: number;
+  total_hives?: number;
+  total_honey_kg?: number;
+  beekeepers?: number;
+  acres_pollinated?: number;
+  pollinators?: number;
 }
 
 export interface ImpactProblemPillar {
@@ -263,7 +269,10 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
   const tableW = pageWidth - 28;
-  const hiveCount = liveStats?.hive_count ? `${liveStats.hive_count}` : IMPACT_REPORT_METRICS.managedHives;
+  const rawLiveHives =
+    liveStats?.hive_count ??
+    (liveStats?.total_hives && liveStats.total_hives > 0 ? liveStats.total_hives : undefined);
+  const hiveCount = rawLiveHives ? `${rawLiveHives}` : IMPACT_REPORT_METRICS.managedHives;
 
   /* ═══════════════════════════════════════════════════════════════
      PAGE 1: Executive Summary & Core Verified KPIs
