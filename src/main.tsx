@@ -138,6 +138,25 @@ const Auth = lazy(() => retryLazyImport(() => import('@/pages/Auth')))
 
 import { PageLoader } from './components/PageLoader'
 
+const ROUTE_TITLES: Record<string, string> = {
+    '/beeyield-login': 'BeeYield Dashboard Sign In | BeeYield',
+    '/beeyield-dashboard': 'BeeYield Dashboard | BeeYield',
+    '/beeyield': 'BeeYield Dashboard | BeeYield',
+    '/beeyield-ai': 'Ceba AI | BeeYield',
+    '/assistant': 'Ceba AI | BeeYield',
+    '/login': 'Shop Sign In | BeeYield',
+    '/signup': 'Create Account | BeeYield',
+    '/auth': 'Sign In | BeeYield',
+    '/auth/callback': 'Signing In | BeeYield',
+    '/ceba': 'CEBA Admin | BeeYield',
+    '/admin': 'CEBA Admin | BeeYield',
+    '/ceba/login': 'CEBA Admin Sign In | BeeYield',
+    '/admin/login': 'CEBA Admin Sign In | BeeYield',
+    '/my-account': 'My Account | BeeYield',
+    '/shop-dashboard': 'My Account | BeeYield',
+    '/buyer-dashboard': 'My Account | BeeYield',
+};
+
 const AnalyticsTracker = () => {
     const location = useLocation();
     const { trackPageView } = useAnalytics();
@@ -146,7 +165,9 @@ const AnalyticsTracker = () => {
         try {
             const hasMalformedPercentEncoding = /%(?![0-9A-Fa-f]{2})/.test(location.search);
             const safeSearch = hasMalformedPercentEncoding ? '' : location.search;
-            trackPageView(location.pathname + safeSearch);
+            const routeTitle = ROUTE_TITLES[location.pathname];
+            if (routeTitle) document.title = routeTitle;
+            trackPageView(location.pathname + safeSearch, routeTitle || document.title);
         } catch (e) {
             console.warn('[Analytics] Failed to track page view:', e);
         }

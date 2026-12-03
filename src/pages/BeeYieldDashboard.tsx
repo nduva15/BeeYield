@@ -203,7 +203,9 @@ const BeeYieldDashboard: React.FC = () => {
     }, [authLoading, loading, effectiveUser, effectiveEmail, hasCompletedOnboarding, apiaries.length, hives.length, devices.length, pendingOnboarding]);
 
     React.useEffect(() => {
-        trackPageView(`/beeyield-dashboard?tab=${activeTab}`, `BeeYield Dashboard — ${activeTab}`);
+        const tabTitle = activeTab === 'home' ? 'BeeYield Dashboard | BeeYield' : `BeeYield Dashboard — ${activeTab} | BeeYield`;
+        document.title = tabTitle;
+        trackPageView(`/beeyield-dashboard?tab=${activeTab}`, tabTitle);
         trackEvent('dashboard_tab_view', { dashboard: 'beeyield', tab: activeTab });
     }, [activeTab]);
 

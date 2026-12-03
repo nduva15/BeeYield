@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import SEO from "@/components/SEO";
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
@@ -55,6 +56,7 @@ const AdminAuth = () => {
 
     return (
         <BeeYieldPageShell className="bg-[#FDFCF9] text-gray-900 selection:bg-honey/20 font-sans relative overflow-hidden p-0 md:p-0 -m-4 md:-m-6">
+            <SEO title="CEBA Admin Sign In" description="Sign in to the BeeYield CEBA Admin console." url="/ceba/login" />
             {/* Ambient Background */}
             <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-honey/5 rounded-full blur-[120px] -mr-96 -mt-96 opacity-60" />
             <div className="absolute bottom-0 left-0 w-[800px] h-[800px] bg-beeyield-green/5 rounded-full blur-[120px] -ml-96 -mb-96 opacity-60" />

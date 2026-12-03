@@ -1,4 +1,5 @@
 import { useEffect, useState, startTransition } from "react";
+import SEO from "@/components/SEO";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from "@/lib/googleAuth";
@@ -382,6 +383,7 @@ export default function Auth() {
   return (
     <main className="min-h-screen flex items-center justify-center p-4 bg-[#FAF9F5] text-stone-900">
       <div className="w-full max-w-md bg-white border border-[#E7E5E4] rounded-3xl p-6 sm:p-8 shadow-xl space-y-6">
+            <SEO title="Sign In" description="Sign in to your BeeYield account." url="/auth" />
         {/* Header */}
         <div className="text-center space-y-2">
           <div className="flex justify-center mb-2">
