@@ -2315,7 +2315,7 @@ const Traceability = () => {
               <Button
                 size="lg"
                 variant="outline"
-                onClick={() => navigate("/beeyield")}
+                onClick={() => navigate("/beeyield-dashboard")}
                 className="h-14 px-10 border-neutral-200 text-neutral-900 font-bold text-xs rounded-2xl hover:bg-neutral-50 transition-all backdrop-blur-sm"
               >
                 Explore BeeYield Dashboard
