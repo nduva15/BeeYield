@@ -231,3 +231,4 @@ export function getEsgReportPdfBase64(liveStats?: ImpactLiveStats | null): strin
   const commaIdx = dataUri.indexOf(",");
   return commaIdx >= 0 ? dataUri.slice(commaIdx + 1) : dataUri;
 }
+
