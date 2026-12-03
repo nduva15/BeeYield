@@ -1,372 +1,240 @@
 import { useState, useEffect } from "react";
 import {
-  Database, TrendingUp, Check, Heart, Sprout, Globe, Wind, Sun, ArrowRight, Quote,
-  Users, Droplets, TreePine, Bug, Package, MapPin, Shield, Leaf, Cpu, Code, Loader2,
-  Download, ShieldCheck, Zap, Scale, Radio, Activity, Trees, Flower2
+  Heart, Sprout, Globe, ArrowRight, Quote,
+  TreePine, Bug, MapPin, ShieldCheck, Radio, Mail,
 } from "lucide-react";
+import { Link } from "react-router-dom";
+import { motion } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { StoryHeroBackground } from "@/components/StoryHeroBackground";
-import { Card, CardContent } from "@/components/ui/card";
-import { Link } from "@tanstack/react-router";
-import { jsPDF } from "jspdf";
-
-
-import { toast } from "sonner";
-import BEEYIELD_LOGO from "@/assets/Logo.png";
-import beeyieldService from "@/services/beeyieldService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import SEO from "@/components/SEO";
+import { ImpactReportModal } from "@/components/ImpactReportModal";
+import type { ImpactLiveStats } from "@/lib/impact-report";
+import beeyieldService from "@/services/beeyieldService";
+import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 
-/* ── Authentic Field Photos (Zero AI Renders) ─────────────────── */
 const ESG_IMAGES = {
-  deployedHive1: '/images/story/deployed-hive-antenna-1.png',
-  deployedHive2: '/images/story/deployed-hive-antenna-2.png',
-  apisenseCluster1: '/images/story/apisense-bees-cluster-1.png',
-  apisenseCluster2: '/images/story/apisense-bees-cluster-2.png',
-  apisenseCloseup1: '/images/story/apisense-bees-closeup-1.png',
-  apisenseCloseup2: '/images/story/apisense-bees-closeup-2.png',
-  beeColonyWide: '/images/story/bee-colony-device-wide.jpg',
-  solarGateway: '/images/pollination/gateway-solar-node.png',
-  hiveScale: '/images/pollination/hive-scale-loadcell.png',
-  combProbe1: '/images/pollination/hive-comb-inspection-6.png',
-  combProbe2: '/images/pollination/hive-comb-inspection-7.png',
-  combProbe3: '/images/pollination/hive-comb-inspection-8.png',
-};
-
-// Resilient icon components to guarantee zero ReferenceError under any bundle condition
-const TreesIcon = ({ className = "w-4 h-4" }: { className?: string }) => {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M10 10v.2A3 3 0 0 1 8.9 16v0H5v0h0a3 3 0 0 1-1-5.8V10a3 3 0 0 1 6 0Z" />
-      <path d="M7 16v6" />
-      <path d="M13 19v3" />
-      <path d="M12 19h8.3a1 1 0 0 0 .7-1.7L18 14h.3a1 1 0 0 0 .7-1.7L16 9h.2a1 1 0 0 0 .8-1.7L13 3l-1.4 1.5" />
-    </svg>
-  );
-};
-
-const Flower2Icon = ({ className = "w-4 h-4" }: { className?: string }) => {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className={className}
-    >
-      <path d="M12 5a3 3 0 1 1 5.9 1.5A3 3 0 1 1 19.5 12a3 3 0 1 1-1.5 5.9A3 3 0 1 1 12 19.5a3 3 0 1 1-5.9-1.5A3 3 0 1 1 4.5 12a3 3 0 1 1 1.5-5.9A3 3 0 1 1 12 5Z" />
-      <path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z" />
-    </svg>
-  );
+  deployedHive2: "/images/story/deployed-hive-antenna-2.png",
+  apisenseCluster2: "/images/story/apisense-bees-cluster-2.png",
+  hangingLogHives: "/images/story/hives/hanging-log-hives-canopy.jpg",
+  mangoFarm: "/images/pollination/mango-orange-farm-wide.jpg",
+  mangoBloom: "/images/pollination/mango-bloom-canopy-wide.jpg",
 };
 
 const ESG = () => {
-  const [downloading, setDownloading] = useState(false);
-  const [liveStats, setLiveStats] = useState<any>(null);
-  const [esgPillars, setEsgPillars] = useState<any[]>([]);
+  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const [liveStats, setLiveStats] = useState<ImpactLiveStats | null>(null);
 
   useEffect(() => {
-    beeyieldService.getImpactStats().then(data => {
+    beeyieldService.getImpactStats().then((data) => {
       if (data) setLiveStats(data);
-    });
-    beeyieldService.getEsgPillars().then(data => {
-      if (data) setEsgPillars(data);
     });
   }, []);
 
-  const handleDownloadReport = () => {
-    setDownloading(true);
-    setTimeout(() => {
-      try {
-        const doc = new jsPDF();
-        const pageWidth = doc.internal.pageSize.getWidth();
-
-        try {
-          doc.addImage(BEEYIELD_LOGO, 'PNG', 14, 10, 30, 30);
-        } catch (e) {
-          console.warn('Could not load logo for PDF');
-        }
-
-        doc.setFontSize(24);
-        doc.setTextColor(22, 163, 74);
-        doc.text('BeeYield', 50, 25);
-
-        doc.setFontSize(10);
-        doc.setTextColor(107, 114, 128);
-        doc.text('Ecological ESG Report 2026', 50, 32);
-        doc.text('Provenance: Kibwezi Apiary, Kenya · Lead Farmer & Steward: Timothy Nduva', 50, 38);
-
-        doc.setFontSize(22);
-        doc.setTextColor(15, 23, 42);
-        doc.text('ESG Strategic Framework', 14, 55);
-
-        doc.setDrawColor(217, 119, 6);
-        doc.setLineWidth(1);
-        doc.line(14, 60, pageWidth - 14, 60);
-
-        let yPos = 75;
-
-        doc.setFontSize(12);
-        doc.setTextColor(75, 85, 99);
-        const introText = "BeeYield delivers measurable environmental, social, and governance outcomes: 22 IoT devices monitoring 105 acres and counting pollinated, 3 tons of carbon offset, and verifiable bio-data across Kenyan apiaries.";
-        const introLines = doc.splitTextToSize(introText, pageWidth - 28);
-        doc.text(introLines, 14, yPos);
-        yPos += introLines.length * 7 + 10;
-
-        doc.setFontSize(16);
-        doc.setTextColor(15, 23, 42);
-        doc.text('2026 ESG Verified Highlights', 14, yPos);
-        yPos += 10;
-
-        doc.setFillColor(248, 250, 252);
-        doc.rect(14, yPos - 5, pageWidth - 28, 55, 'F');
-
-        doc.setFontSize(11);
-        doc.setTextColor(75, 85, 99);
-
-        const stats = [
-          `IoT Devices Deployed: 22 Live IoT Devices`,
-          `Precision Pollination: 105 acres and counting (Verified)`,
-          `Carbon Sequestration: 3.0 Tons CO₂ Offset`,
-          `Indigenous Flora Restored: 2,500+ Native Trees`,
-          `Managed Inventory: ${liveStats?.hive_count || "184"} Hives in our own apiary`,
-          `Pollinators Protected: 2.4M+ Active Bees`
-        ];
-
-        stats.forEach(stat => {
-          doc.text(`• ${stat}`, 20, yPos + 5);
-          yPos += 8;
-        });
-        yPos += 15;
-
-        doc.setFontSize(16);
-        doc.setTextColor(15, 23, 42);
-        doc.text('Strategic Pillars', 14, yPos);
-        yPos += 10;
-
-        doc.setFontSize(11);
-        doc.setTextColor(107, 114, 128);
-
-        const pillars = [
-          "1. Hive Health - Continuous acoustic & temperature data from 22 deployed IoT devices",
-          "2. Traceability - Verifiable honey batch provenance and weight gain data",
-          "3. The 50/50 Anchor - 50% harvest reserved for colony climate resilience",
-          "4. Precision Pollination - Real-time bloom data across 105 acres and counting client acres",
-          "5. Women-Led Engineering - 66% diversity in founding leadership (Agatha, Carole, Timothy)",
-          "6. Circular Ecosystems - Zero-waste, chemical-free operations with 2,500+ trees",
-        ];
-
-        pillars.forEach(pillar => {
-          doc.text(pillar, 14, yPos);
-          yPos += 8;
-        });
-
-        doc.setFontSize(9);
-        doc.setTextColor(148, 163, 184);
-        doc.text('BeeYield ESG Registry | www.beeyield.com', pageWidth / 2, 280, { align: 'center' });
-        doc.text('Report ID: BY-ESG-2026-X7', pageWidth / 2, 286, { align: 'center' });
-
-        doc.save('BeeYield_ESG_Report_2026.pdf');
-        toast.success("ESG report downloaded");
-      } catch (err) {
-        console.error("PDF generation failed", err);
-        toast.error("Download failed. Please try again.");
-      } finally {
-        setDownloading(false);
-      }
-    }, 1000);
-  };
+  const hiveCount = liveStats?.hive_count ? `${liveStats.hive_count}` : "184+";
 
   const impactStats = [
-    { value: "22", label: "IoT Devices", icon: Radio, description: "Deployed across apiaries" },
-    { value: "105+", label: "Acres Pollinated", icon: MapPin, description: "Bio-verified coverage" },
-    { value: "3t", label: "Carbon Offset", icon: TreePine, description: "CO₂ sequestered to date" },
-    { value: "2,500+", label: "Trees Planted", icon: Sprout, description: "Flora restoration" },
-    { value: "184", label: "Hives", icon: Bug, description: "In our own apiary" },
-    { value: "2.4M+", label: "Pollinators", icon: Heart, description: "Estimated bees supported" },
+    { value: "23", label: "Live Partner IoT Devices", icon: Radio, description: "20 in-hive, 1 in-land PLIP, 2 scales" },
+    { value: hiveCount, label: "Managed Hives", icon: Bug, description: "Kibwezi & Makueni apiaries" },
+    { value: "105+", label: "Acres Pollinated", icon: MapPin, description: "9–18% observed yield lift" },
+    { value: "2,500+", label: "Trees Planted", icon: Sprout, description: "Toward 45,000 Panda Miti goal" },
+    { value: "3.0t", label: "Carbon Offset", icon: TreePine, description: "CO₂ sequestered per year" },
+    { value: "2.4M+", label: "Bees Protected", icon: Heart, description: "100% chemical-free baseline" },
   ];
 
   return (
     <BeeYieldPageShell className="bg-white">
-      {/* ═══════════════════════════════════════════════════════════════
-          HERO SECTION — Real IoT Field Hive Background
-      ═══════════════════════════════════════════════════════════════ */}
+      <SEO
+        title="2026 ESG Report | Environmental, Social & Governance"
+        description="BeeYield 2026 ESG Report: 184+ managed hives, 23 live partner IoT devices, 105+ acres pollinated, 2,500+ native Panda Miti trees planted, and a strict 50/50 ethical harvest rule."
+        keywords="BeeYield ESG report, sustainable beekeeping Kenya, Panda Miti reforestation, precision pollination ESG, 50/50 honey harvest, women-led agritech Kenya"
+        url="/esg"
+        image="/images/story/apisense-bees-cluster-2.png"
+      />
+
+      {/* ═══ HERO ═══ */}
       <section className="relative py-24 md:py-32 overflow-hidden border-b border-neutral-100">
         <StoryHeroBackground />
 
         <div className="container relative z-10 mx-auto px-4">
           <div className="mx-auto max-w-4xl text-center">
-            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
-              <Globe className="w-3 h-3 mr-2" />
-              Verified ESG Framework
+            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
+              <Globe className="w-3.5 h-3.5 mr-2" />
+              Verified 2026 ESG Framework
             </Badge>
-            <h1 className="text-5xl md:text-7xl font-bold text-neutral-900 mb-8 tracking-tight leading-[1]">
-              Governance <br />
-              <span className="text-beeyield-green">by Integrity.</span>
+            <h1 className="text-4xl md:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
+              Governance <span className="text-beeyield-green">by Integrity.</span>
             </h1>
-            <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-12">
-              Every ESG metric at BeeYield is backed by authentic field data from 22 deployed IoT devices across 105 and counting pollinated acres and 3 tons of carbon offset.
+            <p className="text-lg md:text-xl text-neutral-600 max-w-2xl mx-auto leading-relaxed mb-10">
+              Every ESG metric at BeeYield is backed by live field data from 23 partner IoT devices across {hiveCount} managed hives, 105+ pollinated acres, and 2,500+ native trees planted in Makueni County.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
-              <Button size="lg" className="h-14 px-10 bg-neutral-900 text-white font-bold text-sm rounded-2xl hover:bg-neutral-800 transition-all shadow-xl shadow-neutral-900/20" onClick={handleDownloadReport} disabled={downloading}>
-                {downloading ? <Loader2 className="w-4 h-4 mr-2 animate-spin" /> : <Download className="w-4 h-4 mr-2" />}
-                {downloading ? "Downloading…" : "Download 2026 ESG Report"}
+              <Button
+                size="lg"
+                className="h-14 px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold text-sm rounded-2xl transition-all shadow-xl shadow-beeyield-green/20"
+                onClick={() => setReportModalOpen(true)}
+              >
+                <Mail className="w-4 h-4 mr-2" />
+                Get the 2026 ESG Report
               </Button>
-              <Button size="lg" variant="outline" asChild className="h-14 px-10 border-neutral-200 text-neutral-900 font-bold text-sm rounded-2xl hover:bg-neutral-50 transition-all backdrop-blur-sm">
-                <Link to="/commitment">Vision & Purpose</Link>
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="h-14 px-8 border-neutral-200 bg-white/90 text-neutral-900 font-bold text-sm rounded-2xl hover:bg-neutral-50 transition-all"
+              >
+                <Link to="/commitment">Vision &amp; Purpose</Link>
               </Button>
             </div>
           </div>
         </div>
-
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-beeyield-green/5 rounded-full blur-[140px] -translate-y-1/2 translate-x-1/2" />
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          IMPACT METRICS GRID (6 Verified Metrics)
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 bg-neutral-50/50">
-        <div className="container mx-auto px-4">
-          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-6">
-            {impactStats.map((stat, index) => (
-              <div>
-                <div className="w-14 h-14 mx-auto mb-6 rounded-2xl bg-beeyield-green/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <stat.icon className="w-7 h-7 text-beeyield-green" />
+      {/* ═══ VERIFIED 2026 METRICS GRID ═══ */}
+      <section className="py-20 bg-[#FAF9F5] border-b border-neutral-200/70">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4 sm:gap-5">
+            {impactStats.map((stat, idx) => (
+              <motion.div
+                key={stat.label}
+                initial={{ opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true }}
+                transition={{ delay: idx * 0.05 }}
+                className="group bg-white rounded-2xl p-5 border border-neutral-200/80 shadow-sm hover:shadow-md hover:border-beeyield-green/30 transition-all text-center flex flex-col items-center"
+              >
+                <div className="w-12 h-12 mb-4 rounded-2xl bg-beeyield-green/10 flex items-center justify-center group-hover:scale-105 transition-transform">
+                  <stat.icon className="w-5 h-5 text-beeyield-green" />
                 </div>
-                <div className="text-2xl font-black text-[#1A1A1A] mb-1 tracking-tighter">{stat.value}</div>
-                <div className="text-sm font-semibold text-slate-700 mb-1">{stat.label}</div>
-                <p className="text-xs text-muted-foreground">{stat.description}</p>
-              </div>
+                <div className="text-2xl font-bold text-neutral-900 mb-1 tracking-tight">{stat.value}</div>
+                <div className="text-xs font-semibold text-neutral-800 mb-1">{stat.label}</div>
+                <p className="text-[11px] text-neutral-500 leading-snug">{stat.description}</p>
+              </motion.div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          THREE ESG PILLARS WITH PHOTO INTEGRATION
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-24 bg-neutral-50/50 border-t border-neutral-100">
+      {/* ═══ E, S & G PILLARS ═══ */}
+      <section className="py-24 bg-white">
         <div className="container mx-auto px-4">
-          <div className="max-w-6xl mx-auto space-y-16">
-            
-            {/* Pillar 1: Environmental Stewardship */}
+          <div className="max-w-6xl mx-auto space-y-20">
+
+            {/* E — Environmental */}
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div className="space-y-6">
-                <Badge className="bg-emerald-100 text-emerald-800 border-none font-bold text-[10px]">
+                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none font-semibold text-xs uppercase tracking-wider px-3.5 py-1">
                   E — Environmental
                 </Badge>
-                <h3 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
-                  Biodiversity Stewardship & Carbon Offsets
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Through precision pollination across 105 and counting client acres and 2,500 indigenous trees planted so far toward our 45,000-tree goal in Makueni County, we have sequestered 3 tons of CO₂. Continuous weight scale monitoring verifies nectar flow rates without disrupting colony homeostasis.
+                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
+                  Biodiversity Stewardship &amp; Carbon Offsets
+                </h2>
+                <p className="text-neutral-600 leading-relaxed">
+                  Through precision pollination across 105+ client acres and 2,500+ indigenous trees planted toward our 45,000-tree Panda Miti goal in Makueni County, we sequester 3.0 tons of CO₂ each year. Continuous weight scale monitoring verifies nectar flow without disturbing colonies.
                 </p>
-                <div className="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-200">
+                <div className="grid grid-cols-2 gap-6 pt-5 border-t border-neutral-200">
                   <div>
-                    <span className="text-3xl font-black text-beeyield-green">3.0t</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">Carbon Sequestered</p>
+                    <span className="text-3xl font-bold text-beeyield-green">3.0t</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">CO₂ Sequestered / Year</p>
                   </div>
                   <div>
-                    <span className="text-3xl font-black text-beeyield-green">2,500</span>
+                    <span className="text-3xl font-bold text-beeyield-green">2,500+</span>
                     <p className="text-xs font-semibold text-neutral-500 mt-1">Trees Planted of 45,000 Goal</p>
                   </div>
                 </div>
               </div>
-              <div className="group rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 aspect-[4/3] bg-neutral-900">
+              <div className="group rounded-[2rem] overflow-hidden shadow-xl border border-neutral-200 aspect-[4/3] bg-neutral-100">
                 <img
-                  src="/images/story/hives/hanging-log-hives-canopy.jpg"
-                  alt="Traditional log hives hanging from the branches of an acacia tree at our Kibwezi apiary"
+                  src={ESG_IMAGES.hangingLogHives}
+                  alt="Traditional log hives hanging in acacia shade at our Kibwezi apiary"
                   loading="lazy"
                   className="w-full h-full object-cover object-[center_40%] group-hover:scale-105 transition-transform duration-700"
                 />
               </div>
             </div>
 
-            {/* Pillar 2: Social Impact & Smallholder Inclusion */}
+            {/* S — Social */}
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div className="order-2 lg:order-1 relative group">
-                <div className="relative rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 aspect-[4/3] bg-neutral-900">
+                <div className="relative rounded-[2rem] overflow-hidden shadow-xl border border-neutral-200 aspect-[4/3] bg-neutral-100">
                   <img
-                    src="/images/pollination/mango-orange-farm-wide.jpg"
-                    alt="BeeYield partner mango and citrus plantation in Makueni, Kenya, with a baobab on the boundary"
+                    src={ESG_IMAGES.mangoFarm}
+                    alt="BeeYield partner mango and citrus farm in Makueni, Kenya"
                     loading="lazy"
                     className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
                   />
-                  <div className="absolute inset-0 rounded-[2.5rem] bg-gradient-to-t from-neutral-950/60 via-transparent to-transparent" />
-                  <p className="absolute bottom-6 left-6 text-white font-bold text-sm sm:text-base">
-                    Mango plantation · Makueni, Kenya
+                  <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/60 via-transparent to-transparent" />
+                  <p className="absolute bottom-5 left-5 text-white font-semibold text-sm">
+                    Partner mango &amp; citrus farm · Makueni, Kenya
                   </p>
                 </div>
-                <div className="hidden sm:block absolute -bottom-6 -right-4 w-32 md:w-40 aspect-[3/4] rounded-3xl overflow-hidden border-4 border-white shadow-xl">
+                <div className="hidden sm:block absolute -bottom-5 -right-4 w-32 md:w-36 aspect-[3/4] rounded-2xl overflow-hidden border-4 border-white shadow-xl">
                   <img
-                    src="/images/pollination/mango-bloom-canopy-wide.jpg"
-                    alt="Mango tree in full bloom with flowering panicles ready for pollination"
+                    src={ESG_IMAGES.mangoBloom}
+                    alt="Mango tree in bloom ready for pollination"
                     loading="lazy"
                     className="w-full h-full object-cover"
                   />
                 </div>
               </div>
               <div className="order-1 lg:order-2 space-y-6">
-                <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-[10px]">
+                <Badge className="bg-amber-500/10 text-amber-800 border border-amber-200 font-semibold text-xs uppercase tracking-wider px-3.5 py-1">
                   S — Social Impact
                 </Badge>
-                <h3 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
-                  Farmer Prosperity & Women-Led Innovation
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Founded in Kibwezi by siblings Timothy, Agatha, and Carole Nduva, BeeYield champions inclusive technology. With 66% women leadership in founding engineering, we empower smallholder mango, citrus, sunflower and bean growers with precision pollination that increases crop yields by 9–18%.
+                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
+                  Farmer Prosperity &amp; Women-Led Innovation
+                </h2>
+                <p className="text-neutral-600 leading-relaxed">
+                  Founded in Kibwezi by siblings Timothy, Agatha, and Carole Nduva with 66% women founding leadership. We have trained 50+ local smallholders and youth beekeepers, and help mango, citrus, sunflower, bean, maize, and vegetable growers lift yields by 9–18% using our frames-per-acre model.
                 </p>
-                <div className="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-200">
+                <div className="grid grid-cols-3 gap-4 pt-5 border-t border-neutral-200">
                   <div>
-                    <span className="text-3xl font-black text-amber-600">105+</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">Acres Pollinated (and counting)</p>
+                    <span className="text-2xl sm:text-3xl font-bold text-amber-700">9–18%</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">Observed Yield Lift</p>
                   </div>
                   <div>
-                    <span className="text-3xl font-black text-amber-600">66%</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">Women Founding Leadership</p>
+                    <span className="text-2xl sm:text-3xl font-bold text-amber-700">50+</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">Farmers Trained</p>
+                  </div>
+                  <div>
+                    <span className="text-2xl sm:text-3xl font-bold text-amber-700">66%</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">Women Leadership</p>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Pillar 3: Governance & Verifiable Bio-Data */}
+            {/* G — Governance */}
             <div className="grid lg:grid-cols-2 gap-12 items-center">
               <div className="space-y-6">
-                <Badge className="bg-blue-100 text-blue-800 border-none font-bold text-[10px]">
+                <Badge className="bg-neutral-100 text-neutral-800 border border-neutral-200 font-semibold text-xs uppercase tracking-wider px-3.5 py-1">
                   G — Governance
                 </Badge>
-                <h3 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
-                  Transparent Data & The 50/50 Harvest Anchor
-                </h3>
-                <p className="text-muted-foreground leading-relaxed">
-                  Our governance enforces strict bio-auditing: 22 autonomous IoT devices transmit unalterable temperature, humidity, acoustic, and weight curves. We strictly enforce a policy where 50% of the harvest resides in the hive for colony climate resilience during dry cycles.
+                <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">
+                  Transparent Data &amp; The 50/50 Harvest Rule
+                </h2>
+                <p className="text-neutral-600 leading-relaxed">
+                  Through our official partnership with Apisense (signed June 2026), 23 live partner IoT devices (20 Apisense in-hive IoT devices, 1 in-land PLIP device, and 2 weight scales) stream over 2,000 daily readings into Ceba AI and the BeeYield Dashboard. We strictly leave 50% of all honey in the hive so colonies survive dry seasons.
                 </p>
-                <div className="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-200">
+                <div className="grid grid-cols-2 gap-6 pt-5 border-t border-neutral-200">
                   <div>
-                    <span className="text-3xl font-black text-blue-600">22</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">IoT Transmitting IoT Devices</p>
+                    <span className="text-3xl font-bold text-neutral-900">23</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">Live Partner IoT Devices</p>
                   </div>
                   <div>
-                    <span className="text-3xl font-black text-blue-600">50/50</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">Ethical Harvest Anchor</p>
+                    <span className="text-3xl font-bold text-beeyield-green">50/50</span>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">Ethical Harvest Rule</p>
                   </div>
                 </div>
               </div>
-              <div className="rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 aspect-[4/3] bg-neutral-900">
+              <div className="rounded-[2rem] overflow-hidden shadow-xl border border-neutral-200 aspect-[4/3] bg-neutral-100">
                 <img
                   src={ESG_IMAGES.apisenseCluster2}
-                  alt="Apisense IoT device surrounded by worker bees in hive"
+                  alt="Apisense in-hive IoT device surrounded by worker bees"
+                  loading="lazy"
                   className="w-full h-full object-cover"
                 />
               </div>
@@ -376,81 +244,59 @@ const ESG = () => {
         </div>
       </section>
 
-            {/* ─────────────────────────────────────────────────────────────
-          PROJECT PANDA MITI: ENVIRONMENTAL CORRIDOR (E IN ESG)
-      ───────────────────────────────────────────────────────────── */}
-      <section className="py-20 bg-emerald-50/50 text-neutral-900 relative overflow-hidden border-t border-emerald-100">
-        <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_var(--tw-gradient-stops))] from-emerald-500/10 via-transparent to-transparent pointer-events-none" />
-        <div className="container mx-auto px-4 max-w-6xl relative z-10">
-          <div className="rounded-[2.5rem] bg-white border border-emerald-200 p-8 sm:p-12 shadow-xl">
+      {/* ═══ PROJECT PANDA MITI (E IN ESG) ═══ */}
+      <section className="py-20 bg-[#FAF9F5] border-y border-neutral-200/70">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="rounded-[2rem] bg-white border border-neutral-200/80 p-8 sm:p-12 shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
-              <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-500/10 text-emerald-800 border border-emerald-500/30 text-xs font-bold uppercase tracking-wider">
-                <TreesIcon className="w-4 h-4 text-emerald-600" />
-                <span>Environmental Pillar • Panda Miti Ecological Corridors</span>
-              </div>
-              <Badge variant="outline" className="border-emerald-500/40 text-emerald-800 bg-emerald-500/10 font-bold text-xs px-3 py-1">
-                2,500 / 45,000 Seedlings Planted (5.6%)
+              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none font-semibold text-xs uppercase tracking-wider px-3.5 py-1.5">
+                <TreePine className="w-3.5 h-3.5 mr-1.5" />
+                Environmental Pillar · Project Panda Miti
               </Badge>
+              <span className="text-xs font-semibold text-beeyield-green bg-beeyield-green/10 px-3 py-1 rounded-full">
+                2,500+ / 45,000 Trees Planted (5.6%)
+              </span>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center mb-8">
+            <div className="grid lg:grid-cols-12 gap-8 items-center mb-8">
               <div className="lg:col-span-7 space-y-4">
-                <h3 className="text-3xl sm:text-4xl font-black text-neutral-900 tracking-tight leading-tight">
-                  Panda Miti: <span className="text-transparent bg-clip-text bg-gradient-to-r from-emerald-600 to-teal-600">45,000 Indigenous Trees</span> for Bee Survival & Aquifer Restoration
-                </h3>
+                <h2 className="text-3xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
+                  Panda Miti: <span className="text-beeyield-green">45,000 Native Trees</span> for Bee Survival &amp; Water Restoration
+                </h2>
                 <p className="text-neutral-600 text-sm sm:text-base leading-relaxed">
-                  As our primary Environmental stewardship initiative, Panda Miti (<em>"Plant Trees"</em>) restores degraded semi-arid landscapes in Kibwezi, Makueni County. By planting drought-resilient indigenous trees (Acacia, Mukau, Moringa, Baobab), we replenish aquifers, eliminate seasonal bee famine, and create perpetual floral nectar corridors.
+                  Panda Miti (&ldquo;Plant Trees&rdquo;) restores semi-arid landscapes in Kibwezi, Makueni County. Drought-tolerant native species — Acacia, Mukau, Moringa, and Baobab — recharge soil moisture, cool hive microclimates, and provide year-round blossoms for bees.
                 </p>
-                <div className="p-4 rounded-2xl bg-emerald-50 border border-emerald-100 text-emerald-900 text-xs sm:text-sm italic">
-                  “Every seedling is nurtured by local youth beekeepers for ecosystem restoration to guarantee survival and perennial blossom.”
-                </div>
               </div>
 
-              {/* Progress & 3 Pillars preview */}
-              <div className="lg:col-span-5 bg-emerald-50/60 p-6 rounded-2xl border border-emerald-200 shadow-sm space-y-4 text-neutral-900">
+              <div className="lg:col-span-5 bg-[#FAF9F5] p-6 rounded-2xl border border-neutral-200/80 space-y-4">
                 <div className="space-y-2">
-                  <div className="flex justify-between text-xs font-semibold text-emerald-800">
+                  <div className="flex justify-between text-xs font-semibold text-neutral-700">
                     <span>Reforestation Progress</span>
-                    <span className="text-emerald-700 font-bold">2,500 of 45,000 Goal</span>
+                    <span className="text-beeyield-green font-bold">2,500+ of 45,000</span>
                   </div>
-                  <div className="h-3 w-full bg-emerald-100 rounded-full overflow-hidden p-0.5 border border-emerald-500/20">
-                    <div className="h-full bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 rounded-full w-[5.6%]" />
+                  <div className="h-3 w-full bg-neutral-200/70 rounded-full overflow-hidden">
+                    <div className="h-full bg-beeyield-green rounded-full w-[5.6%]" />
                   </div>
                 </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center text-[11px] pt-2 border-t border-emerald-100">
-                  <div className="p-2.5 rounded-xl bg-white">
-                    <TreePine className="w-4 h-4 text-emerald-600 mx-auto mb-1" />
-                    <span className="font-bold text-neutral-900 block">Tree Restoration</span>
-                    <span className="text-[10px] text-emerald-700">Aquifer recharge</span>
+                <div className="grid grid-cols-3 gap-2 text-center text-xs pt-2 border-t border-neutral-200/70">
+                  <div className="p-2.5 rounded-xl bg-white border border-neutral-100">
+                    <div className="font-bold text-neutral-900">~250</div>
+                    <div className="text-[11px] text-neutral-500">Bees / tree</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white">
-                    <Heart className="w-4 h-4 text-amber-500 mx-auto mb-1" />
-                    <span className="font-bold text-neutral-900 block">Bees Saved</span>
-                    <span className="text-[10px] text-amber-700">Zero dry famine</span>
+                  <div className="p-2.5 rounded-xl bg-white border border-neutral-100">
+                    <div className="font-bold text-neutral-900">~5,000</div>
+                    <div className="text-[11px] text-neutral-500">Blossoms / tree</div>
                   </div>
-                  <div className="p-2.5 rounded-xl bg-white">
-                    <Flower2Icon className="w-4 h-4 text-teal-600 mx-auto mb-1" />
-                    <span className="font-bold text-neutral-900 block">Flowers Needing Bees</span>
-                    <span className="text-[10px] text-teal-700">85%+ pollination</span>
+                  <div className="p-2.5 rounded-xl bg-white border border-neutral-100">
+                    <div className="font-bold text-beeyield-green">3.0t</div>
+                    <div className="text-[11px] text-neutral-500">CO₂ / year</div>
                   </div>
                 </div>
               </div>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-6 border-t border-emerald-100">
-              <div className="flex flex-wrap gap-2 text-xs">
-                <span className="px-3 py-1 rounded-full bg-emerald-500/10 text-emerald-800 font-semibold border border-emerald-500/20">
-                  🌱 1 Tree = ~250 Bees Nourished
-                </span>
-                <span className="px-3 py-1 rounded-full bg-teal-500/10 text-teal-800 font-semibold border border-teal-500/20">
-                  🌸 1 Tree = ~5,000 Blossoms Pollinated
-                </span>
-                <span className="px-3 py-1 rounded-full bg-amber-500/10 text-amber-800 font-semibold border border-amber-500/20">
-                  🌱 Ecosystem Restoration
-                </span>
-              </div>
-              <Button asChild size="lg" className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-full px-6 shadow-lg shadow-emerald-600/20">
+            <div className="flex justify-end pt-6 border-t border-neutral-100">
+              <Button asChild size="lg" className="bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-2xl px-7">
                 <Link to="/panda-miti">
                   Explore Project Panda Miti <ArrowRight className="w-4 h-4 ml-2" />
                 </Link>
@@ -460,59 +306,55 @@ const ESG = () => {
         </div>
       </section>
 
-{/* ═══════════════════════════════════════════════════════════════
-          FOOD SECURITY FOCUS (SDG 2)
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-24 bg-white text-neutral-900 border-t border-neutral-100 relative overflow-hidden">
-        <div className="container mx-auto px-4 relative z-10">
-          <div className="grid lg:grid-cols-2 gap-20 items-center">
+      {/* ═══ FOOD SECURITY (SDG 2) ═══ */}
+      <section className="py-24 bg-white">
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="grid lg:grid-cols-2 gap-16 items-center">
             <div>
-              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
                 Strategic Focus: SDG 2 Zero Hunger
               </Badge>
-              <h2 className="text-4xl md:text-5xl font-bold mb-8 tracking-tight leading-tight">
-                Data-Driven <br />Food Security.
+              <h2 className="text-3xl md:text-5xl font-bold mb-6 tracking-tight leading-tight text-neutral-900">
+                Data-Driven Food Security.
               </h2>
-              <p className="text-muted-foreground text-lg leading-relaxed mb-10 max-w-xl">
-                In semi-arid Makueni, pollination isn't just a service—it's food security. We deploy 22 intelligent hives across 105 and counting acres of smallholder mango, citrus, sunflower and bean farms to maximize fruit set and yield.
+              <p className="text-neutral-600 text-lg leading-relaxed mb-10">
+                In semi-arid Makueni, pollination is food security. We manage {hiveCount} hives with 23 live partner IoT devices across 105+ acres of smallholder mango, citrus, sunflower, maize, vegetable, and bean farms to lift fruit set and harvest quality.
               </p>
 
-              <div className="grid grid-cols-2 gap-10">
-                <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-8">
+                <div>
                   <p className="text-4xl font-bold text-beeyield-green">105+</p>
-                  <p className="text-sm font-semibold text-muted-foreground">Acres supported (and counting)</p>
+                  <p className="text-sm font-semibold text-neutral-600 mt-1">Acres pollinated</p>
                 </div>
-                <div className="space-y-2">
+                <div>
                   <p className="text-4xl font-bold text-beeyield-green">100%</p>
-                  <p className="text-sm font-semibold text-muted-foreground">Pesticide-free baseline</p>
+                  <p className="text-sm font-semibold text-neutral-600 mt-1">Chemical-free baseline</p>
                 </div>
               </div>
             </div>
 
-            <div className="relative group">
-              <div className="absolute -inset-4 bg-gradient-to-r from-beeyield-green to-emerald-400 rounded-[3rem] blur-2xl opacity-10 group-hover:opacity-20 transition-opacity" />
-              <div className="relative rounded-[3rem] overflow-hidden shadow-2xl border border-neutral-100 aspect-square bg-neutral-900">
-                <img
-                  src={ESG_IMAGES.deployedHive2}
-                  alt="BeeYield IoT monitoring station on traditional Kenyan hive"
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-gradient-to-t from-neutral-900/80 via-neutral-900/20 to-transparent opacity-80" />
-                <div className="absolute bottom-10 left-10 right-10">
-                  <Quote className="w-10 h-10 text-beeyield-green mb-4 opacity-50" />
-                  <p className="text-xl font-medium text-white leading-relaxed mb-4">
-                    "Through precision pollination, we're not just harvesting honey—we're creating local food abundance with hard data."
-                  </p>
-                  <div className="flex items-center gap-3">
-                    <img
-                      src="/images/timothy-nduva.png"
-                      alt="Timothy Nduva"
-                      className="w-12 h-12 rounded-full object-cover object-center border-2 border-beeyield-green shadow-md shrink-0"
-                    />
-                    <div>
-                      <p className="text-sm font-bold text-white">Timothy Nduva</p>
-                      <p className="text-xs text-beeyield-green font-medium">Founder &amp; CEO, BeeYield</p>
-                    </div>
+            <div className="relative rounded-[2rem] overflow-hidden shadow-xl border border-neutral-200 aspect-square bg-neutral-900">
+              <img
+                src={ESG_IMAGES.deployedHive2}
+                alt="BeeYield IoT device fitted on a Kenyan beehive"
+                loading="lazy"
+                className="w-full h-full object-cover"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-neutral-900/85 via-neutral-900/20 to-transparent" />
+              <div className="absolute bottom-8 left-8 right-8">
+                <Quote className="w-8 h-8 text-beeyield-gold mb-3 opacity-80" />
+                <p className="text-lg sm:text-xl font-medium text-white leading-relaxed mb-4">
+                  &ldquo;Through precision pollination, we&apos;re not just harvesting honey — we&apos;re creating local food abundance with hard data.&rdquo;
+                </p>
+                <div className="flex items-center gap-3">
+                  <img
+                    src={TIMOTHY_PHOTO}
+                    alt="Timothy Nduva"
+                    className="w-11 h-11 rounded-full object-cover border-2 border-beeyield-green shadow-md shrink-0"
+                  />
+                  <div>
+                    <p className="text-sm font-bold text-white">Timothy Nduva</p>
+                    <p className="text-xs text-emerald-300 font-medium">Founder &amp; CEO, BeeYield</p>
                   </div>
                 </div>
               </div>
@@ -521,30 +363,45 @@ const ESG = () => {
         </div>
       </section>
 
-      {/* ═══════════════════════════════════════════════════════════════
-          PARTNER & MEDIA FOOTPRINT
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-24 bg-neutral-50/50 border-t border-neutral-100">
+      {/* ═══ BOTTOM CTA ═══ */}
+      <section className="py-24 bg-[#FAF9F5] border-t border-neutral-200/70">
         <div className="container mx-auto px-4 text-center">
-          <div className="max-w-2xl mx-auto space-y-10">
-            <div className="w-24 h-24 bg-white border border-neutral-200 rounded-[2rem] flex items-center justify-center mx-auto shadow-sm">
-              <ShieldCheck className="w-12 h-12 text-beeyield-green" />
+          <div className="max-w-2xl mx-auto space-y-6">
+            <div className="w-16 h-16 bg-white border border-neutral-200 rounded-2xl flex items-center justify-center mx-auto shadow-sm">
+              <ShieldCheck className="w-8 h-8 text-beeyield-green" />
             </div>
-            <h3 className="text-3xl md:text-5xl font-bold text-neutral-900 tracking-tight">Verified by Design.</h3>
-            <p className="text-muted-foreground text-lg">
-              22 IoT devices deployed. 105 and counting acres precision-pollinated. 3 tons of carbon offset. Every jar traceable to its source apiary.
+            <h2 className="text-3xl md:text-4xl font-bold text-neutral-900 tracking-tight">Verified by Design.</h2>
+            <p className="text-neutral-600 text-base sm:text-lg leading-relaxed">
+              23 live partner IoT devices. 184+ managed hives. 105+ acres pollinated. 3.0 tons of CO₂ offset per year. Every jar traceable to its source apiary.
             </p>
-            <div className="flex flex-wrap justify-center gap-6 pt-4">
-              <Link to={"/contact" as any} className="px-10 py-5 bg-neutral-900 text-white rounded-2xl font-bold shadow-xl shadow-neutral-900/20 hover:bg-neutral-800 transition-all text-sm">
-                Partner Engagement
-              </Link>
-              <Link to={"/media" as any} className="px-10 py-5 bg-white text-neutral-900 border border-neutral-200 rounded-2xl font-bold shadow-sm hover:bg-neutral-50 transition-all text-sm backdrop-blur-sm">
-                Impact Media Room
-              </Link>
+            <div className="flex flex-wrap justify-center gap-4 pt-2">
+              <Button
+                size="lg"
+                onClick={() => setReportModalOpen(true)}
+                className="h-13 px-8 bg-beeyield-green hover:bg-beeyield-green-dark text-white rounded-2xl font-bold shadow-lg shadow-beeyield-green/20"
+              >
+                <Mail className="w-4 h-4 mr-2" />
+                Email Me the 2026 ESG Report
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                asChild
+                className="h-13 px-8 bg-white text-neutral-900 border-neutral-200 rounded-2xl font-bold hover:bg-neutral-50"
+              >
+                <Link to="/contact">Partner With Us</Link>
+              </Button>
             </div>
           </div>
         </div>
       </section>
+
+      <ImpactReportModal
+        open={reportModalOpen}
+        onOpenChange={setReportModalOpen}
+        liveStats={liveStats}
+        reportType="esg"
+      />
     </BeeYieldPageShell>
   );
 };

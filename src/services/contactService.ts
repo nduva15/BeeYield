@@ -49,6 +49,7 @@ export interface ImpactReportRequest {
     email: string;
     first_name?: string;
     pdf_base64?: string;
+    report_type?: "impact" | "esg";
 }
 
 export interface ImpactReportResponse {
@@ -375,7 +376,7 @@ export const requestImpactReportEmail = async (
                 {
                     email: data.email,
                     first_name: data.first_name ?? null,
-                    source: "impact_report",
+                    source: data.report_type === "esg" ? "esg_report" : "impact_report",
                 },
                 "email",
             );
