@@ -3,7 +3,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import {
   Sprout, TreePine, Bug, Mail, ArrowRight,
-  ShieldCheck, Zap, Globe, Heart, Radio, Camera, Scale, Users, Droplets, Cpu, Waves, Brain, Stethoscope,
+  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Users, Droplets, Cpu, Waves, Brain, Stethoscope,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import beeyieldService from "@/services/beeyieldService";
@@ -15,7 +15,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
-  HONEY_SALES_2020_2026,
   HONEY_SALES_TOTALS,
   IMPACT_PROBLEM_PILLARS,
   IMPACT_TECHNOLOGY_STACK,
@@ -55,33 +54,6 @@ const Impact = () => {
     { label: "Bees protected", value: "2.4M+", icon: Bug, color: "text-orange-600", bg: "bg-orange-100" },
     { label: "Trees planted (45k goal)", value: "2,500+", icon: TreePine, color: "text-purple-600", bg: "bg-purple-100" },
     { label: "Farmers & keepers trained", value: "50+", icon: Users, color: "text-blue-600", bg: "bg-blue-100" },
-  ];
-
-  const fieldMediaHighlights = [
-    {
-      src: IMPACT_IMAGES.langstrothYard,
-      tag: "Apiary & Honey",
-      title: "184+ Managed Langstroth Hives",
-      caption: "Elevated anti-termite Langstroth rows under natural shade in Kibwezi producing our 2020–2026 pure raw honey.",
-    },
-    {
-      src: IMPACT_IMAGES.apisenseCluster1,
-      tag: "In-Hive IoT",
-      title: "20 Live ApiSense In-Hive Probes",
-      caption: "African honey bees clustering naturally on biocompatible probes deployed through the BeeYield × ApiSense partnership.",
-    },
-    {
-      src: IMPACT_IMAGES.hiveScale,
-      tag: "Pollination Scales",
-      title: "Under-Hive Load-Cell Telemetry",
-      caption: "Continuous hive weight monitoring verifying nectar flow and pollination biomass across Makueni & Kitui farms.",
-    },
-    {
-      src: IMPACT_IMAGES.canopyLogHive,
-      tag: "Panda Miti & Canopy",
-      title: "Acacia Shade & Dryland Restoration",
-      caption: "Indigenous acacia canopy cooling hive microclimates by up to 6 °C while anchoring our 45,000-tree Panda Miti goal.",
-    },
   ];
 
   return (
@@ -233,142 +205,6 @@ const Impact = () => {
       </section>
 
       {/* ═══════════════════════════════════════════════════════════════
-          3. HONEY PRODUCTION & SALES LEDGER (2020–2026)
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 bg-white border-y border-neutral-100">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
-            <div>
-              <Badge className="mb-3 bg-amber-100 text-amber-800 border-amber-200">
-                7-Year Verified Harvest &amp; Sales Record
-              </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight">
-                Honey Production &amp; Sales (2020–2026)
-              </h2>
-              <p className="text-muted-foreground mt-2 max-w-2xl text-sm md:text-base">
-                Every kilogram harvested is matched 1:1 with a 50% honey reserve left inside the hive. Pre-2026 seasons are fully sold and archived; the January 2026 60.0 kg reserve (30 batches) is active for live QR verification.
-              </p>
-            </div>
-            <div className="flex gap-3 shrink-0">
-              <Button variant="outline" asChild className="rounded-xl font-bold">
-                <Link to="/verify">Verify 2026 Batches</Link>
-              </Button>
-              <Button asChild className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold">
-                <Link to="/shop">Shop Traceable Honey</Link>
-              </Button>
-            </div>
-          </div>
-
-          <div className="overflow-x-auto rounded-2xl border border-neutral-200 shadow-sm bg-white">
-            <table className="w-full text-sm text-left border-collapse">
-              <thead>
-                <tr className="bg-beeyield-green text-white text-xs uppercase tracking-wider">
-                  <th className="py-3.5 px-4 font-bold">Year</th>
-                  <th className="py-3.5 px-4 font-bold">Honey Variety</th>
-                  <th className="py-3.5 px-4 font-bold">Harvested</th>
-                  <th className="py-3.5 px-4 font-bold">50% Left for Bees</th>
-                  <th className="py-3.5 px-4 font-bold">Batches</th>
-                  <th className="py-3.5 px-4 font-bold">Direct Retail Value (KES)</th>
-                  <th className="py-3.5 px-4 font-bold">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {HONEY_SALES_2020_2026.map((row) => (
-                  <tr
-                    key={row.year}
-                    className={`border-b border-neutral-100 ${row.year === 2026 ? "bg-emerald-50/60 font-semibold" : "hover:bg-neutral-50"
-                      }`}
-                  >
-                    <td className="py-3.5 px-4 font-bold text-neutral-900">{row.year}</td>
-                    <td className="py-3.5 px-4 text-neutral-700">{row.honeyType}</td>
-                    <td className="py-3.5 px-4 font-bold text-beeyield-green">{row.harvestedKg.toFixed(1)} kg</td>
-                    <td className="py-3.5 px-4 text-neutral-700">{row.beeReserveKg.toFixed(1)} kg</td>
-                    <td className="py-3.5 px-4 text-neutral-700">{row.batchesCount}</td>
-                    <td className="py-3.5 px-4 font-mono text-neutral-900">
-                      KES {row.retailBenchmarkKes.toLocaleString()}
-                    </td>
-                    <td className="py-3.5 px-4">
-                      <span
-                        className={`inline-flex px-2.5 py-0.5 rounded-full text-xs font-bold ${row.year === 2026
-                            ? "bg-emerald-100 text-emerald-800 border border-emerald-200"
-                            : "bg-neutral-100 text-neutral-600"
-                          }`}
-                      >
-                        {row.status}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-                <tr className="bg-[#FAF9F5] font-black text-neutral-900 border-t-2 border-beeyield-green/30">
-                  <td className="py-4 px-4">TOTAL</td>
-                  <td className="py-4 px-4">7 Verified Seasons (2020–2026)</td>
-                  <td className="py-4 px-4 text-beeyield-green">{HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg</td>
-                  <td className="py-4 px-4">{HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg</td>
-                  <td className="py-4 px-4">{HONEY_SALES_TOTALS.totalBatches}</td>
-                  <td className="py-4 px-4 font-mono">
-                    KES {HONEY_SALES_TOTALS.totalRetailBenchmarkKes.toLocaleString()}
-                  </td>
-                  <td className="py-4 px-4 text-emerald-700">100% Pure Raw</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-          <p className="text-xs text-muted-foreground mt-3">
-            Direct retail value benchmark calculated at BeeYield&apos;s standard jar pricing (250g KES 250 / 500g KES 500 / 1kg KES 1,000 = KES 1,000/kg).
-          </p>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          4. FARMERS, POLLINATION & AUTHENTIC FIELD MEDIA
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 bg-[#FAF9F5] border-b border-neutral-100">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-12">
-            <div>
-              <Badge className="mb-3 bg-beeyield-green/10 text-beeyield-green border-none">
-                <Camera className="w-3.5 h-3.5 mr-1.5" />
-                Farmers, Pollination &amp; Field Media
-              </Badge>
-              <h2 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight">
-                Real Farms, Real Growers &amp; 41+ Verified Field Photos
-              </h2>
-              <p className="text-muted-foreground mt-2 max-w-2xl text-sm md:text-base">
-                Across Makueni, Kibwezi, and Kitui, partner growers observe 9–18% higher orchard yields across 105+ pollinated acres (mango, citrus, maize, vegetables, beans, sunflower), documented with authentic field media—never stock renders.
-              </p>
-            </div>
-            <Button variant="outline" asChild className="rounded-xl font-bold shrink-0 gap-2">
-              <Link to="/media">
-                Explore Full Media Archive <ArrowRight className="w-4 h-4" />
-              </Link>
-            </Button>
-          </div>
-
-          <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6">
-            {fieldMediaHighlights.map((item) => (
-              <Card key={item.title} className="border-neutral-200/80 overflow-hidden shadow-sm hover:shadow-lg transition-all flex flex-col">
-                <div className="aspect-[4/3] bg-neutral-100 overflow-hidden">
-                  <img
-                    src={item.src}
-                    alt={item.title}
-                    className="w-full h-full object-cover hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
-                  />
-                </div>
-                <CardContent className="p-5 flex-1 flex flex-col">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-beeyield-green mb-1.5">
-                    {item.tag}
-                  </span>
-                  <h3 className="font-bold text-base text-neutral-900 mb-2">{item.title}</h3>
-                  <p className="text-xs text-muted-foreground leading-relaxed">{item.caption}</p>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
           4B. FIVE-PILLAR TECHNOLOGY STACK (PLIP, IN-HIVE, DISEASES, EDGE SOUND, CEBA AI)
       ═══════════════════════════════════════════════════════════════ */}
       <section className="py-20 bg-white border-b border-neutral-100">
@@ -382,7 +218,7 @@ const Impact = () => {
               PLIP, In-Hive, Diseases, Edge Sound Analysis &amp; Ceba AI
             </h2>
             <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-              Every hardware node, acoustic DSP pipeline, disease reference library, and AI assistant powering BeeYield&apos;s Kenyan apiaries and partner farms—deployed through our official partnerships with ApiSense and Intelligent Hives alongside BeeYield&apos;s own platform.
+              Every IoT device, acoustic DSP pipeline, disease reference library, and AI assistant powering BeeYield&apos;s Kenyan apiaries and partner farms—deployed through our official partnerships with Apisense and Intelligent Hives alongside BeeYield&apos;s own platform.
             </p>
           </div>
 
@@ -487,7 +323,7 @@ const Impact = () => {
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>ApiSense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>23 live IoT units</strong> directly inside Kenyan hives—streaming 2,000+ daily telemetry datapoints into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>23 live IoT units</strong> directly inside Kenyan hives—streaming 2,000+ daily telemetry datapoints into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
@@ -495,7 +331,7 @@ const Impact = () => {
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Radio className="h-5 w-5 text-beeyield-green mb-2" />
                   <p className="text-xl font-black text-foreground">20</p>
-                  <p className="text-xs text-muted-foreground font-medium">ApiSense In-Hive Probes (Temp, Humidity, Acoustics)</p>
+                  <p className="text-xs text-muted-foreground font-medium">Apisense In-Hive Probes (Temp, Humidity, Acoustics)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Sprout className="h-5 w-5 text-amber-600 mb-2" />
