@@ -40,6 +40,30 @@ async function sha256Hex(input: string): Promise<string> {
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
+function normalizeBrandedReturnTo(
+  value: string | undefined,
+  backend: 'shop' | 'beeyield' | 'ceba'
+): string {
+  const defaults: Record<'shop' | 'beeyield' | 'ceba', string> = {
+    shop: '/shop-dashboard',
+    beeyield: '/beeyield-dashboard',
+    ceba: '/ceba',
+  };
+  if (!value) return defaults[backend];
+  try {
+    if (value.startsWith('http://') || value.startsWith('https://')) {
+      const parsed = new URL(value);
+      const inner = parsed.searchParams.get('returnTo');
+      if (inner && inner.startsWith('/') && !inner.startsWith('//')) return inner;
+      if (parsed.pathname && parsed.pathname !== '/auth/callback') return parsed.pathname;
+      return defaults[backend];
+    }
+  } catch {
+    return defaults[backend];
+  }
+  return value.startsWith('/') && !value.startsWith('//') ? value : defaults[backend];
+}
+
 export async function startBrandedGoogleOAuth(options: {
   backend?: 'shop' | 'beeyield' | 'ceba';
   returnTo?: string;
@@ -50,6 +74,7 @@ export async function startBrandedGoogleOAuth(options: {
     throw new Error('VITE_GOOGLE_CLIENT_ID is not configured.');
   }
 
+  const targetBackend = options.backend || 'beeyield';
   const rawNonce = randomHex(24);
   const hashedNonce = await sha256Hex(rawNonce);
   const csrfState = randomHex(16);
@@ -57,8 +82,8 @@ export async function startBrandedGoogleOAuth(options: {
   const stored: GoogleOidcState = {
     nonce: rawNonce,
     state: csrfState,
-    backend: options.backend || 'beeyield',
-    returnTo: options.returnTo || '/',
+    backend: targetBackend,
+    returnTo: normalizeBrandedReturnTo(options.returnTo, targetBackend),
     intent: options.intent || 'login',
     createdAt: Date.now(),
   };
