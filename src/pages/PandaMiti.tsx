@@ -170,9 +170,9 @@ const TECH_AND_IDEA_MODULES = [
   },
   {
     tag: "In-Hive Partnership • ApiSense (Poland)",
-    title: "20 Live ApiSense VitalSensor Probes",
+    title: "20 Live ApiSense In-Hive IoT Devices",
     description:
-      "BeeYield does not build in-hive hardware; through our June 2026 partnership with ApiSense, 20 biocompatible in-hive probes monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
+      "BeeYield does not build in-hive hardware; through our June 2026 partnership with ApiSense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
     icon: Radio,
     linkTo: "/diseases",
     linkLabel: "Explore Colony Health",
@@ -218,9 +218,9 @@ const ACHIEVEMENTS = [
   },
   {
     value: "23 Units",
-    label: "Live Partner IoT Fleet (2026)",
+    label: "Live Partner IoT Devices (2026)",
     detail:
-      "20 ApiSense in-hive VitalSensor probes, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
+      "20 ApiSense in-hive IoT devices, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
   },
   {
     value: "843.0 kg",
@@ -259,7 +259,7 @@ const MILESTONES = [
     period: "June 2026 – Present",
     title: "Telemetry-Verified Restoration",
     detail:
-      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 23 live partner IoT units (ApiSense + Intelligent Hives) verifying hive microclimates and nectar flows in real time.",
+      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 23 live partner IoT devices (ApiSense + Intelligent Hives) verifying hive microclimates and nectar flows in real time.",
   },
 ];
 
@@ -443,7 +443,7 @@ export default function PandaMitiPage() {
                 105+ Pollinated Acres
               </p>
               <p className="text-xs text-neutral-600 font-normal mt-1">
-                Backed by 23 live partner IoT units
+                Backed by 23 live partner IoT devices
               </p>
             </div>
           </div>
@@ -686,7 +686,7 @@ export default function PandaMitiPage() {
                     </p>
                   </div>
                   <Badge className="bg-beeyield-green text-white border-none text-xs font-bold shrink-0">
-                    23 Live Units
+                    23 Live IoT Devices
                   </Badge>
                 </div>
               </div>

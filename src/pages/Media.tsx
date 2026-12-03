@@ -89,8 +89,8 @@ const KEY_METRICS = [
     detail: "Mango, citrus, maize, vegetables & agroforestry",
   },
   {
-    value: "20 Probes",
-    label: "Live ApiSense Sensors",
+    value: "20 IoT Devices",
+    label: "Live ApiSense IoT Devices",
     detail: "Active in Makueni hives since June 2026",
   },
   {
@@ -115,9 +115,9 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     location: "Kibwezi & Makueni County",
     date: "June 2026 – Present",
     image: "/images/story/apisense-bees-closeup-2.png",
-    thumbLabel: "ApiSense Probe",
+    thumbLabel: "ApiSense IoT",
     summary:
-      "Through BeeYield's official June 2026 partnership with ApiSense (Poland), 20 biocompatible in-hive VitalSensor probes are operating continuously inside working African honey bee colonies across Makueni County.",
+      "Through BeeYield's official June 2026 partnership with ApiSense (Poland), 20 biocompatible in-hive ApiSense VitalSensor IoT devices are operating continuously inside working African honey bee colonies across Makueni County.",
     telemetryInsight:
       "Up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction for Foulbrood, Nosema, and Varroa stress — with zero disruption to comb building.",
     highlights: [
@@ -130,7 +130,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
   },
   {
     id: "apisense-cluster-thermoregulation",
-    title: "Zero-Disruption Brood Clustering Around Active Probe",
+    title: "Zero-Disruption Brood Clustering Around Active IoT Device",
     category: "in-hive",
     categoryLabel: "In-Hive Sensing (ApiSense)",
     hardwareOrCrop: "Colony Health & Brood Thermoregulation",
@@ -188,7 +188,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
       "Paired with solar LTE gateways to log net nectar gain per day and confirm when colonies have sufficient surplus for BeeYield's 50/50 ethical harvest rule.",
     highlights: [
       "Measures up to 150 kg gross hive weight at 0.1 kg resolution",
-      "2 active precision scales and 1 in-land station deployed alongside the 20-probe fleet",
+      "2 active precision scales and 1 in-land station deployed alongside the 20-device IoT fleet",
       "Streams weight curves directly into BeeYield Cloud",
     ],
     linkTo: "/partners",
@@ -446,7 +446,7 @@ const HONEY_DISPATCHES: HoneyDispatch[] = [
     highlights: [
       "184 tracked hives operating across Kibwezi and Makueni County",
       "Seasonal floral logging across Acacia, Mango, and Citrus blooms",
-      "20 hives instrumented with ApiSense VitalSensor probes for colony health verification",
+      "20 hives instrumented with ApiSense VitalSensor IoT devices for colony health verification",
     ],
     qualityGuarantee:
       "100% single-origin Makueni honey — never blended with imported or unverified bulk syrups.",
@@ -585,7 +585,7 @@ const Media: React.FC = () => {
     <BeeYieldPageShell>
       <SEO
         title="Media & Field Dispatches | BeeYield Makueni County Operations"
-        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 20 live ApiSense in-hive probes, PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
+        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 20 live ApiSense in-hive IoT devices, PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
         keywords="BeeYield media, Makueni County pollination, ApiSense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
         image="/images/story/apisense-bees-closeup-2.png"
@@ -594,7 +594,7 @@ const Media: React.FC = () => {
           "@type": "ImageGallery",
           name: "BeeYield Makueni County Field & IoT Media Archive",
           description:
-            "Verified field photography of ApiSense in-hive probes, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, and traceable raw honey extraction.",
+            "Verified field photography of ApiSense in-hive IoT devices, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, and traceable raw honey extraction.",
           publisher: {
             "@type": "Organization",
             name: "BeeYield",
@@ -653,7 +653,7 @@ const Media: React.FC = () => {
               </h1>
               <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
                 Field documentation from BeeYield&apos;s active Makueni County footprint:
-                20 live ApiSense in-hive probes operating since June 2026, PLIP in-land
+                20 live ApiSense in-hive IoT devices operating since June 2026, PLIP in-land
                 telemetry and Intelligent Hives scales, Ceba AI dashboards, and 105+
                 pollinated acres across Kibwezi and Makueni.
               </p>
@@ -811,7 +811,7 @@ const Media: React.FC = () => {
                   </h2>
                   <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
                     Inspect real field deployments from our Makueni County apiaries and
-                    partner orchards — covering ApiSense in-hive probes, PLIP &amp;
+                    partner orchards — covering ApiSense in-hive IoT devices, PLIP &amp;
                     Intelligent Hives hardware, blooming crops, and BeeYield Cloud.
                   </p>
                 </div>
@@ -1029,7 +1029,7 @@ const Media: React.FC = () => {
                       ApiSense VitalSensor
                     </h3>
                     <p className="text-sm text-neutral-600 font-normal leading-relaxed">
-                      20 live in-hive probes active in Makueni colonies since June 2026.
+                      20 live in-hive IoT devices active in Makueni colonies since June 2026.
                       Delivers brood thermoregulation, acoustics, up to 95% disease
                       recognition accuracy, and up to 85% spread prediction accuracy.
                     </p>

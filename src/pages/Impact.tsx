@@ -331,7 +331,7 @@ const Impact = () => {
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Radio className="h-5 w-5 text-beeyield-green mb-2" />
                   <p className="text-xl font-black text-foreground">20</p>
-                  <p className="text-xs text-muted-foreground font-medium">Apisense In-Hive Probes (Temp, Humidity, Acoustics)</p>
+                  <p className="text-xs text-muted-foreground font-medium">ApiSense In-Hive IoT Devices (Temp, Humidity, Acoustics)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Sprout className="h-5 w-5 text-amber-600 mb-2" />

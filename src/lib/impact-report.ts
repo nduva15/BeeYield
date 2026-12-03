@@ -79,9 +79,9 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
     name: "In-Hive Intelligence — Apisense VitalSensor & Solar LTE Gateways",
     subtitle: "Apisense Biological Intelligence Deployed by BeeYield via Partnership",
     route: "/precision-pollination",
-    status: "Live in Field (20 Probes Active Since June 2026)",
+    status: "Live in Field (20 IoT Devices Active Since June 2026)",
     description:
-      "Through our official partnership with Apisense (Poland), BeeYield deploys Apisense's biocompatible VitalSensor probes vertically between brood frames in both Langstroth and traditional Kenyan log hives—delivering non-invasive internal colony visibility and frames-per-acre pollination verification (a 16-frame hive delivers ~30% stronger foraging force than two 8-frame hives).",
+      "Through our official partnership with Apisense (Poland), BeeYield deploys ApiSense's biocompatible VitalSensor IoT devices vertically between brood frames in both Langstroth and traditional Kenyan log hives—delivering non-invasive internal colony visibility and frames-per-acre pollination verification (a 16-frame hive delivers ~30% stronger foraging force than two 8-frame hives).",
     specs:
       "Signals: Brood thermoregulation (34.5–35.5 C target; critical alerts >=37 C / <=32 C; pre-swarm +1.5–3.4 C spikes), relative humidity, VOC/pheromones & acoustics | Connectivity: Off-grid Solar LTE Gateways (up to 100 devices/gateway, offline buffering, 99.9% uptime).",
   },
@@ -133,9 +133,9 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Proactive, non-invasive colony health surveillance combined with zero-chemical mechanical biosecurity (anti-termite elevated stands, metal honey-badger trunk guards) and indigenous canopy shade restoration under Project Panda Miti.",
     technology:
-      "In-Hive Apisense VitalSensor probes (20 live units deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis (22.05 kHz / 128-mel MFCC DSP), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
+      "In-Hive ApiSense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis (22.05 kHz / 128-mel MFCC DSP), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
     achieved:
-      "184+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive probes operating since June 2026 in both Langstroth and Kenyan log hives.",
+      "184+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive IoT devices operating since June 2026 in both Langstroth and Kenyan log hives.",
   },
   {
     id: "blind-pollination",
@@ -750,7 +750,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• 2021–2022: Sisters Carole Mumbe (COO) and Agatha Ndinda (CTO) join; harvests grow to 60.0 kg (2021) and 55.0 kg (2022).",
     "• 2023–2024: Expanded Langstroth yards on anti-termite stands; harvests reach 105.0 kg (2023) and 250.0 kg (2024); Panda Miti tree planting scales.",
     "• 2025: Record 300.0 kg harvest (150 batches). After pesticide drift threatened local colonies, Timothy transitions full-time to build precision pollination and colony health infrastructure.",
-    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 23 live IoT devices active in field (20 In-Hive probes, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
+    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 23 live IoT devices active in field (20 in-hive IoT devices, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
   ];
 
   doc.setFont("helvetica", "normal");

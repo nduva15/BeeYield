@@ -164,7 +164,7 @@ export const PandaMitiSection: React.FC<PandaMitiSectionProps> = ({
                 Telemetry-Backed Trees
               </h3>
               <p className="text-xs text-neutral-600 font-normal leading-relaxed">
-                20 ApiSense in-hive probes, PLIP &amp; Intelligent Hives scales,
+                20 ApiSense in-hive IoT devices, PLIP &amp; Intelligent Hives scales,
                 Ceba AI, and HoneyTrace QR tie trees to measurable hive health.
               </p>
             </div>
