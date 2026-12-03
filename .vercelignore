@@ -1,6 +1,7 @@
 # Whitelist frontend application and build essentials
 !/src/**
 !/public/**
+!/middleware.ts
 !index.html
 !package.json
 !pnpm-lock.yaml

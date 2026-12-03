@@ -20,17 +20,6 @@
   ],
   "rewrites": [
     {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "accept",
-          "value": ".*text/markdown.*"
-        }
-      ],
-      "destination": "/index.md"
-    },
-    {
       "source": "/api/:path*",
       "destination": "/api/index.py"
     },
@@ -102,26 +91,6 @@
         {
           "key": "Link",
           "value": "<https://www.beeyield.com/llms.txt>; rel=\"describedby\"; type=\"text/plain\", <https://www.beeyield.com/index.md>; rel=\"alternate\"; type=\"text/markdown\", <https://www.beeyield.com/.well-known/mcp/server-card.json>; rel=\"service-desc\"; type=\"application/json\""
-        },
-        {
-          "key": "Vary",
-          "value": "Accept"
-        }
-      ]
-    },
-    {
-      "source": "/",
-      "has": [
-        {
-          "type": "header",
-          "key": "accept",
-          "value": ".*text/markdown.*"
-        }
-      ],
-      "headers": [
-        {
-          "key": "Content-Type",
-          "value": "text/markdown; charset=utf-8"
         },
         {
           "key": "Vary",
