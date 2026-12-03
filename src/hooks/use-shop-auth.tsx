@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabaseShop, isDedicatedShopBackendConfigured } from "@/lib/supabase";
+import { notifySignupEmails } from "@/lib/signupNotifications";
 import { toast } from "sonner";
 
 export interface ShopCustomerAddress {
@@ -301,6 +302,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
             email: cleanEmail,
             password: params.password,
             options: {
+              emailRedirectTo: `${window.location.origin}/auth/callback`,
               data: {
                 full_name: newProfile.full_name,
                 phone: newProfile.phone,
@@ -319,6 +321,14 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
               setShopSession(data.session);
             }
             newProfile.id = data.user.id;
+            void notifySignupEmails({
+              email: cleanEmail,
+              fullName: newProfile.full_name,
+              phone: newProfile.phone,
+              country: params.county || "Kenya",
+              source: "shop",
+              emailConfirmed: Boolean(data.session),
+            });
           }
         } catch (sbErr) {
           console.warn("Supabase Shop signUp error (continuing with local registration):", sbErr);

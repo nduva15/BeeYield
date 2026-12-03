@@ -7,6 +7,7 @@ import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState } from '@/lib/authRedirect';
 import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
+import { notifySignupEmails } from '@/lib/signupNotifications';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
 
 /**
@@ -133,6 +134,17 @@ const AuthCallback = () => {
                             });
                             navigate(`${getLoginPathForBackend(storedBackend)}?error=wrong_account`, { replace: true });
                             return;
+                        }
+
+                        if (isNewAccount && user.email) {
+                            void notifySignupEmails({
+                                email: user.email,
+                                fullName: user.user_metadata?.full_name || user.user_metadata?.name || '',
+                                phone: user.user_metadata?.phone || '',
+                                country: user.user_metadata?.country || '',
+                                source: `${storedBackend}_oauth`,
+                                emailConfirmed: true,
+                            });
                         }
 
                         const targetRole = storedBackend === 'ceba'
