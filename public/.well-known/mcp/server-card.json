@@ -1,0 +1,93 @@
+{
+  "serverInfo": {
+    "name": "beeyield-mcp",
+    "title": "BeeYield MCP Server",
+    "version": "1.0.0",
+    "description": "Precision pollination estimates, honey batch traceability verification, and BeeYield apiary information."
+  },
+  "name": "beeyield-mcp",
+  "version": "1.0.0",
+  "description": "Precision pollination estimates, honey batch traceability verification, and BeeYield apiary information.",
+  "endpoint": "https://www.beeyield.com/api/mcp",
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://www.beeyield.com/api/mcp"
+  },
+  "protocolVersion": "2025-06-18",
+  "capabilities": {
+    "tools": {
+      "listChanged": false
+    },
+    "resources": {
+      "subscribe": false,
+      "listChanged": false
+    },
+    "prompts": {
+      "listChanged": false
+    }
+  },
+  "tools": [
+    {
+      "name": "beeyield_calculate_hives_per_acre",
+      "description": "Estimate recommended strong Langstroth hives and total active brood frames for an East African crop and acreage using BeeYield's frames-per-acre model.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "crop": {
+            "type": "string",
+            "enum": ["mango", "citrus", "orange", "sunflower", "beans", "maize", "vegetables"]
+          },
+          "acres": {
+            "type": "number",
+            "minimum": 0.5
+          }
+        },
+        "required": ["crop", "acres"]
+      }
+    },
+    {
+      "name": "beeyield_verify_honey_batch",
+      "description": "Verify a BeeYield raw honey batch code (e.g. BEE-2026-01-0401) and retrieve origin apiary, hive code, harvest date, and distribution hub.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "batch_code": {
+            "type": "string",
+            "description": "Honey batch code printed on the jar label"
+          }
+        },
+        "required": ["batch_code"]
+      }
+    },
+    {
+      "name": "beeyield_get_business_info",
+      "description": "Retrieve structured facts about BeeYield: services, Kibwezi headquarters, contact details, Apisense partnership, Ceba AI capabilities, and key URLs.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    }
+  ],
+  "resources": [
+    {
+      "uri": "https://www.beeyield.com/llms.txt",
+      "name": "BeeYield LLMs Index",
+      "description": "Structured directory of BeeYield public pages, services, and APIs.",
+      "mimeType": "text/plain"
+    },
+    {
+      "uri": "https://www.beeyield.com/index.md",
+      "name": "BeeYield Homepage (Markdown)",
+      "description": "Clean Markdown summary of BeeYield precision pollination, Ceba AI, and traceable honey.",
+      "mimeType": "text/markdown"
+    }
+  ],
+  "authentication": {
+    "required": false
+  },
+  "websiteUrl": "https://www.beeyield.com",
+  "contact": {
+    "email": "info@beeyield.com",
+    "telephone": "+254 742 004 187"
+  }
+}

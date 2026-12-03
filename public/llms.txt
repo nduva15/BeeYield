@@ -1,0 +1,50 @@
+# BeeYield
+
+> BeeYield is an apiary technology company based in Kibwezi, Makueni County, Kenya. We help farmers raise crop yields through precision pollination using our frames-per-acre model, monitor bee colony health with in-hive IoT sensors, and produce pure, batch-traceable Kenyan honey.
+
+Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | Kibwezi Farm, Kibwezi, Makueni County, Kenya
+
+## Core Services
+
+- [Pollination Services](https://www.beeyield.com/pollination-services): Commercial precision pollination and in-land pollination across Kenya and East Africa.
+- [Precision Pollination](https://www.beeyield.com/precision-pollination): Data-backed frames-per-acre modeling and colony strength verification.
+- [In-Land Pollination](https://www.beeyield.com/in-land-pollination): Field-level colony placement, foraging coverage optimization, and bloom monitoring.
+- [Pollination Solutions](https://www.beeyield.com/pollination-solutions): End-to-end pollination programs and technology partnerships for growers.
+- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Pollination plans for mangoes (Apple and Ngowe), citrus, sunflowers, beans, avocados, and vegetables.
+- [Request Pollination](https://www.beeyield.com/pollination-request): Book hives and request a tailored pollination plan for your farm.
+
+## Honey & Traceability
+
+- [Traceable Honey](https://www.beeyield.com/honey): Pure, raw Kenyan honey traced from apiary and harvest to jar.
+- [Honey Traceability & Verification](https://www.beeyield.com/traceability): Verify any BeeYield honey batch code or QR label to view origin, floral source, and harvest records.
+- [Online Shop](https://www.beeyield.com/shop): Order traceable raw honey and beekeeping supplies online.
+
+## Education & Research
+
+- [BeeLearn](https://www.beeyield.com/learn): Practical beekeeping courses, training manuals, and guides for new and experienced beekeepers.
+- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Identification and sustainable management of varroa mites, pests, and colony diseases.
+- [Blog](https://www.beeyield.com/blogs): Articles and field updates on pollination, bee health, and sustainable African agriculture.
+- [Media & Research](https://www.beeyield.com/media): Press coverage, videos, and pollination research publications.
+
+## Company & Impact
+
+- [About BeeYield](https://www.beeyield.com/about): Our mission, origins in Kibwezi, and commitment to protecting pollinators.
+- [Team](https://www.beeyield.com/team): Meet the apiculturists, agronomists, and engineers behind BeeYield.
+- [Impact](https://www.beeyield.com/impact): Measurable crop yield gains, pollinator protection, and rural livelihood outcomes.
+- [ESG](https://www.beeyield.com/esg): Environmental, social, and governance practices across our apiary network.
+- [Commitment & SDGs](https://www.beeyield.com/commitment): Alignment with UN Sustainable Development Goals.
+- [Panda Miti](https://www.beeyield.com/panda-miti): Tree planting and pollinator habitat restoration initiative.
+- [Careers](https://www.beeyield.com/careers): Open roles and opportunities to work with BeeYield.
+- [Contact Us](https://www.beeyield.com/contact): Reach our team for grower, beekeeper, disease, or general inquiries.
+
+## Legal
+
+- [Privacy Policy](https://www.beeyield.com/privacy): How BeeYield collects, uses, and protects personal data.
+- [Terms of Service](https://www.beeyield.com/terms): Terms and conditions governing the use of BeeYield services and products.
+
+## Agent & Machine-Readable Resources
+
+- [Homepage (Markdown)](https://www.beeyield.com/index.md): Markdown representation of the BeeYield homepage.
+- [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata and capabilities (SEP-1649).
+- [Sitemap](https://www.beeyield.com/sitemap.xml): XML sitemap of public BeeYield pages.
+- [API OpenAPI Spec](https://www.beeyield.com/api/openapi.json): OpenAPI specification for BeeYield public API endpoints.

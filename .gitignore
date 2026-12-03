@@ -109,6 +109,7 @@ release/
 !requirements.txt
 !**/requirements.txt
 !public/robots.txt
+!public/llms.txt
 *.log
 *.json
 !package*.json
@@ -116,6 +117,8 @@ release/
 !src/**/*.json
 !components.json
 !tsr.config.json
+!public/.well-known/**
+!public/.well-known/mcp/server-card.json
 
 # Private Data and Context
 data/
