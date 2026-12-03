@@ -177,17 +177,19 @@ export const IMPACT_REPORT_METRICS = {
   africaColonyLoss: "21.3% across 9 Sub-Saharan countries (PLOS ONE, 2022/23)",
 } as const;
 
+type RgbTuple = readonly [number, number, number];
+
 const COLORS = {
-  green: [27, 145, 87] as const,
-  darkGreen: [20, 83, 45] as const,
-  amber: [180, 83, 9] as const,
-  blue: [12, 74, 110] as const,
-  ink: [23, 23, 23] as const,
-  body: [68, 64, 60] as const,
-  muted: [115, 115, 115] as const,
-  surface: [250, 249, 245] as const,
-  surfaceAlt: [243, 247, 244] as const,
-  border: [229, 226, 218] as const,
+  green: [27, 145, 87] as RgbTuple,
+  darkGreen: [20, 83, 45] as RgbTuple,
+  amber: [180, 83, 9] as RgbTuple,
+  blue: [12, 74, 110] as RgbTuple,
+  ink: [23, 23, 23] as RgbTuple,
+  body: [68, 64, 60] as RgbTuple,
+  muted: [115, 115, 115] as RgbTuple,
+  surface: [250, 249, 245] as RgbTuple,
+  surfaceAlt: [243, 247, 244] as RgbTuple,
+  border: [229, 226, 218] as RgbTuple,
 };
 
 const TOTAL_PAGES = 7;
@@ -467,7 +469,8 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
 
     doc.setFont("helvetica", row.year === 2026 ? "bold" : "normal");
     doc.setFontSize(8);
-    doc.setTextColor(...(row.year === 2026 ? COLORS.darkGreen : COLORS.ink));
+    const rowColor: RgbTuple = row.year === 2026 ? COLORS.darkGreen : COLORS.ink;
+    doc.setTextColor(rowColor[0], rowColor[1], rowColor[2]);
 
     const vals = [
       String(row.year),

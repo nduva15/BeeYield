@@ -194,7 +194,8 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
       }
       doc.setFont("helvetica", opts.bold ? "bold" : "normal");
       doc.setFontSize(9);
-      doc.setTextColor(...(opts.textColor || [40, 40, 40]));
+      const textRgb: [number, number, number] = opts.textColor ?? [40, 40, 40];
+      doc.setTextColor(textRgb[0], textRgb[1], textRgb[2]);
       cells.forEach((c, i) => {
         const lines = doc.splitTextToSize(c, colW - 8);
         doc.text(lines.slice(0, 2).join(" "), margin + i * colW + 4, y);
