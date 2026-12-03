@@ -136,7 +136,7 @@ export const ImpactReportModal = ({
                 Get the BeeYield Impact Report
               </DialogTitle>
               <DialogDescription className="text-sm text-neutral-600 leading-relaxed">
-                Enter your email to receive the complete 6-page 2020–2026 Impact Report covering our 3 problem categories (solution, technology &amp; achievements), honey sales, farmers &amp; pollination, field media, Project Panda Miti, and 23 live IoT devices.
+                Enter your email to receive the complete 7-page 2020–2026 Impact Report covering our 3 problem categories, 5-pillar technology stack (PLIP, In-Hive, Diseases, Edge Sound Analysis &amp; Ceba AI), honey sales, farmers &amp; pollination, field media, Project Panda Miti, and 23 live IoT devices.
               </DialogDescription>
             </DialogHeader>
 

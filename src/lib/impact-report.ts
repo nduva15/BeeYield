@@ -16,8 +16,19 @@ export interface ImpactProblemPillar {
   achieved: string;
 }
 
+export interface ImpactTechnologyModule {
+  id: string;
+  number: string;
+  name: string;
+  subtitle: string;
+  route: string;
+  status: string;
+  description: string;
+  specs: string;
+}
+
 export const IMPACT_REPORT_FILENAME = "BeeYield-Impact-Report-2020-2026.pdf";
-export const IMPACT_REPORT_ID = "BY-IMP-2026-R4";
+export const IMPACT_REPORT_ID = "BY-IMP-2026-R5";
 
 /** Retail direct-sale benchmark: KES 1,000/kg (250g @ KES 250, 500g @ KES 500, 1kg @ KES 1,000) */
 export const HONEY_RETAIL_KES_PER_KG = 1000;
@@ -43,17 +54,80 @@ export const HONEY_SALES_TOTALS = {
   active2026Batches: 30,
 };
 
+export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
+  {
+    id: "plip",
+    number: "01",
+    name: "PLIP — Pollination Landscape Intelligence Platform (In-Land)",
+    subtitle: "Smart Under-Hive Electronic Scale, Microclimate & Cellular Telemetry",
+    route: "/in-land-pollination",
+    status: "Live in Field (1 PLIP Station + 2 Load-Cell Scales)",
+    description:
+      "An IP66 weatherproof electronic hive scale (aluminium frame + industrial ABS housing) that weighs each hive continuously, monitors ambient microclimate and bee acoustics up to 3 kHz, and streams nectar-flow, swarm-departure, and bloom-coverage alerts straight to the BeeYield Dashboard without Wi-Fi.",
+    specs:
+      "Capacity: 150 kg (0.1 kg resolution, ±1–5%) | Temp: -50 to +120 C (±0.1 C) | Humidity: 0–100% RH | Modem: LTE Cat-M1 / NB-IoT / 2G fallback + GPS/GLONASS anti-theft + BLE pairing | Power: 2x 18650 Li-Ion + 18V MPPT solar panel (up to 5 months battery autonomy).",
+  },
+  {
+    id: "in-hive",
+    number: "02",
+    name: "In-Hive Intelligence — ApiSense VitalSensor & Solar LTE Gateways",
+    subtitle: "ApiSense Biological Intelligence Deployed by BeeYield via Partnership",
+    route: "/precision-pollination",
+    status: "Live in Field (20 Probes Active Since June 2026)",
+    description:
+      "Through our official partnership with ApiSense (Poland), BeeYield deploys ApiSense's biocompatible VitalSensor probes vertically between brood frames in both Langstroth and traditional Kenyan log hives—delivering non-invasive internal colony visibility and frames-per-acre pollination verification (a 16-frame hive delivers ~30% stronger foraging force than two 8-frame hives).",
+    specs:
+      "Signals: Brood thermoregulation (34.5–35.5 C target; critical alerts >=37 C / <=32 C; pre-swarm +1.5–3.4 C spikes), relative humidity, VOC/pheromones & acoustics | Connectivity: Off-grid Solar LTE Gateways (up to 100 devices/gateway, offline buffering, 99.9% uptime).",
+  },
+  {
+    id: "diseases",
+    number: "03",
+    name: "Bee Diseases & Colony Health Surveillance",
+    subtitle: "Early Pathogen Screening, 25-Disease Library & Zero-Chemical Biosecurity",
+    route: "/diseases",
+    status: "Live Platform + Field Biosecurity Standard",
+    description:
+      "Combines ApiSense's Biological Intelligence stress signatures (deployed by BeeYield via partnership) with BeeYield's 25-disease and pest reference library and zero-chemical physical defenses (galvanized honey-badger trunk shields, anti-termite stands, acacia shade) to catch silent colony collapse weeks before visible frame symptoms appear.",
+    specs:
+      "Coverage: 25 documented bee diseases & pests | 7 priority risk targets: Varroa, American & European Foulbrood (AFB/EFB), Nosema, Chalkbrood (~30 C brood chill trigger), queen loss, swarming, and robbing/pests | Predator Proof: 0% honey-badger loss across 5+ years.",
+  },
+  {
+    id: "edge-sound",
+    number: "04",
+    name: "Edge Sound Analysis — On-Device Browser Bioacoustic DSP",
+    subtitle: "Privacy-First Phone & Browser Hive Audio Screening (BEE-SOUND-ANALYSIS)",
+    route: "/beeyield-dashboard",
+    status: "Live Client-Side Engine (Zero Cloud Audio Upload)",
+    description:
+      "Runs BeeYield's full bioacoustic signal-processing pipeline directly on the farmer's phone or browser—audio recordings never leave the device. Classifies colonies into Healthy, Queenless, Swarming, or Stressed states, flags raised distress hum (>=270 Hz), detects queen piping, and scores 7 acoustic disease risks in seconds.",
+    specs:
+      "DSP Chain: 22.05 kHz sample rate, 2.0 s windows (0.5 s overlap), 100 Hz–8 kHz Butterworth-equivalent bandpass, 128-mel MFCC + corpus Gaussian classifier | Markers: 300–500 Hz queen piping & OSBH AudioHealth 500 Hz / 250 Hz ratio (alert >=0.6).",
+  },
+  {
+    id: "ceba-ai",
+    number: "05",
+    name: "Ceba AI — Farm & Apiary Intelligence Assistant",
+    subtitle: "Real-Data Agronomy Reasoning, Weather Flight Windows & Biosecurity Guardrails",
+    route: "/beeyield-dashboard",
+    status: "Live (Claude Primary + Gemini Backup; On-Farm Edge LLM in Development)",
+    description:
+      "Connects exclusively to each user's own ApiSense sensors, live Open-Meteo apiary weather (10-min cache), edge sound scans, and harvest logs under strict per-account database row-level security (RLS). Automatically escalates serious disease queries, enforces bee safety rules, and never fabricates missing telemetry (renders N/A).",
+    specs:
+      "Models: Anthropic Claude primary + Google Gemini backup (16 auto-escalated biosecurity triggers) | Flight Rules: Grounded (<10 C, >35 km/h wind, rain), Restricted (<15 C or >25 km/h), Optimal (>18 C) | Guardrails: Blocks miticides during honey flow & brood opening <12 C | Offline cache + action queue (on-farm Llama 3.1 8B / Qwen 2.5 7B gateway model in development).",
+  },
+];
+
 export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
   {
     id: "colony-health-climate",
     number: "01",
     category: "Colony Losses, Disease & Dryland Heat Stress",
     problem:
-      "Kenya loses 27.2% of managed honey bee colonies in a single active season (icipe 2023/24 survey — highest among surveyed countries), while Sub-Saharan Africa averages 21.3% losses (PLOS ONE 2022/23) and localized East African losses reach 66.4%. Late manual inspections miss Foulbrood, Nosema, Chalkbrood (triggered when brood cools near 30 C), Varroa, pesticide drift, predators, and >40 C dryland heatwaves.",
+      "Kenya loses 27.2% of managed honey bee colonies in a single active season (icipe 2023/24 survey — highest among surveyed countries), while Sub-Saharan Africa averages 21.3% losses (PLOS ONE 2022/23) and localized East African losses reach 66.4%. Late manual inspections miss Foulbrood (AFB/EFB), Nosema, Chalkbrood (triggered near 30 C brood chill), Varroa, pesticide drift, predators, and >40 C dryland heatwaves.",
     solution:
       "Proactive, non-invasive colony health surveillance combined with zero-chemical mechanical biosecurity (anti-termite elevated stands, metal honey-badger trunk guards) and indigenous canopy shade restoration under Project Panda Miti.",
     technology:
-      "20 ApiSense VitalSensor in-hive probes (deployed by BeeYield via our official partnership with ApiSense, Poland) monitoring brood temperature (34–36 C), humidity, VOC/pheromones, and bioacoustics, paired with Ceba AI (up to 95% disease recognition & 85% spread prediction) and BeeYield Dashboard.",
+      "In-Hive ApiSense VitalSensor probes (20 live units deployed by BeeYield via our ApiSense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis (22.05 kHz / 128-mel MFCC DSP), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
     achieved:
       "184+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive probes operating since June 2026 in both Langstroth and Kenyan log hives.",
   },
@@ -66,7 +140,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Data-backed Pollination Intelligence uniting calibrated In-Land Hives-Per-Acre placement modeling with real-time In-Hive vitality verification so farmers receive auditable pollination proof from drop-off to harvest.",
     technology:
-      "1 In-Land PLIP field station, 2 continuous under-hive load-cell weight scales (Intelligent Hives & ApiSense partner fleet), solar LTE gateways with offline buffering, weather/satellite overlays, and BeeYield Grower Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight changes.",
+      "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & under-hive load-cell scales (23 live partner IoT units), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
     achieved:
       "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily telemetry datapoints at 99.9% uptime.",
   },
@@ -79,7 +153,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "End-to-end hive-to-jar traceability (HoneyTrace) backed by our strict 50/50 Ethical Harvest Rule (leaving half the honey in every hive for the bees), gentle cold extraction (<35 C), and direct retail access.",
     technology:
-      "HoneyTrace QR batch verification (/verify), live BeeYield Dashboard integration (apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes & colony health inspections—zero made-up data), refractometer moisture certification (<18%), and downloadable 3-page per-batch PDF certificates.",
+      "HoneyTrace QR batch verification (/verify), live BeeYield Dashboard & Ceba AI zero-guesswork data integration (apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes & colony health inspections—missing sensors always show N/A), refractometer moisture certification (<18%), and downloadable 3-page per-batch PDF certificates.",
     achieved:
       "843.0 kg of 100% pure raw honey harvested across 423 batches (2020–2026) with an equal 843.0 kg left for bees (KES 843,000 direct retail benchmark), 30 active 2026 batches (60.0 kg, 16.8% moisture) live for QR scanning across 6 distribution hubs, and 41+ authentic field media dispatches openly published at beeyield.com/media.",
   },
@@ -107,6 +181,7 @@ const COLORS = {
   green: [27, 145, 87] as const,
   darkGreen: [20, 83, 45] as const,
   amber: [180, 83, 9] as const,
+  blue: [12, 74, 110] as const,
   ink: [23, 23, 23] as const,
   body: [68, 64, 60] as const,
   muted: [115, 115, 115] as const,
@@ -115,7 +190,7 @@ const COLORS = {
   border: [229, 226, 218] as const,
 };
 
-const TOTAL_PAGES = 6;
+const TOTAL_PAGES = 7;
 
 function drawHeader(doc: jsPDF, title: string, subtitle?: string) {
   const pageWidth = doc.internal.pageSize.getWidth();
@@ -165,21 +240,22 @@ function sectionHeading(doc: jsPDF, text: string, y: number): number {
   return y + 6;
 }
 
-function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.2): number {
+function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.1): number {
   const pageWidth = doc.internal.pageSize.getWidth();
   doc.setFont("helvetica", "normal");
   doc.setFontSize(fontSize);
   doc.setTextColor(...COLORS.body);
   const lines = doc.splitTextToSize(text, pageWidth - 28);
   doc.text(lines, 14, y);
-  return y + lines.length * (fontSize * 0.47) + 4.5;
+  return y + lines.length * (fontSize * 0.46) + 4.2;
 }
 
 /**
- * Generates the official 6-page BeeYield Comprehensive Impact Report PDF (2020–2026),
+ * Generates the official 7-page BeeYield Comprehensive Impact Report PDF (2020–2026),
  * including the 3-Category Problem -> Solution -> Technology -> Achieved matrix,
  * Honey Production & Sales (2020–2026), Farmers & Pollination, Field Media,
- * 23 Live IoT Devices, Project Panda Miti, and UN SDGs.
+ * Full 5-Pillar Technology Stack (PLIP, In-Hive, Diseases, Edge Sound Analysis, Ceba AI),
+ * 23 Live IoT Devices, Project Panda Miti, Journey, and UN SDGs.
  */
 export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -207,7 +283,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(10);
   doc.setTextColor(...COLORS.ink);
-  doc.text("2020–2026 Comprehensive Impact & Precision Pollination Report", 39, 25.5);
+  doc.text("2020–2026 Comprehensive Impact & Technology Report", 39, 25.5);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.4);
@@ -226,7 +302,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     y,
   );
 
-  y = sectionHeading(doc, "2. Verified 2020–2026 Headline Impact Metrics", y + 2);
+  y = sectionHeading(doc, "2. Verified 2020–2026 Headline Impact Metrics", y + 1.5);
 
   const kpiCards = [
     { label: "Managed Hives (4 -> 184+)", value: `${hiveCount} Active Hives` },
@@ -240,12 +316,12 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   ];
 
   const colW = (pageWidth - 34) / 2;
-  const cardH = 15.5;
+  const cardH = 15.2;
   kpiCards.forEach((card, idx) => {
     const col = idx % 2;
     const row = Math.floor(idx / 2);
     const x = 14 + col * (colW + 6);
-    const cy = y + row * (cardH + 4);
+    const cy = y + row * (cardH + 3.8);
 
     doc.setFillColor(...COLORS.surface);
     doc.roundedRect(x, cy, colW, cardH, 2.5, 2.5, "F");
@@ -256,30 +332,30 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     doc.setFont("helvetica", "bold");
     doc.setFontSize(7.2);
     doc.setTextColor(...COLORS.muted);
-    doc.text(card.label.toUpperCase(), x + 4, cy + 5.3);
+    doc.text(card.label.toUpperCase(), x + 4, cy + 5.2);
 
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(10.2);
+    doc.setFontSize(10.1);
     doc.setTextColor(...COLORS.green);
-    doc.text(card.value, x + 4, cy + 11.8);
+    doc.text(card.value, x + 4, cy + 11.5);
   });
 
-  y += Math.ceil(kpiCards.length / 2) * (cardH + 4) + 8;
+  y += Math.ceil(kpiCards.length / 2) * (cardH + 3.8) + 6;
 
   y = sectionHeading(doc, "3. The 50/50 Ethical Harvest Anchor", y);
   y = bodyParagraph(
     doc,
     `For every kilogram harvested (${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg cumulative 2020–2026), BeeYield leaves an equal 50% honey reserve (${HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg) inside the hives so colonies stay resilient through semi-arid dry seasons. Zero added sugar, zero overheating (cold-spun <35 C), and zero harsh chemical shortcuts.`,
     y,
-    9.2,
+    9,
   );
 
-  y = sectionHeading(doc, "4. Three Core Challenges Addressed (Detailed on Page 2)", y + 2);
+  y = sectionHeading(doc, "4. Three Core Challenges & Five-Pillar Technology Stack", y + 1);
   y = bodyParagraph(
     doc,
-    "01. Colony Losses, Disease & Dryland Heat Stress  |  02. Blind Pollination & Unrealized Farm Yields  |  03. Honey Adulteration & Unfair Beekeeper Markets.\nEach challenge is paired on Page 2 with BeeYield's Solution, Deployed Technology, and Verified Field Achievements.",
+    "Challenges (Page 2): 01. Colony Losses, Disease & Heat Stress  |  02. Blind Pollination & Unrealized Farm Yields  |  03. Honey Adulteration & Unfair Markets.\nTechnology Stack (Page 5): 01. PLIP (In-Land Smart Scale)  |  02. In-Hive (ApiSense VitalSensor)  |  03. Bee Diseases Surveillance  |  04. Edge Sound Analysis (22.05 kHz Browser DSP)  |  05. Ceba AI.",
     y,
-    9,
+    8.7,
   );
 
   drawFooter(doc, 1, TOTAL_PAGES);
@@ -294,23 +370,23 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "Structured Category-by-Category Breakdown of BeeYield's Field Execution",
   );
 
-  y = 32;
+  y = 31;
   IMPACT_PROBLEM_PILLARS.forEach((pillar) => {
     const startY = y;
-    // Measure required lines dynamically so boxes never clip or overlap
-    doc.setFontSize(8.2);
+    doc.setFontSize(8.0);
     const pLines = doc.splitTextToSize(`Problem: ${pillar.problem}`, tableW - 8);
     const sLines = doc.splitTextToSize(`Solution: ${pillar.solution}`, tableW - 8);
     const tLines = doc.splitTextToSize(`Technology: ${pillar.technology}`, tableW - 8);
     const aLines = doc.splitTextToSize(`What We Achieved: ${pillar.achieved}`, tableW - 8);
 
+    const lineStep = 3.65;
     const boxH =
-      11 +
-      pLines.length * 3.8 +
-      sLines.length * 3.8 +
-      tLines.length * 3.8 +
-      aLines.length * 3.8 +
-      11;
+      10.5 +
+      pLines.length * lineStep +
+      sLines.length * lineStep +
+      tLines.length * lineStep +
+      aLines.length * lineStep +
+      10.5;
 
     doc.setFillColor(...COLORS.surface);
     doc.roundedRect(14, startY, tableW, boxH, 2.5, 2.5, "F");
@@ -318,29 +394,28 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     doc.setLineWidth(0.35);
     doc.roundedRect(14, startY, tableW, boxH, 2.5, 2.5, "S");
 
-    // Category Title Strip
     doc.setFillColor(...COLORS.darkGreen);
-    doc.roundedRect(14, startY, tableW, 8, 2.5, 2.5, "F");
+    doc.roundedRect(14, startY, tableW, 7.6, 2.5, 2.5, "F");
     doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.2);
+    doc.setFontSize(9);
     doc.setTextColor(255, 255, 255);
-    doc.text(`CATEGORY ${pillar.number} — ${pillar.category.toUpperCase()}`, 18, startY + 5.5);
+    doc.text(`CATEGORY ${pillar.number} — ${pillar.category.toUpperCase()}`, 18, startY + 5.2);
 
-    let cy = startY + 12.5;
+    let cy = startY + 11.8;
     const renderSub = (lines: string[], color: readonly [number, number, number]) => {
       doc.setFont("helvetica", "normal");
-      doc.setFontSize(8.2);
+      doc.setFontSize(8.0);
       doc.setTextColor(...color);
       doc.text(lines, 18, cy);
-      cy += lines.length * 3.8 + 2.4;
+      cy += lines.length * lineStep + 2.1;
     };
 
     renderSub(pLines, COLORS.amber);
     renderSub(sLines, COLORS.ink);
-    renderSub(tLines, COLORS.body);
+    renderSub(tLines, COLORS.blue);
     renderSub(aLines, COLORS.darkGreen);
 
-    y = startY + boxH + 5;
+    y = startY + boxH + 4.5;
   });
 
   drawFooter(doc, 2, TOTAL_PAGES);
@@ -481,7 +556,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "8. Partner Farmers & Commercial Pollination Outcomes", y);
   y = bodyParagraph(
     doc,
-    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land Pollination) and continuous colony-strength telemetry (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower), growers receive auditable proof of colony vitality during peak bloom.",
+    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land PLIP Pollination) and continuous colony-strength telemetry (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower), growers receive auditable proof of colony vitality during peak bloom.",
     y,
   );
 
@@ -550,63 +625,81 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawFooter(doc, 4, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 5: IoT Devices Fleet & Project Panda Miti
+     PAGE 5: Complete Technology Stack (PLIP, In-Hive, Diseases, Edge Sound Analysis, Ceba AI)
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
     doc,
-    "IoT Telemetry Fleet & Project Panda Miti",
-    "23 Live Partner Field Devices (Since June 2026) & 45,000-Tree Reforestation Mission",
+    "BeeYield Technology Stack",
+    "PLIP • In-Hive • Diseases • Edge Sound Analysis • Ceba AI (23 Live Partner IoT Devices)",
+  );
+
+  y = 31;
+  y = sectionHeading(doc, "10. Five Integrated Technology Modules in Field & Production", y);
+  y = bodyParagraph(
+    doc,
+    "Since June 2026, BeeYield operates 23 live partner IoT units inside Kenyan apiaries under official partnerships with ApiSense (Poland) and Intelligent Hives (Poland). ApiSense's Biological Intelligence and VitalSensor hardware are deployed by BeeYield through our partnership alongside BeeYield's PLIP platform, Bee Diseases intelligence, on-device Edge Sound Analysis, and Ceba AI.",
+    y,
+    8.3,
+  );
+
+  IMPACT_TECHNOLOGY_STACK.forEach((mod) => {
+    const startY = y;
+    doc.setFontSize(7.8);
+    const descLines = doc.splitTextToSize(mod.description, tableW - 8);
+    const specLines = doc.splitTextToSize(`Specs: ${mod.specs}`, tableW - 8);
+
+    const lineStep = 3.5;
+    const boxH = 12 + descLines.length * lineStep + specLines.length * lineStep + 4.5;
+
+    doc.setFillColor(...COLORS.surface);
+    doc.roundedRect(14, startY, tableW, boxH, 2.2, 2.2, "F");
+    doc.setDrawColor(...COLORS.border);
+    doc.setLineWidth(0.32);
+    doc.roundedRect(14, startY, tableW, boxH, 2.2, 2.2, "S");
+
+    // Top bar
+    doc.setFillColor(...COLORS.darkGreen);
+    doc.roundedRect(14, startY, tableW, 7.2, 2.2, 2.2, "F");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(8.4);
+    doc.setTextColor(255, 255, 255);
+    doc.text(`${mod.number}. ${mod.name}`, 17.5, startY + 4.9);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(6.9);
+    doc.setTextColor(209, 250, 229);
+    doc.text(mod.status, pageWidth - 17.5, startY + 4.9, { align: "right" });
+
+    let cy = startY + 11;
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(7.8);
+    doc.setTextColor(...COLORS.ink);
+    doc.text(descLines, 17.5, cy);
+    cy += descLines.length * lineStep + 1.8;
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(7.5);
+    doc.setTextColor(...COLORS.blue);
+    doc.text(specLines, 17.5, cy);
+
+    y = startY + boxH + 3.4;
+  });
+
+  drawFooter(doc, 5, TOTAL_PAGES);
+
+  /* ═══════════════════════════════════════════════════════════════
+     PAGE 6: Project Panda Miti & Operational Journey (2020–2026)
+  ═══════════════════════════════════════════════════════════════ */
+  doc.addPage();
+  drawHeader(
+    doc,
+    "Project Panda Miti & Operational Journey",
+    "45,000-Tree Dryland Restoration & Growth from 4 Log Hives (2020) to 184+ Hives (2026)",
   );
 
   y = 33;
-  y = sectionHeading(doc, "10. Live Field IoT Devices & Biological Intelligence Stack", y);
-  y = bodyParagraph(
-    doc,
-    "Since June 2026, BeeYield operates 23 live partner IoT units directly inside Kenyan apiaries under official partnerships with ApiSense (Poland — Global Field Partner Program) and Intelligent Hives (Poland). ApiSense's Biological Intelligence and VitalSensor hardware are deployed in the field by BeeYield alongside our BeeYield Dashboard and Ceba AI analytics.",
-    y,
-    8.9,
-  );
-
-  const iotRows = [
-    {
-      unit: "20x ApiSense VitalSensor In-Hive Probes",
-      role: "Continuous brood-nest thermoregulation (34–36 C target vs. ~30 C chalkbrood risk & >40 C heat stress), relative humidity, VOC/pheromone air composition, and bioacoustics (pre-swarm +1.5–3.4 C spikes). Validated in both Langstroth and Kenyan log hives.",
-    },
-    {
-      unit: "1x In-Land PLIP Field Station",
-      role: "Captures ambient microclimate, weather conditions, floral bloom context, and field-level pollination coverage across partner farm boundaries.",
-    },
-    {
-      unit: "2x Precision Under-Hive Load-Cell Scales",
-      role: "Tracks daily nectar-flow weight gains, harvest-readiness curves, and sudden biomass drops indicating swarming or absconding (Intelligent Hives & ApiSense partner hardware).",
-    },
-    {
-      unit: "Solar LTE Gateways, Ceba AI & BeeYield Dashboard",
-      role: "2,000+ daily telemetry datapoints at 99.9% uptime with offline buffering for remote dryland wards. Supports up to 95% early disease recognition & 85% spread prediction (Foulbrood, Nosema, Chalkbrood, Varroa), with BeeYield Sense expansion in development.",
-    },
-  ];
-
-  iotRows.forEach((item) => {
-    doc.setFillColor(...COLORS.surface);
-    doc.roundedRect(14, y, tableW, 21.5, 2.5, 2.5, "F");
-    doc.setDrawColor(...COLORS.border);
-    doc.roundedRect(14, y, tableW, 21.5, 2.5, 2.5, "S");
-
-    doc.setFont("helvetica", "bold");
-    doc.setFontSize(9.2);
-    doc.setTextColor(...COLORS.green);
-    doc.text(item.unit, 18, y + 6.2);
-
-    doc.setFont("helvetica", "normal");
-    doc.setFontSize(8.2);
-    doc.setTextColor(...COLORS.body);
-    const rLines = doc.splitTextToSize(item.role, tableW - 8);
-    doc.text(rLines, 18, y + 11.4);
-    y += 24.5;
-  });
-
-  y += 4;
   y = sectionHeading(doc, "11. Project Panda Miti: Restoring 45,000 Indigenous Trees", y);
   y = bodyParagraph(
     doc,
@@ -616,10 +709,10 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   );
 
   doc.setFillColor(...COLORS.surfaceAlt);
-  doc.roundedRect(14, y, tableW, 44, 2.5, 2.5, "F");
+  doc.roundedRect(14, y, tableW, 47, 2.5, 2.5, "F");
   doc.setDrawColor(...COLORS.green);
   doc.setLineWidth(0.35);
-  doc.roundedRect(14, y, tableW, 44, 2.5, 2.5, "S");
+  doc.roundedRect(14, y, tableW, 47, 2.5, 2.5, "S");
 
   const pandaPoints = [
     "• Progress & Horizon: 2,500+ indigenous trees planted to date -> 45,000 mature dryland trees target.",
@@ -629,35 +722,23 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• Community Stewardship: Youth and women tree nurseries propagate seedlings locally, creating green dryland incomes alongside beekeeping.",
   ];
   doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.3);
+  doc.setFontSize(8.4);
   doc.setTextColor(...COLORS.ink);
   let py = y + 6.5;
   pandaPoints.forEach((pt) => {
     const ptLines = doc.splitTextToSize(pt, tableW - 8);
     doc.text(ptLines, 18, py);
-    py += ptLines.length * 4 + 2;
+    py += ptLines.length * 4.1 + 2.2;
   });
 
-  drawFooter(doc, 5, TOTAL_PAGES);
-
-  /* ═══════════════════════════════════════════════════════════════
-     PAGE 6: Journey (2020–2026), UN SDGs, Links & Sign-Off
-  ═══════════════════════════════════════════════════════════════ */
-  doc.addPage();
-  drawHeader(
-    doc,
-    "Operational Journey, UN SDGs & Public Verification",
-    "Accountable Records from Kibwezi to Global Partners",
-  );
-
-  y = 33;
+  y += 55;
   y = sectionHeading(doc, "12. Operational Journey (December 2020 – 2026)", y);
   const milestones = [
     "• Dec 2020: Timothy Nduva starts with 4 inherited traditional log hives on 1/2 acre in Kibwezi (13.0 kg pioneer harvest).",
     "• 2021–2022: Sisters Carole Mumbe (COO) and Agatha Ndinda (CTO) join; harvests grow to 60.0 kg (2021) and 55.0 kg (2022).",
     "• 2023–2024: Expanded Langstroth yards on anti-termite stands; harvests reach 105.0 kg (2023) and 250.0 kg (2024); Panda Miti tree planting scales.",
     "• 2025: Record 300.0 kg harvest (150 batches). After pesticide drift threatened local colonies, Timothy transitions full-time to build precision pollination and colony health infrastructure.",
-    "• June–July 2026: Official partnerships launched with ApiSense (Poland) and Intelligent Hives (Poland). 23 live IoT devices active in field, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
+    "• June–July 2026: Official partnerships launched with ApiSense (Poland) and Intelligent Hives (Poland). 23 live IoT devices active in field (20 In-Hive probes, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
   ];
 
   doc.setFont("helvetica", "normal");
@@ -666,56 +747,92 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   milestones.forEach((m) => {
     const mLines = doc.splitTextToSize(m, tableW);
     doc.text(mLines, 14, y);
-    y += mLines.length * 4.3 + 2.2;
-  });
-
-  y += 3;
-  y = sectionHeading(doc, "13. Alignment with UN Sustainable Development Goals (SDGs)", y);
-  const sdgs = [
-    "• SDG 1 — No Poverty: 50+ local beekeepers and farmers trained with +35% traceable single-origin honey premium.",
-    "• SDG 2 — Zero Hunger: 105+ acres pollinated across 7 crops delivering 9–18% observed yield lift.",
-    "• SDG 5 — Gender Equality: 2 of 3 co-founders are women executives (Carole Mumbe, COO & Agatha Ndinda, CTO).",
-    "• SDG 6 & 13 — Clean Water & Climate Action: 2,500+ native dryland trees (45,000 goal) & 3.0 tons CO2/yr offset.",
-    "• SDG 7 — Clean Energy: Solar-powered LTE gateways and low-power in-hive monitoring nodes.",
-    "• SDG 12 & 15 — Responsible Production & Life on Land: 50/50 ethical harvest rule, HoneyTrace QR provenance, and early disease detection protecting 2.4M+ bees.",
-  ];
-
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.7);
-  doc.setTextColor(...COLORS.body);
-  sdgs.forEach((s) => {
-    const sLines = doc.splitTextToSize(s, tableW);
-    doc.text(sLines, 14, y);
-    y += sLines.length * 4.3 + 2;
+    y += mLines.length * 4.4 + 2.6;
   });
 
   y += 4;
-  y = sectionHeading(doc, "14. Official Public Verification & Field Archive", y);
+  y = sectionHeading(doc, "13. Live Hardware Fleet & Partner Attribution", y);
   doc.setFillColor(...COLORS.surface);
-  doc.roundedRect(14, y, tableW, 38, 2.5, 2.5, "F");
+  doc.roundedRect(14, y, tableW, 28, 2.5, 2.5, "F");
   doc.setDrawColor(...COLORS.border);
-  doc.roundedRect(14, y, tableW, 38, 2.5, 2.5, "S");
+  doc.roundedRect(14, y, tableW, 28, 2.5, 2.5, "S");
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.4);
   doc.setTextColor(...COLORS.body);
-  doc.text("• Impact & Live Metrics: https://www.beeyield.com/impact", 18, y + 7);
-  doc.text("• Verify 2026 60 kg Honey Batches: https://www.beeyield.com/verify", 18, y + 12.5);
-  doc.text("• Field Media Archive (41+ Authentic Photos): https://www.beeyield.com/media", 18, y + 18);
-  doc.text("• Pollination Intelligence (In-Land & In-Hive): https://www.beeyield.com/precision-pollination", 18, y + 23.5);
-  doc.text("• Project Panda Miti (45,000 Trees): https://www.beeyield.com/panda-miti", 18, y + 29);
-  doc.text("• Field Research Blog & Partnerships: https://www.beeyield.com/blogs", 18, y + 34.5);
-
-  y += 45;
-  y = sectionHeading(doc, "Official Sign-Off", y);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(8.7);
-  doc.setTextColor(...COLORS.body);
-  doc.text("Issued by BeeYield Agronomy & Engineering Directorate • Kibwezi, Makueni County, Kenya", 14, y);
-  doc.text("Leadership: Timothy Nduva (CEO & Co-Founder) • Carole Mumbe (COO & Co-Founder) • Agatha Ndinda (CTO & Co-Founder)", 14, y + 5.5);
-  doc.text("Contact: info@beeyield.com • timothy@beeyield.com • +254 742 004 187 • https://www.beeyield.com", 14, y + 11);
+  const attrText =
+    "BeeYield deploys 23 live partner IoT units (20 ApiSense VitalSensor in-hive probes, 1 in-land PLIP station, 2 under-hive load-cell scales) streaming 2,000+ daily telemetry datapoints at 99.9% uptime. Biological Intelligence and VitalSensor hardware are ApiSense proprietary technology deployed by BeeYield through our official partnership, integrated with BeeYield's Dashboard, Edge Sound Analysis, HoneyTrace, and Ceba AI.";
+  const attrLines = doc.splitTextToSize(attrText, tableW - 8);
+  doc.text(attrLines, 18, y + 6.5);
 
   drawFooter(doc, 6, TOTAL_PAGES);
+
+  /* ═══════════════════════════════════════════════════════════════
+     PAGE 7: UN SDGs, Public Verification Links & Official Sign-Off
+  ═══════════════════════════════════════════════════════════════ */
+  doc.addPage();
+  drawHeader(
+    doc,
+    "UN SDGs, Public Verification & Official Sign-Off",
+    "Accountable Records from Kibwezi to Global Partners",
+  );
+
+  y = 33;
+  y = sectionHeading(doc, "14. Alignment with UN Sustainable Development Goals (SDGs)", y);
+  const sdgs = [
+    "• SDG 1 — No Poverty: 50+ local beekeepers and farmers trained with +35% traceable single-origin honey premium.",
+    "• SDG 2 — Zero Hunger: 105+ acres pollinated across 7 crops delivering 9–18% observed yield lift via PLIP & In-Hive intelligence.",
+    "• SDG 5 — Gender Equality: 2 of 3 co-founders are women executives (Carole Mumbe, COO & Agatha Ndinda, CTO).",
+    "• SDG 6 & 13 — Clean Water & Climate Action: 2,500+ native dryland trees (45,000 goal) & 3.0 tons CO2/yr offset.",
+    "• SDG 7 — Clean Energy: Solar-powered LTE gateways and MPPT solar PLIP scales operating off-grid in dryland wards.",
+    "• SDG 12 & 15 — Responsible Production & Life on Land: 50/50 ethical harvest rule, HoneyTrace QR provenance, Edge Sound Analysis, and early disease detection protecting 2.4M+ bees.",
+  ];
+
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.8);
+  doc.setTextColor(...COLORS.body);
+  sdgs.forEach((s) => {
+    const sLines = doc.splitTextToSize(s, tableW);
+    doc.text(sLines, 14, y);
+    y += sLines.length * 4.5 + 2.5;
+  });
+
+  y += 5;
+  y = sectionHeading(doc, "15. Official Public Verification & Technology Pages", y);
+  doc.setFillColor(...COLORS.surface);
+  doc.roundedRect(14, y, tableW, 50, 2.5, 2.5, "F");
+  doc.setDrawColor(...COLORS.border);
+  doc.roundedRect(14, y, tableW, 50, 2.5, 2.5, "S");
+
+  const publicLinks = [
+    "• Impact & Live Metrics: https://www.beeyield.com/impact",
+    "• In-Land Pollination & PLIP Device: https://www.beeyield.com/in-land-pollination",
+    "• In-Hive Pollination & ApiSense Partnership: https://www.beeyield.com/precision-pollination",
+    "• Bee Diseases & Colony Health: https://www.beeyield.com/diseases",
+    "• Verify 2026 60 kg Honey Batches: https://www.beeyield.com/verify",
+    "• Field Media Archive (41+ Authentic Photos): https://www.beeyield.com/media",
+    "• Project Panda Miti (45,000 Trees): https://www.beeyield.com/panda-miti",
+    "• Field Research Blog & Partnerships: https://www.beeyield.com/blogs",
+  ];
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.4);
+  doc.setTextColor(...COLORS.body);
+  let ly = y + 7;
+  publicLinks.forEach((lnk) => {
+    doc.text(lnk, 18, ly);
+    ly += 5.5;
+  });
+
+  y += 58;
+  y = sectionHeading(doc, "Official Sign-Off", y);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(8.8);
+  doc.setTextColor(...COLORS.body);
+  doc.text("Issued by BeeYield Agronomy & Engineering Directorate • Kibwezi, Makueni County, Kenya", 14, y);
+  doc.text("Leadership: Timothy Nduva (CEO & Co-Founder) • Carole Mumbe (COO & Co-Founder) • Agatha Ndinda (CTO & Co-Founder)", 14, y + 5.8);
+  doc.text("Contact: info@beeyield.com • timothy@beeyield.com • +254 742 004 187 • https://www.beeyield.com", 14, y + 11.6);
+
+  drawFooter(doc, 7, TOTAL_PAGES);
   return doc;
 }
 
