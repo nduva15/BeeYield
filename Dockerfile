@@ -69,12 +69,44 @@ RUN VITE_SUPABASE_URL="${VITE_SUPABASE_URL}" \
 FROM nginx:stable-alpine-slim
 
 # Patch all OS-level CVEs (openssl, libxml2, libpng, musl, zlib, nghttp2)
-RUN apk upgrade --no-cache
+# and ensure runtime dirs exist regardless of nginx.org vs Alpine nginx package layout
+RUN apk upgrade --no-cache \
+    && rm -rf /etc/nginx/http.d /etc/nginx/conf.d/default.conf \
+    && mkdir -p /etc/nginx/conf.d /run/nginx /var/log/nginx /var/cache/nginx /var/lib/nginx/tmp
 
 # Copy built application
 COPY --from=builder /app/dist /usr/share/nginx/html
 
-# Write nginx configuration using BuildKit heredoc (avoids shell echo/escaping/dir errors)
+# Write deterministic main nginx.conf (prevents Alpine's root-level conf.d include from breaking server blocks)
+COPY <<'EOF' /etc/nginx/nginx.conf
+user nginx;
+worker_processes auto;
+pid /run/nginx.pid;
+error_log /dev/stderr warn;
+
+events {
+    worker_connections 1024;
+}
+
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+
+    log_format main '$remote_addr - $remote_user [$time_local] "$request" '
+                    '$status $body_bytes_sent "$http_referer" '
+                    '"$http_user_agent" "$http_x_forwarded_for"';
+    access_log /dev/stdout main;
+
+    sendfile on;
+    tcp_nopush on;
+    keepalive_timeout 65;
+    server_tokens off;
+
+    include /etc/nginx/conf.d/*.conf;
+}
+EOF
+
+# Write site configuration using BuildKit heredoc
 COPY <<'EOF' /etc/nginx/conf.d/default.conf
 server {
     listen 80;
@@ -87,7 +119,7 @@ server {
     gzip on;
     gzip_vary on;
     gzip_min_length 1024;
-    gzip_types text/plain text/css text/xml application/x-javascript application/xml+rss application/javascript application/json;
+    gzip_types text/css text/xml application/x-javascript application/xml+rss application/javascript application/json;
 
     # Security headers
     add_header X-Frame-Options "SAMEORIGIN" always;
@@ -135,10 +167,8 @@ server {
 }
 EOF
 
-# If Alpine's apk upgrade switched nginx config dir to /etc/nginx/http.d, mirror config there too, then validate
-RUN if [ -d /etc/nginx/http.d ] && ! grep -q 'conf\.d/\*\.conf' /etc/nginx/nginx.conf; then \
-        cp /etc/nginx/conf.d/default.conf /etc/nginx/http.d/default.conf; \
-    fi && nginx -t
+# Validate nginx configuration at build time
+RUN nginx -t
 
 EXPOSE 80
 
