@@ -117,13 +117,16 @@ class handler(BaseHTTPRequestHandler):
             email = require_email(data)
             first_name = optional_string(data, "first_name")
             pdf_base64 = optional_string(data, "pdf_base64")
+            report_type = (optional_string(data, "report_type") or "impact").lower()
+            is_esg = report_type == "esg"
+            report_label = "2026 ESG Report" if is_esg else "2026 Impact Report"
 
             # 1. Automatically subscribe requester to the BeeYield newsletter
             newsletter_row = compact(
                 {
                     "email": email,
                     "first_name": first_name,
-                    "source": "impact_report",
+                    "source": "esg_report" if is_esg else "impact_report",
                 }
             )
             supabase_write(
@@ -133,13 +136,13 @@ class handler(BaseHTTPRequestHandler):
                 ignore_duplicates=True,
             )
 
-            # 2. Email the Impact Report PDF via Resend if configured
-            email_sent = _send_via_resend(email, first_name, pdf_base64)
+            # 2. Email the report PDF via Resend if configured
+            email_sent = _send_via_resend(email, first_name, pdf_base64, is_esg=is_esg)
 
             message = (
-                "Your 2026 Impact Report has been emailed to you, and you're now subscribed to our newsletter."
+                f"Your {report_label} has been emailed to you, and you're now subscribed to our newsletter."
                 if email_sent
-                else "You're subscribed to our newsletter! Your 2026 Impact Report PDF is downloading now."
+                else f"You're subscribed to our newsletter! Your {report_label} PDF is downloading now."
             )
 
             json_response(

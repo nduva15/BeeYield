@@ -16,19 +16,27 @@ import {
   getImpactReportPdfBase64,
   type ImpactLiveStats,
 } from "@/lib/impact-report";
+import {
+  downloadEsgReportPdf,
+  getEsgReportPdfBase64,
+} from "@/lib/esg-report";
 import { requestImpactReportEmail } from "@/services/contactService";
 
 interface ImpactReportModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   liveStats?: ImpactLiveStats | null;
+  reportType?: "impact" | "esg";
 }
 
 export const ImpactReportModal = ({
   open,
   onOpenChange,
   liveStats,
+  reportType = "impact",
 }: ImpactReportModalProps) => {
+  const isEsg = reportType === "esg";
+  const reportTitle = isEsg ? "2026 ESG Report" : "2026 Impact Report";
   const [email, setEmail] = useState("");
   const [firstName, setFirstName] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -36,6 +44,12 @@ export const ImpactReportModal = ({
     emailSent: boolean;
     message: string;
   } | null>(null);
+
+  const downloadPdf = () =>
+    isEsg ? downloadEsgReportPdf(liveStats) : downloadImpactReportPdf(liveStats);
+
+  const getPdfBase64 = () =>
+    isEsg ? getEsgReportPdfBase64(liveStats) : getImpactReportPdfBase64(liveStats);
 
   const handleClose = (nextOpen: boolean) => {
     onOpenChange(nextOpen);
@@ -54,16 +68,17 @@ export const ImpactReportModal = ({
 
     setSubmitting(true);
     try {
-      const pdfBase64 = getImpactReportPdfBase64(liveStats);
+      const pdfBase64 = getPdfBase64();
       const res = await requestImpactReportEmail({
         email: trimmedEmail,
         first_name: firstName.trim() || undefined,
         pdf_base64: pdfBase64,
+        report_type: reportType,
       });
 
       // Always ensure the user gets their PDF even if email delivery isn't configured yet
       if (!res.email_sent) {
-        downloadImpactReportPdf(liveStats);
+        downloadPdf();
       }
 
       setSubmittedState({
@@ -74,7 +89,7 @@ export const ImpactReportModal = ({
     } catch (err) {
       console.error("[ImpactReportModal] Request failed:", err);
       toast.error("Something went wrong. Downloading your PDF copy directly.");
-      downloadImpactReportPdf(liveStats);
+      downloadPdf();
     } finally {
       setSubmitting(false);
     }
@@ -82,8 +97,8 @@ export const ImpactReportModal = ({
 
   const handleDirectDownload = () => {
     try {
-      downloadImpactReportPdf(liveStats);
-      toast.success("BeeYield 2026 Impact Report downloaded.");
+      downloadPdf();
+      toast.success(`BeeYield ${reportTitle} downloaded.`);
     } catch (err) {
       console.error("[ImpactReportModal] PDF generation failed:", err);
       toast.error("Download failed. Please try again.");
