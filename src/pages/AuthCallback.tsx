@@ -9,6 +9,7 @@ import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState }
 import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
+import { notifySignupEmails } from '@/lib/signupNotifications';
 
 /**
  * Auth Callback Page
@@ -166,7 +167,15 @@ const AuthCallback = () => {
                             if (user.user_metadata?.[activeFlag] !== true) {
                                 metadataUpdates[activeFlag] = true;
                             }
-                            if (!user.user_metadata?.role) {
+                            if (
+                                !user.user_metadata?.role
+                                || (
+                                    storedBackend === 'ceba'
+                                    && shouldCreatePlatformProfile
+                                    && user.user_metadata.role !== 'super_admin'
+                                    && user.user_metadata.role !== 'admin'
+                                )
+                            ) {
                                 metadataUpdates.role = targetRole;
                             }
                             if (callbackState.requireMetadata) {
@@ -178,11 +187,15 @@ const AuthCallback = () => {
                             }
                         }
 
+                        let activeUser = user;
                         if (Object.keys(metadataUpdates).length > 0) {
                             try {
-                                await activeClient.auth.updateUser({
+                                const { data: updatedData } = await activeClient.auth.updateUser({
                                     data: { ...user.user_metadata, ...metadataUpdates },
                                 });
+                                if (updatedData?.user) {
+                                    activeUser = updatedData.user;
+                                }
                             } catch (metaErr) {
                                 console.warn('Non-fatal metadata sync warning:', metaErr);
                             }
@@ -192,7 +205,7 @@ const AuthCallback = () => {
                             const { error: profileError } = await ensureProfileForUser(
                                 activeClient,
                                 storedBackend,
-                                user,
+                                activeUser,
                                 {
                                     onlyIfMissing: callbackState.intent !== 'signup',
                                     role: targetRole,
@@ -204,8 +217,38 @@ const AuthCallback = () => {
                             }
                         }
 
+                        if (isNewAccount && activeUser.email) {
+                            const displayName =
+                                activeUser.user_metadata?.full_name
+                                || activeUser.user_metadata?.name
+                                || [activeUser.user_metadata?.first_name, activeUser.user_metadata?.last_name]
+                                    .filter(Boolean)
+                                    .join(' ')
+                                || '';
+                            void notifySignupEmails({
+                                email: activeUser.email,
+                                fullName: displayName,
+                                source: storedBackend,
+                                emailConfirmed: true,
+                            });
+                        }
+
+                        if (storedBackend === 'beeyield' && session.access_token && session.refresh_token) {
+                            try {
+                                const { supabase: knowledgeSupabase } = await import('@/integrations/supabase/client');
+                                if (knowledgeSupabase?.auth) {
+                                    await knowledgeSupabase.auth.setSession({
+                                        access_token: session.access_token,
+                                        refresh_token: session.refresh_token,
+                                    });
+                                }
+                            } catch (syncErr) {
+                                console.warn('Non-fatal BeeYield dashboard session sync warning:', syncErr);
+                            }
+                        }
+
                         if (isNewAccount && storedBackend === 'beeyield') {
-                            setBeeYieldPendingOnboarding({ step: 'apiary', email: user.email || undefined });
+                            setBeeYieldPendingOnboarding({ step: 'apiary', email: activeUser.email || undefined });
                         }
                     }
 
