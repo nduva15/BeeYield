@@ -339,34 +339,39 @@ async def _call_gemini(
     system_prompt: str,
     messages: List[Dict[str, str]],
 ) -> Optional[str]:
-    model = os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash"
+    candidates = (
+        [os.environ["GEMINI_MODEL"]]
+        if os.environ.get("GEMINI_MODEL")
+        else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    )
     payload_messages = [{"role": "system", "content": system_prompt}, *messages]
-    try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            res = await client.post(
-                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                headers={
-                    "Authorization": f"Bearer {api_key}",
-                    "Content-Type": "application/json",
-                },
-                json={
-                    "model": model,
-                    "messages": payload_messages,
-                    "temperature": 0.2,
-                    "stream": False,
-                },
-            )
-            if res.status_code == 200:
-                data = res.json()
-                choices = data.get("choices") or []
-                if choices:
-                    text = (choices[0].get("message", {}).get("content") or "").strip()
-                    if text:
-                        return text
-            else:
-                logger.warning("Gemini returned HTTP %s: %s", res.status_code, res.text[:240])
-    except Exception as exc:
-        logger.warning("Gemini request failed: %s", exc)
+    for model in candidates:
+        try:
+            async with httpx.AsyncClient(timeout=25.0) as client:
+                res = await client.post(
+                    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "messages": payload_messages,
+                        "temperature": 0.2,
+                        "stream": False,
+                    },
+                )
+                if res.status_code == 200:
+                    data = res.json()
+                    choices = data.get("choices") or []
+                    if choices:
+                        text = (choices[0].get("message", {}).get("content") or "").strip()
+                        if text:
+                            return text
+                else:
+                    logger.warning("Gemini (%s) returned HTTP %s: %s", model, res.status_code, res.text[:240])
+        except Exception as exc:
+            logger.warning("Gemini (%s) request failed: %s", model, exc)
     return None
 
 

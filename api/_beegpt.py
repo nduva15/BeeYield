@@ -501,15 +501,21 @@ async def generate_beegpt_completion(
             return validate_and_sanitize_output(text), "anthropic"
 
     if _is_usable_key(gemini_key):
-        text = await _call_openai_compat(
-            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-            gemini_key.strip(),
-            os.environ.get("GEMINI_MODEL") or "gemini-3.8-flash",
-            system_prompt,
-            messages,
+        gemini_candidates = (
+            [os.environ["GEMINI_MODEL"]]
+            if os.environ.get("GEMINI_MODEL")
+            else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
         )
-        if text:
-            return validate_and_sanitize_output(text), "gemini"
+        for g_model in gemini_candidates:
+            text = await _call_openai_compat(
+                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                gemini_key.strip(),
+                g_model,
+                system_prompt,
+                messages,
+            )
+            if text:
+                return validate_and_sanitize_output(text), "gemini"
 
     if _is_usable_key(openai_key):
         text = await _call_openai_compat(
