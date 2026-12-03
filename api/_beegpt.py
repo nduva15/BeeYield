@@ -490,7 +490,17 @@ async def generate_beegpt_completion(
     system_prompt = build_beegpt_system_prompt(compact_ctx, prompt_variant)
 
     anthropic_key = header_anthropic_key or os.environ.get("ANTHROPIC_API_KEY")
-    gemini_key = header_gemini_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
+    gemini_keys: List[str] = []
+    for candidate_key in (
+        header_gemini_key,
+        os.environ.get("GEMINI_API_KEY"),
+        os.environ.get("GOOGLE_API_KEY"),
+        os.environ.get("GEMINI_FALLBACK_API_KEY"),
+    ):
+        if _is_usable_key(candidate_key):
+            cleaned_key = candidate_key.strip()
+            if cleaned_key not in gemini_keys:
+                gemini_keys.append(cleaned_key)
     openai_key = os.environ.get("OPENAI_API_KEY")
 
     if _is_usable_key(anthropic_key):
@@ -500,22 +510,23 @@ async def generate_beegpt_completion(
         if text:
             return validate_and_sanitize_output(text), "anthropic"
 
-    if _is_usable_key(gemini_key):
+    if gemini_keys:
         gemini_candidates = (
             [os.environ["GEMINI_MODEL"]]
             if os.environ.get("GEMINI_MODEL")
             else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
         )
-        for g_model in gemini_candidates:
-            text = await _call_openai_compat(
-                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                gemini_key.strip(),
-                g_model,
-                system_prompt,
-                messages,
-            )
-            if text:
-                return validate_and_sanitize_output(text), "gemini"
+        for g_key in gemini_keys:
+            for g_model in gemini_candidates:
+                text = await _call_openai_compat(
+                    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                    g_key,
+                    g_model,
+                    system_prompt,
+                    messages,
+                )
+                if text:
+                    return validate_and_sanitize_output(text), "gemini"
 
     if _is_usable_key(openai_key):
         text = await _call_openai_compat(

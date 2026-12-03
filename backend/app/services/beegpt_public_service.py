@@ -584,12 +584,19 @@ async def generate_beegpt_completion(
         or getattr(settings, "ANTHROPIC_API_KEY", None)
         or os.environ.get("ANTHROPIC_API_KEY")
     )
-    gemini_key = (
-        header_gemini_key
-        or os.environ.get("GEMINI_API_KEY")
-        or getattr(settings, "GOOGLE_API_KEY", None)
-        or os.environ.get("GOOGLE_API_KEY")
-    )
+    gemini_keys: List[str] = []
+    for candidate_key in (
+        header_gemini_key,
+        os.environ.get("GEMINI_API_KEY"),
+        getattr(settings, "GOOGLE_API_KEY", None),
+        os.environ.get("GOOGLE_API_KEY"),
+        getattr(settings, "GEMINI_FALLBACK_API_KEY", None),
+        os.environ.get("GEMINI_FALLBACK_API_KEY"),
+    ):
+        if _is_usable_key(candidate_key):
+            cleaned_key = candidate_key.strip()
+            if cleaned_key not in gemini_keys:
+                gemini_keys.append(cleaned_key)
     openai_key = getattr(settings, "OPENAI_API_KEY", None) or os.environ.get("OPENAI_API_KEY")
 
     if _is_usable_key(anthropic_key):
@@ -599,8 +606,8 @@ async def generate_beegpt_completion(
         if text:
             return validate_and_sanitize_output(text), "anthropic"
 
-    if _is_usable_key(gemini_key):
-        text = await _call_gemini(gemini_key.strip(), system_prompt, messages)
+    for g_key in gemini_keys:
+        text = await _call_gemini(g_key, system_prompt, messages)
         if text:
             return validate_and_sanitize_output(text), "gemini"
 

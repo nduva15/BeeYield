@@ -35,6 +35,25 @@ const deadline = setTimeout(() => {
 }, GLOBAL_DEADLINE_MS);
 deadline.unref();
 
+async function launchBrowser(puppeteer) {
+    if (process.platform === 'linux' && (process.env.VERCEL || process.env.AWS_EXECUTION_ENV)) {
+        const chromium = (await import('@sparticuz/chromium')).default;
+        chromium.setGraphicsMode = false;
+        return puppeteer.launch({
+            args: [...chromium.args, '--disable-dev-shm-usage'],
+            executablePath: await chromium.executablePath(),
+            headless: 'shell',
+            timeout: LAUNCH_TIMEOUT_MS,
+        });
+    }
+
+    return puppeteer.launch({
+        headless: true,
+        timeout: LAUNCH_TIMEOUT_MS,
+        args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
+    });
+}
+
 async function main() {
     if (process.env.SKIP_PRERENDER === '1' || process.env.VERCEL_ENV === 'preview') {
         console.log(`[prerender] Skipping (${process.env.VERCEL_ENV === 'preview' ? 'Vercel preview' : 'SKIP_PRERENDER=1'}).`);
@@ -72,11 +91,7 @@ async function main() {
         await new Promise((r) => server.listen(0, '127.0.0.1', r));
         const base = `http://127.0.0.1:${server.address().port}`;
 
-        browser = await puppeteer.launch({
-            headless: true,
-            timeout: LAUNCH_TIMEOUT_MS,
-            args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage'],
-        });
+        browser = await launchBrowser(puppeteer);
 
         let ok = 0;
         for (const route of ROUTES) {

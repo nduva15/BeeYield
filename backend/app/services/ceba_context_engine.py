@@ -525,35 +525,47 @@ async def execute_ceba_ai_engine(
         except Exception:
             pass
 
-    # 2. Secondary Engine: Google Gemini (3.8 Flash -> 3.5 Flash-Lite fallback)
+    # 2. Secondary Engine: Google Gemini (3.8 Flash -> 3.5 Flash-Lite, primary + fallback key)
     if not raw_response:
-        google_key = getattr(settings, "GOOGLE_API_KEY", None) or os.getenv("GOOGLE_API_KEY") or os.getenv("GEMINI_API_KEY")
-        if google_key and not google_key.startswith("REPLACE"):
+        gemini_keys = []
+        for gk in (
+            getattr(settings, "GOOGLE_API_KEY", None),
+            os.getenv("GOOGLE_API_KEY"),
+            os.getenv("GEMINI_API_KEY"),
+            getattr(settings, "GEMINI_FALLBACK_API_KEY", None),
+            os.getenv("GEMINI_FALLBACK_API_KEY"),
+        ):
+            if gk and not gk.startswith("REPLACE") and gk.strip() not in gemini_keys:
+                gemini_keys.append(gk.strip())
+        if gemini_keys:
             g_models = [os.getenv("GEMINI_MODEL")] if os.getenv("GEMINI_MODEL") else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
-            for g_model in g_models:
-                try:
-                    async with httpx.AsyncClient(timeout=15.0) as client:
-                        res = await client.post(
-                            "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                            headers={"Authorization": f"Bearer {google_key}", "Content-Type": "application/json"},
-                            json={
-                                "model": g_model,
-                                "messages": [
-                                    {"role": "system", "content": system_prompt},
-                                    {"role": "user", "content": user_message}
-                                ],
-                                "temperature": 0.2,
-                            }
-                        )
-                        if res.status_code == 200:
-                            data = res.json()
-                            choices = data.get("choices", [])
-                            if choices:
-                                raw_response = choices[0].get("message", {}).get("content", "").strip()
-                                if raw_response:
-                                    break
-                except Exception:
-                    pass
+            for google_key in gemini_keys:
+                for g_model in g_models:
+                    try:
+                        async with httpx.AsyncClient(timeout=15.0) as client:
+                            res = await client.post(
+                                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+                                headers={"Authorization": f"Bearer {google_key}", "Content-Type": "application/json"},
+                                json={
+                                    "model": g_model,
+                                    "messages": [
+                                        {"role": "system", "content": system_prompt},
+                                        {"role": "user", "content": user_message}
+                                    ],
+                                    "temperature": 0.2,
+                                }
+                            )
+                            if res.status_code == 200:
+                                data = res.json()
+                                choices = data.get("choices", [])
+                                if choices:
+                                    raw_response = choices[0].get("message", {}).get("content", "").strip()
+                                    if raw_response:
+                                        break
+                    except Exception:
+                        pass
+                if raw_response:
+                    break
 
     # 3. Deterministic Scoped Synthesis Engine (Guaranteed zero-failure agronomic response)
     if not raw_response:

@@ -64,6 +64,8 @@ class Settings(BaseSettings):
     
     OPENAI_API_KEY: Optional[str] = Field(default=None)
     GOOGLE_API_KEY: Optional[str] = Field(default=None)
+    GEMINI_API_KEY: Optional[str] = Field(default=None)
+    GEMINI_FALLBACK_API_KEY: Optional[str] = Field(default=None)
     ANTHROPIC_API_KEY: Optional[str] = Field(default=None)
     
     # Postgres direct connection (for migrations/legacy sqlalchemy)
