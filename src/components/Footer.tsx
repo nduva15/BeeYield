@@ -112,7 +112,7 @@ const Footer = () => {
             <ul className="space-y-3 text-sm">
               <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
                 <MessageSquare className="h-4 w-4 shrink-0 text-primary" />
-                <span>support@beeyield.com</span>
+                <a href="mailto:info@beeyield.com" className="hover:text-primary transition-colors">info@beeyield.com</a>
               </li>
             </ul>
           </div>

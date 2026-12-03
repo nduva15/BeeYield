@@ -309,8 +309,8 @@ export default function SupportPage({
             <Contact
               icon={Mail}
               label="Mail"
-              value="support@beeyield.com"
-              href="mailto:support@beeyield.com"
+              value="info@beeyield.com"
+              href="mailto:info@beeyield.com"
             />
             <Contact
               icon={Phone}
