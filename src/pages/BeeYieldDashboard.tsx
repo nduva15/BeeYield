@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { trackEvent, trackPageView } from '@/lib/analytics';
 import DashboardLayout from '@/components/beeyield/DashboardLayout';
 import { NavItem } from '@/components/beeyield/DashboardSidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -200,6 +201,11 @@ const BeeYieldDashboard: React.FC = () => {
 
         return null;
     }, [authLoading, loading, effectiveUser, effectiveEmail, hasCompletedOnboarding, apiaries.length, hives.length, devices.length, pendingOnboarding]);
+
+    React.useEffect(() => {
+        trackPageView(`/beeyield-dashboard?tab=${activeTab}`, `BeeYield Dashboard — ${activeTab}`);
+        trackEvent('dashboard_tab_view', { dashboard: 'beeyield', tab: activeTab });
+    }, [activeTab]);
 
     const [, startTabTransition] = React.useTransition();
 
