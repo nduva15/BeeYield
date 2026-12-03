@@ -713,6 +713,26 @@ def api_root():
 def health():
     return {"status": "ok", "message": "BeeYield API is running on Vercel"}
 
+
+try:
+    from api._signup_emails import send_signup_emails  # noqa: E402
+except ImportError:
+    from _signup_emails import send_signup_emails  # noqa: E402
+
+
+@app.post("/api/auth/signup-notify")
+@app.post("/api/auth/signup-notify/")
+async def auth_signup_notify(request: Request):
+    try:
+        payload = await request.json()
+        if not isinstance(payload, dict):
+            payload = {}
+    except Exception:
+        payload = {}
+    result = await asyncio.to_thread(send_signup_emails, payload)
+    status_code = 200 if result.get("ok") else 400
+    return JSONResponse(status_code=status_code, content=result)
+
 @app.get("/api/v1/sensors/{serial}/telemetry")
 def get_apisense_sensor_telemetry(serial: str):
     clean_serial = serial.strip().upper()

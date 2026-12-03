@@ -3,6 +3,7 @@ import SEO from "@/components/SEO";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from "@/lib/googleAuth";
+import { notifySignupEmails } from "@/lib/signupNotifications";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from "@/lib/authRedirect";
 import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
@@ -181,6 +182,14 @@ export default function Auth() {
 
         // Case 2: Auto-confirmed / immediate session returned
         if (data?.session) {
+          void notifySignupEmails({
+            email: cleanEmail,
+            fullName: fullName.trim(),
+            phone: phone.trim(),
+            country,
+            source: "beeyield",
+            emailConfirmed: true,
+          });
           try {
             const p = {
               id: data.session.user.id,
@@ -201,6 +210,14 @@ export default function Auth() {
         }
 
         // Case 3: Email confirmation required
+        void notifySignupEmails({
+          email: cleanEmail,
+          fullName: fullName.trim(),
+          phone: phone.trim(),
+          country,
+          source: "beeyield",
+          emailConfirmed: false,
+        });
         setSignupPendingConfirmation(true);
         toast.success("Account created! A confirmation email has been sent.");
       } else {

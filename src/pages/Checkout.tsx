@@ -970,7 +970,7 @@ const Checkout = () => {
                                                     <div className="grid gap-2 mb-4">
                                                         <Label className="text-sm font-bold mb-2">Select a Saved Card</Label>
                                                         {savedCards.map(card => (
-                                                            <div 
+                                                            <div
                                                                 key={card.id}
                                                                 onClick={() => {
                                                                     setStripePaymentMethodId(card.stripe_payment_method_id);
@@ -995,9 +995,9 @@ const Checkout = () => {
                                                                 {stripePaymentMethodId === card.stripe_payment_method_id && <CheckCircle2 className="w-5 h-5 text-primary" />}
                                                             </div>
                                                         ))}
-                                                        <Button 
-                                                            variant="ghost" 
-                                                            size="sm" 
+                                                        <Button
+                                                            variant="ghost"
+                                                            size="sm"
                                                             onClick={() => {
                                                                 setStripePaymentMethodId(null);
                                                                 setStripeCardReady(false);
@@ -1041,7 +1041,7 @@ const Checkout = () => {
                                                         />
                                                     </div>
                                                 )}
-                                                
+
                                                 {stripeCardReady && (
                                                     <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
                                                         <CheckCircle2 className="w-5 h-5 text-[#1B9157]" />
@@ -1251,33 +1251,32 @@ const Checkout = () => {
                                         </div>
                                     </div>
                                 ) : (
-                                <div className="flex gap-4">
-                                    <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
-                                        Back
-                                    </Button>
-                                    <Button
-                                        onClick={handlePlaceOrder}
-                                        disabled={isProcessing}
-                                        className={`flex-1 rounded-full h-12 text-lg font-bold ${
-                                            paymentMethod === 'mpesa'
-                                                ? 'bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20'
-                                                : 'bg-gradient-to-r from-primary to-amber-600 shadow-glow'
-                                        }`}
-                                    >
-                                        {isProcessing ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                                                Sending STK Prompt...
-                                            </>
-                                        ) : (
-                                            <>
-                                                <Smartphone className="mr-2 w-5 h-5" />
-                                                {paymentMethod === 'mpesa' ? 'Send M-Pesa Prompt' : 'Pay Now'} {formatPrice(totalPayable)}
-                                                <ArrowRight className="ml-2 w-5 h-5" />
-                                            </>
-                                        )}
-                                    </Button>
-                                </div>
+                                    <div className="flex gap-4">
+                                        <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
+                                            Back
+                                        </Button>
+                                        <Button
+                                            onClick={handlePlaceOrder}
+                                            disabled={isProcessing}
+                                            className={`flex-1 rounded-full h-12 text-lg font-bold ${paymentMethod === 'mpesa'
+                                                    ? 'bg-[#1B9157] hover:bg-[#157847] text-white shadow-lg shadow-emerald-600/20'
+                                                    : 'bg-gradient-to-r from-primary to-amber-600 shadow-glow'
+                                                }`}
+                                        >
+                                            {isProcessing ? (
+                                                <>
+                                                    <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                                    Sending STK Prompt...
+                                                </>
+                                            ) : (
+                                                <>
+                                                    <Smartphone className="mr-2 w-5 h-5" />
+                                                    {paymentMethod === 'mpesa' ? 'Send M-Pesa Prompt' : 'Pay Now'} {formatPrice(totalPayable)}
+                                                    <ArrowRight className="ml-2 w-5 h-5" />
+                                                </>
+                                            )}
+                                        </Button>
+                                    </div>
                                 )}
                             </Card>
                         )}

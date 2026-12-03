@@ -123,7 +123,7 @@ const AuthCallback = () => {
                         // auto-creates the platform profile if it does not exist yet.
                         // Only the CEBA admin portal restricts access to pre-authorized admins.
                         const shouldCreatePlatformProfile =
-                            storedBackend !== 'ceba' || isAdminUser;
+                            storedBackend !== 'ceba' || callbackState.intent === 'signup' || isAdminUser;
 
                         if (!profileStatus.exists && !shouldCreatePlatformProfile) {
                             await activeClient.auth.signOut();

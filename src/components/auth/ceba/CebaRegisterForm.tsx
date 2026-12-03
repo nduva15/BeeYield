@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
-import { buildAuthCallbackUrl } from '@/lib/authRedirect';
+import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
 
 interface CebaRegisterFormProps {
@@ -68,9 +68,9 @@ const CebaRegisterForm: React.FC<CebaRegisterFormProps> = ({
         try {
             localStorage.setItem(getBackendStorageKey('ceba', 'authReturnTo'), '/ceba');
             localStorage.setItem(getBackendStorageKey('ceba', 'authBackend'), 'ceba');
-            localStorage.setItem(getBackendStorageKey('ceba', 'authIntent'), 'signup');
+            persistAuthRedirectState({ backend: 'ceba', returnTo: '/ceba', intent: 'signup' });
             const redirectTo = buildAuthCallbackUrl({ backend: 'ceba', returnTo: '/ceba', intent: 'signup' });
-            const { error } = await signInWithGoogle(undefined, 'ceba', { redirectTo });
+            const { error } = await signInWithGoogle({ intent: 'signup' }, 'ceba', { redirectTo });
             if (error) {
                 toast.error("Google signup failed", { description: error.message });
             }
