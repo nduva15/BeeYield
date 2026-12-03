@@ -1,103 +1,265 @@
-import { useState } from "react";
+import React, { useState } from "react";
+import { Link } from "react-router-dom";
 import {
-  Trees,
-  Sprout,
-  MapPin,
-  ArrowRight,
-  ShieldCheck,
-  HeartHandshake,
-  Sparkles,
-  Sun,
-  CheckCircle2,
-  Leaf,
-  Flower2,
-  Calendar,
-  Layers,
-  Award,
-  BookOpen,
-  ArrowLeft,
-  Droplets,
-  Heart,
-  Globe2,
   Activity,
-  Check,
+  ArrowRight,
+  CheckCircle2,
+  Cpu,
+  Droplets,
+  Flower2,
+  HeartHandshake,
+  Layers,
+  Leaf,
+  MapPin,
+  QrCode,
+  Radio,
+  Scale,
+  ShieldCheck,
+  Sprout,
+  Sun,
+  ThermometerSun,
+  TreePine,
+  Trees,
 } from "lucide-react";
+import { toast } from "sonner";
+
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { StoryHeroBackground } from "@/components/StoryHeroBackground";
 import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { toast } from "sonner";
-import { treeSpeciesData } from "@/components/beeyield/PandaMitiSection";
+import { StoryHeroBackground } from "@/components/StoryHeroBackground";
+import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import SEO from "@/components/SEO";
+import { submitContactForm } from "@/services/contactService";
 
 export const richFloraData = [
   {
-    name: "Acacia senegal & Acacia tortilis",
+    name: "Acacia tortilis & Acacia senegal",
     localName: "All-Season Bee Acacia (Mgunga)",
-    role: "Deep-rooted dryland keystone providing critical drought-resilient nectar flushes and fixing natural nitrogen in soil.",
-    flowerType: "Dense, fragrant golden & cream flower spikes buzzing with honeybees.",
+    role: "Deep-rooted dryland keystone breaking compacted soils, fixing natural nitrogen, and casting cool canopy shade over hives.",
+    flowerType: "Fragrant cream-gold flower spikes across biannual dryland flushes.",
     beeImpact:
-      "Saves colonies from severe mid-season famine with light amber, enzyme-dense nectar.",
+      "Prevents mid-dry-season colony starvation with high-value, enzyme-dense acacia nectar.",
     pollinationNeed:
-      "Flowers depend 100% on honeybee cross-pollination to fertilize seed pods and naturally regenerate.",
-    blooms: "Biannual peak flushes (drought-resilient)",
+      "Relies on honey bee cross-pollination to fertilize seed pods and regenerate naturally.",
+    blooms: "Biannual dry-season flushes",
   },
   {
     name: "Melia volkensii",
     localName: "Mukau (Dryland Mahogany)",
-    role: "Fast-growing indigenous canopy providing cooling shade over hives and essential windbreaks for bee flight corridors.",
-    flowerType: "Delicate star-shaped lilac-white flowers with intense sweet scent.",
+    role: "Fast-growing indigenous timber and shade canopy creating windbreaks and cooler flight corridors in semi-arid Makueni.",
+    flowerType: "Clusters of fragrant lilac-white blossoms opening early in the season.",
     beeImpact:
-      "High-protein pollen burst that stimulates rapid queen laying and brood rearing before honey flows.",
+      "Supplies a strong early pollen and nectar pulse that accelerates queen laying and brood buildup.",
     pollinationNeed:
-      "Requires active bee visitation for successful pollination and propagation of high-value timber seed.",
-    blooms: "Early-season abundant floral nectar",
+      "Requires active insect pollination to produce viable dryland timber seed.",
+    blooms: "Early-season abundant bloom",
   },
   {
     name: "Moringa oleifera",
-    localName: "Miracle Pollen Tree (Mlonge)",
-    role: "Perennial blossom champion that thrives in semi-arid zones, sustaining both wild bees and community nutrition.",
-    flowerType: "Clusters of cream-white nectar-rich blossoms flowering 10 to 12 months a year.",
+    localName: "Mlonge (Pollen Champion)",
+    role: "Drought-tolerant perennial tree supporting continuous pollinator nutrition alongside smallholder food security.",
+    flowerType: "Cream-white nectar-rich blossom clusters flowering 10 to 12 months a year.",
     beeImpact:
-      "Continuous crude protein (24%+) pollen, boosting worker bee longevity and immune defense against pests.",
+      "Provides reliable high-protein pollen across dry months, strengthening worker bee longevity.",
     pollinationNeed:
-      "Every blossom requires bee pollination to set the long drumstick pods and nutrient-packed seeds.",
-    blooms: "Continuous year-round flowering",
+      "Depends on bee visits to set long drumstick pods and nutrient-rich seeds.",
+    blooms: "Near year-round flowering",
   },
   {
     name: "Adansonia digitata",
     localName: "African Baobab (Mbuyu)",
-    role: "Ancient water-storing monolith that anchors microclimates, shelters wild pollinator swarms, and halts soil erosion.",
-    flowerType:
-      "Magnificent nocturnal pendulous white blossoms with thousands of pollen-laden stamens.",
+    role: "Water-storing dryland anchor stabilizing soil moisture, moderating local microclimates, and sheltering wild bee colonies.",
+    flowerType: "Large pendulous white blossoms opening at dusk with dense pollen-bearing stamens.",
     beeImpact:
-      "Abundant twilight and dawn nectar reservoir, providing water and sugars during extreme heatwaves.",
+      "Offers twilight and dawn moisture and nectar during peak dryland heatwaves.",
     pollinationNeed:
-      "Flowers rely on twilight bee and bat pollination to produce vitamin C-rich baobab superfruit.",
-    blooms: "Nocturnal white blooms during rain onset",
+      "Relies on twilight pollinators to set vitamin-rich baobab fruit pods.",
+    blooms: "Rain-onset nocturnal blooms",
   },
   {
     name: "Tamarindus indica",
     localName: "Tamarind (Mkwaju)",
-    role: "Dense evergreen shade tree that protects hives from scorching 38°C dryland heatwaves while reviving degraded soils.",
-    flowerType: "Yellow-and-red orchid-like blossoms producing aromatic high-sugar nectar.",
+    role: "Dense evergreen shade canopy shielding beehives from >38 °C dryland exposure while regenerating degraded farm borders.",
+    flowerType: "Yellow-and-red orchid-like blossoms rich in concentrated sugars.",
     beeImpact:
-      "Supplies bees with thick, antioxidant-rich honey stores that prevent colony starvation in dry spells.",
+      "Builds dense late-season honey stores that carry colonies safely through dry months.",
     pollinationNeed:
-      "Must have honeybees to transfer pollen across flowers to set fruit pods and produce viable seeds.",
-    blooms: "Late dry-season bridging blossoms",
+      "Requires honey bee pollen transfer to produce full tamarind fruit pods.",
+    blooms: "Late dry-season bridge",
   },
   {
     name: "Balanites aegyptiaca",
     localName: "Desert Date (Mnyara)",
-    role: "Spiny, ultra-drought-hardy native tree that thrives where other plants perish, anchoring shifting soils.",
-    flowerType:
-      "Greenish-yellow fragrant blossoms blooming right when surrounding grasses dry out.",
+    role: "Ultra-drought-hardy native dryland tree thriving in arid soils where conventional crops fail.",
+    flowerType: "Fragrant greenish-yellow flowers blooming while surrounding grasslands are dormant.",
     beeImpact:
-      "Essential emergency forage buffer when other flora is dormant, keeping colonies alive and strong.",
+      "Acts as an emergency dry-season forage reserve that prevents colony absconding.",
     pollinationNeed:
-      "Critically dependent on honeybee visits for cross-pollination to yield oil-rich desert dates.",
-    blooms: "Mid-drought emergency blossom flush",
+      "Depends on honey bee cross-pollination to set oil-rich desert date fruit.",
+    blooms: "Mid-drought emergency flush",
+  },
+];
+
+const PROBLEMS = [
+  {
+    number: "01",
+    title: "27.2% Seasonal Colony Loss & Dry-Season Famine",
+    stat: "27.2% Kenya Loss Rate",
+    source: "icipe 2023/24 survey (21.3% Sub-Saharan Africa average, PLOS ONE)",
+    description:
+      "Prolonged dry spells across Kibwezi and Makueni strip away flowering forage. When pollen and nectar disappear for months, honey bee colonies starve, weaken against pests, or abscond entirely.",
+    icon: Flower2,
+  },
+  {
+    number: "02",
+    title: "Extreme >40 °C Dryland Heat Stress on Brood",
+    stat: "34.5–35.5 °C Brood Target",
+    source: "Open unshaded yards routinely exceed 38–40 °C",
+    description:
+      "Deforestation and charcoal clearing leave apiaries exposed to direct equatorial heat. Worker bees are forced off crop pollination to fan hives and haul water just to prevent brood collapse.",
+    icon: ThermometerSun,
+  },
+  {
+    number: "03",
+    title: "Hardpan Soils & Broken Crop Pollination",
+    stat: "85%+ Flora Need Bees",
+    source: "Native dryland trees & Makueni smallholder orchards",
+    description:
+      "Bare, sun-baked dryland soil forms impermeable crusts that shed rainwater as flash runoff instead of recharging aquifers—leaving fewer flowering trees, weaker bee populations, and lower orchard fruit set.",
+    icon: Sun,
+  },
+];
+
+const SOLUTIONS = [
+  {
+    number: "01",
+    title: "Staggered All-Season Bee Forage Corridors",
+    description:
+      "We plant mixed native dryland species—Acacia tortilis, Acacia mellifera, Melia volkensii (Mukau), Moringa, Baobab, Tamarind, and Desert Date—whose flowering calendars overlap so bees always have nectar and pollen.",
+    outcome: "Eliminates dry-season pollen gaps around Makueni apiaries and farms",
+    icon: Sprout,
+  },
+  {
+    number: "02",
+    title: "Living Canopy Shade & Deep Aquifer Recharge",
+    description:
+      "Deep taproots (15m+) break dryland hardpans so seasonal rains soak into groundwater instead of eroding topsoil, while mature acacia and mukau canopies keep hive surfaces up to 6 °C cooler than bare ground.",
+    outcome: "Up to 6 °C microclimate cooling + natural windbreaks for flight paths",
+    icon: Droplets,
+  },
+  {
+    number: "03",
+    title: "Community Nurseries + 50/50 Beekeeping Economics",
+    description:
+      "Youth and women tree nurseries in Kibwezi and Makueni propagate and tend saplings alongside BeeYield's 50/50 ethical honey harvest model—replacing charcoal cutting with steady nursery, honey, and orchard income.",
+    outcome: "Local stewardship that keeps planted seedlings alive past year one",
+    icon: HeartHandshake,
+  },
+];
+
+const TECH_AND_IDEA_MODULES = [
+  {
+    tag: "Core Idea",
+    title: "Trees as Measurable Pollination Infrastructure",
+    description:
+      "Most tree-planting drives plant seedlings and walk away without knowing if trees survived or helped local ecosystems. BeeYield ties reforestation directly to working hives, crop pollination contracts, and QR-traceable honey—so tree growth is funded and verified by active agriculture.",
+    icon: Layers,
+    linkTo: "/impact",
+    linkLabel: "Read 2020–2026 Impact Report",
+  },
+  {
+    tag: "In-Hive Partnership • ApiSense (Poland)",
+    title: "20 Live ApiSense VitalSensor Probes",
+    description:
+      "BeeYield does not build in-hive hardware; through our June 2026 partnership with ApiSense, 20 biocompatible in-hive probes monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
+    icon: Radio,
+    linkTo: "/diseases",
+    linkLabel: "Explore Colony Health",
+  },
+  {
+    tag: "In-Land Platform • PLIP & Intelligent Hives",
+    title: "PLIP Microclimate & Under-Hive Load-Cell Scales",
+    description:
+      "BeeYield's Pollination Land Insight Platform (PLIP) pairs with Intelligent Hives under-hive electronic scales (150 kg capacity, 0.1 kg resolution, solar LTE-M/NB-IoT) to log nectar-flow weight surges whenever Acacia, Mango, and Citrus corridors bloom.",
+    icon: Scale,
+    linkTo: "/in-land-pollination",
+    linkLabel: "Explore In Land Platform",
+  },
+  {
+    tag: "AI & Traceability • Ceba AI + HoneyTrace",
+    title: "Ceba AI Weather Routing & QR Jar Provenance",
+    description:
+      "Ceba AI blends 10-minute Open-Meteo weather forecasts, browser bioacoustic screening, and hive data to guide apiary placement, while every HoneyTrace QR jar links buyers directly to the Makueni floral corridor, 50/50 bee reserve, and Panda Miti restoration record.",
+    icon: Cpu,
+    linkTo: "/traceability",
+    linkLabel: "Verify a Honey Batch",
+  },
+];
+
+const ACHIEVEMENTS = [
+  {
+    value: "2,500+",
+    label: "Indigenous Trees Planted",
+    detail:
+      "Phase 1 established across Kibwezi and Makueni corridors (Acacia, Mukau, Moringa) toward our 45,000-tree goal, offsetting ~3.0 tons CO₂/yr today.",
+  },
+  {
+    value: "184+ Hives",
+    label: "2.4M+ Honey Bees Protected",
+    detail:
+      "Scaled from 4 traditional log hives in Dec 2020 to 184+ colonies protected with canopy shade, anti-termite stands, and 0% honey-badger loss over 5+ years.",
+  },
+  {
+    value: "105+ Acres",
+    label: "Makueni Farms Pollinated",
+    detail:
+      "Active pollination across mango, citrus, maize, beans, sunflower, vegetables, and agroforestry blocks (9–18% observed mango yield lift) with 50+ farmers trained.",
+  },
+  {
+    value: "23 Units",
+    label: "Live Partner IoT Fleet (2026)",
+    detail:
+      "20 ApiSense in-hive VitalSensor probes, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
+  },
+  {
+    value: "843.0 kg",
+    label: "50/50 Ethical Raw Honey",
+    detail:
+      "Harvested across 423 verified batches (2020–2026) with an equal 843.0 kg left inside the hives so colonies thrive through dry seasons.",
+  },
+  {
+    value: "Up to 6 °C",
+    label: "Measured Canopy Cooling",
+    detail:
+      "Acacia and Mukau shade canopies lower apiary surface temperatures by up to 6 °C versus open bare ground during dryland heat peaks.",
+  },
+];
+
+const MILESTONES = [
+  {
+    period: "Dec 2020 – 2022",
+    title: "Dryland Roots in Kibwezi",
+    detail:
+      "Started with 4 traditional log hives on half an acre in Kibwezi, Makueni County. Observed firsthand how native acacia canopies kept colonies alive during drought while exposed hives absconded.",
+  },
+  {
+    period: "2023 – 2024",
+    title: "Project Panda Miti & Nursery Launch",
+    detail:
+      "Expanded Langstroth yards on elevated anti-termite stands with galvanized honey-badger shields and launched community-nurtured native tree planting across Kibwezi corridors.",
+  },
+  {
+    period: "2025",
+    title: "105+ Acres & Pollinator-Safe Farming",
+    detail:
+      "Reached a 300.0 kg annual honey harvest (150 batches) while expanding precision pollination contracts and pollinator-safe farming training across Makueni County.",
+  },
+  {
+    period: "June 2026 – Present",
+    title: "Telemetry-Verified Restoration",
+    detail:
+      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 23 live partner IoT units (ApiSense + Intelligent Hives) verifying hive microclimates and nectar flows in real time.",
   },
 ];
 
@@ -105,482 +267,782 @@ export default function PandaMitiPage() {
   const [pledgeTrees, setPledgeTrees] = useState<number>(10);
   const [donorName, setDonorName] = useState("");
   const [donorEmail, setDonorEmail] = useState("");
+  const [organization, setOrganization] = useState("");
+  const [submitting, setSubmitting] = useState(false);
   const [pledgeSubmitted, setPledgeSubmitted] = useState(false);
 
   const planted = 2500;
   const target = 45000;
-  const percentage = 5.6;
+  const percentage = Math.round((planted / target) * 1000) / 10; // 5.6%
   const remaining = target - planted;
+  const costPerTreeKes = 250;
 
-  const costPerTree = 250; // KES 250 per indigenous sapling nurture
-  const beesSavedPerTree = 250;
-  const flowersPollinatedPerTree = 5000;
-
-  const handlePledgeSubmit = (e: React.FormEvent) => {
+  const handlePledgeSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!donorName.trim() || !donorEmail.trim()) {
-      toast.error("Please provide your name and email to pledge seedlings.");
+      toast.error("Please enter your name and email address.");
       return;
     }
-    setPledgeSubmitted(true);
-    toast.success(
-      `Thank you ${donorName}! Your pledge to nurture ${pledgeTrees} trees around Kibwezi has been logged. You are helping save ${(pledgeTrees * beesSavedPerTree).toLocaleString()} bees!`,
-    );
+
+    setSubmitting(true);
+    try {
+      const nameParts = donorName.trim().split(/\s+/);
+      const firstName = nameParts[0] || donorName.trim();
+      const lastName = nameParts.slice(1).join(" ") || "Supporter";
+
+      await submitContactForm({
+        first_name: firstName,
+        last_name: lastName,
+        email: donorEmail.trim(),
+        phone: "N/A",
+        city: "Kibwezi",
+        state: "Makueni",
+        country: "Kenya",
+        inquiry_type: "general",
+        company: organization.trim() || "Individual Supporter",
+        topic: `Project Panda Miti Pledge — ${pledgeTrees} Trees`,
+        message: `Pledge to sponsor ${pledgeTrees} indigenous seedlings (estimated KES ${(pledgeTrees * costPerTreeKes).toLocaleString()}) in Kibwezi, Makueni County under Project Panda Miti.`,
+        form_specific_data: {
+          source: "panda_miti_page",
+          pledged_trees: pledgeTrees,
+          estimated_kes: pledgeTrees * costPerTreeKes,
+          organization: organization.trim() || "Individual",
+        },
+      });
+
+      setPledgeSubmitted(true);
+      toast.success(
+        `Thank you, ${firstName}! Your pledge for ${pledgeTrees} native seedlings in Makueni County has been recorded.`
+      );
+    } catch {
+      toast.error(
+        "We could not submit your pledge right now. Please try again or reach us via the Contact page."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
-    <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-300">
-      {/* Hero Banner */}
-      <section className="relative py-16 sm:py-24 overflow-hidden border-b border-border/40">
-        <StoryHeroBackground />
+    <BeeYieldPageShell>
+      <SEO
+        title="Project Panda Miti | Problem, Solution, Tech & 45,000-Tree Impact in Makueni"
+        description="Project Panda Miti restores 45,000 native bee-forage trees across Kibwezi and Makueni County, Kenya—solving dry-season bee famine and heat stress with telemetry-backed agroforestry. 2,500+ trees planted."
+        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, ApiSense telemetry, PLIP pollination, BeeYield"
+        url="/panda-miti"
+        image="/images/apiary/beeyield-apiary-04.jpg"
+      />
 
-        <div className="container max-w-5xl mx-auto px-4 sm:px-6 relative z-10 text-center">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 text-xs sm:text-sm font-semibold mb-6">
-            <Trees className="w-4 h-4 text-emerald-500 animate-pulse" />
-            <span>Tree Restoration • Saving Bee Colonies • Perennial Floral Corridors</span>
-            <span className="text-muted-foreground">•</span>
-            <span className="text-foreground font-bold">Kibwezi, Kenya</span>
+      {/* Hero Section */}
+      <section className="relative py-16 md:py-24 overflow-hidden border-b border-neutral-200 bg-white">
+        <StoryHeroBackground />
+        <div className="container mx-auto px-4 max-w-5xl text-center relative z-10">
+          <div className="mb-4">
+            <Badge
+              variant="outline"
+              className="px-4 py-1.5 rounded-full text-beeyield-green border-beeyield-green/30 bg-beeyield-green/5 font-bold uppercase tracking-wider text-xs inline-flex items-center gap-1.5"
+            >
+              <Trees className="w-3.5 h-3.5" />
+              Project Panda Miti • Kibwezi &amp; Makueni County, Kenya
+            </Badge>
           </div>
 
-          <h1 className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tight text-foreground leading-[1.1] mb-6">
-            Reforesting Kibwezi to{" "}
-            <span className="bg-gradient-to-r from-emerald-500 via-teal-400 to-amber-400 bg-clip-text text-transparent">
-              Save Bees
-            </span>{" "}
-            &amp; Restore Flowering Canopies
+          <h1 className="text-4xl md:text-6xl font-bold tracking-tight leading-[1.08] text-neutral-900 mb-6">
+            Restoring{" "}
+            <span className="text-beeyield-green">45,000 Native Trees</span> for
+            Bees, Soil &amp; Farms
           </h1>
 
-          <p className="text-base sm:text-xl text-muted-foreground max-w-3xl mx-auto leading-relaxed mb-8">
-            Panda Miti (<em>"Plant Trees"</em> in Swahili) is BeeYield’s signature ecological
-            restoration initiative. We are planting{" "}
-            <strong className="text-foreground font-semibold">45,000 indigenous trees</strong>{" "}
-            across semi-arid Kibwezi to restore depleted aquifers, save honeybee colonies from
-            seasonal famine, and cultivate endless canopies of pollinating flowers that depend on
-            bees for life.
+          <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
+            <em>Panda Miti</em> (&ldquo;Plant Trees&rdquo; in Swahili) is
+            BeeYield&apos;s dryland reforestation program in{" "}
+            <strong className="text-neutral-900">Makueni County</strong>. We pair
+            drought-hardy indigenous flowering canopies with live hive telemetry
+            and 50/50 ethical honey commerce to end dry-season bee starvation and
+            cool overheated apiaries.
           </p>
 
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs sm:text-sm text-muted-foreground max-w-4xl mx-auto">
-            <div className="flex flex-col items-center justify-center p-3 bg-card rounded-2xl border border-border/50 text-center shadow-sm">
-              <Trees className="w-5 h-5 text-emerald-500 mb-1" />
-              <span className="font-bold text-foreground">45,000 Trees</span>
-              <span className="text-[11px] text-muted-foreground">Target Reforestation</span>
-            </div>
-            <div className="flex flex-col items-center justify-center p-3 bg-card rounded-2xl border border-border/50 text-center shadow-sm">
-              <Heart className="w-5 h-5 text-amber-500 mb-1" />
-              <span className="font-bold text-foreground">184+ Colonies</span>
-              <span className="text-[11px] text-muted-foreground">Saved from Starvation</span>
-            </div>
-            <div className="flex flex-col items-center justify-center p-3 bg-card rounded-2xl border border-border/50 text-center shadow-sm">
-              <Flower2 className="w-5 h-5 text-teal-500 mb-1" />
-              <span className="font-bold text-foreground">50M+ Blossoms</span>
-              <span className="text-[11px] text-muted-foreground">Flowers Needing Bees</span>
-            </div>
-            <div className="flex flex-col items-center justify-center p-3 bg-card rounded-2xl border border-border/50 text-center shadow-sm">
-              <Sprout className="w-5 h-5 text-emerald-500 mb-1" />
-              <span className="font-bold text-foreground">Ecosystem Restoration</span>
-              <span className="text-[11px] text-muted-foreground">Youth Beekeeper Nurtured</span>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      {/* Progress & Live Telemetry Section */}
-      <section className="py-12 sm:py-16 bg-muted/20 border-b border-border/40">
-        <div className="container max-w-5xl mx-auto px-4 sm:px-6">
-          <div className="rounded-3xl border border-emerald-500/30 bg-card/90 backdrop-blur-xl p-6 sm:p-10 shadow-xl">
-            <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 mb-6">
-              <div>
-                <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                  <Sprout className="w-4 h-4 text-emerald-500" /> Live Kibwezi Ecosystem Restoration
-                </span>
-                <h2 className="text-2xl sm:text-3xl font-black text-foreground mt-1">
-                  Planting Progress: {planted.toLocaleString()} of {target.toLocaleString()}{" "}
-                  Indigenous Trees
-                </h2>
-              </div>
-              <Badge
+          {/* Section Jump Links */}
+          <div className="flex flex-wrap justify-center gap-2.5 mb-10">
+            {[
+              { id: "problem", label: "01. The Problem" },
+              { id: "solution", label: "02. Our Solution" },
+              { id: "tech-idea", label: "03. Our Tech & Idea" },
+              { id: "what-we-have-done", label: "04. What We Have Done" },
+            ].map((nav) => (
+              <Button
+                key={nav.id}
+                type="button"
                 variant="outline"
-                className="border-emerald-500/40 text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 font-bold text-sm px-3.5 py-1"
+                size="sm"
+                className="rounded-xl border-neutral-200 bg-white text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
+                onClick={() =>
+                  document
+                    .getElementById(nav.id)
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
               >
-                {percentage}% Phase 1 Verified
-              </Badge>
-            </div>
+                {nav.label}
+              </Button>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              className="rounded-xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold px-4"
+              onClick={() =>
+                document
+                  .getElementById("support")
+                  ?.scrollIntoView({ behavior: "smooth" })
+              }
+            >
+              Sponsor Seedlings
+              <ArrowRight className="w-4 h-4 ml-1.5" />
+            </Button>
+          </div>
 
-            {/* Visual Progress Bar */}
-            <div className="space-y-2 mb-8">
-              <div className="h-5 w-full bg-muted rounded-full overflow-hidden p-0.5 border border-emerald-500/25">
-                <div
-                  className="h-full bg-gradient-to-r from-emerald-500 via-teal-500 to-amber-500 rounded-full transition-all duration-1000 relative shadow-sm"
-                  style={{ width: `${percentage}%` }}
-                >
-                  <div className="absolute inset-0 bg-white/20 animate-pulse" />
-                </div>
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground font-medium px-1">
-                <span>Phase 1 Established: 2,500 Flowering Seedlings</span>
-                <span>Target Horizon: 45,000 Mature Trees</span>
-              </div>
+          {/* Key Snapshot Metrics */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 text-left">
+            <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
+              <p className="text-2xl md:text-3xl font-bold text-neutral-900">
+                2,500+
+              </p>
+              <p className="text-xs font-bold text-beeyield-green mt-1">
+                Planted Toward 45,000
+              </p>
+              <p className="text-xs text-neutral-600 font-normal mt-1">
+                Phase 1 verified in Kibwezi &amp; Makueni
+              </p>
             </div>
-
-            {/* Stat Cards */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 pt-4 border-t border-border/50">
-              <div className="p-3.5 rounded-2xl bg-background/80 border border-border/50 text-center">
-                <p className="text-[11px] font-semibold text-muted-foreground">
-                  Trees Planting for Ecosystem Restoration
-                </p>
-                <p className="text-xl sm:text-2xl font-black text-emerald-600 dark:text-emerald-400 mt-0.5">
-                  {planted.toLocaleString()}
-                </p>
-                <span className="text-[10px] text-muted-foreground">Native acacia &amp; mukau</span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-background/80 border border-border/50 text-center">
-                <p className="text-[11px] font-semibold text-muted-foreground">
-                  Bees Saved from Famine
-                </p>
-                <p className="text-xl sm:text-2xl font-black text-amber-500 mt-0.5">11.2M+</p>
-                <span className="text-[10px] text-muted-foreground">Across 184+ colonies</span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-background/80 border border-border/50 text-center">
-                <p className="text-[11px] font-semibold text-muted-foreground">
-                  Pollinating Flowers Fed
-                </p>
-                <p className="text-xl sm:text-2xl font-black text-teal-600 dark:text-teal-400 mt-0.5">
-                  50M+
-                </p>
-                <span className="text-[10px] text-muted-foreground">Annual blossom capacity</span>
-              </div>
-              <div className="p-3.5 rounded-2xl bg-background/80 border border-border/50 text-center">
-                <p className="text-[11px] font-semibold text-muted-foreground">Forage Corridors</p>
-                <p className="text-xl sm:text-2xl font-black text-foreground mt-0.5">8 Zones</p>
-                <span className="text-[10px] text-muted-foreground">105+ acres revitalized</span>
-              </div>
+            <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
+              <p className="text-2xl md:text-3xl font-bold text-neutral-900">
+                Up to 6 °C
+              </p>
+              <p className="text-xs font-bold text-beeyield-green mt-1">
+                Apiary Shade Cooling
+              </p>
+              <p className="text-xs text-neutral-600 font-normal mt-1">
+                Lower surface heat vs. open dryland ground
+              </p>
+            </div>
+            <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
+              <p className="text-2xl md:text-3xl font-bold text-neutral-900">
+                3.0 t/yr
+              </p>
+              <p className="text-xs font-bold text-beeyield-green mt-1">
+                CO₂ Offset Today
+              </p>
+              <p className="text-xs text-neutral-600 font-normal mt-1">
+                Scaling as 45,000-tree canopy matures
+              </p>
+            </div>
+            <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
+              <p className="text-2xl md:text-3xl font-bold text-neutral-900">
+                184+ Hives
+              </p>
+              <p className="text-xs font-bold text-beeyield-green mt-1">
+                105+ Pollinated Acres
+              </p>
+              <p className="text-xs text-neutral-600 font-normal mt-1">
+                Backed by 23 live partner IoT units
+              </p>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Narrative & Strategic Pillars */}
-      <section className="py-16 sm:py-20">
-        <div className="container max-w-5xl mx-auto px-4 sm:px-6">
-          <div className="text-center max-w-3xl mx-auto mb-12">
-            <h2 className="text-3xl sm:text-4xl font-black text-foreground tracking-tight mb-3">
-              The Symbiosis: Trees, Bees &amp; Pollinating Flowers
+      {/* 01. THE PROBLEM */}
+      <section
+        id="problem"
+        className="scroll-mt-20 py-16 md:py-20 bg-[#FAFAF8] border-b border-neutral-200"
+      >
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="max-w-3xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              01 • The Problem
+            </p>
+            <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+              Why Dryland Bees &amp; Farms Are Losing Ground
             </h2>
-            <p className="text-muted-foreground text-sm sm:text-base leading-relaxed">
-              When dryland forests disappear, bees starve, flowering plants fail to produce seed,
-              and agricultural yields plummet. Panda Miti restores this unbroken biological cycle.
+            <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+              In semi-arid Makueni County, deforestation doesn&apos;t only clear
+              trees—it wipes out the shade, soil moisture, and flowering food web
+              that both honey bees and commercial fruit crops depend on.
             </p>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-16">
-            <div className="p-6 rounded-3xl bg-card border border-border/60 hover:border-emerald-500/40 transition-colors shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 flex items-center justify-center mb-4">
-                  <Trees className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-foreground text-lg mb-2">
-                  1. Tree Restoration &amp; Aquifers
-                </h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-4">
-                  Indigenous dryland trees sink taproots 15+ meters deep. They break sun-baked
-                  hardpans, draw deep water to the surface, cool microclimates by up to 3.5°C, and
-                  create shaded canopies that prevent blooming flowers from drying out under the
-                  intense equatorial sun.
-                </p>
-              </div>
-              <div className="pt-3 border-t border-border/40 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-                ✓ Groundwater recharged &amp; desertification halted
-              </div>
-            </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {PROBLEMS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <Card
+                  key={item.number}
+                  className="bg-white border-neutral-200 rounded-2xl shadow-sm flex flex-col justify-between"
+                >
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="w-10 h-10 rounded-xl bg-neutral-100 text-neutral-900 flex items-center justify-center">
+                        <Icon className="w-5 h-5 text-beeyield-green" />
+                      </div>
+                      <span className="font-mono text-xs font-bold text-neutral-500">
+                        PROBLEM {item.number}
+                      </span>
+                    </div>
 
-            <div className="p-6 rounded-3xl bg-card border border-border/60 hover:border-amber-500/40 transition-colors shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-4">
-                  <Heart className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-foreground text-lg mb-2">
-                  2. Saving Bees from Famine
-                </h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-4">
-                  Prolonged dry seasons in semi-arid Kenya trigger lethal pollen deficits. Staggered
-                  plantings of Acacia, Mukau, and Moringa ensure continuous, uninterrupted nectar
-                  flows throughout the dry months, completely preventing seasonal colony starvation
-                  and absconding.
-                </p>
-              </div>
-              <div className="pt-3 border-t border-border/40 text-xs font-semibold text-amber-500">
-                ✓ Over 184+ colonies &amp; wild swarms preserved
-              </div>
-            </div>
+                    <div>
+                      <p className="font-mono text-xs font-bold text-beeyield-green mb-1">
+                        {item.stat}
+                      </p>
+                      <h3 className="text-xl font-bold text-neutral-900 leading-snug">
+                        {item.title}
+                      </h3>
+                    </div>
 
-            <div className="p-6 rounded-3xl bg-card border border-border/60 hover:border-teal-500/40 transition-colors shadow-sm flex flex-col justify-between">
-              <div>
-                <div className="w-12 h-12 rounded-2xl bg-teal-500/10 text-teal-600 dark:text-teal-400 flex items-center justify-center mb-4">
-                  <Flower2 className="w-6 h-6" />
-                </div>
-                <h3 className="font-bold text-foreground text-lg mb-2">3. Flowers Needing Bees</h3>
-                <p className="text-muted-foreground text-sm leading-relaxed mb-4">
-                  Over 85% of dryland trees, flowering shrubs, and surrounding smallholder crops
-                  (mango, oranges, citrus, beans, sunflower and vegetables) cannot reproduce or set fruit without insect
-                  pollination. Honeybees deliver the vital pollen transfer that turns flowers into
-                  bountiful seeds and harvests.
-                </p>
-              </div>
-              <div className="pt-3 border-t border-border/40 text-xs font-semibold text-teal-600 dark:text-teal-400">
-                ✓ 50M+ blossoms fertilized &amp; crops boosted
-              </div>
-            </div>
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      {item.description}
+                    </p>
+
+                    <p className="text-xs text-neutral-500 font-normal pt-3 border-t border-neutral-200">
+                      {item.source}
+                    </p>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 02. OUR SOLUTION */}
+      <section
+        id="solution"
+        className="scroll-mt-20 py-16 md:py-20 bg-white border-b border-neutral-200"
+      >
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="max-w-3xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              02 • Our Solution
+            </p>
+            <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+              A Closed-Loop Canopy for Bees, Water &amp; Smallholders
+            </h2>
+            <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+              Instead of planting single-species monocultures, Panda Miti restores
+              multi-season indigenous bee pastures around Makueni apiaries and
+              partner orchards—nurtured by local youth and women nurseries.
+            </p>
           </div>
 
-          {/* Species Showcase with Detailed Pollination Symbiosis */}
-          <div className="rounded-3xl bg-card border border-border/70 p-6 sm:p-10 shadow-lg mb-16">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-14">
+            {SOLUTIONS.map((sol) => {
+              const Icon = sol.icon;
+              return (
+                <Card
+                  key={sol.number}
+                  className="bg-[#FAFAF8] border-neutral-200 rounded-2xl shadow-sm flex flex-col justify-between"
+                >
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-center justify-between">
+                      <div className="w-10 h-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <span className="font-mono text-xs font-bold text-neutral-500">
+                        SOLUTION {sol.number}
+                      </span>
+                    </div>
+
+                    <h3 className="text-xl font-bold text-neutral-900 leading-snug">
+                      {sol.title}
+                    </h3>
+
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      {sol.description}
+                    </p>
+
+                    <div className="pt-3 border-t border-neutral-200 flex items-start gap-2 text-xs font-bold text-beeyield-green">
+                      <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>{sol.outcome}</span>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+
+          {/* Native Tree Species Selected for Makueni */}
+          <div className="bg-[#FAFAF8] border border-neutral-200 rounded-3xl p-6 md:p-8">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 mb-8">
               <div>
-                <h3 className="text-xl sm:text-2xl font-black text-foreground">
-                  Flowering Trees Restored &amp; Their Bee Pollination Needs
-                </h3>
-                <p className="text-xs sm:text-sm text-muted-foreground">
-                  Every species is selected for its mutual biological contract: nourishing bees with
-                  nectar while relying on bees for cross-pollination.
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-1">
+                  100% Native &amp; Drought-Adapted Species
                 </p>
+                <h3 className="text-2xl md:text-3xl font-bold text-neutral-900">
+                  The 6 Keystone Trees We Plant in Makueni
+                </h3>
               </div>
-              <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-3 py-1 rounded-full border border-emerald-500/20">
-                100% Native &amp; Drought-Hardy
-              </span>
+              <Badge
+                variant="outline"
+                className="w-fit border-beeyield-green/30 text-beeyield-green bg-white font-bold text-xs px-3 py-1"
+              >
+                Year-Round Overlapping Bloom Calendar
+              </Badge>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
-              {richFloraData.map((species, i) => (
+              {richFloraData.map((species) => (
                 <div
-                  key={i}
-                  className="p-5 rounded-2xl bg-muted/30 border border-border/50 flex flex-col justify-between space-y-4 hover:border-emerald-500/40 transition-colors"
+                  key={species.name}
+                  className="bg-white border border-neutral-200 rounded-2xl p-5 flex flex-col justify-between space-y-4"
                 >
-                  <div>
-                    <div className="font-bold text-foreground text-sm flex items-center gap-1.5 mb-0.5">
-                      <CheckCircle2 className="w-4 h-4 text-emerald-500 shrink-0" />
-                      <span>{species.name}</span>
-                    </div>
-                    <div className="text-emerald-600 dark:text-emerald-400 font-semibold text-xs mb-2.5">
-                      {species.localName}
+                  <div className="space-y-2.5">
+                    <div>
+                      <h4 className="text-base font-bold text-neutral-900">
+                        {species.name}
+                      </h4>
+                      <p className="text-xs font-bold text-beeyield-green mt-0.5">
+                        {species.localName}
+                      </p>
                     </div>
 
-                    <p className="text-xs text-muted-foreground leading-relaxed mb-3">
+                    <p className="text-xs text-neutral-600 font-normal leading-relaxed">
                       {species.role}
                     </p>
 
-                    <div className="space-y-2 text-xs">
-                      <div className="p-2.5 rounded-xl bg-background/60 border border-border/40">
-                        <span className="font-bold text-foreground block text-[11px] mb-0.5">
-                          🌸 Flower Profile:
-                        </span>
-                        <span className="text-muted-foreground text-[11px] leading-relaxed block">
-                          {species.flowerType}
-                        </span>
-                      </div>
-
-                      <div className="p-2.5 rounded-xl bg-amber-500/10 border border-amber-500/20">
-                        <span className="font-bold text-amber-600 dark:text-amber-400 block text-[11px] mb-0.5">
-                          🐝 How It Saves Bees:
-                        </span>
-                        <span className="text-muted-foreground text-[11px] leading-relaxed block">
+                    <div className="space-y-2 pt-1">
+                      <div className="p-2.5 rounded-xl bg-[#FAFAF8] border border-neutral-200">
+                        <p className="text-[11px] font-bold text-neutral-900">
+                          Value for Bees
+                        </p>
+                        <p className="text-xs text-neutral-600 font-normal mt-0.5 leading-relaxed">
                           {species.beeImpact}
-                        </span>
+                        </p>
                       </div>
-
-                      <div className="p-2.5 rounded-xl bg-teal-500/10 border border-teal-500/20">
-                        <span className="font-bold text-teal-600 dark:text-teal-400 block text-[11px] mb-0.5">
-                          🌱 Why Flowers Need Bees:
-                        </span>
-                        <span className="text-muted-foreground text-[11px] leading-relaxed block">
+                      <div className="p-2.5 rounded-xl bg-[#FAFAF8] border border-neutral-200">
+                        <p className="text-[11px] font-bold text-neutral-900">
+                          Why Flowers Need Bees
+                        </p>
+                        <p className="text-xs text-neutral-600 font-normal mt-0.5 leading-relaxed">
                           {species.pollinationNeed}
-                        </span>
+                        </p>
                       </div>
                     </div>
                   </div>
 
-                  <div className="pt-2 border-t border-border/40 text-[11px] text-muted-foreground font-medium flex items-center justify-between">
-                    <span>Bloom Timing:</span>
-                    <span className="font-bold text-foreground">{species.blooms}</span>
+                  <div className="pt-3 border-t border-neutral-200 flex items-center justify-between text-xs">
+                    <span className="text-neutral-500">Bloom Cycle</span>
+                    <span className="font-bold text-neutral-900">
+                      {species.blooms}
+                    </span>
                   </div>
                 </div>
               ))}
             </div>
           </div>
+        </div>
+      </section>
 
-          {/* The Closed-Loop Cycle Diagram Card */}
-          <div className="rounded-3xl bg-gradient-to-br from-emerald-50 via-card to-amber-50 border border-border/70 p-6 sm:p-8 mb-16 shadow-md">
-            <h4 className="text-center text-sm font-bold uppercase tracking-wider text-muted-foreground mb-6">
-              The Closed-Loop Ecological Restoration Cycle
-            </h4>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-4 text-center">
-              <div className="p-4 rounded-2xl bg-card/80 border border-border/60">
-                <div className="w-10 h-10 mx-auto rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-sm mb-2">
-                  1
-                </div>
-                <h5 className="font-bold text-foreground text-xs mb-1">Tree Reforestation</h5>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Youth beekeepers plant deep-root native trees that restore aquifers and halt
-                  erosion.
-                </p>
-              </div>
+      {/* 03. OUR TECH & IDEA */}
+      <section
+        id="tech-idea"
+        className="scroll-mt-20 py-16 md:py-20 bg-[#FAFAF8] border-b border-neutral-200"
+      >
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center mb-12">
+            <div className="lg:col-span-7 space-y-4">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                03 • Our Tech &amp; Idea
+              </p>
+              <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+                Connecting Every Tree to Live Hive Telemetry &amp; Honey Proof
+              </h2>
+              <p className="text-base md:text-lg text-neutral-600 font-normal leading-relaxed">
+                Our core idea is simple:{" "}
+                <strong className="text-neutral-900">
+                  don&apos;t treat tree planting as charity disconnected from
+                  farming.
+                </strong>{" "}
+                By embedding native canopies directly into BeeYield&apos;s
+                instrumented Makueni apiaries, we measure real cooling, nectar
+                flow, and colony survival—and fund new trees through traceable
+                honey and precision pollination.
+              </p>
+            </div>
 
-              <div className="p-4 rounded-2xl bg-card/80 border border-border/60">
-                <div className="w-10 h-10 mx-auto rounded-full bg-teal-500/10 text-teal-500 flex items-center justify-center font-bold text-sm mb-2">
-                  2
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl overflow-hidden border border-neutral-200 bg-white shadow-sm">
+                <div className="aspect-[16/10] bg-neutral-100 relative">
+                  <img
+                    src="/images/story/deployed-hive-antenna-2.png"
+                    alt="Instrumented BeeYield hive beneath dryland canopy in Kibwezi, Makueni County"
+                    className="w-full h-full object-cover"
+                  />
                 </div>
-                <h5 className="font-bold text-foreground text-xs mb-1">Perennial Flowers Bloom</h5>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Trees produce millions of seasonal and year-round blossoms with nectar and pollen.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-card/80 border border-border/60">
-                <div className="w-10 h-10 mx-auto rounded-full bg-amber-500/10 text-amber-500 flex items-center justify-center font-bold text-sm mb-2">
-                  3
+                <div className="p-4 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-xs font-bold text-neutral-900">
+                      Live Canopy &amp; Hive Telemetry
+                    </p>
+                    <p className="text-xs text-neutral-600 font-normal">
+                      Kibwezi, Makueni County • Active Since June 2026
+                    </p>
+                  </div>
+                  <Badge className="bg-beeyield-green text-white border-none text-xs font-bold shrink-0">
+                    23 Live Units
+                  </Badge>
                 </div>
-                <h5 className="font-bold text-foreground text-xs mb-1">Bees Saved from Famine</h5>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Colonies find abundant forage during peak drought, multiplying hive populations.
-                </p>
-              </div>
-
-              <div className="p-4 rounded-2xl bg-card/80 border border-border/60">
-                <div className="w-10 h-10 mx-auto rounded-full bg-emerald-500/10 text-emerald-500 flex items-center justify-center font-bold text-sm mb-2">
-                  4
-                </div>
-                <h5 className="font-bold text-foreground text-xs mb-1">Flowers Pollinated</h5>
-                <p className="text-[11px] text-muted-foreground leading-relaxed">
-                  Bees cross-pollinate blossoms, ensuring seed reproduction and farmer fruit yields.
-                </p>
               </div>
             </div>
           </div>
 
-          {/* Interactive Seedling Pledge Section */}
-          <div
-            id="support"
-            className="rounded-3xl border border-emerald-500/40 bg-gradient-to-r from-emerald-50 via-card to-amber-50 p-6 sm:p-12 shadow-2xl relative overflow-hidden"
-          >
-            <div className="max-w-2xl mx-auto text-center space-y-4 mb-8">
-              <div className="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-emerald-500/10 text-emerald-500 border border-emerald-500/30">
-                <Leaf className="w-7 h-7" />
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {TECH_AND_IDEA_MODULES.map((mod) => {
+              const Icon = mod.icon;
+              return (
+                <Card
+                  key={mod.title}
+                  className="bg-white border-neutral-200 rounded-2xl shadow-sm"
+                >
+                  <CardContent className="p-6 space-y-4">
+                    <div className="flex items-center gap-3">
+                      <div className="w-10 h-10 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center shrink-0">
+                        <Icon className="w-5 h-5" />
+                      </div>
+                      <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                        {mod.tag}
+                      </p>
+                    </div>
+
+                    <h3 className="text-xl font-bold text-neutral-900">
+                      {mod.title}
+                    </h3>
+
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      {mod.description}
+                    </p>
+
+                    <Link
+                      to={mod.linkTo}
+                      className="inline-flex items-center gap-1.5 text-sm font-bold text-beeyield-green hover:underline pt-1"
+                    >
+                      <span>{mod.linkLabel}</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+                  </CardContent>
+                </Card>
+              );
+            })}
+          </div>
+        </div>
+      </section>
+
+      {/* 04. WHAT WE HAVE DONE */}
+      <section
+        id="what-we-have-done"
+        className="scroll-mt-20 py-16 md:py-20 bg-white border-b border-neutral-200"
+      >
+        <div className="container mx-auto px-4 max-w-6xl">
+          <div className="max-w-3xl mb-10">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              04 • What We Have Done (2020–2026)
+            </p>
+            <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
+              Verified Field Progress in Makueni County
+            </h2>
+            <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
+              Every figure below reflects documented work across our Kibwezi and
+              Makueni apiaries, partner orchards, and community tree nurseries.
+            </p>
+          </div>
+
+          {/* Live Planting Progress Card */}
+          <div className="rounded-3xl bg-[#FAFAF8] border border-neutral-200 p-6 md:p-8 mb-10">
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-5">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green flex items-center gap-1.5">
+                  <TreePine className="w-4 h-4" />
+                  Live Makueni Reforestation Tracker
+                </p>
+                <h3 className="text-2xl md:text-3xl font-bold text-neutral-900 mt-1">
+                  {planted.toLocaleString()} of {target.toLocaleString()}{" "}
+                  Indigenous Trees Planted
+                </h3>
               </div>
-              <h3 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
-                Pledge or Sponsor Seedlings in Kibwezi
-              </h3>
-              <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-                Every seedling is nurtured by local youth beekeepers for ecosystem restoration
-                to guarantee survival and perennial blossom.
-              </p>
-              <div className="inline-flex flex-wrap justify-center gap-2 pt-1 text-xs">
-                <span className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 px-3 py-1 rounded-full font-bold border border-emerald-500/20">
-                  🌱 1 Tree = ~250 Bees Nourished
-                </span>
-                <span className="bg-teal-500/10 text-teal-600 dark:text-teal-400 px-3 py-1 rounded-full font-bold border border-teal-500/20">
-                  🌸 1 Tree = ~5,000 Blossoms Pollinated
+              <Badge className="w-fit bg-beeyield-green text-white border-none text-xs font-bold px-3.5 py-1.5">
+                {percentage}% Phase 1 Verified • {remaining.toLocaleString()} To Go
+              </Badge>
+            </div>
+
+            <div className="space-y-2">
+              <div className="h-4 w-full bg-white rounded-full overflow-hidden border border-neutral-200 p-0.5">
+                <div
+                  className="h-full bg-beeyield-green rounded-full transition-all duration-700"
+                  style={{ width: `${Math.max(percentage, 5.6)}%` }}
+                />
+              </div>
+              <div className="flex flex-wrap justify-between gap-2 text-xs text-neutral-600 font-normal">
+                <span>Established: 2,500+ native Acacia, Mukau &amp; Moringa trees</span>
+                <span className="font-mono font-bold text-neutral-900">
+                  Target Horizon: 45,000 Trees
                 </span>
               </div>
             </div>
+          </div>
+
+          {/* 6 Verified Achievements */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 mb-14">
+            {ACHIEVEMENTS.map((item) => (
+              <Card
+                key={item.label}
+                className="bg-white border-neutral-200 rounded-2xl shadow-sm"
+              >
+                <CardContent className="p-6 space-y-2">
+                  <p className="text-2xl md:text-3xl font-bold text-neutral-900">
+                    {item.value}
+                  </p>
+                  <p className="text-sm font-bold text-beeyield-green">
+                    {item.label}
+                  </p>
+                  <p className="text-xs md:text-sm text-neutral-600 font-normal leading-relaxed pt-1">
+                    {item.detail}
+                  </p>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+
+          {/* Field Evidence & 2020–2026 Timeline */}
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            <div className="lg:col-span-7 space-y-4">
+              <h3 className="text-xl md:text-2xl font-bold text-neutral-900">
+                Our Ground Track Record (2020–2026)
+              </h3>
+              <div className="space-y-4">
+                {MILESTONES.map((step) => (
+                  <div
+                    key={step.period}
+                    className="p-5 rounded-2xl bg-[#FAFAF8] border border-neutral-200 space-y-1.5"
+                  >
+                    <p className="font-mono text-xs font-bold text-beeyield-green">
+                      {step.period}
+                    </p>
+                    <h4 className="text-base font-bold text-neutral-900">
+                      {step.title}
+                    </h4>
+                    <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                      {step.detail}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5 space-y-4">
+              <div className="rounded-2xl overflow-hidden border border-neutral-200 bg-white">
+                <div className="aspect-[4/3] bg-neutral-100">
+                  <img
+                    src="/images/apiary/beeyield-apiary-04.jpg"
+                    alt="Acacia canopy dryland hive corridor in Kibwezi, Makueni County"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-4">
+                  <p className="text-xs font-bold text-neutral-900">
+                    Acacia Canopy &amp; Dryland Forage Zone
+                  </p>
+                  <p className="text-xs text-neutral-600 font-normal mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-beeyield-green shrink-0" />
+                    Kibwezi, Makueni County
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl overflow-hidden border border-neutral-200 bg-white">
+                <div className="aspect-[4/3] bg-neutral-100">
+                  <img
+                    src="/images/pollination/mango-orange-farm-wide.jpg"
+                    alt="Agroforestry and mango-citrus orchard border in Makueni County"
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+                <div className="p-4">
+                  <p className="text-xs font-bold text-neutral-900">
+                    Orchard &amp; Agroforestry Restoration Border
+                  </p>
+                  <p className="text-xs text-neutral-600 font-normal mt-0.5 flex items-center gap-1">
+                    <MapPin className="w-3.5 h-3.5 text-beeyield-green shrink-0" />
+                    Makueni Partner Farms (105+ Acres)
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* 05. SPONSOR / PLEDGE SEEDLINGS */}
+      <section
+        id="support"
+        className="scroll-mt-20 py-16 md:py-20 bg-[#FAFAF8]"
+      >
+        <div className="container mx-auto px-4 max-w-4xl">
+          <div className="rounded-3xl bg-white border border-neutral-200 p-6 md:p-12 shadow-sm">
+            <div className="text-center max-w-2xl mx-auto space-y-3 mb-8">
+              <div className="inline-flex items-center justify-center w-12 h-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green">
+                <Leaf className="w-6 h-6" />
+              </div>
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                Join Project Panda Miti
+              </p>
+              <h2 className="text-3xl md:text-4xl font-bold tracking-tight text-neutral-900">
+                Sponsor Native Seedlings in Makueni County
+              </h2>
+              <p className="text-sm md:text-base text-neutral-600 font-normal leading-relaxed">
+                Every seedling (KES {costPerTreeKes} nursery &amp; field care
+                benchmark) is propagated and tended by local youth and women
+                nurseries around Kibwezi and Makueni apiaries.
+              </p>
+            </div>
 
             {pledgeSubmitted ? (
-              <div className="max-w-md mx-auto p-6 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 text-center space-y-3">
-                <CheckCircle2 className="w-10 h-10 text-emerald-500 mx-auto" />
-                <h4 className="font-bold text-foreground text-lg">Pledge Registered!</h4>
-                <p className="text-xs text-muted-foreground">
-                  Our Kibwezi field coordinator will email you with your seedling planting certificate,
-                  planting corridor location, and bee impact report.
+              <div className="max-w-md mx-auto p-6 rounded-2xl bg-[#FAFAF8] border border-beeyield-green/30 text-center space-y-3">
+                <CheckCircle2 className="w-10 h-10 text-beeyield-green mx-auto" />
+                <h3 className="text-lg font-bold text-neutral-900">
+                  Pledge Received
+                </h3>
+                <p className="text-sm text-neutral-600 font-normal leading-relaxed">
+                  Thank you for supporting Project Panda Miti. Our Kibwezi field
+                  team will reach out with planting-corridor details and nursery
+                  updates.
                 </p>
                 <Button
+                  type="button"
                   variant="outline"
                   size="sm"
-                  onClick={() => setPledgeSubmitted(false)}
-                  className="rounded-xl text-xs"
+                  onClick={() => {
+                    setPledgeSubmitted(false);
+                    setDonorName("");
+                    setDonorEmail("");
+                    setOrganization("");
+                  }}
+                  className="rounded-xl border-neutral-300 font-bold"
                 >
-                  Pledge More Trees
+                  Submit Another Pledge
                 </Button>
               </div>
             ) : (
-              <form onSubmit={handlePledgeSubmit} className="max-w-xl mx-auto space-y-5">
-                {/* Seedling quantity selector */}
+              <form
+                onSubmit={handlePledgeSubmit}
+                className="max-w-xl mx-auto space-y-5"
+              >
                 <div>
-                  <label className="text-xs font-bold uppercase tracking-wider text-muted-foreground block mb-2 text-center">
-                    Select Seedlings to Plant:{" "}
-                    <span className="text-foreground text-sm font-black">{pledgeTrees} Trees</span>
+                  <label className="text-xs font-bold uppercase tracking-wider text-neutral-600 block mb-2.5 text-center">
+                    Choose Seedling Count:{" "}
+                    <span className="text-neutral-900 font-bold">
+                      {pledgeTrees} Native Trees
+                    </span>
                   </label>
-                  <div className="grid grid-cols-4 gap-2 mb-3">
-                    {[5, 10, 25, 50].map((count) => (
+                  <div className="grid grid-cols-5 gap-2 mb-4">
+                    {[5, 10, 25, 50, 100].map((count) => (
                       <button
                         type="button"
                         key={count}
                         onClick={() => setPledgeTrees(count)}
-                        className={`py-2 rounded-xl text-xs font-bold transition-all border ${
+                        className={`py-2.5 rounded-xl text-xs font-bold transition-all border ${
                           pledgeTrees === count
-                            ? "bg-emerald-600 text-white border-emerald-500 shadow-md"
-                            : "bg-background/80 text-muted-foreground border-border hover:border-emerald-500/40"
+                            ? "bg-beeyield-green text-white border-beeyield-green"
+                            : "bg-[#FAFAF8] text-neutral-700 border-neutral-200 hover:border-beeyield-green"
                         }`}
                       >
-                        {count} Trees
+                        {count}
                       </button>
                     ))}
                   </div>
 
-                  {/* Impact preview pill */}
-                  <div className="p-3 rounded-2xl bg-background/80 border border-border/60 mb-3 grid grid-cols-3 gap-2 text-center text-xs">
+                  <div className="grid grid-cols-2 gap-3 p-4 rounded-2xl bg-[#FAFAF8] border border-neutral-200 text-center">
                     <div>
-                      <span className="text-muted-foreground text-[10px] block">Field Cost</span>
-                      <span className="font-bold text-foreground">
-                        KES {(pledgeTrees * costPerTree).toLocaleString()}
-                      </span>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Nursery &amp; Care Estimate
+                      </p>
+                      <p className="text-lg font-bold text-neutral-900 mt-0.5 font-mono">
+                        KES {(pledgeTrees * costPerTreeKes).toLocaleString()}
+                      </p>
                     </div>
                     <div>
-                      <span className="text-muted-foreground text-[10px] block">Bees Saved</span>
-                      <span className="font-bold text-amber-500">
-                        ~{(pledgeTrees * beesSavedPerTree).toLocaleString()}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-muted-foreground text-[10px] block">
-                        Flowers Pollinated
-                      </span>
-                      <span className="font-bold text-teal-500">
-                        ~{(pledgeTrees * flowersPollinatedPerTree).toLocaleString()}
-                      </span>
+                      <p className="text-[11px] font-bold uppercase tracking-wider text-neutral-500">
+                        Planting Corridor
+                      </p>
+                      <p className="text-sm font-bold text-beeyield-green mt-1">
+                        Kibwezi, Makueni
+                      </p>
                     </div>
                   </div>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <Input
-                    placeholder="Your Full Name"
+                    placeholder="Full Name *"
                     value={donorName}
                     onChange={(e) => setDonorName(e.target.value)}
                     required
-                    className="rounded-xl bg-background/90"
+                    className="rounded-xl bg-white border-neutral-300"
                   />
                   <Input
                     type="email"
-                    placeholder="Your Email Address"
+                    placeholder="Email Address *"
                     value={donorEmail}
                     onChange={(e) => setDonorEmail(e.target.value)}
                     required
-                    className="rounded-xl bg-background/90"
+                    className="rounded-xl bg-white border-neutral-300"
                   />
                 </div>
+
+                <Input
+                  placeholder="Organization / Company (optional)"
+                  value={organization}
+                  onChange={(e) => setOrganization(e.target.value)}
+                  className="rounded-xl bg-white border-neutral-300"
+                />
 
                 <Button
                   type="submit"
                   size="lg"
-                  className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 shadow-xl shadow-emerald-900/30"
+                  disabled={submitting}
+                  className="w-full rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold h-12"
                 >
-                  Pledge {pledgeTrees} Trees for Kibwezi <ArrowRight className="ml-2 w-4 h-4" />
+                  {submitting
+                    ? "Submitting Pledge..."
+                    : `Pledge ${pledgeTrees} Native Trees for Makueni`}
+                  <ArrowRight className="ml-2 w-4 h-4" />
                 </Button>
               </form>
             )}
+
+            <div className="mt-8 pt-6 border-t border-neutral-200 flex flex-wrap items-center justify-center gap-4 text-xs font-bold">
+              <Link
+                to="/impact"
+                className="text-beeyield-green hover:underline inline-flex items-center gap-1"
+              >
+                <Activity className="w-3.5 h-3.5" />
+                2020–2026 Impact Report
+              </Link>
+              <Link
+                to="/partners"
+                className="text-beeyield-green hover:underline inline-flex items-center gap-1"
+              >
+                <ShieldCheck className="w-3.5 h-3.5" />
+                Partner With BeeYield
+              </Link>
+              <Link
+                to="/traceability"
+                className="text-beeyield-green hover:underline inline-flex items-center gap-1"
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                Trace Makueni Honey
+              </Link>
+            </div>
           </div>
         </div>
       </section>
-
-    </div>
+    </BeeYieldPageShell>
   );
 }
 

@@ -45,7 +45,7 @@ const PHOTOS = {
 const MOSAIC = [
   { src: PHOTOS.apiaryRow, tag: "Active apiary", caption: "Langstroth colonies on raised stands, Makueni", big: true },
   { src: PHOTOS.deployedHive1, tag: "Field link", caption: "Solar telemetry module on a field hive" },
-  { src: PHOTOS.hiveScale, tag: "In-hive", caption: "Load-cell scale tracking nectar flow" },
+  { src: PHOTOS.hiveScale, tag: "In-hive", caption: "Weight scale tracking nectar flow" },
   { src: PHOTOS.langstrothCloseup, tag: "Colony boxes", caption: "Locally built, painted for thermal control" },
   { src: PHOTOS.beekeeperTwilight, tag: "Apiary crew", caption: "Evening colony inspection" },
 ];
@@ -109,7 +109,7 @@ const SIGNALS = [
     where: "Inside the hive",
     title: "Colony vital signs",
     icon: Cpu,
-    body: "In-hive Apisense VitalSensor IoT devices (with BeeYield Sense expansion coming soon) continuously measure brood-nest warmth, humidity, load-cell weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
+    body: "In-hive Apisense VitalSensor IoT devices (with BeeYield Sense expansion coming soon) continuously measure brood-nest warmth, humidity, hive weight, and acoustic patterns — catching queen failure, chilled brood, or pre-swarm buildup before pollination stalls.",
     metrics: [["Brood core", "34–35 °C"], ["Weight Δ", "Nectar flow"], ["Acoustics", "Queen status"]],
     image: PHOTOS.apisenseCloseup,
     caption: "Forager bee walking across a BeeYield sensor board",

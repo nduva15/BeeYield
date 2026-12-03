@@ -24,7 +24,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
     heading: "Deployed IoT Hardware &",
     highlight: "Monitored Farms",
     intro:
-      "Authentic field photos from Makueni County showing our solar LTE gateways, under-hive load-cell scales, hive antenna stations, and the mango, citrus, and maize farms they support.",
+      "Authentic field photos from Makueni County showing our solar LTE gateways, weight scales, hive antenna stations, and the mango, citrus, and maize farms they support.",
     decks: [
       {
         badge: "Solar Gateways",
@@ -62,7 +62,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           {
             image: "/images/pollination/hive-scale-loadcell.png",
             title: "Under-Hive Electronic Scale",
-            subtitle: "Aluminium load-cell bar beneath wooden hive floor",
+            subtitle: "Weight scale placed under the hive floor",
             badge: "0.1 kg Precision",
             description: "Measures daily nectar flow gains, colony biomass, and sudden swarm departures around the clock.",
           },
@@ -183,7 +183,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
         slides: [
           {
             image: "/images/pollination/hive-scale-loadcell.png",
-            title: "Under-Hive Load-Cell Scale",
+            title: "Weight Scale",
             subtitle: "Continuous colony biomass & nectar flow weighing",
             badge: "Weight Telemetry",
             description: "Tracks daily honey accumulation, foraging returns, and sudden swarm weight drops.",
@@ -340,7 +340,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           },
           {
             image: "/images/diseases/hive-scale-loadcell.png",
-            title: "Under-Hive Load-Cell Scale",
+            title: "Weight Scale",
             subtitle: "Aluminium weighing bar under wooden hive floor",
             badge: "Weight Alerts",
             description: "Detects sudden biomass drops from swarming, robbing, or colony collapse immediately.",

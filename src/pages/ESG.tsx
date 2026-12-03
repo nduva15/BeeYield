@@ -270,7 +270,7 @@ const ESG = () => {
                   Biodiversity Stewardship & Carbon Offsets
                 </h3>
                 <p className="text-muted-foreground leading-relaxed">
-                  Through precision pollination across 105 and counting client acres and 2,500 indigenous trees planted so far toward our 45,000-tree goal in Makueni County, we have sequestered 3 tons of CO₂. Continuous under-hive load-cell telemetry verifies nectar flow rates without disrupting colony homeostasis.
+                  Through precision pollination across 105 and counting client acres and 2,500 indigenous trees planted so far toward our 45,000-tree goal in Makueni County, we have sequestered 3 tons of CO₂. Continuous weight scale monitoring verifies nectar flow rates without disrupting colony homeostasis.
                 </p>
                 <div className="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-200">
                   <div>

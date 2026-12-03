@@ -341,7 +341,7 @@ const Impact = () => {
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Scale className="h-5 w-5 text-blue-600 mb-2" />
                   <p className="text-xl font-black text-foreground">2</p>
-                  <p className="text-xs text-muted-foreground font-medium">Under-Hive Load-Cell Weight Scales</p>
+                  <p className="text-xs text-muted-foreground font-medium">Weight Scales</p>
                 </div>
               </div>
 

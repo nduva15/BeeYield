@@ -174,7 +174,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
   },
   {
     id: "under-hive-loadcell-scale",
-    title: "Under-Hive Electronic Load-Cell Scale & Solar Gateway",
+    title: "Weight Scale & Solar Gateway",
     category: "in-land",
     categoryLabel: "In-Land & Telemetry",
     hardwareOrCrop: "Intelligent Hives Scale (150 kg / 0.1 kg)",
@@ -183,7 +183,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     image: "/images/pollination/hive-scale-loadcell.png",
     thumbLabel: "Hive Scale",
     summary:
-      "Aluminium under-hive electronic load-cell scales track daily colony mass gains during nectar flow, foraging departure drops, and harvest readiness at 0.1 kg resolution without lifting the hive.",
+      "Weight scales under the hive track daily colony mass gains during nectar flow, foraging departure drops, and harvest readiness at 0.1 kg resolution without lifting the hive.",
     telemetryInsight:
       "Paired with solar LTE gateways to log net nectar gain per day and confirm when colonies have sufficient surplus for BeeYield's 50/50 ethical harvest rule.",
     highlights: [
@@ -478,7 +478,7 @@ const HONEY_DISPATCHES: HoneyDispatch[] = [
     category: "Ethical Stewardship",
     badge: "50/50 Bee Promise",
     description:
-      "We harvest only verified surplus honey and always leave half of the colony's stores inside the hive. Combined with under-hive load-cell scale curves, colonies stay nourished through dry seasons.",
+      "We harvest only verified surplus honey and always leave half of the colony's stores inside the hive. Combined with weight scale readings, colonies stay nourished through dry seasons.",
     image: "/images/apiary/beeyield-apiary-41.jpg",
     thumbLabel: "50/50 Harvest",
     highlights: [
