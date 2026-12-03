@@ -17,6 +17,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import ShopLoginForm from '@/components/auth/shop/ShopLoginForm';
 import ShopRegisterForm from '@/components/auth/shop/ShopRegisterForm';
 import { StripeCardForm } from '@/components/payments/StripeCardForm';
+import { StripeEmbeddedCheckoutForm } from '@/components/payments/StripeEmbeddedCheckoutForm';
 import { MpesaPaymentModal } from '@/components/payments/MpesaPaymentModal';
 import { initializeCheckout, CheckoutOrder, downloadInvoice, createStripePaymentIntent } from '@/services/shopService';
 import { adminService } from '@/services/adminService';
@@ -94,6 +95,9 @@ const Checkout = () => {
 
     // Stripe state
     const [stripeCardReady, setStripeCardReady] = useState(false);
+    const [embeddedStripeUnavailable, setEmbeddedStripeUnavailable] = useState(false);
+    const hasStripePublishableKey = Boolean((import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').trim().startsWith('pk_'));
+    const useEmbeddedStripeCheckout = hasStripePublishableKey && !embeddedStripeUnavailable;
     const [stripePaymentMethodId, setStripePaymentMethodId] = useState<string | null>(null);
     const [savedCards, setSavedCards] = useState<any[]>([]);
     const [loadCardsStatus, setLoadCardsStatus] = useState<'idle' | 'loading' | 'error'>('idle');
@@ -112,6 +116,38 @@ const Checkout = () => {
         postalCode: '',
         notes: '',
     });
+
+    // Verify Stripe Checkout Session when returning from Stripe redirect
+    useEffect(() => {
+        const params = new URLSearchParams(window.location.search);
+        const sessionId = params.get('session_id');
+        if (!sessionId) return;
+
+        let cancelled = false;
+        fetch(`/api/checkout-session/${encodeURIComponent(sessionId)}`)
+            .then((r) => r.json())
+            .then((data) => {
+                if (cancelled) return;
+                if (data?.payment_status === 'paid' || data?.status === 'complete') {
+                    setOrderNumber(data.order_number || `BY-${sessionId.slice(-8).toUpperCase()}`);
+                    if (data.order_id) setOrderId(data.order_id);
+                    if (data.amount_total) {
+                        const major = Math.round(data.amount_total / 100);
+                        setOrderedTotals((prev) => ({ ...prev, total: major }));
+                    }
+                    setPaymentMethod('card');
+                    clearCart();
+                    setCurrentStep('receipt');
+                    toast.success('Stripe payment confirmed! Your receipt is ready.');
+                    window.history.replaceState(null, '', window.location.pathname);
+                }
+            })
+            .catch((err) => console.warn('Could not verify Stripe session:', err));
+
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     // Prefill shipping and payment from user profile
     useEffect(() => {
@@ -204,7 +240,7 @@ const Checkout = () => {
                 setPaymentDetails({ ...paymentDetails, mpesaNumber: shippingDetails.phone });
             }
         }
-        if (paymentMethod === 'card' && !stripeCardReady) {
+        if (paymentMethod === 'card' && !stripeCardReady && !useEmbeddedStripeCheckout) {
             toast.error('Please verify your card using the secure form');
             return;
         }
@@ -973,7 +1009,16 @@ const Checkout = () => {
                                                     </div>
                                                 )}
 
-                                                {!stripePaymentMethodId && (
+                                                {!stripePaymentMethodId && useEmbeddedStripeCheckout && (
+                                                    <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex items-center gap-3 text-sm text-emerald-900">
+                                                        <CreditCard className="w-5 h-5 text-[#1B9157] shrink-0" />
+                                                        <span>
+                                                            Stripe Embedded Checkout will load on the final payment step with your full delivery total.
+                                                        </span>
+                                                    </div>
+                                                )}
+
+                                                {!stripePaymentMethodId && !useEmbeddedStripeCheckout && (
                                                     <div className="p-4 bg-muted/30 rounded-xl border border-border">
                                                         <StripeCardForm
                                                             mode="save"
@@ -1172,6 +1217,40 @@ const Checkout = () => {
                                         <p className="text-sm flex justify-between"><span>Delivery:</span> <span>{shippingDetails.city}, {shippingDetails.address}</span></p>
                                     </div>
                                 </div>
+                                {paymentMethod === 'card' && !isBypassActive && !stripePaymentMethodId && useEmbeddedStripeCheckout ? (
+                                    <div className="space-y-6">
+                                        <div className="p-5 bg-white rounded-2xl border border-border shadow-xs">
+                                            <StripeEmbeddedCheckoutForm
+                                                items={couponDiscount > 0 ? [] : [
+                                                    ...items.map((item) => ({
+                                                        name: item.name,
+                                                        unit_amount: Math.max(50, Math.round(item.price * 100)),
+                                                        quantity: item.quantity,
+                                                    })),
+                                                    ...(deliveryCost > 0 ? [{ name: 'Delivery', unit_amount: Math.round(deliveryCost * 100), quantity: 1 }] : []),
+                                                    ...(serviceFee > 0 ? [{ name: 'Service Fee', unit_amount: Math.round(serviceFee * 100), quantity: 1 }] : []),
+                                                    ...(taxAmount > 0 ? [{ name: 'VAT (16%)', unit_amount: Math.round(taxAmount * 100), quantity: 1 }] : []),
+                                                    ...(tipAmount > 0 ? [{ name: 'Beekeeper Tip', unit_amount: Math.round(tipAmount * 100), quantity: 1 }] : []),
+                                                ]}
+                                                totalAmountMajor={totalPayable}
+                                                currency="kes"
+                                                customerEmail={shippingDetails.email || user?.email || undefined}
+                                                orderId={orderId || undefined}
+                                                orderNumber={orderNumber || undefined}
+                                                onSuccess={() => {
+                                                    toast.success('Stripe payment completed!');
+                                                    handlePlaceOrder();
+                                                }}
+                                                onUnavailable={() => setEmbeddedStripeUnavailable(true)}
+                                            />
+                                        </div>
+                                        <div className="flex justify-start">
+                                            <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
+                                                Back
+                                            </Button>
+                                        </div>
+                                    </div>
+                                ) : (
                                 <div className="flex gap-4">
                                     <Button variant="outline" onClick={handleBackStep} className="rounded-full px-8">
                                         Back
@@ -1199,6 +1278,7 @@ const Checkout = () => {
                                         )}
                                     </Button>
                                 </div>
+                                )}
                             </Card>
                         )}
 

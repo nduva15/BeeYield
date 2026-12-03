@@ -917,6 +917,117 @@ async def mcp_rpc(request: Request):
     return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": result})
 
 
+@app.post("/api/create-checkout-session")
+@app.post("/api/v1/payments/stripe/create-checkout-session")
+async def vercel_create_checkout_session(request: Request):
+    """
+    Create a Stripe Checkout Session for the Embedded Checkout Form SDK (ui_mode='form').
+    Works natively on Vercel via httpx against https://api.stripe.com/v1/checkout/sessions.
+    """
+    import httpx
+
+    secret_key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
+    if not secret_key:
+        return JSONResponse(
+            status_code=503,
+            content={"configured": False, "detail": "STRIPE_SECRET_KEY is not configured on the server."},
+        )
+
+    try:
+        body = await request.json()
+    except Exception:
+        body = {}
+
+    currency = str(body.get("currency") or "kes").lower()
+    origin = request.headers.get("origin") or "https://www.beeyield.com"
+    return_url = body.get("return_url") or f"{origin}/checkout?session_id={{CHECKOUT_SESSION_ID}}"
+    ui_mode = str(body.get("ui_mode") or "form")
+
+    form_data = {
+        "mode": "payment",
+        "ui_mode": ui_mode,
+        "return_url": return_url,
+        "metadata[platform]": "BeeYield Web",
+    }
+    if body.get("customer_email"):
+        form_data["customer_email"] = str(body["customer_email"])
+    if body.get("order_id"):
+        form_data["metadata[order_id]"] = str(body["order_id"])
+    if body.get("order_number"):
+        form_data["metadata[order_number]"] = str(body["order_number"])
+
+    items = body.get("items") or []
+    if isinstance(items, list) and len(items) > 0:
+        for idx, item in enumerate(items):
+            unit_amount = max(50, int(item.get("unit_amount") or 0))
+            quantity = max(1, int(item.get("quantity") or 1))
+            form_data[f"line_items[{idx}][price_data][currency]"] = currency
+            form_data[f"line_items[{idx}][price_data][product_data][name]"] = str(item.get("name") or "BeeYield Item")
+            form_data[f"line_items[{idx}][price_data][unit_amount]"] = str(unit_amount)
+            form_data[f"line_items[{idx}][quantity]"] = str(quantity)
+    else:
+        amount = float(body.get("amount") or 0)
+        if amount <= 0:
+            return JSONResponse(status_code=400, content={"detail": "Cart items or a positive amount is required."})
+        form_data["line_items[0][price_data][currency]"] = currency
+        form_data["line_items[0][price_data][product_data][name]"] = "BeeYield Order"
+        form_data["line_items[0][price_data][unit_amount]"] = str(max(50, int(round(amount * 100))))
+        form_data["line_items[0][quantity]"] = "1"
+
+    try:
+        async with httpx.AsyncClient(timeout=20.0) as client:
+            resp = await client.post(
+                "https://api.stripe.com/v1/checkout/sessions",
+                data=form_data,
+                auth=(secret_key, ""),
+            )
+        data = resp.json()
+        if resp.status_code >= 400:
+            err_msg = (data.get("error") or {}).get("message") or "Stripe checkout session failed."
+            return JSONResponse(status_code=resp.status_code, content={"detail": err_msg})
+        return {
+            "client_secret": data.get("client_secret"),
+            "session_id": data.get("id"),
+        }
+    except Exception as exc:
+        return JSONResponse(status_code=500, content={"detail": f"Stripe session error: {exc}"})
+
+
+@app.get("/api/checkout-session/{session_id}")
+@app.get("/api/v1/payments/stripe/checkout-session/{session_id}")
+async def vercel_get_checkout_session(session_id: str):
+    """Verify a Stripe Checkout Session status after return_url redirect."""
+    import httpx
+
+    secret_key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
+    if not secret_key:
+        return JSONResponse(status_code=503, content={"detail": "Stripe is not configured on the server."})
+
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.get(
+                f"https://api.stripe.com/v1/checkout/sessions/{session_id}",
+                auth=(secret_key, ""),
+            )
+        data = resp.json()
+        if resp.status_code >= 400:
+            return JSONResponse(status_code=resp.status_code, content={"detail": "Unable to retrieve checkout session."})
+        metadata = data.get("metadata") or {}
+        customer_details = data.get("customer_details") or {}
+        return {
+            "session_id": data.get("id"),
+            "status": data.get("status"),
+            "payment_status": data.get("payment_status"),
+            "amount_total": data.get("amount_total"),
+            "currency": data.get("currency"),
+            "customer_email": customer_details.get("email") or data.get("customer_email"),
+            "order_id": metadata.get("order_id"),
+            "order_number": metadata.get("order_number"),
+        }
+    except Exception as exc:
+        return JSONResponse(status_code=500, content={"detail": f"Session lookup failed: {exc}"})
+
+
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")
 async def options_handler(request: Request):

@@ -53,6 +53,27 @@ class InvoiceSendRequest(BaseModel):
     include_traceability: bool = True
 
 
+class CheckoutLineItem(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    name: str
+    unit_amount: int  # Minor units (e.g. cents / KES * 100)
+    quantity: int = 1
+    description: Optional[str] = None
+    image: Optional[str] = None
+
+
+class CreateCheckoutSessionRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    items: Optional[List[CheckoutLineItem]] = None
+    amount: Optional[float] = None  # Fallback total in major currency units
+    currency: str = "kes"
+    customer_email: Optional[str] = None
+    order_id: Optional[str] = None
+    order_number: Optional[str] = None
+    return_url: Optional[str] = None
+    ui_mode: str = "form"
+
+
 @router.get("/status")
 async def get_stripe_status():
     """Return Stripe integration and encryption status."""
@@ -180,6 +201,117 @@ async def create_setup_intent(
             status_code=500,
             detail="An error occurred while setting up card"
         )
+
+
+@router.post("/create-checkout-session")
+async def create_checkout_session(
+    request: CreateCheckoutSessionRequest,
+    raw_request: Request,
+    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+):
+    """
+    Create a Stripe Checkout Session for the Embedded Checkout Form SDK (ui_mode="form").
+    Returns { client_secret, session_id } for stripe.initCheckoutFormSdk({ clientSecret }).
+    """
+    secret_key = getattr(settings, "STRIPE_SECRET_KEY", None)
+    if not secret_key:
+        raise HTTPException(
+            status_code=503,
+            detail="Stripe secret key is not configured on the server.",
+        )
+
+    stripe.api_key = secret_key
+    currency = (request.currency or "kes").lower()
+    origin = raw_request.headers.get("origin") or "https://www.beeyield.com"
+    return_url = request.return_url or f"{origin}/checkout?session_id={{CHECKOUT_SESSION_ID}}"
+
+    line_items = []
+    if request.items:
+        for item in request.items:
+            unit_amt = max(50, int(item.unit_amount))
+            product_data = {"name": item.name}
+            if item.description:
+                product_data["description"] = item.description
+            if item.image and item.image.startswith("https://"):
+                product_data["images"] = [item.image]
+            line_items.append({
+                "price_data": {
+                    "currency": currency,
+                    "product_data": product_data,
+                    "unit_amount": unit_amt,
+                },
+                "quantity": max(1, int(item.quantity)),
+            })
+    elif request.amount and request.amount > 0:
+        line_items.append({
+            "price_data": {
+                "currency": currency,
+                "product_data": {"name": "BeeYield Order"},
+                "unit_amount": max(50, int(round(request.amount * 100))),
+            },
+            "quantity": 1,
+        })
+    else:
+        raise HTTPException(status_code=400, detail="Cart items or a positive amount is required.")
+
+    session_kwargs = {
+        "mode": "payment",
+        "ui_mode": request.ui_mode or "form",
+        "line_items": line_items,
+        "return_url": return_url,
+        "metadata": {
+            "platform": "BeeYield Web",
+            "user_id": current_user.get("sub") if current_user else "guest_user",
+            **({"order_id": request.order_id} if request.order_id else {}),
+            **({"order_number": request.order_number} if request.order_number else {}),
+        },
+    }
+    if request.customer_email:
+        session_kwargs["customer_email"] = request.customer_email
+
+    try:
+        session = stripe.checkout.Session.create(**session_kwargs)
+        return {
+            "client_secret": session.client_secret,
+            "session_id": session.id,
+        }
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe checkout session error: {type(e).__name__}: {e}")
+        raise HTTPException(status_code=400, detail=str(getattr(e, "user_message", None) or e))
+    except Exception as e:
+        logger.error(f"Unexpected checkout session error: {type(e).__name__}")
+        raise HTTPException(status_code=500, detail="Could not initialize Stripe Checkout Session.")
+
+
+@router.get("/checkout-session/{session_id}")
+async def get_checkout_session_status(
+    session_id: str,
+    token: Optional[str] = Depends(get_token),
+):
+    """Retrieve Stripe Checkout Session status after payment confirmation."""
+    secret_key = getattr(settings, "STRIPE_SECRET_KEY", None)
+    if not secret_key:
+        raise HTTPException(status_code=503, detail="Stripe is not configured on the server.")
+
+    stripe.api_key = secret_key
+    try:
+        session = stripe.checkout.Session.retrieve(session_id)
+        order_id = (session.metadata or {}).get("order_id")
+        if session.payment_status == "paid" and order_id:
+            await set_order_paid(order_id, token=token)
+        return {
+            "session_id": session.id,
+            "status": session.status,
+            "payment_status": session.payment_status,
+            "amount_total": session.amount_total,
+            "currency": session.currency,
+            "customer_email": session.customer_details.email if session.customer_details else session.customer_email,
+            "order_id": order_id,
+            "order_number": (session.metadata or {}).get("order_number"),
+        }
+    except stripe.error.StripeError as e:
+        logger.error(f"Stripe session retrieve error: {type(e).__name__}")
+        raise HTTPException(status_code=400, detail="Unable to verify checkout session.")
 
 
 @router.post("/confirm-payment")
