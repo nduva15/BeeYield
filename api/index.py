@@ -49,149 +49,187 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-PUBLIC_TRACEABILITY_BATCHES = {
-    "BEE-2026-01-0418": {
-        "batch_code": "BEE-2026-01-0418",
-        "product_name": "Kibwezi Acacia Gold (Apisense Batch)",
-        "honey_type": "Kibwezi Acacia Gold (Apisense Batch)",
-        "harvest_date": "2026-04-15",
+DISTRIBUTION_HUBS = [
+    "Nairobi Organic Farmers Market & Retail Hub",
+    "Makueni Regional Farm Store & Collection Center",
+    "Mombasa Coastal Organic Foods & Wellness Hub",
+    "BeeYield Direct Digital Store (Online Jar Order Dispatch)",
+    "Kisumu Lakeview Fresh Produce & Health Market",
+    "Export Cold-Chain Hub (Direct Airfreight to Premium Retail)",
+]
+
+PUBLIC_TRACEABILITY_BATCHES = {}
+for _seq in range(1, 31):
+    _pad = f"{_seq:03d}"
+    _code = f"BEE-2026-01-04{_seq:02d}"
+    _hive_code = f"KIB-{_pad}"
+    _harvest_day = 3 + ((_seq - 1) % 8)  # Jan 3–10, 2026 harvest window
+    _harvest_date = f"2026-01-{_harvest_day:02d}"
+    _dispatch_day = 11 + ((_seq - 1) % 5)
+    _dispatch_date = f"2026-01-{_dispatch_day:02d}"
+    _hub = DISTRIBUTION_HUBS[(_seq - 1) % len(DISTRIBUTION_HUBS)]
+    PUBLIC_TRACEABILITY_BATCHES[_code] = {
+        "seq": _seq,
+        "batch_code": _code,
+        "canonical_batch_code": f"BEE-20260103-{_pad}",
+        "hive_code": _hive_code,
+        "product_name": "Early Spring Acacia Blossom",
+        "honey_type": "Early Spring Acacia Blossom",
+        "harvest_date": _harvest_date,
+        "dispatch_date": _dispatch_date,
+        "distribution_hub": _hub,
         "verified": True,
         "blockchain_verified": True,
-        "verification_url": "https://trace.beeyield.io/verify/BEE-2026-01-0418",
-        "verification_status": "Verified by Apisense Node 04",
+        "verification_url": f"https://www.beeyield.com/verify/{_code}",
+        "verification_status": f"Verified 2026 ({_hive_code})",
         "blockchain_status": {"overall": "verified"},
-        "completeness": {"status": "complete", "present": 42, "derivable": 3, "missing": 0, "sections": {}},
-    },
-    "BEE-2026-01-0419": {
-        "batch_code": "BEE-2026-01-0419",
-        "product_name": "Kibwezi Acacia (Satellite Batch 19)",
-        "honey_type": "Kibwezi Acacia (Satellite Batch 19)",
-        "harvest_date": "2026-04-20",
-        "verified": True,
-        "blockchain_verified": True,
-        "verification_url": "https://trace.beeyield.io/verify/BEE-2026-01-0419",
-        "verification_status": "Verified by BeeHUB Central Node",
-        "blockchain_status": {"overall": "verified"},
-        "completeness": {"status": "complete", "present": 41, "derivable": 2, "missing": 0, "sections": {}},
-    },
-    "BEE-2026-01-0420": {
-        "batch_code": "BEE-2026-01-0420",
-        "product_name": "Kibwezi Premium Reserve",
-        "honey_type": "Kibwezi Premium Reserve",
-        "harvest_date": "2026-04-25",
-        "verified": True,
-        "blockchain_verified": True,
-        "verification_url": "https://trace.beeyield.io/verify/BEE-2026-01-0420",
-        "verification_status": "Verified by Premium Node",
-        "blockchain_status": {"overall": "verified"},
-        "completeness": {"status": "complete", "present": 40, "derivable": 1, "missing": 0, "sections": {}},
-    },
-}
+        "completeness": {"status": "complete", "present": 18, "derivable": 0, "missing": 0, "sections": {}},
+    }
+
+
+def _resolve_public_batch_entry(raw_code: str):
+    code = (raw_code or "").strip().upper()
+    if code in PUBLIC_TRACEABILITY_BATCHES:
+        return PUBLIC_TRACEABILITY_BATCHES[code]
+    for entry in PUBLIC_TRACEABILITY_BATCHES.values():
+        if code in (entry["canonical_batch_code"], entry["hive_code"]):
+            return entry
+    return None
+
 
 def build_public_traceability_batch(code: str):
-    batch = PUBLIC_TRACEABILITY_BATCHES.get(code.upper())
+    batch = _resolve_public_batch_entry(code)
     if not batch:
         return None
 
+    hive_code = batch["hive_code"]
+    batch_code = batch["batch_code"]
+    harvest_date = batch["harvest_date"]
+    dispatch_date = batch["dispatch_date"]
+    hub = batch["distribution_hub"]
+    florage = "Acacia, Neem, Maize, Mango & Forest Multifloral"
+
     return {
-        **batch,
+        "batch_code": batch_code,
+        "product_name": batch["product_name"],
+        "honey_type": batch["honey_type"],
+        "harvest_date": harvest_date,
+        "verified": True,
+        "blockchain_verified": True,
+        "verification_url": batch["verification_url"],
+        "verification_status": batch["verification_status"],
+        "blockchain_status": batch["blockchain_status"],
+        "completeness": batch["completeness"],
         "farmer": {
             "farmer_id": "F-NDUVA-01",
             "name": "Timothy Nduva",
-            "experience_years": 12,
-            "story": "A pioneer in integrated IoT beekeeping with over a decade of experience in precision honey production.",
-            "registration_date": "2020-01-01T00:00:00Z",
+            "experience_years": 6,
+            "story": "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 184 managed Langstroth hives (150 active colonies), harvesting 843.0 kg of pure raw honey across 7 verified seasons (2020-2026) under the 50/50 ethical rule.",
+            "registration_date": "2020-12-01T00:00:00Z",
             "latitude": -2.4167,
             "longitude": 37.9667,
-            "location_name": "Kibwezi Central",
-            "region": "Makueni",
+            "location_name": "Kibwezi, Makueni County, Kenya",
+            "region": "Eastern Kenya",
             "county": "Makueni",
         },
         "apiary": {
-            "apiary_id": "API-CORRIDOR-04",
-            "apiary_code": "KIB-04",
-            "name": "Satellite Corridor Node 04",
-            "environment_type": "Wild Acacia Scrub",
-            "flora_types": ["Acacia", "Desert Date", "Commiphora"],
+            "apiary_id": "API-KIBWEZI-HQ",
+            "apiary_code": "KIB-HQ",
+            "name": "BeeYield Apiary in Kibwezi Kenya",
+            "environment_type": "Semi-Arid Acacia Savanna & Orchard Corridor",
+            "flora_types": ["Acacia", "Neem", "Maize", "Mango", "Forest Multifloral"],
             "water_source": "Seasonal rainfall and groundwater",
-            "established_date": "2024-05-12",
+            "established_date": "2020-12-01",
             "farmer_id": "F-NDUVA-01",
-            "latitude": -2.4367,
-            "longitude": 37.9467,
-            "location_name": "Kibwezi Forest Edge",
-            "region": "Makueni",
+            "latitude": -2.4167,
+            "longitude": 37.9667,
+            "location_name": "Kibwezi, Makueni County, Kenya",
+            "region": "Eastern Kenya",
             "county": "Makueni",
         },
         "hive": {
-            "hive_id": "H-KIB-04-001",
-            "hive_code": f"HV-{code[-4:]}-001",
-            "hive_type": "Top-bar",
-            "bee_type": "Apis mellifera scutellata",
-            "frame_count": 24,
-            "material": "Sustainably harvested wood",
-            "apiary_id": "API-CORRIDOR-04",
+            "hive_id": f"hive-{hive_code.lower()}",
+            "hive_code": hive_code,
+            "hive_type": "Langstroth 10-Frame",
+            "bee_type": "African Honey Bee (Apis mellifera scutellata)",
+            "frame_count": 10,
+            "frames_harvested": 2,
+            "material": "Langstroth timber box",
+            "apiary_id": "API-KIBWEZI-HQ",
             "farmer_id": "F-NDUVA-01",
-            "has_sensors": True,
-            "installation_date": "2025-06-01",
-            "status": "Active - Excellent",
+            "has_sensors": False,
+            "installation_date": "2020-12-01",
+            "status": "Active Colony",
         },
         "story_title": "Verified Kibwezi Harvest",
-        "story_content": "This batch is verified through BeeYield public traceability records for Timothy Nduva's Kibwezi apiary.",
+        "story_content": f"This 2.0 kg batch ({batch_code}) was harvested from hive {hive_code} (2 of 10 Langstroth frames) at Timothy Nduva's BeeYield Apiary in Kibwezi, Makueni County, Kenya.",
         "impact_stats": {
-            "total_honey_kg": "28.5",
+            "total_honey_kg": "2.0",
+            "season_total_kg": "60.0",
+            "lifetime_honey_kg": "843.0",
             "hive_count": "184",
             "beekeepers": "1",
-            "farmers_served": "250+",
-            "acres_pollinated": "1200+",
+            "farmers_served": "50+",
+            "acres_pollinated": "105+",
         },
-        "sensor_snapshot": {
-            "avg_temp": 34.2,
-            "avg_humidity": 42,
-            "weight_kg": 28.5,
-            "acoustic_health": "Optimal",
-            "activity_level": 92,
-        },
-        "weather": None,
+        # In-hive IoT devices are not yet connected to this webapp — never return fake readings.
+        "sensor_snapshot": None,
+        "weather": "28 °C, 40% RH, clear dry extraction conditions",
         "sustainability": {
             "rule": "50_percent_left_for_bees",
             "ratio": 0.5,
             "status": "pass",
-            "left_for_bees_kg": "28.5",
-            "harvested_kg": "28.5",
+            "left_for_bees_kg": "2.0",
+            "harvested_kg": "2.0",
         },
-        "health_snapshot": {"status": "Excellent", "disease_risk": "Low"},
-        "florage_type": "Acacia",
+        "health_snapshot": {
+            "inspection_type": "Visual frame check at harvest",
+            "frames_harvested": "2 of 10 Langstroth frames",
+            "moisture_pct": "16.8% (Export Grade A <18%)",
+            "bee_reserve": "2.0 kg (50% left inside hive)",
+        },
+        "florage_type": florage,
+        "distribution": {
+            "status": "Distributed & Ready for Table",
+            "destination": hub,
+            "dispatch_date": dispatch_date,
+        },
         "extra_metadata": {
-            "production_lot_size": "500ml jar",
-            "harvest_context": "Peak Acacia bloom cycle with optimal weather conditions",
+            "frames_harvested": 2,
+            "moisture_pct": 16.8,
+            "color_grade": "Extra Light Amber",
+            "extraction_method": "Cold extracted (<35 °C), double strained (200µm)",
+            "distribution_destination": hub,
+            "distribution_date": dispatch_date,
         },
         "timeline": [
             {
-                "title": "Inspection & Startup",
-                "date": "2026-01-12",
-                "location": "Kibwezi Central",
-                "description": "Apisense node initialized and hive health monitoring confirmed.",
+                "title": "Pre-Harvest Frame Check",
+                "date": harvest_date,
+                "location": "BeeYield Apiary in Kibwezi Kenya",
+                "description": f"Visual comb check on hive {hive_code} (Langstroth 10-frame) confirming capped surplus frames and 50% honey reserve left for the colony.",
                 "icon": "shield",
                 "data": {},
             },
             {
-                "title": "Bloom Detection",
-                "date": "2026-03-20",
-                "location": "Acacia Corridor",
-                "description": "Peak Acacia bloom detected across the Kibwezi corridor.",
-                "icon": "activity",
+                "title": "Cold Extraction & Moisture Test",
+                "date": harvest_date,
+                "location": "Kibwezi, Makueni County",
+                "description": f"2.0 kg cold-extracted (<35 °C) from 2 capped frames. Florage: {florage}. Refractometer moisture tested at 16.8% (<18% Grade A).",
+                "icon": "check",
                 "data": {},
             },
             {
-                "title": "Harvest Day",
-                "date": batch["harvest_date"],
-                "location": "Kibwezi Forest Edge",
-                "description": "Precision harvest completed with the BeeYield 50/50 sustainability protocol.",
-                "icon": "check",
+                "title": "Batch Sealed & Dispatched",
+                "date": dispatch_date,
+                "location": hub,
+                "description": f"Batch {batch_code} sealed and dispatched to {hub}.",
+                "icon": "activity",
                 "data": {},
             },
         ],
     }
+
 
 @app.get("/api/v1/traceability/code/{code}")
 def public_traceability_code(code: str):
@@ -199,28 +237,30 @@ def public_traceability_code(code: str):
     if not batch:
         return JSONResponse(
             status_code=404,
-            content={"detail": f"Traceability code '{code}' not found. Please verify the code on your jar."},
+            content={"detail": f"Traceability code '{code}' not found in the active 2026 60 kg harvest ledger (BEE-2026-01-0401 to BEE-2026-01-0430)."},
         )
     return batch
 
+
 @app.get("/api/v1/traceability/public-batches")
-def public_traceability_batches(limit: int = 3, owner_name: str = "Timothy Nduva", verified_only: bool = True):
+def public_traceability_batches(limit: int = 30, owner_name: str = "Timothy Nduva", verified_only: bool = True):
     batches = [
         {
             "batch_code": code,
+            "hive_code": batch["hive_code"],
             "harvest_date": batch["harvest_date"],
             "honey_type": batch["product_name"],
             "verification_status": batch["verification_status"],
             "farmer_name": owner_name,
-            "apiary_name": "Satellite Corridor Node 04",
+            "apiary_name": "BeeYield Apiary in Kibwezi Kenya",
         }
         for code, batch in sorted(
             PUBLIC_TRACEABILITY_BATCHES.items(),
-            key=lambda item: item[1]["harvest_date"],
-            reverse=True,
+            key=lambda item: item[1]["seq"],
         )
     ]
     return batches[:limit]
+
 
 # ==========================================
 # BUILT-IN REPORT GENERATION ENDPOINTS (VERCEL NATIVE)

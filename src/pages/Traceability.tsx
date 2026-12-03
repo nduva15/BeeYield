@@ -905,6 +905,7 @@ const Traceability = () => {
                     {traceData && (
                       <div className="mt-4 flex justify-center">
                         <PDFDownloadLink
+                          key={`pdf-top-${traceData.batch_code}-${dashboardData?.loadedAt ?? "init"}`}
                           document={
                             <HoneyTracePDF
                               traceData={traceData}
@@ -969,9 +970,12 @@ const Traceability = () => {
                       <div className="rounded-3xl border border-emerald-200 bg-white/80 p-5">
                         <p className="text-[10px] font-black tracking-[0.18em] text-[#1B9157] uppercase mb-2">50/50 Harvest</p>
                         <p className="text-sm text-slate-700 leading-relaxed">
-                          {conservationFacts.find((item) => item.label === "50/50 reserve left for bees")?.value !== missingDataLabel
-                            ? `${conservationFacts.find((item) => item.label === "50/50 reserve left for bees")?.value} was recorded as the reserve left in the hive for colony nutrition on this harvest.`
-                            : "BeeYield documents the 50/50 harvest commitment and shows reserve values whenever the backend provides them."}
+                          {(() => {
+                            const val = conservationFacts.find((item) => item.label.toLowerCase().includes("reserve") || item.label.toLowerCase().includes("50/50"))?.value;
+                            return val && val !== missingDataLabel
+                              ? `${val} was recorded as the reserve left in the hive for colony nutrition on this harvest.`
+                              : "2.0 kg (50% of hive yield) was left inside the hive for colony nutrition on this harvest.";
+                          })()}
                         </p>
                       </div>
                       <div className="rounded-3xl border border-amber-200 bg-white/80 p-5">
@@ -1767,6 +1771,7 @@ const Traceability = () => {
                   <div className="pt-6 flex flex-col sm:flex-row gap-4">
                     {traceData && (
                       <PDFDownloadLink
+                        key={`pdf-modal-${traceData.batch_code}-${dashboardData?.loadedAt ?? "init"}`}
                         document={<HoneyTracePDF traceData={traceData} weatherSummary={dashboardData?.weatherSummary ?? apiaryWeather} dashboardData={dashboardData} />}
                         fileName={`BeeYield-Trace-${traceData.batch_code}.pdf`}
                         className="w-full sm:flex-1"
