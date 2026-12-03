@@ -1,6 +1,7 @@
 """
 Label Studio Service - label helpers.
 """
+import os
 from typing import Optional
 from app.core.config import settings
 
@@ -81,7 +82,7 @@ async def generate_blurb_smart(
             from google.genai import types
             client = genai.Client(api_key=google_key)
             resp = client.models.generate_content(
-                model="gemini-2.0-flash",
+                model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                 contents=[prompt],
                 config=types.GenerateContentConfig(temperature=0.5, max_output_tokens=150),
             )

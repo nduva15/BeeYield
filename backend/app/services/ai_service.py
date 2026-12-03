@@ -240,7 +240,7 @@ class AIService:
             if google_key:
                 client = genai.Client(api_key=google_key)
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                     contents=[simple_prompt],
                     config=genai.types.GenerateContentConfig(temperature=0.7)
                 )
@@ -280,7 +280,7 @@ class AIService:
                     from google.genai import types
                     client = genai.Client(api_key=google_key)
                     obs_resp = client.models.generate_content(
-                        model="gemini-2.0-flash",
+                        model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                         contents=[observation_prompt],
                         config=types.GenerateContentConfig(temperature=0.1, max_output_tokens=8192)
                     )
@@ -384,7 +384,7 @@ class AIService:
                     from google.genai import types
                     client = genai.Client(api_key=google_key)
                     response = client.models.generate_content(
-                        model="gemini-2.0-flash",
+                        model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                         contents=[f"Write a full, authoritative report with at least 5 paragraphs. Do not truncate. Query: {message}"],
                         config=types.GenerateContentConfig(
                             system_instruction=system_prompt,
@@ -480,7 +480,7 @@ class AIService:
                 from google.genai import types
                 client = genai.Client(api_key=google_key)
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                     contents=[prompt],
                     config=types.GenerateContentConfig(
                         temperature=0.8,
@@ -576,7 +576,7 @@ class AIService:
                 from google.genai import types
                 client = genai.Client(api_key=google_key)
                 response = client.models.generate_content(
-                    model="gemini-2.0-flash",
+                    model=os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite",
                     contents=[prompt],
                     config=types.GenerateContentConfig(
                         temperature=0.35,

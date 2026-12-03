@@ -76,7 +76,7 @@ const TECH: { icon: JSX.Element; label: string; detail: string }[] = [
   {
     icon: <MessageSquare className="h-4 w-4" />,
     label: "Large language models",
-    detail: "Anthropic Claude does the main reasoning, with Google Gemini as backup.",
+    detail: "Google Gemini powers live apicultural reasoning, with multi-model failover.",
   },
   {
     icon: <Thermometer className="h-4 w-4" />,

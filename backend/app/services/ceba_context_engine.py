@@ -495,8 +495,59 @@ async def execute_ceba_ai_engine(
     raw_response = None
     anthropic_key = getattr(settings, "ANTHROPIC_API_KEY", None) or os.getenv("ANTHROPIC_API_KEY")
 
-    # 1. Primary Engine: Anthropic Claude (PRD Target Model)
-    if anthropic_key and not anthropic_key.startswith("sk-ant-REPLACE"):
+    # 1. Primary Engine: Google Gemini (native generateContent, multi-model + fallback key)
+    gemini_keys = []
+    for gk in (
+        getattr(settings, "GEMINI_API_KEY", None),
+        os.getenv("GEMINI_API_KEY"),
+        getattr(settings, "GOOGLE_API_KEY", None),
+        os.getenv("GOOGLE_API_KEY"),
+        getattr(settings, "GEMINI_FALLBACK_API_KEY", None),
+        os.getenv("GEMINI_FALLBACK_API_KEY"),
+    ):
+        if gk and not gk.startswith("REPLACE") and gk.strip() not in gemini_keys:
+            gemini_keys.append(gk.strip())
+    if gemini_keys:
+        default_g_models = [
+            "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
+            "gemini-flash-lite-latest",
+            "gemini-3-flash-preview",
+            "gemini-3.8-flash",
+        ]
+        env_g_model = (os.getenv("GEMINI_MODEL") or "").strip()
+        g_models = [env_g_model, *[m for m in default_g_models if m != env_g_model]] if env_g_model else default_g_models
+        for google_key in gemini_keys:
+            for g_model in g_models:
+                try:
+                    async with httpx.AsyncClient(timeout=15.0) as client:
+                        res = await client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{g_model}:generateContent",
+                            params={"key": google_key},
+                            headers={"Content-Type": "application/json"},
+                            json={
+                                "systemInstruction": {"parts": [{"text": system_prompt}]},
+                                "contents": [{"role": "user", "parts": [{"text": user_message}]}],
+                                "generationConfig": {"temperature": 0.25, "maxOutputTokens": 2048},
+                            }
+                        )
+                        if res.status_code == 200:
+                            data = res.json()
+                            cands = data.get("candidates") or []
+                            if cands:
+                                c_parts = cands[0].get("content", {}).get("parts") or []
+                                raw_response = "".join(
+                                    p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
+                                ).strip()
+                                if raw_response:
+                                    break
+                except Exception:
+                    pass
+            if raw_response:
+                break
+
+    # 2. Secondary Engine: Anthropic Claude (if Gemini unavailable)
+    if not raw_response and anthropic_key and not anthropic_key.startswith("sk-ant-REPLACE"):
         try:
             async with httpx.AsyncClient(timeout=25.0) as client:
                 res = await client.post(
@@ -524,48 +575,6 @@ async def execute_ceba_ai_engine(
                         raw_response = "".join(text_parts).strip()
         except Exception:
             pass
-
-    # 2. Secondary Engine: Google Gemini (3.8 Flash -> 3.5 Flash-Lite, primary + fallback key)
-    if not raw_response:
-        gemini_keys = []
-        for gk in (
-            getattr(settings, "GOOGLE_API_KEY", None),
-            os.getenv("GOOGLE_API_KEY"),
-            os.getenv("GEMINI_API_KEY"),
-            getattr(settings, "GEMINI_FALLBACK_API_KEY", None),
-            os.getenv("GEMINI_FALLBACK_API_KEY"),
-        ):
-            if gk and not gk.startswith("REPLACE") and gk.strip() not in gemini_keys:
-                gemini_keys.append(gk.strip())
-        if gemini_keys:
-            g_models = [os.getenv("GEMINI_MODEL")] if os.getenv("GEMINI_MODEL") else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
-            for google_key in gemini_keys:
-                for g_model in g_models:
-                    try:
-                        async with httpx.AsyncClient(timeout=15.0) as client:
-                            res = await client.post(
-                                "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                                headers={"Authorization": f"Bearer {google_key}", "Content-Type": "application/json"},
-                                json={
-                                    "model": g_model,
-                                    "messages": [
-                                        {"role": "system", "content": system_prompt},
-                                        {"role": "user", "content": user_message}
-                                    ],
-                                    "temperature": 0.2,
-                                }
-                            )
-                            if res.status_code == 200:
-                                data = res.json()
-                                choices = data.get("choices", [])
-                                if choices:
-                                    raw_response = choices[0].get("message", {}).get("content", "").strip()
-                                    if raw_response:
-                                        break
-                    except Exception:
-                        pass
-                if raw_response:
-                    break
 
     # 3. Deterministic Scoped Synthesis Engine (Guaranteed zero-failure agronomic response)
     if not raw_response:

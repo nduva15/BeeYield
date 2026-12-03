@@ -338,36 +338,65 @@ async def _call_gemini(
     api_key: str,
     system_prompt: str,
     messages: List[Dict[str, str]],
-) -> Optional[str]:
-    candidates = (
-        [os.environ["GEMINI_MODEL"]]
-        if os.environ.get("GEMINI_MODEL")
-        else ["gemini-3.8-flash", "gemini-3.5-flash-lite"]
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> Optional[Tuple[str, str]]:
+    default_models = (
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
+        "gemini-flash-lite-latest",
+        "gemini-3-flash-preview",
+        "gemini-3.8-flash",
     )
-    payload_messages = [{"role": "system", "content": system_prompt}, *messages]
+    env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
+    candidates: List[str] = [env_model] if env_model else []
+    for m in default_models:
+        if m not in candidates:
+            candidates.append(m)
+
+    contents: List[Dict[str, Any]] = []
+    for idx, msg in enumerate(messages):
+        role = "model" if msg["role"] == "assistant" else "user"
+        parts: List[Dict[str, Any]] = []
+        if idx == len(messages) - 1 and role == "user" and image_base64:
+            raw_b64 = image_base64.split(",", 1)[-1]
+            parts.append(
+                {
+                    "inlineData": {
+                        "mimeType": image_type or "image/jpeg",
+                        "data": raw_b64,
+                    }
+                }
+            )
+        parts.append({"text": msg["content"]})
+        contents.append({"role": role, "parts": parts})
+
     for model in candidates:
         try:
-            async with httpx.AsyncClient(timeout=25.0) as client:
+            async with httpx.AsyncClient(timeout=15.0) as client:
                 res = await client.post(
-                    "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
-                    headers={
-                        "Authorization": f"Bearer {api_key}",
-                        "Content-Type": "application/json",
-                    },
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    params={"key": api_key},
+                    headers={"Content-Type": "application/json"},
                     json={
-                        "model": model,
-                        "messages": payload_messages,
-                        "temperature": 0.2,
-                        "stream": False,
+                        "systemInstruction": {"parts": [{"text": system_prompt}]},
+                        "contents": contents,
+                        "generationConfig": {
+                            "temperature": 0.25,
+                            "maxOutputTokens": 2048,
+                        },
                     },
                 )
                 if res.status_code == 200:
                     data = res.json()
-                    choices = data.get("choices") or []
-                    if choices:
-                        text = (choices[0].get("message", {}).get("content") or "").strip()
+                    cands = data.get("candidates") or []
+                    if cands:
+                        c_parts = cands[0].get("content", {}).get("parts") or []
+                        text = "".join(
+                            p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
+                        ).strip()
                         if text:
-                            return text
+                            return text, model
                 else:
                     logger.warning("Gemini (%s) returned HTTP %s: %s", model, res.status_code, res.text[:240])
         except Exception as exc:
@@ -599,17 +628,22 @@ async def generate_beegpt_completion(
                 gemini_keys.append(cleaned_key)
     openai_key = getattr(settings, "OPENAI_API_KEY", None) or os.environ.get("OPENAI_API_KEY")
 
+    # 1. Primary Engine: Google Gemini
+    for g_key in gemini_keys:
+        gemini_result = await _call_gemini(
+            g_key, system_prompt, messages, image_base64=image_base64, image_type=image_type
+        )
+        if gemini_result:
+            text, _model = gemini_result
+            return validate_and_sanitize_output(text), "gemini"
+
+    # 2. Secondary Engine: Anthropic Claude
     if _is_usable_key(anthropic_key):
         text = await _call_anthropic(
             anthropic_key.strip(), system_prompt, messages, image_base64=image_base64, image_type=image_type
         )
         if text:
             return validate_and_sanitize_output(text), "anthropic"
-
-    for g_key in gemini_keys:
-        text = await _call_gemini(g_key, system_prompt, messages)
-        if text:
-            return validate_and_sanitize_output(text), "gemini"
 
     if _is_usable_key(openai_key):
         text = await _call_openai(openai_key.strip(), system_prompt, messages)
