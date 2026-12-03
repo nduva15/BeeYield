@@ -6,6 +6,7 @@ import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState } from '@/lib/authRedirect';
+import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
 
 /**
  * Auth Callback Page
@@ -19,7 +20,14 @@ const AuthCallback = () => {
     useEffect(() => {
         const handleAuthCallback = async () => {
             try {
-                const callbackState = readAuthCallbackState();
+                const googleOidc = consumeGoogleIdTokenFromHash();
+                const callbackState = googleOidc
+                    ? {
+                        backend: googleOidc.backend,
+                        returnTo: googleOidc.returnTo,
+                        intent: googleOidc.intent,
+                    }
+                    : readAuthCallbackState();
                 const storedBackend = callbackState.backend;
 
                 // Dynamically import clients to avoid circular deps if any
@@ -43,7 +51,13 @@ const AuthCallback = () => {
                 const code = url.searchParams.get('code');
                 let sessionResult;
 
-                if (code) {
+                if (googleOidc) {
+                    sessionResult = await activeClient.auth.signInWithIdToken({
+                        provider: 'google',
+                        token: googleOidc.idToken,
+                        nonce: googleOidc.nonce,
+                    });
+                } else if (code) {
                     sessionResult = await activeClient.auth.exchangeCodeForSession(code);
                 } else {
                     const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));

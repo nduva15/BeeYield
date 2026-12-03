@@ -3,6 +3,7 @@ import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 import { Session, User, AuthError, AuthMFAEnrollResponse, AuthMFAChallengeResponse, AuthMFAVerifyResponse, Factor, SupabaseClient } from '@supabase/supabase-js';
 import { buildAuthCallbackUrl, readAuthCallbackState } from '@/lib/authRedirect';
+import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from '@/lib/googleAuth';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 
@@ -384,12 +385,25 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         backend?: AuthBackend,
         options?: { redirectTo?: string }
     ) => {
+        const targetBackend = backend || activeBackend;
+        if (isBrandedGoogleOAuthConfigured()) {
+            try {
+                await startBrandedGoogleOAuth({
+                    backend: targetBackend,
+                    returnTo: options?.redirectTo || '/',
+                    intent: metadata?.intent === 'signup' ? 'signup' : 'login',
+                });
+                return { error: null };
+            } catch (err: any) {
+                return { error: err };
+            }
+        }
         const client = getClient(backend);
         const { error } = await client.auth.signInWithOAuth({
             provider: 'google',
             options: {
                 redirectTo: options?.redirectTo
-                    || buildAuthCallbackUrl({ backend: backend || activeBackend, returnTo: '/' }),
+                    || buildAuthCallbackUrl({ backend: targetBackend, returnTo: '/' }),
                 queryParams: { access_type: 'offline', prompt: 'consent' },
             },
         });
