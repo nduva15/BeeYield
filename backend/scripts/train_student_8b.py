@@ -73,7 +73,13 @@ def format_llama3_chatml(records: List[Dict[str, Any]]) -> List[Dict[str, str]]:
     return formatted_dataset
 
 
-def run_training_pipeline(dataset_path: str, output_dir: str, dry_run: bool = False):
+def run_training_pipeline(
+    dataset_path: str,
+    output_dir: str,
+    dry_run: bool = False,
+    epochs: int = 3,
+    max_steps: int = -1,
+):
     """
     Executes SFT fine-tuning. If unsloth/torch-cuda is not installed (e.g. standard local CPU),
     validates the dataset tokens and prints export instructions.
@@ -83,6 +89,11 @@ def run_training_pipeline(dataset_path: str, output_dir: str, dry_run: bool = Fa
         records = [json.loads(line.strip()) for line in f if line.strip()]
 
     print(f"Loaded {len(records)} verified distillation samples.")
+    if len(records) < 500:
+        print(
+            f"[WARNING] Only {len(records)} samples found. Recommended minimum for production "
+            "8B QLoRA fine-tuning is 1,000+ diverse verified samples to avoid memorization."
+        )
     chatml_data = format_llama3_chatml(records)
     print(f"Formatted {len(chatml_data)} samples to Llama 3.1 ChatML.")
 
@@ -127,19 +138,25 @@ def run_training_pipeline(dataset_path: str, output_dir: str, dry_run: bool = Fa
         )
 
         hf_dataset = Dataset.from_list([{"text": d["text"]} for d in chatml_data])
+        split = hf_dataset.train_test_split(test_size=0.1, seed=3407) if len(chatml_data) >= 20 else None
+        train_ds = split["train"] if split else hf_dataset
+        eval_ds = split["test"] if split else None
 
         training_args = TrainingArguments(
             per_device_train_batch_size=2,
             gradient_accumulation_steps=4,
-            warmup_steps=5,
-            max_steps=100,
+            warmup_ratio=0.05,
+            num_train_epochs=epochs,
+            max_steps=max_steps,
             learning_rate=2e-4,
             fp16=not torch.cuda.is_bf16_supported(),
             bf16=torch.cuda.is_bf16_supported(),
             logging_steps=10,
+            eval_strategy="epoch" if eval_ds is not None else "no",
+            save_strategy="epoch",
             optim="adamw_8bit",
             weight_decay=0.01,
-            lr_scheduler_type="linear",
+            lr_scheduler_type="cosine",
             seed=3407,
             output_dir=output_dir,
         )
@@ -147,7 +164,8 @@ def run_training_pipeline(dataset_path: str, output_dir: str, dry_run: bool = Fa
         trainer = SFTTrainer(
             model=model,
             tokenizer=tokenizer,
-            train_dataset=hf_dataset,
+            train_dataset=train_ds,
+            eval_dataset=eval_ds,
             dataset_text_field="text",
             max_seq_length=max_seq_length,
             args=training_args,
@@ -157,23 +175,33 @@ def run_training_pipeline(dataset_path: str, output_dir: str, dry_run: bool = Fa
         trainer.train()
 
         # Save and Export GGUF for Ollama Edge Deployment
-        gguf_model_name = "ceba-ai-student-8b"
+        gguf_model_name = os.path.join(output_dir, "ceba-ai-student-8b")
         print(f"Saving quantized GGUF model -> {gguf_model_name} (Q4_K_M)...")
         model.save_pretrained_gguf(gguf_model_name, tokenizer, quantization_method="q4_k_m")
         print("Model distillation and GGUF quantization successfully complete!")
+        print("Next: copy the Q4_K_M .gguf to backend/models/ceba_edge/ceba-ai-student-8b-Q4_K_M.gguf and run:")
+        print("  ollama create ceba-ai-student-8b -f backend/models/ceba_edge/Modelfile")
 
     except ImportError as e:
         print(f"\nNote: Unsloth/GPU training framework not present in this local environment ({e}).")
         print("To run GPU fine-tuning on your training cluster or Colab/RunPod:")
         print("  pip install \"unsloth[colab-new] @ git+https://github.com/unslothai/unsloth.git\"")
-        print("  python backend/scripts/train_student_8b.py --dataset backend/data/distillation_filtered_sft.jsonl")
+        print("  python backend/scripts/train_student_8b.py --dataset backend/data/distillation_filtered_sft.jsonl --epochs 3")
 
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description="CEBA AI Student SFT Distillation Script")
     parser.add_argument("--dataset", default=os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "distillation_filtered_sft.jsonl"))
     parser.add_argument("--output", default=os.path.join(os.path.dirname(os.path.dirname(__file__)), "data", "outputs"))
+    parser.add_argument("--epochs", type=int, default=3)
+    parser.add_argument("--max-steps", type=int, default=-1)
     parser.add_argument("--dry-run", action="store_true", default=False)
     args = parser.parse_args()
 
-    run_training_pipeline(args.dataset, args.output, dry_run=args.dry_run)
+    run_training_pipeline(
+        args.dataset,
+        args.output,
+        dry_run=args.dry_run,
+        epochs=args.epochs,
+        max_steps=args.max_steps,
+    )
