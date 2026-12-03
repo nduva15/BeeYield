@@ -70,10 +70,13 @@ async def test_guest_fallback_never_leaks_timothy_data(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     with patch("app.services.beegpt_public_service.settings.ANTHROPIC_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GEMINI_API_KEY", None), \
          patch("app.services.beegpt_public_service.settings.GOOGLE_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GEMINI_FALLBACK_API_KEY", None), \
          patch("app.services.beegpt_public_service.settings.OPENAI_API_KEY", None):
         text, provider = await generate_beegpt_completion(
             {
@@ -93,10 +96,13 @@ async def test_other_user_sensor_fallback_never_invents_readings(monkeypatch):
     monkeypatch.delenv("ANTHROPIC_API_KEY", raising=False)
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_API_KEY", raising=False)
     monkeypatch.delenv("OPENAI_API_KEY", raising=False)
 
     with patch("app.services.beegpt_public_service.settings.ANTHROPIC_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GEMINI_API_KEY", None), \
          patch("app.services.beegpt_public_service.settings.GOOGLE_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GEMINI_FALLBACK_API_KEY", None), \
          patch("app.services.beegpt_public_service.settings.OPENAI_API_KEY", None):
         text, provider = await generate_beegpt_completion(
             {
@@ -116,7 +122,10 @@ async def test_other_user_sensor_fallback_never_invents_readings(monkeypatch):
 
 
 @pytest.mark.asyncio
-async def test_anthropic_primary_and_output_scrubbing():
+async def test_anthropic_primary_and_output_scrubbing(monkeypatch):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.delenv("GOOGLE_API_KEY", raising=False)
+    monkeypatch.delenv("GEMINI_FALLBACK_API_KEY", raising=False)
     mock_resp = MagicMock()
     mock_resp.status_code = 200
     mock_resp.json.return_value = {
@@ -127,7 +136,10 @@ async def test_anthropic_primary_and_output_scrubbing():
             }
         ]
     }
-    with patch("httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
+    with patch("app.services.beegpt_public_service.settings.GEMINI_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GOOGLE_API_KEY", None), \
+         patch("app.services.beegpt_public_service.settings.GEMINI_FALLBACK_API_KEY", None), \
+         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
         text, provider = await generate_beegpt_completion(
             {"messages": [{"role": "user", "content": "Check my hive"}]},
             header_anthropic_key="sk-ant-test-key-12345",
@@ -142,7 +154,13 @@ def test_public_beegpt_endpoint_registered_and_streams_sse():
     mock_resp = MagicMock()
     mock_resp.status_code = 200
     mock_resp.json.return_value = {
-        "choices": [{"message": {"content": "Gemini live response: bees can forage safely today."}}]
+        "candidates": [
+            {
+                "content": {
+                    "parts": [{"text": "Gemini live response: bees can forage safely today."}]
+                }
+            }
+        ]
     }
 
     client = TestClient(app)
