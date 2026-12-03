@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User } from "lucide-react";
 import { ensureProfileForUser } from '@/lib/profileSync';
-import { buildAuthCallbackUrl } from '@/lib/authRedirect';
+import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 
 interface RegisterFormProps {
     onSuccess?: () => void;
@@ -133,9 +133,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
 
         localStorage.setItem('authReturnTo', returnTo);
         localStorage.setItem('authBackend', activeBackend);
-        localStorage.setItem('authIntent', 'signup');
+        persistAuthRedirectState({ backend: activeBackend, returnTo, intent: 'signup' });
 
-        const { error } = await signInWithGoogle(undefined, activeBackend, { redirectTo });
+        const { error } = await signInWithGoogle({ intent: 'signup' }, activeBackend, { redirectTo });
         if (error) {
             toast.error("Google signup failed", { description: error.message });
             setGoogleLoading(false);

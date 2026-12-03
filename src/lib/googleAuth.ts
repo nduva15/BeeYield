@@ -10,6 +10,7 @@
  */
 
 const OIDC_STORAGE_KEY = 'beeyield_google_oidc_state';
+const OIDC_STATE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 export interface GoogleOidcState {
   nonce: string;
@@ -64,6 +65,56 @@ function normalizeBrandedReturnTo(
   return value.startsWith('/') && !value.startsWith('//') ? value : defaults[backend];
 }
 
+function saveOidcState(stored: GoogleOidcState): void {
+  const serialized = JSON.stringify(stored);
+  try {
+    sessionStorage.setItem(OIDC_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore sessionStorage quota/privacy errors
+  }
+  try {
+    localStorage.setItem(OIDC_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore localStorage quota/privacy errors
+  }
+}
+
+function readAndClearOidcState(): GoogleOidcState | null {
+  let raw: string | null = null;
+  try {
+    raw = sessionStorage.getItem(OIDC_STORAGE_KEY);
+  } catch {
+    raw = null;
+  }
+  if (!raw) {
+    try {
+      raw = localStorage.getItem(OIDC_STORAGE_KEY);
+    } catch {
+      raw = null;
+    }
+  }
+  try {
+    sessionStorage.removeItem(OIDC_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  try {
+    localStorage.removeItem(OIDC_STORAGE_KEY);
+  } catch {
+    // Ignore
+  }
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as GoogleOidcState;
+    if (parsed.createdAt && Date.now() - parsed.createdAt > OIDC_STATE_TTL_MS) {
+      return null;
+    }
+    return parsed;
+  } catch {
+    return null;
+  }
+}
+
 export async function startBrandedGoogleOAuth(options: {
   backend?: 'shop' | 'beeyield' | 'ceba';
   returnTo?: string;
@@ -88,7 +139,7 @@ export async function startBrandedGoogleOAuth(options: {
     createdAt: Date.now(),
   };
 
-  sessionStorage.setItem(OIDC_STORAGE_KEY, JSON.stringify(stored));
+  saveOidcState(stored);
 
   const redirectUri = `${window.location.origin}/auth/callback`;
   const params = new URLSearchParams({
@@ -112,25 +163,31 @@ export interface ConsumedGoogleIdToken {
   intent: 'login' | 'signup';
 }
 
+// In-memory cache prevents React StrictMode's double-effect from throwing
+// "session expired" after the first pass removes the OIDC state from storage.
+let cachedConsumedHash: string | null = null;
+let cachedConsumedResult: ConsumedGoogleIdToken | null = null;
+
 export function consumeGoogleIdTokenFromHash(): ConsumedGoogleIdToken | null {
   if (typeof window === 'undefined' || !window.location.hash) return null;
 
-  const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+  const rawHash = window.location.hash;
+  if (cachedConsumedHash === rawHash && cachedConsumedResult) {
+    return cachedConsumedResult;
+  }
+
+  const hashParams = new URLSearchParams(rawHash.replace(/^#/, ''));
+  const oauthError = hashParams.get('error');
+  if (oauthError) {
+    const desc = hashParams.get('error_description') || oauthError;
+    throw new Error(`Google sign-in cancelled or failed: ${desc}`);
+  }
+
   const idToken = hashParams.get('id_token');
   if (!idToken) return null;
 
   const returnedState = hashParams.get('state');
-  let stored: GoogleOidcState | null = null;
-  try {
-    const raw = sessionStorage.getItem(OIDC_STORAGE_KEY);
-    if (raw) {
-      stored = JSON.parse(raw) as GoogleOidcState;
-    }
-  } catch {
-    stored = null;
-  } finally {
-    sessionStorage.removeItem(OIDC_STORAGE_KEY);
-  }
+  const stored = readAndClearOidcState();
 
   if (!stored || !stored.nonce) {
     throw new Error('Google sign-in session expired. Please try signing in again.');
@@ -140,11 +197,15 @@ export function consumeGoogleIdTokenFromHash(): ConsumedGoogleIdToken | null {
     throw new Error('Google sign-in state mismatch. Please try again.');
   }
 
-  return {
+  const result: ConsumedGoogleIdToken = {
     idToken,
     nonce: stored.nonce,
     backend: stored.backend || 'beeyield',
     returnTo: stored.returnTo || '/',
     intent: stored.intent || 'login',
   };
+
+  cachedConsumedHash = rawHash;
+  cachedConsumedResult = result;
+  return result;
 }

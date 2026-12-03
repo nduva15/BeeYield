@@ -2,7 +2,7 @@ import React, { createContext, useContext, useState, useEffect, ReactNode, useMe
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 import { Session, User, AuthError, AuthMFAEnrollResponse, AuthMFAChallengeResponse, AuthMFAVerifyResponse, Factor, SupabaseClient } from '@supabase/supabase-js';
-import { buildAuthCallbackUrl, readAuthCallbackState } from '@/lib/authRedirect';
+import { buildAuthCallbackUrl, persistAuthRedirectState, readAuthCallbackState } from '@/lib/authRedirect';
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from '@/lib/googleAuth';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
@@ -386,12 +386,41 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         options?: { redirectTo?: string }
     ) => {
         const targetBackend = backend || activeBackend;
+        let resolvedIntent: 'login' | 'signup' = metadata?.intent === 'signup' ? 'signup' : 'login';
+        let resolvedReturnTo = options?.redirectTo;
+
+        if (options?.redirectTo) {
+            try {
+                const parsed = new URL(options.redirectTo, window.location.origin);
+                if (parsed.searchParams.get('intent') === 'signup') {
+                    resolvedIntent = 'signup';
+                }
+                const innerReturnTo = parsed.searchParams.get('returnTo');
+                if (innerReturnTo && innerReturnTo.startsWith('/') && !innerReturnTo.startsWith('//')) {
+                    resolvedReturnTo = innerReturnTo;
+                }
+            } catch {
+                // Keep original redirectTo
+            }
+        }
+
+        const safeReturnTo =
+            resolvedReturnTo && resolvedReturnTo.startsWith('/') && !resolvedReturnTo.startsWith('//')
+                ? resolvedReturnTo
+                : undefined;
+
+        persistAuthRedirectState({
+            backend: targetBackend,
+            returnTo: safeReturnTo,
+            intent: resolvedIntent,
+        });
+
         if (isBrandedGoogleOAuthConfigured()) {
             try {
                 await startBrandedGoogleOAuth({
                     backend: targetBackend,
-                    returnTo: options?.redirectTo || '/',
-                    intent: metadata?.intent === 'signup' ? 'signup' : 'login',
+                    returnTo: options?.redirectTo || safeReturnTo || '/',
+                    intent: resolvedIntent,
                 });
                 return { error: null };
             } catch (err: any) {
@@ -399,12 +428,19 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             }
         }
         const client = getClient(backend);
+        const callbackUrl =
+            options?.redirectTo && options.redirectTo.includes('/auth/callback')
+                ? options.redirectTo
+                : buildAuthCallbackUrl({
+                      backend: targetBackend,
+                      returnTo: safeReturnTo,
+                      intent: resolvedIntent,
+                  });
         const { error } = await client.auth.signInWithOAuth({
             provider: 'google',
             options: {
-                redirectTo: options?.redirectTo
-                    || buildAuthCallbackUrl({ backend: targetBackend, returnTo: '/' }),
-                queryParams: { access_type: 'offline', prompt: 'consent' },
+                redirectTo: callbackUrl,
+                queryParams: { access_type: 'offline', prompt: 'select_account' },
             },
         });
         return { error };

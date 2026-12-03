@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
-import { buildAuthCallbackUrl } from '@/lib/authRedirect';
+import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
 
@@ -70,10 +70,10 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
         try {
             localStorage.setItem(getBackendStorageKey('beeyield', 'authReturnTo'), '/beeyield-dashboard');
             localStorage.setItem(getBackendStorageKey('beeyield', 'authBackend'), 'beeyield');
-            localStorage.setItem(getBackendStorageKey('beeyield', 'authIntent'), 'signup');
+            persistAuthRedirectState({ backend: 'beeyield', returnTo: '/beeyield-dashboard', intent: 'signup' });
             setBeeYieldPendingOnboarding({ step: 'apiary' });
             const redirectTo = buildAuthCallbackUrl({ backend: 'beeyield', returnTo: '/beeyield-dashboard', intent: 'signup' });
-            const { error } = await signInWithGoogle(undefined, 'beeyield', { redirectTo });
+            const { error } = await signInWithGoogle({ intent: 'signup' }, 'beeyield', { redirectTo });
             if (error) {
                 toast.error("Google signup failed", { description: error.message });
             }

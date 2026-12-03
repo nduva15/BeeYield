@@ -3,6 +3,8 @@ import SEO from "@/components/SEO";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from "@/lib/googleAuth";
+import { buildAuthCallbackUrl, persistAuthRedirectState } from "@/lib/authRedirect";
+import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -279,21 +281,36 @@ export default function Auth() {
         }
       }
 
+      const oauthIntent = mode === "signup" ? "signup" : "login";
+      const targetReturnTo = next && next !== "/" ? next : "/beeyield-dashboard";
+      persistAuthRedirectState({
+        backend: "beeyield",
+        returnTo: targetReturnTo,
+        intent: oauthIntent,
+      });
+
       // Prefer branded beeyield.com Google OIDC flow (avoids showing *.supabase.co on Google consent screen)
       if (isBrandedGoogleOAuthConfigured()) {
         await startBrandedGoogleOAuth({
           backend: "beeyield",
-          returnTo: next || "/beeyield-dashboard",
-          intent: mode === "signup" ? "signup" : "login",
+          returnTo: targetReturnTo,
+          intent: oauthIntent,
         });
         return;
       }
 
-      // Fallback: Direct BeeYield Supabase OAuth with safe redirect
-      const { data, error: sbErr } = await supabase.auth.signInWithOAuth({
+      // Fallback: Direct BeeYield Supabase OAuth routed through /auth/callback
+      const callbackUrl = buildAuthCallbackUrl({
+        backend: "beeyield",
+        returnTo: targetReturnTo,
+        intent: oauthIntent,
+      });
+      const oauthClient = supabaseBeeYield || supabase;
+      const { data, error: sbErr } = await oauthClient.auth.signInWithOAuth({
         provider: "google",
         options: {
-          redirectTo: returnTo,
+          redirectTo: callbackUrl,
+          queryParams: { access_type: "offline", prompt: "select_account" },
           skipBrowserRedirect: true,
         },
       });

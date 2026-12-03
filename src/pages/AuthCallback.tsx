@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,47 +7,64 @@ import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState } from '@/lib/authRedirect';
 import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
+import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
 
 /**
  * Auth Callback Page
- * Handles the redirect from OAuth providers (Google, etc.)
- * Supabase automatically handles the token exchange via hash fragment parsing.
- * We must use the correct client instance to pick up the session.
+ * Handles the redirect from OAuth providers (Google OIDC / Supabase OAuth PKCE / implicit hash).
+ * Always auto-provisions shop & beeyield platform profiles so Google sign-up and sign-in
+ * create the user's account and sign them in seamlessly.
  */
 const AuthCallback = () => {
     const navigate = useNavigate();
+    const handledRef = useRef(false);
 
     useEffect(() => {
+        if (handledRef.current) return;
+        handledRef.current = true;
+
         const handleAuthCallback = async () => {
             try {
+                const url = new URL(window.location.href);
+                const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+
+                const queryError = url.searchParams.get('error') || hashParams.get('error');
+                if (queryError) {
+                    const desc =
+                        url.searchParams.get('error_description') ||
+                        hashParams.get('error_description') ||
+                        queryError;
+                    const fallbackState = readAuthCallbackState();
+                    clearAuthRedirectState();
+                    toast.error('Google sign-in failed', { description: desc });
+                    navigate(`${getLoginPathForBackend(fallbackState.backend)}?error=auth_failed`, { replace: true });
+                    return;
+                }
+
                 const googleOidc = consumeGoogleIdTokenFromHash();
                 const callbackState = googleOidc
                     ? {
                         backend: googleOidc.backend,
                         returnTo: googleOidc.returnTo,
                         intent: googleOidc.intent,
+                        requireMetadata: readAuthCallbackState().requireMetadata,
                     }
                     : readAuthCallbackState();
                 const storedBackend = callbackState.backend;
 
-                // Dynamically import clients to avoid circular deps if any
-                // Note: The initial import at the top of the file is still there,
-                // but this dynamic import ensures we have the latest references if needed,
-                // and aligns with the instruction's intent to re-import.
                 const { supabaseShop, supabaseBeeYield, supabaseCEBA } = await import('@/lib/supabase');
                 const clients = {
                     shop: supabaseShop,
                     beeyield: supabaseBeeYield,
-                    ceba: supabaseCEBA
+                    ceba: supabaseCEBA,
                 };
                 const activeClient = clients[storedBackend] || supabaseShop;
 
                 if (!activeClient) {
-                    navigate(`${getLoginPathForBackend(storedBackend)}?error=client_init_failed`);
+                    navigate(`${getLoginPathForBackend(storedBackend)}?error=client_init_failed`, { replace: true });
                     return;
                 }
 
-                const url = new URL(window.location.href);
                 const code = url.searchParams.get('code');
                 let sessionResult;
 
@@ -60,7 +77,6 @@ const AuthCallback = () => {
                 } else if (code) {
                     sessionResult = await activeClient.auth.exchangeCodeForSession(code);
                 } else {
-                    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
                     const accessToken = hashParams.get('access_token');
                     const refreshToken = hashParams.get('refresh_token');
                     if (accessToken && refreshToken) {
@@ -73,107 +89,139 @@ const AuthCallback = () => {
                     }
                 }
 
+                // Strip sensitive tokens/codes from the URL bar once consumed
+                if (window.location.hash || code) {
+                    window.history.replaceState(null, '', window.location.pathname);
+                }
+
                 const { data: { session }, error } = sessionResult;
 
                 if (error) {
                     console.error('Auth callback error:', error);
-                    navigate(`${getLoginPathForBackend(storedBackend)}?error=auth_failed`);
+                    clearAuthRedirectState();
+                    toast.error('Google sign-in failed', { description: error.message });
+                    navigate(`${getLoginPathForBackend(storedBackend)}?error=auth_failed`, { replace: true });
                     return;
                 }
 
                 if (session) {
-                    // Fetch the user data to get the name for the toast
-                    const { data: { user } } = await activeClient.auth.getUser();
+                    const { data: { user: fetchedUser } } = await activeClient.auth.getUser();
+                    const user = fetchedUser ?? session.user;
+                    let isNewAccount = false;
 
                     if (user) {
                         const profileStatus = await hasProfileForUser(activeClient, storedBackend, user.id);
-                        const isAdminUser = storedBackend === 'ceba'
-                            && (
-                                user.user_metadata?.role === 'admin'
-                                || user.user_metadata?.role === 'super_admin'
-                                || user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()
-                            );
-                        const shouldCreatePlatformProfile = callbackState.intent === 'signup' || isAdminUser;
+                        isNewAccount = !profileStatus.exists;
+
+                        const isAdminUser = storedBackend === 'ceba' && (
+                            user.user_metadata?.role === 'admin'
+                            || user.user_metadata?.role === 'super_admin'
+                            || user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()
+                        );
+
+                        // For shop and beeyield, Google OAuth ("Sign up" OR "Sign in") always
+                        // auto-creates the platform profile if it does not exist yet.
+                        // Only the CEBA admin portal restricts access to pre-authorized admins.
+                        const shouldCreatePlatformProfile =
+                            storedBackend !== 'ceba' || isAdminUser;
 
                         if (!profileStatus.exists && !shouldCreatePlatformProfile) {
                             await activeClient.auth.signOut();
                             clearAuthRedirectState();
-                            toast.error('Account not found for this area', {
-                                description: 'Please create the right account first.',
+                            toast.error('Account not authorized for admin access', {
+                                description: 'Please sign in with an authorized admin account.',
                             });
                             navigate(`${getLoginPathForBackend(storedBackend)}?error=wrong_account`, { replace: true });
                             return;
                         }
 
-                        if (!profileStatus.exists || shouldCreatePlatformProfile) {
+                        const targetRole = storedBackend === 'ceba'
+                            ? (user.user_metadata?.role === 'super_admin' ? 'super_admin' : 'admin')
+                            : storedBackend === 'beeyield'
+                                ? 'professional'
+                                : 'user';
+
+                        // Build metadata updates (also fires the SECURITY DEFINER Postgres trigger
+                        // on auth.users to guarantee shop_profiles / beeyield_profiles creation).
+                        const metadataUpdates: Record<string, any> = {};
+                        const isSuperAdmin = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+
+                        if (!isSuperAdmin) {
+                            if (user.user_metadata?.auth_backend !== storedBackend) {
+                                metadataUpdates.auth_backend = storedBackend;
+                            }
+                            const activeFlag = `${storedBackend}_active`;
+                            if (user.user_metadata?.[activeFlag] !== true) {
+                                metadataUpdates[activeFlag] = true;
+                            }
+                            if (!user.user_metadata?.role) {
+                                metadataUpdates.role = targetRole;
+                            }
+                            if (callbackState.requireMetadata) {
+                                Object.entries(callbackState.requireMetadata).forEach(([key, value]) => {
+                                    if (user.user_metadata?.[key] !== value) {
+                                        metadataUpdates[key] = value;
+                                    }
+                                });
+                            }
+                        }
+
+                        if (Object.keys(metadataUpdates).length > 0) {
+                            try {
+                                await activeClient.auth.updateUser({
+                                    data: { ...user.user_metadata, ...metadataUpdates },
+                                });
+                            } catch (metaErr) {
+                                console.warn('Non-fatal metadata sync warning:', metaErr);
+                            }
+                        }
+
+                        if (!profileStatus.exists || callbackState.intent === 'signup') {
                             const { error: profileError } = await ensureProfileForUser(
                                 activeClient,
                                 storedBackend,
                                 user,
                                 {
-                                    onlyIfMissing: !shouldCreatePlatformProfile,
-                                    role: storedBackend === 'ceba'
-                                        ? 'admin'
-                                        : storedBackend === 'beeyield'
-                                            ? 'professional'
-                                            : 'user',
+                                    onlyIfMissing: callbackState.intent !== 'signup',
+                                    role: targetRole,
                                 },
                             );
 
                             if (profileError) {
-                                console.error('Error ensuring platform profile:', profileError);
+                                console.warn('Client profile upsert warning (trigger fallback active):', profileError);
                             }
                         }
-                    }
 
-                    if (callbackState.requireMetadata && user) {
-                        try {
-                            const missingMetadata: Record<string, any> = {};
-
-                            Object.entries(callbackState.requireMetadata).forEach(([key, value]) => {
-                                // Skip update for Timothy's primary account
-                                if (user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) return;
-
-                                if (user.user_metadata?.[key] !== value) {
-                                    missingMetadata[key] = value;
-                                }
-                            });
-
-                            if (Object.keys(missingMetadata).length > 0) {
-                                await activeClient.auth.updateUser({
-                                    data: { ...user.user_metadata, ...missingMetadata }
-                                });
-                            }
-                        } catch (e) {
-                            console.error('Error handling requireMetadata:', e);
+                        if (isNewAccount && storedBackend === 'beeyield') {
+                            setBeeYieldPendingOnboarding({ step: 'apiary', email: user.email || undefined });
                         }
                     }
 
                     const fullName = (user?.user_metadata?.full_name || user?.user_metadata?.name) ||
                         (user?.user_metadata?.first_name ? `${user.user_metadata.first_name} ${user.user_metadata.last_name || ''}`.trim() : null) ||
-                        'Client';
+                        'there';
 
-                    toast.success(`Welcome back, ${fullName}! 🎉`);
+                    toast.success(isNewAccount ? `Account created! Welcome, ${fullName}!` : `Welcome back, ${fullName}!`);
 
-                    // Successfully authenticated, redirect to intended destination
                     const returnTo = callbackState.returnTo || '/';
                     clearAuthRedirectState();
 
-                    // Small delay to ensure session is fully propagated
+                    // Allow AuthContext onAuthStateChange listener to propagate before routing
                     setTimeout(() => {
                         navigate(returnTo, { replace: true });
-                    }, 500);
+                    }, 350);
                 } else {
-                    // No session found in hash or storage
-                    // It's possible the hash was cleared or invalid
                     console.warn('No session found after callback');
                     clearAuthRedirectState();
                     navigate(getLoginPathForBackend(storedBackend), { replace: true });
                 }
-            } catch (err) {
+            } catch (err: any) {
                 console.error('Auth callback exception:', err);
                 const callbackState = readAuthCallbackState();
                 clearAuthRedirectState();
+                toast.error('Google sign-in failed', {
+                    description: err?.message || 'Please try signing in again.',
+                });
                 navigate(`${getLoginPathForBackend(callbackState.backend)}?error=auth_exception`, { replace: true });
             }
         };
@@ -186,7 +234,7 @@ const AuthCallback = () => {
             <div className="text-center space-y-4">
                 <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
                 <h2 className="text-xl font-semibold">Signing you in...</h2>
-                <p className="text-muted-foreground">Just a second...</p>
+                <p className="text-muted-foreground">Setting up your account...</p>
             </div>
         </BeeYieldPageShell>
     );

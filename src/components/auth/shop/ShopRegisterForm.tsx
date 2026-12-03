@@ -5,7 +5,7 @@ import { Label } from '@/components/ui/label';
 import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, Sparkles, UserPlus } from "lucide-react";
-import { buildAuthCallbackUrl } from '@/lib/authRedirect';
+import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
 
 interface ShopRegisterFormProps {
@@ -68,9 +68,9 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
         try {
             localStorage.setItem(getBackendStorageKey('shop', 'authReturnTo'), '/shop-dashboard');
             localStorage.setItem(getBackendStorageKey('shop', 'authBackend'), 'shop');
-            localStorage.setItem(getBackendStorageKey('shop', 'authIntent'), 'signup');
+            persistAuthRedirectState({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'signup' });
             const redirectTo = buildAuthCallbackUrl({ backend: 'shop', returnTo: '/shop-dashboard', intent: 'signup' });
-            const { error } = await signInWithGoogle(undefined, 'shop', { redirectTo });
+            const { error } = await signInWithGoogle({ intent: 'signup' }, 'shop', { redirectTo });
             if (error) {
                 toast.error("Google signup failed", { description: error.message });
             }
