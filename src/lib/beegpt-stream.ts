@@ -41,7 +41,7 @@ export function generateClientAutonomousBeeAnalysis(
 #### 2. Tactical Recommendations
 1. **Super Expansion:** Provide a shallow honey super with a queen excluder as soon as 8 of 10 brood chamber frames are drawn and covered with worker bees.
 2. **Bottom Board Inspection:** Verify debris daily for early signs of Varroa mite accumulation or wax moth larvae.
-3. **Telemetry Tracking:** Connect Apisense Sentinel hardware nodes to stream real-time brood temperature and weight dynamics.`;
+3. **Data Tracking:** Connect Apisense Sentinel hardware IoT devices to stream real-time brood temperature and weight dynamics.`;
   }
 
   // 2. Harvest Records & Batches
@@ -78,7 +78,7 @@ export function generateClientAutonomousBeeAnalysis(
 
   // 4. IoT Sensor Data & Synced Devices
   if (domain === "sensors" || lower.includes("iot sensor") || lower.includes("synced device") || lower.includes("apisense")) {
-    return `### 📡 Ceba AI IoT Sensor Telemetry & Hardware
+    return `### 📡 Ceba AI IoT Sensor Data & Hardware
 
 #### 1. Hardware Architecture (Apisense & LoRaWAN)
 * **Brood Chamber Sentinel:** Measures core brood nest temperature (ideal: 34.5°C–35.5°C) and relative humidity.
@@ -134,13 +134,13 @@ export function generateClientAutonomousBeeAnalysis(
 ---
 
 #### 3. 48-Hour Decision Directive
-* **Field Action:** **GO – Normal Operations**. Continue standard acoustic telemetry and weight monitoring. No emergency feeding required.`;
+* **Field Action:** **GO – Normal Operations**. Continue standard acoustic data and weight monitoring. No emergency feeding required.`;
   }
 
   // 7. Default Comprehensive Intelligence
   return `### 🐝 Ceba AI Apicultural Intelligence
 
-#### 1. Real-Time Telemetry & Agronomic Synthesis
+#### 1. Real-Time Data & Agronomic Synthesis
 * **Status:** **Active & Synchronized**.
 * **Colony Efficiency:** Colony behavior and foraging trajectories align with optimal dryland apicultural benchmarks.
 * **Environmental Context:** Ambient temperature and relative humidity within prime foraging tolerance (22°C – 31°C, 35–65% RH).

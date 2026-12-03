@@ -15,13 +15,13 @@ export const beeDeepKnowledge: Record<string, any> = {
         },
         pollinationServices: {
             forecast2026: "Global market valued at USD 2.73 Billion; critical shortage of wild pollinators drives demand.",
-            beeyieldRole: "BeeYield's Precision Pollination™ service utilizes IoT nodes to ensure optimal bee density per acre, increasing crop yields by 9–18% compared to traditional methods."
+            beeyieldRole: "BeeYield's Precision Pollination™ service utilizes IoT devices to ensure optimal bee density per acre, increasing crop yields by 9–18% compared to traditional methods."
         }
     },
     iotTechnology: {
         smartHives: {
             trend: "90% of commercial apiaries projected to adopt some form of IoT by 2026.",
-            beeyieldForefront: "BeeYield's Omni-Node™ is the gold standard, featuring zero-latency acoustic health monitoring and real-time weight-to-bloom correlation."
+            beeyieldForefront: "BeeYield's IoT Device™ is the gold standard, featuring zero-latency acoustic health monitoring and real-time weight-to-bloom correlation."
         },
         acousticHealth: {
             tech: "Using advanced signal analysis to decode queen-piping and swarming frequency before they happen.",
@@ -48,7 +48,7 @@ export const beeRegionalData: Record<string, any> = {
     "Kenya": {
         production: "Projected 30,000 metric tons by 2026.",
         challenges: "Drought and land fragmentation.",
-        beeyieldForefront: "Leading the 'Restoration Apiary' initiative, planting 2,500+ trees and providing IoT nodes to rural farmers."
+        beeyieldForefront: "Leading the 'Restoration Apiary' initiative, planting 2,500+ trees and providing IoT devices to rural farmers."
     },
     "United States": {
         production: "69,600 metric tons projected.",

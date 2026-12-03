@@ -533,7 +533,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 Precision Hive Placement Map {readOnly && <span className="text-xs text-muted-foreground ml-2">(read-only)</span>}
               </h1>
               <p className="text-xs text-muted-foreground">
-                Map, bloom phenology, bee-flight telemetry, and coverage panels stay synced per saved run version.
+                Map, bloom phenology, bee-flight data, and coverage panels stay synced per saved run version.
               </p>
             </div>
           </div>

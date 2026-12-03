@@ -726,10 +726,10 @@ export const DEFAULT_PRODUCTS: Product[] = [
     },
     {
         id: "prod_beehub_v2",
-        name: "BeeHUB v2 Smart IoT Hive Telemetry Node",
+        name: "BeeHUB v2 Smart IoT Hive IoT Device",
         description: "Industrial-grade edge computing monitor with acoustic microphone for queen piping detection, dual internal temperature & humidity sensors, and solar battery module.",
         category: "hardware",
-        badge: "IoT Telemetry",
+        badge: "IoT Data",
         images: [
             "/images/products/beehub_v2.png",
         ],
@@ -1807,7 +1807,7 @@ export const getOrderTracking = async (orderId: string): Promise<TrackingInfo> =
                 },
                 {
                     status: "In Transit - Relay Waypoint",
-                    description: "Shipment moving along the Nairobi-Mombasa Logistics Corridor. GPS telemetry nominal.",
+                    description: "Shipment moving along the Nairobi-Mombasa Logistics Corridor. GPS data nominal.",
                     created_at: t4,
                     location: "A109 Corridor Transit Waypoint",
                 },

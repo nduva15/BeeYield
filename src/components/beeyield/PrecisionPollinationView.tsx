@@ -861,12 +861,12 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
             icon: Activity,
             color: 'text-foreground',
             val: String(backendHiveSensors.length || filteredDevices.length),
-            label: activeContracts.length ? `${activeContracts.length} active contracts` : 'Linked nodes'
+            label: activeContracts.length ? `${activeContracts.length} active contracts` : 'Linked IoT devices'
         }
     ], [activeContracts.length, backendHiveSensors.length, dashboardLoading, filteredDevices.length, metrics.pollinationEfficacy, reportAnalytics?.coverage_health_percent]);
 
     const subPageOptions = [
-        { id: 'grid', label: 'Nodes', icon: Layers },
+        { id: 'grid', label: 'IoT Devices', icon: Layers },
         { id: 'calcs', label: 'Calculator', icon: Calculator },
         { id: 'map', label: 'Flight Map', icon: Navigation },
         { id: 'reports', label: 'Reports', icon: FileBarChart }
@@ -1072,7 +1072,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 </div>
                                 <div className="mt-10 pt-6 border-t border-[#1B9157]/10 flex gap-12 relative z-10">
                                     <div className="space-y-1">
-                                        <p className={glass.microLabel}>Tactical Nodes</p>
+                                        <p className={glass.microLabel}>Tactical IoT Devices</p>
                                         <div className="flex items-baseline gap-1">
                                             <p className="text-2xl font-black tabular-nums tracking-tighter">{devices.length}</p>
                                             <span className="text-[8px] font-black text-[#1B9157]">Synced</span>
@@ -1154,7 +1154,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     autoComplete="off"
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
-                                    placeholder="Search nodes..."
+                                    placeholder="Search IoT devices..."
                                     className={cn(glass.input, "h-11 pl-11 text-[10px] font-black bg-muted/")}
                                 />
                             </div>
@@ -1474,7 +1474,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     <MapIcon className="w-4 h-4 text-[#F4D03F]" />
                                 </div>
                                 <div className="space-y-0.5">
-                                    <h3 className={glass.sectionTitle}>Spatial Telemetry</h3>
+                                    <h3 className={glass.sectionTitle}>Spatial Data</h3>
                                     <p className={glass.microLabel}>{selectedApiary?.name || 'Select an apiary with mapped acreage'}</p>
                                 </div>
                              </div>

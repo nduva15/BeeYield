@@ -262,7 +262,7 @@ export default function ShopCardWidget({
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Isolated Shop Backend card vault · Independent from Apiary telemetry
+              Isolated Shop Backend card vault · Independent from Apiary data
             </p>
           </div>
         </div>
@@ -438,7 +438,7 @@ export default function ShopCardWidget({
                 <span className="text-xs text-muted-foreground font-semibold">Available</span>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Applicable for honey jars, hive telemetry devices, and wholesale supplies at checkout.
+                Applicable for honey jars, hive data devices, and wholesale supplies at checkout.
               </p>
             </div>
 

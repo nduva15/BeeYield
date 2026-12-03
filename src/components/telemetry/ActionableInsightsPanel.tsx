@@ -75,7 +75,7 @@ export const ActionableInsightsPanel: React.FC<ActionableInsightsPanelProps> = (
                             Agronomic Diagnostic Engine
                         </h3>
                         <p className="text-xs text-muted-foreground">
-                            Translating raw multi-spectral sensor telemetry into immediate farm actions
+                            Translating raw multi-spectral sensor data into immediate farm actions
                         </p>
                     </div>
                 </div>

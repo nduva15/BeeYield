@@ -89,7 +89,7 @@ const SensorAlertsView: React.FC = () => {
                             <Bell className="w-4 h-4 text-amber-600" />
                         </div>
                         <div>
-                            <h2 className="text-sm font-bold text-foreground tracking-tight">Calibrated Telemetry Alarms</h2>
+                            <h2 className="text-sm font-bold text-foreground tracking-tight">Calibrated Data Alarms</h2>
                             <p className="text-[11px] text-muted-foreground">Classified into 3 distinct tiers: Critical Emergency, Operational Warning, and Routine Log.</p>
                         </div>
                     </div>
@@ -130,7 +130,7 @@ const SensorAlertsView: React.FC = () => {
                                              <div className={cn("w-1.5 h-1.5 rounded-full", s === 'critical' ? 'bg-red-500' : s === 'warning' ? 'bg-[#F4D03F]' : 'bg-[#1B9157]')} />
                                              <span className="text-[10px] font-bold tracking-wider text-muted-foreground/70">{s}</span>
                                         </div>
-                                        <span className="text-sm font-bold text-foreground">{count} Nodes</span>
+                                        <span className="text-sm font-bold text-foreground">{count} IoT Devices</span>
                                     </div>
                                     <div className="h-1.5 w-full bg-gray-100 rounded-full overflow-hidden">
                                         <motion.div

@@ -667,7 +667,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
           <View style={styles.brand}>
             <Image src={BEEYIELD_LOGO} style={styles.logo} />
             <View>
-              <Text style={styles.brandTitle}>BeeYield Dashboard Telemetry</Text>
+              <Text style={styles.brandTitle}>BeeYield Dashboard Data</Text>
               <Text style={styles.brandSub}>
                 Daily Temperature Averages, Humidity, Weight Changes, Weather &amp; Colony Health
               </Text>
@@ -915,7 +915,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
           <Text style={styles.paragraph}>
             All apiary, hive, farmer, forage, daily temperature average, humidity, weight change, weather, and colony
             health entries on this document are pulled strictly from available BeeYield Dashboard and batch ledger
-            records. Fields without recorded telemetry are explicitly marked rather than estimated.
+            records. Fields without recorded data are explicitly marked rather than estimated.
           </Text>
         </View>
 

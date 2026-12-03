@@ -131,7 +131,7 @@ const PredictiveSuccessEngine: React.FC<PredictiveSuccessEngineProps> = ({ onTab
                 icon={Target}
                 label="Forecast"
                 title={<>Harvest <span className="text-[#F4D03F]">Predictor</span></>}
-                subtitle="High-fidelity yield forecasting based on activity telemetry."
+                subtitle="High-fidelity yield forecasting based on activity data."
                 actions={
                     <div
                         className={cn(
@@ -256,7 +256,7 @@ const PredictiveSuccessEngine: React.FC<PredictiveSuccessEngineProps> = ({ onTab
                                     <div className="h-full flex items-center justify-center text-center p-6">
                                         <div className="space-y-2">
                                             <div className="text-sm font-bold text-foreground">No data yet</div>
-                                            <div className="text-xs font-medium text-muted-foreground">Add harvest records and ingest activity telemetry to enable predictions.</div>
+                                            <div className="text-xs font-medium text-muted-foreground">Add harvest records and ingest activity data to enable predictions.</div>
                                         </div>
                                     </div>
                                 ) : (
@@ -283,7 +283,7 @@ const PredictiveSuccessEngine: React.FC<PredictiveSuccessEngineProps> = ({ onTab
 
                     <div className={cn(glass.section, "p-0 overflow-hidden")}>
                         <div className="px-5 py-4 border-b border-border/ flex items-center justify-between">
-                            <h3 className="text-sm font-bold text-foreground">Success Nodes</h3>
+                            <h3 className="text-sm font-bold text-foreground">Success IoT Devices</h3>
                             <button
                                 onClick={() => {
                                     const header = 'month,yield_lbs,vpm\n';

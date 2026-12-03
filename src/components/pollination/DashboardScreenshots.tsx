@@ -6,7 +6,7 @@ type Shot = { image: string; title: string; caption: string };
 
 const SHOTS: Record<"home" | "inhive" | "inland", Shot[]> = {
   inhive: [
-    { image: "/images/dashboard/dashboard-hive-telemetry.png", title: "Hive Telemetry", caption: "Brood temperature, humidity, hive weight and sound for every colony." },
+    { image: "/images/dashboard/dashboard-hive-telemetry.png", title: "Hive Data", caption: "Brood temperature, humidity, hive weight and sound for every colony." },
     { image: "/images/dashboard/dashboard-hive-directory.png", title: "Colony Directory", caption: "Every hive, its frames, inspections and harvests in one list." },
     { image: "/images/dashboard/dashboard-beeyield-ai.png", title: "Ceba AI", caption: "Plain answers on colony health and disease risk." },
   ],

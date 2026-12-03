@@ -191,7 +191,7 @@ export function extractSafeSensorTelemetry(raw: RawSensorTelemetry | null | unde
             formatted: hasWeight ? `${weightVal.toFixed(2)} kg` : '—',
             isAvailable: hasWeight,
             deltaFormatted: hasWeight ? `${weightVal >= 0 ? '+' : ''}${weightVal.toFixed(1)} kg` : '—',
-            statusText: hasWeight ? 'Active scale calibrated' : 'Scale telemetry pending'
+            statusText: hasWeight ? 'Active scale calibrated' : 'Scale data pending'
         },
         battery: {
             value: batVal,
@@ -222,9 +222,9 @@ export function extractSafeSensorTelemetry(raw: RawSensorTelemetry | null | unde
         },
         isSensorOnline: isOnline,
         sensorHealthSummary: isOnline 
-            ? 'Hardware active & transmitting telemetry' 
+            ? 'Hardware active & transmitting data' 
             : isStale 
-                ? `Telemetry stalled (${diffMinutes}m since last packet)` 
+                ? `Data stalled (${diffMinutes}m since last packet)` 
                 : 'Sensor module offline'
     };
 }

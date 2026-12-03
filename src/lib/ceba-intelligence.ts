@@ -387,7 +387,7 @@ export async function getCebaTelemetryContext(
           if (isLinkedToUser && !syncedDevices.some((s) => s.serial === dSerial)) {
             syncedDevices.push({
               serial: dSerial,
-              name: d.name || d.device_name || `Apisense Node ${dSerial}`,
+              name: d.name || d.device_name || `Apisense IoT Device ${dSerial}`,
               hiveId: dHiveId,
               hiveCode: dHiveCode || hives.find((h) => h.id === dHiveId)?.hive_code || "Assigned",
               syncStatus: d.syncStatus || d.sync_status || "unknown",
@@ -416,7 +416,7 @@ export async function getCebaTelemetryContext(
           );
           syncedDevices.push({
             serial,
-            name: d.device_name || d.name || `Apisense Node ${serial}`,
+            name: d.device_name || d.name || `Apisense IoT Device ${serial}`,
             hiveId: d.hive_id,
             hiveCode: d.hive_code || hives.find((h) => h.id === d.hive_id)?.hive_code || "Assigned",
             syncStatus: d.status || "unknown",
@@ -570,7 +570,7 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
 [CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:
 AUTHENTICATED USER: ${user.name} (${user.email || "Registered Beekeeper"})
 USER DATA PRIVACY & ISOLATION MANDATE:
-You are exclusively advising ${user.name}. You MUST strictly reference ONLY this user's personal apiaries, hives, harvests, and sensor telemetry.
+You are exclusively advising ${user.name}. You MUST strictly reference ONLY this user's personal apiaries, hives, harvests, and sensor data.
 ${user.isTimothy ? "" : "CRITICAL: NEVER mention Timothy Nduva, Kibwezi 184 hives, or 843kg data unless the user specifically asks general historical questions about BeeYield's founding."}
 PORTFOLIO SUMMARY:
 - Registered Apiaries: ${ctx.apiaries.length} sites
@@ -585,7 +585,7 @@ ${userHives || "No hives registered yet for this account."}
 ${userHarvests || "No harvest or batch records logged yet for this account."}
 
 ### 🌦️ 3. OUTSIDE WEATHER FOR HIVE LOCATIONS
-${userWeather || (ctx.apiaries.length === 0 ? "No apiary location configured yet. Weather monitoring will activate once an apiary is added." : "Weather telemetry pending.")}
+${userWeather || (ctx.apiaries.length === 0 ? "No apiary location configured yet. Weather monitoring will activate once an apiary is added." : "Weather data pending.")}
 
 ### 📡 4. IOT SENSOR DATA & SYNCED HARDWARE
 ${userSensors || "No IoT sensors currently paired to this account."}
@@ -598,7 +598,7 @@ ${userSensors || "No IoT sensors currently paired to this account."}
   return `
 [CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:
 SESSION STATUS: Unauthenticated / Guest Preview
-NOTE: No private user data is loaded. Advise the user to sign in or register to access their personalized apiaries, hives, harvest records, and live IoT sensor telemetry.
+NOTE: No private user data is loaded. Advise the user to sign in or register to access their personalized apiaries, hives, harvest records, and live IoT sensor data.
 `.trim();
 }
 
@@ -712,14 +712,14 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
 **Account**: ${user.name} (${user.email || "Registered"})  
 **Apiary Portfolio**: **0 Hives Configured** | **0 Batches Logged** | **0 IoT Sensors Paired**  
 
-Welcome to your personalized BeeYield operating system. Ceba AI is ready to monitor your colony conditions, frame inspections, certified honey extractions, and sensor telemetry as soon as you deploy your first stands.
+Welcome to your personalized BeeYield operating system. Ceba AI is ready to monitor your colony conditions, frame inspections, certified honey extractions, and sensor data as soon as you deploy your first stands.
 
 ---
 
 #### 🚀 3 Quick Steps to Activate Your Apiary
 1. **Register Your Apiary:** Open **Apiaries** in the dashboard and add your site coordinates. This enables automated local weather forecasting and flight viability calculation.
 2. **Add Your Hives:** Register your hive codes (e.g. Langstroth or Top-Bar) with frame capacity and queen records.
-3. **Pair Apisense Hardware:** Attach an Apisense Brood Sentinel node to stream core temperature, weight changes, and swarming acoustics directly into Ceba AI.`;
+3. **Pair Apisense Hardware:** Attach an Apisense Brood Sentinel IoT device to stream core temperature, weight changes, and swarming acoustics directly into Ceba AI.`;
     }
 
     if (!user.isGuest) {
@@ -746,12 +746,12 @@ Welcome to your personalized BeeYield operating system. Ceba AI is ready to moni
 **Registered Apiaries**: **${ctx.apiaries.length} Sites**  
 **Managed Fleet**: **${user.totalHives} Hives** (${user.activeHives} Active Colonies)  
 **Recorded Harvests**: **${user.totalYieldKg.toFixed(1)} kg** across **${user.totalBatches} Batches**  
-**IoT Hardware**: **${ctx.syncedDevices.length} Synced Sensor Nodes**  
+**IoT Hardware**: **${ctx.syncedDevices.length} Synced IoT devices**  
 
 ---
 
 #### 1. Apiary & Hives Fleet Status
-| Hive Code | Apiary | Architecture | Status | Frames (Brood) | Sensor Telemetry | Brood Temp | Scale Weight |
+| Hive Code | Apiary | Architecture | Status | Frames (Brood) | Sensor Data | Brood Temp | Scale Weight |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 ${hiveRows || "| — | No hives registered yet | — | — | — | — | — | — |"}
 
@@ -767,19 +767,19 @@ ${weatherRows ? `| Apiary Site | Ambient Temp | Relative Humidity | Wind Velocit
 
 ---
 
-#### 4. IoT Sensor Telemetry & Synced Hardware
-${sensorRows ? `| Device Serial | Linked Stand | Status | Battery | Brood Temp | Core Humidity | Hive Weight | Acoustic Frequency |\n|:---|:---|:---|:---|:---|:---|:---|:---|\n${sensorRows}` : "No active Apisense hardware sensors paired. Pair devices in the Devices menu to stream real-time telemetry."}
+#### 4. IoT Sensor Data & Synced Hardware
+${sensorRows ? `| Device Serial | Linked Stand | Status | Battery | Brood Temp | Core Humidity | Hive Weight | Acoustic Frequency |\n|:---|:---|:---|:---|:---|:---|:---|:---|\n${sensorRows}` : "No active Apisense hardware sensors paired. Pair devices in the Devices menu to stream real-time data."}
 
 ---
 
 #### 5. Apiary Management Directives
 1. **Colony Inspections:** Maintain routine frame checks during active forage flows.
-2. **Telemetry Synchronization:** Keep Apisense Sentinel nodes charged for continuous temperature and acoustic diagnostics.`;
+2. **Data Synchronization:** Keep Apisense Sentinel IoT devices charged for continuous temperature and acoustic diagnostics.`;
     }
 
     return `### 🐝 Ceba AI Apiary Intelligence (Guest Preview)
 
-You are currently in guest preview mode. Sign in to your BeeYield account to view your personalized apiary fleet, hive health diagnostics, harvest batches, and live IoT sensor telemetry.`;
+You are currently in guest preview mode. Sign in to your BeeYield account to view your personalized apiary fleet, hive health diagnostics, harvest batches, and live IoT sensor data.`;
   }
 
   // ---------------------------------------------------------------
@@ -793,7 +793,7 @@ You are currently in guest preview mode. Sign in to your BeeYield account to vie
 **Account Status**: Active Beekeeper Workspace (${user.email || "Registered"})  
 **Managed Stands**: **0 Hives Configured**  
 
-You currently do not have any hives registered under your account. Ceba AI is ready to monitor your colony metrics, frame inspections, and sensor telemetry as soon as you deploy your first stands.
+You currently do not have any hives registered under your account. Ceba AI is ready to monitor your colony metrics, frame inspections, and sensor data as soon as you deploy your first stands.
 
 ---
 
@@ -818,7 +818,7 @@ You currently do not have any hives registered under your account. Ceba AI is re
 ---
 
 #### 1. Hive Fleet Overview & Activity Matrix
-| Hive Code | Apiary | Architecture | Status | Frames (Brood) | Sensor Telemetry | Brood Temp | Scale Weight |
+| Hive Code | Apiary | Architecture | Status | Frames (Brood) | Sensor Data | Brood Temp | Scale Weight |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 ${rows}
 
@@ -831,7 +831,7 @@ ${rows}
 
     return `### 🐝 Ceba AI Hive Intelligence (Guest Preview)
 
-You are currently in guest preview mode. Sign in to your BeeYield account to view your personalized apiary fleet, hive health diagnostics, and sensor telemetry.`;
+You are currently in guest preview mode. Sign in to your BeeYield account to view your personalized apiary fleet, hive health diagnostics, and sensor data.`;
   }
 
   // ---------------------------------------------------------------
@@ -914,7 +914,7 @@ Sign in to your BeeYield account to view your registered honey harvests, certifi
       const primary = weatherList[0];
       return `### 🌦️ Ceba AI Outside Weather & Foraging Viability
 
-**Apiary Microclimate Grid**: Live Open-Meteo Telemetry  
+**Apiary Microclimate Grid**: Live Open-Meteo Data  
 **Primary Apiary**: **${primary.apiaryName}** (${primary.outsideTemp}°C, Wind: ${primary.outsideWind} km/h, ${primary.conditionText})  
 
 ---
@@ -935,7 +935,7 @@ ${rows}
 
 **Status**: No Apiary Location Configured  
 
-To receive live microclimate telemetry, ambient temperature ranges, and foraging flight viability assessments, please configure your apiary coordinates in the **Apiaries** dashboard.`;
+To receive live microclimate data, ambient temperature ranges, and foraging flight viability assessments, please configure your apiary coordinates in the **Apiaries** dashboard.`;
   }
 
   // ---------------------------------------------------------------
@@ -944,15 +944,15 @@ To receive live microclimate telemetry, ambient temperature ranges, and foraging
   if (domain === "sensors") {
 
     if (!user.isGuest && ctx.syncedDevices.length === 0) {
-      return `### 📡 Ceba AI IoT Sensor Telemetry — ${user.name}
+      return `### 📡 Ceba AI IoT Sensor Data — ${user.name}
 
 **Status**: No Synced IoT Devices Found  
 
-Your account currently has no active Apisense Brood Sentinels or scale telemetry hardware paired.
+Your account currently has no active Apisense Brood Sentinels or scale data hardware paired.
 
 ---
 
-#### 🔌 Pairing an Apisense Sentinel Node
+#### 🔌 Pairing an Apisense Sentinel IoT Device
 1. Power on your Apisense Brood Sentinel near your hive stand.
 2. In the BeeYield dashboard, navigate to **Devices** and click **Scan for Sensors**.
 3. Select your device via Bluetooth LE or LoRaWAN to begin streaming core temperature, weight, and acoustic diagnostics.`;
@@ -963,21 +963,21 @@ Your account currently has no active Apisense Brood Sentinels or scale telemetry
         return `| **${d.serial}** | ${d.hiveCode || "Assigned"} | **${d.syncStatus.toUpperCase()}** | ${nz(d.batteryPct, "%")} | **${nz(d.broodTempC, "°C")}** | ${nz(d.internalHumidityPct, "%")} | **${nz(d.hiveWeightKg, " kg")}** | ${nz(d.acousticHz, " Hz")} |`;
       }).join("\n");
 
-      return `### 📡 Ceba AI IoT Sensor Telemetry — ${user.name}
+      return `### 📡 Ceba AI IoT Sensor Data — ${user.name}
 
-**Active Synced Nodes**: **${ctx.syncedDevices.length} Hardware Devices Synchronized**  
+**Active Synced IoT Devices**: **${ctx.syncedDevices.length} Hardware Devices Synchronized**  
 
 ---
 
-#### 1. Live Synced Device Fleet Telemetry
+#### 1. Live Synced Device Fleet Data
 | Device Serial | Linked Stand | Status | Battery | Brood Temp | Core Humidity | Hive Weight | Acoustic Frequency |
 |:---|:---|:---|:---|:---|:---|:---|:---|
 ${rows}`;
     }
 
-    return `### 📡 Ceba AI IoT Sensor Telemetry (Guest Preview)
+    return `### 📡 Ceba AI IoT Sensor Data (Guest Preview)
 
-Sign in to your account to view live telemetry from your paired Apisense hardware nodes.`;
+Sign in to your account to view live data from your paired Apisense hardware IoT devices.`;
   }
 
   // ---------------------------------------------------------------
@@ -990,14 +990,14 @@ Sign in to your account to view live telemetry from your paired Apisense hardwar
 Welcome, ${user.name}. Ceba AI is personalized to your apiary workspace:
 * **Hives Registered:** ${user.totalHives} Managed Hives (${user.activeHives} active colonies) across ${ctx.apiaries.length} apiaries.
 * **Harvest Output:** ${user.totalYieldKg} kg recorded across ${user.totalBatches} batches.
-* **IoT Hardware:** ${ctx.syncedDevices.length} synced sensor nodes.
+* **IoT Hardware:** ${ctx.syncedDevices.length} synced IoT devices.
 
-${user.totalHives === 0 ? "You can register your first apiary and hives in the dashboard to start automated monitoring." : "Ask me for colony health diagnostics, harvest records, local foraging weather, or sensor telemetry!"}`;
+${user.totalHives === 0 ? "You can register your first apiary and hives in the dashboard to start automated monitoring." : "Ask me for colony health diagnostics, harvest records, local foraging weather, or sensor data!"}`;
   }
 
   return `### 🐝 Ceba AI Apicultural Intelligence
 
-Welcome to Ceba AI. Sign in to your BeeYield account to access personalized colony diagnostics, harvest records, and live sensor telemetry for your apiaries.`;
+Welcome to Ceba AI. Sign in to your BeeYield account to access personalized colony diagnostics, harvest records, and live sensor data for your apiaries.`;
 }
 
 /**

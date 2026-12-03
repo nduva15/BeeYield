@@ -152,9 +152,9 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
   },
   {
     id: "plip-intelligent-hives-hardware",
-    title: "PLIP In-Land Station & Intelligent Hives Telemetry",
+    title: "PLIP In-Land Station & Intelligent Hives Data",
     category: "in-land",
-    categoryLabel: "In-Land & Telemetry",
+    categoryLabel: "In-Land & Data",
     hardwareOrCrop: "PLIP Platform • Intelligent Hives Hardware",
     location: "Makueni Orchard Corridors",
     date: "2026 Deployment",
@@ -163,7 +163,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     summary:
       "BeeYield's Pollination Land Insight Platform (PLIP) pairs field-level environmental sensing with rugged hardware from Intelligent Hives (Poland) to guide hive placement, bloom timing, and nectar-flow weight tracking.",
     telemetryInsight:
-      "Combines ambient microclimate telemetry, solar-powered LTE-M / NB-IoT uplinks, and IP66 weatherproof enclosures built for remote semi-arid commercial farms.",
+      "Combines ambient microclimate data, solar-powered LTE-M / NB-IoT uplinks, and IP66 weatherproof enclosures built for remote semi-arid commercial farms.",
     highlights: [
       "PLIP is BeeYield's in-land pollination intelligence platform (distinct from in-hive sensors)",
       "Up to 5 months solar + battery autonomy with GPS anti-theft protection",
@@ -176,7 +176,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     id: "under-hive-loadcell-scale",
     title: "Weight Scale & Solar Gateway",
     category: "in-land",
-    categoryLabel: "In-Land & Telemetry",
+    categoryLabel: "In-Land & Data",
     hardwareOrCrop: "Intelligent Hives Scale (150 kg / 0.1 kg)",
     location: "Makueni County Orchard Apiary",
     date: "2026 Field Deployment",
@@ -198,14 +198,14 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     id: "solar-lte-field-uplink",
     title: "Solar LTE Apiary Gateway in Dryland Makueni",
     category: "in-land",
-    categoryLabel: "In-Land & Telemetry",
-    hardwareOrCrop: "Solar Telemetry Node & Antenna",
+    categoryLabel: "In-Land & Data",
+    hardwareOrCrop: "Solar IoT Device & Antenna",
     location: "Kibwezi, Makueni County",
     date: "2026 Field Deployment",
     image: "/images/pollination/beeyield-apisense-gateway-field.png",
     thumbLabel: "Solar Gateway",
     summary:
-      "Off-grid solar telemetry gateways aggregate in-hive and apiary-level readings across remote Makueni dryland orchards and transmit encrypted packets over cellular networks.",
+      "Off-grid solar data gateways aggregate in-hive and apiary-level readings across remote Makueni dryland orchards and transmit encrypted packets over cellular networks.",
     telemetryInsight:
       "Eliminates Wi-Fi dependency in rural agricultural corridors while maintaining reliable uplinks across seasonal heat and dust.",
     highlights: [
@@ -284,16 +284,16 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
   },
   {
     id: "beeyield-telemetry-dashboard",
-    title: "BeeYield Cloud Live Hive Telemetry & Microclimate View",
+    title: "BeeYield Cloud Live Hive Data & Microclimate View",
     category: "dashboards",
     categoryLabel: "Dashboards & Ceba AI",
-    hardwareOrCrop: "BeeYield Cloud • Telemetry Streams",
+    hardwareOrCrop: "BeeYield Cloud • Data Streams",
     location: "Live Cloud Platform",
     date: "2026 Platform Release",
     image: "/images/dashboard/dashboard-hive-telemetry.png",
-    thumbLabel: "Telemetry UI",
+    thumbLabel: "Data UI",
     summary:
-      "Unified telemetry dashboard ingesting live ApiSense in-hive readings, Intelligent Hives scale curves, and Open-Meteo 10-minute orchard weather data in one operator view.",
+      "Unified data dashboard ingesting live ApiSense in-hive readings, Intelligent Hives scale curves, and Open-Meteo 10-minute orchard weather data in one operator view.",
     telemetryInsight:
       "Turns raw temperature, humidity, acoustic, and mass time-series into clear colony health scores and actionable farm alerts.",
     highlights: [
@@ -337,7 +337,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
     image: "/images/pollination/mango-pollination-fruitlet-set.jpg",
     badge: "Primary Commercial Crop",
     summary:
-      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by ApiSense in-hive health telemetry.",
+      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by ApiSense in-hive health data.",
     metrics: [
       { label: "Observed Yield Lift", value: "9–18%" },
       { label: "Active Region", value: "Makueni" },
@@ -654,7 +654,7 @@ const Media: React.FC = () => {
               <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
                 Field documentation from BeeYield&apos;s active Makueni County footprint:
                 20 live ApiSense in-hive IoT devices operating since June 2026, PLIP in-land
-                telemetry and Intelligent Hives scales, Ceba AI dashboards, and 105+
+                data and Intelligent Hives scales, Ceba AI dashboards, and 105+
                 pollinated acres across Kibwezi and Makueni.
               </p>
 
@@ -1049,7 +1049,7 @@ const Media: React.FC = () => {
                       <Layers className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
-                      In-Land Platform &amp; Telemetry • Intelligent Hives
+                      In-Land Platform &amp; Data • Intelligent Hives
                     </p>
                     <h3 className="text-xl font-bold text-neutral-900">
                       PLIP &amp; Precision Hive Scales
@@ -1651,12 +1651,12 @@ const Media: React.FC = () => {
           </p>
           <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
             {activeTab === "bee"
-              ? "Bring Telemetry-Backed Pollination to Your Farm"
+              ? "Bring Data-Backed Pollination to Your Farm"
               : "Explore Traceable Makueni Honey"}
           </h2>
           <p className="text-base md:text-lg text-neutral-600 font-normal leading-relaxed">
             {activeTab === "bee"
-              ? "Book a Makueni County farm assessment or partner with BeeYield on commercial pollination, colony health telemetry, and apiary scaling."
+              ? "Book a Makueni County farm assessment or partner with BeeYield on commercial pollination, colony health data, and apiary scaling."
               : "Every jar is cold-spun below 35°C, verified by QR code from Makueni hives, and harvested under our 50/50 bee reserve promise."}
           </p>
           <div className="flex flex-col sm:flex-row justify-center gap-3 pt-2">

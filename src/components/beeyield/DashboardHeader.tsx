@@ -494,7 +494,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 </div>
                 <div>
                   <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white">
-                    Alerts & Telemetry
+                    Alerts & Data
                   </p>
                   <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
                     {alerts.length} active updates

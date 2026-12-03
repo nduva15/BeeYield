@@ -993,7 +993,7 @@ function ShopDashboardInner({
 
   const TABS: { id: TabType; label: string; badge?: number; icon: any; description: string }[] = useMemo(() => [
     { id: "overview", label: "Store Overview", icon: ShoppingBag, description: "Metrics, quick tracking & featured catalog" },
-    { id: "orders", label: "Orders & Tracking", badge: orders.length, icon: Truck, description: "Consignment ledger & live cold-chain telemetry" },
+    { id: "orders", label: "Orders & Tracking", badge: orders.length, icon: Truck, description: "Consignment ledger & live cold-chain data" },
     { id: "products", label: "Products Catalog", badge: products.length, icon: Package, description: "Honey, equipment, hardware & merch" },
     { id: "checkout", label: "Cart & Checkout", badge: cart.length, icon: ShoppingBag, description: "Review items, promo vouchers & M-Pesa push" },
     { id: "addresses", label: "Saved Addresses", badge: addresses.length, icon: MapPin, description: "Delivery locations & dispatch points" },
@@ -1017,7 +1017,7 @@ function ShopDashboardInner({
       {
         title: "ORDERS & LOGISTICS",
         items: [
-          { id: "orders" as TabType, label: "Orders & Tracking", badge: orders.length, icon: Truck, description: "Consignment ledger & live cold-chain telemetry" },
+          { id: "orders" as TabType, label: "Orders & Tracking", badge: orders.length, icon: Truck, description: "Consignment ledger & live cold-chain data" },
           { id: "addresses" as TabType, label: "Delivery Addresses", badge: addresses.length, icon: MapPin, description: "Delivery locations & dispatch points" },
           { id: "payments" as TabType, label: "Payment Methods", badge: paymentMethods.length, icon: CreditCard, description: "Vaulted EMV cards & M-Pesa records" },
         ],
@@ -1336,7 +1336,7 @@ function ShopDashboardInner({
               Direct Apiary Storefront & Supplies
             </h3>
             <p className="text-xs text-emerald-200/90 mt-0.5">
-              Order verified Kibwezi Acacia Honey, BeeHUB IoT telemetry nodes, or track your live dispatches.
+              Order verified Kibwezi Acacia Honey, BeeHUB IoT devices, or track your live dispatches.
             </p>
           </div>
         </div>
@@ -3157,7 +3157,7 @@ function ShopDashboardInner({
                   <HelpCircle className="w-5 h-5 text-honey" /> BeeYield Apiary Support Desk & Technical Ledger
                 </h3>
                 <p className="text-xs text-muted-foreground mt-0.5">
-                  Direct line to our apiculture logistics managers, M-Pesa billing engineers, and BeeHUB IoT telemetry specialists.
+                  Direct line to our apiculture logistics managers, M-Pesa billing engineers, and BeeHUB IoT data specialists.
                 </p>
               </div>
               <button
@@ -3551,7 +3551,7 @@ function ShopDashboardInner({
                 <Truck className="w-5 h-5 text-emerald-500" />
                 <div>
                   <h3 className="font-display text-base font-bold text-foreground">
-                    Live Consignment Telemetry
+                    Live Consignment Data
                   </h3>
                   <p className="text-[11px] text-muted-foreground font-mono">
                     Consignment #{liveTrackingModalOrder.order_number || liveTrackingModalOrder.id}

@@ -43,7 +43,7 @@ const SPEC_GROUPS: SpecGroup[] = [
         title: "Device & Measurement",
         icon: Scale,
         rows: [
-            ["Device type", "Electronic hive scale with integrated IoT telemetry"],
+            ["Device type", "Electronic hive scale with integrated IoT data"],
             ["Weight", "Up to 150 kg · 0.1 kg resolution · accuracy ±1–5 %"],
             ["Scale TCO", "0.1 % F.S / 10 °C"],
             ["Temperature sensor", "−50 °C to +120 °C (±0.1 °C)"],

@@ -87,7 +87,7 @@ export default function ApisenseSyncDashboard({
       const result = await apisenseSyncManager.syncWithCloudProxy(serial);
       toast.success(`Cloud Proxy verified for ${result.serial_number}! Report: ${result.last_report}`);
     } catch (err: any) {
-      toast.error(err.message || "Failed to fetch cloud telemetry");
+      toast.error(err.message || "Failed to fetch cloud data");
     } finally {
       setIsSyncingProxy(false);
     }
@@ -147,7 +147,7 @@ export default function ApisenseSyncDashboard({
         return (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
             <Loader2 className="w-3 h-3 animate-spin text-amber-500" />
-            Syncing Telemetry...
+            Syncing Data...
           </span>
         );
       default:
@@ -325,7 +325,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-xs font-bold text-foreground truncate" title={primaryDevice.last_measurement}>
                 {formatTimestamp(primaryDevice.last_measurement)}
               </div>
-              <div className="text-[10px] text-muted-foreground">Core Telemetry</div>
+              <div className="text-[10px] text-muted-foreground">Core Data</div>
             </div>
           </div>
         </div>

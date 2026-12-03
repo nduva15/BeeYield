@@ -114,7 +114,7 @@ export const HIVE_TO_HONEY_VALUE_CHAIN: HoneyValueChainStage[] = [
     ],
     complianceStandard: "Verified Pure Honey",
     description:
-      "Every 2026 jar links directly to BeeYield Verify, displaying only real recorded batch, apiary, hive, weather, and telemetry data—with zero made-up figures.",
+      "Every 2026 jar links directly to BeeYield Verify, displaying only real recorded batch, apiary, hive, weather, and data—with zero made-up figures.",
   },
 ];
 

@@ -175,12 +175,12 @@ const INLAND_DASHBOARD_SCREENS = [
     },
     {
         id: "telemetry",
-        label: "Colony Sensor Telemetry",
-        badge: "IoT Telemetry Stream",
+        label: "Colony Sensor Data",
+        badge: "IoT Data Stream",
         url: "app.beeyield.com/in-land/telemetry",
         src: "/images/dashboard/dashboard-hive-telemetry.png",
-        alt: "In-Hive Telemetry with Acoustic Audits and Varroa Guard",
-        floatingBadge1: "Live Biometric Telemetry",
+        alt: "In-Hive Data with Acoustic Audits and Varroa Guard",
+        floatingBadge1: "Live Biometric Data",
         floatingBadge2: "Varroa & Hornet Guard Active",
     },
     {
@@ -259,7 +259,7 @@ const InLandPollination = () => {
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
                 title="In-Land Pollination Platform & Apiary Insights | Protecting Bees"
-                description="BeeYield's in-land pollination platform pairs field mapping with in-hive telemetry. Monitor bee activity, calculate optimal hives per acre, and protect bees across agricultural acreage."
+                description="BeeYield's in-land pollination platform pairs field mapping with in-hive data. Monitor bee activity, calculate optimal hives per acre, and protect bees across agricultural acreage."
                 keywords="in land pollination, precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, bee activity mapping, smart pollination platform Kenya, apiary management"
                 url="/in-land-pollination"
                 image="/images/beehub/apiary-lavender.jpg"
@@ -570,7 +570,7 @@ const InLandPollination = () => {
                 <div className="container mx-auto px-4 max-w-6xl">
                     <div className="text-center max-w-3xl mx-auto mb-14">
                         <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
-                            Interactive Field Telemetry
+                            Interactive Field Data
                         </Badge>
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
                             Easy-to-Read <span className="text-beeyield-green">Dashboards</span>

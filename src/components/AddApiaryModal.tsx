@@ -581,7 +581,7 @@ export function AddApiaryModal({
                         : "bg-stone-500/15 text-stone-500"
                     }`}
                   >
-                    {addMode === "with_devices" ? "IoT Telemetry" : "Digital Journal"}
+                    {addMode === "with_devices" ? "IoT Data" : "Digital Journal"}
                   </span>
                 </div>
 
@@ -602,7 +602,7 @@ export function AddApiaryModal({
                     </div>
                     <div className="flex-1">
                       <div className="flex items-center justify-between">
-                        <p className="font-bold text-xs text-foreground">With IoT Telemetry</p>
+                        <p className="font-bold text-xs text-foreground">With IoT Data</p>
                         {addMode === "with_devices" && (
                           <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white">
                             Active
@@ -610,8 +610,8 @@ export function AddApiaryModal({
                         )}
                       </div>
                       <p className="text-[11px] text-muted-foreground font-normal mt-1 leading-relaxed">
-                        Continuous telemetry streaming, apiary microclimate hub, VitalSensor
-                        acoustics & scale telemetry.
+                        Continuous data streaming, apiary microclimate hub, VitalSensor
+                        acoustics & scale data.
                       </p>
                     </div>
                   </button>

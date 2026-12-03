@@ -509,8 +509,8 @@ export const DEVICE_CATEGORIES: {
     description: "Apiary environmental, weather station, soil moisture & perimeter defense",
     defaultTypes: [
       "Microclimate Weather Station (Open-Meteo Gateway)",
-      "Flora Bloom & Soil Moisture Probe Node",
-      "Acoustic Perimeter & Pest Defense Node",
+      "Flora Bloom & Soil Moisture IoT Device",
+      "Acoustic Perimeter & Pest Defense IoT Device",
       "Solar Mesh Apiary Relay Hub",
     ],
   },
@@ -519,9 +519,9 @@ export const DEVICE_CATEGORIES: {
     label: "In Hive Devices",
     icon: "🐝",
     badgeColor: "bg-amber-500/10 text-amber-700 dark:text-amber-400 border-amber-500/30",
-    description: "Hive weight telemetry scales, brood core temperature & colony acoustics",
+    description: "Hive weight data scales, brood core temperature & colony acoustics",
     defaultTypes: [
-      "Hive Weight Scale (Telemetry Load Cell)",
+      "Hive Weight Scale (Data Load Cell)",
       "Apisense VitalSensor (Brood Cluster Temp & Acoustics)",
       "Intelligent Hives Brood Monitor",
       "Brood Frame Temperature Strip Monitor",
@@ -537,7 +537,7 @@ export const DEVICE_CATEGORIES: {
     defaultTypes: [
       "Apisense Early Varroa Optical & Acoustic Detector",
       "AI Brood Disease & Foulbrood (AFB) Diagnostic Scanner",
-      "Small Hive Beetle (SHB) & Wax Moth Telemetry Trap",
+      "Small Hive Beetle (SHB) & Wax Moth Data Trap",
       "Colony Depletion & Queen Mortality Warning Sensor",
     ],
   },
@@ -549,7 +549,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-scale-001",
     category: "in_hive",
-    deviceType: "Hive Weight Scale (Telemetry Load Cell)",
+    deviceType: "Hive Weight Scale (Data Load Cell)",
     serial: "SCALE-KBZ-001",
     hiveCode: "KIB-001",
     status: "optimal",
@@ -561,7 +561,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-scale-002",
     category: "in_hive",
-    deviceType: "Hive Weight Scale (Telemetry Load Cell)",
+    deviceType: "Hive Weight Scale (Data Load Cell)",
     serial: "SCALE-KBZ-002",
     hiveCode: "KIB-002",
     status: "optimal",
@@ -573,7 +573,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-scale-003",
     category: "in_hive",
-    deviceType: "Hive Weight Scale (Telemetry Load Cell)",
+    deviceType: "Hive Weight Scale (Data Load Cell)",
     serial: "SCALE-KBZ-003",
     hiveCode: "KIB-003",
     status: "optimal",
@@ -585,7 +585,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-scale-004",
     category: "in_hive",
-    deviceType: "Hive Weight Scale (Telemetry Load Cell)",
+    deviceType: "Hive Weight Scale (Data Load Cell)",
     serial: "SCALE-KBZ-004",
     hiveCode: "KIB-004",
     status: "optimal",
@@ -706,7 +706,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-land-002",
     category: "in_land",
-    deviceType: "Flora Bloom & Soil Moisture Probe Node",
+    deviceType: "Flora Bloom & Soil Moisture IoT Device",
     serial: "SOIL-KBZ-01",
     status: "optimal",
     lastSync: "15 mins ago",
@@ -717,7 +717,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-land-003",
     category: "in_land",
-    deviceType: "Acoustic Perimeter & Pest Defense Node",
+    deviceType: "Acoustic Perimeter & Pest Defense IoT Device",
     serial: "PERIMETER-KBZ-01",
     status: "optimal",
     lastSync: "6 mins ago",
@@ -732,7 +732,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
     serial: "RELAY-KBZ-02",
     status: "optimal",
     lastSync: "Live (5-min ping)",
-    telemetrySummary: "Battery: 98% · Solar Inflow: 18.2W · 22 Nodes Connected",
+    telemetrySummary: "Battery: 98% · Solar Inflow: 18.2W · 22 IoT Devices Connected",
     model: "Apisense Mesh Relay 868MHz",
     installedAt: "2025-06-01",
   },
@@ -800,7 +800,7 @@ export const CANONICAL_KIBWEZI_DEVICES: ApiaryDeviceItem[] = [
   {
     id: "dev-dis-006",
     category: "disease_devices",
-    deviceType: "Small Hive Beetle (SHB) & Wax Moth Telemetry Trap",
+    deviceType: "Small Hive Beetle (SHB) & Wax Moth Data Trap",
     serial: "SHB-TRAP-KBZ-01",
     hiveCode: "KIB-008",
     status: "optimal",
@@ -1637,14 +1637,14 @@ function PairVitalSensorModal({
 }) {
   const isScale = targetType === "scale";
   const defaultDeviceType = isScale
-    ? "Apisense Pro Scale 150kg (Continuous Honey Yield Telemetry)"
+    ? "Apisense Pro Scale 150kg (Continuous Honey Yield Data)"
     : "Apisense VitalSensor v2.4 (Brood Cluster Temp & Acoustics)";
   const [deviceType, setDeviceType] = useState<string>(defaultDeviceType);
   const [serial, setSerial] = useState(currentSerial || "");
   const [showCamera, setShowCamera] = useState(false);
 
   useEffect(() => {
-    setDeviceType(isScale ? "Apisense Pro Scale 150kg (Continuous Honey Yield Telemetry)" : "Apisense VitalSensor v2.4 (Brood Cluster Temp & Acoustics)");
+    setDeviceType(isScale ? "Apisense Pro Scale 150kg (Continuous Honey Yield Data)" : "Apisense VitalSensor v2.4 (Brood Cluster Temp & Acoustics)");
     setSerial(currentSerial || "");
   }, [isScale, currentSerial]);
 
@@ -1696,7 +1696,7 @@ function PairVitalSensorModal({
                 {isScale ? "Pair Weight Scale Load Cell" : "Pair VitalSensor Hardware"}
               </h3>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                {isScale ? "Mount scale load cell under " : "Mount hardware node to "}
+                {isScale ? "Mount scale load cell under " : "Mount hardware IoT device to "}
                 <strong className="text-amber-700 dark:text-amber-400">{hiveName}</strong> ({hiveCode})
               </p>
             </div>
@@ -1738,7 +1738,7 @@ function PairVitalSensorModal({
                 {isScale ? (
                   <>
                     <option value="Apisense Pro Scale 150kg (Continuous Honey Yield Telemetry)">
-                      Apisense Pro Scale 150kg (Telemetry Load Cell)
+                      Apisense Pro Scale 150kg (Data Load Cell)
                     </option>
                     <option value="Intelligent Hives Digital Hive Scale 200kg">
                       Intelligent Hives Digital Hive Scale 200kg
@@ -2411,7 +2411,7 @@ Provide:
   const matchedScale = useMemo(() => {
     if (hive.sensorSerial?.toUpperCase().includes("SCALE") || (hive as any).scaleSerial) {
       const scaleId = (hive as any).scaleSerial || hive.sensorSerial;
-      return { id: scaleId || hive.id, serial: scaleId, deviceType: "Hive Weight Scale (Telemetry Load Cell)" };
+      return { id: scaleId || hive.id, serial: scaleId, deviceType: "Hive Weight Scale (Data Load Cell)" };
     }
     return (devicesList || []).find(
       (d) =>
@@ -2475,7 +2475,7 @@ Provide:
     maxHumidity: 0,
     minPressure: 0,
     maxPressure: 0,
-    lastUpdated: "Connecting to hardware telemetry...",
+    lastUpdated: "Connecting to hardware data...",
     hourlyPoints: [],
   });
 
@@ -3323,7 +3323,7 @@ Provide:
                                 <button
                                   type="button"
                                   onClick={() => {
-                                    toast.info(`Live telemetry stream: ${insideTempDisplay} (Last updated: ${liveTelemetry.lastUpdated})`);
+                                    toast.info(`Live data stream: ${insideTempDisplay} (Last updated: ${liveTelemetry.lastUpdated})`);
                                   }}
                                   className="p-1 text-stone-500 hover:text-stone-800 dark:hover:text-stone-200 transition-colors"
                                   title="Toggle fullscreen"
@@ -3606,7 +3606,7 @@ Provide:
                               if (hasDevice) {
                                 setExpandedMetric(expandedMetric === "pressure" ? null : "pressure");
                               } else {
-                                toast.info("No in-hive device connected. Tap '+ Sync Device' below for barometric pressure telemetry.");
+                                toast.info("No in-hive device connected. Tap '+ Sync Device' below for barometric pressure data.");
                               }
                             }}
                             className="flex items-center justify-between py-1 cursor-pointer hover:bg-black/5 dark:hover:bg-white/5 rounded-xl px-2 -mx-2 transition-colors group select-none"
@@ -3664,7 +3664,7 @@ Provide:
                                   const updated = { ...hive, sensorSerial: undefined, deviceType: undefined };
                                   onUpdateHive(updated);
                                   setActiveHive(updated);
-                                  toast.success("Disconnected sensor. Telemetry & Varroa acoustic monitoring inactive.");
+                                  toast.success("Disconnected sensor. Data & Varroa acoustic monitoring inactive.");
                                 }}
                                 className="px-3 py-1.5 rounded-lg border border-border bg-card hover:bg-rose-500/10 hover:text-rose-600 hover:border-rose-500/30 text-muted-foreground text-xs font-semibold transition-colors"
                               >
@@ -3680,11 +3680,11 @@ Provide:
                                     const serial = window.prompt("Enter Apisense Sentinel device serial (e.g. H26110038001):");
                                     if (serial && serial.trim()) {
                                       const clean = serial.trim().toUpperCase();
-                                      const updated = { ...hive, sensorSerial: clean, deviceType: "Apisense Sentinel In-Hive Node" };
+                                      const updated = { ...hive, sensorSerial: clean, deviceType: "Apisense Sentinel In-Hive IoT Device" };
                                       onUpdateHive(updated);
                                       setActiveHive(updated);
                                       setExpandedMetric("inside_temp");
-                                      toast.success(`Paired device ${clean}. Telemetry active.`);
+                                      toast.success(`Paired device ${clean}. Data active.`);
                                     }
                                   }
                                 }}
@@ -3787,7 +3787,7 @@ Provide:
                                 </h5>
                                 <p className="text-xs text-muted-foreground leading-relaxed">
                                   Automated acoustic and vibrational Varroa detection analyzes brood cluster resonance frequencies (240–280 Hz) using an in-hive VitalSensor.
-                                  Because no telemetry sensor is currently attached to <strong className="text-foreground">{displayName}</strong>, automated detection cannot run.
+                                  Because no data sensor is currently attached to <strong className="text-foreground">{displayName}</strong>, automated detection cannot run.
                                 </p>
                               </div>
                             </div>
@@ -5537,7 +5537,7 @@ function AddDeviceModal({
   scannedCode?: string;
 }) {
   const [category, setCategory] = useState<DeviceCategory>(preselectedCategory);
-  const [deviceType, setDeviceType] = useState<string>("Hive Weight Scale (Telemetry Load Cell)");
+  const [deviceType, setDeviceType] = useState<string>("Hive Weight Scale (Data Load Cell)");
   const [deviceCode, setDeviceCode] = useState(scannedCode || "");
   const [targetHive, setTargetHive] = useState(preselectedHiveCode || (hives[0]?.code ?? ""));
   const [model, setModel] = useState("Apisense Pro Scale 150kg");
@@ -5559,7 +5559,7 @@ function AddDeviceModal({
 
   useEffect(() => {
     if (category === "in_hive") {
-      setDeviceType("Hive Weight Scale (Telemetry Load Cell)");
+      setDeviceType("Hive Weight Scale (Data Load Cell)");
       setModel("Apisense Pro Scale 150kg");
     } else if (category === "in_land") {
       setDeviceType("Microclimate Weather Station (Open-Meteo Gateway)");
@@ -5596,8 +5596,8 @@ function AddDeviceModal({
           : category === "disease_devices"
           ? "Biohazard & Varroa AI Diagnostic Armed · Clean"
           : category === "in_land"
-          ? "Ambient Environmental Telemetry Active"
-          : "Colony Vital Telemetry Active · Normal",
+          ? "Ambient Environmental Data Active"
+          : "Colony Vital Data Active · Normal",
       model: model || "Apisense IoT Hardware",
       installedAt: new Date().toISOString().split("T")[0],
     };
@@ -5723,7 +5723,7 @@ function AddDeviceModal({
             </div>
 
             <p className="text-[11px] text-muted-foreground">
-              Scan barcode/QR on the enclosure or enter code manually for weight scales, telemetry nodes, and pathogen traps.
+              Scan barcode/QR on the enclosure or enter code manually for weight scales, IoT devices, and pathogen traps.
             </p>
 
             <div className="flex items-center gap-2">
@@ -5863,7 +5863,7 @@ function EditHiveModal({
   const [sensorSerial, setSensorSerial] = useState(scannedSerial || hive.sensorSerial || "");
   const [prevScannedSerial, setPrevScannedSerial] = useState(scannedSerial);
   const [deviceCategory, setDeviceCategory] = useState<DeviceCategory>(hive.deviceCategory || "in_hive");
-  const [deviceType, setDeviceType] = useState<string>(hive.deviceType || "Hive Weight Scale (Telemetry Load Cell)");
+  const [deviceType, setDeviceType] = useState<string>(hive.deviceType || "Hive Weight Scale (Data Load Cell)");
 
   if (scannedSerial !== prevScannedSerial) {
     setPrevScannedSerial(scannedSerial);
@@ -7574,7 +7574,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                             Register Hive Colony & Architecture
                           </h3>
                           <p className="text-xs text-emerald-200/90 mt-0.5">
-                            Configure 8 – 12 frame setup, queen status, and pair telemetry hardware in {apiary.name}.
+                            Configure 8 – 12 frame setup, queen status, and pair data hardware in {apiary.name}.
                           </p>
                         </div>
                       </div>
@@ -7810,7 +7810,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         {/* Section 3: Queen & Genetics */}
                         <div className="p-3.5 rounded-xl border border-border bg-background space-y-3">
                           <span className="font-bold text-xs text-foreground flex items-center gap-1.5 border-b border-border/50 pb-2">
-                            <Crown className="w-3.5 h-3.5 text-honey" /> Queen Presence & Breeding Telemetry
+                            <Crown className="w-3.5 h-3.5 text-honey" /> Queen Presence & Breeding Data
                           </span>
 
                           <div className="grid md:grid-cols-3 gap-3">
@@ -7858,7 +7858,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
 
                           <div className="grid md:grid-cols-2 gap-3">
                             <label className="text-xs space-y-1">
-                              <span className="text-muted-foreground">Sensor Serial / Node ID</span>
+                              <span className="text-muted-foreground">Sensor Serial / IoT Device ID</span>
                               <input
                                 value={inlineHiveDraft.sensorSerial}
                                 onChange={(e) => setInlineHiveDraft({ ...inlineHiveDraft, sensorSerial: e.target.value })}
@@ -7869,7 +7869,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                             <div className="flex items-center text-xs text-muted-foreground pt-4">
                               {inlineHiveDraft.sensorSerial ? (
                                 <span className="text-blue-500 font-semibold flex items-center gap-1">
-                                  <Radio className="w-3.5 h-3.5" /> Bound to hardware sensor node
+                                  <Radio className="w-3.5 h-3.5" /> Bound to hardware IoT device
                                 </span>
                               ) : (
                                 <span className="text-stone-500 flex items-center gap-1">
@@ -8047,7 +8047,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
 
                               {/* Measurement Status Row - NO FAKE DATA (Screenshot 1) */}
                               <div className="text-[11px] text-[#8E8880] -mt-1 font-medium">
-                                {hive.sensorSerial ? `Measurement: Real-time Telemetry Synced` : "Measurement: No device connected"}
+                                {hive.sensorSerial ? `Measurement: Real-time Data Synced` : "Measurement: No device connected"}
                               </div>
 
                               {/* Action Shortcuts: Inspect, Syrup, FrameSense, Edit, Details */}
@@ -8088,7 +8088,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                       setSelectedHiveForDetail(hive);
                                     }}
                                     className="px-2.5 py-1 rounded-lg border border-amber-500/40 bg-amber-500/15 hover:bg-amber-500/25 text-amber-900 dark:text-amber-200 text-[11px] font-bold transition-all cursor-pointer flex items-center gap-1 shadow-2xs"
-                                    title="Open full hive telemetry screen"
+                                    title="Open full hive data screen"
                                   >
                                     <LayoutGrid className="w-3 h-3 text-amber-600 dark:text-amber-400" />
                                     <span>Details</span>
@@ -8182,7 +8182,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                       <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Laying worker verified</span>
                                     </div>
                                     <div className="p-2.5 rounded-lg border border-border bg-card">
-                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Hardware Telemetry</span>
+                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Hardware Data</span>
                                       <strong className="text-foreground text-xs mt-0.5 block">
                                         {hive.sensorSerial ? `Paired (${hive.sensorSerial})` : "Physical Ledger"}
                                       </strong>
@@ -8720,7 +8720,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                   <div className="flex items-center gap-2 flex-wrap">
                     <Radio className="w-5 h-5 text-amber-600 dark:text-amber-400" />
                     <h3 className="text-base font-bold text-foreground">
-                      IoT Hardware Devices & Telemetry Gateways
+                      IoT Hardware Devices & Data Gateways
                     </h3>
                     <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
@@ -8730,7 +8730,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                   <p className="text-xs text-muted-foreground mt-0.5">
                     {devicesList.length === 0
                       ? "0 connected devices · Operating under certified physical apiary inspection (Database & Cloud Synced)"
-                      : `${devicesList.length} connected hardware nodes in ${apiary.name} · Real-time synchronized across all screens`}
+                      : `${devicesList.length} connected hardware IoT devices in ${apiary.name} · Real-time synchronized across all screens`}
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -8751,7 +8751,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       window.dispatchEvent(new CustomEvent("open-measurement-tools"));
                     }}
                     className="px-3.5 py-2 rounded-xl border border-border hover:bg-muted text-muted-foreground hover:text-foreground font-semibold text-xs flex items-center justify-center gap-1.5 transition-all"
-                    title="Open Device Telemetry & Pairing Tools"
+                    title="Open Device Data & Pairing Tools"
                   >
                     <Cpu className="w-3.5 h-3.5" />
                     <span>Device Tools</span>
@@ -8832,7 +8832,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Zero Ghost Data
                       </span>
-                      <p className="text-[10px] text-muted-foreground">No simulated or false hardware telemetry displayed.</p>
+                      <p className="text-[10px] text-muted-foreground">No simulated or false hardware data displayed.</p>
                     </div>
                   </div>
                 </div>

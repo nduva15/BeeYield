@@ -393,7 +393,7 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
     const ap = allApiaries.find((a) => a.id === selectedApiaryId);
     const apName = ap?.name || draft.location || "";
     void syncHiveData(hiveCode, apName, draft.inspected_on);
-    toast.success(`⚡ Synced telemetry & vitals for ${hiveCode}`);
+    toast.success(`⚡ Synced data & vitals for ${hiveCode}`);
   };
 
   const loadUserHivesAndApiaries = useCallback(async () => {
@@ -893,7 +893,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                 Add Diagnostic & Inspection Record
               </h3>
               <p className="text-xs text-emerald-200/90 mt-0.5">
-                Record colony health, queen presence, brood frames, Varroa count, and pest telemetry.
+                Record colony health, queen presence, brood frames, Varroa count, and pest data.
               </p>
             </div>
           </div>
@@ -998,7 +998,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   {editingId ? "Edit Hive Diagnostic" : "Add Diagnostic Record"}
                 </h2>
                 <p className="text-[11px] text-emerald-100">
-                  {editingId ? `Hive: ${draft.hive_label} (${draft.batch || "No Batch"})` : "Record new hive diagnostic & colony telemetry"}
+                  {editingId ? `Hive: ${draft.hive_label} (${draft.batch || "No Batch"})` : "Record new hive diagnostic & colony data"}
                 </p>
               </div>
             </div>
@@ -1101,7 +1101,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                 <div className="flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-emerald-500 animate-pulse" />
                   <span className="text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                    Live Telemetry & Hive Biological Context ({draft.hive_label})
+                    Live Data & Hive Biological Context ({draft.hive_label})
                   </span>
                 </div>
                 <button
@@ -1162,7 +1162,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                     {draft.weight_kg != null ? `${draft.weight_kg} kg` : "—"}
                   </p>
                   <p className="text-[9px] text-muted-foreground font-medium">
-                    {draft.weight_kg != null ? "Telemetry Scale" : "No Scale Linked"}
+                    {draft.weight_kg != null ? "Data Scale" : "No Scale Linked"}
                   </p>
                 </div>
 
@@ -1188,7 +1188,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                     {draft.varroa_sighting ? draft.varroa_sighting : (draft.temperature_c != null ? "Clean (0 Detected)" : "—")}
                   </p>
                   <p className="text-[9px] text-muted-foreground truncate">
-                    {draft.varroa_sighting || draft.temperature_c != null ? "Optical Sensor Telemetry" : "Sensor not paired"}
+                    {draft.varroa_sighting || draft.temperature_c != null ? "Optical Sensor Data" : "Sensor not paired"}
                   </p>
                 </div>
               </div>
@@ -1199,7 +1199,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
           <div className="p-4 rounded-xl border border-border bg-background space-y-3">
             <div className="flex items-center justify-between border-b border-border/50 pb-2">
               <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                <Activity className="w-3.5 h-3.5 text-rose-500" /> Colony Biometrics & Telemetry Measurements
+                <Activity className="w-3.5 h-3.5 text-rose-500" /> Colony Biometrics & Data Measurements
               </span>
               <span className="text-[11px] text-muted-foreground">Adjust readings based on physical inspection</span>
             </div>

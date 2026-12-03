@@ -57,7 +57,7 @@ export function createReportPdf(doc: ReportDoc): jsPDF {
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(9);
   pdf.setTextColor(215, 205, 190);
-  pdf.text(doc.subtitle || "Official Apiary Telemetry & Certification", M, 78);
+  pdf.text(doc.subtitle || "Official Apiary Data & Certification", M, 78);
 
   const badgeText = doc.badge || "EXPORT GRADE A • CERTIFIED";
   pdf.setFont("helvetica", "bold");
@@ -89,7 +89,7 @@ export function createReportPdf(doc: ReportDoc): jsPDF {
     if (!hasMetaSection) {
       sections.unshift({
         type: "kv",
-        heading: "Extraction & Lot Telemetry",
+        heading: "Extraction & Lot Data",
         rows: doc.meta.map((m) => [m.label, String(m.value)]),
       });
     }

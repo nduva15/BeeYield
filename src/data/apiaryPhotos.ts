@@ -477,7 +477,7 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     category: "blogs",
     tags: ["blogs", "microclimate", "acoustic_monitoring"],
     location: "Makueni Apiary Yard",
-    badge: "Acoustic Node",
+    badge: "Acoustic IoT Device",
     description: "Ideal test site for non-invasive audio frequency sensors monitoring colony queen piping and pre-swarm humming."
   },
   {

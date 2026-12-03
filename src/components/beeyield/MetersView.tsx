@@ -109,7 +109,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
         onTabChange('assistant', `Meters: ${msg}`);
     };
 
-    const errorMessage = error ? 'Live telemetry is temporarily unavailable. Retry to fetch the latest backend data.' : null;
+    const errorMessage = error ? 'Live data is temporarily unavailable. Retry to fetch the latest backend data.' : null;
 
     if (activeSubTab === 'meters-alarms') return <MetersAlarms />;
     if (activeSubTab === 'meters-payments') return <MetersPayments onTabChange={onTabChange} />;
@@ -319,7 +319,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
 
                     <div className="relative">
                         <input
-                            placeholder="Search telemetry..."
+                            placeholder="Search data..."
                             value={aiMessage}
                             onChange={e => setAiMessage(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
@@ -327,7 +327,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                         />
                         <button
                             onClick={handleSendMessage}
-                            aria-label="Send telemetry query"
+                            aria-label="Send data query"
                             title="Send"
                             className="absolute right-1 top-1/2 -translate-y-1/2 h-8 w-8 bg-foreground text-white rounded-lg flex items-center justify-center shadow-md transition-transform hover:scale-105 active:scale-95"
                         >

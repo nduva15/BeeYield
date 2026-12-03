@@ -861,7 +861,7 @@ export default function YieldProjection({
             }
           }
 
-          toast.success("Weight scale telemetry synchronized from database");
+          toast.success("Weight scale data synchronized from database");
         } else {
           setIsDeviceSynced(false);
         }
@@ -943,7 +943,7 @@ export default function YieldProjection({
     } else {
       setLinkedDevice(null);
       setIsDeviceSynced(false);
-      toast.info(`Loaded ${hive.name} (No device synced · manual telemetry mode)`);
+      toast.info(`Loaded ${hive.name} (No device synced · manual data mode)`);
     }
 
     // Scroll up smoothly to calculator
@@ -1204,7 +1204,7 @@ export default function YieldProjection({
               Honey Yield <span className="text-honey">Projection</span>
             </h1>
             <p className="text-xs text-muted-foreground">
-              Real-Time Telemetry: Synchronized Weight Scales & Load Cell Influx Dynamics (Zero Synthetic Math)
+              Real-Time Data: Synchronized Weight Scales & Load Cell Influx Dynamics (Zero Synthetic Math)
             </p>
           </div>
         </div>
@@ -1237,7 +1237,7 @@ export default function YieldProjection({
           <div className="flex items-center gap-2.5">
             <Cpu className="w-4 h-4 text-honey" />
             <h3 className="text-xs font-bold uppercase tracking-wider text-foreground">
-              Hive & IoT Device Telemetry
+              Hive & IoT Device Data
             </h3>
           </div>
 
@@ -1245,12 +1245,12 @@ export default function YieldProjection({
             {isDeviceSynced ? (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                Hardware Synced ({linkedDevice?.label || linkedDevice?.serial || "Active Node"})
+                Hardware Synced ({linkedDevice?.label || linkedDevice?.serial || "Active IoT Device"})
               </span>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-muted text-muted-foreground border border-border">
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
-                No Hardware Synced (Manual Telemetry Mode)
+                No Hardware Synced (Manual Data Mode)
               </span>
             )}
 
@@ -1285,7 +1285,7 @@ export default function YieldProjection({
               >
                 Apiaries & Hives manager
               </span>{" "}
-              to log your colonies and sync telemetry hardware.
+              to log your colonies and sync data hardware.
             </div>
           </div>
         )}
@@ -1340,7 +1340,7 @@ export default function YieldProjection({
                 {selectedHiveId === "all"
                   ? hivesList.length > 0
                     ? `Aggregated Fleet (${hivesList.length} Colonies · Scale Avg ${scaleWeightKg.toFixed(1)}kg)`
-                    : "Manual Telemetry Mode"
+                    : "Manual Data Mode"
                   : linkedDevice
                     ? `⚖️ Scale Synced: ${linkedDevice.label || linkedDevice.serial} (${scaleWeightKg.toFixed(1)} kg)`
                     : "No scale synced on this hive (Manual)"}
@@ -1500,7 +1500,7 @@ export default function YieldProjection({
         <div className="p-4 sm:p-5 rounded-2xl border border-border/80 bg-card/60 shadow-sm space-y-4">
           <div className="border-b border-border/50 pb-2">
             <h3 className="text-sm font-display font-bold text-foreground flex items-center gap-1.5">
-              <Scale className="w-4 h-4 text-emerald-600" /> Weight Scale & Telemetry Dynamics
+              <Scale className="w-4 h-4 text-emerald-600" /> Weight Scale & Data Dynamics
             </h3>
             <p className="text-[11px] text-muted-foreground">
               Live load-cell mass, hardware tare compensation, and diurnal nectar influx dynamics.
@@ -1747,7 +1747,7 @@ export default function YieldProjection({
                 <span className="text-xl font-display font-bold text-emerald-600 block my-0.5">
                   +{calc.dailyDynamicsGainKg.toFixed(2)} <span className="text-xs font-bold">kg/d</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground">Diurnal telemetry influx</span>
+                <span className="text-[10px] text-muted-foreground">Diurnal data influx</span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
@@ -1813,7 +1813,7 @@ export default function YieldProjection({
               <strong>Scale Projection</strong> = <strong>Current Scale Surplus</strong> ({calc.currentSurplusKg.toFixed(1)} kg) + (<strong>Diurnal Scale Influx</strong> +{calc.dailyDynamicsGainKg.toFixed(2)} kg/d × <strong>{calc.effectiveFlowDays} Flow Days</strong>) = <strong>{calc.seasonKg.toFixed(1)} kg / colony</strong> (<strong>{Math.round(calc.totalKg).toLocaleString()} kg Apiary Total</strong>).
             </p>
             <p className="text-[10px] text-muted-foreground">
-              Direct telemetry from weight scales: Gross scale mass ({scaleWeightKg.toFixed(1)} kg) minus hardware tare ({tareWeightKg.toFixed(1)} kg). Completely driven by load-cell sensor measurements and diurnal hive dynamics with zero synthetic multipliers.
+              Direct data from weight scales: Gross scale mass ({scaleWeightKg.toFixed(1)} kg) minus hardware tare ({tareWeightKg.toFixed(1)} kg). Completely driven by load-cell sensor measurements and diurnal hive dynamics with zero synthetic multipliers.
             </p>
           </div>
         </div>
@@ -1942,7 +1942,7 @@ export default function YieldProjection({
                   onClick={loadApiaryDeviceHistory}
                   disabled={isLoadingHistory}
                   className="h-8 w-8 rounded-lg border border-border hover:bg-muted flex items-center justify-center text-muted-foreground"
-                  title="Refresh Apiary & Device Telemetry"
+                  title="Refresh Apiary & Device Data"
                 >
                   <RefreshCw
                     className={`w-3.5 h-3.5 ${isLoadingHistory ? "animate-spin text-honey" : ""}`}
@@ -2086,7 +2086,7 @@ export default function YieldProjection({
                                     <span>No hardware device synced</span>
                                   </div>
                                   <span className="text-[10px] text-muted-foreground">
-                                    Manual Telemetry
+                                    Manual Data
                                   </span>
                                 </div>
                               )}
@@ -2141,7 +2141,7 @@ export default function YieldProjection({
                                   </div>
                                 </div>
                                 <span className="text-[9px] text-muted-foreground block mt-1 text-right">
-                                  Telemetry recorded:{" "}
+                                  Data recorded:{" "}
                                   {formatTimestamp(hive.latestMeasurement.recorded_at)}
                                 </span>
                               </div>
@@ -2175,7 +2175,7 @@ export default function YieldProjection({
                                 >
                                   <span>
                                     {isExpanded
-                                      ? "Hide Telemetry Timeline"
+                                      ? "Hide Data Timeline"
                                       : "View Recent Sensor Logs"}{" "}
                                     ({hive.measurementsHistory.length} logs)
                                   </span>
@@ -2239,7 +2239,7 @@ export default function YieldProjection({
                 <div className="p-8 text-center rounded-xl border border-dashed border-border bg-muted/20 text-xs text-muted-foreground space-y-2">
                   <p className="font-medium text-foreground">No user apiaries or hives found.</p>
                   <p>
-                    Log your colonies in the Apiaries & Hives section to track real-time telemetry,
+                    Log your colonies in the Apiaries & Hives section to track real-time data,
                     IoT sensors, and historical harvest yields.
                   </p>
                 </div>

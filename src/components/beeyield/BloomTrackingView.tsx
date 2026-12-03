@@ -63,7 +63,7 @@ const BloomTrackingView: React.FC<BloomTrackingViewProps> = ({ onTabChange }) =>
                                  </div>
                                  <h3 className={glass.sectionTitle}>Orchard Status</h3>
                              </div>
-                             <span className={glass.microLabel}>Real-time Telemetry</span>
+                             <span className={glass.microLabel}>Real-time Data</span>
                         </div>
                         <div className="p-4 flex-1">
                             <OrchardStatus />

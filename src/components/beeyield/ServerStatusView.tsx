@@ -150,7 +150,7 @@ const ServerStatusView: React.FC<{ onTabChange: (tab: string) => void }> = ({ on
                                     )) : (
                                         <div className={cn(glass.emptyState, "py-20 bg-transparent border-dashed border-2 border-border/ rounded-[4rem]")}>
                                             <Binary className="w-20 h-20 text-[#F4D03F] opacity-10 mb-8" />
-                                            <p className="text-2xl font-black opacity-20 italic">Waiting for Telemetry Data</p>
+                                            <p className="text-2xl font-black opacity-20 italic">Waiting for Data</p>
                                         </div>
                                     )}
                                 </div>
@@ -164,7 +164,7 @@ const ServerStatusView: React.FC<{ onTabChange: (tab: string) => void }> = ({ on
                             <p className="text-[14px] font-black italic">Encryption Layer Active</p>
                         </div>
                         <div className="flex items-center gap-8 pr-8">
-                            <p className={cn(glass.microLabel, 'opacity-30 uppercase italic')}>Telemetry Sync</p>
+                            <p className={cn(glass.microLabel, 'opacity-30 uppercase italic')}>Data Sync</p>
                             <span className="text-lg font-black italic text-[#F4D03F] tracking-tighter">{lastRefresh}</span>
                         </div>
                     </div>

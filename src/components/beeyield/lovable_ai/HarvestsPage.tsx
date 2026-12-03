@@ -1240,7 +1240,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   <Layers className="w-4 h-4 text-honey" /> Batches Harvested Per Hive
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Individual production telemetry across all 184 active Langstroth hives in Apiary Extraction Ledger.
+                  Individual production data across all 184 active Langstroth hives in Apiary Extraction Ledger.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30 self-start sm:self-auto">

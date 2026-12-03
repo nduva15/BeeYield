@@ -99,7 +99,7 @@ const PollinationSolutions = () => {
       <SEO
         title="Partners | BeeYield — Apisense, Intelligent Hives & Farmers"
         description="Meet BeeYield's partners: Apisense for in-hive disease intelligence, Intelligent Hives for precision apiary hardware & scales, and Kenyan farmers powering resilient pollination."
-        keywords="BeeYield partners, Apisense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive telemetry hardware"
+        keywords="BeeYield partners, Apisense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive data hardware"
         url="/partners"
         image="/images/story/bee-colony-device-wide.jpg"
         schema={{
@@ -155,7 +155,7 @@ const PollinationSolutions = () => {
               Built Together With <span className="text-[#1B9157]">Our Partners</span>
             </h2>
             <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-              Each partner brings a vital layer to BeeYield — from in-hive biological diagnostics and rugged field telemetry hardware to the growers hosting strong colonies across East African orchards.
+              Each partner brings a vital layer to BeeYield — from in-hive biological diagnostics and rugged field data hardware to the growers hosting strong colonies across East African orchards.
             </p>
           </div>
 
@@ -201,7 +201,7 @@ const PollinationSolutions = () => {
                     <ul className="space-y-3 pt-1">
                       <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
                         <Check className="h-5 w-5 text-[#1B9157] shrink-0 mt-0.5" />
-                        <span>20 live in-hive VitalSensor probes deployed across BeeYield&apos;s Kenyan apiaries</span>
+                        <span>20 live in-hive VitalSensor IoT devices deployed across BeeYield&apos;s Kenyan apiaries</span>
                       </li>
                       <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
                         <Check className="h-5 w-5 text-[#1B9157] shrink-0 mt-0.5" />
@@ -256,12 +256,12 @@ const PollinationSolutions = () => {
                 <div className="lg:col-span-5 order-2 lg:order-1 relative min-h-[280px] lg:min-h-full bg-neutral-900">
                   <img
                     src="/images/beehub/queen-product-detail.png"
-                    alt="PLIP electronic hive scale frame and Intelligent Hives telemetry unit with sensor probes"
+                    alt="PLIP electronic hive scale frame and Intelligent Hives data unit with IoT devices"
                     className="w-full h-full object-cover"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent p-6">
                     <p className="text-xs font-semibold text-white/95">
-                      PLIP hardware: Intelligent Hives electronic hive scale frame, telemetry unit, and sensor probes.
+                      PLIP hardware: Intelligent Hives electronic hive scale frame, data unit, and IoT devices.
                     </p>
                   </div>
                 </div>
@@ -279,7 +279,7 @@ const PollinationSolutions = () => {
                         </div>
                         <div>
                           <span className="text-[11px] font-bold uppercase tracking-widest text-sky-700 block">
-                            Partner 02 · Precision Hardware &amp; Telemetry
+                            Partner 02 · Precision Hardware &amp; Data
                           </span>
                           <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
                             Intelligent Hives
@@ -292,7 +292,7 @@ const PollinationSolutions = () => {
                     </div>
 
                     <p className="text-base sm:text-lg text-neutral-700 leading-relaxed">
-                      <strong className="text-neutral-900">Intelligent Hives</strong> partners with BeeYield on rugged precision beekeeping hardware — powering continuous electronic hive scales, brood temperature and humidity probes, solar-backed LTE-M / NB-IoT connectivity, and weatherproof field enclosures built for remote commercial apiaries.
+                      <strong className="text-neutral-900">Intelligent Hives</strong> partners with BeeYield on rugged precision beekeeping hardware — powering continuous electronic hive scales, brood temperature and humidity IoT devices, solar-backed LTE-M / NB-IoT connectivity, and weatherproof field enclosures built for remote commercial apiaries.
                     </p>
 
                     <ul className="space-y-3 pt-1">
@@ -306,7 +306,7 @@ const PollinationSolutions = () => {
                       </li>
                       <li className="flex items-start gap-3 text-sm text-neutral-700 font-medium">
                         <Check className="h-5 w-5 text-sky-600 shrink-0 mt-0.5" />
-                        <span>IP66 weather-resistant telemetry streaming directly into BeeYield Cloud</span>
+                        <span>IP66 weather-resistant data streaming directly into BeeYield Cloud</span>
                       </li>
                     </ul>
                   </div>
@@ -437,7 +437,7 @@ const PollinationSolutions = () => {
                 {[
                   {
                     title: "Hardware & AI Innovators",
-                    desc: "Field-validate in-hive probes, acoustic models, scales, and off-grid gateways across live East African apiaries.",
+                    desc: "Field-validate in-hive IoT devices, acoustic models, scales, and off-grid gateways across live East African apiaries.",
                   },
                   {
                     title: "Farmers & Commercial Growers",
@@ -746,7 +746,7 @@ const PollinationSolutions = () => {
                 </ul>
               </div>
               <div className="rounded-2xl overflow-hidden shadow-xl bg-neutral-900">
-                <img src="/images/pollination/hive-comb-inspection-7.png" alt="In-hive telemetry sensor with bees undergoing brood disease screening in Makueni mango orchard apiary" className="w-full h-[300px] object-cover" />
+                <img src="/images/pollination/hive-comb-inspection-7.png" alt="In-hive data sensor with bees undergoing brood disease screening in Makueni mango orchard apiary" className="w-full h-[300px] object-cover" />
               </div>
             </div>
             <div className="grid lg:grid-cols-2 gap-8 items-center">

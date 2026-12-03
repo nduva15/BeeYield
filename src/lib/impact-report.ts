@@ -65,7 +65,7 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
     id: "plip",
     number: "01",
     name: "PLIP — Pollination Landscape Intelligence Platform (In-Land)",
-    subtitle: "Smart Under-Hive Electronic Scale, Microclimate & Cellular Telemetry",
+    subtitle: "Smart Under-Hive Electronic Scale, Microclimate & Cellular Data",
     route: "/in-land-pollination",
     status: "Live in Field (1 PLIP Station + 2 Weight Scales)",
     description:
@@ -117,7 +117,7 @@ export const IMPACT_TECHNOLOGY_STACK: ImpactTechnologyModule[] = [
     route: "/beeyield-dashboard",
     status: "Live (Claude Primary + Gemini Backup; On-Farm Edge LLM in Development)",
     description:
-      "Connects exclusively to each user's own Apisense sensors, live Open-Meteo apiary weather (10-min cache), edge sound scans, and harvest logs under strict per-account database row-level security (RLS). Automatically escalates serious disease queries, enforces bee safety rules, and never fabricates missing telemetry (renders N/A).",
+      "Connects exclusively to each user's own Apisense sensors, live Open-Meteo apiary weather (10-min cache), edge sound scans, and harvest logs under strict per-account database row-level security (RLS). Automatically escalates serious disease queries, enforces bee safety rules, and never fabricates missing data (renders N/A).",
     specs:
       "Models: Anthropic Claude primary + Google Gemini backup (16 auto-escalated biosecurity triggers) | Flight Rules: Grounded (<10 C, >35 km/h wind, rain), Restricted (<15 C or >25 km/h), Optimal (>18 C) | Guardrails: Blocks miticides during honey flow & brood opening <12 C | Offline cache + action queue (on-farm Llama 3.1 8B / Qwen 2.5 7B gateway model in development).",
   },
@@ -148,7 +148,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     technology:
       "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & weight scales (23 live partner IoT devices), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
     achieved:
-      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily telemetry datapoints at 99.9% uptime.",
+      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
   },
   {
     id: "honey-fraud-markets",
@@ -568,7 +568,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "8. Partner Farmers & Commercial Pollination Outcomes", y);
   y = bodyParagraph(
     doc,
-    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land PLIP Pollination) and continuous colony-strength telemetry (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower), growers receive auditable proof of colony vitality during peak bloom.",
+    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land PLIP Pollination) and continuous colony-strength data (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower), growers receive auditable proof of colony vitality during peak bloom.",
     y,
   );
 
@@ -613,7 +613,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "9. Authentic Field Media & Transparency Archive (beeyield.com/media)", y);
   y = bodyParagraph(
     doc,
-    "BeeYield maintains a strict zero-stock, zero-AI-render documentation policy. Every stage of our field operations—from ancestral acacia canopy beekeeping to live sensor colonies and cold-extraction bottling—is documented in our public Media Archive (41+ high-resolution Kibwezi/Makueni field dispatches plus live hardware telemetry photographs):",
+    "BeeYield maintains a strict zero-stock, zero-AI-render documentation policy. Every stage of our field operations—from ancestral acacia canopy beekeeping to live sensor colonies and cold-extraction bottling—is documented in our public Media Archive (41+ high-resolution Kibwezi/Makueni field dispatches plus live hardware data photographs):",
     y,
     8.9,
   );
@@ -773,7 +773,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   doc.setFontSize(8.4);
   doc.setTextColor(...COLORS.body);
   const attrText =
-    "BeeYield deploys 23 live partner IoT devices (20 Apisense VitalSensor in-hive IoT devices, 1 in-land PLIP station, 2 weight scales) streaming 2,000+ daily telemetry datapoints at 99.9% uptime. Biological Intelligence and VitalSensor hardware are Apisense proprietary technology deployed by BeeYield through our official partnership, integrated with BeeYield's Dashboard, Edge Sound Analysis, HoneyTrace, and Ceba AI.";
+    "BeeYield deploys 23 live partner IoT devices (20 Apisense VitalSensor in-hive IoT devices, 1 in-land PLIP station, 2 weight scales) streaming 2,000+ daily data points at 99.9% uptime. Biological Intelligence and VitalSensor hardware are Apisense proprietary technology deployed by BeeYield through our official partnership, integrated with BeeYield's Dashboard, Edge Sound Analysis, HoneyTrace, and Ceba AI.";
   const attrLines = doc.splitTextToSize(attrText, tableW - 8);
   doc.text(attrLines, 18, y + 6.5);
 

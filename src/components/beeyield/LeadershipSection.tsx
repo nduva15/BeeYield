@@ -30,7 +30,7 @@ const LEADERS: Leader[] = [
     name: "Timothy Nduva",
     role: "CEO & Co-Founder",
     department: "Executive & Directorate",
-    description: "Pioneering the intersection of traditional apiculture and IoT precision. Directs ecosystem strategy, sensor telemetry, and Kibwezi field operations.",
+    description: "Pioneering the intersection of traditional apiculture and IoT precision. Directs ecosystem strategy, sensor data, and Kibwezi field operations.",
     image: TIMOTHY_PHOTO,
     linkedin: "https://linkedin.com/in/timothynduva",
     email: "timothy@beeyield.com",
@@ -64,7 +64,7 @@ export const LeadershipSection: React.FC = () => (
           Our Leadership
         </h2>
         <p className="mt-3 text-base text-muted-foreground leading-relaxed">
-          Connect with BeeYield's co-founders for executive interviews, agricultural telemetry insights, and apiculture innovation briefings.
+          Connect with BeeYield's co-founders for executive interviews, agricultural data insights, and apiculture innovation briefings.
         </p>
       </div>
 

@@ -117,7 +117,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     serial: 'APISENSE-NODE-' + Math.floor(1000 + Math.random() * 9000),
     device_kind: 'vitalsensor',
     link_type: 'bluetooth',
-    label: 'Hive Core Telemetry Node',
+    label: 'Hive Core IoT Device',
   });
   const [savingDevice, setSavingDevice] = useState(false);
 
@@ -298,7 +298,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const stepsList = [
     { id: 'apiary', number: 1, title: 'Register Apiary', desc: 'Station location & acreage' },
     { id: 'hive', number: 2, title: 'Hives & Harvests', desc: 'Colony setup & yield batch' },
-    { id: 'device', number: 3, title: 'Log Devices', desc: 'Hardware & sensor telemetry' },
+    { id: 'device', number: 3, title: 'Log Devices', desc: 'Hardware & sensor data' },
   ];
 
   return (
@@ -313,7 +313,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
           Welcome to BeeYield, {userName}!
         </h1>
         <p className="text-sm text-muted-foreground max-w-lg mx-auto">
-          Complete your 3-step operational registration to initialize your apiary, inventory colonies with verified harvests, and connect telemetry.
+          Complete your 3-step operational registration to initialize your apiary, inventory colonies with verified harvests, and connect data.
         </p>
 
         {/* Visual Stepper */}
@@ -697,7 +697,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
             <div>
               <h2 className="text-xl font-bold text-foreground">Step 3: Pair & Log IoT Devices</h2>
               <p className="text-xs text-muted-foreground">
-                Connect your Apisense sensor node or telemetry gateway to <strong className="text-foreground">{createdHiveCode || 'your hive'}</strong>.
+                Connect your Apisense IoT device or data gateway to <strong className="text-foreground">{createdHiveCode || 'your hive'}</strong>.
               </p>
             </div>
           </div>
@@ -738,9 +738,9 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                     className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-medium"
                   >
                     <option value="vitalsensor">IoT Hive Core Sensor (Temperature & Humidity)</option>
-                    <option value="audio_node">Acoustic Audit Sound Node</option>
+                    <option value="audio_node">Acoustic Audit Sound IoT Device</option>
                     <option value="scale_node">Precision Brood Scale</option>
-                    <option value="weather_station">Microclimate Weather Node</option>
+                    <option value="weather_station">Microclimate Weather IoT Device</option>
                     <option value="hub">Master Gateway Hub</option>
                   </select>
                 </div>

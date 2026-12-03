@@ -607,8 +607,8 @@ const OurStory = () => {
               slides={[
                 {
                   image: STORY_IMAGES.apisenseCloseup1,
-                  title: "Apisense Bio-Sensor Probe",
-                  subtitle: "In-hive probe installed inside log hive cavity",
+                  title: "Apisense Bio-IoT device",
+                  subtitle: "in-hive IoT device installed inside log hive cavity",
                   badge: "Kibwezi Origin",
                   description: "Initial hardware prototypes tested in traditional log hives to monitor internal brood microclimate non-invasively."
                 },
@@ -622,9 +622,9 @@ const OurStory = () => {
                 {
                   image: STORY_IMAGES.beeColonyWide,
                   title: "Thriving African Bee Colony",
-                  subtitle: "Dense worker population around probe",
+                  subtitle: "Dense worker population around IoT device",
                   badge: "Colony Vitality",
-                  description: "Full-depth colony cluster proving healthy brood rearing alongside digital telemetry equipment."
+                  description: "Full-depth colony cluster proving healthy brood rearing alongside digital data equipment."
                 }
               ]}
               badge="Hardware Roots"
@@ -641,14 +641,14 @@ const OurStory = () => {
                   title: "Night Field Hive Inspection",
                   subtitle: "Solar antenna module on galvanized tin roof",
                   badge: "22 Deployed Hives",
-                  description: "Field deployment on anti-termite stand transmitting live ambient and internal telemetry throughout the night."
+                  description: "Field deployment on anti-termite stand transmitting live ambient and internal data throughout the night."
                 },
                 {
                   image: STORY_IMAGES.deployedHive2,
                   title: "Top-Bar Hive Station on Stand",
                   subtitle: "Weatherproof antenna unit mounted on lid",
                   badge: "105 Acres and Counting Served",
-                  description: "Robust solar-powered node operating at commercial orchard boundaries to monitor pollinator foraging density."
+                  description: "Robust solar-powered IoT device operating at commercial orchard boundaries to monitor pollinator foraging density."
                 },
                 {
                   image: STORY_IMAGES.solarGateway,
@@ -669,28 +669,28 @@ const OurStory = () => {
               slides={[
                 {
                   image: STORY_IMAGES.apisenseCluster1,
-                  title: "Active Colony Around Probe",
+                  title: "Active Colony Around IoT Device",
                   subtitle: "Hundreds of bees clustered on sensor",
                   badge: "Colony Vitality",
                   description: "Continuous microclimate and acoustics tracking with seamless bee acceptance inside hive."
                 },
                 {
                   image: STORY_IMAGES.apisenseCluster2,
-                  title: "Dense Bee Cluster Telemetry",
-                  subtitle: "Worker bees covering vertical sensor node",
+                  title: "Dense Bee Cluster Data",
+                  subtitle: "Worker bees covering vertical IoT device",
                   badge: "Bee Behavior",
-                  description: "Proves complete biological acceptance with bees moving freely across probe surface."
+                  description: "Proves complete biological acceptance with bees moving freely across IoT device surface."
                 },
                 {
                   image: STORY_IMAGES.fieldInspection1,
-                  title: "In-Hive Multi-Frame Probe",
+                  title: "In-Hive Multi-Frame IoT Device",
                   subtitle: "Vertical sensor between brood frames",
                   badge: "Brood Diagnostics",
                   description: "Direct observation of brood thermoregulation stability across commercial hives."
                 }
               ]}
-              badge="Bio-Telemetry"
-              title="Colony Bio-Telemetry"
+              badge="Bio-Data"
+              title="Colony Bio-Data"
               subtitle="Live bee clusters & sensors"
               dark={false}
             />
@@ -701,7 +701,7 @@ const OurStory = () => {
                 {
                   image: STORY_IMAGES.hiveScale,
                   title: "Under-Hive Load Cell Bar",
-                  subtitle: "Sub-milligram continuous scale telemetry",
+                  subtitle: "Sub-milligram continuous scale data",
                   badge: "Weight Delta",
                   description: "Industrial scale bar tracking daily nectar inflow and hive biomass continuously during crop bloom."
                 },

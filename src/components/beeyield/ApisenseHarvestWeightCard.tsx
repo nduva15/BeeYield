@@ -284,8 +284,8 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
 
           <p className="text-[11px] text-[#476785] dark:text-[#7D9FBD] pt-1 border-t border-[#D0E8F8]/60 dark:border-[#1E3A52]/60">
             {currentData.isCurrent
-              ? "Apisense scale telemetry tracks daily nectar intake (+1.8 kg) and nighttime water evaporation (drying). Ready to extract once weight plateaus and moisture stabilizes <18%."
-              : `Certified extraction records from Season ${currentData.year}. Verified against Apisense telemetry scales and refractometer logs.`}
+              ? "Apisense scale data tracks daily nectar intake (+1.8 kg) and nighttime water evaporation (drying). Ready to extract once weight plateaus and moisture stabilizes <18%."
+              : `Certified extraction records from Season ${currentData.year}. Verified against Apisense data scales and refractometer logs.`}
           </p>
         </div>
       )}
@@ -491,7 +491,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
                 </div>
                 <div>
                   <h3 className="font-bold text-base text-foreground">Confirm Scale Harvest</h3>
-                  <p className="text-xs text-muted-foreground">Apisense Telemetry Weight Drop</p>
+                  <p className="text-xs text-muted-foreground">Apisense Data Weight Drop</p>
                 </div>
               </div>
               <button

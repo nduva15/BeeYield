@@ -451,7 +451,7 @@ export const beeSpeciesData: Record<string, BeeSpeciesDetail> = {
         climateSuitability: "Wet tropical Asia.",
         pros: ["Propolis producer", "Resilient to tropical pests"],
         cons: ["Small hive volume"],
-        description: "Known for the quality of its resin. BeeYield's 'Dammar-Sense' nodes provide real-time resin-flow analytics."
+        description: "Known for the quality of its resin. BeeYield's 'Dammar-Sense' IoT devices provide real-time resin-flow analytics."
     },
     "Western Dark Bee": {
         scientificName: "Apis mellifera mellifera",

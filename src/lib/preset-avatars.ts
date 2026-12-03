@@ -167,7 +167,7 @@ export const PRESET_AVATARS: PresetAvatar[] = [
   {
     id: "avatar_smart_apiarist",
     name: "Apisense IoT",
-    role: "Precision Tech & Acoustic Telemetry",
+    role: "Precision Tech & Acoustic Data",
     category: "equipment",
     svg: createSvgDataUri(`
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="100" height="100">

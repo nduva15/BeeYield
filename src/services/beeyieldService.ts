@@ -2084,7 +2084,7 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
             .map((a) => a.name)
             .slice(0, 2)
             .join(", ")})`
-        : "Primary Apiary Node",
+        : "Primary Apiary IoT Device",
     ],
     ["Total Colony Units", `${totalHivesCount} Hives (${activeHivesCount} Active)`],
     ["Period Harvest Yield", `${totalHarvestKg.toLocaleString()} kg (${varietyStr})`],
@@ -2102,7 +2102,7 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
     {
       label: "Acoustic & Hive Health Index",
       pct: avgHealthScore,
-      note: "Telemetry and sound spectrum within healthy resonance band",
+      note: "Data and sound spectrum within healthy resonance band",
     },
     {
       label: "Active Foraging Colony Retention",
@@ -2113,9 +2113,9 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
       note: `${activeHivesCount} active of ${totalHivesCount} total registered colonies`,
     },
     {
-      label: "Telemetry & Sensor Uptime",
+      label: "Data & Sensor Uptime",
       pct: 99,
-      note: "Continuous inspection & scale telemetry synced",
+      note: "Continuous inspection & scale data synced",
     },
   ];
 
@@ -2126,7 +2126,7 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
       `${a.location_name || a.county || "Local Site"} • ${a.apiary_type || "Langstroth"} • ${a.forage_type || a.primary_forage || "Floral"}`,
     ]);
   if (apiaryListRows.length === 0) {
-    apiaryListRows.push(["Apiary Node 1", "Main Operational Yard • Active"]);
+    apiaryListRows.push(["Apiary IoT Device 1", "Main Operational Yard • Active"]);
   }
 
   const recentExtractionItems = scopedHarvests.slice(0, 4).map((h) => {
@@ -2174,7 +2174,7 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
       fileName,
       sections: [
         { type: "kv" as const, heading: "Executive Production Overview", rows: overviewRows },
-        { type: "bars" as const, heading: "Colony Health & Telemetry Metrics", rows: healthRows },
+        { type: "bars" as const, heading: "Colony Health & Data Metrics", rows: healthRows },
         { type: "kv" as const, heading: "Managed Apiary Sites & Layout", rows: apiaryListRows },
         {
           type: "list" as const,
@@ -2184,7 +2184,7 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
         {
           type: "text" as const,
           heading: "Agronomic & Floral Forage Assessment",
-          body: `Apiary telemetry confirms active foraging across ${varietyStr} floral sources. Acoustic monitoring demonstrates normal harmonic frequencies without swarm cell signatures. Hive microclimates remain within standard biological tolerance ranges.`,
+          body: `Apiary data confirms active foraging across ${varietyStr} floral sources. Acoustic monitoring demonstrates normal harmonic frequencies without swarm cell signatures. Hive microclimates remain within standard biological tolerance ranges.`,
         },
         {
           type: "list" as const,

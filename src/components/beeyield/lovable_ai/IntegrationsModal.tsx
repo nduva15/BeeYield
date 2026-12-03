@@ -188,7 +188,7 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
       title: `${getPlatformName(selectedPlatform)} Batch Sync`,
       timestamp: "Just now",
       status: "success",
-      details: "Synchronized hive telemetry, yield metrics, and catalog status.",
+      details: "Synchronized hive data, yield metrics, and catalog status.",
     };
 
     setSyncRecords((prev) => {

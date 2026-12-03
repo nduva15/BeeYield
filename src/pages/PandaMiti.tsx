@@ -257,7 +257,7 @@ const MILESTONES = [
   },
   {
     period: "June 2026 – Present",
-    title: "Telemetry-Verified Restoration",
+    title: "Data-Verified Restoration",
     detail:
       "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 23 live partner IoT devices (ApiSense + Intelligent Hives) verifying hive microclimates and nectar flows in real time.",
   },
@@ -327,8 +327,8 @@ export default function PandaMitiPage() {
     <BeeYieldPageShell>
       <SEO
         title="Project Panda Miti | Problem, Solution, Tech & 45,000-Tree Impact in Makueni"
-        description="Project Panda Miti restores 45,000 native bee-forage trees across Kibwezi and Makueni County, Kenya—solving dry-season bee famine and heat stress with telemetry-backed agroforestry. 2,500+ trees planted."
-        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, ApiSense telemetry, PLIP pollination, BeeYield"
+        description="Project Panda Miti restores 45,000 native bee-forage trees across Kibwezi and Makueni County, Kenya—solving dry-season bee famine and heat stress with data-backed agroforestry. 2,500+ trees planted."
+        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, ApiSense data, PLIP pollination, BeeYield"
         url="/panda-miti"
         image="/images/apiary/beeyield-apiary-04.jpg"
       />
@@ -357,7 +357,7 @@ export default function PandaMitiPage() {
             <em>Panda Miti</em> (&ldquo;Plant Trees&rdquo; in Swahili) is
             BeeYield&apos;s dryland reforestation program in{" "}
             <strong className="text-neutral-900">Makueni County</strong>. We pair
-            drought-hardy indigenous flowering canopies with live hive telemetry
+            drought-hardy indigenous flowering canopies with live hive data
             and 50/50 ethical honey commerce to end dry-season bee starvation and
             cool overheated apiaries.
           </p>
@@ -652,7 +652,7 @@ export default function PandaMitiPage() {
                 03 • Our Tech &amp; Idea
               </p>
               <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900">
-                Connecting Every Tree to Live Hive Telemetry &amp; Honey Proof
+                Connecting Every Tree to Live Hive Data &amp; Honey Proof
               </h2>
               <p className="text-base md:text-lg text-neutral-600 font-normal leading-relaxed">
                 Our core idea is simple:{" "}
@@ -679,7 +679,7 @@ export default function PandaMitiPage() {
                 <div className="p-4 flex items-center justify-between gap-3">
                   <div>
                     <p className="text-xs font-bold text-neutral-900">
-                      Live Canopy &amp; Hive Telemetry
+                      Live Canopy &amp; Hive Data
                     </p>
                     <p className="text-xs text-neutral-600 font-normal">
                       Kibwezi, Makueni County • Active Since June 2026

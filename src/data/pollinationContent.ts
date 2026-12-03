@@ -25,9 +25,9 @@ export interface ShowcaseSlide {
 export const SHOWCASE_SLIDES: ShowcaseSlide[] = [
   {
     image: '/images/dashboard/dashboard-hive-telemetry.png',
-    title: 'In-Hive IoT Telemetry & Biometrics',
+    title: 'In-Hive IoT Data & Biometrics',
     description:
-      'Continuous sensor telemetry displaying brood chamber temperature, in-hive humidity, colony scale weight, acoustic audits, and automated Varroa & Asian hornet threat detection in real time.',
+      'Continuous sensor data displaying brood chamber temperature, in-hive humidity, colony scale weight, acoustic audits, and automated Varroa & Asian hornet threat detection in real time.',
   },
   {
     image: '/images/dashboard/dashboard-hive-directory.png',
@@ -115,7 +115,7 @@ export const HOW_IT_WORKS: HowItWorksItem[] = [
   {
     title: 'Secure Transmission',
     description:
-      'Apisense gateways send telemetry info securely via LTE to our cloud system for real-time review, with offline buffering for remote locations.',
+      'Apisense gateways send data securely via LTE to our cloud system for real-time review, with offline buffering for remote locations.',
     icon: Wifi,
   },
   {
@@ -248,14 +248,14 @@ export const IN_HIVE_FIELD_SLIDES: InHiveFieldSlide[] = [
     image: '/images/pollination/hive-scale-loadcell.png',
     title: 'Precision Under-Hive Scale Mount',
     subtitle: 'Continuous industrial load cell scale installed below hive floor frame',
-    badge: 'Hive Weight Telemetry',
+    badge: 'Hive Weight Data',
     description: 'Tracks daily honey accumulation, nectar flow dynamics, robbing alerts, and colony biomass changes in real time with gram-level precision.',
   },
   {
     image: '/images/diseases/hive-inspection-1.png',
     title: 'In-Hive Sensor Deployment',
-    subtitle: 'Vertical telemetry probe positioned directly between active brood frames',
-    badge: 'Brood Core Telemetry',
+    subtitle: 'Vertical IoT device positioned directly between active brood frames',
+    badge: 'Brood Core Data',
     description: 'Measures continuous internal temperature, relative humidity, volatile organic compounds, and acoustics right at the colony core.',
   },
   {

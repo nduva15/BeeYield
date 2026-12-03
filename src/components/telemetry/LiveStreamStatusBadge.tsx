@@ -49,7 +49,7 @@ export const LiveStreamStatusBadge: React.FC<LiveStreamStatusBadgeProps> = ({
                             type="button"
                             onClick={onReconnect}
                             className="ml-1 p-1 hover:bg-amber-500/20 rounded transition-colors text-amber-900 dark:text-amber-100"
-                            title="Reconnect telemetry stream"
+                            title="Reconnect data stream"
                         >
                             <RefreshCw className="w-3 h-3" />
                         </button>

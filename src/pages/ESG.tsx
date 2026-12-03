@@ -135,7 +135,7 @@ const ESG = () => {
         doc.setTextColor(75, 85, 99);
 
         const stats = [
-          `IoT Devices Deployed: 22 Live Telemetry Nodes`,
+          `IoT Devices Deployed: 22 Live IoT Devices`,
           `Precision Pollination: 105 acres and counting (Verified)`,
           `Carbon Sequestration: 3.0 Tons CO₂ Offset`,
           `Indigenous Flora Restored: 2,500+ Native Trees`,
@@ -158,10 +158,10 @@ const ESG = () => {
         doc.setTextColor(107, 114, 128);
 
         const pillars = [
-          "1. Hive Health - Continuous acoustic & temperature telemetry from 22 deployed IoT nodes",
-          "2. Traceability - Verifiable honey batch provenance and weight gain telemetry",
+          "1. Hive Health - Continuous acoustic & temperature data from 22 deployed IoT devices",
+          "2. Traceability - Verifiable honey batch provenance and weight gain data",
           "3. The 50/50 Anchor - 50% harvest reserved for colony climate resilience",
-          "4. Precision Pollination - Real-time bloom telemetry across 105 acres and counting client acres",
+          "4. Precision Pollination - Real-time bloom data across 105 acres and counting client acres",
           "5. Women-Led Engineering - 66% diversity in founding leadership (Agatha, Carole, Timothy)",
           "6. Circular Ecosystems - Zero-waste, chemical-free operations with 2,500+ trees",
         ];
@@ -215,7 +215,7 @@ const ESG = () => {
               <span className="text-beeyield-green">by Integrity.</span>
             </h1>
             <p className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto leading-relaxed mb-12">
-              Every ESG metric at BeeYield is backed by authentic field telemetry from 22 deployed IoT devices across 105 and counting pollinated acres and 3 tons of carbon offset.
+              Every ESG metric at BeeYield is backed by authentic field data from 22 deployed IoT devices across 105 and counting pollinated acres and 3 tons of carbon offset.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">
@@ -355,7 +355,7 @@ const ESG = () => {
                 <div className="grid grid-cols-2 gap-6 pt-4 border-t border-neutral-200">
                   <div>
                     <span className="text-3xl font-black text-blue-600">22</span>
-                    <p className="text-xs font-semibold text-neutral-500 mt-1">IoT Transmitting Nodes</p>
+                    <p className="text-xs font-semibold text-neutral-500 mt-1">IoT Transmitting IoT Devices</p>
                   </div>
                   <div>
                     <span className="text-3xl font-black text-blue-600">50/50</span>
@@ -366,7 +366,7 @@ const ESG = () => {
               <div className="rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 aspect-[4/3] bg-neutral-900">
                 <img
                   src={ESG_IMAGES.apisenseCluster2}
-                  alt="Apisense sensor node surrounded by worker bees in hive"
+                  alt="Apisense IoT device surrounded by worker bees in hive"
                   className="w-full h-full object-cover"
                 />
               </div>

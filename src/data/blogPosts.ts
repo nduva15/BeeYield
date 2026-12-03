@@ -51,8 +51,8 @@ export const BLOG_POSTS: BlogPost[] = [
     id: "beeyield-x-apisense-partnership-20-devices-live-in-field",
     slug: "beeyield-x-apisense-partnership-20-devices-live-in-field",
     title: "BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026",
-    subtitle: "Official field partnership announcement: BeeYield and Apisense (Poland) have deployed 20 active in-hive telemetry devices across East African colonies to deliver continuous bee health monitoring, early disease detection, and verifiable pollination intelligence",
-    excerpt: "Effective June 2026, BeeYield has officially partnered with Apisense (Poland) under their Global Field Partner Program—bringing 20 active in-hive monitoring devices, an in-land field node, and weight telemetry directly into working colonies across Kibwezi and Makueni, Kenya. Read what the live deployment is proving in the field and what it unlocks for growers, beekeepers, and investors.",
+    subtitle: "Official field partnership announcement: BeeYield and Apisense (Poland) have deployed 20 active in-hive data devices across East African colonies to deliver continuous bee health monitoring, early disease detection, and verifiable pollination intelligence",
+    excerpt: "Effective June 2026, BeeYield has officially partnered with Apisense (Poland) under their Global Field Partner Program—bringing 20 active in-hive monitoring devices, an in-land IoT device, and weight data directly into working colonies across Kibwezi and Makueni, Kenya. Read what the live deployment is proving in the field and what it unlocks for growers, beekeepers, and investors.",
     date: "2026-06-12",
     displayDate: "June 2026",
     readTime: "6 min read",
@@ -61,7 +61,7 @@ export const BLOG_POSTS: BlogPost[] = [
       "BeeYield x Apisense",
       "Partnership Announcement",
       "Apisense",
-      "In-Hive Telemetry",
+      "In-Hive Data",
       "Bee Health",
       "Disease Detection",
       "Pollination Intelligence",
@@ -69,7 +69,7 @@ export const BLOG_POSTS: BlogPost[] = [
     ],
     featured: true,
     coverImage: "/images/story/apisense-bees-closeup-2.png",
-    coverAlt: "Live African honey bee resting on an Apisense in-hive telemetry board deployed inside a BeeYield colony",
+    coverAlt: "Live African honey bee resting on an Apisense in-hive data board deployed inside a BeeYield colony",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Partnership Launch", value: "June 2026", sub: "Official Global Field Partner rollout" },
@@ -85,24 +85,24 @@ export const BLOG_POSTS: BlogPost[] = [
       },
       {
         src: "/images/story/apisense-bees-cluster-1.png",
-        alt: "Dense bee colony clustered naturally around an active Apisense probe",
+        alt: "Dense bee colony clustered naturally around an active Apisense IoT device",
         caption: "Active thermoregulation in the field: hundreds of workers clustering directly around one of the 20 deployed Apisense units in Kibwezi.",
       },
       {
         src: "/images/story/apisense-bees-closeup-1.png",
-        alt: "Apisense probe installed inside a traditional Kenyan log hive",
+        alt: "Apisense IoT device installed inside a traditional Kenyan log hive",
         caption: "Bridging heritage and deep tech: Apisense devices validated inside both traditional Kenyan log hives and modern yellow Langstroth boxes.",
       },
       {
         src: "/images/story/deployed-hive-antenna-2.png",
         alt: "Instrumented BeeYield hive with wireless antenna deployed in semi-arid Kenyan field",
-        caption: "Continuous field uplink: live telemetry transmitted from Kibwezi dryland apiaries directly into the BeeYield intelligence dashboard.",
+        caption: "Continuous field uplink: live data transmitted from Kibwezi dryland apiaries directly into the BeeYield intelligence dashboard.",
       },
     ],
     content: `
 # BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field Since June 2026
 
-We are proud to officially announce the **BeeYield × Apisense Partnership**, active in the field since **June 2026**. Through Apisense's **Global Field Partner Program**, **20 live Apisense in-hive monitoring devices**—paired with in-land field sensing and colony weight telemetry—are now actively operating inside working honey bee colonies across BeeYield's yards in Kibwezi and Makueni, Kenya.
+We are proud to officially announce the **BeeYield × Apisense Partnership**, active in the field since **June 2026**. Through Apisense's **Global Field Partner Program**, **20 live Apisense in-hive monitoring devices**—paired with in-land field sensing and colony weight data—are now actively operating inside working honey bee colonies across BeeYield's yards in Kibwezi and Makueni, Kenya.
 
 This milestone marks a turning point for East African precision apiculture: world-class European bee-health hardware is no longer sitting in a laboratory or confined to temperate European orchards—it is running day and night inside real African colonies, under 38 °C dryland skies, generating continuous biological intelligence.
 
@@ -129,11 +129,11 @@ By combining Apisense's biocompatible in-hive sensing hardware with BeeYield's t
 
 Since June 2026, all **20 deployed Apisense devices** have been working continuously inside live colonies—covering both **modern Langstroth pollination hives** and **traditional Kenyan log hives**:
 
-1. **Zero-Disruption Biocompatibility:** Field inspections confirm that African honey bees (*Apis mellifera scutellata*) cluster naturally around the probes without alarm behavior, comb rejection, or propolis clogging over sensor vents.
+1. **Zero-Disruption Biocompatibility:** Field inspections confirm that African honey bees (*Apis mellifera scutellata*) cluster naturally around the IoT devices without alarm behavior, comb rejection, or propolis clogging over sensor vents.
 2. **Real-Time Microclimate & Acoustic Streams:** Each device continuously logs brood-zone temperature, relative humidity, and internal hive acoustic patterns—eliminating the blind spots of single-point manual checks.
 3. **Dryland Resilience:** Running in Kibwezi's demanding semi-arid climate stress-tests hardware endurance, solar-assisted connectivity, and thermal alerting in conditions far harsher than temperate European apiaries.
 
-![Hundreds of worker bees clustering naturally around a live Apisense probe in Kibwezi](/images/story/apisense-bees-cluster-1.png)
+![Hundreds of worker bees clustering naturally around a live Apisense IoT device in Kibwezi](/images/story/apisense-bees-cluster-1.png)
 
 ![Apisense sensor installed inside a traditional Kenyan log hive](/images/story/apisense-bees-closeup-1.png)
 
@@ -145,7 +145,7 @@ Since June 2026, all **20 deployed Apisense devices** have been working continuo
 - **For Beekeepers & Apiary Stewards:** Fewer invasive box openings, faster intervention when a colony cools or overheats, and healthier overwintering/dearth survival rates.
 - **For Investors & Ecosystem Partners:** A proven, field-validated cross-continental technology stack (Kenya × Poland) ready to scale from our initial 20-device live fleet across hundreds of commercial pollination hives in East Africa.
 
-![Deployed BeeYield instrumented hive with telemetry antenna in Kibwezi](/images/story/deployed-hive-antenna-2.png)
+![Deployed BeeYield instrumented hive with data antenna in Kibwezi](/images/story/deployed-hive-antenna-2.png)
 
 ---
 
@@ -153,7 +153,7 @@ Since June 2026, all **20 deployed Apisense devices** have been working continuo
 
 Having 20 Apisense devices live in the field since June 2026 is only Chapter One. Together, BeeYield and Apisense are proving that data-driven **Bee Health** and **Pollination Intelligence** can thrive across Africa's most vital agricultural corridors—protecting millions of bees while lifting farm harvests season after season.
 
-*Interested in deploying monitored pollination on your farm or partnering with BeeYield's expanding telemetry network? Explore our [In-Hive Intelligence](/precision-pollination) platform or [reach out to our team](/contact).*
+*Interested in deploying monitored pollination on your farm or partnering with BeeYield's expanding data network? Explore our [In-Hive Intelligence](/precision-pollination) platform or [reach out to our team](/contact).*
 `,
   },
   {
@@ -199,8 +199,8 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
       },
       {
         src: "/images/story/deployed-hive-antenna-1.png",
-        alt: "Instrumented BeeYield hive fitted with field telemetry antenna",
-        caption: "Precision pollination in the field: solar-ready wireless telemetry turning every hive into a live biological weather and pollination station.",
+        alt: "Instrumented BeeYield hive fitted with field data antenna",
+        caption: "Precision pollination in the field: solar-ready wireless data turning every hive into a live biological weather and pollination station.",
       },
       {
         src: "/images/story/apisense-bees-closeup-2.png",
@@ -242,9 +242,9 @@ BeeYield solves all three gaps through one connected field-to-dashboard ecosyste
 
 ### 1. Pollination Intelligence (In-Land & In-Hive)
 - **In-Land Pollination:** We map farm topography, microclimate, and crop bloom windows to calculate exact **Hives-Per-Acre** density and strategic hive orientation—eliminating dead zones across large orchards and open fields.
-- **In-Hive Pollination:** Biocompatible internal probes and under-hive load-cell scales track brood-nest temperature, relative humidity, acoustic frequency signatures, and real-time colony weight. Growers receive live, verifiable pollination records showing colony strength and foraging activity from hive drop-off to removal. Partner farms observe **9–18% higher crop yields** and **300% more colony data** than unmonitored setups.
+- **In-Hive Pollination:** Biocompatible internal IoT devices and under-hive load-cell scales track brood-nest temperature, relative humidity, acoustic frequency signatures, and real-time colony weight. Growers receive live, verifiable pollination records showing colony strength and foraging activity from hive drop-off to removal. Partner farms observe **9–18% higher crop yields** and **300% more colony data** than unmonitored setups.
 
-![Instrumented BeeYield hive with telemetry antenna operating in the field](/images/story/deployed-hive-antenna-1.png)
+![Instrumented BeeYield hive with data antenna operating in the field](/images/story/deployed-hive-antenna-1.png)
 
 ### 2. Bee Health & Early Disease Screening
 Instead of reacting after a colony collapses, BeeYield monitors the subtle biological signals inside the nest—detecting abnormal brood cooling, pre-swarming heat spikes, acoustic distress, and overheating above 40 °C before visual symptoms appear. Combined with mechanical biosecurity (anti-termite stands and honey-badger trunk guards) and AI-assisted brood diagnostics, our teams protect colonies without relying on harsh chemical shortcuts.
@@ -259,11 +259,11 @@ Every jar of BeeYield cold-spun wild Acacia honey carries a unique **HoneyTrace�
 Plenty of companies either sell wooden bee boxes or build software dashboards far removed from tropical fields. BeeYield stands apart on four pillars:
 
 1. **Built for African Field Realities, Powered by Global Deep-Tech:** Western precision-beekeeping sensors are rarely tested in 38 °C semi-arid bushland or inside traditional carved log hives. BeeYield has validated biocompatible IoT hardware across **both modern Langstroth yards and traditional Kenyan log hives** in live African honey bee colonies.
-2. **Verifiable Proof, Not Promises:** Farmers do not pay for empty boxes parked at the edge of a shamba. Every pollination deployment is backed by auditable telemetry—frames-per-acre strength, brood stability, and active flight-window records.
+2. **Verifiable Proof, Not Promises:** Farmers do not pay for empty boxes parked at the edge of a shamba. Every pollination deployment is backed by auditable data—frames-per-acre strength, brood stability, and active flight-window records.
 3. **Full-Stack Circular Economics:** Better pollination boosts farm harvests, healthier colonies produce higher-grade traceable honey, and digital provenance unlocks export-ready premiums that reward both beekeepers and landowners.
 4. **Multi-Sensor Biological Context:** Because two thermometers in the same hive can differ by 20 °C, BeeYield never relies on a single naive reading—combining temperature, acoustics, humidity, weight, and local weather to deliver clear, zero-guesswork decisions.
 
-![Live worker bee on a biocompatible Apisense sensor probe inside a BeeYield hive](/images/story/apisense-bees-closeup-2.png)
+![Live worker bee on a biocompatible Apisense IoT device inside a BeeYield hive](/images/story/apisense-bees-closeup-2.png)
 
 ---
 
@@ -271,8 +271,8 @@ Plenty of companies either sell wooden bee boxes or build software dashboards fa
 
 Scaling precision apiculture across East Africa requires pairing deep local ecological mastery with world-class hardware and bee science. BeeYield is proud to build alongside dedicated international and community partners:
 
-- **Apisense (Poland) — IoT Disease Detection & Bee Health Partner:** Through our official partnership in Apisense's **Global Field Partner Program** (launched June 12), BeeYield deployed 20 in-hive probes, an in-land field station, and hive weight sensors directly into Kibwezi colonies—co-validating real-time bee health and disease-detection telemetry under East African conditions.
-- **Intelligent Hives (Poland) — Precision Hardware & Telemetry Partner:** Partnering since June 23, Intelligent Hives collaborated with BeeYield to field our first operational precision-pollination in-land unit and continuous under-hive load-cell scale, establishing the hardware backbone for verifiable field pollination metrics.
+- **Apisense (Poland) — IoT Disease Detection & Bee Health Partner:** Through our official partnership in Apisense's **Global Field Partner Program** (launched June 12), BeeYield deployed 20 in-hive IoT devices, an in-land field station, and hive weight sensors directly into Kibwezi colonies—co-validating real-time bee health and disease-detection data under East African conditions.
+- **Intelligent Hives (Poland) — Precision Hardware & Data Partner:** Partnering since June 23, Intelligent Hives collaborated with BeeYield to field our first operational precision-pollination in-land unit and continuous under-hive load-cell scale, establishing the hardware backbone for verifiable field pollination metrics.
 - **Commercial Growers, Orchards & Community Stewards (Kenya & East Africa):** Our most important partners are the farmers, orchard managers, and trained local apiary stewards across Kibwezi, Makueni, and Kenya's agricultural corridors who co-design every deployment and share directly in higher crop yields and healthier ecosystems.
 
 ![Frontline beekeeper inspection at the BeeYield Kibwezi apiary hub](/images/apiary/beeyield-apiary-41.jpg)
@@ -288,7 +288,7 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     id: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     slug: "what-hive-temperature-tells-you-about-a-honey-bee-colony",
     title: "What Hive Temperature Tells You About a Honey Bee Colony",
-    subtitle: "Why two sensors in the same hive can differ by 20 °C and both be right—and how BeeYield reads thermoregulation, brood risk, swarming, and heat stress through multi-sensor telemetry",
+    subtitle: "Why two sensors in the same hive can differ by 20 °C and both be right—and how BeeYield reads thermoregulation, brood risk, swarming, and heat stress through multi-sensor data",
     excerpt: "A single thermometer inside a beehive never tells the full story. From holding pupae at a strict 34–36 °C to triggering chalkbrood when chilled, spiking before a swarm, or activating heat-shock proteins above 40 °C, learn how honey bees engineer their microclimate and why true in-hive intelligence combines temperature with acoustics, humidity, and weight.",
     date: "2026-11-30",
     displayDate: "November 30, 2026",
@@ -296,7 +296,7 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     category: "In-Hive Intelligence & Bee Science",
     tags: [
       "Hive Temperature",
-      "In-Hive Telemetry",
+      "In-Hive Data",
       "Thermoregulation",
       "Brood Health",
       "Swarming Detection",
@@ -306,7 +306,7 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     ],
     featured: true,
     coverImage: "/images/story/apisense-bees-cluster-1.png",
-    coverAlt: "Dense honey bee colony clustering naturally around an in-hive BeeYield telemetry sensor probe",
+    coverAlt: "Dense honey bee colony clustering naturally around an in-hive BeeYield IoT device",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Brood Target", value: "34–36 °C", sub: "Optimal thermal band for healthy pupae" },
@@ -317,8 +317,8 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
     mediaGallery: [
       {
         src: "/images/story/apisense-bees-cluster-1.png",
-        alt: "Honey bees densely clustered around an active in-hive telemetry probe",
-        caption: "Live colony thermoregulation around a BeeYield sensor node: nurse bees regulate the brood core tightly while outer frames track ambient swings.",
+        alt: "Honey bees densely clustered around an active in-hive IoT device",
+        caption: "Live colony thermoregulation around a BeeYield IoT device: nurse bees regulate the brood core tightly while outer frames track ambient swings.",
       },
       {
         src: "/images/apiary/beeyield-apiary-04.jpg",
@@ -327,8 +327,8 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
       },
       {
         src: "/images/story/bee-colony-device-wide.jpg",
-        alt: "Wide view of dense African honey bee colony surrounding an internal monitoring probe",
-        caption: "Full-frame bee density in an instrumented hive: capturing accurate biological signals requires knowing exactly where the probe sits relative to the brood nest.",
+        alt: "Wide view of dense African honey bee colony surrounding an internal monitoring IoT device",
+        caption: "Full-frame bee density in an instrumented hive: capturing accurate biological signals requires knowing exactly where the IoT device sits relative to the brood nest.",
       },
       {
         src: "/images/apiary/beeyield-apiary-36.jpg",
@@ -341,9 +341,9 @@ BeeYield started with four hives and a conviction that data, biology, and rural 
 
 Place two calibrated sensors inside the very same beehive at the exact same moment, and they can disagree by **twenty degrees Celsius**—and both readings can be completely accurate. Inside a living honey bee nest, heat is never evenly distributed. The center of a brood comb can hum steadily near 35 °C while an outer frame or bottom corner sits close to the ambient air outside.
 
-Across our instrumented yards in Kibwezi and Makueni, this is one of the first lessons every grower and beekeeper discovers when stepping into precision apiculture. A temperature probe does not output a simple "healthy" or "sick" label. It captures the thermal physics of one exact coordinate inside a moving, breathing superorganism. Collecting sensor numbers has become easy; turning those raw curves into trustworthy biological decisions is where real in-hive intelligence begins.
+Across our instrumented yards in Kibwezi and Makueni, this is one of the first lessons every grower and beekeeper discovers when stepping into precision apiculture. A temperature IoT device does not output a simple "healthy" or "sick" label. It captures the thermal physics of one exact coordinate inside a moving, breathing superorganism. Collecting sensor numbers has become easy; turning those raw curves into trustworthy biological decisions is where real in-hive intelligence begins.
 
-![Dense honey bee colony clustering naturally around a BeeYield in-hive telemetry probe](/images/story/apisense-bees-cluster-1.png)
+![Dense honey bee colony clustering naturally around a BeeYield in-hive IoT device](/images/story/apisense-bees-cluster-1.png)
 
 ---
 
@@ -381,12 +381,12 @@ Maintaining 35 °C day and night consumes huge stores of honey and worker energy
 
 A falling temperature curve is usually the first alert that alarms a beekeeper—but context determines whether it is routine biology or an emergency:
 
-1. **Normal seasonal shifts or cluster movement:** During dearth periods or cold seasons when brood rearing pauses, colonies do not heat the entire box to 35 °C. A sudden dip at a single probe can simply mean the cluster shifted two frames away from the sensor.
+1. **Normal seasonal shifts or cluster movement:** During dearth periods or cold seasons when brood rearing pauses, colonies do not heat the entire box to 35 °C. A sudden dip at a single IoT device can simply mean the cluster shifted two frames away from the sensor.
 2. **Loss of thermal cohesion:** When brood is active, sustained cooling in the nest center—or widening thermal instability across multiple points in the box—is a genuine red flag. Multi-sensor field studies of overwintering hives demonstrate that spatial thermal heterogeneity reliably separates surviving colonies from those heading toward collapse (Minaud et al., 2024b).
 
-In short, a single cool snapshot proves very little. Duration, magnitude, probe position, and season turn raw cooling data into an actionable early warning for brood disease or colony decline.
+In short, a single cool snapshot proves very little. Duration, magnitude, IoT device position, and season turn raw cooling data into an actionable early warning for brood disease or colony decline.
 
-![Wide view of dense African honey bee colony surrounding an in-hive BeeYield sensor probe](/images/story/bee-colony-device-wide.jpg)
+![Wide view of dense African honey bee colony surrounding an in-hive BeeYield IoT device](/images/story/bee-colony-device-wide.jpg)
 
 ---
 
@@ -400,7 +400,7 @@ As nectar and pollen return after rain or seasonal warming, colonies transition 
 ### 2. The Pre-Swarming Thermal Spike
 Right before a colony divides and casts a swarm, intense worker agitation and flight-muscle warm-up produce a sharp, short-lived heat surge. Monitoring studies in *Apis mellifera* documented temperature jumps of **1.5 to 3.4 °C** during the final **8 to 20 minutes** prior to departure—pushing readings above the brood nest from 34–35 °C up to **37–38 °C**, followed by an immediate drop once the swarm takes wing (Zacepins et al., 2016). Parallel acoustic shifts occur alongside this thermal burst, making combined temperature-and-sound tracking far more reliable than temperature alone (Ferrari et al., 2008).
 
-Studies in Eastern honey bees (*Apis cerana*) echo the same principle—and highlight why probe placement matters. Zhu et al. (2019) recorded pre-swarm heating accelerating from 0.069 °C/min to 0.314 °C/min, with the clearest signal appearing near the hive entrance between the outer wall and the first frame rather than deep in the brood center.
+Studies in Eastern honey bees (*Apis cerana*) echo the same principle—and highlight why IoT device placement matters. Zhu et al. (2019) recorded pre-swarm heating accelerating from 0.069 °C/min to 0.314 °C/min, with the clearest signal appearing near the hive entrance between the outer wall and the first frame rather than deep in the brood center.
 
 ### 3. Ambient Heat Stress and Cellular Defense
 During extreme heatwaves—especially in exposed, unshaded yards—fanning and water evaporation can fall behind external heat load. When adult honey bees are exposed to **40–45 °C** for several hours, they upregulate protective **heat shock proteins** (such as the Hsp70 family) to prevent cellular protein damage, with response levels varying across nurse bees, foragers, and subspecies (Alqarni et al., 2019). Even while adult workers appear active at the entrance, prolonged overheating inside the box silently compromises sensitive larvae and pupae.
@@ -418,7 +418,7 @@ The core lesson for precision beekeeping is simple: **similar temperature number
 - **Prolonged high readings** tracking hot ambient weather signal dangerous heat stress and an urgent need for shade or water.
 - **Persistent cooling** inside an active brood zone signals weakened colony mass and high vulnerability to chilled brood and chalkbrood.
 
-![Shaded yellow Langstroth hives on raised stands in Kibwezi equipped for continuous telemetry](/images/apiary/beeyield-apiary-36.jpg)
+![Shaded yellow Langstroth hives on raised stands in Kibwezi equipped for continuous data](/images/apiary/beeyield-apiary-36.jpg)
 
 That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive sensing hardware in the field as part of our partnership—never reads temperature in isolation. By combining internal thermal profiles with **ambient weather, relative humidity, acoustic frequency signatures, and under-hive scale weight**, our platform gives beekeepers and commercial orchards clear, verified insight into what their colonies are actually doing—before a swarm leaves, before chalkbrood takes hold, and before heat stress costs a harvest.
 
@@ -451,8 +451,8 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
     id: "honey-traceability-building-trust-from-hive-to-home",
     slug: "honey-traceability-building-trust-from-hive-to-home",
     title: "Honey Traceability: Building Trust from Hive to Home",
-    subtitle: "How digital batch serialization, Apisense IoT telemetry, and BeeYield HoneyTrace™ defeat global honey adulteration and unlock premium export markets",
-    excerpt: "Honey is one of the most adulterated food products in the world, threatened by cheap sugar syrups, resin filtration, and origin laundering. Discover how end-to-end digital traceability—from apiary GPS coordinates and hive telemetry to cold extraction logs and consumer QR verification—restores authenticity, protects consumer health, and guarantees fair premiums for beekeepers.",
+    subtitle: "How digital batch serialization, Apisense IoT data, and BeeYield HoneyTrace™ defeat global honey adulteration and unlock premium export markets",
+    excerpt: "Honey is one of the most adulterated food products in the world, threatened by cheap sugar syrups, resin filtration, and origin laundering. Discover how end-to-end digital traceability—from apiary GPS coordinates and hive data to cold extraction logs and consumer QR verification—restores authenticity, protects consumer health, and guarantees fair premiums for beekeepers.",
     date: "2026-10-07",
     displayDate: "October 7, 2026",
     readTime: "9 min read",
@@ -481,7 +481,7 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
       {
         src: "/images/apiary/beeyield-apiary-29.jpg",
         alt: "Organized yellow Langstroth hive rows with HoneyTrace batch barcodes",
-        caption: "Instrumented apiary rows in Makueni, Kenya: every colony is registered with unique GPS coordinates and hive health telemetry.",
+        caption: "Instrumented apiary rows in Makueni, Kenya: every colony is registered with unique GPS coordinates and hive health data.",
       },
       {
         src: "/images/apiary/beeyield-apiary-41.jpg",
@@ -495,8 +495,8 @@ That is why **BeeYield In-Hive Intelligence**—deploying **Apisense** in-hive s
       },
       {
         src: "/images/story/apisense-bees-cluster-1.png",
-        alt: "Apisense IoT monitoring node tracking colony activity curves",
-        caption: "Apisense IoT telemetry provides tamper-proof biological proofs of nectar flow and honey capping timelines.",
+        alt: "Apisense IoT monitoring IoT device tracking colony activity curves",
+        caption: "Apisense IoT data provides tamper-proof biological proofs of nectar flow and honey capping timelines.",
       },
     ],
     content: `
@@ -523,7 +523,7 @@ Honey traceability is the systematic ability to follow and verify every droplet 
 True traceability is not a vague paper certificate or a generic "100% Pure Honey" marketing claim printed on a sticker. True traceability is a **verifiable, tamper-evident digital custody chain** where every physical batch of honey is permanently linked to immutable biological, geographic, and chemical records:
 
 - **Where** the nectar was gathered (exact GPS coordinates of registered apiaries and floral phenology).
-- **When** the honey was capped and harvested (logged against hive telemetry and ambient weather).
+- **When** the honey was capped and harvested (logged against hive data and ambient weather).
 - **How** it was extracted, filtered, and aggregated (temperature control logs, batch refractometer moisture levels).
 - **Whether** it meets scientific purity baselines (microscopic pollen analysis, nuclear magnetic resonance, and stable isotope mass spectrometry).
 - **Who** produced it (ensuring the smallholder beekeeper receives full economic attribution and fair compensation).
@@ -538,7 +538,7 @@ Adulteration takes multiple insidious forms:
 - **Premature Harvesting**: Stripping watery, uncapped nectar from hives and using industrial vacuum evaporators to artificially dehydrate the honey, depriving it of the essential enzymes (*invertase*, *glucose oxidase*, and *diastase*) deposited by worker bees.
 - **Resin Filtration**: Passing honey through ionic exchange resins to artificially strip antibiotics, chemical residues, color, and microscopic pollen grains, erasing the botanical and geographic fingerprint of origin.
 
-Digital traceability stops fraud by enforcing **mass-balance accounting**. A registered cooperative of 150 hives cannot biologically produce 40 metric tons of single-origin acacia honey in a three-week flow. By connecting hive scale telemetry, seasonal bloom records, and aggregated lot numbers, digital systems make illicit volume inflation instantly detectable.
+Digital traceability stops fraud by enforcing **mass-balance accounting**. A registered cooperative of 150 hives cannot biologically produce 40 metric tons of single-origin acacia honey in a three-week flow. By connecting hive scale data, seasonal bloom records, and aggregated lot numbers, digital systems make illicit volume inflation instantly detectable.
 
 ### 2. Regulatory Compliance and Global Export Corridors
 Global food safety authorities are rapidly shutting their borders to untraceable honey:
@@ -565,7 +565,7 @@ To build unshakeable trust from hive to home, traceability must be embedded into
 Every batch of honey begins with registered origin identity:
 - **Beekeeper Profile & KYC**: Documenting beekeeper names, cooperative memberships, and training certifications.
 - **Apiary Geofencing**: Establishing precise GPS polygon boundaries of each apiary, linking hives to local botanical forage (e.g., *Acacia senegal*, *Balanites aegyptiaca*, wild riverine flora).
-- **Apisense IoT Telemetry**: Continuous hive scale monitoring logs the rapid daily weight gains (2 to 4 kg/day) that mathematically verify an active nectar flow, establishing an unforgeable biological timestamp of when the honey was actually produced by bees.
+- **Apisense IoT Data**: Continuous hive scale monitoring logs the rapid daily weight gains (2 to 4 kg/day) that mathematically verify an active nectar flow, establishing an unforgeable biological timestamp of when the honey was actually produced by bees.
 
 ### Stage 2: Batch and Lot Serialization
 When ripe, capped honey supers are ready for extraction:
@@ -576,7 +576,7 @@ When ripe, capped honey supers are ready for extraction:
 ### Stage 3: Cold Extraction and Processing Records
 Honey quality is easily destroyed in the extraction house if overheated:
 - **Raw Reception Inspection**: Testing incoming combs for capping percentage (minimum 80% capped) and optical refractometer moisture content (<18.5%).
-- **Cold Extraction Temperature Telemetry**: Honey must never be heated above 40°C (104°F). Temperature probes within uncapping tanks, centrifugal extractors, and settling vats continuously stream temperature logs to ensure live enzymes and volatile floral aromatics remain undamaged.
+- **Cold Extraction Temperature Data**: Honey must never be heated above 40°C (104°F). temperature IoT devices within uncapping tanks, centrifugal extractors, and settling vats continuously stream temperature logs to ensure live enzymes and volatile floral aromatics remain undamaged.
 - **Coarse Mechanical Settling**: Filtering out wax debris without microfiltration or diatomaceous earth, ensuring all native pollen grains remain naturally suspended in the honey.
 
 ### Stage 4: Scientific Authenticity and Purity Testing
@@ -671,7 +671,7 @@ Allowing industrial counterfeiters to undercut that miracle with cheap, sugary s
 
 ![Timothy Nduva, Founder of BeeYield inspecting apiaries](/images/story/timothy-ceo.jpg)
 
-At BeeYield, we believe that **trust cannot be claimed; it must be verified**. By combining the physical wisdom of traditional beekeeping with modern Apisense IoT monitoring, rigorous field telemetry data, and transparent digital custody ledgers, we are building a world where every jar of honey tells its true story.
+At BeeYield, we believe that **trust cannot be claimed; it must be verified**. By combining the physical wisdom of traditional beekeeping with modern Apisense IoT monitoring, rigorous field data, and transparent digital custody ledgers, we are building a world where every jar of honey tells its true story.
 
 When you hold a jar of verified, traceable honey in your hands, you hold the pure, unadulterated essence of wild blossoms, clean soil, and honest labor — exactly as nature intended.
     `,
@@ -706,7 +706,7 @@ When you hold a jar of verified, traceable honey in your hands, you hold the pur
       {
         src: "/images/pollination/beeyield-apisense-deployment.png",
         alt: "BeeYield Apisense IoT sensor unit in action in commercial crop",
-        caption: "BeeYield Apisense IoT sensor node deployed along crop rows, tracking real-time pollinator density and microclimates.",
+        caption: "BeeYield Apisense IoT device deployed along crop rows, tracking real-time pollinator density and microclimates.",
       },
       {
         src: "/images/pollination/orange-tree-citrus-fruits.jpg",
@@ -750,7 +750,7 @@ Globally, **over $5 billion in annual strawberry revenue relies directly on effe
 
 Despite their unmatched capability, commercial bumblebee colonies introduce severe management challenges when deployed into polytunnels and glasshouses:
 
-![BeeYield Apisense IoT sensor node deployed along crop rows, tracking real-time pollinator density](/images/pollination/beeyield-apisense-deployment.png)
+![BeeYield Apisense IoT device deployed along crop rows, tracking real-time pollinator density](/images/pollination/beeyield-apisense-deployment.png)
 
 ### 1. Erratic Foraging Patterns
 Unlike honeybees, which utilize sophisticated waggle-dance communication to recruit colony members to rich floral resources, bumblebees forage independently. They cannot communicate specific row locations to their nestmates. Consequently, foragers often over-visit flowers near the hive entrance while leaving blooms at the tunnel's far end completely unpollinated.
@@ -771,8 +771,8 @@ BeeYield™ eliminates guesswork by deploying targeted **Apisense IoT sensor tec
 
 Born from our foundational work in Kenya and strengthened through global partnerships with European IoT leaders **Apisense.io** and **Intelligent Hives**, our technology platform bridges the gap between insect biology and modern farm management:
 
-1. **Continuous Flight & Acoustic Telemetry**: Compact, solar-powered Apisense nodes mounted along crop gutters continuously capture vibrational frequencies, hive exit/entry rates, and foraging acoustics.
-2. **Microclimate Synchronization**: In-tunnel sensor probes measure temperature, relative humidity, barometric pressure, and ambient light levels, correlating climatic conditions directly with bee activity.
+1. **Continuous Flight & Acoustic Data**: Compact, solar-powered Apisense IoT devices mounted along crop gutters continuously capture vibrational frequencies, hive exit/entry rates, and foraging acoustics.
+2. **Microclimate Synchronization**: In-tunnel IoT devices measure temperature, relative humidity, barometric pressure, and ambient light levels, correlating climatic conditions directly with bee activity.
 3. **Automated Deficit Alerts**: When localized bee activity drops below agronomic thresholds required for full flower coverage, the BeeYield platform instantly alerts farm managers with precise, actionable recommendations.
 4. **Targeted Interventions**: Rather than buying more hives indiscriminately, growers receive guidance on relocating existing colonies, adjusting tunnel venting, introducing supplementary nutrition, or timing fertigation to stimulate flight.
 
@@ -835,7 +835,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
       { label: "Food Crops", value: "75%", sub: "Rely directly on pollinators" },
       { label: "Yield Uplift", value: "+9% to 18%", sub: "Observed across Makueni trials" },
       { label: "Intelligent Hives", value: "184 Hives", sub: "Connected via IoT across 105 and counting acres" },
-      { label: "Active Sensors", value: "22 Hubs", sub: "Real-time acoustic & microclimate telemetry" },
+      { label: "Active Sensors", value: "22 Hubs", sub: "Real-time acoustic & microclimate data" },
     ],
     mediaGallery: [
       {
@@ -845,8 +845,8 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
       },
       {
         src: "/images/blog/apisense-iot-telemetry.jpg",
-        alt: "Apisense IoT mobile dashboard telemetry",
-        caption: "Live BeeYield IoT hive telemetry tracking active hives, internal humidity, colony health status, and foraging temperatures.",
+        alt: "Apisense IoT mobile dashboard data",
+        caption: "Live BeeYield IoT hive data tracking active hives, internal humidity, colony health status, and foraging temperatures.",
       },
       {
         src: "/images/blog/mango-panicles-close.jpg",
@@ -899,12 +899,12 @@ With better data on colony strength and forage conditions comes better forecasti
 
 ## The Technology Behind BeeYield
 
-![Live BeeYield IoT hive telemetry tracking active hives, internal humidity, colony health status, and foraging temperatures](/images/blog/apisense-iot-telemetry.jpg)
+![Live BeeYield IoT hive data tracking active hives, internal humidity, colony health status, and foraging temperatures](/images/blog/apisense-iot-telemetry.jpg)
 
 Our end-to-end stack combines ruggedized field hardware with intelligent machine learning:
 
 1. **Sensors and IoT Hive Monitors**: In-hive sensors continuously track internal temperature, relative humidity, acoustics, and bee entry/exit counts, flagging early warning signs of stress, swarming, or queen loss long before a human inspection would catch them.
-2. **AI and Predictive Analytics**: Our algorithms draw on historical hive telemetry, local meteorological forecasts, satellite vegetation indices, and regional pest reports to recommend exact hive stocking densities and retrieval timings.
+2. **AI and Predictive Analytics**: Our algorithms draw on historical hive data, local meteorological forecasts, satellite vegetation indices, and regional pest reports to recommend exact hive stocking densities and retrieval timings.
 3. **Environmental and Florage Mapping**: Sensors placed across fields and surrounding habitat track flowering patterns and forage availability, helping beekeepers position hives where bees have optimal flight paths.
 4. **Remote Hive Health Dashboards**: Beekeepers and commercial growers receive live colony status notifications, enabling rapid response and informed decisions without disturbing the brood nest.
 
@@ -966,17 +966,17 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
       {
         src: "/images/pollination/beeyield-apisense-deployment.png",
         alt: "BeeYield Apisense IoT field deployment",
-        caption: "BeeYield Apisense IoT sensor node deployed on an active hive in a commercial Kenyan orchard.",
+        caption: "BeeYield Apisense IoT device deployed on an active hive in a commercial Kenyan orchard.",
       },
       {
         src: "/images/pollination/beeyield-apisense-gateway-field.png",
-        alt: "BeeYield solar-powered gateway node",
-        caption: "Solar-powered in-field gateway node providing real-time telemetry across 105 and counting pollinated acres.",
+        alt: "BeeYield solar-powered gateway IoT device",
+        caption: "Solar-powered in-field gateway IoT device providing real-time data across 105 and counting pollinated acres.",
       },
       {
         src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "Apisense internal comb probe",
-        caption: "Apisense internal sensor probe monitoring brood temperature, acoustics, and colony health.",
+        alt: "Apisense internal comb IoT device",
+        caption: "Apisense internal IoT device monitoring brood temperature, acoustics, and colony health.",
       },
       {
         src: "/images/pollination/orange-tree-heavy-fruiting.jpg",
@@ -986,12 +986,12 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
       {
         src: "/partners/apisense.png",
         alt: "Apisense.io Global Partner",
-        caption: "Global Partner: Apisense.io (Poland) — Collaborating with BeeYield on IoT disease detection and hive telemetry.",
+        caption: "Global Partner: Apisense.io (Poland) — Collaborating with BeeYield on IoT disease detection and hive data.",
       },
       {
         src: "/partners/intelligenthives.png",
         alt: "Intelligent Hives Partner",
-        caption: "Global Partner: Intelligent Hives (Poland) — Precision pollination in-land telemetry & automated weight scales.",
+        caption: "Global Partner: Intelligent Hives (Poland) — Precision pollination in-land data & automated weight scales.",
       },
     ],
     content: `
@@ -1080,7 +1080,7 @@ Today, BeeYield has grown into an agtech leader:
 - **184+ Hives Owned** and managing over **205+ additional partner hives**.
 - **22 Active IoT Sensor Hubs** operating continuously in the field.
 - **105 and Counting Acres Pollinated** across Makueni, Machakos, Murang'a, and Kibwezi.
-- **Over 2,000 Daily Telemetry Data Points** tracking acoustics, temperature, humidity, and foraging flight curves.
+- **Over 2,000 Daily data points** tracking acoustics, temperature, humidity, and foraging flight curves.
 - **Proprietary Bee Sound ML Models** trained on over 350,000 bee acoustic signatures to detect disease, queen status, and swarming before human inspection can.
 
 ---
@@ -1094,14 +1094,14 @@ Overall, **BeeYield Apisense pollinator monitoring technology** can help farmers
 ### 1. Better Understanding of Pollinator Behaviour
 Using non-invasive acoustic sensors and microclimate stations, **BeeYield Apisense IoT units** track exact flight curves throughout the day. Growers discover exactly when foraging activity peaks (typically 8:00 AM to 11:30 AM), how ambient temperature dictates flight range, and which orchard zones suffer flight deficits.
 
-![BeeYield solar-powered gateway node providing real-time telemetry across crop acreage](/images/pollination/beeyield-apisense-gateway-field.png)
+![BeeYield solar-powered gateway IoT device providing real-time data across crop acreage](/images/pollination/beeyield-apisense-gateway-field.png)
 
 ### 2. Improved Pollination Rates
 Colony stocking is synchronized with crop phenology. Hives arrive on-site precisely at early bloom (10% anthesis) and are maintained at calibrated densities (2 to 4 hives per acre) until petal fall, ensuring no flowering window is lost.
 
-![Apisense internal sensor comb probe during colony health inspection](/images/pollination/apisense-sensor-comb-inspection.png)
+![Apisense internal sensor comb IoT device during colony health inspection](/images/pollination/apisense-sensor-comb-inspection.png)
 
-![Real-time BeeYield Apisense IoT telemetry tracking flight velocity, hive humidity, and ambient temperature](/images/blog/apisense-iot-telemetry.jpg)
+![Real-time BeeYield Apisense IoT data tracking flight velocity, hive humidity, and ambient temperature](/images/blog/apisense-iot-telemetry.jpg)
 
 ### 3. Reduced Reliance on Artificial Pollination Methods
 By maintaining healthy, electronically monitored bee colonies in target crop zones, growers achieve natural, multi-ovule pollination without spending capital on futile mechanical dusters or manual labor.
@@ -1124,8 +1124,8 @@ We’re proud and grateful to work with a diverse group of commercial and non-fo
 
 | Partner | Partnership Focus | Headquarters |
 | :--- | :--- | :--- |
-| **Apisense.io** | Global Field Partner Program for IoT disease detection & hive telemetry | Poland |
-| **Intelligent Hives** | Precision pollination in-land telemetry & automated weight scales | Poland |
+| **Apisense.io** | Global Field Partner Program for IoT disease detection & hive data | Poland |
+| **Intelligent Hives** | Precision pollination in-land data & automated weight scales | Poland |
 | **BeeYield Partner Farmers** | 40+ enrolled commercial and smallholder farms across Makueni & Kibwezi | Kenya |
 
 ![Apisense.io - Global Field Partner](/partners/apisense.png)
@@ -1177,7 +1177,7 @@ Are you a commercial grower seeking to increase Class I fruit packout, maximize 
       },
       {
         src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "BeeYield Apisense internal probe inside hive comb",
+        alt: "BeeYield Apisense internal IoT device inside hive comb",
         caption: "BeeYield Apisense sensor inserted into comb frames, measuring thermal regulation and acoustic activity.",
       },
       {
@@ -1224,7 +1224,7 @@ That equates to **nearly 1.5 extra hours of daily pollination activity** when ev
 
 ---
 
-## BeeYield Apisense In-Hive Telemetry: Verifying Strength Digitally
+## BeeYield Apisense In-Hive Data: Verifying Strength Digitally
 
 How do you know you're getting true 10-frame strength instead of an empty box with a handful of bees? 
 
@@ -1233,7 +1233,7 @@ At **BeeYield**, we eliminate guesswork using **Apisense IoT hive sensors**:
 ![BeeYield Apisense sensor inserted into comb frames](/images/pollination/apisense-sensor-comb-inspection.png)
 
 1. **Acoustic Frequency Signatures**: Healthy, queen-right colonies generate characteristic buzzing frequencies between 100 Hz and 300 Hz. Our machine learning algorithms verify worker density and queen health remotely.
-2. **Core Brood Temperature Stability**: Internal thermal probes verify that the brood cluster is tightly maintained at 35°C, confirming a dense cluster of worker bees.
+2. **Core Brood Temperature Stability**: Internal thermal IoT devices verify that the brood cluster is tightly maintained at 35°C, confirming a dense cluster of worker bees.
 3. **Automated Weight & In-and-Out Activity**: IoT weight scales track daily pollen and nectar accumulation, proving that thousands of foragers are actively returning to the hive with full corbiculae (pollen baskets).
 
 ---
@@ -1260,7 +1260,7 @@ Deploying fewer, stronger hives delivers measurable operational cost savings:
 When you contract pollination services with BeeYield, our service level agreement certifies:
 - Minimum **8 to 10 frames covered in adult bees**.
 - Active, laying queen with verified solid brood patterns.
-- Pre-deployment Apisense IoT telemetry certifying disease-free status and strong colony acoustics.
+- Pre-deployment Apisense IoT data certifying disease-free status and strong colony acoustics.
 - Strategic orchard orientation (southeast facing) to maximize morning sun exposure and flight hours.
 
 **Don't pay for empty boxes. Partner with BeeYield to deploy verified 10-frame colony power across your orchards this season.**
@@ -1279,7 +1279,7 @@ When you contract pollination services with BeeYield, our service level agreemen
     tags: ["Varroa Mites", "Apiary Health", "Apisense IoT", "Acoustic Detection", "Colony Survival", "Bee Diseases", "Integrated Pest Management"],
     featured: false,
     coverImage: "/images/pollination/apisense-internal-sensor-probe.png",
-    coverAlt: "Apisense internal IoT sensor probe monitoring brood temperature and acoustic vibrations inside hive frames",
+    coverAlt: "Apisense internal IoT device monitoring brood temperature and acoustic vibrations inside hive frames",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Mite Doubling Rate", value: "Every 3-4 Wks", sub: "During active brood rearing" },
@@ -1290,12 +1290,12 @@ When you contract pollination services with BeeYield, our service level agreemen
     mediaGallery: [
       {
         src: "/images/pollination/apisense-internal-sensor-probe.png",
-        alt: "BeeYield Apisense internal probe in brood nest",
-        caption: "BeeYield Apisense internal sensor probe monitoring brood nest thermoregulation and acoustic frequency distributions.",
+        alt: "BeeYield Apisense internal IoT device in brood nest",
+        caption: "BeeYield Apisense internal IoT device monitoring brood nest thermoregulation and acoustic frequency distributions.",
       },
       {
         src: "/images/blog/apisense-iot-telemetry.jpg",
-        alt: "BeeYield Apisense IoT dashboard live telemetry",
+        alt: "BeeYield Apisense IoT dashboard live data",
         caption: "Live BeeYield Apisense IoT mobile dashboard tracking hive internal humidity, brood temperature, and colony health indexes.",
       },
       {
@@ -1305,8 +1305,8 @@ When you contract pollination services with BeeYield, our service level agreemen
       },
       {
         src: "/images/pollination/apisense-colony-monitoring.png",
-        alt: "Apisense colony monitoring node",
-        caption: "External Apisense telemetry node processing acoustic audio feeds and transmitting distress alerts to the cloud.",
+        alt: "Apisense colony monitoring IoT device",
+        caption: "External Apisense IoT device processing acoustic audio feeds and transmitting distress alerts to the cloud.",
       },
       {
         src: "/images/bees/western-honey-bee.jpg",
@@ -1319,7 +1319,7 @@ When you contract pollination services with BeeYield, our service level agreemen
 
 A honey bee colony that enters April with just 50 mites has roughly 500 by June. By August, it harbors 2,000. By October, that population explodes to 8,000 or 10,000 mites.
 
-![BeeYield Apisense internal sensor probe monitoring brood nest thermoregulation](/images/pollination/apisense-internal-sensor-probe.png)
+![BeeYield Apisense internal IoT device monitoring brood nest thermoregulation](/images/pollination/apisense-internal-sensor-probe.png)
 
 At that point, virtually every emerging bee is parasitized during its delicate pupal metamorphosis. **Deformed Wing Virus (DWV)**, vectored and amplified by the mites, runs rampant through the hive. The colony collapses before the new year arrives. 
 
@@ -1394,11 +1394,11 @@ This is where **BeeYield x Apisense IoT technology** transforms apiculture.
 
 ---
 
-## The Technology Solution: Apisense IoT In-Hive Telemetry
+## The Technology Solution: Apisense IoT In-Hive Data
 
-Born from our operations in Kibwezi, Kenya and expanded through our partnership with European IoT leader **Apisense.io**, BeeYield equips hives with non-invasive smart sensor nodes:
+Born from our operations in Kibwezi, Kenya and expanded through our partnership with European IoT leader **Apisense.io**, BeeYield equips hives with non-invasive smart IoT devices:
 
-![External Apisense telemetry node processing acoustic audio feeds](/images/pollination/apisense-colony-monitoring.png)
+![External Apisense IoT device processing acoustic audio feeds](/images/pollination/apisense-colony-monitoring.png)
 
 ### 1. Acoustic Frequency Spectrum Analysis (Early Disease Detection)
 Healthy, vigorous honeybee colonies generate steady acoustic hums centered between **180 Hz and 250 Hz**. 
@@ -1406,7 +1406,7 @@ Healthy, vigorous honeybee colonies generate steady acoustic hums centered betwe
 - Machine learning algorithms trained on over 350,000 bee acoustic signatures detect subtle high-frequency harmonic deviations and flight-muscle distress tones **14 to 21 days before physical wing deformities appear**.
 
 ### 2. Precision Brood Nest Thermoregulation
-Apisense internal temperature probes monitor the core brood cluster at 0.1°C precision:
+Apisense internal temperature IoT devices monitor the core brood cluster at 0.1°C precision:
 - A healthy colony maintains brood temperature strictly at **34.5°C to 35.5°C**.
 - When mite parasitism compromises nurse bee fat bodies, the colony loses its ability to buffer against night chills.
 - Gradual temperature instability flags colony decline weeks before cluster contraction causes hive death.
@@ -1432,7 +1432,7 @@ A delay of just 3 to 4 weeks in late-summer Varroa treatment carries severe fina
 
 ## Protect Your Apiary with BeeYield and Apisense
 
-The mite has a biological calendar — but with **BeeYield and Apisense IoT telemetry**, you have the technology to stay weeks ahead of it.
+The mite has a biological calendar — but with **BeeYield and Apisense IoT data**, you have the technology to stay weeks ahead of it.
 
 Connect with our agronomists today to deploy intelligent hive monitoring across your apiaries and ensure your colonies enter every season healthy, strong, and productive.
 
@@ -1452,7 +1452,7 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
     tags: ["Varroa Treatment", "Integrated Pest Management", "Oxalic Acid", "Formic Acid", "Apisense IoT", "Apiary Management", "Colony Health"],
     featured: false,
     coverImage: "/images/pollination/apisense-sensor-comb-inspection.png",
-    coverAlt: "Apisense sensor probe inserted into comb frames during colony health inspection",
+    coverAlt: "Apisense IoT device inserted into comb frames during colony health inspection",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Oxalic Efficacy", value: "90% – 95%", sub: "During winter broodless periods" },
@@ -1463,8 +1463,8 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
     mediaGallery: [
       {
         src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "Apisense sensor probe during comb inspection",
-        caption: "Apisense sensor probe measuring internal hive conditions to assess colony strength before applying organic miticides.",
+        alt: "Apisense IoT device during comb inspection",
+        caption: "Apisense IoT device measuring internal hive conditions to assess colony strength before applying organic miticides.",
       },
       {
         src: "/images/pollination/hive-comb-inspection-7.png",
@@ -1474,12 +1474,12 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
       {
         src: "/images/pollination/beeyield-apisense-deployment.png",
         alt: "BeeYield Apisense IoT field deployment",
-        caption: "Solar-powered BeeYield Apisense IoT hive node deployed in commercial orchard, providing continuous health monitoring.",
+        caption: "Solar-powered BeeYield Apisense IoT hive IoT device deployed in commercial orchard, providing continuous health monitoring.",
       },
       {
         src: "/images/blog/apisense-iot-telemetry.jpg",
-        alt: "Apisense IoT mobile telemetry dashboard",
-        caption: "Live dashboard telemetry alerting beekeepers to internal temperature spikes or acoustic shifts associated with mite stress.",
+        alt: "Apisense IoT mobile data dashboard",
+        caption: "Live dashboard data alerting beekeepers to internal temperature spikes or acoustic shifts associated with mite stress.",
       },
     ],
     content: `
@@ -1487,7 +1487,7 @@ Connect with our agronomists today to deploy intelligent hive monitoring across 
 
 Varroa mites (*Varroa destructor*) remain the single greatest biological threat to honey bee (*Apis mellifera*) colony survival worldwide. Left unmanaged, mite populations grow exponentially, feeding on developing bees, depleting critical fat bodies, and transmitting debilitating viruses such as **Deformed Wing Virus (DWV)** and **Acute Bee Paralysis Virus (ABPV)**.
 
-![Apisense sensor probe measuring internal hive conditions during comb inspection](/images/pollination/apisense-sensor-comb-inspection.png)
+![Apisense IoT device measuring internal hive conditions during comb inspection](/images/pollination/apisense-sensor-comb-inspection.png)
 
 At **BeeYield**, our mission is to combine biological beekeeping science with precision IoT monitoring to safeguard pollinators. There is no single "magic bullet" treatment for Varroa — only the right treatment applied at the right biological moment.
 
@@ -1568,16 +1568,16 @@ Chemical treatments buy time, but cultural practices and genetics create lasting
 
 ---
 
-## The BeeYield Apisense Revolution: In-Hive Disease Telemetry
+## The BeeYield Apisense Revolution: In-Hive Disease Data
 
 Traditional IPM relies on periodic visual inspections and manual alcohol washes that disrupt colony warmth and require extensive labor. 
 
 **BeeYield, in partnership with Apisense.io**, introduces autonomous, non-invasive digital disease surveillance:
 
-![Solar-powered BeeYield Apisense IoT hive node deployed in commercial orchard](/images/pollination/beeyield-apisense-deployment.png)
+![Solar-powered BeeYield Apisense IoT hive IoT device deployed in commercial orchard](/images/pollination/beeyield-apisense-deployment.png)
 
 1. **Continuous Acoustic Frequency Tracking**: In-hive acoustic microphones listen to colony vibrational patterns. When mites weaken emerging worker bees or DWV suppresses flight activity, the hive's acoustic power spectrum exhibits measurable anomalies.
-2. **Brood Thermoregulation Telemetry**: Internal probes track core brood stability. High mite parasitism destroys nurse bee fat bodies, leading to microclimate fluctuations that the BeeYield platform flags days before visual collapse.
+2. **Brood Thermoregulation Data**: Internal IoT devices track core brood stability. High mite parasitism destroys nurse bee fat bodies, leading to microclimate fluctuations that the BeeYield platform flags days before visual collapse.
 3. **Optimized Treatment Timing**: Instead of treating on a fixed, arbitrary calendar date, beekeepers receive data-backed notifications telling them exactly which hives require intervention and when ambient weather conditions are optimal for organic acid application.
 
 ---
@@ -1586,7 +1586,7 @@ Traditional IPM relies on periodic visual inspections and manual alcohol washes 
 
 Managing Varroa destructor is not a once-a-year chemical application — it is a year-round discipline rooted in colony biology.
 
-By combining proven cultural practices, thoughtful miticide rotation, and **BeeYield Apisense IoT telemetry**, commercial beekeepers and pollination partners can eradicate mite-induced colony collapse, preserve healthy winter clusters, and ensure high-strength 10-frame colonies ready for the spring bloom.
+By combining proven cultural practices, thoughtful miticide rotation, and **BeeYield Apisense IoT data**, commercial beekeepers and pollination partners can eradicate mite-induced colony collapse, preserve healthy winter clusters, and ensure high-strength 10-frame colonies ready for the spring bloom.
 
 [**Partner with BeeYield to Protect Your Hives**](/contact)
     `,
@@ -1596,15 +1596,15 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
     slug: "future-of-african-production-depends-on-pollination-infrastructure",
     title: "The Future of African Agricultural Production Depends on Pollination Infrastructure",
     subtitle: "With global beekeepers facing up to 62% colony losses and agriculture needing to produce 60% more food by 2050, precision pollination monitoring is critical infrastructure. BeeYield CEO Timothy Nduva shares how data-driven hive management protects both bees and yields at commercial scale.",
-    excerpt: "Food security, climate resilience, and agricultural productivity intersect most sharply where pollinators meet flowering crops. BeeYield CEO Timothy Nduva explores why real-time pollination telemetry is essential infrastructure for Africa's horticultural future.",
+    excerpt: "Food security, climate resilience, and agricultural productivity intersect most sharply where pollinators meet flowering crops. BeeYield CEO Timothy Nduva explores why real-time pollination data is essential infrastructure for Africa's horticultural future.",
     date: "2026-07-29",
     displayDate: "July 29, 2026",
     readTime: "9 min read",
     category: "AgTech & Infrastructure",
-    tags: ["Food Security", "Agricultural Infrastructure", "African Agriculture", "IoT Telemetry", "Apisense", "Timothy Nduva", "Climate Resilience"],
+    tags: ["Food Security", "Agricultural Infrastructure", "African Agriculture", "IoT Data", "Apisense", "Timothy Nduva", "Climate Resilience"],
     featured: false,
     coverImage: "/images/pollination/beeyield-apisense-gateway-field.png",
-    coverAlt: "Solar-powered BeeYield Apisense IoT gateway node deployed in commercial agricultural field",
+    coverAlt: "Solar-powered BeeYield Apisense IoT gateway IoT device deployed in commercial agricultural field",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Food Demand by 2050", value: "+60%", sub: "Increase needed globally" },
@@ -1615,8 +1615,8 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
     mediaGallery: [
       {
         src: "/images/pollination/beeyield-apisense-gateway-field.png",
-        alt: "BeeYield solar-powered gateway node in field",
-        caption: "Ruggedized solar IoT gateway transmitting real-time hive health and microclimate telemetry across farming acreage.",
+        alt: "BeeYield solar-powered gateway IoT device in field",
+        caption: "Ruggedized solar IoT gateway transmitting real-time hive health and microclimate data across farming acreage.",
       },
       {
         src: "/images/story/2025-iot-pivot.jpg",
@@ -1625,12 +1625,12 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
       },
       {
         src: "/images/pollination/beeyield-apisense-deployment.png",
-        alt: "BeeYield Apisense IoT hive node deployed in orchard",
-        caption: "In-hive Apisense sensor node monitoring internal temperature, humidity, and acoustics in real time.",
+        alt: "BeeYield Apisense IoT hive IoT device deployed in orchard",
+        caption: "In-hive Apisense IoT device monitoring internal temperature, humidity, and acoustics in real time.",
       },
       {
         src: "/images/pollination/apisense-colony-monitoring.png",
-        alt: "Apisense colony monitoring node",
+        alt: "Apisense colony monitoring IoT device",
         caption: "Non-invasive acoustic monitoring device alerting farm managers to swarming, stress, or queen loss.",
       },
     ],
@@ -1639,7 +1639,7 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
 
 Food security, climate resilience, and environmental sustainability are no longer separate conversations. They intersect most sharply in agriculture, where farmers are under relentless pressure to produce more food with fewer resources while reducing their environmental footprint.
 
-![Solar-powered BeeYield Apisense IoT gateway node deployed in commercial agricultural field](/images/pollination/beeyield-apisense-gateway-field.png)
+![Solar-powered BeeYield Apisense IoT gateway IoT device deployed in commercial agricultural field](/images/pollination/beeyield-apisense-gateway-field.png)
 
 A recent global agricultural report highlighted that farms worldwide must **increase food production by approximately 60% by 2050** to sustain population growth. At the same time, extreme weather events, biodiversity loss, and agrochemical pressures are reshaping how food is grown. 
 
@@ -1678,10 +1678,10 @@ In early **2025**, in **Kibwezi, Makueni County, Kenya**, our founding apiary wa
 
 Faced with this catastrophe, our founder and CEO, **Timothy Nduva**, recognized that the traditional beekeeping model was broken. We needed **real-time visibility**. We needed technology that could bridge the gap between growers, beekeepers, and agrochemical applicators.
 
-![In-hive Apisense sensor node monitoring internal temperature, humidity, and acoustics in real time](/images/pollination/beeyield-apisense-deployment.png)
+![In-hive Apisense IoT device monitoring internal temperature, humidity, and acoustics in real time](/images/pollination/beeyield-apisense-deployment.png)
 
 We partnered with leading European IoT innovators **Apisense.io** and **Intelligent Hives** to pioneer a ruggedized, affordable sensor architecture tailored for African commercial agriculture:
-- **Acoustic Frequency Telemetry**: Continuous monitoring of hive audio frequencies to detect queenlessness, swarming prep, and viral infections days before symptoms appear externally.
+- **Acoustic Frequency Data**: Continuous monitoring of hive audio frequencies to detect queenlessness, swarming prep, and viral infections days before symptoms appear externally.
 - **Microclimate Synchronization**: In-hive and in-field sensors measuring temperature, humidity, and solar radiation to predict daily flight windows.
 - **Agrochemical Moratorium Coordination**: Automated alerts notifying orchard managers when bees are in active flight, establishing zero-spray windows that eliminate chemical mortality.
 
@@ -1753,8 +1753,8 @@ At BeeYield, we are building the digital nervous system for sustainable agricult
       },
       {
         src: "/images/pollination/apisense-colony-monitoring.png",
-        alt: "BeeYield Apisense IoT monitoring node",
-        caption: "BeeYield Apisense sensor node continuously monitoring hive temperature, humidity, and flight acoustics throughout bloom.",
+        alt: "BeeYield Apisense IoT monitoring IoT device",
+        caption: "BeeYield Apisense IoT device continuously monitoring hive temperature, humidity, and flight acoustics throughout bloom.",
       },
       {
         src: "/images/pollination/citrus-grove-drip-irrigation.jpg",
@@ -1829,7 +1829,7 @@ Protecting pollinators during bloom is non-negotiable. Chemical exposure can dec
 - **Night-Time Applications Only**: If critical fungal sprays (e.g., for Powdery Mildew in mangoes) must be applied, conduct sprays strictly after dusk when bees have ceased flying and returned to the hive.
 - **Coordinate with Neighbors**: Notify neighboring farms of hive locations to prevent accidental spray drift.
 
-![BeeYield Apisense sensor node continuously monitoring hive temperature and acoustics](/images/pollination/apisense-colony-monitoring.png)
+![BeeYield Apisense IoT device continuously monitoring hive temperature and acoustics](/images/pollination/apisense-colony-monitoring.png)
 
 ---
 
@@ -1849,7 +1849,7 @@ Immediately after petal fall, conduct a structured visual walkthrough across all
 Once fruit set and packout yield data become available:
 - **Block-by-Block Analysis**: Compare fruit retention across blocks to evaluate whether hive density was sufficient for bloom intensity.
 - **Review Placement & Orientation**: Assess whether hive orientations provided optimal flight coverage across outer and inner orchard rows.
-- **Apisense IoT Telemetry Review**: Review continuous hive acoustic, temperature, and flight activity records to identify exact peak flight dates and environmental bottlenecks.
+- **Apisense IoT Data Review**: Review continuous hive acoustic, temperature, and flight activity records to identify exact peak flight dates and environmental bottlenecks.
 
 ### 3. Habitat & Cover Crop Planning for Next Season
 Post-bloom is the ideal time to plan soil health and forage improvements for the coming year. If cover crops were utilized, assess their impact on bee vigor and weed suppression. If cover crops are not yet integrated into your orchard, plan species selection and planting dates ahead of the next rainy season.
@@ -1904,8 +1904,8 @@ Planning ahead for next season and looking to improve fruit set, eliminate bloss
       },
       {
         src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "Apisense IoT sensor probe inspecting brood comb",
-        caption: "BeeYield Apisense internal IoT probe certifying colony strength, brood stability, and worker biomass.",
+        alt: "Apisense IoT device inspecting brood comb",
+        caption: "BeeYield Apisense internal IoT device certifying colony strength, brood stability, and worker biomass.",
       },
       {
         src: "/images/blog/mango-tree-full-bloom.jpg",
@@ -1955,7 +1955,7 @@ Together, these pressures are driving a fundamental rethink: **Instead of chasin
 
 The convergence of cost pressures and hive shortages has created a new imperative: growers must double down on fewer, higher-quality hives that maximize pollination efficiency while controlling expenses.
 
-![BeeYield Apisense internal IoT probe certifying colony strength](/images/pollination/apisense-sensor-comb-inspection.png)
+![BeeYield Apisense internal IoT device certifying colony strength](/images/pollination/apisense-sensor-comb-inspection.png)
 
 A breakthrough study in commercial orchards discovered that **strong bee colonies begin foraging about 45 minutes earlier in the morning and continue flying nearly 40 minutes later into the evening** than weaker colonies:
 
@@ -1991,7 +1991,7 @@ At **BeeYield**, we eliminate the guesswork. As part of our partnership with Api
 ![BeeYield Apisense sensor inserted into comb frames](/images/pollination/apisense-sensor-comb-inspection.png)
 
 1. **Acoustic Frequency Signatures**: Healthy, queen-right colonies hum at specific vibrational frequencies (100 Hz to 300 Hz). Apisense sensors continuously capture these acoustics, verifying colony vigor and queen status automatically.
-2. **Thermal Core Regulation**: Healthy colonies tightly maintain their brood nest at 35.0°C ± 0.5°C. Telemetry data certifies that a hive has the population mass needed to insulate its brood while dispatching thousands of foragers into the field.
+2. **Thermal Core Regulation**: Healthy colonies tightly maintain their brood nest at 35.0°C ± 0.5°C. data certifies that a hive has the population mass needed to insulate its brood while dispatching thousands of foragers into the field.
 3. **Automated Flight & Weight Metrics**: In-hive sensors and solar-powered field gateways track bee traffic curves in real time, delivering verifiable proof of pollination intensity directly to the grower's dashboard.
 
 ---
@@ -2127,7 +2127,7 @@ As bees search for sugar-rich nectar and protein-packed pollen, they methodicall
 
 1. **Pollen Adhesion**: Electrostatic charges on the branched hairs covering the bee's thorax and abdomen attract sticky pollen grains from dehiscing anthers.
 2. **Inter-Floret Movement**: The bee moves briskly from blossom to blossom on the same panicle and between neighboring trees.
-3. **Nectar Probing & Stigma Deposition**: As the bee probes the five-lobed nectar disc at the center of the blossom, its pollen-dusted body brushes directly against the prominent sticky stigma.
+3. **Nectar Probing & Stigma Deposition**: As the bee IoT devices the five-lobed nectar disc at the center of the blossom, its pollen-dusted body brushes directly against the prominent sticky stigma.
 4. **Pollen Tube Elongation**: Within hours of deposition, viable pollen grains germinate and grow a microscopic pollen tube down the style, fertilizing the ovule and setting fruit development in motion.
 
 A single honey bee can visit **over 300 to 500 flowers in a single foraging trip**, making a colony of 40,000 worker bees an unmatched biological fertilization engine.

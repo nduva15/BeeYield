@@ -49,7 +49,7 @@ export const OfflineStatusBanner: React.FC = () => {
             <div className="bg-emerald-600 text-white px-4 py-2 text-xs font-bold flex items-center justify-between shadow-md transition-all animate-in slide-in-from-top duration-300 z-50">
                 <div className="flex items-center gap-2 mx-auto">
                     <CheckCircle2 className="w-4 h-4 text-emerald-200" />
-                    <span>Connection Restored: Syncing telemetry and queued field logs with cloud database...</span>
+                    <span>Connection Restored: Syncing data and queued field logs with cloud database...</span>
                 </div>
             </div>
         );

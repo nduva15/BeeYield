@@ -215,7 +215,7 @@ export function detectDeviceCategoryFromSerial(serial: string): {
   ) {
     return {
       category: "in_land",
-      categoryName: "In-Land Environmental Node",
+      categoryName: "In-Land Environmental IoT Device",
       matchedModel:
         s.includes("FOR") || s.includes("FLIGHT")
           ? "Forage & Flight Velocity Sensor"
@@ -329,7 +329,7 @@ export function validateSensorDeviceSerial(
       normExpected === "in_hive"
         ? "In-Hive Colony Sensor"
         : normExpected === "in_land"
-        ? "In-Land Environmental Node"
+        ? "In-Land Environmental IoT Device"
         : "Biosecurity & Disease Diagnostic IoT";
     errorMsg = `Device serial '${clean}' is an ${detected.categoryName} device, which does not match the selected category (${expectedLabel}).`;
   }
@@ -379,7 +379,7 @@ export async function resolveDeviceReadings(
   const deviceName = isDisease
     ? "Spectral Comb & Varroa Scanner v2.1"
     : isLand
-    ? "In-Land Microclimate Weather Node v1.8"
+    ? "In-Land Microclimate Weather IoT Device v1.8"
     : "Apisense VitalSensor Brood Core v2.4";
 
   // Check Supabase device_measurements table first if online
@@ -522,7 +522,7 @@ export async function persistScannedDeviceTelemetry(
     humidity_pct: reading.humidity_pct,
     weight_kg: reading.weight_kg,
     notes: `Scanned Hardware ${reading.serial} (${reading.deviceName}). Brood Core: ${reading.temperature_c}°C, Humidity: ${reading.humidity_pct}%, Scale: ${reading.weight_kg}kg, Battery: ${reading.battery_pct}%.`,
-    inspector: "BeeYield Live Telemetry Core",
+    inspector: "BeeYield Live Data Core",
     sensor_serial: reading.serial,
   };
 
@@ -579,7 +579,7 @@ export async function persistScannedDeviceTelemetry(
         "Battery Level": `${reading.battery_pct}%`,
         "Link Protocol": reading.link_type.toUpperCase(),
       },
-      rawFindings: `Live telemetry captured via camera QR scan from sensor node ${reading.serial}. Colony vitals stable.`,
+      rawFindings: `Live data captured via camera QR scan from IoT device ${reading.serial}. Colony vitals stable.`,
     });
   } catch {}
 }

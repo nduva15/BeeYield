@@ -528,7 +528,7 @@ export function AddHiveModal({
                 </span>
               </div>
               <p className="text-[11px] text-emerald-100 flex items-center gap-1.5 mt-0.5">
-                <span>Colony registration, queen genetics & sensor telemetry</span>
+                <span>Colony registration, queen genetics & sensor data</span>
                 <span className="font-mono text-emerald-200">· {targetApiaryName}</span>
               </p>
             </div>
@@ -626,7 +626,7 @@ export function AddHiveModal({
             <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
               3
             </span>
-            <span>Sensor Telemetry</span>
+            <span>Sensor Data</span>
           </button>
         </div>
 
@@ -951,7 +951,7 @@ export function AddHiveModal({
               <div className="p-4 rounded-xl border border-border bg-background space-y-3">
                 <div className="flex items-center justify-between border-b border-border/50 pb-2">
                   <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
-                    <Radio className="w-3.5 h-3.5 text-emerald-500" /> IoT Hardware Telemetry
+                    <Radio className="w-3.5 h-3.5 text-emerald-500" /> IoT Hardware Data
                     Integration
                   </span>
                   <span
@@ -961,7 +961,7 @@ export function AddHiveModal({
                         : "bg-stone-500/15 text-stone-500"
                     }`}
                   >
-                    {pairingMode === "with_device" ? "Live Telemetry" : "Digital Journal"}
+                    {pairingMode === "with_device" ? "Live Data" : "Digital Journal"}
                   </span>
                 </div>
 
@@ -981,7 +981,7 @@ export function AddHiveModal({
                       <Radio className="w-4 h-4" />
                     </div>
                     <div>
-                      <p className="font-bold text-xs text-foreground">With IoT Telemetry</p>
+                      <p className="font-bold text-xs text-foreground">With IoT Data</p>
                       <p className="text-[11px] text-muted-foreground font-normal mt-0.5">
                         Link VitalSensor Pro, load cell scale, or acoustic varroa detector.
                       </p>

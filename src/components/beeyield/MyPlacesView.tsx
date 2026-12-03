@@ -155,7 +155,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                 label="Site Intelligence"
                 onBack={() => setViewingApiary(null)}
                 title={<>{apiary.name.split(' ')[0]} <span className="text-[#F4D03F]">{apiary.name.split(' ').slice(1).join(' ') || 'Site'}</span></>}
-                subtitle="Operational telemetry for this location."
+                subtitle="Operational data for this location."
                 actions={
                     <div className="flex items-center gap-2 relative z-10">
                         <div className="flex bg-muted/20 p-1 rounded-lg border border-border/ gap-1">
@@ -211,7 +211,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                         <div className="space-y-1">
                             <h3 className="text-[10px] font-black text-foreground">Analytics</h3>
                             <p className="text-[9px] font-bold text-muted-foreground/70">
-                                No synthetic charts. Add real telemetry/harvest data to populate analytics.
+                                No synthetic charts. Add real data/harvest data to populate analytics.
                             </p>
                         </div>
                     </div>

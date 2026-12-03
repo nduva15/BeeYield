@@ -48,7 +48,7 @@ export class SensorErrorBoundary extends Component<Props, State> {
                             </div>
                             <div>
                                 <h4 className="text-xs sm:text-sm font-bold text-foreground">
-                                    {this.props.fallbackTitle || 'Sensor Telemetry Offline'}
+                                    {this.props.fallbackTitle || 'Sensor Data Offline'}
                                 </h4>
                                 <p className="text-[11px] text-muted-foreground mt-0.5">
                                     Hardware stream interrupted or payload unavailable.

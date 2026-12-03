@@ -86,7 +86,7 @@ const MODULES: { key: string; label: string; help: string }[] = [
   {
     key: "hardware",
     label: "Hardware add-ons",
-    help: "USB, Bluetooth and online scale / sensor probes.",
+    help: "USB, Bluetooth and online scale / IoT devices.",
   },
   {
     key: "accounting",
@@ -123,8 +123,8 @@ const ALERTS: { key: string; label: string; help: string }[] = [
   },
   {
     key: "battery_low",
-    label: "Sensor telemetry",
-    help: "Device battery below 15% or solar node offline.",
+    label: "Sensor data",
+    help: "Device battery below 15% or solar IoT device offline.",
   },
 ];
 
@@ -699,7 +699,7 @@ export default function SettingsPage({
               </span>
             </h1>
             <p className="text-xs text-muted-foreground">
-              Configure telemetry parameters, active modules, alerting thresholds, and subscription
+              Configure data parameters, active modules, alerting thresholds, and subscription
               billing.
             </p>
           </div>
@@ -933,7 +933,7 @@ export default function SettingsPage({
           <div className="space-y-4">
             <RegionalPreferencesCard
               title="Regional & Unit Preferences"
-              subtitle="Configure your language, temperature scale (°C / °F), and weight measurement (kg / lbs) across all hive telemetry and reports."
+              subtitle="Configure your language, temperature scale (°C / °F), and weight measurement (kg / lbs) across all hive data and reports."
             />
           </div>
         )}
@@ -942,7 +942,7 @@ export default function SettingsPage({
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
             <h2 className="font-display text-lg text-honey">Active System Modules</h2>
             <p className="text-xs text-muted-foreground">
-              Select capability groups active for your telemetry nodes and reporting suite.
+              Select capability groups active for your IoT devices and reporting suite.
             </p>
             <div className="space-y-3">
               {MODULES.map((m) => (
@@ -1006,7 +1006,7 @@ export default function SettingsPage({
             <div className="rounded-xl border border-border bg-card p-5 space-y-3">
               <h2 className="font-display text-lg text-honey">Collaborative Access Links</h2>
               <p className="text-xs text-muted-foreground">
-                Generate signed, read-only dashboard links to share yield telemetry with agronomists
+                Generate signed, read-only dashboard links to share yield data with agronomists
                 or farm managers.
               </p>
               <div className="pt-2 flex flex-col sm:flex-row gap-2">
@@ -1099,7 +1099,7 @@ export default function SettingsPage({
                     Subscriptions & Commercial Billing
                   </h2>
                   <p className="text-xs text-muted-foreground max-w-xl">
-                    Recurring subscription plans and commercial telemetry tiers will be configured
+                    Recurring subscription plans and commercial data tiers will be configured
                     here. All core apicultural tools, inspections, and harvest tracking modules are
                     currently unlocked.
                   </p>
@@ -1312,7 +1312,7 @@ export default function SettingsPage({
                 BeeYield AI is the world’s most comprehensive bee intelligence system, powered by over{" "}
                 <strong className="text-foreground font-semibold">750,000 curated datasets</strong> covering every aspect of apiculture,
                 entomology, and pollination science. From precision species identification to pathogen detection protocols,
-                honey botanical composition analysis to global commodity statistics and real-time hive IoT telemetry.
+                honey botanical composition analysis to global commodity statistics and real-time hive IoT data.
               </p>
             </div>
 
@@ -1382,7 +1382,7 @@ export default function SettingsPage({
                   {
                     icon: Globe,
                     title: "Global Industry & Commodity Analytics",
-                    desc: "Market telemetry on honey wholesale/retail pricing, global bulk export volumes, colony mortality trends, and predictive climate impacts on upcoming nectar flows.",
+                    desc: "Market data on honey wholesale/retail pricing, global bulk export volumes, colony mortality trends, and predictive climate impacts on upcoming nectar flows.",
                   },
                   {
                     icon: Shield,
@@ -1396,7 +1396,7 @@ export default function SettingsPage({
                   },
                   {
                     icon: Zap,
-                    title: "Acoustic & Sensor IoT Telemetry",
+                    title: "Acoustic & Sensor IoT Data",
                     desc: "Real-time spectral analysis of hive acoustics to detect swarming intent, queenlessness, stress, brood heating anomalies, and colony defense vibrations before visible symptoms occur.",
                   },
                 ].map((c) => (
@@ -1543,7 +1543,7 @@ export default function SettingsPage({
               <CreditCard className="w-5 h-5 text-honey" /> Add Payment Card
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
-              Enter your credit or debit card details to enable seamless telemetry renewals.
+              Enter your credit or debit card details to enable seamless data renewals.
             </DialogDescription>
           </DialogHeader>
 

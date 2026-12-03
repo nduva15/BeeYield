@@ -46,7 +46,7 @@ export const FieldTimezoneIndicator: React.FC = () => {
                 <button
                     type="button"
                     className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 text-stone-700 dark:text-stone-300 text-xs font-bold transition-all shadow-xs cursor-pointer active:scale-95"
-                    title="Change Orchard Telemetry Timezone"
+                    title="Change Orchard Data Timezone"
                 >
                     <Sun className="w-3.5 h-3.5 text-amber-500 animate-spin-slow" />
                     <span className="font-mono text-[11px]">{timeString}</span>
@@ -54,7 +54,7 @@ export const FieldTimezoneIndicator: React.FC = () => {
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64 rounded-2xl p-2 shadow-xl">
                 <DropdownMenuLabel className="text-xs font-bold text-stone-500 uppercase tracking-wider px-2 py-1">
-                    Telemetry Timezone
+                    Data Timezone
                 </DropdownMenuLabel>
                 {Object.values(CANONICAL_FIELD_TIMEZONES).map((tz) => (
                     <DropdownMenuItem

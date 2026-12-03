@@ -132,7 +132,7 @@ const FleetSecurity: React.FC = () => {
                 icon={ShieldCheck}
                 label="Security Operations Protocol"
                 title={<>Fleet <span className="text-[#1B9157]">Security</span></>}
-                subtitle="High-fidelity telemetry of pallet movement, geo-fencing, and nodal integrity protocols."
+                subtitle="High-fidelity data of pallet movement, geo-fencing, and nodal integrity protocols."
                 actions={
                     <div className="flex items-center gap-3">
                         <div className="flex items-center gap-2.5 bg-muted/ px-3 h-8 rounded-xl border border-border/ shadow-sm backdrop-blur-sm">

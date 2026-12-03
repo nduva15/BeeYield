@@ -29,28 +29,28 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
       {
         badge: "Solar Gateways",
         title: "Field LTE Gateways",
-        subtitle: "Off-grid solar telemetry hubs",
+        subtitle: "Off-grid solar data hubs",
         slides: [
           {
             image: "/images/pollination/gateway-solar-node.png",
             title: "Autonomous Solar LTE Gateway",
             subtitle: "Dual high-gain antennas with integrated solar panel",
             badge: "Solar Hub",
-            description: "Relays continuous telemetry from field hives to BeeYield Cloud with zero grid power.",
+            description: "Relays continuous data from field hives to BeeYield Cloud with zero grid power.",
           },
           {
             image: "/images/pollination/beeyield-apisense-gateway-field.png",
             title: "Roof-Mounted Hive Gateway",
             subtitle: "Weatherproof solar transceiver on orchard hive stand",
             badge: "Live Deployment",
-            description: "Installed directly on hive roofs in Makueni orchards to stream live microclimate and foraging telemetry.",
+            description: "Installed directly on hive roofs in Makueni orchards to stream live microclimate and foraging data.",
           },
           {
             image: "/images/story/deployed-hive-antenna-1.png",
-            title: "Orchard Telemetry Station",
+            title: "Orchard Data Station",
             subtitle: "Pole-mounted hive stand with solar antenna array",
             badge: "Field Validated",
-            description: "Elevated anti-termite stand supporting autonomous telemetry across orchard boundaries.",
+            description: "Elevated anti-termite stand supporting autonomous data across orchard boundaries.",
           },
         ],
       },
@@ -69,14 +69,14 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
           {
             image: "/images/story/deployed-hive-antenna-2.png",
             title: "Field Edge Hive Station",
-            subtitle: "Solar telemetry unit positioned at crop border",
+            subtitle: "Solar data unit positioned at crop border",
             badge: "In-Land IoT Device",
             description: "Tracks pollinator foraging density and local weather right where hives meet flowering blocks.",
           },
           {
             image: "/images/story/bee-colony-device-wide.jpg",
             title: "Active Colony IoT Device",
-            subtitle: "In-hive telemetry hardware beside active bee cluster",
+            subtitle: "In-hive data hardware beside active bee cluster",
             badge: "Zero Disturbance",
             description: "Monitors colony strength alongside in-land field conditions throughout the bloom window.",
           },
@@ -179,13 +179,13 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
       {
         badge: "Scales & Frames",
         title: "Scales & Frame Strength",
-        subtitle: "Verified frames-per-acre telemetry",
+        subtitle: "Verified frames-per-acre data",
         slides: [
           {
             image: "/images/pollination/hive-scale-loadcell.png",
             title: "Weight Scale",
             subtitle: "Continuous colony biomass & nectar flow weighing",
-            badge: "Weight Telemetry",
+            badge: "Weight Data",
             description: "Tracks daily honey accumulation, foraging returns, and sudden swarm weight drops.",
           },
           {
@@ -207,7 +207,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
       {
         badge: "Field Gateways",
         title: "Solar LTE Connectivity",
-        subtitle: "Off-grid cloud telemetry",
+        subtitle: "Off-grid cloud data",
         slides: [
           {
             image: "/images/pollination/gateway-solar-node.png",
@@ -315,7 +315,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
             title: "Frame Inspection & Notes",
             subtitle: "Brood comb visual screening paired with Ceba AI",
             badge: "Comb Health",
-            description: "Comb inspection photos combine with VitalSensor telemetry for early disease verification.",
+            description: "Comb inspection photos combine with VitalSensor data for early disease verification.",
           },
           {
             image: "/images/diseases/hive-inspection-3.png",
@@ -329,7 +329,7 @@ const CONFIGS: Record<MediaShowcaseVariant, VariantConfig> = {
       {
         badge: "Field Hardware",
         title: "Gateways & Hive Scales",
-        subtitle: "24/7 off-grid telemetry stack",
+        subtitle: "24/7 off-grid data stack",
         slides: [
           {
             image: "/images/diseases/gateway-solar-node.png",

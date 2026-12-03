@@ -59,7 +59,7 @@ const CommitmentPage = () => {
 
   const verifiedMetrics = [
     { value: hiveCount, label: "Managed Hives", sub: "Active colonies in Kibwezi", icon: Bug },
-    { value: "22", label: "Live IoT Nodes", sub: "20 Apisense + solar gateways", icon: Radio },
+    { value: "22", label: "Live IoT Devices", sub: "20 Apisense + solar gateways", icon: Radio },
     { value: "105+", label: "Acres Pollinated", sub: "Makueni County, 7 crops", icon: MapPin },
     { value: "2.4M+", label: "Bees Protected", sub: "100% chemical-free", icon: Heart },
     { value: "2,500+", label: "Trees Planted", sub: "Toward 45,000 target", icon: Sprout },
@@ -99,8 +99,8 @@ const CommitmentPage = () => {
       number: 7,
       title: "Affordable & Clean Energy",
       description:
-        "Our field telemetry runs on off-grid solar LTE gateways and low-power biocompatible in-hive probes, bringing continuous precision beekeeping to rural farms with zero grid draw.",
-      impact: "22 live solar-powered IoT telemetry nodes deployed (including 20 Apisense devices active since June 2026)",
+        "Our field data runs on off-grid solar LTE gateways and low-power biocompatible in-hive IoT devices, bringing continuous precision beekeeping to rural farms with zero grid draw.",
+      impact: "22 live solar-powered IoT devices deployed (including 20 Apisense devices active since June 2026)",
       color: "from-beeyield-gold-dark to-amber-500",
       icon: Zap,
     },
@@ -146,7 +146,7 @@ const CommitmentPage = () => {
     <BeeYieldPageShell className="min-h-screen bg-background text-foreground font-sans selection:bg-primary/20 p-0">
       <SEO
         title="Our Commitment & UN SDGs | BeeYield"
-        description="How BeeYield advances 8 UN Sustainable Development Goals with 184+ managed hives, 22 live IoT telemetry nodes, 105+ pollinated acres, 2,500+ indigenous trees planted, and 3.0 tons CO₂ offset."
+        description="How BeeYield advances 8 UN Sustainable Development Goals with 184+ managed hives, 22 live IoT devices, 105+ pollinated acres, 2,500+ indigenous trees planted, and 3.0 tons CO₂ offset."
         keywords="BeeYield commitment, UN SDGs, sustainable beekeeping Kenya, Project Panda Miti, precision pollination impact, Apisense, Makueni County"
         url="/commitment"
       />

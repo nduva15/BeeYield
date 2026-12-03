@@ -381,7 +381,7 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'meters-list', label: 'Meter List', icon: List },
                 { id: 'meters-alarms', label: 'Alarms/Events', icon: Bell },
                 { id: 'meters-payments', label: 'Payments', icon: Banknote },
-                { id: 'meters-reports', label: 'Telemetry Reports', icon: FileText },
+                { id: 'meters-reports', label: 'Data Reports', icon: FileText },
                 { id: 'meters-settings', label: 'Meter Configurations', icon: Settings },
             ]
         },

@@ -17,7 +17,7 @@ const partners = [
     name: "Intelligent Hives",
     url: "https://intelligenthives.eu/",
     logo: "/partners/intelligenthives.png",
-    subtitle: "Precision Hardware & Telemetry • Poland",
+    subtitle: "Precision Hardware & Data • Poland",
   },
 ];
 

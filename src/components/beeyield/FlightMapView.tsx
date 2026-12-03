@@ -398,7 +398,7 @@ const FlightMapView: React.FC = () => {
             <div className="flex min-h-[480px] items-center justify-center rounded-2xl border border-border bg-card shadow-sm">
                 <div className="space-y-4 text-center">
                     <Loader2 className="mx-auto h-10 w-10 animate-spin text-honey" />
-                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Loading Bee Flight Telemetry...</p>
+                    <p className="text-xs font-medium text-muted-foreground uppercase tracking-wider">Loading Bee Flight Data...</p>
                 </div>
             </div>
         );
@@ -458,7 +458,7 @@ const FlightMapView: React.FC = () => {
                     </div>
                     <div>
                         <h3 className="font-display text-sm sm:text-base font-bold text-white">
-                            {flightArea?.apiary?.name || 'BeeFlight Telemetry'} · {flightArea?.apiary?.location_name || 'Kibwezi Apiary Zone'}
+                            {flightArea?.apiary?.name || 'BeeFlight Data'} · {flightArea?.apiary?.location_name || 'Kibwezi Apiary Zone'}
                         </h3>
                         <p className="text-xs text-emerald-200/90 mt-0.5">
                             Active GPS: {Number(flightArea?.apiary?.latitude || 0).toFixed(4)}, {Number(flightArea?.apiary?.longitude || 0).toFixed(4)} · Hives: {suggestedHives.length} colonies in flight perimeter
@@ -521,7 +521,7 @@ const FlightMapView: React.FC = () => {
                 <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-honey" />
                     <span className="font-bold text-foreground">Flight Map Overlays:</span>
-                    <span className="text-muted-foreground text-[11px]">Toggle telemetry and forage layers</span>
+                    <span className="text-muted-foreground text-[11px]">Toggle data and forage layers</span>
                 </div>
                 <div className="flex items-center gap-1.5 overflow-x-auto">
                     {layerButtons.map(([label, active, setter]) => (
@@ -753,7 +753,7 @@ const FlightMapView: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
                                 <CloudSun className="w-4 h-4 text-honey" />
-                                Live Telemetry & Weather
+                                Live Data & Weather
                             </h3>
                             <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-bold border', flightArea?.weather?.available ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20')}>
                                 {flightArea?.weather?.available ? 'ONLINE' : 'OFFLINE'}
@@ -945,7 +945,7 @@ const FlightMapView: React.FC = () => {
                             <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-2">
                                 <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
                                     <CheckCircle2 className="w-4 h-4" />
-                                    <span>Calculated Route Itinerary ({routePath.length} nodes)</span>
+                                    <span>Calculated Route Itinerary ({routePath.length} IoT devices)</span>
                                 </div>
                                 <div className="space-y-1.5 max-h-[140px] overflow-y-auto pr-1">
                                     {routePath.map((point, index) => (

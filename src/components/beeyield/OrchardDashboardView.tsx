@@ -151,7 +151,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                         <MapPin className="h-5 w-5 text-muted-foreground/70" />
                     </div>
                     <h3 className="text-sm font-bold tracking-tight text-foreground">No Apiary Selected</h3>
-                    <p className="text-xs font-medium text-muted-foreground">Select an apiary to view telemetry.</p>
+                    <p className="text-xs font-medium text-muted-foreground">Select an apiary to view data.</p>
                 </div>
             </div>
         );

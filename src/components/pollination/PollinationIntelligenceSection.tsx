@@ -44,7 +44,7 @@ const PHOTOS = {
 
 const MOSAIC = [
   { src: PHOTOS.apiaryRow, tag: "Active apiary", caption: "Langstroth colonies on raised stands, Makueni", big: true },
-  { src: PHOTOS.deployedHive1, tag: "Field link", caption: "Solar telemetry module on a field hive" },
+  { src: PHOTOS.deployedHive1, tag: "Field link", caption: "Solar data module on a field hive" },
   { src: PHOTOS.hiveScale, tag: "In-hive", caption: "Weight scale tracking nectar flow" },
   { src: PHOTOS.langstrothCloseup, tag: "Colony boxes", caption: "Locally built, painted for thermal control" },
   { src: PHOTOS.beekeeperTwilight, tag: "Apiary crew", caption: "Evening colony inspection" },
@@ -62,7 +62,7 @@ const TIERS = [
       "Are worker bees leaving the stands to visit target blossoms?",
       "Which orchard rows see steady traffic and which pockets stay quiet?",
     ],
-    body: "BeeYield in-hive telemetry logs brood temperature, weight shifts, and colony sound alongside canopy flight sensors — giving proof of real pollination effort rather than a count of delivered boxes.",
+    body: "BeeYield in-hive data logs brood temperature, weight shifts, and colony sound alongside canopy flight sensors — giving proof of real pollination effort rather than a count of delivered boxes.",
     accent: "emerald",
     image: PHOTOS.apisenseCluster,
     imageAlt: "Worker bees clustered around a BeeYield in-hive IoT device",
@@ -122,7 +122,7 @@ const SIGNALS = [
     body: "Solar acoustic stations positioned along orchard blocks filter honeybee wingbeat frequencies (≈180–240 Hz) from wind and farm machinery, logging real blossom traffic across the canopy.",
     metrics: [["Flights / min", "Per station"], ["Block share", "Zone spread"], ["Peak hours", "Daily curve"]],
     image: PHOTOS.deployedHive2,
-    caption: "Solar telemetry stand at an orchard boundary",
+    caption: "Solar data stand at an orchard boundary",
   },
   {
     id: "space",
@@ -167,7 +167,7 @@ const COVERAGE_CAPABILITIES = [
   {
     icon: CloudSun,
     title: "Bloom & climate overlay",
-    body: "Inspect hourly weather, flowering progress, and satellite crop vigor right next to colony telemetry.",
+    body: "Inspect hourly weather, flowering progress, and satellite crop vigor right next to colony data.",
   },
   {
     icon: Compass,
@@ -355,7 +355,7 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
             Three tiers linking hive strength to harvest potential
           </h3>
           <p className="text-muted-foreground">
-            Two telemetry tiers operate across Kenyan orchards today; the third is under active calibration with partner growers and researchers.
+            Two data tiers operate across Kenyan orchards today; the third is under active calibration with partner growers and researchers.
           </p>
         </div>
 
@@ -481,7 +481,7 @@ export const PollinationIntelligenceSection = ({ variant = "in_hive" }: Props) =
       <div className="container mx-auto px-4 max-w-6xl py-24">
         <div className="text-center max-w-3xl mx-auto mb-12">
           <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider rounded-full">
-            From Hive Telemetry to Field Decisions
+            From Hive Data to Field Decisions
           </Badge>
           <h3 className="text-2xl lg:text-4xl font-bold tracking-tight text-neutral-900 mb-4">
             Turning colony &amp; canopy readings into orchard-wide coverage

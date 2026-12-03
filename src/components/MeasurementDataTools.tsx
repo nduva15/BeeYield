@@ -133,7 +133,7 @@ export const DEVICE_CATEGORIES: Record<
     ],
   },
   in_land: {
-    name: "In-Land Environmental Node",
+    name: "In-Land Environmental IoT Device",
     subtitle: "Apiary microclimate, landscape weather & forage pulses",
     icon: MapPin,
     colorClass: "text-emerald-500",
@@ -164,7 +164,7 @@ export const DEVICE_CATEGORIES: Record<
         id: "gateway_hub",
         name: "Apiary LoRaWAN / 4G Solar Hub",
         category: "in_land",
-        description: "Central telemetry gateway connecting all Bluetooth brood tags across 200m",
+        description: "Central data gateway connecting all Bluetooth brood tags across 200m",
         telemetryType: "Network Signal (dBm)",
         defaultLabel: "Apiary Solar Hub",
         defaultSerialPrefix: "APISENSE-HUB",
@@ -587,9 +587,9 @@ function AddHiveWizard({ apiaries, onDone, onCancel }: { apiaries: Apiary[]; onD
 
       {step === 2 && (
         <div className="space-y-6">
-          <p className="text-lg font-semibold">Pair telemetry device</p>
+          <p className="text-lg font-semibold">Pair data device</p>
           <p className="text-sm text-muted-foreground">
-            Optional: pair a brood sensor to continuously stream nest telemetry.
+            Optional: pair a brood sensor to continuously stream nest data.
           </p>
           <div className="grid grid-cols-2 gap-3">
             {(["vitalsensor", "tag"] as const).map((k) => (
@@ -710,7 +710,7 @@ function AddDeviceWizard({
 
     const syncedHive = category === "in_land" && selectedHiveId === "apiary_wide" ? null : selectedHiveId;
     const targetHiveObj = hives.find((h) => h.id === syncedHive);
-    const syncedHiveName = targetHiveObj?.name || "Kibwezi Apiary Node";
+    const syncedHiveName = targetHiveObj?.name || "Kibwezi Apiary IoT Device";
     const hiveCode = targetHiveObj ? targetHiveObj.name.split(" ")[0] : null;
     const syncCategory = category === "diseases" ? "disease_devices" : category;
     const deviceUuid = generateSensorUuid();
@@ -729,7 +729,7 @@ function AddDeviceWizard({
           hiveId: syncedHive,
           hiveCode,
           model: activeKindConfig.name,
-          telemetrySummary: "Colony Vital Telemetry Active · Normal",
+          telemetrySummary: "Colony Vital Data Active · Normal",
           installedAt: new Date().toISOString().split("T")[0],
         },
         effectiveUserId,
@@ -779,7 +779,7 @@ function AddDeviceWizard({
         </span>
         <h3 className="font-display text-2xl font-bold">Add & Pair IoT Device</h3>
         <p className="text-xs text-muted-foreground">
-          Differentiate In-Hive, In-Land environmental nodes and Disease diagnostic sensors.
+          Differentiate In-Hive, In-Land environmental IoT devices and Disease diagnostic sensors.
         </p>
       </div>
 
@@ -892,9 +892,9 @@ function AddDeviceWizard({
               <Boxes className="w-4 h-4" />
             </div>
             <div>
-              <p className="text-xs font-bold text-foreground">Colony Binding & Bi-directional Telemetry Link</p>
+              <p className="text-xs font-bold text-foreground">Colony Binding & Bi-directional Data Link</p>
               <p className="text-[11px] text-muted-foreground mt-0.5">
-                Every sensor is assigned directly to a Langstroth hive or as an apiary-wide node so alerts, brood charts, and health diagnostics correlate automatically.
+                Every sensor is assigned directly to a Langstroth hive or as an apiary-wide IoT device so alerts, brood charts, and health diagnostics correlate automatically.
               </p>
             </div>
           </div>
@@ -927,7 +927,7 @@ function AddDeviceWizard({
                 className="w-full h-10 mt-1 rounded-xl border border-input bg-background px-3 text-xs font-bold font-mono"
               >
                 {category === "in_land" && (
-                  <option value="apiary_wide">🌾 Apiary Environmental Node (No single hive)</option>
+                  <option value="apiary_wide">🌾 Apiary Environmental IoT Device (No single hive)</option>
                 )}
                 {hives.map((h) => {
                   const num = h.name.replace(/\D+/g, "") || "";
@@ -1475,7 +1475,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
 
   const handlePurgeAllDevices = async () => {
     const confirmed = await confirmAsync(
-      "Are you sure you want to completely delete all fake and mock telemetry devices from this page and the database?",
+      "Are you sure you want to completely delete all fake and mock data devices from this page and the database?",
     );
     if (!confirmed) return;
 
@@ -1488,7 +1488,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
       setDevices([]);
       setMeasurements([]);
       setActiveScannedDevice(null);
-      toast.success("All mock telemetry devices permanently deleted across database and page.");
+      toast.success("All mock data devices permanently deleted across database and page.");
       void load();
     } catch (e: any) {
       toast.error(e?.message || "Failed to purge devices");
@@ -1654,7 +1654,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
             Hive <span className="text-honey">Monitoring</span>
           </h2>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Remote telemetry and real-time environmental metrics for your colonies.
+            Remote data and real-time environmental metrics for your colonies.
           </p>
         </div>
 
@@ -1785,7 +1785,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                   },
                   {
                     cat: "in_land",
-                    title: "In-Land Environmental Nodes",
+                    title: "In-Land Environmental IoT Devices",
                     count: inLandDevices.length,
                     desc: "Solar microclimate, barometric weather & forage gates",
                     icon: MapPin,
@@ -1824,7 +1824,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
               <div className="space-y-3">
                 <div className="flex items-center justify-between flex-wrap gap-2">
                   <h3 className="text-sm font-bold flex items-center gap-2">
-                    <Radio className="w-4 h-4 text-emerald-500 animate-pulse" /> Connected Telemetry Devices
+                    <Radio className="w-4 h-4 text-emerald-500 animate-pulse" /> Connected Data Devices
                   </h3>
                   <div className="flex items-center gap-2 flex-wrap">
                     {visibleDevices.length > 0 && (
@@ -1865,7 +1865,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                       <div className="flex items-center gap-2">
                         <ScanLine className="w-5 h-5 text-honey" />
                         <div>
-                          <p className="font-bold text-sm text-foreground">Phone Camera Live Telemetry Scanner</p>
+                          <p className="font-bold text-sm text-foreground">Phone Camera Live Data Scanner</p>
                           <p className="text-[11px] text-muted-foreground">Scan QR or Barcode on physical sensor or hive stand to view live readings</p>
                         </div>
                       </div>
@@ -1955,7 +1955,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                     <div>
                       <p className="font-semibold text-sm">No devices registered</p>
                       <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                        Click "+ Add device" to pair an In-Hive brood sensor, In-Land weather node, or Disease scanner.
+                        Click "+ Add device" to pair an In-Hive brood sensor, In-Land weather IoT device, or Disease scanner.
                       </p>
                     </div>
                     <Button
@@ -2004,7 +2004,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                                       {hive.name}
                                     </span>
                                   ) : (
-                                    <span className="italic text-muted-foreground">Apiary Landscape Node</span>
+                                    <span className="italic text-muted-foreground">Apiary Landscape IoT Device</span>
                                   )}
                                 </p>
                               </div>
@@ -2049,10 +2049,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                 <div className="flex items-center justify-between flex-wrap gap-3">
                   <div>
                     <p className="font-bold text-base flex items-center gap-2">
-                      <MapPin className="w-4 h-4 text-honey" /> Monitored Hives with Synced Telemetry
+                      <MapPin className="w-4 h-4 text-honey" /> Monitored Hives with Synced Data
                     </p>
                     <p className="text-xs text-muted-foreground mt-0.5">
-                      {hivesWithDevices.length} monitored {hivesWithDevices.length === 1 ? "colony" : "colonies"} streaming active telemetry
+                      {hivesWithDevices.length} monitored {hivesWithDevices.length === 1 ? "colony" : "colonies"} streaming active data
                     </p>
                   </div>
 
@@ -2074,7 +2074,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                     {[
                       { id: "all", label: `All Monitored (${hivesWithDevices.length})` },
                       { id: "in_hive", label: `In-Hive Sensors` },
-                      { id: "in_land", label: `Apiary Nodes` },
+                      { id: "in_land", label: `Apiary IoT Devices` },
                       { id: "diseases", label: `Diagnostic IoT` },
                     ].map((f) => (
                       <button
@@ -2106,7 +2106,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                       </p>
                       <p className="text-xs text-muted-foreground max-w-md mx-auto">
                         {hivesWithDevices.length === 0
-                          ? "Only hives connected to active telemetry hardware (VitalSensor, HoneyScale, or Bio-Acoustic mic) appear in Hive Monitoring. Pair an IoT device to begin live streaming."
+                          ? "Only hives connected to active data hardware (VitalSensor, HoneyScale, or Bio-Acoustic mic) appear in Hive Monitoring. Pair an IoT device to begin live streaming."
                           : "Try clearing your search or switching device category filters to view other monitored hives."}
                       </p>
                     </div>
@@ -2211,7 +2211,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                               onClick={() => { setSelHive(h.id); startTransition(() => setTab("online")); }}
                               className="h-7 text-xs px-2 text-muted-foreground hover:text-foreground"
                             >
-                              Live Telemetry →
+                              Live Data →
                             </Button>
 
                             <Button
@@ -2255,9 +2255,9 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
               {!selHive ? (
                 <div className="rounded-2xl border border-dashed border-border p-12 text-center bg-card/40">
                   <Wifi className="w-8 h-8 mx-auto mb-3 text-muted-foreground opacity-60" />
-                  <p className="font-semibold text-lg">Select a hive to view active telemetry</p>
+                  <p className="font-semibold text-lg">Select a hive to view active data</p>
                   <p className="text-xs text-muted-foreground mt-1 max-w-md mx-auto">
-                    Select any hive from the dropdown above or click "Live Telemetry" on any hive card to view real-time thermal curves and scale readings.
+                    Select any hive from the dropdown above or click "Live Data" on any hive card to view real-time thermal curves and scale readings.
                   </p>
                 </div>
               ) : (
@@ -2284,7 +2284,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                   </div>
 
                   <div className="rounded-2xl border border-border p-5 bg-card/80 shadow-xs">
-                    <p className="font-bold text-sm mb-3">Live Telemetry Readings Stream</p>
+                    <p className="font-bold text-sm mb-3">Live Data Readings Stream</p>
                     {hiveMeasurements.length === 0 ? (
                       <p className="text-sm text-muted-foreground">No readings logged yet for this hive.</p>
                     ) : (

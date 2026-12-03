@@ -304,16 +304,16 @@ export const CATALOG: Product[] = [
   },
   {
     id: "hw5",
-    name: "Temp & Humidity Probe",
+    name: "Temp & Humidity IoT Device",
     description:
-      "High-precision internal probe for monitoring brood nest climate. Essential for early disease detection and swarm prevention.",
+      "High-precision internal IoT device for monitoring brood nest climate. Essential for early disease detection and swarm prevention.",
     category: "hardware",
     badge: "Accessory",
     images: ["/images/products/beehub_temp_humidity.png"],
     rating: 4.6,
     review_count: 124,
     is_active: true,
-    variants: [{ id: "vhw5-1", size: "Single Probe", price_kes: 4500, stock_quantity: 100, is_available: true }]
+    variants: [{ id: "vhw5-1", size: "Single IoT Device", price_kes: 4500, stock_quantity: 100, is_available: true }]
   },
   {
     id: "hw6",

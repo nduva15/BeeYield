@@ -159,7 +159,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
       case "flight-only":
         return "Prioritize bee-flight activity, forager throughput, movement radius, hive-entrance counts, and activity-derived deployment actions. Keep bloom analysis secondary.";
       case "bloom-flight":
-        return "Blend bloom phenology and bee-flight telemetry equally. Explicitly connect bloom timing shifts to activity counter trends, movement reach, and placement changes.";
+        return "Blend bloom phenology and bee-flight data equally. Explicitly connect bloom timing shifts to activity counter trends, movement reach, and placement changes.";
       default:
         return "Use the balanced BeeYield baseline model across harvest math, pollination planning, and risk management.";
     }

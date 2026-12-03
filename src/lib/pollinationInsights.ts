@@ -249,5 +249,5 @@ export function describeCoverageAction(metrics: ReturnType<typeof deriveCoverage
     return 'Coverage is at or above target. Review hive spacing to reduce overlap and improve efficiency.';
   }
 
-  return 'Coverage is tracking close to target. Keep monitoring live telemetry during the bloom window.';
+  return 'Coverage is tracking close to target. Keep monitoring live data during the bloom window.';
 }

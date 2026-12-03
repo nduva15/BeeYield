@@ -157,7 +157,7 @@ const GeospatialSecurity: React.FC<GeospatialSecurityProps> = ({ onTabChange }) 
                                     <MapPin className="w-8 h-8 text-white/30 mx-auto" />
                                     <p className="text-sm font-bold text-white/80">No hive location data yet</p>
                                     <p className="text-xs font-medium text-white/40 max-w-md">
-                                        This map requires GPS/location telemetry from gateways or trackers. Connect devices to enable live security mapping.
+                                        This map requires GPS/location data from gateways or trackers. Connect devices to enable live security mapping.
                                     </p>
                                 </div>
                             </div>

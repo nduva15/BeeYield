@@ -152,7 +152,7 @@ function HiveDetailView({
       </button>
       <div className="p-6 rounded-2xl bg-card border border-border space-y-3">
         <h3 className="text-lg font-bold text-foreground">Hive Colony Detail: {hiveId}</h3>
-        <p className="text-xs text-muted-foreground">Detailed hive health, telemetry history, and inspection records.</p>
+        <p className="text-xs text-muted-foreground">Detailed hive health, data history, and inspection records.</p>
         <div className="flex gap-2 pt-2">
           <button
             type="button"
@@ -290,7 +290,7 @@ function hivePdf(
           ["Hive Material", h.material || "Seasoned Timber / Wood"],
           ["Installation Date", h.installation_date || "2025-12-15"],
           ["Outside Hive Temp", `${outsideTemp ?? 26.5} °C (Apiary Ambient)`],
-          ["IoT Telemetry Hardware", h.has_sensors ? "IoT Active & Streaming" : "None Connected (Physical Ledger)"],
+          ["IoT Data Hardware", h.has_sensors ? "IoT Active & Streaming" : "None Connected (Physical Ledger)"],
           ["Gross Scale Weight", h.has_sensors && h.latest_weight ? `${h.latest_weight} kg` : "No Scale Attached (Physical Ledger)"],
           [
             "Total Honey Harvested",
@@ -645,7 +645,7 @@ Frame Setup: ${draft.frame_count}-frame architecture (${draft.brood_frames} broo
 Colony Health Grade: ${draft.status}
 Bee Subspecies: ${draft.bee_type}
 Material: ${draft.material}
-IoT Telemetry Pairing: ${draft.has_sensors ? "Paired sensor node" : "Physical ledger"}
+IoT Data Pairing: ${draft.has_sensors ? "Paired IoT device" : "Physical ledger"}
 Beekeeper Field Notes: ${draft.notes || "None"}
 
 Provide: (1) Colony status and viability assessment, (2) Frame utilization & brood-to-honey balance, (3) Seasonal management protocol for Kibwezi acacia/semi-arid drylands, (4) Immediate 7-day action directives.`;
@@ -934,7 +934,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               </span>
             </div>
             <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-              <span>Colony health grading, frame architecture, IoT telemetry and apiary bindings</span>
+              <span>Colony health grading, frame architecture, IoT data and apiary bindings</span>
               {user?.email && (
                 <span className="font-mono text-honey">• {user.email}</span>
               )}
@@ -990,7 +990,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 Register Hive Colony & Architecture
               </h3>
               <p className="text-xs text-emerald-200/90 mt-0.5">
-                Configure 8 – 12 frame architecture, queen genetics, apiary site placement, and pair telemetry hardware.
+                Configure 8 – 12 frame architecture, queen genetics, apiary site placement, and pair data hardware.
               </p>
             </div>
           </div>
@@ -1163,7 +1163,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 <p className="text-[11px] text-emerald-100">
                   {editingId
                     ? `Hive: ${draft.hive_code}`
-                    : "Configure colony architecture, frame count & IoT telemetry"}
+                    : "Configure colony architecture, frame count & IoT data"}
                 </p>
               </div>
             </div>
@@ -1378,7 +1378,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 />
                 <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                   <Cpu className="w-3.5 h-3.5 text-blue-400" />
-                  Pair IoT Telemetry Sensor Node (Real-time Brood Temp, Humidity & Scale Weight)
+                  Pair IoT device (Real-time Brood Temp, Humidity & Scale Weight)
                 </span>
               </label>
 
@@ -1881,7 +1881,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               </div>
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
-                  <h3 className="text-sm font-bold text-foreground">IoT Telemetry Hardware Registry</h3>
+                  <h3 className="text-sm font-bold text-foreground">IoT Data Hardware Registry</h3>
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Cross-Device Real-time Sync Active (Phone · Laptop · Tablet)
@@ -1890,7 +1890,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 <p className="text-xs text-muted-foreground mt-0.5">
                   {devices.length === 0
                     ? "0 sensors connected · Cloud database and all screens synchronized"
-                    : `${devices.length} hardware nodes streaming live telemetry · Synced on phone, laptop, and tablet`}
+                    : `${devices.length} hardware IoT devices streaming live data · Synced on phone, laptop, and tablet`}
                 </p>
               </div>
             </div>
@@ -1903,7 +1903,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 className="px-3.5 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs flex items-center gap-1.5 transition-all shadow-xs"
               >
                 <Plus className="w-3.5 h-3.5" />
-                <span>+ Pair Telemetry Device</span>
+                <span>+ Pair Data Device</span>
               </button>
               {devices.length > 0 && (
                 <button
@@ -1942,7 +1942,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <div className="max-w-sm mx-auto space-y-3">
                         <p className="font-semibold text-sm text-foreground">No IoT sensor hardware devices detected</p>
                         <p className="text-xs text-muted-foreground leading-relaxed">
-                          All fake and mock telemetry connections have been cleared. Pair a genuine In-Hive or Apiary sensor in the Measurement Tools to stream live telemetry.
+                          All fake and mock data connections have been cleared. Pair a genuine In-Hive or Apiary sensor in the Measurement Tools to stream live data.
                         </p>
                         <button
                           type="button"

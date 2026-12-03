@@ -96,8 +96,8 @@ export function predictSwarmState(
             confidence: 38,
             alert: false,
             etaHours: null,
-            summary: 'Need at least 24 hours of telemetry to establish a stable acoustic and thermal baseline.',
-            recommendation: 'Keep streaming in-hive telemetry. The predictor becomes materially more reliable after 48 hours of hourly data.',
+            summary: 'Need at least 24 hours of data to establish a stable acoustic and thermal baseline.',
+            recommendation: 'Keep streaming in-hive data. The predictor becomes materially more reliable after 48 hours of hourly data.',
             features: {
                 baselineFreqHz: 0,
                 recentFreqHz: 0,
@@ -118,7 +118,7 @@ export function predictSwarmState(
             },
             drivers: [
                 {
-                    label: 'Telemetry baseline',
+                    label: 'Data baseline',
                     score: 100,
                     detail: 'Insufficient history is currently the main limitation on prediction quality.',
                 },
@@ -206,14 +206,14 @@ export function predictSwarmState(
             ? 'Pre-swarm signature detected: sustained high-frequency piping and elevated brood-zone heat are moving together.'
             : status === 'missing-queen'
                 ? 'The hive is acoustically stressed, but without the thermal flight-prep signature of a swarm.'
-                : 'Acoustic and thermal telemetry remain inside the colony\'s normal homeostatic envelope.';
+                : 'Acoustic and thermal data remain inside the colony\'s normal homeostatic envelope.';
 
     const recommendation =
         status === 'swarm-risk'
             ? 'Dispatch a beekeeper for split/intervention now. If no action is taken, the orchard can lose roughly 60% of this hive\'s pollination workforce within 24-48 hours.'
             : status === 'missing-queen'
                 ? 'Inspect for queenlessness or severe agitation. Confirm brood pattern, queen presence, and congestion before assuming a swarm event.'
-                : 'Keep the hive closed and continue non-invasive monitoring. No swarm intervention is indicated from the latest telemetry window.';
+                : 'Keep the hive closed and continue non-invasive monitoring. No swarm intervention is indicated from the latest data window.';
 
     const drivers: SwarmPredictionDriver[] = [
         {

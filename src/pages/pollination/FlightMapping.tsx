@@ -214,7 +214,7 @@ const FlightMapping: React.FC = () => {
         return {
             label: 'Pending',
             tone: 'text-muted-foreground bg-muted/20 border-border',
-            detail: 'Waiting for stronger telemetry and weather alignment.',
+            detail: 'Waiting for stronger data and weather alignment.',
         };
     }, [flightPotential?.score, resolvedWeatherSummary]);
 
@@ -235,7 +235,7 @@ const FlightMapping: React.FC = () => {
                 title={<>Flight <span className="text-primary">Mapping</span></>}
                 subtitle={isUsingPublicMap
                     ? 'Public live map centered on Kibwezi, Kenya with backend weather enrichment'
-                    : 'Real apiary telemetry, forecast enrichment, and route visibility'}
+                    : 'Real apiary data, forecast enrichment, and route visibility'}
                 actions={
                     <div className="flex items-center gap-2">
                         <select
@@ -281,7 +281,7 @@ const FlightMapping: React.FC = () => {
                         icon: Navigation,
                     },
                     {
-                        label: 'Linked telemetry',
+                        label: 'Linked data',
                         value: weatherLoading && !isUsingPublicMap ? '...' : telemetryCount,
                         sub: isUsingPublicMap ? 'Provider weather feed active for Kibwezi' : `${telemetryReportingCount} reporting recently`,
                         icon: RadioTower,
@@ -461,7 +461,7 @@ const FlightMapping: React.FC = () => {
                                 />
                             </div>
                             <p className="mt-3 text-[11px] text-muted-foreground">
-                                {flightPotential?.recommendation || 'Waiting for telemetry-backed routing guidance.'}
+                                {flightPotential?.recommendation || 'Waiting for data-backed routing guidance.'}
                             </p>
                         </div>
 
@@ -487,7 +487,7 @@ const FlightMapping: React.FC = () => {
                                 </div>
                                 <p className="mt-3 text-2xl font-bold text-foreground">{telemetryCount}</p>
                                 <p className="mt-1 text-[11px] text-muted-foreground">
-                                    {isUsingPublicMap ? 'Public live weather feed powering this map' : 'Devices linked to the selected apiary telemetry stream'}
+                                    {isUsingPublicMap ? 'Public live weather feed powering this map' : 'Devices linked to the selected apiary data stream'}
                                 </p>
                             </div>
                         </div>
@@ -523,7 +523,7 @@ const FlightMapping: React.FC = () => {
             {(apiariesLoading || isPublicMapLoading || (privateSelectedApiary && isPotentialLoading && !resolvedWeatherSummary)) && (
                 <div className="flex items-center gap-3 rounded-xl border border-border bg-muted/20 px-4 py-3 text-sm font-medium text-muted-foreground relative z-10">
                     <Loader2 className="h-4 w-4 animate-spin text-primary" />
-                    Syncing flight map telemetry and weather summary
+                    Syncing flight map data and weather summary
                 </div>
             )}
 

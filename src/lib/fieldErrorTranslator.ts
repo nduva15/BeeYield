@@ -20,7 +20,7 @@ export function translateFieldError(error: unknown, fallbackContext?: string): T
     if (rawMessage.includes('unexpected token') || rawMessage.includes('syntaxerror') || rawMessage.includes('json')) {
         return {
             title: 'Gateway Sync Interrupted',
-            message: 'Unable to parse field gateway stream. The solar hardware or LoRa node may have restarted.',
+            message: 'Unable to parse field gateway stream. The solar hardware or LoRa IoT device may have restarted.',
             troubleshootingStep: 'Check if the field gateway solar battery is charged and antenna is unobstructed.',
             isNetworkIssue: true
         };
@@ -30,7 +30,7 @@ export function translateFieldError(error: unknown, fallbackContext?: string): T
     if (rawMessage.includes('504') || rawMessage.includes('timeout') || rawMessage.includes('aborted')) {
         return {
             title: 'Field Station Timeout',
-            message: 'Telemetry query took too long to respond due to weak remote signal.',
+            message: 'Data query took too long to respond due to weak remote signal.',
             troubleshootingStep: 'The app has loaded the last-known cached sensor snapshot automatically.',
             isNetworkIssue: true
         };
@@ -71,7 +71,7 @@ export function translateFieldError(error: unknown, fallbackContext?: string): T
         return {
             title: 'Session Expired',
             message: 'Your secure login session has expired.',
-            troubleshootingStep: 'Please sign back in to continue syncing cloud telemetry.',
+            troubleshootingStep: 'Please sign back in to continue syncing cloud data.',
             isNetworkIssue: false
         };
     }
@@ -79,7 +79,7 @@ export function translateFieldError(error: unknown, fallbackContext?: string): T
     // Default Friendly Agritech Fallback
     return {
         title: fallbackContext ? `Notice: ${fallbackContext}` : 'Field Operation Notice',
-        message: 'Could not complete telemetry sync at this moment.',
+        message: 'Could not complete data sync at this moment.',
         troubleshootingStep: 'Verify your field gateway status and retry.',
         isNetworkIssue: false
     };

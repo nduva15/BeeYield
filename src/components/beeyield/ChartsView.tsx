@@ -39,7 +39,7 @@ const ChartsView: React.FC = () => {
                 <div className="space-y-4">
                     <div className={cn(glass.badge, 'bg-[#1B9157] text-[#1B9157] border-[#1B9157] mb-2')}>
                         <BarChart3 className="w-4 h-4 mr-2" />
-                        Telemetry Diagnostics v3.0
+                        Data Diagnostics v3.0
                     </div>
                     <h1 className={cn(glass.sectionTitle, 'text-6xl')}>
                         Usage <span className="text-[#F4D03F]">Archive</span>
@@ -308,7 +308,7 @@ const ChartsView: React.FC = () => {
                     <Info className="w-8 h-8 text-[#F4D03F]" />
                 </div>
                 <div className="relative z-10 text-center md:text-left">
-                    <h5 className={cn(glass.sectionTitle, "text-2xl normal-case mb-2")}>Telemetry Insight Summary</h5>
+                    <h5 className={cn(glass.sectionTitle, "text-2xl normal-case mb-2")}>Data Insight Summary</h5>
                     <p className="text-sm italic font-medium opacity-80 leading-relaxed max-w-4xl text-foreground">
                         Recursive signal analysis indicates a stable consumption baseline with isolated anomalies in Area C. System optimization is reaching peak efficiency for the current temporal scope. Archival exports are available for external audits.
                     </p>

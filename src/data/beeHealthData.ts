@@ -956,7 +956,7 @@ export const beeHealthData: Record<string, SymptomDetail> = {
     "High CO2 (Trucking Syndrome)": {
         signs: "Bees vomiting in cluster; high heat; wet screen.",
         symptoms: "Transport mortality; anoxia.",
-        detection: "Telemetry >5000ppm CO2.",
+        detection: "Data >5000ppm CO2.",
         treatment: "Stop truck; unload; mist with water.",
         prevention: "Forced air ventilation during transport.",
         transmission: "Confined space.",
@@ -1080,7 +1080,7 @@ export const beeHealthData: Record<string, SymptomDetail> = {
     "Carbon Exhaust Poisoning": {
         signs: "Blackened foragers; oily film on entrance.",
         symptoms: "Carboxyhemoglobin-like stress; neurotoxicity.",
-        detection: "Smell of diesel; telemetry showing proximity to trucking.",
+        detection: "Smell of diesel; data showing proximity to trucking.",
         treatment: "Relocate 3 miles from highways.",
         prevention: "Site selection audits via BeeYield GIS.",
         transmission: "Aerosol.",

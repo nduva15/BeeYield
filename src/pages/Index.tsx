@@ -122,7 +122,7 @@ const SUGGESTIONS = [
   "What is the current activity and status of my hives?",
   "Show my harvest records, honey yields, and certified batches",
   "What is the outside weather for each hive and foraging flight viability?",
-  "Show IoT sensor data and telemetry for my synced Apisense devices",
+  "Show IoT sensor data for my synced Apisense devices",
   "Explain Varroa destructor — lifecycle, damage, and all treatment options",
   "Compare all 300 plus honey varieties and their medicinal properties",
   "Precision pollination data — which crops need bees and economic value?",
@@ -922,7 +922,7 @@ export default function Index() {
               </h1>
               <p className="text-muted-foreground max-w-xl mb-4 text-sm leading-relaxed">
                 Your precision apicultural copilot for live hive activity, honey harvest records,
-                traceable batches, outside weather for every hive location, and real-time IoT sensor telemetry.
+                traceable batches, outside weather for every hive location, and real-time IoT sensor data.
               </p>
 
               <button

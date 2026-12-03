@@ -298,7 +298,7 @@ const Impact = () => {
                 <div className="aspect-[4/5] bg-muted">
                   <img
                     src={IMPACT_IMAGES.deployedHive2}
-                    alt="BeeYield telemetry hardware fitted on a Kenyan beehive in Kibwezi"
+                    alt="BeeYield data hardware fitted on a Kenyan beehive in Kibwezi"
                     className="w-full h-full object-cover"
                   />
                 </div>
@@ -317,13 +317,13 @@ const Impact = () => {
             >
               <div>
                 <Badge className="mb-3 bg-beeyield-green/10 text-beeyield-green border-none">
-                  IoT Telemetry Stack
+                  IoT Data Stack
                 </Badge>
                 <h2 className="text-4xl font-bold mb-5 text-foreground">
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>23 live IoT units</strong> directly inside Kenyan hives—streaming 2,000+ daily telemetry datapoints into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>23 live IoT units</strong> directly inside Kenyan hives—streaming 2,000+ daily data points into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
@@ -366,7 +366,7 @@ const Impact = () => {
                   <Zap className="h-6 w-6 text-orange-600" />
                 </div>
                 <div>
-                  <p className="text-sm font-semibold">99.9% Telemetry Uptime</p>
+                  <p className="text-sm font-semibold">99.9% Data Uptime</p>
                   <p className="text-xs text-muted-foreground">Solar LTE gateways + offline buffering across Kibwezi &amp; Makueni</p>
                 </div>
               </div>
@@ -410,7 +410,7 @@ const Impact = () => {
             {[
               { title: "More hives", desc: "Deploy sensors across 10,000+ monitored beehives.", icon: Bug, bg: "bg-orange-100", color: "text-orange-600" },
               { title: "More trees", desc: "Plant and track 45,000+ Kibwezi trees toward 100,000 regionally.", icon: TreePine, bg: "bg-green-100", color: "text-[#1B9157]" },
-              { title: "Solar power", desc: "Run 100% of field gateways and telemetry hubs on solar energy.", icon: Zap, bg: "bg-yellow-100", color: "text-yellow-600" },
+              { title: "Solar power", desc: "Run 100% of field gateways and data hubs on solar energy.", icon: Zap, bg: "bg-yellow-100", color: "text-yellow-600" },
               { title: "More beekeepers", desc: "Partner with 200+ rural beekeepers and commercial orchards.", icon: Globe, bg: "bg-blue-100", color: "text-blue-600" },
             ].map((item, i) => (
               <motion.div

@@ -608,7 +608,7 @@ export default function About() {
               — Albert Einstein <span className="text-stone-500 font-normal lowercase">(attributed)</span>
             </p>
             <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed max-w-2xl mx-auto">
-              Bees pollinate 1 in every 3 bites of food we eat. At BeeYield, we are devoted to reversing pollinator decline through non-invasive IoT telemetry, zero-chemical natural apiculture, and biodiverse tree corridors.
+              Bees pollinate 1 in every 3 bites of food we eat. At BeeYield, we are devoted to reversing pollinator decline through non-invasive IoT data, zero-chemical natural apiculture, and biodiverse tree corridors.
             </p>
           </div>
           </FadeIn>
@@ -811,7 +811,7 @@ export default function About() {
                     Bridging Indigenous Wisdom with Modern Precision
                   </h3>
                   <p className="text-xs sm:text-sm text-stone-600 font-medium leading-relaxed">
-                    Rather than abandoning traditional African beekeeping, BeeYield honors centuries-old Kamba and Maasai tree-hanging methods while augmenting them with IoT telemetry and modern raised hive architecture.
+                    Rather than abandoning traditional African beekeeping, BeeYield honors centuries-old Kamba and Maasai tree-hanging methods while augmenting them with IoT data and modern raised hive architecture.
                   </p>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -1079,7 +1079,7 @@ export default function About() {
               },
               {
                 icon: Scale,
-                title: "Weight Telemetry",
+                title: "Weight Data",
                 desc: "Continuous under-hive weight sensors detect honey flow, swarming, and foraging patterns",
                 color: "text-blue-400",
               },
@@ -1174,7 +1174,7 @@ export default function About() {
                     value of managed pollination services in Kenya.
                   </p>
                   <p>
-                    Today, BeeYield uses continuous under-hive weight telemetry, acoustic
+                    Today, BeeYield uses continuous under-hive weight data, acoustic
                     monitoring, and climate tracking to deliver transparent pollination results. Our{" "}
                     <strong className="text-foreground">18% yield increase</strong> target is
                     already being achieved, with ambitions to push past 25%.
@@ -1244,7 +1244,7 @@ export default function About() {
               <div className="flex-1 text-center sm:text-left">
                 <Quote className="w-7 h-7 text-amber-500/50 mb-2 mx-auto sm:mx-0" />
                 <blockquote className="text-base sm:text-lg font-medium text-foreground italic leading-relaxed mb-3">
-                  “When we started losing bees to pesticides, I knew we had two choices: give up or innovate. We chose to protect them. Every hive we monitor with IoT telemetry is another step toward ensuring that Kenyan farmers and pollinators thrive together.”
+                  “When we started losing bees to pesticides, I knew we had two choices: give up or innovate. We chose to protect them. Every hive we monitor with IoT data is another step toward ensuring that Kenyan farmers and pollinators thrive together.”
                 </blockquote>
                 <div>
                   <div className="font-bold text-base text-foreground">Timothy Nduva</div>
@@ -1269,7 +1269,7 @@ export default function About() {
                 name: "Agatha Ndinda",
                 role: "Co-Founder • CTO & Data Systems",
                 education: "Strathmore University Graduate — IT",
-                desc: "The technologist. Brings deep IT expertise to BeeYield's telemetry data systems and digital infrastructure. Architects data security, backend ingestion, and system integrity.",
+                desc: "The technologist. Brings deep IT expertise to BeeYield's data systems and digital infrastructure. Architects data security, backend ingestion, and system integrity.",
                 emoji: "👩‍💻",
                 linkedin: "https://www.linkedin.com/in/agatha-ndinda-11843b3b6/",
               },

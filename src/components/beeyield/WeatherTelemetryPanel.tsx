@@ -96,7 +96,7 @@ function MetricCard(props: {
 const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
     summary,
     isLoading,
-    title = 'Weather telemetry',
+    title = 'Weather data',
     compact = false,
     className,
 }) => {
@@ -309,7 +309,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                                     </span>
                                 ))
                             ) : (
-                                <span className="text-[10px] font-bold text-muted-foreground/50 italic">Edge node data pending.</span>
+                                <span className="text-[10px] font-bold text-muted-foreground/50 italic">Edge IoT device data pending.</span>
                             )}
                         </div>
                     </div>

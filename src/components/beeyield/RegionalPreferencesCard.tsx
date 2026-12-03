@@ -42,7 +42,7 @@ const WEIGHT_OPTIONS: { unit: WeightUnit; label: string; symbol: string; desc: s
 export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = ({
     className,
     title = 'Regional & Unit Preferences',
-    subtitle = 'Customize your language and measurement units across live telemetry, charts, and export reports.',
+    subtitle = 'Customize your language and measurement units across live data, charts, and export reports.',
 }) => {
     const { language, setLanguage } = useLanguage();
     const { tempUnit, setTempUnit, weightUnit, setWeightUnit, tempUnitLabel, weightUnitLabel } = useUnits();
@@ -195,7 +195,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                             Select Temperature Unit
                         </DialogTitle>
                         <DialogDescription className="text-xs text-stone-500 dark:text-stone-400">
-                            Used for colony brood nest telemetry, microclimate ambient stations, and thermal alerts.
+                            Used for colony brood nest data, microclimate ambient stations, and thermal alerts.
                         </DialogDescription>
                     </DialogHeader>
 

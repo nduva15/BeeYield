@@ -284,7 +284,7 @@ export default function BlogsPage() {
             <section className="my-12 p-6 rounded-3xl bg-muted/30 border border-border/60">
               <div className="flex items-center gap-2 mb-4">
                 <Leaf className="w-5 h-5 text-emerald-500" />
-                <h3 className="text-xl font-bold text-foreground">Authentic Field & Telemetry Gallery</h3>
+                <h3 className="text-xl font-bold text-foreground">Authentic Field & Data Gallery</h3>
               </div>
               <p className="text-xs text-muted-foreground mb-6">
                 Photographed during active bloom management and IoT sensor calibration across Kenya orchards.
@@ -315,7 +315,7 @@ export default function BlogsPage() {
               <Cpu className="w-8 h-8" />
             </div>
             <div className="space-y-2 text-center sm:text-left flex-1">
-              <h4 className="text-base font-bold text-foreground">Real-Time Pollinator Telemetry in Action</h4>
+              <h4 className="text-base font-bold text-foreground">Real-Time Pollinator Data in Action</h4>
               <p className="text-xs text-muted-foreground leading-relaxed">
                 BeeYield's solar-powered IoT monitors continuously compute foraging intensity, hive acoustics, and ambient bloom temperatures to verify peak pollination window saturation.
               </p>
@@ -419,7 +419,7 @@ export default function BlogsPage() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search articles by crop, floral stage, IoT telemetry, or keywords..."
+                placeholder="Search articles by crop, floral stage, IoT data, or keywords..."
                 className="pl-10 h-12 rounded-2xl bg-muted/40 border-border/60 focus-visible:ring-emerald-500"
               />
             </div>

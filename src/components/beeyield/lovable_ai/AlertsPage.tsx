@@ -54,7 +54,7 @@ export default function AlertsPage({ isOpen, onClose, embedded = false }: { isOp
         supabase.from("alert_events").select("*").eq("device_id", deviceId).order("created_at", { ascending: false }).limit(50),
       ]);
       if (errR) notifyFieldError(errR, "Unable to load alert rules");
-      if (errE) notifyFieldError(errE, "Unable to load recent telemetry events");
+      if (errE) notifyFieldError(errE, "Unable to load recent data events");
       setRules((r as AlertRule[]) || []);
       setEvents((e as AlertEvent[]) || []);
     } catch (err) {

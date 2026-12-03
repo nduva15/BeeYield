@@ -86,7 +86,7 @@ const FIELD_INSPECTION_PHOTOS = [
         src: "/images/diseases/hive-inspection-1.png",
         title: "In-Hive Sensor Deployment",
         subtitle: "Apisense in-hive VitalSensor installed vertically between brood frames",
-        tag: "Active Telemetry",
+        tag: "Active Data",
         detail: "Real-time gas & acoustic in-hive IoT device monitoring hive environment without disturbing colony routine."
     },
     {
@@ -128,7 +128,7 @@ const FIELD_INSPECTION_PHOTOS = [
         src: "/images/diseases/hive-scale-loadcell.png",
         title: "Precision Under-Hive Scale",
         subtitle: "Industrial load cell mounted below wooden hive floor for continuous weight tracking",
-        tag: "Weight Telemetry",
+        tag: "Weight Data",
         detail: "Tracks daily honey accumulation, nectar flow dynamics, robbing events, and colony biomass in real time."
     },
     {
@@ -179,8 +179,8 @@ const FIELD_INSPECTION_PHOTOS = [
 const REAL_APP_SCREENS = [
     {
         src: "/images/dashboard/dashboard-hive-telemetry.png",
-        tabLabel: "In-Hive Telemetry",
-        title: "Active Colony Biometrics & Telemetry",
+        tabLabel: "In-Hive Data",
+        title: "Active Colony Biometrics & Data",
         subtitle: "Acoustic Audits • Varroa Sensor • Asian Hornet Guard",
         badge: "Biometric Guard",
         detail: "Real-time acoustic health index, brood chamber temperature and humidity sensors, colony weight scales, and automated hornet alerts."
@@ -359,7 +359,7 @@ const Diseases = () => {
         },
         {
             title: "Geospatial & Satellite Data",
-            description: "BeeYield fuses hive telemetry with environmental, geospatial, and satellite-derived data to map temperature, humidity, weather shifts, and local forage availability.",
+            description: "BeeYield fuses hive data with environmental, geospatial, and satellite-derived data to map temperature, humidity, weather shifts, and local forage availability.",
             icon: <Satellite className="h-7 w-7" />,
         },
         {
@@ -399,7 +399,7 @@ const Diseases = () => {
         },
         {
             feature: "Geospatial & Satellite Data",
-            technology: "Combines environmental, geospatial, and satellite-derived telemetry to monitor weather shifts and forage availability.",
+            technology: "Combines environmental, geospatial, and satellite-derived data to monitor weather shifts and forage availability.",
             benefit: "Guides BeeYield's precision hive placement, avoiding high-risk zones and optimizing field coverage.",
             icon: <Satellite className="h-5 w-5" />,
         },
@@ -438,7 +438,7 @@ const Diseases = () => {
         },
         {
             title: "Continuous Monitoring",
-            description: "Access live colony telemetry from any device, at any time. Track VOC levels, temperature, humidity, and hive weight around the clock without physically opening a single hive.",
+            description: "Access live colony data from any device, at any time. Track VOC levels, temperature, humidity, and hive weight around the clock without physically opening a single hive.",
             icon: <Eye className="h-7 w-7" />,
             accent: "bg-sky-500/10 text-sky-600",
         },
@@ -479,7 +479,7 @@ const Diseases = () => {
     const faqs = [
         {
             question: "What is Apisense Biological Intelligence and how does BeeYield deploy it?",
-            answer: "Biological Intelligence is Apisense's technology combining biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental telemetry. As part of our partnership, BeeYield deploys Apisense sensors alongside Ceba AI across East African colonies to spot health risks before problems become visible."
+            answer: "Biological Intelligence is Apisense's technology combining biocompatible in-hive sensing (VitalSensor), bioacoustics, and environmental data. As part of our partnership, BeeYield deploys Apisense sensors alongside Ceba AI across East African colonies to spot health risks before problems become visible."
         },
         {
             question: "What is the difference between Apisense VitalSensor and Ceba AI?",
@@ -511,7 +511,7 @@ const Diseases = () => {
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
                 title="Colony Health Intelligence & Disease Detection | BeeYield"
-                description="Protecting honey bees through biological intelligence. BeeYield partners with Apisense, combining in-hive VitalSensor telemetry with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
+                description="Protecting honey bees through biological intelligence. BeeYield partners with Apisense, combining in-hive VitalSensor data with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
                 keywords="BeeYield, Colony Health, Biological Intelligence, Colony Health Intelligence, Pollination Intelligence, VitalSensor, Ceba AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"
@@ -860,7 +860,7 @@ const Diseases = () => {
                         <span className="text-beeyield-green">healthier bees.</span>
                       </h2>
                       <p className="text-lg text-muted-foreground leading-relaxed pt-2">
-                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">Apisense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. Together, we bring Apisense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive telemetry into timely action for bees.
+                        <strong className="text-neutral-900">BeeYield</strong> deploys <strong className="text-neutral-900">Apisense</strong> technology in the field as part of our partnership to tackle the real challenges beekeepers face every day &mdash; from protecting colony health to understanding what is happening deep inside the hive. Together, we bring Apisense&apos;s biological signals, environmental data, and AI into clear digital tools that turn complex hive data into timely action for bees.
                       </p>
                       <p className="text-lg text-muted-foreground leading-relaxed">
                         This helps beekeepers and pollination teams understand what is happening earlier, detect risks before problems become visible, and make better-informed decisions.
@@ -1087,7 +1087,7 @@ const Diseases = () => {
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
                         <div className="h-1 w-20 bg-beeyield-green mx-auto mb-6 rounded-full" />
                         <p className="text-muted-foreground max-w-2xl mx-auto leading-relaxed">
-                            BeeYield connects living bee colonies with real-time biological sensing, satellite telemetry, and Ceba AI—turning unseen hive signals into timely colony protection.
+                            BeeYield connects living bee colonies with real-time biological sensing, satellite data, and Ceba AI—turning unseen hive signals into timely colony protection.
                         </p>
                     </div>
 
@@ -1159,7 +1159,7 @@ const Diseases = () => {
                     <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-5xl mx-auto">
                         {[
                           {
-                            title: "Physical IoT Telemetry",
+                            title: "Physical IoT Data",
                             desc: "Brood chamber thermal stability, in-hive humidity, and sub-gram colony weight scale tracking.",
                             icon: Thermometer,
                           },
@@ -1175,7 +1175,7 @@ const Diseases = () => {
                           },
                           {
                             title: "VitalSensor Wireless Link",
-                            desc: "Zero-disturbance Bluetooth telemetry keeping beekeepers informed without unsealing the brood box.",
+                            desc: "Zero-disturbance Bluetooth data keeping beekeepers informed without unsealing the brood box.",
                             icon: CheckCircle2,
                           },
                         ].map((pillar, idx) => (
@@ -1320,7 +1320,7 @@ const Diseases = () => {
                                         <Badge className="bg-beeyield-green/10 text-beeyield-green text-[9px] font-bold px-2 py-0.5">
                                             {REAL_APP_SCREENS[activeAppScreenIdx].badge}
                                         </Badge>
-                                        <span className="text-[10px] text-neutral-400 font-mono">Live Telemetry</span>
+                                        <span className="text-[10px] text-neutral-400 font-mono">Live Data</span>
                                     </div>
                                     <h4 className="font-bold text-neutral-900 text-sm">
                                         {REAL_APP_SCREENS[activeAppScreenIdx].title}
@@ -1358,7 +1358,7 @@ const Diseases = () => {
                                     Environmental Risk <span className="text-beeyield-green">Mapping</span>
                                 </h2>
                                 <p className="text-lg text-muted-foreground leading-relaxed">
-                                    BeeYield harnesses real-time satellite telemetry to provide comprehensive insights into the macro-environmental conditions surrounding apiaries across the <strong className="text-neutral-900">Kibwezi-Makueni agricultural corridor</strong>.
+                                    BeeYield harnesses real-time satellite data to provide comprehensive insights into the macro-environmental conditions surrounding apiaries across the <strong className="text-neutral-900">Kibwezi-Makueni agricultural corridor</strong>.
                                 </p>
                             </div>
                             

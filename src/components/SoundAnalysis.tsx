@@ -64,7 +64,7 @@ function auditPdf(opts: {
   const sections: ReportSection[] = [
     {
       type: "kv",
-      heading: "Result & On-Device Telemetry",
+      heading: "Result & On-Device Data",
       rows: [
         ["Lead Farmer / Apiarist", "Timothy Nduva"],
         ["Hive", opts.hive],
@@ -708,7 +708,7 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
                     setHiveLabel(val);
                     const matched = userHives.find((h) => (h.code || h.hive_code || h.name) === val || h.id === val);
                     if (matched?.sensorSerial) {
-                      toast.info(`Bound to ${val} • Hardware Node ${matched.sensorSerial} active`);
+                      toast.info(`Bound to ${val} • Hardware IoT Device ${matched.sensorSerial} active`);
                     }
                   }}
                   className="bg-background border border-border rounded-lg px-2.5 py-1.5 text-sm font-semibold text-foreground focus:ring-1 focus:ring-honey/50 focus:border-honey"
@@ -735,7 +735,7 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
                         })
                       ) : (
                         <>
-                          <optgroup label="⚡ Sensors Synced (Active Telemetry Gateway)">
+                          <optgroup label="⚡ Sensors Synced (Active Data Gateway)">
                             {syncedHives.map((h) => {
                               const code = h.code || h.hive_code || h.name;
                               return (

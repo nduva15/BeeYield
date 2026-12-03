@@ -229,7 +229,7 @@ const BeeFlightHoursForecast: React.FC = () => {
                         <p className="border-l-2 border-border/ pl-6 text-sm font-medium leading-relaxed opacity-80">
                             {bestWindow
                                 ? `${bestWindow.day} currently shows the strongest flyable window with about ${bestWindow.hours} productive hours, average temperatures near ${Math.round(bestWindow.avgTemp)}°C, and peak wind around ${Math.round(bestWindow.maxWind)} km/h.`
-                                : 'We use selected-apiary weather telemetry to estimate likely bee work windows as real forecast data becomes available.'}
+                                : 'We use selected-apiary weather data to estimate likely bee work windows as real forecast data becomes available.'}
                         </p>
                     </div>
                     <button className={cn(glass.btnSecondary, 'h-12 border-transparent bg-white px-8 text-foreground hover:bg-muted/')}>

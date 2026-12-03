@@ -103,7 +103,7 @@ const PrecisionPollination = () => {
           "@type": "Service",
           "name": "BeeYield Precision Pollination & Hives Per Acre Service",
           "serviceType": "Precision Pollination & In-Hive Agricultural Monitoring",
-          "description": "Commercial precision pollination deploying verified hives per acre models, acoustic in-hive monitoring, and real-time foraging telemetry while protecting bees and apiary health.",
+          "description": "Commercial precision pollination deploying verified hives per acre models, acoustic in-hive monitoring, and real-time foraging data while protecting bees and apiary health.",
           "provider": {
             "@type": "Organization",
             "name": "BeeYield",

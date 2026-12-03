@@ -88,7 +88,7 @@ const PollinationReports: React.FC = () => {
                     </div>
                     <div className="p-6 space-y-5">
                         {[
-                            { label: 'Audit Units', value: '45 Nodes' },
+                            { label: 'Audit Units', value: '45 IoT Devices' },
                             { label: 'Underperforming', value: '2 Units', danger: true },
                             { label: 'Avg Colony Health', value: 'Optimal', highlight: true },
                         ].map((item, i) => (

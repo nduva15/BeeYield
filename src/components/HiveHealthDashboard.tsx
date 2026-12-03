@@ -840,14 +840,14 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         humidity_pct: reading.humidity_pct,
         weight_kg: reading.weight_kg,
         notes: `VitalSensor ${reading.serial} paired. Brood Core: ${reading.temperature_c}°C, Saturation: ${reading.humidity_pct}%, Scale: ${reading.weight_kg}kg, Battery: ${reading.battery_pct}%.`,
-        inspector: "BeeYield Live Telemetry Core",
+        inspector: "BeeYield Live Data Core",
         sensor_serial: reading.serial,
       };
 
       setRecords((prev) => [newRec, ...prev]);
     })();
 
-    toast.success(`VitalSensor ${cleanSerial} paired & live telemetry synced to ${targetHiveName}!`);
+    toast.success(`VitalSensor ${cleanSerial} paired & live data synced to ${targetHiveName}!`);
     setPairSensorModalOpen(false);
     setPairingSerial("");
     setScannedReading(null);
@@ -1134,13 +1134,13 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
               <div className="flex items-center gap-2">
                 <Radio className="w-4 h-4 text-amber-500" />
                 <h3 className="font-bold text-xs uppercase tracking-wider text-foreground">
-                  In-Hive Telemetry (Physical IoT Sensors)
+                  In-Hive Data (Physical IoT Sensors)
                 </h3>
               </div>
               <span className="text-[11px] text-muted-foreground">
                 {isHardwareSensorConnected
                   ? "✓ Active Hardware Link"
-                  : "0 Connected Sensors • No internal telemetry"}
+                  : "0 Connected Sensors • No internal data"}
               </span>
             </div>
 
@@ -1159,7 +1159,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                   </span>
                   <span className="text-[10px] text-muted-foreground font-medium block">
                     {currentTemp !== undefined
-                      ? "VitalSensor Core Probe"
+                      ? "VitalSensor Core IoT Device"
                       : "0 Connected • Sensor Required"}
                   </span>
                 </div>
@@ -1198,7 +1198,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     {currentWeight !== undefined ? `${currentWeight} kg` : "—"}
                   </span>
                   <span className="text-[10px] text-muted-foreground font-medium block">
-                    {currentWeight !== undefined ? "Live Scale Link" : "No Scale Telemetry"}
+                    {currentWeight !== undefined ? "Live Scale Link" : "No Scale Data"}
                   </span>
                 </div>
               </div>
@@ -1240,7 +1240,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     )}
                   </span>
                   <span className="text-[10px] text-muted-foreground block">
-                    {isHardwareSensorConnected ? "Telemetry streaming" : "Offline / Unpaired"}
+                    {isHardwareSensorConnected ? "Data streaming" : "Offline / Unpaired"}
                   </span>
                 </div>
               </div>
@@ -1747,7 +1747,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
               {/* Record Type Selector */}
               <div className="space-y-1">
-                <Label className="text-xs font-bold text-foreground">Assessment / Sensor Telemetry Type</Label>
+                <Label className="text-xs font-bold text-foreground">Assessment / Sensor Data Type</Label>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {[
                     { id: "inspection", label: "Audit" },

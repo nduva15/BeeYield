@@ -48,7 +48,7 @@ export const WEATHER_READINESS = {
   watch: {
     label: 'Watch',
     tone: 'border-[#f4df9b] bg-[#fff7de] text-[#a16207]',
-    detail: 'Telemetry suggests moderate stress for foraging routes.',
+    detail: 'Data suggests moderate stress for foraging routes.',
   } satisfies WeatherReadinessLevel,
   ready: {
     label: 'Ready',

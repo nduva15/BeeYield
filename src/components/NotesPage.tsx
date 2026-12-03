@@ -599,7 +599,7 @@ Please perform a rigorous clinical analysis of this observation note recorded fo
 - Note Title: ${formTitle || "Observation"}
 - Field Note Content: "${formContent}"
 - Tags: ${formTags.join(", ") || "None"}
-- Ambient Telemetry: ${formTemp ? `${formTemp}°C` : "N/A"}, ${formHumidity ? `${formHumidity}% RH` : "N/A"}
+- Ambient Data: ${formTemp ? `${formTemp}°C` : "N/A"}, ${formHumidity ? `${formHumidity}% RH` : "N/A"}
 - Weather: ${formWeather || "Fair"}
 
 Provide:

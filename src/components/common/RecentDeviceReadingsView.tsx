@@ -79,7 +79,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
               </span>
               <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
-                Live Telemetry Synced
+                Live Data Synced
               </span>
             </div>
             <h4 className="font-mono text-base font-bold text-foreground mt-1 truncate">
@@ -234,7 +234,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             ) : (
               <>
                 <CheckCircle2 className="w-3.5 h-3.5" />
-                <span>Apply Telemetry to Hive</span>
+                <span>Apply Data to Hive</span>
               </>
             )}
           </Button>

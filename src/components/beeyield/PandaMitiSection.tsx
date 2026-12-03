@@ -84,7 +84,7 @@ export const PandaMitiSection: React.FC<PandaMitiSectionProps> = ({
               <p className="text-base text-neutral-600 font-normal leading-relaxed">
                 <em>Panda Miti</em> (&ldquo;Plant Trees&rdquo; in Swahili) pairs
                 indigenous dryland reforestation with BeeYield&apos;s live hive
-                telemetry and 50/50 honey traceability—ending dry-season bee
+                data and 50/50 honey traceability—ending dry-season bee
                 famine, cooling hives by up to 6 °C, and recharging Kibwezi
                 soils.
               </p>
@@ -161,7 +161,7 @@ export const PandaMitiSection: React.FC<PandaMitiSectionProps> = ({
                 03 • TECH &amp; IDEA
               </p>
               <h3 className="font-bold text-neutral-900 text-base">
-                Telemetry-Backed Trees
+                Data-Backed Trees
               </h3>
               <p className="text-xs text-neutral-600 font-normal leading-relaxed">
                 20 ApiSense in-hive IoT devices, PLIP &amp; Intelligent Hives scales,

@@ -57,7 +57,7 @@ const PollinationServices = () => {
                                 "@type": "Offer",
                                 "itemOffered": {
                                     "@type": "Service",
-                                    "name": "In-Hive Pollination Telemetry"
+                                    "name": "In-Hive Pollination Data"
                                 }
                             },
                             {
@@ -307,7 +307,7 @@ const PollinationServices = () => {
                             <div className="grid sm:grid-cols-2 gap-3.5">
                                 {[
                                     "Graded active frames per acre verified before bloom",
-                                    "24/7 in-hive thermal, acoustic, and weight telemetry",
+                                    "24/7 in-hive thermal, acoustic, and weight data",
                                     "Block-level foraging proof while blossoms are open",
                                     "Early alerts to swap weak hives before yield is lost",
                                 ].map((point) => (
@@ -417,7 +417,7 @@ const PollinationServices = () => {
                                     For decades, pollination in Africa was treated as an unmeasured natural abundance. Today, climate volatility, prolonged droughts, pesticide runoff, and undetected hive pests like <em>Varroa destructor</em> and Foulbrood have turned unmonitored apiaries into high-risk operations. When 45% of colonies collapse in a single season, commercial yields drop precipitously, driving up food prices and threatening rural livelihood resilience.
                                 </p>
                                 <p className="text-sm text-stone-600 leading-relaxed font-medium">
-                                    Without real-time hive telemetry and precision field density mapping, growers and beekeepers are forced to manage by assumption—often discovering colony death weeks after crop pollination windows have closed.
+                                    Without real-time hive data and precision field density mapping, growers and beekeepers are forced to manage by assumption—often discovering colony death weeks after crop pollination windows have closed.
                                 </p>
                             </div>
                             <div className="bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 rounded-2xl p-6 sm:p-8 border border-emerald-200/90 space-y-4 shadow-xs">
@@ -429,7 +429,7 @@ const PollinationServices = () => {
                                 <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
                                     <li className="flex items-start gap-2.5">
                                         <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
-                                        <span><strong className="text-stone-950 font-bold">Continuous In-Hive Telemetry:</strong> Micro-sensors track brood temperature, acoustics, and weight gains to alert keepers before colony collapse occurs.</span>
+                                        <span><strong className="text-stone-950 font-bold">Continuous In-Hive Data:</strong> Micro-sensors track brood temperature, acoustics, and weight gains to alert keepers before colony collapse occurs.</span>
                                     </li>
                                     <li className="flex items-start gap-2.5">
                                         <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />

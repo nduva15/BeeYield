@@ -48,7 +48,7 @@ const LiveActivityHeatmap: React.FC<LiveActivityHeatmapProps> = ({ onTabChange }
     }, [sensorData]);
 
     const loading = isLoading;
-    const error = queryError ? "Telemetry stream failure" : null;
+    const error = queryError ? "Data stream failure" : null;
 
     const days = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
     const hours = Array.from({ length: 24 }, (_, i) => i);
@@ -88,7 +88,7 @@ const LiveActivityHeatmap: React.FC<LiveActivityHeatmapProps> = ({ onTabChange }
 
                 {!loading && !error && maxVal <= 1 && (
                     <div className="border-2 border-[#064e3b]/20 bg-[#064e3b]/5 p-4 text-[#064e3b] font-bold text-sm">
-                        No recent activity telemetry found. Connect a device that reports VPM/activity and try again.
+                        No recent activity data found. Connect a device that reports VPM/activity and try again.
                     </div>
                 )}
 

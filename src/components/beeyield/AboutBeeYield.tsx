@@ -70,7 +70,7 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                         <StatCard icon={Bug} value="20,000+" label="Species Profiles" />
                         <StatCard icon={Home} value="300+" label="Honey Varieties" />
                         <StatCard icon={Shield} value="50+" label="Active Protocols" />
-                        <StatCard icon={Microscope} value="750K+" label="Research Nodes" />
+                        <StatCard icon={Microscope} value="750K+" label="Research IoT Devices" />
                         <StatCard icon={Hexagon} value="91M" label="Tracked Hives" />
                         <StatCard icon={DollarSign} value="$577B" label="Economy Impact" />
                     </div>

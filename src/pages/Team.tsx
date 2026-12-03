@@ -93,7 +93,7 @@ const Team = () => {
             subtitle: "Traditional Kamba hive hanging by wire",
             badge: "Heritage Craft",
             location: "Savannah Shrubland",
-            description: "Suspended high in acacia branches to protect the colony against termites, army ants, and honey badgers — an ancient tradition enhanced with modern telemetry."
+            description: "Suspended high in acacia branches to protect the colony against termites, army ants, and honey badgers — an ancient tradition enhanced with modern data."
         },
         {
             src: "/images/apiary/beeyield-apiary-29.jpg",
@@ -147,7 +147,7 @@ const Team = () => {
             title: "Langstroth Fleet at 184 Hives",
             role: "Modern Scaling",
             badge: "IoT Integration",
-            desc: "From 4 inherited hives to a fleet of 184 modern Langstroth hives equipped with solar telemetry, microclimate probes, and precision scales."
+            desc: "From 4 inherited hives to a fleet of 184 modern Langstroth hives equipped with solar data, microclimate IoT devices, and precision scales."
         }
     ];
 
@@ -182,7 +182,7 @@ const Team = () => {
             image: undefined as string | undefined,
             linkedin: "https://www.linkedin.com/in/agatha-ndinda-11843b3b6/",
             email: undefined as string | undefined,
-            achievements: ["System Integrity", "Data Security", "Protocol Lead", "Telemetry Architecture"]
+            achievements: ["System Integrity", "Data Security", "Protocol Lead", "Data Architecture"]
         },
     ];
 
@@ -350,7 +350,7 @@ const Team = () => {
                             Stewardship <span className="text-beeyield-green">in the Field</span>
                         </h2>
                         <p className="text-neutral-500 text-base max-w-2xl mx-auto leading-relaxed">
-                            Behind every line of code, IoT telemetry stream, and pollination report is sweat and passion in the Kenyan bush. Meet the reality of our apiary operations.
+                            Behind every line of code, IoT data stream, and pollination report is sweat and passion in the Kenyan bush. Meet the reality of our apiary operations.
                         </p>
                     </div>
 
@@ -576,7 +576,7 @@ const Team = () => {
                             Our Leadership
                         </h2>
                         <p className="mt-4 text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
-                            Pioneering the future of precision apiculture, telemetry-driven hive health, and equitable smallholder agricultural partnerships.
+                            Pioneering the future of precision apiculture, data-driven hive health, and equitable smallholder agricultural partnerships.
                         </p>
                     </div>
 

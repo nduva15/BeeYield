@@ -91,8 +91,8 @@ class TelemetryCacheService {
                     isFromCache: true,
                     isFallbackSnapshot: true,
                     errorMessage: isTimeout 
-                        ? 'Historical query timed out. Showing last cached telemetry snapshot.'
-                        : 'Remote telemetry server temporarily busy (HTTP 504/500). Showing cached data.'
+                        ? 'Historical query timed out. Showing last cached data snapshot.'
+                        : 'Remote data server temporarily busy (HTTP 504/500). Showing cached data.'
                 };
             }
 

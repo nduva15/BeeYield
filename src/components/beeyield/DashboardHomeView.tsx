@@ -526,7 +526,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 icon={LayoutGrid}
                 label="BeeYield AI Dashboard"
                 title={<>{greeting}, {fullName}</>}
-                subtitle="Live Colony Telemetry, Microclimate Weather & Precision Apiculture OS"
+                subtitle="Live Colony Data, Microclimate Weather & Precision Apiculture OS"
                 actions={
                     <div className="flex flex-wrap items-center gap-2">
                         <button

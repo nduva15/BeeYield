@@ -169,7 +169,7 @@ export async function fetchSyncedSensors(
           id: d.id,
           serial: d.serial,
           category: (d.device_kind === "hub" ? "in_land" : d.device_kind?.includes("disease") ? "disease_devices" : "in_hive") as DeviceCategory,
-          deviceType: d.label?.replace(/\s*\([^)]*\)$/, "") || (d.device_kind === "hub" ? "LoRaWAN Gateway Node" : "VitalSensor Brood Core"),
+          deviceType: d.label?.replace(/\s*\([^)]*\)$/, "") || (d.device_kind === "hub" ? "LoRaWAN Gateway IoT Device" : "VitalSensor Brood Core"),
           linkType: (d.link_type || "bluetooth") as DeviceLinkType,
           status: (d.status || "active") as DeviceStatus,
           batteryPct: d.battery_pct ?? 98,

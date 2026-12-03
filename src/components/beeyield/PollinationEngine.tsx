@@ -87,7 +87,7 @@ Surrounding forage baseline: **${selectedFlorage.join(", ") || "Standard field m
   * Requiring **${calcs.precisionHives} precision colonies** instead of the generic baseline of **${calcs.contractHives} colonies** cuts equipment rental and transport expenditure by **~$${estSavingsUsd.toLocaleString()} USD**.
 * **Net Value Creation**:
   * Total estimated gross revenue addition from improved fruit set and packout uniformity: **+$${estRevenueUsd.toLocaleString()} USD**.
-  * **Net ROI Ratio**: **4.8×** return per dollar invested in precision pollination placement and telemetry monitoring.`;
+  * **Net ROI Ratio**: **4.8×** return per dollar invested in precision pollination placement and data monitoring.`;
 }
 
 import React from 'react';

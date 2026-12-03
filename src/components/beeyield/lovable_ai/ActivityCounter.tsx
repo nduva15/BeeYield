@@ -83,7 +83,7 @@ export const getActivityBand = (vpm: number | null) => {
       color: "text-stone-500",
       bgColor: "bg-stone-500/10 border-stone-500/30",
       badgeColor: "bg-stone-500 text-white",
-      description: "No entrance telemetry recorded yet. Perform a 60s physical count to establish baseline.",
+      description: "No entrance data recorded yet. Perform a 60s physical count to establish baseline.",
       recommendation: "Conduct a 60-second visual audit at hive entrance to gauge foraging rate.",
     };
   }
@@ -123,7 +123,7 @@ export const getActivityBand = (vpm: number | null) => {
       color: "text-teal-600 dark:text-teal-400",
       bgColor: "bg-teal-500/10 border-teal-500/30",
       badgeColor: "bg-teal-600 text-white",
-      description: "Vigorous honeyflow telemetry! Thousands of foragers mobilizing.",
+      description: "Vigorous honeyflow data! Thousands of foragers mobilizing.",
       recommendation: "Add additional honey supers immediately to prevent honey-bound broodnest.",
     };
   }
@@ -261,7 +261,7 @@ export default function ActivityCounter({
       let outflowCount: number | null = null;
       let pollenPercent: number | null = null;
       let florageSource: string | null = null;
-      let lastSyncTime = "No telemetry recorded";
+      let lastSyncTime = "No data recorded";
       let lastAuditDate: string | undefined = undefined;
 
       if (matchedLog) {
@@ -323,7 +323,7 @@ export default function ActivityCounter({
       if (refetchDevices) await refetchDevices();
       await fetchFlightLogs();
       setLastGlobalSync(new Date());
-      toast.success("Synchronized with database & live hardware telemetry.");
+      toast.success("Synchronized with database & live hardware data.");
     } catch (err) {
       console.warn("Sync error:", err);
     } finally {
@@ -495,7 +495,7 @@ export default function ActivityCounter({
                   )}
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  Empirical entrance telemetry & 60-second visual audit verification across all {monitoredHivesList.length} colonies.
+                  Empirical entrance data & 60-second visual audit verification across all {monitoredHivesList.length} colonies.
                 </p>
               </div>
             </div>
@@ -553,7 +553,7 @@ export default function ActivityCounter({
                 <Activity className="w-3.5 h-3.5 text-amber-500" /> Total Entrance Traffic
               </span>
               <span className="text-[10px] text-muted-foreground font-medium">
-                {fleetMetrics.hasAnyData ? "Verified Data" : "No Telemetry"}
+                {fleetMetrics.hasAnyData ? "Verified Data" : "No Data"}
               </span>
             </div>
             <div className="flex items-baseline gap-1 mt-1">
@@ -569,7 +569,7 @@ export default function ActivityCounter({
                   <span>Returning: ~{fleetMetrics.totalInflow}/min</span>
                 </>
               ) : (
-                <span>No active optical telemetry connected</span>
+                <span>No active optical data connected</span>
               )}
             </div>
           </div>
@@ -718,7 +718,7 @@ export default function ActivityCounter({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="font-semibold flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                Authentic colony inventory ({monitoredHivesList.length} stands in Kibwezi). Real-time telemetry displayed when hardware is paired or field audits logged.
+                Authentic colony inventory ({monitoredHivesList.length} stands in Kibwezi). Real-time data displayed when hardware is paired or field audits logged.
               </span>
               <span className="text-[11px]">
                 Audited: <strong>{fleetMetrics.auditedCount} / {monitoredHivesList.length}</strong>
@@ -777,7 +777,7 @@ export default function ActivityCounter({
                         <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-700 dark:text-emerald-300 mb-3 flex items-center justify-between">
                           <span className="flex items-center gap-1 font-mono font-medium truncate">
                             <Cpu className="w-3 h-3 text-emerald-500 shrink-0" />
-                            {hive.deviceName || "Hardware Node"}
+                            {hive.deviceName || "Hardware IoT Device"}
                           </span>
                           <div className="flex items-center gap-1.5 shrink-0">
                             <span className="font-semibold">{hive.batteryLevel}%</span>
@@ -1132,7 +1132,7 @@ export default function ActivityCounter({
           <div className="flex items-center gap-2">
             <ShieldCheck className="w-4 h-4 text-emerald-500 shrink-0" />
             <span>
-              BeeYield Empirical Telemetry • Zero synthetic or simulated flight records.
+              BeeYield Empirical Data • Zero synthetic or simulated flight records.
             </span>
           </div>
 

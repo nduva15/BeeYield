@@ -145,7 +145,7 @@ const BatchDashboardDataPanel = ({
             Live BeeYield Dashboard Records
           </span>
           <h3 className="text-2xl font-black text-neutral-900 tracking-tight">
-            Apiary, Hive, Forage, Weather, Daily Telemetry &amp; Colony Health
+            Apiary, Hive, Forage, Weather, Daily Data &amp; Colony Health
           </h3>
           <p className="text-xs text-neutral-500 font-medium mt-1">
             Displays all available records from BeeYield Dashboard for this 2026 batch—zero fabricated data.

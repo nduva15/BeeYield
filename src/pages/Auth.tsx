@@ -384,7 +384,7 @@ export default function Auth() {
               : "Reset your password"}
           </h1>
           <p className="text-xs text-muted-foreground">
-            Unified access for apiculture records, hive telemetry, and BeeGPT guidance.
+            Unified access for apiculture records, hive data, and BeeGPT guidance.
           </p>
         </div>
 

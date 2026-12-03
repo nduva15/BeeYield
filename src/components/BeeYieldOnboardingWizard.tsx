@@ -253,7 +253,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     serial: '',
     device_kind: 'audio_node',
     link_type: 'cellular',
-    label: 'Hive Core Acoustic & Telemetry Node',
+    label: 'Hive Core Acoustic & IoT Device',
   });
   const [savingDevice, setSavingDevice] = useState(false);
   const [isScannerOpen, setIsScannerOpen] = useState(false);
@@ -950,7 +950,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                 Step 3: Pair & Log IoT Devices
               </h2>
               <p className="text-xs text-muted-foreground">
-                Pair an Apisense node to{' '}
+                Pair an Apisense IoT device to{' '}
                 <strong className="text-foreground">{createdHiveCode || 'KIB-001'}</strong> or start
                 immediately in manual mode.
               </p>
@@ -1046,7 +1046,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
                   <div className="text-[11px] text-muted-foreground flex items-center gap-1.5 pt-1">
                     <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                    <span>You can connect sensor nodes or weight scales anytime later from Apiary tools.</span>
+                    <span>You can connect IoT devices or weight scales anytime later from Apiary tools.</span>
                   </div>
                 </div>
 
@@ -1154,12 +1154,12 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                         }
                         className="w-full bg-card border border-border rounded-xl px-3 py-2 text-xs font-medium"
                       >
-                        <option value="audio_node">Acoustic Audit Sound Node (BEE-SOUND)</option>
+                        <option value="audio_node">Acoustic Audit Sound IoT Device (BEE-SOUND)</option>
                         <option value="vitalsensor">
                           IoT Hive Core Sensor (Temperature & Humidity)
                         </option>
                         <option value="scale_node">Precision Brood Scale (Honey Flow)</option>
-                        <option value="weather_station">Microclimate Weather Node</option>
+                        <option value="weather_station">Microclimate Weather IoT Device</option>
                         <option value="hub">Master Gateway Hub (LoRa / 4G)</option>
                       </select>
                     </div>

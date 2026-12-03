@@ -87,7 +87,7 @@ export function evaluateAgronomicInsights(inputs: AgronomicTelemetryInputs): Act
             title: `Sensor Battery Critical: ${Math.round(battery_pct)}% (${hiveCode})`,
             severity: 'warning',
             technicalMetric: `Battery Level: ${Math.round(battery_pct)}% (Threshold: 20%)`,
-            plainEnglishDiagnosis: 'In-hive VitalSensor / Telemetry Scale is low on power. Continued monitoring and alerts will go offline if not charged.',
+            plainEnglishDiagnosis: 'In-hive VitalSensor / Data Scale is low on power. Continued monitoring and alerts will go offline if not charged.',
             recommendedAction: 'Inspect solar charging panel alignment, clean dust from PV surface, or swap sensor battery cell.',
             actionLabel: 'Swap / Charge Battery',
             actionType: 'charge_battery'
@@ -186,20 +186,20 @@ export function evaluateAgronomicInsights(inputs: AgronomicTelemetryInputs): Act
                 title: 'All Systems Ready · No Diagnostic Anomalies',
                 severity: 'optimal',
                 technicalMetric: 'Colony biological status healthy · Zero diseases logged',
-                plainEnglishDiagnosis: 'No abnormal hive conditions or disease symptoms recorded. You can connect a VitalSensor or Telemetry Scale to receive real-time autonomous alerts.',
-                recommendedAction: 'Maintain biweekly physical inspection cadence or pair IoT sensors for automated telemetry diagnostics.',
+                plainEnglishDiagnosis: 'No abnormal hive conditions or disease symptoms recorded. You can connect a VitalSensor or Data Scale to receive real-time autonomous alerts.',
+                recommendedAction: 'Maintain biweekly physical inspection cadence or pair IoT sensors for automated data diagnostics.',
                 actionLabel: 'Pair VitalSensor',
                 actionType: 'view_telemetry'
             });
         } else {
             insights.push({
                 id: 'all-optimal',
-                title: 'Colonies & Sensor Telemetry Optimal',
+                title: 'Colonies & Sensor Data Optimal',
                 severity: 'optimal',
                 technicalMetric: 'All connected sensors and colony metrics within biological target range',
                 plainEnglishDiagnosis: 'Brood temperature, hive weight, humidity, and acoustics indicate healthy queen egg laying and steady foraging activity.',
                 recommendedAction: 'No immediate field intervention needed. Next routine inspection scheduled in 7 days.',
-                actionLabel: 'View Telemetry Trends',
+                actionLabel: 'View Data Trends',
                 actionType: 'view_telemetry'
             });
         }

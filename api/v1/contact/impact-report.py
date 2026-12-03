@@ -20,16 +20,24 @@ from api._forms import (
 MAX_PDF_BASE64_LEN = 3_500_000  # ~2.5 MB decoded PDF cap
 
 
-def _build_impact_email_html(first_name: str | None) -> str:
+def _build_report_email_html(first_name: str | None, is_esg: bool) -> str:
     greeting = f"Hi {first_name}," if first_name else "Hello,"
+    title = "BeeYield 2026 ESG Report" if is_esg else "BeeYield 2026 Impact Report"
+    full_name = (
+        "BeeYield 2026 Environmental, Social &amp; Governance (ESG) Report"
+        if is_esg
+        else "BeeYield 2026 Ecological Impact &amp; Precision Pollination Report"
+    )
+    cta_url = "https://www.beeyield.com/esg" if is_esg else "https://www.beeyield.com/impact"
+    cta_label = "View Live ESG Page" if is_esg else "View Live Impact Page"
     return f"""
     <div style="font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; color: #171717; max-width: 600px; margin: 0 auto; line-height: 1.6;">
       <div style="border-top: 4px solid #1B9157; padding: 24px 0 12px;">
-        <h2 style="margin: 0 0 6px; color: #1B9157; font-size: 22px;">BeeYield 2026 Impact Report</h2>
+        <h2 style="margin: 0 0 6px; color: #1B9157; font-size: 22px;">{title}</h2>
         <p style="margin: 0; color: #525252; font-size: 13px;">Your Partner in Pollination &amp; Traceable Honey</p>
       </div>
       <p>{greeting}</p>
-      <p>Thank you for requesting the <strong>BeeYield 2026 Ecological Impact &amp; Precision Pollination Report</strong>. Your PDF copy is attached to this email.</p>
+      <p>Thank you for requesting the <strong>{full_name}</strong>. Your PDF copy is attached to this email.</p>
       <div style="background: #FAF9F5; border: 1px solid #E5E2DA; border-radius: 12px; padding: 16px 20px; margin: 20px 0;">
         <p style="margin: 0 0 8px; font-weight: 700; color: #171717;">2026 Highlights at a Glance</p>
         <ul style="margin: 0; padding-left: 18px; color: #525252; font-size: 14px;">
@@ -43,7 +51,7 @@ def _build_impact_email_html(first_name: str | None) -> str:
         You&apos;ve also been added to the BeeYield newsletter for seasonal pollination updates, field research, and traceable honey releases. You can unsubscribe anytime.
       </p>
       <p style="margin-top: 24px;">
-        <a href="https://www.beeyield.com/impact" style="display: inline-block; background: #1B9157; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 10px; font-size: 14px;">View Live Impact Page</a>
+        <a href="{cta_url}" style="display: inline-block; background: #1B9157; color: #ffffff; text-decoration: none; font-weight: 700; padding: 12px 22px; border-radius: 10px; font-size: 14px;">{cta_label}</a>
       </p>
       <p style="margin-top: 28px; font-size: 13px; color: #737373;">
         Warm regards,<br />
@@ -53,24 +61,31 @@ def _build_impact_email_html(first_name: str | None) -> str:
     """
 
 
-def _send_via_resend(to_email: str, first_name: str | None, pdf_base64: str | None) -> bool:
+def _send_via_resend(
+    to_email: str,
+    first_name: str | None,
+    pdf_base64: str | None,
+    is_esg: bool = False,
+) -> bool:
     api_key = os.getenv("RESEND_API_KEY", "").strip()
     if not api_key or api_key == "REPLACE_WITH_YOUR_RESEND_KEY":
         return False
 
     from_email = os.getenv("EMAIL_FROM_ADDRESS", "info@beeyield.com").strip()
     from_name = os.getenv("EMAIL_FROM_NAME", "BeeYield").strip()
+    subject = "Your BeeYield 2026 ESG Report" if is_esg else "Your BeeYield 2026 Impact Report"
+    filename = "BeeYield-ESG-Report-2026.pdf" if is_esg else "BeeYield-Impact-Report-2026.pdf"
 
     body = {
         "from": f"{from_name} <{from_email}>",
         "to": [to_email],
-        "subject": "Your BeeYield 2026 Impact Report",
-        "html": _build_impact_email_html(first_name),
+        "subject": subject,
+        "html": _build_report_email_html(first_name, is_esg),
     }
     if pdf_base64 and len(pdf_base64) <= MAX_PDF_BASE64_LEN:
         body["attachments"] = [
             {
-                "filename": "BeeYield-Impact-Report-2026.pdf",
+                "filename": filename,
                 "content": pdf_base64,
             }
         ]

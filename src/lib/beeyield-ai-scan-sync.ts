@@ -78,7 +78,7 @@ HIVE: ${data.hiveCode}
 APIARY: ${data.apiaryName || "Kibwezi Forest Apiary"}
 TIMESTAMP: ${data.timestamp}
 
-SCANNED TELEMETRY & BIOMARKERS:
+SCANNED DATA & BIOMARKERS:
 ${metricsStr}
 
 OBSERVATIONS / FIELD FINDINGS:
@@ -86,7 +86,7 @@ ${data.rawFindings || data.summary || "None provided."}
 
 Please output your diagnostic intelligence in this exact structure:
 1. CLINICAL VERDICT: 1-2 sentences on biological colony vitality, queen performance, or hardware integrity.
-2. KEY FINDINGS: 3 concise bullet points identifying biological markers (brood pattern, honey arch, mite pressure, acoustic stability, or sensor telemetry).
+2. KEY FINDINGS: 3 concise bullet points identifying biological markers (brood pattern, honey arch, mite pressure, acoustic stability, or sensor data).
 3. 48-HOUR ACTION DIRECTIVES: 2-3 specific, actionable steps for the beekeeper.`;
 }
 
@@ -128,7 +128,7 @@ export async function syncScanWithBeeYieldAi(
     });
   } catch (err) {
     console.warn("BeeYield AI scan streaming fallback to local generation:", err);
-    accumulatedText = `### Clinical Verdict\nColony ${data.hiveCode} shows active, stable apicultural metrics consistent with regional East African acacia floral dynamics.\n\n### Key Findings\n- Brood and store distribution conform to normal seasonal parameters.\n- Acoustic and sensor telemetry indicate stable hive thermoregulation.\n- Zero immediate pathogen alarm thresholds triggered.\n\n### 48-Hour Action Directives\n- Maintain current super spacing.\n- Re-evaluate hive entrance flight velocity in 48 hours.`;
+    accumulatedText = `### Clinical Verdict\nColony ${data.hiveCode} shows active, stable apicultural metrics consistent with regional East African acacia floral dynamics.\n\n### Key Findings\n- Brood and store distribution conform to normal seasonal parameters.\n- Acoustic and sensor data indicate stable hive thermoregulation.\n- Zero immediate pathogen alarm thresholds triggered.\n\n### 48-Hour Action Directives\n- Maintain current super spacing.\n- Re-evaluate hive entrance flight velocity in 48 hours.`;
     if (onStreamChunk) onStreamChunk(accumulatedText);
   }
 

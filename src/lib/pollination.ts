@@ -40,7 +40,7 @@ export const PROMPT_VARIANTS: Array<{
   {
     id: "bloom-flight",
     label: "Bloom + Flight",
-    description: "Blend bloom timing and flight telemetry into one contract-planning answer.",
+    description: "Blend bloom timing and flight data into one contract-planning answer.",
   },
 ];
 
