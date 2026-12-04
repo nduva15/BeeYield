@@ -98,14 +98,6 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const [loading, setLoading] = useState(true);
     const [mfaRequired, setMfaRequired] = useState(false);
-    const lastUserIdRef = React.useRef<string | null>(null);
-    useEffect(() => {
-        const currentId = user?.id ?? null;
-        if (lastUserIdRef.current !== null && lastUserIdRef.current !== currentId) {
-            void clearQueryCache().catch(() => {});
-        }
-        lastUserIdRef.current = currentId;
-    }, [user?.id]);
     const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
 
     // Determine current backend based on path
@@ -330,6 +322,15 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (activeBackend === 'beeyield') return beeyieldUser;
         return shopUser;
     }, [activeBackend, shopUser, beeyieldUser, cebaUser]);
+
+    const lastUserIdRef = React.useRef<string | null>(null);
+    useEffect(() => {
+        const currentId = user?.id ?? null;
+        if (lastUserIdRef.current !== null && lastUserIdRef.current !== currentId) {
+            void clearQueryCache().catch(() => {});
+        }
+        lastUserIdRef.current = currentId;
+    }, [user?.id]);
 
     const session = useMemo(() => {
         if (activeBackend === 'ceba') return cebaSession;
