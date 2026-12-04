@@ -2786,16 +2786,51 @@ export const beeyieldService = {
   async createApiary(input: any): Promise<{ data: Apiary | null; error: any }> {
     try {
       const data = await apiPost<any>("beeyield/apiaries", input);
-      const remapped = {
-        ...data,
-        type: data.apiary_type || "Permanent",
-        forage_type: data.primary_forage || "",
-      };
+      const remapped = mapApiaryRecord(data);
       toast.success("Apiary deployed successfully!");
-      return { data: remapped as Apiary, error: null };
-    } catch (error) {
+      return { data: remapped, error: null };
+    } catch (apiError) {
+      console.warn("createApiary API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) {
+        throw new Error("Please sign in to create an apiary.");
+      }
+      const fullRow: Record<string, any> = {
+        user_id: userId,
+        name: String(input?.name || "").trim() || "New Apiary",
+        location_name: input?.location_name || input?.location || null,
+        county: input?.county || null,
+        region: input?.region || null,
+        latitude: input?.latitude !== undefined && input?.latitude !== "" ? Number(input.latitude) : null,
+        longitude: input?.longitude !== undefined && input?.longitude !== "" ? Number(input.longitude) : null,
+        forage_type: input?.forage_type || input?.primary_forage || null,
+        sun_exposure: input?.sun_exposure || null,
+        notes: input?.notes || null,
+        status: input?.status || "active",
+      };
+      let { data, error } = await sb.from("apiaries").insert(fullRow).select("*").single();
+      if (error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""))) {
+        const minimalRow: Record<string, any> = {
+          user_id: userId,
+          name: fullRow.name,
+          latitude: fullRow.latitude,
+          longitude: fullRow.longitude,
+          notes: fullRow.notes,
+        };
+        const retry = await sb.from("apiaries").insert(minimalRow).select("*").single();
+        data = retry.data;
+        error = retry.error;
+      }
+      if (error || !data) throw error || new Error("Database insert returned no row");
+      const remapped = mapApiaryRecord(data);
+      toast.success("Apiary deployed successfully!");
+      return { data: remapped, error: null };
+    } catch (error: any) {
       console.error("createApiary:", error);
-      toast.error("Failed to create apiary");
+      toast.error(error?.message ? `Failed to create apiary: ${error.message}` : "Failed to create apiary");
       return { data: null, error };
     }
   },
@@ -2807,10 +2842,34 @@ export const beeyieldService = {
     try {
       const data = await apiPut<Apiary>(`beeyield/apiaries/${id}`, input);
       toast.success("Apiary updated!");
-      return { data, error: null };
-    } catch (error) {
+      return { data: mapApiaryRecord(data), error: null };
+    } catch (apiError) {
+      console.warn("updateApiary API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) throw new Error("Please sign in to update this apiary.");
+      const patch: Record<string, any> = {};
+      for (const k of ["name", "location_name", "county", "region", "latitude", "longitude", "forage_type", "sun_exposure", "notes", "status"] as const) {
+        if ((input as any)?.[k] !== undefined) patch[k] = (input as any)[k];
+      }
+      let { data, error } = await sb.from("apiaries").update(patch).eq("id", id).eq("user_id", userId).select("*").single();
+      if (error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""))) {
+        const minimalPatch: Record<string, any> = {};
+        for (const k of ["name", "latitude", "longitude", "notes"] as const) {
+          if (patch[k] !== undefined) minimalPatch[k] = patch[k];
+        }
+        const retry = await sb.from("apiaries").update(minimalPatch).eq("id", id).eq("user_id", userId).select("*").single();
+        data = retry.data;
+        error = retry.error;
+      }
+      if (error || !data) throw error || new Error("Update failed");
+      toast.success("Apiary updated!");
+      return { data: mapApiaryRecord(data), error: null };
+    } catch (error: any) {
       console.error("updateApiary:", error);
-      toast.error("Failed to update apiary");
+      toast.error(error?.message ? `Failed to update apiary: ${error.message}` : "Failed to update apiary");
       return { data: null, error };
     }
   },
@@ -2821,9 +2880,20 @@ export const beeyieldService = {
       await apiDelete(`beeyield/apiaries/${id}`);
       toast.success("Apiary removed");
       return { error: null };
+    } catch (apiError) {
+      console.warn("deleteApiary API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) throw new Error("Please sign in to delete this apiary.");
+      const { error } = await sb.from("apiaries").delete().eq("id", id).eq("user_id", userId);
+      if (error) throw error;
+      toast.success("Apiary removed");
+      return { error: null };
     } catch (error: any) {
       console.error("deleteApiary:", error);
-      toast.error("Failed to delete apiary");
+      toast.error(error?.message ? `Failed to delete apiary: ${error.message}` : "Failed to delete apiary");
       return { error };
     }
   },
@@ -3146,10 +3216,46 @@ export const beeyieldService = {
     try {
       const data = await apiPost<Hive>("beeyield/hives", input);
       toast.success("Hive added successfully!");
-      return { data, error: null };
-    } catch (error) {
+      return { data: mapHiveRecord(data), error: null };
+    } catch (apiError) {
+      console.warn("createHive API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) throw new Error("Please sign in to create a hive.");
+      const anyIn = input as any;
+      const codeOrName = String(anyIn?.hive_code || anyIn?.nickname || anyIn?.name || `HIVE-${Date.now().toString().slice(-4)}`).trim();
+      const fullRow: Record<string, any> = {
+        user_id: userId,
+        apiary_id: anyIn?.apiary_id,
+        hive_code: codeOrName,
+        nickname: anyIn?.nickname || codeOrName,
+        hive_type: anyIn?.hive_type || "Langstroth",
+        bee_type: anyIn?.bee_type || "Apis mellifera scutellata",
+        frame_count: Number(anyIn?.frame_count) || 10,
+        status: anyIn?.status || "active",
+        notes: anyIn?.notes || null,
+      };
+      let { data, error } = await sb.from("hives").insert(fullRow).select("*").single();
+      if (error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""))) {
+        const minimalRow: Record<string, any> = {
+          user_id: userId,
+          apiary_id: anyIn?.apiary_id,
+          name: codeOrName,
+          max_brood_frames: Number(anyIn?.frame_count) || 10,
+          notes: anyIn?.notes || null,
+        };
+        const retry = await sb.from("hives").insert(minimalRow).select("*").single();
+        data = retry.data;
+        error = retry.error;
+      }
+      if (error || !data) throw error || new Error("Database insert returned no row");
+      toast.success("Hive added successfully!");
+      return { data: mapHiveRecord(data), error: null };
+    } catch (error: any) {
       console.error("createHive:", error);
-      toast.error("Failed to create hive");
+      toast.error(error?.message ? `Failed to create hive: ${error.message}` : "Failed to create hive");
       return { data: null, error };
     }
   },
@@ -3161,10 +3267,21 @@ export const beeyieldService = {
     try {
       const data = await apiPut<Hive>(`beeyield/hives/${id}`, input);
       toast.success("Hive updated!");
-      return { data, error: null };
-    } catch (error) {
+      return { data: mapHiveRecord(data), error: null };
+    } catch (apiError) {
+      console.warn("updateHive API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) throw new Error("Please sign in to update this hive.");
+      const { data, error } = await sb.from("hives").update(input as any).eq("id", id).eq("user_id", userId).select("*").single();
+      if (error || !data) throw error || new Error("Update failed");
+      toast.success("Hive updated!");
+      return { data: mapHiveRecord(data), error: null };
+    } catch (error: any) {
       console.error("updateHive:", error);
-      toast.error("Failed to update hive");
+      toast.error(error?.message ? `Failed to update hive: ${error.message}` : "Failed to update hive");
       return { data: null, error };
     }
   },
@@ -3175,9 +3292,20 @@ export const beeyieldService = {
       await apiDelete(`beeyield/hives/${id}`);
       toast.success("Hive removed");
       return { error: null };
+    } catch (apiError) {
+      console.warn("deleteHive API unavailable, falling back to Supabase:", apiError);
+    }
+
+    try {
+      const userId = await getBeeYieldUserId();
+      if (!sb || !userId) throw new Error("Please sign in to delete this hive.");
+      const { error } = await sb.from("hives").delete().eq("id", id).eq("user_id", userId);
+      if (error) throw error;
+      toast.success("Hive removed");
+      return { error: null };
     } catch (error: any) {
       console.error("deleteHive:", error);
-      toast.error("Failed to delete hive");
+      toast.error(error?.message ? `Failed to delete hive: ${error.message}` : "Failed to delete hive");
       return { error };
     }
   },

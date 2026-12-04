@@ -693,11 +693,420 @@ async def beegpt_endpoint(request: Request):
 
 
 # Include API routes with /api/v1 prefix
+_api_router_loaded = False
 try:
     from app.api.api_v1.api import api_router
     app.include_router(api_router, prefix="/api/v1")
+    _api_router_loaded = True
 except Exception as e:
     print(f"Error including router: {e}")
+
+
+# ==========================================
+# VERCEL-NATIVE BEEYIELD APIARIES & HIVES CRUD (SUPABASE REST)
+# Eliminates 405 Method Not Allowed on serverless deployments where full backend deps are absent
+# ==========================================
+BEEYIELD_CRUD_CORS_HEADERS = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+}
+
+
+def _extract_bearer_token(request: Request) -> str | None:
+    auth_header = request.headers.get("authorization") or request.headers.get("Authorization") or ""
+    if auth_header.lower().startswith("bearer "):
+        token = auth_header[7:].strip()
+        return token or None
+    return None
+
+
+def _supabase_public_key() -> str:
+    return (
+        os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+        or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY")
+        or os.environ.get("SUPABASE_ANON_KEY")
+        or os.environ.get("VITE_SUPABASE_ANON_KEY")
+        or SUPABASE_REST_KEY
+    )
+
+
+async def _resolve_supabase_user_id(token: str | None) -> str | None:
+    if not token:
+        return None
+    import httpx
+
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.get(
+                f"{SUPABASE_REST_URL}/auth/v1/user",
+                headers={
+                    "apikey": _supabase_public_key(),
+                    "Authorization": f"Bearer {token}",
+                },
+            )
+        if resp.status_code == 200:
+            data = resp.json()
+            if isinstance(data, dict) and data.get("id"):
+                return str(data["id"])
+    except Exception as exc:
+        print(f"[Vercel CRUD] Auth lookup failed: {exc}")
+    return None
+
+
+async def _supabase_rest_request(
+    path: str,
+    method: str = "GET",
+    token: str | None = None,
+    body: dict | None = None,
+) -> tuple[int, object]:
+    import httpx
+
+    url = f"{SUPABASE_REST_URL}/rest/v1/{path}"
+    api_key = _supabase_public_key()
+    auth_token = token or SUPABASE_REST_KEY
+    headers = {
+        "apikey": api_key,
+        "Authorization": f"Bearer {auth_token}",
+        "Content-Type": "application/json",
+        "Prefer": "return=representation",
+    }
+    try:
+        async with httpx.AsyncClient(timeout=15.0) as client:
+            resp = await client.request(method, url, headers=headers, json=body)
+        raw = resp.text
+        try:
+            parsed = resp.json() if raw else []
+        except Exception:
+            parsed = {"detail": raw or resp.reason_phrase}
+        return resp.status_code, parsed
+    except Exception as exc:
+        return 500, {"detail": str(exc)}
+
+
+def _extract_missing_column(error_payload: object) -> str | None:
+    text = json.dumps(error_payload) if not isinstance(error_payload, str) else error_payload
+    match = re.search(r"Could not find the '([^']+)' column", text)
+    if match:
+        return match.group(1)
+    match = re.search(r'column "([^"]+)" of relation', text)
+    if match:
+        return match.group(1)
+    return None
+
+
+async def _supabase_write_with_schema_retry(
+    path: str,
+    method: str,
+    token: str | None,
+    payload: dict,
+) -> tuple[int, object]:
+    clean_payload = {k: v for k, v in payload.items() if v is not None}
+    for _ in range(12):
+        status_code, data = await _supabase_rest_request(path, method=method, token=token, body=clean_payload)
+        if status_code < 400:
+            return status_code, data
+        missing_col = _extract_missing_column(data)
+        if missing_col and missing_col in clean_payload:
+            clean_payload.pop(missing_col, None)
+            continue
+        return status_code, data
+    return 400, {"detail": "Unable to match table schema"}
+
+
+def _format_apiary_output(record: dict) -> dict:
+    out = dict(record)
+    out["type"] = out.get("apiary_type") or out.get("type") or "Permanent"
+    out["forage_type"] = out.get("primary_forage") or out.get("forage_type") or ""
+    if "hive_count" not in out:
+        out["hive_count"] = 0
+    return out
+
+
+async def _vercel_list_apiaries_impl(request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    status_code, data = await _supabase_rest_request(
+        f"apiaries?select=*&user_id=eq.{user_id}&order=created_at.asc",
+        method="GET",
+        token=token,
+    )
+    if status_code >= 400 or not isinstance(data, list):
+        return JSONResponse(status_code=status_code if status_code >= 400 else 500, content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(content=[_format_apiary_output(row) for row in data], headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_create_apiary_impl(request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    name = str(body.get("name") or "").strip()
+    if not name:
+        return JSONResponse(status_code=400, content={"detail": "Apiary name is required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+    apiary_type = body.get("apiary_type") or body.get("type") or "Permanent"
+    primary_forage = body.get("primary_forage") or body.get("forage_type")
+    status_val = body.get("status") or "active"
+    record = {
+        "user_id": user_id,
+        "name": name,
+        "apiary_code": body.get("apiary_code") or f"APY-{str(uuid.uuid4()).split('-')[0].upper()}",
+        "apiary_type": apiary_type,
+        "location_name": body.get("location_name"),
+        "county": body.get("county"),
+        "region": body.get("region"),
+        "latitude": body.get("latitude"),
+        "longitude": body.get("longitude"),
+        "size_acres": body.get("size_acres"),
+        "expected_hives": body.get("expected_hives"),
+        "primary_forage": primary_forage,
+        "forage_type": primary_forage,
+        "status": status_val,
+        "is_active": str(status_val).lower() == "active",
+        "notes": body.get("notes"),
+        "add_mode": body.get("add_mode"),
+    }
+    status_code, data = await _supabase_write_with_schema_retry("apiaries", "POST", token, record)
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to create apiary" if isinstance(data, dict) else "Failed to create apiary"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    created = data[0] if isinstance(data, list) and data else (data if isinstance(data, dict) else record)
+    return JSONResponse(status_code=201, content=_format_apiary_output(created), headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_update_apiary_impl(apiary_id: str, request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    patch = {}
+    for key in ["name", "location_name", "county", "region", "latitude", "longitude", "size_acres", "expected_hives", "notes", "status", "apiary_type", "primary_forage", "forage_type"]:
+        if key in body:
+            patch[key] = body[key]
+    if "type" in body and "apiary_type" not in patch:
+        patch["apiary_type"] = body["type"]
+    if "forage_type" in body and "primary_forage" not in patch:
+        patch["primary_forage"] = body["forage_type"]
+    if "status" in patch:
+        patch["is_active"] = str(patch["status"]).lower() == "active"
+
+    status_code, data = await _supabase_write_with_schema_retry(
+        f"apiaries?id=eq.{apiary_id}&user_id=eq.{user_id}",
+        "PATCH",
+        token,
+        patch,
+    )
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to update apiary" if isinstance(data, dict) else "Failed to update apiary"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    updated = data[0] if isinstance(data, list) and data else {"id": apiary_id, **patch}
+    return JSONResponse(status_code=200, content=_format_apiary_output(updated), headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_delete_apiary_impl(apiary_id: str, request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    status_code, data = await _supabase_rest_request(
+        f"apiaries?id=eq.{apiary_id}&user_id=eq.{user_id}",
+        method="DELETE",
+        token=token,
+    )
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to delete apiary" if isinstance(data, dict) else "Failed to delete apiary"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return Response(status_code=204, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_list_hives_impl(request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    apiary_id = request.query_params.get("apiary_id")
+    query = f"hives?select=*&user_id=eq.{user_id}&order=created_at.asc"
+    if apiary_id:
+        query += f"&apiary_id=eq.{apiary_id}"
+    status_code, data = await _supabase_rest_request(query, method="GET", token=token)
+    if status_code >= 400 or not isinstance(data, list):
+        return JSONResponse(status_code=status_code if status_code >= 400 else 500, content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_create_hive_impl(request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    hive_code = str(body.get("hive_code") or body.get("name") or "").strip()
+    apiary_id = body.get("apiary_id")
+    if not hive_code or not apiary_id:
+        return JSONResponse(status_code=400, content={"detail": "hive_code and apiary_id are required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+    record = {
+        "user_id": user_id,
+        "apiary_id": apiary_id,
+        "hive_code": hive_code,
+        "name": body.get("name") or hive_code,
+        "nickname": body.get("nickname"),
+        "hive_type": body.get("hive_type") or "Langstroth",
+        "bee_type": body.get("bee_type") or "African Honey Bee",
+        "frame_count": body.get("frame_count"),
+        "max_brood_frames": body.get("max_brood_frames") or body.get("frame_count"),
+        "material": body.get("material"),
+        "status": body.get("status") or "Active",
+        "health_status": body.get("health_status") or "Good",
+        "installation_date": body.get("installation_date"),
+        "has_sensors": body.get("has_sensors", False),
+        "notes": body.get("notes"),
+    }
+    status_code, data = await _supabase_write_with_schema_retry("hives", "POST", token, record)
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to create hive" if isinstance(data, dict) else "Failed to create hive"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    created = data[0] if isinstance(data, list) and data else (data if isinstance(data, dict) else record)
+    return JSONResponse(status_code=201, content=created, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_update_hive_impl(hive_id: str, request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        body = {}
+
+    patch = {}
+    for key in ["hive_code", "name", "nickname", "apiary_id", "hive_type", "bee_type", "frame_count", "material", "status", "health_status", "installation_date", "has_sensors", "notes"]:
+        if key in body:
+            patch[key] = body[key]
+
+    status_code, data = await _supabase_write_with_schema_retry(
+        f"hives?id=eq.{hive_id}&user_id=eq.{user_id}",
+        "PATCH",
+        token,
+        patch,
+    )
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to update hive" if isinstance(data, dict) else "Failed to update hive"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    updated = data[0] if isinstance(data, list) and data else {"id": hive_id, **patch}
+    return JSONResponse(status_code=200, content=updated, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+async def _vercel_delete_hive_impl(hive_id: str, request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    status_code, data = await _supabase_rest_request(
+        f"hives?id=eq.{hive_id}&user_id=eq.{user_id}",
+        method="DELETE",
+        token=token,
+    )
+    if status_code >= 400:
+        detail = data.get("message") or data.get("detail") or "Failed to delete hive" if isinstance(data, dict) else "Failed to delete hive"
+        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return Response(status_code=204, headers=BEEYIELD_CRUD_CORS_HEADERS)
+
+
+@app.get("/api/v1/apiaries")
+@app.get("/api/v1/apiaries/")
+async def vercel_list_apiaries_alias(request: Request):
+    return await _vercel_list_apiaries_impl(request)
+
+
+@app.post("/api/v1/apiaries")
+@app.post("/api/v1/apiaries/")
+async def vercel_create_apiary_alias(request: Request):
+    return await _vercel_create_apiary_impl(request)
+
+
+@app.get("/api/v1/hives")
+@app.get("/api/v1/hives/")
+async def vercel_list_hives_alias(request: Request):
+    return await _vercel_list_hives_impl(request)
+
+
+@app.post("/api/v1/hives")
+@app.post("/api/v1/hives/")
+async def vercel_create_hive_alias(request: Request):
+    return await _vercel_create_hive_impl(request)
+
+
+if not _api_router_loaded:
+    @app.get("/api/v1/beeyield/apiaries")
+    @app.get("/api/v1/beeyield/apiaries/")
+    async def vercel_list_beeyield_apiaries(request: Request):
+        return await _vercel_list_apiaries_impl(request)
+
+    @app.post("/api/v1/beeyield/apiaries")
+    @app.post("/api/v1/beeyield/apiaries/")
+    async def vercel_create_beeyield_apiary(request: Request):
+        return await _vercel_create_apiary_impl(request)
+
+    @app.put("/api/v1/beeyield/apiaries/{apiary_id}")
+    @app.put("/api/v1/beeyield/apiaries/{apiary_id}/")
+    @app.patch("/api/v1/beeyield/apiaries/{apiary_id}")
+    @app.patch("/api/v1/beeyield/apiaries/{apiary_id}/")
+    async def vercel_update_beeyield_apiary(apiary_id: str, request: Request):
+        return await _vercel_update_apiary_impl(apiary_id, request)
+
+    @app.delete("/api/v1/beeyield/apiaries/{apiary_id}")
+    @app.delete("/api/v1/beeyield/apiaries/{apiary_id}/")
+    async def vercel_delete_beeyield_apiary(apiary_id: str, request: Request):
+        return await _vercel_delete_apiary_impl(apiary_id, request)
+
+    @app.get("/api/v1/beeyield/hives")
+    @app.get("/api/v1/beeyield/hives/")
+    async def vercel_list_beeyield_hives(request: Request):
+        return await _vercel_list_hives_impl(request)
+
+    @app.post("/api/v1/beeyield/hives")
+    @app.post("/api/v1/beeyield/hives/")
+    async def vercel_create_beeyield_hive(request: Request):
+        return await _vercel_create_hive_impl(request)
+
+    @app.put("/api/v1/beeyield/hives/{hive_id}")
+    @app.put("/api/v1/beeyield/hives/{hive_id}/")
+    @app.patch("/api/v1/beeyield/hives/{hive_id}")
+    @app.patch("/api/v1/beeyield/hives/{hive_id}/")
+    async def vercel_update_beeyield_hive(hive_id: str, request: Request):
+        return await _vercel_update_hive_impl(hive_id, request)
+
+    @app.delete("/api/v1/beeyield/hives/{hive_id}")
+    @app.delete("/api/v1/beeyield/hives/{hive_id}/")
+    async def vercel_delete_beeyield_hive(hive_id: str, request: Request):
+        return await _vercel_delete_hive_impl(hive_id, request)
 
 @app.get("/api")
 @app.get("/api/")
