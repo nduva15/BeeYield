@@ -70,7 +70,6 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 }) => {
     const { user, beeyieldUser } = useAuth();
     const effectiveUser = beeyieldUser || user;
-    const isTimothy = isTimothyUser(effectiveUser);
     React.useEffect(() => {
         try {
             const staleKeys = [
