@@ -1,8 +1,8 @@
-import { createContext, useContext, useEffect, useState, useCallback, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
-import { supabase } from "@/integrations/supabase/client";
-import { TIMOTHY_DEFAULT_AVATAR } from "@/lib/preset-avatars";
-import { broadcastAvatarUpdate, subscribeToAvatarSync } from "@/services/avatarSyncService";
+import { supabaseBeeYield, supabaseShop } from "@/lib/supabase";
+import { useAuth as useMainAuth } from "@/contexts/AuthContext";
+import { broadcastAvatarUpdate, getCachedAvatar, subscribeToAvatarSync } from "@/services/avatarSyncService";
 
 export type Profile = {
   id: string;
@@ -25,287 +25,117 @@ type AuthCtx = {
   updateAvatar: (url: string) => Promise<boolean>;
 };
 
-const Ctx = createContext<AuthCtx>({
-  session: null,
-  user: null,
-  beeyieldUser: null,
-  profile: null,
-  loading: true,
-  signOut: async () => {},
-  refreshProfile: async () => {},
-  signInDemoOwner: () => {},
-  updateAvatar: async () => false,
-});
+const Ctx = createContext<AuthCtx | null>(null);
 
+function profileFromUser(u: User | null): Profile | null {
+  if (!u) return null;
+  const meta = (u.user_metadata || {}) as Record<string, any>;
+  const fullName =
+    (typeof meta.full_name === "string" && meta.full_name.trim()) ||
+    (typeof meta.name === "string" && meta.name.trim()) ||
+    (meta.first_name ? `${meta.first_name} ${meta.last_name || ""}`.trim() : null) ||
+    (u.email ? u.email.split("@")[0] : null);
+  const avatar =
+    (typeof meta.avatar_url === "string" && meta.avatar_url) ||
+    (typeof meta.picture === "string" && meta.picture) ||
+    getCachedAvatar(u.id) ||
+    null;
+
+  return {
+    id: u.id,
+    email: u.email || null,
+    full_name: fullName,
+    phone: typeof meta.phone === "string" ? meta.phone : null,
+    country: typeof meta.country === "string" ? meta.country : null,
+    avatar_url: avatar,
+  };
+}
+
+/**
+ * Legacy Provider kept for compatibility with routes that mount it directly.
+ * All sessions are strictly live from Supabase (zero hardcoded fallback users).
+ */
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const client = supabaseBeeYield || supabaseShop;
   const [session, setSession] = useState<Session | null>(null);
-  const [user, setUser] = useState<User | null>(() => {
-    try {
-      const stored =
-        typeof window !== "undefined" ? localStorage.getItem("beeyield_local_user") : null;
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.user) {
-          const cachedAvatar =
-            localStorage.getItem(`beeyield_user_avatar_${parsed.user.id}`) ||
-            localStorage.getItem("beeyield_user_avatar");
-          if (cachedAvatar) {
-            parsed.user.user_metadata = {
-              ...(parsed.user.user_metadata || {}),
-              avatar_url: cachedAvatar,
-            };
-          }
-          return parsed.user;
-        }
-      }
-    } catch {}
-    return null;
-  });
-
-  const [profile, setProfile] = useState<Profile | null>(() => {
-    try {
-      const stored =
-        typeof window !== "undefined" ? localStorage.getItem("beeyield_local_user") : null;
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.profile) {
-          const cachedAvatar =
-            localStorage.getItem(`beeyield_user_avatar_${parsed.profile.id}`) ||
-            localStorage.getItem("beeyield_user_avatar");
-          if (cachedAvatar) {
-            parsed.profile.avatar_url = cachedAvatar;
-          }
-          return parsed.profile;
-        }
-      }
-    } catch {}
-    return null;
-  });
+  const [user, setUser] = useState<User | null>(null);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
-  // Synchronize avatar updates across laptop, phone, and tablet automatedly
+  const loadProfile = useCallback(async (u: User | null) => {
+    if (!u || !client) {
+      setProfile(null);
+      return;
+    }
+    const base = profileFromUser(u);
+    setProfile(base);
+    try {
+      const { data } = await (client as any)
+        .from("profiles")
+        .select("id,email,full_name,phone,country,avatar_url")
+        .eq("id", u.id)
+        .maybeSingle();
+      if (data) {
+        setProfile({
+          id: u.id,
+          email: u.email || data.email || null,
+          full_name: data.full_name || base?.full_name || null,
+          phone: data.phone || base?.phone || null,
+          country: data.country || base?.country || null,
+          avatar_url: data.avatar_url || base?.avatar_url || null,
+        });
+      }
+    } catch {
+      // keep base profile derived from live auth user
+    }
+  }, [client]);
+
   useEffect(() => {
-    const uid = user?.id || profile?.id || "usr_kibwezi_owner_01";
-    const unsubscribe = subscribeToAvatarSync(uid, (newUrl) => {
-      setUser((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          user_metadata: {
-            ...(prev.user_metadata || {}),
-            avatar_url: newUrl,
-          },
-        } as User;
-      });
+    if (!client) {
+      setLoading(false);
+      return;
+    }
+    const { data: sub } = client.auth.onAuthStateChange((_e, s) => {
+      setSession(s);
+      setUser(s?.user ?? null);
+      void loadProfile(s?.user ?? null);
+      setLoading(false);
+    });
+    client.auth.getSession().then(({ data }) => {
+      setSession(data.session ?? null);
+      setUser(data.session?.user ?? null);
+      void loadProfile(data.session?.user ?? null);
+      setLoading(false);
+    });
+    return () => sub.subscription.unsubscribe();
+  }, [client, loadProfile]);
+
+  useEffect(() => {
+    if (!user?.id) return;
+    return subscribeToAvatarSync(user.id, (newUrl) => {
+      setUser((prev) =>
+        prev
+          ? ({ ...prev, user_metadata: { ...(prev.user_metadata || {}), avatar_url: newUrl } } as User)
+          : prev,
+      );
       setProfile((prev) => (prev ? { ...prev, avatar_url: newUrl } : prev));
     });
-
-    return () => {
-      unsubscribe();
-    };
-  }, [user?.id, profile?.id]);
-
-  const loadProfile = useCallback(async (uid: string) => {
-    try {
-      const { data } = await (
-        supabase.from("profiles") as unknown as {
-          select: (cols: string) => {
-            eq: (
-              col: string,
-              val: string,
-            ) => {
-              maybeSingle: () => Promise<{ data: Profile | null }>;
-            };
-          };
-        }
-      )
-        .select("id,email,full_name,phone,country,avatar_url")
-        .eq("id", uid)
-        .maybeSingle();
-
-      const cachedAvatar =
-        localStorage.getItem(`beeyield_user_avatar_${uid}`) ||
-        localStorage.getItem("beeyield_user_avatar");
-
-      if (data) {
-        const p = data as unknown as Profile;
-        if (!p.avatar_url && cachedAvatar) {
-          p.avatar_url = cachedAvatar;
-        }
-        setProfile(p);
-        try {
-          const stored = localStorage.getItem("beeyield_local_user");
-          const parsed = stored ? JSON.parse(stored) : {};
-          localStorage.setItem("beeyield_local_user", JSON.stringify({ ...parsed, profile: p }));
-        } catch {}
-      } else if (cachedAvatar) {
-        setProfile((prev) => (prev ? { ...prev, avatar_url: cachedAvatar } : prev));
-      }
-    } catch (e) {
-      console.warn("Failed to load profile from Supabase:", e);
-    }
-  }, []);
-
-  useEffect(() => {
-    const { data: sub } = supabase.auth.onAuthStateChange((_e, s) => {
-      setSession(s);
-      if (s?.user) {
-        const cachedAvatar =
-          localStorage.getItem(`beeyield_user_avatar_${s.user.id}`) ||
-          localStorage.getItem("beeyield_user_avatar");
-        if (cachedAvatar && !s.user.user_metadata?.avatar_url) {
-          s.user.user_metadata = { ...(s.user.user_metadata || {}), avatar_url: cachedAvatar };
-        }
-        setUser(s.user);
-        try {
-          const rawName =
-            s.user.user_metadata?.full_name ||
-            s.user.user_metadata?.name ||
-            (s.user.email ? s.user.email.split("@")[0] : null);
-          const initialProfile: Profile = {
-            id: s.user.id,
-            email: s.user.email || null,
-            full_name: rawName,
-            phone: s.user.user_metadata?.phone || null,
-            country: s.user.user_metadata?.country || null,
-            avatar_url: cachedAvatar || null,
-          };
-          localStorage.setItem(
-            "beeyield_local_user",
-            JSON.stringify({ user: s.user, profile: initialProfile }),
-          );
-        } catch {}
-        void loadProfile(s.user.id);
-      } else {
-        // If logged out from supabase, check if local user exists
-        try {
-          const stored = localStorage.getItem("beeyield_local_user");
-          if (!stored) {
-            setUser(null);
-            setProfile(null);
-          }
-        } catch {
-          setUser(null);
-          setProfile(null);
-        }
-      }
-      setLoading(false);
-    });
-
-    supabase.auth.getSession().then(({ data }) => {
-      if (data.session) {
-        setSession(data.session);
-        const cachedAvatar =
-          localStorage.getItem(`beeyield_user_avatar_${data.session.user.id}`) ||
-          localStorage.getItem("beeyield_user_avatar");
-        if (cachedAvatar && !data.session.user.user_metadata?.avatar_url) {
-          data.session.user.user_metadata = {
-            ...(data.session.user.user_metadata || {}),
-            avatar_url: cachedAvatar,
-          };
-        }
-        setUser(data.session.user);
-        try {
-          const rawName =
-            data.session.user.user_metadata?.full_name ||
-            data.session.user.user_metadata?.name ||
-            (data.session.user.email ? data.session.user.email.split("@")[0] : null);
-          const initialProfile: Profile = {
-            id: data.session.user.id,
-            email: data.session.user.email || null,
-            full_name: rawName,
-            phone: data.session.user.user_metadata?.phone || null,
-            country: data.session.user.user_metadata?.country || null,
-            avatar_url: cachedAvatar || null,
-          };
-          localStorage.setItem(
-            "beeyield_local_user",
-            JSON.stringify({ user: data.session.user, profile: initialProfile }),
-          );
-        } catch {}
-        void loadProfile(data.session.user.id);
-      }
-      setLoading(false);
-    });
-
-    return () => sub.subscription.unsubscribe();
-  }, [loadProfile]);
+  }, [user?.id]);
 
   const updateAvatar = async (url: string): Promise<boolean> => {
+    if (!user?.id) return false;
     try {
-      const uid = user?.id || profile?.id || "usr_kibwezi_owner_01";
-
-      // 1. Update React state immediately
-      setUser((prev) => {
-        if (!prev) return prev;
-        return {
-          ...prev,
-          user_metadata: {
-            ...(prev.user_metadata || {}),
-            avatar_url: url,
-          },
-        } as User;
-      });
-
+      await broadcastAvatarUpdate(user.id, url);
       setProfile((prev) => (prev ? { ...prev, avatar_url: url } : prev));
-
-      // 2. Broadcast and persist across laptop, phone, and tablet automatedly
-      await broadcastAvatarUpdate(uid, url);
-
       return true;
-    } catch (err) {
-      console.error("updateAvatar error:", err);
+    } catch {
       return false;
     }
   };
 
-  const signInDemoOwner = (email = "info@beeyield.com", name = "Timothy (Owner)") => {
-    const cachedAvatar =
-      localStorage.getItem("beeyield_user_avatar_usr_kibwezi_owner_01") ||
-      localStorage.getItem("beeyield_user_avatar") ||
-      TIMOTHY_DEFAULT_AVATAR;
-
-    const demoUser = {
-      id: "usr_kibwezi_owner_01",
-      email,
-      user_metadata: {
-        full_name: name,
-        phone: "+254 700 000 000",
-        country: "Kenya",
-        avatar_url: cachedAvatar,
-      },
-      aud: "authenticated",
-      role: "authenticated",
-      created_at: new Date().toISOString(),
-      app_metadata: { provider: "email" },
-    } as unknown as User;
-
-    const demoProfile: Profile = {
-      id: "usr_kibwezi_owner_01",
-      email,
-      full_name: name,
-      phone: "+254 700 000 000",
-      country: "Kenya",
-      avatar_url: cachedAvatar,
-    };
-
-    try {
-      localStorage.setItem(
-        "beeyield_local_user",
-        JSON.stringify({ user: demoUser, profile: demoProfile }),
-      );
-    } catch {}
-
-    setUser(demoUser);
-    setProfile(demoProfile);
-  };
-
   const signOut = async () => {
     try {
-      localStorage.removeItem("beeyield_local_user");
-    } catch {}
-    try {
-      await supabase.auth.signOut();
+      if (client) await client.auth.signOut();
     } catch {}
     setSession(null);
     setUser(null);
@@ -322,9 +152,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         loading,
         signOut,
         refreshProfile: async () => {
-          if (session?.user?.id) await loadProfile(session.user.id);
+          await loadProfile(user);
         },
-        signInDemoOwner,
+        signInDemoOwner: () => {},
         updateAvatar,
       }}
     >
@@ -333,19 +163,71 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   );
 }
 
-const defaultAuth: AuthCtx = {
-  user: null,
-  session: null,
-  profile: null,
-  loading: false,
-  signOut: async () => {},
-  refreshProfile: async () => {},
-  signInDemoOwner: () => {},
-  updateAvatar: async () => false,
-  beeyieldUser: null,
-};
+/**
+ * Unified hook bridged directly to `src/contexts/AuthContext.tsx` so all 19+
+ * dashboard components always receive the REAL signed-in user (email, Google
+ * name, Google avatar, user_id) instead of an unmounted null context.
+ */
+export function useAuth(): AuthCtx {
+  const localCtx = useContext(Ctx);
 
-export function useAuth() {
-  const context = useContext(Ctx);
-  return context ?? defaultAuth;
+  let mainAuth: ReturnType<typeof useMainAuth> | null = null;
+  try {
+    mainAuth = useMainAuth();
+  } catch {
+    mainAuth = null;
+  }
+
+  const activeUser = mainAuth
+    ? (mainAuth.beeyieldUser || mainAuth.user || null)
+    : (localCtx?.beeyieldUser || localCtx?.user || null);
+
+  const activeSession = mainAuth
+    ? (mainAuth.beeyieldSession || mainAuth.session || null)
+    : (localCtx?.session || null);
+
+  const derivedProfile = useMemo(() => profileFromUser(activeUser), [activeUser]);
+
+  if (mainAuth) {
+    return {
+      session: activeSession,
+      user: activeUser,
+      beeyieldUser: activeUser,
+      profile: derivedProfile,
+      loading: mainAuth.loading,
+      signOut: async () => {
+        await mainAuth!.signOut("all");
+      },
+      refreshProfile: async () => {
+        const client = supabaseBeeYield || supabaseShop;
+        if (client) {
+          await client.auth.getUser();
+        }
+      },
+      signInDemoOwner: () => {},
+      updateAvatar: async (url: string) => {
+        if (!activeUser?.id) return false;
+        try {
+          await broadcastAvatarUpdate(activeUser.id, url);
+          return true;
+        } catch {
+          return false;
+        }
+      },
+    };
+  }
+
+  return (
+    localCtx ?? {
+      session: null,
+      user: null,
+      beeyieldUser: null,
+      profile: null,
+      loading: false,
+      signOut: async () => {},
+      refreshProfile: async () => {},
+      signInDemoOwner: () => {},
+      updateAvatar: async () => false,
+    }
+  );
 }

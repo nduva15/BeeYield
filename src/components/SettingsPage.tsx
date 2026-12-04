@@ -885,7 +885,7 @@ export default function SettingsPage({
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Timothy Nduva"
+                  placeholder="Enter your full name"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -895,7 +895,7 @@ export default function SettingsPage({
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. +254 742 004 187"
+                  placeholder="Enter your phone number"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -920,7 +920,7 @@ export default function SettingsPage({
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. timothy@beeyield.com"
+                  placeholder="Enter your email address"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>

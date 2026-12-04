@@ -122,6 +122,18 @@ const AuthCallback = () => {
                             localStorage.removeItem(k);
                         }
                     } catch {}
+                    // Sign out any other Supabase client still holding a DIFFERENT user's stale session
+                    const newUid = session.user?.id;
+                    for (const [key, otherClient] of Object.entries(clients)) {
+                        if (key !== storedBackend && otherClient && otherClient !== activeClient) {
+                            try {
+                                const { data: otherData } = await otherClient.auth.getSession();
+                                if (otherData?.session?.user?.id && otherData.session.user.id !== newUid) {
+                                    await otherClient.auth.signOut();
+                                }
+                            } catch {}
+                        }
+                    }
                     const { data: { user: fetchedUser } } = await activeClient.auth.getUser();
                     const user = fetchedUser ?? session.user;
                     let isNewAccount = false;
