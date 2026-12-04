@@ -721,9 +721,23 @@ def _extract_bearer_token(request: Request) -> str | None:
     return None
 
 
+def _beeyield_supabase_url() -> str:
+    return (
+        os.environ.get("SUPABASE_URL_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_URL_BEEYIELD")
+        or os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or SUPABASE_REST_URL
+    ).rstrip("/")
+
+
 def _supabase_public_key() -> str:
     return (
-        os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+        os.environ.get("SUPABASE_KEY_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_ANON_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
         or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY")
         or os.environ.get("SUPABASE_ANON_KEY")
         or os.environ.get("VITE_SUPABASE_ANON_KEY")
@@ -739,7 +753,7 @@ async def _resolve_supabase_user_id(token: str | None) -> str | None:
     try:
         async with httpx.AsyncClient(timeout=10.0) as client:
             resp = await client.get(
-                f"{SUPABASE_REST_URL}/auth/v1/user",
+                f"{_beeyield_supabase_url()}/auth/v1/user",
                 headers={
                     "apikey": _supabase_public_key(),
                     "Authorization": f"Bearer {token}",
@@ -762,9 +776,9 @@ async def _supabase_rest_request(
 ) -> tuple[int, object]:
     import httpx
 
-    url = f"{SUPABASE_REST_URL}/rest/v1/{path}"
+    url = f"{_beeyield_supabase_url()}/rest/v1/{path}"
     api_key = _supabase_public_key()
-    auth_token = token or SUPABASE_REST_KEY
+    auth_token = token or os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD") or SUPABASE_REST_KEY
     headers = {
         "apikey": api_key,
         "Authorization": f"Bearer {auth_token}",
