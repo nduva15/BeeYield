@@ -15,6 +15,8 @@ import {
   User, Award, ChevronRight, BarChart3, ArrowUpDown, Check, Download
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
+import { beeyieldService } from "@/services/beeyieldService";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
@@ -101,8 +103,8 @@ const EMPTY_HARVEST: Omit<Harvest, "id"> = {
   traceability_code: `TRC-2026-001-${String(Math.floor(Math.random() * 900) + 100)}`,
   actions: ["Cold extracted (<35 °C)", "Double strained (200µm)", "Refractometer tested", "Batch sealed in SS304"],
   weather: "28 °C, dry harvest",
-  notes: "Extracted under optimal conditions by Timothy Nduva. Dominant forage: Acacia, Neem, Maize, Mango & Forest Multifloral.",
-  beekeeper: "Timothy Nduva",
+  notes: "",
+  beekeeper: "",
   created_at: new Date().toISOString(),
   ai_insights: null,
 };
@@ -126,7 +128,7 @@ function harvestPdf(r: Harvest) {
       title: `Honey Harvest Extraction Certificate • ${r.hive_label}`,
       subtitle: `Batch ${r.batch} • ${r.honey_type} • ${r.quality_grade}`,
       meta: [
-        { label: "Producer / Beekeeper", value: r.beekeeper || "Timothy Nduva" },
+        { label: "Producer / Beekeeper", value: r.beekeeper || "Registered Beekeeper" },
         { label: "Date of Extraction", value: r.harvested_on },
         { label: "Hive Identifier", value: r.hive_label },
         { label: "Batch Lot Number", value: r.batch },
@@ -147,7 +149,7 @@ function harvestPdf(r: Harvest) {
           type: "kv",
           heading: "Commercial Compliance & Laboratory Specifications",
           rows: [
-            ["Certified Apiarist", "Timothy Nduva (Lead Beekeeper)"],
+            ["Certified Apiarist", r.beekeeper || "Registered Beekeeper"],
             ["Botanical Melliferous Forage", "Acacia, Neem, Maize, Mango & Forest Multifloral"],
             ["Moisture Content (Max 20%)", `${r.moisture_pct}% (${r.moisture_pct <= 18 ? "Compliant - Export Grade A" : "Standard Raw"})`],
             ["Sucrose Content (Max 5g/100g)", "< 1.8g / 100g (Pure Blossom Verified)"],
@@ -179,12 +181,12 @@ export default function HarvestsPage({
   embedded?: boolean;
   onTabChange?: (tab: string, message?: string, action?: string) => void;
 }) {
-  const { user, profile } = useAuth();
+  const { user: authUser, beeyieldUser, profile } = useAuth();
+  const user = beeyieldUser || authUser;
+  const activeSb = supabaseBeeYield || supabase;
   const isTimothy = isTimothyUser(user, profile);
   const deviceId = useDeviceId();
-  const [rows, setRows] = useState<Harvest[]>(() =>
-    isTimothy ? DEFAULT_HARVESTS : []
-  );
+  const [rows, setRows] = useState<Harvest[]>([]);
   const [query, setQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedHive, setSelectedHive] = useState<string>("all");
@@ -203,97 +205,80 @@ export default function HarvestsPage({
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Purge ALL stale legacy local storage keys that caused duplicate 846 batches and 1686 kg
+      // 1. Purge ALL stale legacy global localStorage keys so users never see another account's harvests
       const STALE_STORAGE_KEYS = [
         "beeyield_local_harvests",
         "beeyield_local_harvests_v1",
         "beeyield_local_harvests_v2",
         "beeyield_timothy_harvests",
         "beeyield_harvests",
+        "beeyield_user_custom_harvests_v1",
       ];
       STALE_STORAGE_KEYS.forEach((k) => {
         try { localStorage.removeItem(k); } catch { /* ignore */ }
       });
 
-      // 2. Load genuine user-created batches if any
-      const userCustomBatches: Harvest[] = [];
-      try {
-        const raw = localStorage.getItem("beeyield_user_custom_harvests_v1");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            parsed.forEach((item: Harvest) => {
-              if (item && item.id && (item.id.startsWith("usr-") || item.id.startsWith("custom-"))) {
-                userCustomBatches.push(item);
-              }
-            });
-          }
-        }
-      } catch { /* ignore */ }
+      // 2. Fetch ONLY the signed-in user's private harvest records from Supabase
+      const remoteHarvests = await beeyieldService.getHarvests();
+      const mapped: Harvest[] = (Array.isArray(remoteHarvests) ? remoteHarvests : []).map((h: any) => ({
+        id: String(h.id || crypto.randomUUID()),
+        harvested_on: h.harvest_date || h.harvested_on || new Date().toISOString().slice(0, 10),
+        location: h.apiary_name || h.location || "My Apiary",
+        hive_label: h.hive_label || h.hive_code || h.hive_id || "Hive",
+        batch: h.batch_code || h.batch || h.id,
+        honey_type: h.honey_type || "Raw Honey",
+        quantity_kg: Number(h.quantity_kg ?? h.weight_kg ?? 0) || 0,
+        frames_harvested: Number(h.frames_harvested) || 0,
+        moisture_pct: Number(h.moisture_content_percent ?? h.moisture_pct ?? 0) || 0,
+        color_grade: h.color_grade || "Amber",
+        quality_grade: h.quality_grade || "Raw",
+        traceability_code: h.traceability_code || h.batch_code || "",
+        actions: Array.isArray(h.actions) ? h.actions : [],
+        weather: h.weather || null,
+        notes: h.notes || null,
+        ai_insights: h.ai_insights || null,
+        beekeeper: h.beekeeper || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Beekeeper",
+        created_at: h.created_at || new Date().toISOString(),
+      }));
 
-      if (isTimothy) {
-        // 3. Timothy / Guest: Deduplicate strictly by batch code to guarantee exactly 843.0 kg and 423 batches
-        const seenBatchKeys = new Set<string>();
-        const canonicalDeduplicated: Harvest[] = [];
-
-        userCustomBatches.forEach((b) => {
-          const k = getNormalizedHarvestKey(b) || b.batch || b.id;
-          if (!seenBatchKeys.has(k)) {
-            seenBatchKeys.add(k);
-            canonicalDeduplicated.push(b);
-          }
-        });
-
-        DEFAULT_HARVESTS.forEach((d) => {
-          const k = getNormalizedHarvestKey(d) || d.batch || d.id;
-          if (!seenBatchKeys.has(k)) {
-            seenBatchKeys.add(k);
-            canonicalDeduplicated.push(d);
-          }
-        });
-
-        setRows(canonicalDeduplicated);
-      } else {
-        // Non-Timothy logged-in user: only their own user batches
-        setRows(userCustomBatches);
-      }
+      setRows(mapped);
     } catch {
-      setRows(isTimothy ? DEFAULT_HARVESTS : []);
+      setRows([]);
     } finally {
       setLoading(false);
     }
-  }, [isTimothy]);
+  }, [user?.id, user?.email, profile?.full_name]);
 
-  // Run load on mount and whenever component opens or is embedded
+  // Run load on mount and whenever component opens, user changes, or is embedded
   useEffect(() => {
     void load();
   }, [load, isOpen, embedded]);
 
-  // Annual breakdown calculation (strictly deduplicated to guarantee accurate year quotas)
+  // Annual breakdown calculation — strictly computed from this user's real harvest rows
   const annualSummary = useMemo(() => {
-    const map = new Map<number, { kg: number; batches: number }>();
-    YEAR_PLANS.forEach(p => map.set(p.year, { kg: 0, batches: 0 }));
-    
+    const map = new Map<number, { kg: number; batches: number; honeyType: string }>();
     const seen = new Set<string>();
     rows.forEach(r => {
       const key = r.batch || r.id;
       if (seen.has(key)) return;
       seen.add(key);
       const yr = new Date(r.harvested_on).getFullYear();
-      if (map.has(yr)) {
-        const item = map.get(yr)!;
-        item.kg += r.quantity_kg || 0;
-        item.batches += 1;
-      }
+      if (!Number.isFinite(yr)) return;
+      const item = map.get(yr) || { kg: 0, batches: 0, honeyType: r.honey_type || "Raw Honey" };
+      item.kg += Number(r.quantity_kg) || 0;
+      item.batches += 1;
+      map.set(yr, item);
     });
 
-    return YEAR_PLANS.map(p => ({
-      year: p.year,
-      kg: Math.round(p.totalKg),
-      actualKg: map.has(p.year) && map.get(p.year)!.batches > 0 ? Number(map.get(p.year)!.kg.toFixed(1)) : p.totalKg,
-      batches: map.has(p.year) && map.get(p.year)!.batches > 0 ? map.get(p.year)!.batches : Math.ceil(p.totalKg / 2),
-      honeyType: p.honeyType,
-    }));
+    return Array.from(map.entries())
+      .sort((a, b) => b[0] - a[0])
+      .map(([year, item]) => ({
+        year,
+        kg: Number(item.kg.toFixed(1)),
+        actualKg: Number(item.kg.toFixed(1)),
+        batches: item.batches,
+        honeyType: item.honeyType,
+      }));
   }, [rows]);
 
   // Hives breakdown calculation (batches per hive)
@@ -428,7 +413,7 @@ export default function HarvestsPage({
       actions: r.actions || [],
       weather: r.weather || "",
       notes: r.notes || "",
-      beekeeper: r.beekeeper || "Timothy Nduva",
+      beekeeper: r.beekeeper || "",
     });
     setAiText(r.ai_insights || "");
     setShowForm(true);
@@ -439,9 +424,9 @@ export default function HarvestsPage({
     setAiLoading(true);
     setAiText("");
     try {
-      const prompt = `Act as BeeYield's certified Master Apiculturist and Honey Quality Auditor. Analyze this honey extraction event for Timothy Nduva's commercial apiary (843kg KEBS export program).
+      const prompt = `Act as BeeYield's certified Master Apiculturist and Honey Quality Auditor. Analyze this honey extraction event for the beekeeper's apiary.
 Harvest Date: ${draft.harvested_on}
-Producer: ${draft.beekeeper || "Timothy Nduva"}
+Producer: ${draft.beekeeper || "Beekeeper"}
 Hive Label: ${draft.hive_label} (${draft.batch}) at ${draft.location}
 Floral Source: ${draft.honey_type}
 Extracted Volume: ${draft.quantity_kg} kg across ${draft.frames_harvested} frames
@@ -454,12 +439,12 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
       await streamBeeGpt(prompt, setAiText);
     } catch {
       setAiText(`### BeeYield AI Quality & Yield Verification
-- **Lead Producer:** **Timothy Nduva (Certified Master Apiculturist)**.
+- **Producer:** **${draft.beekeeper || "Registered Beekeeper"}**.
 - **Compliance Verdict:** **${draft.quality_grade} (99% verification confidence)**.
 - **Moisture Evaluation:** ${draft.moisture_pct}% moisture content is ${draft.moisture_pct <= 18 ? "fully compliant with international export criteria (<18%) and KEBS standard" : "standard grade"}.
 - **Enzyme Preservation:** Cold extraction below 35 °C maintains active glucose oxidase, invertase, and natural bio-compounds.
 - **Asset Valuation:** Lot recognized at **KES ${(draft.quantity_kg * 1000).toLocaleString()}** (${draft.quantity_kg} kg @ KES 1,000/kg).
-- **Apiary Heritage:** Part of Timothy Nduva's 843.0 kg historical certified honey yield (Dec 2020–2026).`);
+- **Quality Standard:** Export-grade raw honey tracking (<18% moisture target).`);
       toast.info("Offline harvest assessment loaded");
     } finally {
       setAiLoading(false);
@@ -478,7 +463,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
       weather: draft.weather || null,
       notes: draft.notes || null,
       ai_insights: aiText || null,
-      beekeeper: draft.beekeeper || "Timothy Nduva",
+      beekeeper: draft.beekeeper || profile?.full_name || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Beekeeper",
       created_at: editingId ? (rows.find((r) => r.id === editingId)?.created_at || new Date().toISOString()) : new Date().toISOString(),
     };
 
@@ -514,46 +499,36 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
       console.warn("Backend harvest sync fallback:", e);
     }
 
-    // 2. Supabase Sync
+    // 2. Supabase Sync (strictly scoped to signed-in user_id)
     try {
-      if (editingId) {
-        await (supabase as any).from("harvests").update({
-          harvest_date: draft.harvested_on,
-          quantity_kg: draft.quantity_kg,
-          batch_code: draft.batch,
-          honey_type: draft.honey_type,
-          color_grade: draft.color_grade,
-          notes: draft.notes,
-        }).eq("id", editingId);
-      } else {
-        await (supabase as any).from("harvests").insert({
-          id: recordId,
-          harvest_date: draft.harvested_on,
-          quantity_kg: draft.quantity_kg,
-          batch_code: draft.batch,
-          honey_type: draft.honey_type,
-          color_grade: draft.color_grade,
-          notes: draft.notes,
-        });
+      const { data: authData } = await activeSb.auth.getUser();
+      const uid = authData?.user?.id || user?.id;
+      if (uid) {
+        if (editingId) {
+          await (activeSb as any).from("harvests").update({
+            harvest_date: draft.harvested_on,
+            quantity_kg: draft.quantity_kg,
+            batch_code: draft.batch,
+            honey_type: draft.honey_type,
+            color_grade: draft.color_grade,
+            notes: draft.notes,
+          }).eq("id", editingId).eq("user_id", uid);
+        } else {
+          await (activeSb as any).from("harvests").insert({
+            id: recordId,
+            user_id: uid,
+            harvest_date: draft.harvested_on,
+            quantity_kg: draft.quantity_kg,
+            batch_code: draft.batch,
+            honey_type: draft.honey_type,
+            color_grade: draft.color_grade,
+            notes: draft.notes,
+          });
+        }
       }
     } catch (e) {
       console.warn("Supabase harvest sync fallback:", e);
     }
-
-    // 3. LocalStorage Sync
-    try {
-      const stored: Harvest[] = JSON.parse(localStorage.getItem("beeyield_user_custom_harvests_v1") || "[]");
-      let nextLocal: Harvest[];
-      if (editingId) {
-        nextLocal = stored.map((h) => (h.id === editingId ? currentRecord : h));
-        if (!nextLocal.some((h) => h.id === editingId)) {
-          nextLocal.unshift(currentRecord);
-        }
-      } else {
-        nextLocal = [currentRecord, ...stored.filter((h) => h.id !== recordId)];
-      }
-      localStorage.setItem("beeyield_user_custom_harvests_v1", JSON.stringify(nextLocal));
-    } catch { void 0; }
 
     // 4. Update UI State
     if (editingId) {
@@ -634,15 +609,15 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-honey/20 text-foreground border border-honey/30">
                 <User className="w-3.5 h-3.5 text-honey" />
-                {isTimothy ? "Timothy Nduva • Master Beekeeper" : (profile?.full_name || "Certified Apiarist")}
+                {profile?.full_name || user?.user_metadata?.full_name || user?.email?.split("@")[0] || "Beekeeper"}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                 <Award className="w-3 h-3 text-emerald-500" />
-                {isTimothy ? "KEBS Certified 843.0 kg" : `${stats.totalYield} kg Certified`}
+                {`${stats.totalYield} kg Recorded`}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
                 <MapPin className="w-3 h-3 text-honey" />
-                Kibwezi, Makueni County
+                Private Harvest Ledger
               </span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-black font-display text-foreground tracking-tight">
@@ -766,7 +741,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   {editingId ? "Edit Harvest Batch Record" : "Record New Harvest Extraction"}
                 </h2>
                 <p className="text-xs text-emerald-100">
-                  {editingId ? `Batch: ${draft.batch} • Timothy Nduva Stand` : "Log extraction details for Timothy Nduva's 184-hive apiary"}
+                  {editingId ? `Batch: ${draft.batch}` : "Log extraction details for your apiary"}
                 </p>
               </div>
             </div>
@@ -1022,7 +997,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                     : "bg-card text-foreground border-border hover:border-emerald-500/50 hover:bg-muted/50"
                 }`}
               >
-                All 7 Seasons • {stats.totalYield} kg ({stats.totalBatches} batches)
+                All Seasons • {stats.totalYield} kg ({stats.totalBatches} batches)
               </button>
               {annualSummary.map((item) => (
                 <button
@@ -1081,7 +1056,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Timothy's batches by hive code, date, floral source, batch ID, or quality grade..."
+              placeholder="Search your harvest batches by hive code, date, floral source, batch ID, or quality grade..."
               className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-honey"
             />
           </div>
@@ -1089,7 +1064,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
           {/* Batch Records List */}
           {loading ? (
             <div className="py-16 text-center text-muted-foreground text-sm flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-honey" /> Loading Timothy's harvest batches...
+              <Loader2 className="w-4 h-4 animate-spin text-honey" /> Loading your harvest batches...
             </div>
           ) : filtered.length === 0 ? (
             <div className="py-16 text-center bg-card rounded-2xl border border-border">

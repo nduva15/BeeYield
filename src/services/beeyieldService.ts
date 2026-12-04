@@ -3240,6 +3240,16 @@ export const beeyieldService = {
         notes: anyIn?.notes || null,
       };
       let { data, error } = await sb.from("hives").insert(fullRow).select("*").single();
+      if (error && (error.code === "23505" || /hives_hive_code_key|duplicate key/i.test(error.message || ""))) {
+        const suffix = Math.random().toString(36).slice(2, 6).toUpperCase();
+        const retryDup = await sb
+          .from("hives")
+          .insert({ ...fullRow, hive_code: `${codeOrName}-${suffix}` })
+          .select("*")
+          .single();
+        data = retryDup.data;
+        error = retryDup.error;
+      }
       if (error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""))) {
         const minimalRow: Record<string, any> = {
           user_id: userId,

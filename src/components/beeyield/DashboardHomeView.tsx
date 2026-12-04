@@ -249,7 +249,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 apiary: h.apiary || h.hive?.apiary || null,
                 apiary_name: h.apiary?.name || h.hive?.apiary?.name || "BeeYield Apiary in Kibwezi Kenya",
                 farmer: h.farmer || null,
-                farmer_name: h.farmer?.name || "Timothy Nduva",
+                farmer_name: h.farmer?.name || effectiveUser?.user_metadata?.full_name || effectiveUser?.user_metadata?.name || effectiveUser?.email?.split("@")[0] || "Beekeeper",
                 hive: h.hive || null,
                 verification_status: 'verified',
                 blockchain_verified: true,

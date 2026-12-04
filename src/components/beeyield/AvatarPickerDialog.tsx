@@ -28,11 +28,11 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
   isOpen,
   onClose,
   currentAvatarUrl,
-  userName = "Timothy",
+  userName = "Beekeeper",
   userId,
 }) => {
   const { user, profile, updateAvatar } = useAuth();
-  const effectiveUserId = userId || user?.id || profile?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = userId || user?.id || profile?.id || "";
 
   const [activeTab, setActiveTab] = useState<"preset" | "upload">("preset");
   const [selectedPresetId, setSelectedPresetId] = useState<string>(() => {

@@ -145,22 +145,24 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     };
   }, []);
 
+  const activeUser = beeyieldUser || user;
   const userFullName =
-    beeyieldUser?.user_metadata?.full_name || user?.user_metadata?.full_name || "";
-  const userEmail = beeyieldUser?.email || user?.email || "";
-  const userName = (userFullName || userEmail?.split("@")[0] || "Timothy").split(" ")[0];
-  const effectiveUserId = user?.id || beeyieldUser?.id || "usr_kibwezi_owner_01";
+    activeUser?.user_metadata?.full_name || activeUser?.user_metadata?.name || "";
+  const userEmail = activeUser?.email || "";
+  const userName = (userFullName || userEmail?.split("@")[0] || "Beekeeper").split(" ")[0];
+  const effectiveUserId = activeUser?.id || "";
 
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(() => {
     return (
-      user?.user_metadata?.avatar_url ||
-      beeyieldUser?.user_metadata?.avatar_url ||
-      getCachedAvatar(effectiveUserId)
+      activeUser?.user_metadata?.avatar_url ||
+      activeUser?.user_metadata?.picture ||
+      (effectiveUserId ? getCachedAvatar(effectiveUserId) : null)
     );
   });
 
-  // Automated cross-device and cross-tab avatar sync (laptop, phone, tablet)
+  // Automated cross-device and cross-tab avatar sync (strictly scoped to effectiveUserId)
   React.useEffect(() => {
+    if (!effectiveUserId) return;
     const unsubscribe = subscribeToAvatarSync(effectiveUserId, (newUrl) => {
       setAvatarUrl(newUrl);
     });
@@ -171,17 +173,14 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   React.useEffect(() => {
     const directUrl =
-      user?.user_metadata?.avatar_url ||
-      beeyieldUser?.user_metadata?.avatar_url ||
-      getCachedAvatar(effectiveUserId);
-    if (directUrl && directUrl !== avatarUrl) {
-      setAvatarUrl(directUrl);
-    }
+      activeUser?.user_metadata?.avatar_url ||
+      activeUser?.user_metadata?.picture ||
+      (effectiveUserId ? getCachedAvatar(effectiveUserId) : null);
+    setAvatarUrl(directUrl || null);
   }, [
-    user?.user_metadata?.avatar_url,
-    beeyieldUser?.user_metadata?.avatar_url,
+    activeUser?.user_metadata?.avatar_url,
+    activeUser?.user_metadata?.picture,
     effectiveUserId,
-    avatarUrl,
   ]);
 
   const navCategories = React.useMemo(

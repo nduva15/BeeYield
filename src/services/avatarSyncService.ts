@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
 
 export interface AvatarSyncPayload {
   avatar_url: string;
@@ -9,20 +10,16 @@ export interface AvatarSyncPayload {
 const BROADCAST_CHANNEL_NAME = "beeyield_avatar_sync";
 
 export const getCachedAvatar = (userId?: string | null): string | null => {
-  if (typeof window === "undefined") return null;
-  const uid = userId || "usr_kibwezi_owner_01";
-  return (
-    localStorage.getItem(`beeyield_user_avatar_${uid}`) ||
-    localStorage.getItem("beeyield_user_avatar") ||
-    null
-  );
+  if (typeof window === "undefined" || !userId) return null;
+  return localStorage.getItem(`beeyield_user_avatar_${userId}`) || null;
 };
 
 /**
  * Broadcast an avatar update to all open tabs, windows, and cross-devices (laptop, phone, tablet)
  */
 export const broadcastAvatarUpdate = async (userId: string, avatarUrl: string): Promise<void> => {
-  const uid = userId || "usr_kibwezi_owner_01";
+  if (!userId) return;
+  const uid = userId;
   const now = Date.now();
   const payload: AvatarSyncPayload = {
     avatar_url: avatarUrl,
@@ -30,33 +27,18 @@ export const broadcastAvatarUpdate = async (userId: string, avatarUrl: string): 
     timestamp: now,
   };
 
-  // 1. LocalStorage persistence for instant local sync
+  // 1. Per-user LocalStorage persistence only (never shared global key)
   if (typeof window !== "undefined") {
     try {
       localStorage.setItem(`beeyield_user_avatar_${uid}`, avatarUrl);
-      localStorage.setItem("beeyield_user_avatar", avatarUrl);
-      const stored = localStorage.getItem("beeyield_local_user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed.user) {
-          parsed.user.user_metadata = {
-            ...(parsed.user.user_metadata || {}),
-            avatar_url: avatarUrl,
-          };
-        }
-        if (parsed.profile) {
-          parsed.profile.avatar_url = avatarUrl;
-        }
-        localStorage.setItem("beeyield_local_user", JSON.stringify(parsed));
-      }
     } catch {
       // Non-blocking
     }
 
-    // 2. Dispatch local CustomEvent within the current window
+    // 2. Dispatch local CustomEvent within the current window (scoped with user_id)
     try {
       window.dispatchEvent(
-        new CustomEvent("beeyield-avatar-updated", { detail: { avatar_url: avatarUrl } }),
+        new CustomEvent("beeyield-avatar-updated", { detail: { avatar_url: avatarUrl, user_id: uid } }),
       );
     } catch {
       // Non-blocking
@@ -75,9 +57,10 @@ export const broadcastAvatarUpdate = async (userId: string, avatarUrl: string): 
   }
 
   // 4. Persist to Supabase Auth metadata
-  if (supabase) {
+  const activeSb = supabaseBeeYield || supabase;
+  if (activeSb) {
     try {
-      await supabase.auth.updateUser({ data: { avatar_url: avatarUrl } });
+      await activeSb.auth.updateUser({ data: { avatar_url: avatarUrl } });
     } catch {
       // Non-blocking
     }

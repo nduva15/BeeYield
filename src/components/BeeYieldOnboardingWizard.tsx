@@ -264,7 +264,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     if (deviceForm.serial.trim()) {
       const clean = extractCleanSerial(deviceForm.serial);
       const targetApiary =
-        createdApiaryName || apiaries[0]?.name || 'Timothy Nduva Commercial Yard';
+        createdApiaryName || apiaries[0]?.name || 'My Apiary';
       const targetHive = createdHiveCode || hives[0]?.code || 'HIVE-01';
       const readings = resolveDeviceReadings(clean, targetApiary, targetHive);
       setDeviceTelemetry(readings);
@@ -299,7 +299,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     }));
 
     const targetApiary =
-      createdApiaryName || apiaries[0]?.name || 'Timothy Nduva Commercial Yard';
+      createdApiaryName || apiaries[0]?.name || 'My Apiary';
     const targetHive = createdHiveCode || hives[0]?.code || 'HIVE-01';
     const readings = resolveDeviceReadings(clean, targetApiary, targetHive);
     setDeviceTelemetry(readings);
@@ -460,7 +460,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       // Persist immediate telemetry so the dashboard displays live readings right away
       const clean = extractCleanSerial(deviceForm.serial);
       const targetApiary =
-        createdApiaryName || apiaries[0]?.name || 'Timothy Nduva Commercial Yard';
+        createdApiaryName || apiaries[0]?.name || 'My Apiary';
       const targetHive = createdHiveCode || hives[0]?.code || 'HIVE-01';
       const telemetry = deviceTelemetry || resolveDeviceReadings(clean, targetApiary, targetHive);
       await persistScannedDeviceTelemetry(telemetry, user?.id);

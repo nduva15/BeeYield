@@ -1018,6 +1018,14 @@ async def _vercel_create_hive_impl(request: Request):
         "notes": body.get("notes"),
     }
     status_code, data = await _supabase_write_with_schema_retry("hives", "POST", token, record)
+    if status_code in (400, 409) and isinstance(data, dict) and (
+        data.get("code") == "23505" or "hives_hive_code_key" in str(data.get("message", ""))
+    ):
+        suffix = uuid.uuid4().hex[:4].upper()
+        record["hive_code"] = f"{hive_code}-{suffix}"
+        if not record.get("nickname"):
+            record["nickname"] = hive_code
+        status_code, data = await _supabase_write_with_schema_retry("hives", "POST", token, record)
     if status_code >= 400:
         detail = data.get("message") or data.get("detail") or "Failed to create hive" if isinstance(data, dict) else "Failed to create hive"
         return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)

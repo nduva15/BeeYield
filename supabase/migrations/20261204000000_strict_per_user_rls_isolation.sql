@@ -66,4 +66,20 @@ BEGIN
             RAISE NOTICE 'Applied strict per-user RLS on public.%', tbl;
         END IF;
     END LOOP;
+
+    -- Scope hive_code uniqueness PER USER instead of globally across all users
+    -- so two different beekeepers can both have a "HIVE-001".
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'hives'
+          AND column_name = 'hive_code'
+    ) THEN
+        ALTER TABLE public.hives DROP CONSTRAINT IF EXISTS hives_hive_code_key;
+        DROP INDEX IF EXISTS public.hives_hive_code_key;
+        CREATE UNIQUE INDEX IF NOT EXISTS hives_user_hive_code_uidx
+            ON public.hives (user_id, hive_code);
+        RAISE NOTICE 'Scoped hives.hive_code uniqueness to (user_id, hive_code)';
+    END IF;
 END $$;

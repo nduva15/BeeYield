@@ -120,7 +120,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                     sensorStatus: 'Manual Monitored • No IoT Sensor',
                     colonyStatus: 'Active Colony',
                     lastInspection: 'Certified Physical Inspection',
-                    notes: dh.notes || 'Inspected by Timothy Nduva. Queen laying, healthy cluster, zero pests.'
+                    notes: dh.notes || ''
                 }));
                 setHives(mapped);
                 setSelectedHive(mapped[0]);
@@ -274,7 +274,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                             Certified Physical Inspection Mode • No IoT Sensors Attached
                         </h4>
                         <p className="text-xs text-emerald-800/80 font-medium">
-                            Lead Beekeeper: <strong>Timothy Nduva</strong> · Location: <strong>BeeYield Apiary in Kibwezi Kenya, Makueni County (-2.409°, 37.967°)</strong>. Colony health verified by physical field inspections. Ambient conditions connected live via Open-Meteo REST API.
+                            Live telemetry from your registered hives and paired sensors. Colony health verified by physical field inspections. Ambient conditions connected live via Open-Meteo REST API.
                         </p>
                     </div>
                 </div>
@@ -481,7 +481,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                                     </span>
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    {selectedHive.apiary} · Lead Beekeeper: Timothy Nduva · {selectedHive.hiveType}
+                                    {selectedHive.apiary} · {selectedHive.hiveType}
                                 </p>
                             </div>
                         </div>
