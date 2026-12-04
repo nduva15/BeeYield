@@ -52,6 +52,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { useAuth } from "@/hooks/use-auth";
 import { toast } from "sonner";
@@ -225,17 +226,50 @@ export default function SettingsPage({
     beeyieldUser,
     user: authUser,
   } = useAuth();
-  const user = beeyieldUser || authUser;
+  const activeSb = supabaseBeeYield || supabase;
+  const [liveAuthUser, setLiveAuthUser] = useState<any>(null);
+  const [liveDbProfile, setLiveDbProfile] = useState<any>(null);
+  const user = liveAuthUser || beeyieldUser || authUser;
+
+  useEffect(() => {
+    let active = true;
+    const syncLiveSession = async () => {
+      try {
+        const { data } = await activeSb.auth.getUser();
+        const u = data?.user || beeyieldUser || authUser || null;
+        if (!active) return;
+        setLiveAuthUser(u);
+        if (u?.id) {
+          const { data: prof } = await activeSb
+            .from("profiles")
+            .select("*")
+            .eq("id", u.id)
+            .maybeSingle();
+          if (active) setLiveDbProfile(prof || null);
+        } else {
+          setLiveDbProfile(null);
+        }
+      } catch {
+        // non-blocking
+      }
+    };
+    void syncLiveSession();
+    return () => {
+      active = false;
+    };
+  }, [activeSb, beeyieldUser?.id, beeyieldUser?.email, authUser?.id, authUser?.email]);
 
   const currentUser = useMemo(() => {
     if (user) return user;
+    if (liveDbProfile?.id) return { ...liveDbProfile, user_metadata: { ...liveDbProfile } };
     if (profile?.id) return { ...profile, user_metadata: { ...profile } };
     return null;
-  }, [user, profile]);
+  }, [user, liveDbProfile, profile]);
 
   // Only use profile fields if the profile belongs to the currently signed-in user
   const matchedProfile =
-    profile && (!user?.id || !profile.id || profile.id === user.id) ? profile : null;
+    liveDbProfile ||
+    (profile && (!user?.id || !profile.id || profile.id === user.id) ? profile : null);
 
   const effectiveEmail =
     user?.email ||
@@ -269,11 +303,15 @@ export default function SettingsPage({
   const effectiveUserId = user?.id || matchedProfile?.id || "";
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
     return (
-      profile?.avatar_url || user?.user_metadata?.avatar_url || getCachedAvatar(effectiveUserId)
+      matchedProfile?.avatar_url ||
+      user?.user_metadata?.avatar_url ||
+      user?.user_metadata?.picture ||
+      (effectiveUserId ? getCachedAvatar(effectiveUserId) : null)
     );
   });
 
   useEffect(() => {
+    if (!effectiveUserId) return;
     const unsubscribe = subscribeToAvatarSync(effectiveUserId, (newUrl) => {
       setAvatarUrl(newUrl);
     });
@@ -284,11 +322,14 @@ export default function SettingsPage({
 
   useEffect(() => {
     const direct =
-      profile?.avatar_url || user?.user_metadata?.avatar_url || getCachedAvatar(effectiveUserId);
+      matchedProfile?.avatar_url ||
+      user?.user_metadata?.avatar_url ||
+      user?.user_metadata?.picture ||
+      (effectiveUserId ? getCachedAvatar(effectiveUserId) : null);
     if (direct && direct !== avatarUrl) {
       setAvatarUrl(direct);
     }
-  }, [profile?.avatar_url, user?.user_metadata?.avatar_url, effectiveUserId, avatarUrl]);
+  }, [matchedProfile?.avatar_url, user?.user_metadata?.avatar_url, user?.user_metadata?.picture, effectiveUserId, avatarUrl]);
 
   const [modules, setModules] = useState<Record<string, boolean>>(DEFAULT_MODULES);
   const [alerts, setAlerts] = useState<Record<string, boolean>>(DEFAULT_ALERTS);
@@ -1694,7 +1735,7 @@ export default function SettingsPage({
         isOpen={isAvatarPickerOpen}
         onClose={() => setIsAvatarPickerOpen(false)}
         currentAvatarUrl={avatarUrl}
-        userName={fullName || profile?.full_name || "Timothy"}
+        userName={fullName || matchedProfile?.full_name || effectiveEmail.split("@")[0] || "Beekeeper"}
         userId={user?.id || profile?.id}
       />
     </div>

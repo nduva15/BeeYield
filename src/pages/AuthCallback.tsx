@@ -7,6 +7,7 @@ import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState } from '@/lib/authRedirect';
 import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
+import { clearQueryCache } from '@/components/QueryClientProvider';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
 import { notifySignupEmails } from '@/lib/signupNotifications';
@@ -107,6 +108,20 @@ const AuthCallback = () => {
                 }
 
                 if (session) {
+                    // Wipe any stale previous-user cache so Google sign-in/sign-up always starts clean for this user
+                    void clearQueryCache().catch(() => {});
+                    try {
+                        for (const k of [
+                            'beeyield_local_user',
+                            'beeyield_auth:email',
+                            'beeyield:auth:email',
+                            'beeyield_saved_email',
+                            'beeyield_user_profile',
+                            'profile',
+                        ]) {
+                            localStorage.removeItem(k);
+                        }
+                    } catch {}
                     const { data: { user: fetchedUser } } = await activeClient.auth.getUser();
                     const user = fetchedUser ?? session.user;
                     let isNewAccount = false;
