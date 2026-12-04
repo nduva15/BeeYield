@@ -374,14 +374,14 @@ export default function SoundAnalysis({
 
       const sensorHives = resolved.filter((h) => Boolean(h.hasSensor || h.sensorSerial));
       const targetHive = sensorHives[0] || resolved[0];
-      const targetCode = targetHive?.code || targetHive?.hive_code || targetHive?.name || "KIB-001";
+      const targetCode = targetHive?.code || targetHive?.hive_code || targetHive?.name || "";
 
       setHiveLabel((prev) => (!prev || prev === "BY-H001" ? targetCode : prev));
     } catch {
       const resolved = resolveUserHives(user, profile, []);
       setUserHives(resolved);
       const sensorHives = resolved.filter((h) => Boolean(h.hasSensor || h.sensorSerial));
-      const targetCode = sensorHives[0]?.code || resolved[0]?.code || "KIB-001";
+      const targetCode = sensorHives[0]?.code || resolved[0]?.code || "";
       setHiveLabel((prev) => (!prev || prev === "BY-H001" ? targetCode : prev));
     }
   }, [user, profile]);

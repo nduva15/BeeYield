@@ -640,7 +640,7 @@ function AddDeviceWizard({
   const [category, setCategory] = useState<DeviceCategory>("in_hive");
   const [selectedKindId, setSelectedKindId] = useState<string>("vitalsensor_brood");
   const [selectedHiveId, setSelectedHiveId] = useState<string>(initialHiveId || (hives[0]?.id ?? ""));
-  const [selectedApiaryId, setSelectedApiaryId] = useState<string>(apiaries[0]?.id ?? "apiary-kibwezi");
+  const [selectedApiaryId, setSelectedApiaryId] = useState<string>(apiaries[0]?.id ?? "");
   const [linkType, setLinkType] = useState<"online" | "bluetooth" | "usb">("online");
   const [serial, setSerial] = useState<string>("");
   const [label, setLabel] = useState<string>("");
@@ -1075,7 +1075,7 @@ function AddDeviceWizard({
               <Input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="e.g. KIB-001 Brood Core"
+                placeholder="e.g. HIVE-001 Brood Core"
                 className="mt-1"
               />
             </div>

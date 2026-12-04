@@ -417,18 +417,18 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
             id: h.id,
             name: h.name,
             hive_code: h.hive_code,
-            apiary_name: normalizeApiaryName(h.apiaries?.name || CANONICAL_APIARY_NAME),
+            apiary_name: normalizeApiaryName(h.apiaries?.name || "My Apiary"),
           }))
         );
-      } else if (isTimothy || isGuest) {
-        setUserHives(CANONICAL_HIVES);
+      } else {
+        setUserHives([]);
       } else {
         setUserHives([]);
       }
       if (apiariesRes.data && apiariesRes.data.length > 0) {
         setUserApiaries(apiariesRes.data.map((a: any) => ({ id: a.id, name: normalizeApiaryName(a.name) })));
-      } else if (isTimothy || isGuest) {
-        setUserApiaries(CANONICAL_APIARIES);
+      } else {
+        setUserApiaries([]);
       } else {
         setUserApiaries([]);
       }

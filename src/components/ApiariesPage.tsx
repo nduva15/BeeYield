@@ -359,7 +359,7 @@ export function deduplicateApiaries<T extends ApiarySite>(apiariesList: T[]): T[
       deduplicated.push(normalizeApiarySite(ap) as T);
     }
   }
-  return deduplicated.length > 0 ? deduplicated : (DEFAULT_APIARIES.map(normalizeApiarySite) as T[]);
+  return deduplicated;
 }
 
 const hivesCountCache = new Map<string, { count: number; timestamp: number }>();
@@ -3208,7 +3208,7 @@ Provide:
                               apiaryId={apiary?.id}
                               apiaryName={apiary?.name}
                               hiveId={hive?.id}
-                              hiveCode={hive?.code || (hive as any)?.hive_code || "KIB-001"}
+                              hiveCode={hive?.code || (hive as any)?.hive_code || ""}
                               isExpandedInHiveWeight={true}
                               hasScale={hasScale}
                               hasDevice={hasDevice}
@@ -7710,7 +7710,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                               <input
                                 value={inlineHiveDraft.code}
                                 onChange={(e) => setInlineHiveDraft({ ...inlineHiveDraft, code: e.target.value })}
-                                placeholder="e.g. KIB-001"
+                                placeholder="e.g. HIVE-001"
                                 className="w-full bg-card border border-border rounded-lg px-2.5 py-1.5 font-bold font-mono text-foreground"
                               />
                             </label>

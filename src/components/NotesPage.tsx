@@ -209,7 +209,7 @@ export function NotesPage({
             hive_code: h.hive_code || h.name,
             apiary_id: h.apiary_id,
             notes: h.notes,
-            apiary_name: normalizeApiaryName(h.apiaries?.name || CANONICAL_APIARY_NAME),
+            apiary_name: normalizeApiaryName(h.apiaries?.name || "My Apiary"),
           }))
         );
       } else if (isTimothy || isGuest) {
@@ -307,7 +307,7 @@ export function NotesPage({
               date: r.inspected_on || r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10),
               category: (r.batch as NoteCategory) || "General Observation",
               apiary_id: "",
-              apiary_name: r.location || CANONICAL_APIARY_NAME,
+              apiary_name: r.location || "My Apiary",
               hive_id: "",
               hive_code: r.hive_label || "beeyield 001",
               tags: Array.isArray(r.actions) ? r.actions : [],
@@ -339,7 +339,7 @@ export function NotesPage({
               date: r.date || r.created_at?.slice(0, 10) || new Date().toISOString().slice(0, 10),
               category: r.category || "General Observation",
               apiary_id: r.apiary_id || "",
-              apiary_name: r.apiary_name || CANONICAL_APIARY_NAME,
+              apiary_name: r.apiary_name || "My Apiary",
               hive_id: r.hive_id || "",
               hive_code: r.hive_code || "beeyield 001",
               tags: Array.isArray(r.tags) ? r.tags : [],
@@ -372,7 +372,7 @@ export function NotesPage({
                 date: a.inspected_on || a.inspection_date || new Date().toISOString().slice(0, 10),
                 category: (a.batch as NoteCategory) || "General Observation",
                 apiary_id: "",
-                apiary_name: a.location || a.apiary_name || CANONICAL_APIARY_NAME,
+                apiary_name: a.location || a.apiary_name || "My Apiary",
                 hive_id: a.hive_id || "",
                 hive_code: a.hive_label || a.hive_code || "beeyield 001",
                 tags: Array.isArray(a.actions) ? a.actions : [],
@@ -543,7 +543,7 @@ export function NotesPage({
     const activeId = targetHiveId || selectedHive.id;
     setEditingId(null);
     setFormHiveId(activeId);
-    setFormApiaryId(selectedHive.apiary_id || "apiary-kibwezi");
+    setFormApiaryId(selectedHive.apiary_id || "");
     setFormTitle("");
     setFormCategory("General Observation");
     const now = new Date();
@@ -559,7 +559,7 @@ export function NotesPage({
   const handleEditNote = (note: HiveNote) => {
     setEditingId(note.id);
     setFormHiveId(note.hive_id || selectedHive.id);
-    setFormApiaryId(note.apiary_id || selectedHive.apiary_id || "apiary-kibwezi");
+    setFormApiaryId(note.apiary_id || selectedHive.apiary_id || "");
     setFormTitle(note.title);
     setFormCategory(note.category);
     setFormDate(note.date);

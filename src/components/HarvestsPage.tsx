@@ -90,7 +90,7 @@ const DEFAULT_HARVESTS: Harvest[] = CANONICAL_TIMOTHY_HARVESTS as unknown as Har
 const EMPTY_HARVEST: Omit<Harvest, "id"> = {
   harvested_on: new Date().toISOString().slice(0, 10),
   location: "BeeYield Apiary in Kibwezi Kenya",
-  hive_label: "KIB-001 (Langstroth 10)",
+  hive_label: "",
   batch: `BEE-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-001`,
   honey_type: "Early Spring Acacia Blossom",
   florage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
@@ -301,7 +301,7 @@ export default function HarvestsPage({
     }
 
     rows.forEach(r => {
-      const label = r.hive_label || "KIB-001 (Langstroth 10)";
+      const label = r.hive_label || "Unassigned Hive";
       const existing = map.get(label) || { batches: 0, kg: 0, avgMoisture: 0, lastDate: r.harvested_on, honeyTypes: new Set(), hasColony: true };
       existing.batches += 1;
       existing.kg += r.quantity_kg || 0;

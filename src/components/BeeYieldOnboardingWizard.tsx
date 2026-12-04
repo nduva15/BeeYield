@@ -185,7 +185,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const [createdApiaryId, setCreatedApiaryId] = useState<string>(apiaries[0]?.id || '');
   const [createdApiaryName, setCreatedApiaryName] = useState<string>(apiaries[0]?.name || '');
   const [createdHiveId, setCreatedHiveId] = useState<string>(hives[0]?.id || '');
-  const [createdHiveCode, setCreatedHiveCode] = useState<string>(hives[0]?.hive_code || 'KIB-001');
+  const [createdHiveCode, setCreatedHiveCode] = useState<string>(hives[0]?.hive_code || 'HIVE-001');
 
   // Safety: Existing clients as of today must never see this onboarding wizard
   useEffect(() => {
@@ -228,7 +228,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
   // Step 2: Hive & Harvest Form State
   const [hiveForm, setHiveForm] = useState({
-    hive_code: 'KIB-001',
+    hive_code: 'HIVE-001',
     hive_type: 'Langstroth 10-Frame',
     queen_status: 'Active Laying Queen (Young, Marked)',
     queen_breeding_year: new Date().getFullYear(),
@@ -382,7 +382,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
     setSavingHive(true);
     try {
-      const targetApiaryId = createdApiaryId || apiaries[0]?.id || 'apiary-kibwezi';
+      const targetApiaryId = createdApiaryId || apiaries[0]?.id || '';
 
       // 1. Create Hive
       const { data: hiveData, error: hiveError } = await beeyieldService.createHive({
@@ -446,8 +446,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
 
     setSavingDevice(true);
     try {
-      const targetApiaryId = createdApiaryId || apiaries[0]?.id || 'apiary-kibwezi';
-      const targetHiveId = createdHiveId || hives[0]?.id || 'hive-kib-001';
+      const targetApiaryId = createdApiaryId || apiaries[0]?.id || '';
+      const targetHiveId = createdHiveId || hives[0]?.id || '';
 
       await beeyieldService.createDevice({
         device_code: deviceForm.serial.trim().toUpperCase(),
@@ -744,7 +744,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                     required
                     value={hiveForm.hive_code}
                     onChange={(e) => setHiveForm({ ...hiveForm, hive_code: e.target.value })}
-                    placeholder="e.g. KIB-001"
+                    placeholder="e.g. HIVE-001"
                     className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs font-mono font-bold text-foreground"
                   />
                 </div>
@@ -951,7 +951,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
               </h2>
               <p className="text-xs text-muted-foreground">
                 Pair an Apisense IoT device to{' '}
-                <strong className="text-foreground">{createdHiveCode || 'KIB-001'}</strong> or start
+                <strong className="text-foreground">{createdHiveCode || 'HIVE-001'}</strong> or start
                 immediately in manual mode.
               </p>
             </div>
@@ -1187,7 +1187,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                     <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" />
                     <span className="leading-tight">
                       This device will be automatically paired to{' '}
-                      <strong>{createdHiveCode || 'KIB-001'}</strong> in{' '}
+                      <strong>{createdHiveCode || 'HIVE-001'}</strong> in{' '}
                       <strong>{createdApiaryName || 'your apiary'}</strong>.
                     </span>
                   </div>

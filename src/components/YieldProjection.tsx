@@ -655,7 +655,7 @@ export default function YieldProjection({
           if (!apiaryMap.has(apiaryId)) {
             apiaryMap.set(apiaryId, {
               id: apiaryId,
-              name: normalizeApiaryName(h.apiaries?.name || h.apiary_name || CANONICAL_APIARY_NAME),
+              name: normalizeApiaryName(h.apiaries?.name || h.apiary_name || "My Apiary"),
               latitude: h.apiaries?.latitude ?? null,
               longitude: h.apiaries?.longitude ?? null,
               notes: h.apiaries?.notes ?? null,
@@ -674,7 +674,7 @@ export default function YieldProjection({
           const hiveItem: HiveHistoryItem = {
             id: h.id,
             apiary_id: apiaryId,
-            apiary_name: normalizeApiaryName(apiaryMap.get(apiaryId)?.name || CANONICAL_APIARY_NAME),
+            apiary_name: normalizeApiaryName(apiaryMap.get(apiaryId)?.name || "My Apiary"),
             name: h.name || h.nickname || h.hive_code || `Hive #${h.id.slice(0, 6)}`,
             hive_code: h.hive_code || undefined,
             max_brood_frames: Number(h.max_brood_frames || h.frame_count || 10),
@@ -714,7 +714,7 @@ export default function YieldProjection({
           hive_code: h.hive_code,
           max_brood_frames: Number(h.max_brood_frames || h.frame_count || 10),
           apiary_name: normalizeApiaryName(
-            apiaryMap.get(h.apiary_id)?.name || h.apiaries?.name || h.apiary_name || CANONICAL_APIARY_NAME
+            apiaryMap.get(h.apiary_id)?.name || h.apiaries?.name || h.apiary_name || "My Apiary"
           ),
         }));
         setHivesList(flattenedHives);

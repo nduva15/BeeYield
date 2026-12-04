@@ -155,7 +155,7 @@ export function AddHiveModal({
   const [maxBroodFrames, setMaxBroodFrames] = useState<string>("10");
   const [hasHygienicBottomBoard, setHasHygienicBottomBoard] = useState(true);
   const [selectedApiaryId, setSelectedApiaryId] = useState<string>(
-    apiary?.id || apiaries[0]?.id || "apiary-kibwezi",
+    apiary?.id || apiaries[0]?.id || "",
   );
 
   // Step 2: Queen Bee Information

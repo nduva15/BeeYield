@@ -240,7 +240,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         }
       }
     } catch {}
-    return CANONICAL_APIARY_NAME;
+    return "My Apiary";
   });
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -295,7 +295,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       }
     } catch {}
     if (isTimothyUser(user, profile)) {
-      return TIMOTHY_DEFAULT_HEALTH_RECORDS as HiveRecord[];
+      return [];
     }
     return [];
   });
@@ -407,7 +407,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       // 1. Fetch user's actual apiary location to align weather coords
       let targetLat = -2.409;
       let targetLon = 37.967;
-      let targetApiaryName = CANONICAL_APIARY_NAME;
+      let targetApiaryName = "My Apiary";
 
       // Check local storage apiaries first
       try {
@@ -671,7 +671,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       );
 
       if (combined.length === 0 && (isTimothy || !effectiveUser)) {
-        combined = TIMOTHY_DEFAULT_HEALTH_RECORDS as HiveRecord[];
+        combined = [];
       }
 
       setRecords(combined);
