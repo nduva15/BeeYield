@@ -438,26 +438,26 @@ export default function SettingsPage({
     e.preventDefault();
     setSavingProfile(true);
 
-    const effectiveId = user?.id || currentUser?.id || profile?.id || "usr_kibwezi_owner_01";
+    const effectiveId = user?.id || matchedProfile?.id || "";
     const resolvedEmail = email.trim() || effectiveEmail;
 
     const updatedProfile = {
       id: effectiveId,
       email: resolvedEmail,
-      full_name: fullName.trim() || (currentUser?.user_metadata?.full_name ?? "Timothy Nduva"),
-      phone: phone.trim() || (currentUser?.user_metadata?.phone ?? "+254 742 004 187"),
-      country: country.trim() || (currentUser?.user_metadata?.country ?? "Kenya"),
+      full_name: fullName.trim() || (user?.user_metadata?.full_name ?? ""),
+      phone: phone.trim() || (user?.user_metadata?.phone ?? ""),
+      country: country.trim() || (user?.user_metadata?.country ?? ""),
       avatar_url: avatarUrl || null,
       updated_at: new Date().toISOString(),
     };
 
-    // 1. Update local storage for instant reactivity across all views
+    // 1. Update per-user local storage only (never keyed by shared browser deviceId)
     try {
-      localStorage.setItem(`beeyield_user_profile_${deviceId}`, JSON.stringify(updatedProfile));
-      localStorage.setItem(`beeyield_user_profile_${effectiveId}`, JSON.stringify(updatedProfile));
-      if (avatarUrl) {
-        localStorage.setItem(`beeyield_user_avatar_${effectiveId}`, avatarUrl);
-        localStorage.setItem("beeyield_user_avatar", avatarUrl);
+      if (effectiveId) {
+        localStorage.setItem(`beeyield_user_profile_uid_${effectiveId}`, JSON.stringify(updatedProfile));
+        if (avatarUrl) {
+          localStorage.setItem(`beeyield_user_avatar_${effectiveId}`, avatarUrl);
+        }
       }
 
       const stored = localStorage.getItem("beeyield_local_user");
