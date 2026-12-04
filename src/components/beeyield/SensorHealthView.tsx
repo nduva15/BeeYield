@@ -97,41 +97,46 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
         }
 
         try {
-            // 2. Load user hives from database if available, otherwise use canonical 184 hives
-            const { data: dbHives } = await (supabase as any)
-                .from('hives')
-                .select('*, apiary:apiaries(name, location_name, county)')
-                .order('hive_code', { ascending: true })
-                .limit(200);
+            // 2. Load strictly this signed-in user's hives from database (zero hardcoded fallback)
+            const { data: authData } = await (supabase as any).auth.getUser();
+            const uid = authData?.user?.id;
+            const { data: dbHives } = uid
+                ? await (supabase as any)
+                    .from('hives')
+                    .select('*, apiary:apiaries(name, location_name, county)')
+                    .eq('user_id', uid)
+                    .order('hive_code', { ascending: true })
+                    .limit(200)
+                : { data: [] };
 
             if (dbHives && dbHives.length > 0) {
                 const mapped: ColonyInspectionItem[] = dbHives.map((dh: any, idx: number) => ({
                     id: dh.id,
-                    code: dh.hive_code || dh.name || `KIB-${String(idx + 1).padStart(3, '0')}`,
+                    code: dh.hive_code || dh.name || `HIVE-${String(idx + 1).padStart(3, '0')}`,
                     name: dh.name || dh.hive_code || `Hive ${dh.id.slice(0, 6)}`,
-                    apiary: dh.apiary?.name || dh.apiary_name || 'BeeYield Apiary in Kibwezi Kenya',
+                    apiary: dh.apiary?.name || dh.apiary_name || 'My Apiary',
                     hiveType: dh.hive_type || 'Langstroth 10-Frame',
-                    queenStatus: dh.queen_status || 'Active Laying Queen (Marked)',
+                    queenStatus: dh.queen_status || 'Not recorded',
                     broodFrames: dh.max_brood_frames ? `${dh.max_brood_frames} Brood Frames` : '',
                     healthStatus: dh.health_status === 'Fair' ? 'Good' : 'Optimal',
-                    temperament: dh.temperament || 'Calm & Gentle',
-                    pestStatus: 'Zero Pests • Varroa Clean',
-                    monitoringMode: 'Certified Manual Inspection',
-                    sensorStatus: 'Manual Monitored • No IoT Sensor',
-                    colonyStatus: 'Active Colony',
-                    lastInspection: 'Certified Physical Inspection',
+                    temperament: dh.temperament || 'Not recorded',
+                    pestStatus: dh.pest_status || 'Not recorded',
+                    monitoringMode: 'Manual Inspection',
+                    sensorStatus: dh.has_sensors ? 'IoT Sensor Linked' : 'No IoT Sensor',
+                    colonyStatus: dh.status || 'Active',
+                    lastInspection: dh.last_inspection_date || 'Not recorded',
                     notes: dh.notes || ''
                 }));
                 setHives(mapped);
                 setSelectedHive(mapped[0]);
             } else {
-                setHives(isLogged ? [] : CANONICAL_INSPECTION_HIVES);
-                setSelectedHive(isLogged ? (null as any) : CANONICAL_INSPECTION_HIVES[0]);
+                setHives([]);
+                setSelectedHive(null as any);
             }
         } catch (err) {
             console.warn("Error fetching DB hives:", err);
-            setHives(isLogged ? [] : CANONICAL_INSPECTION_HIVES);
-            setSelectedHive(isLogged ? (null as any) : CANONICAL_INSPECTION_HIVES[0]);
+            setHives([]);
+            setSelectedHive(null as any);
         } finally {
             setIsRefreshing(false);
         }
@@ -368,7 +373,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                                 <span className="text-3xl font-black tracking-tight text-foreground tabular-nums">
                                     {hives.length}
                                 </span>
-                                <span className="text-xs font-bold text-muted-foreground/70">/ 184 Hives</span>
+                                <span className="text-xs font-bold text-muted-foreground/70">/ {hives.length} Hives</span>
                             </div>
                             <p className="text-[10px] text-muted-foreground font-medium">
                                 100% Active & Queenright

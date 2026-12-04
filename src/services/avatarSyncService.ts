@@ -102,7 +102,8 @@ export const subscribeToAvatarSync = (
   userId: string | undefined | null,
   onUpdate: (avatarUrl: string) => void,
 ): (() => void) => {
-  const uid = userId || "usr_kibwezi_owner_01";
+  if (!userId) return () => {};
+  const uid = userId;
   let isSubscribed = true;
 
   // Handler for all events
@@ -113,17 +114,17 @@ export const subscribeToAvatarSync = (
     }
   };
 
-  // 1. Listen for local window CustomEvent
+  // 1. Listen for local window CustomEvent (strictly scoped to this user_id)
   const customEventHandler = (e: Event) => {
-    const detail = (e as CustomEvent<{ avatar_url: string }>).detail;
-    if (detail && typeof detail.avatar_url === "string") {
+    const detail = (e as CustomEvent<{ avatar_url: string; user_id?: string }>).detail;
+    if (detail && typeof detail.avatar_url === "string" && (!detail.user_id || detail.user_id === uid)) {
       handleUpdate(detail.avatar_url);
     }
   };
 
-  // 2. Listen for storage events (cross-tab on same browser)
+  // 2. Listen for storage events (strictly scoped to this user's key)
   const storageHandler = (e: StorageEvent) => {
-    if (e.key === "beeyield_user_avatar" || e.key === `beeyield_user_avatar_${uid}`) {
+    if (e.key === `beeyield_user_avatar_${uid}`) {
       if (e.newValue !== null) {
         handleUpdate(e.newValue);
       }
