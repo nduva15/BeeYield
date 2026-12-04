@@ -137,7 +137,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
   const activeDisplayAvatar =
     activeTab === "upload" && uploadPreview
       ? uploadPreview
-      : PRESET_AVATARS.find((p) => p.id === selectedPresetId)?.svg || currentAvatarUrl || TIMOTHY_DEFAULT_AVATAR;
+      : PRESET_AVATARS.find((p) => p.id === selectedPresetId)?.svg || currentAvatarUrl || "";
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-md animate-in fade-in-0 duration-200">
@@ -195,7 +195,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
               <p className="text-sm font-bold text-stone-900 dark:text-stone-100">{userName}</p>
               <p className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1">
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
-                Verified Apiary Owner • Kibwezi, Kenya
+                Verified Beekeeper Account
               </p>
             </div>
           </div>

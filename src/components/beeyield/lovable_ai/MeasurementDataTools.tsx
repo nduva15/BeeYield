@@ -355,7 +355,7 @@ function ScanField({ label, hint, value, onChange }: { label: string; hint: stri
 function AddApiaryWizard({ onDone, onCancel }: { onDone: () => void; onCancel: () => void }) {
   const { user } = useAuth();
   const effectiveUser = getResolvedLocalUser(user);
-  const effectiveUserId = effectiveUser?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = effectiveUser?.id || "";
   const [step, setStep] = useState(0);
   const [name, setName] = useState("");
   const [mode, setMode] = useState<"with_devices" | "without_devices">("with_devices");
@@ -406,7 +406,7 @@ function AddApiaryWizard({ onDone, onCancel }: { onDone: () => void; onCancel: (
         <div className="space-y-6">
           <div>
             <Label className="text-base">Name</Label>
-            <Input value={name} onChange={(e) => setName(e.target.value)} className="border-0 border-b rounded-none px-0 text-lg focus-visible:ring-0" placeholder="Kibwezi Forest Apiary" />
+            <Input value={name} onChange={(e) => setName(e.target.value)} className="border-0 border-b rounded-none px-0 text-lg focus-visible:ring-0" placeholder="Enter apiary name" />
           </div>
           <div>
             <p className="text-sm text-muted-foreground mb-3">How do you want to add the apiary?</p>
@@ -460,7 +460,7 @@ function AddApiaryWizard({ onDone, onCancel }: { onDone: () => void; onCancel: (
 function AddHiveWizard({ apiaries, onDone, onCancel }: { apiaries: Apiary[]; onDone: () => void; onCancel: () => void }) {
   const { user } = useAuth();
   const effectiveUser = getResolvedLocalUser(user);
-  const effectiveUserId = effectiveUser?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = effectiveUser?.id || "";
   const [step, setStep] = useState(0);
   const [apiaryId, setApiaryId] = useState(apiaries[0]?.id ?? "");
   const [name, setName] = useState("");
@@ -617,13 +617,13 @@ function AddDeviceWizard({
 }) {
   const { user } = useAuth();
   const effectiveUser = getResolvedLocalUser(user);
-  const effectiveUserId = effectiveUser?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = effectiveUser?.id || "";
 
   const [step, setStep] = useState(0);
   const [category, setCategory] = useState<DeviceCategory>("in_hive");
   const [selectedKindId, setSelectedKindId] = useState<string>("vitalsensor_brood");
   const [selectedHiveId, setSelectedHiveId] = useState<string>(initialHiveId || (hives[0]?.id ?? ""));
-  const [selectedApiaryId, setSelectedApiaryId] = useState<string>(apiaries[0]?.id ?? "apiary-kibwezi");
+  const [selectedApiaryId, setSelectedApiaryId] = useState<string>(apiaries[0]?.id ?? "");
   const [linkType, setLinkType] = useState<"online" | "bluetooth" | "usb">("online");
   const [serial, setSerial] = useState<string>("");
   const [label, setLabel] = useState<string>("");
@@ -688,7 +688,7 @@ function AddDeviceWizard({
 
     const deviceId = generateSensorUuid();
     const syncedHive = category === "in_land" && selectedHiveId === "apiary_wide" ? null : selectedHiveId;
-    const syncedHiveName = hives.find((h) => h.id === syncedHive)?.name || "Kibwezi Apiary IoT Device";
+    const syncedHiveName = hives.find((h) => h.id === syncedHive)?.name || "Apiary IoT Device";
 
     const newDeviceRecord: Device = {
       id: deviceId,
@@ -1214,7 +1214,7 @@ type Tab = "devices" | "usb" | "bluetooth" | "online";
 export default function MeasurementDataTools({ isOpen, onClose, embedded = false }: { isOpen: boolean; onClose: () => void; embedded?: boolean }) {
   const { user, profile } = useAuth();
   const effectiveUser = getResolvedLocalUser(user);
-  const effectiveUserId = effectiveUser?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = effectiveUser?.id || "";
 
   const [tab, setTab] = useState<Tab>("devices");
   const [apiaries, setApiaries] = useState<Apiary[]>([]);
@@ -1241,11 +1241,20 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
     let d: any = { data: [] };
     let m: any = { data: [] };
 
+    if (!effectiveUserId) {
+      setApiaries([]);
+      setHives([]);
+      setDevices([]);
+      setMeasurements([]);
+      setLoading(false);
+      return;
+    }
+
     try {
       const results = await Promise.all([
-        supabase.from("apiaries").select("id,name,add_mode,latitude,longitude").order("created_at"),
-        supabase.from("hives").select("id,apiary_id,name,max_brood_frames,hygienic_bottom_board,queen_breeding_year,queen_origin,queen_insemination").order("created_at"),
-        supabase.from("devices").select("id,apiary_id,hive_id,device_kind,link_type,serial,label,status,battery_pct,last_seen_at").order("created_at"),
+        supabase.from("apiaries").select("id,name,add_mode,latitude,longitude").eq("user_id", effectiveUserId).order("created_at"),
+        supabase.from("hives").select("id,apiary_id,name,max_brood_frames,hygienic_bottom_board,queen_breeding_year,queen_origin,queen_insemination").eq("user_id", effectiveUserId).order("created_at"),
+        supabase.from("devices").select("id,apiary_id,hive_id,device_kind,link_type,serial,label,status,battery_pct,last_seen_at").eq("user_id", effectiveUserId).order("created_at"),
         supabase.from("device_measurements").select("id,device_id,hive_id,recorded_at,source,temperature_c,humidity_pct,weight_kg,battery_pct").order("recorded_at", { ascending: false }).limit(100),
       ]);
       a = results[0];
@@ -1256,41 +1265,8 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
       console.warn("Could not load measurement records:", err);
     }
 
-    const isTimothy = isTimothyUser(effectiveUser, profile);
-    const isGuest = !effectiveUser?.id;
-
-    let apiariesData = (a.data as Apiary[]) ?? [];
-    let hivesData = (h.data as Hive[]) ?? [];
-
-    if (hivesData.length === 0 || isTimothy || isGuest) {
-      if (hivesData.length === 0) {
-        hivesData = CANONICAL_TIMOTHY_HIVES.map((th) => ({
-          id: th.id,
-          apiary_id: "apiary-kibwezi",
-          name: th.name,
-          max_brood_frames: 10,
-          hygienic_bottom_board: true,
-          queen_breeding_year: th.queenBreedingYear ?? 2025,
-          queen_origin: "Active Laying Queen (Marked)",
-          queen_insemination: "Natural",
-          hasColony: th.hasColony,
-        }));
-      }
-    }
-
-    if (apiariesData.length === 0 || isTimothy || isGuest) {
-      if (apiariesData.length === 0) {
-        apiariesData = [
-          {
-            id: CANONICAL_TIMOTHY_APIARY.id,
-            name: CANONICAL_TIMOTHY_APIARY.name,
-            add_mode: "standard",
-            latitude: CANONICAL_TIMOTHY_APIARY.latitude ?? -2.409,
-            longitude: CANONICAL_TIMOTHY_APIARY.longitude ?? 37.967,
-          },
-        ];
-      }
-    }
+    const apiariesData = (a.data as Apiary[]) ?? [];
+    const hivesData = (h.data as Hive[]) ?? [];
 
     // Load only real devices from Supabase — zero fake/mock seed devices
     const { isFakeSensorDevice } = await import("@/services/sensorSyncService");

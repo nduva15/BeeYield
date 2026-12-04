@@ -62,7 +62,7 @@ function auditPdf(opts: {
         type: "kv",
         heading: "Result",
         rows: [
-          ["Lead Farmer / Apiarist", "Timothy Nduva"],
+          ["Beekeeper", "Apiary Owner"],
           ["Hive", opts.hive],
           ["Recorded at", opts.when],
           ["Health state", opts.state],
@@ -259,34 +259,11 @@ export default function SoundAnalysis({
           }
         } catch {}
 
-        // 4. If Timothy or demo/preview or no hives found, include canonical hives
-        const isTimothy = (user?.email || "").toLowerCase().includes("timothy") ||
-                          (user?.email || "").toLowerCase().includes("nduva") ||
-                          !user?.id;
-
-        if (options.length === 0 || isTimothy) {
-          const canonical = Array.from({ length: 20 }, (_, i) => ({
-            id: `canonical-${i + 1}`,
-            code: `BY-H${String(i + 1).padStart(3, "0")}`,
-            name: `Colony ${i + 1}`,
-            apiary_name: "BeeYield Apiary in Kibwezi Kenya",
-          }));
-          for (const c of canonical) {
-            addOption(c.id, c.code, c.name, c.apiary_name);
-          }
-        }
-
         if (!mounted) return;
         setUserHives(options);
 
-        // Auto-select the first user hive if default BY-H001
         if (options.length > 0) {
-          setHiveLabel((curr) => {
-            if (!curr || curr === "BY-H001") {
-              return options[0].code;
-            }
-            return curr;
-          });
+          setHiveLabel((curr) => curr || options[0].code);
         }
       } catch (err) {
         console.error("Failed to load hives for SoundAnalysis:", err);

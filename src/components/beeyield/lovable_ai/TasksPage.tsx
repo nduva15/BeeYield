@@ -799,7 +799,7 @@ Provide concise, bulleted steps:
                 type="text"
                 value={draft.apiary_name}
                 onChange={(e) => setDraft((d) => ({ ...d, apiary_name: e.target.value }))}
-                placeholder="e.g. Kibwezi North Apiary"
+                placeholder="e.g. North Apiary"
                 className="w-full px-3 py-2 rounded-lg border border-border bg-background text-xs text-foreground focus:border-honey focus:outline-none"
                 list="apiary-suggestions"
               />

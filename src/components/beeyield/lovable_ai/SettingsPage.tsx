@@ -128,65 +128,45 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
   const currentUser = useMemo(() => {
     if (user) return user;
     if (profile?.id) return { ...profile, user_metadata: { ...profile } };
-    try {
-      const stored = localStorage.getItem("beeyield_local_user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.user) return parsed.user;
-      }
-    } catch {}
-    try {
-      const savedEmail =
-        localStorage.getItem("beeyield_auth:email") ||
-        localStorage.getItem("beeyield:auth:email") ||
-        localStorage.getItem("beeyield_saved_email");
-      if (savedEmail) {
-        return {
-          id: "usr_kibwezi_owner_01",
-          email: savedEmail,
-          user_metadata: { full_name: "Timothy Nduva", email: savedEmail },
-        };
-      }
-    } catch {}
-    return {
-      id: "usr_kibwezi_owner_01",
-      email: "timothy@beeyield.com",
-      user_metadata: { full_name: "Timothy Nduva", email: "timothy@beeyield.com" },
-    };
+    return null;
   }, [user, profile]);
 
-  const effectiveEmail =
-    user?.email ||
-    currentUser?.email ||
-    profile?.email ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("beeyield_auth:email") ||
-        localStorage.getItem("beeyield:auth:email") ||
-        localStorage.getItem("beeyield_saved_email") ||
-        "timothy@beeyield.com"
-      : "timothy@beeyield.com");
+  const effectiveEmail = user?.email || currentUser?.email || profile?.email || "";
+  const googleName =
+    profile?.full_name ||
+    user?.user_metadata?.full_name ||
+    user?.user_metadata?.name ||
+    currentUser?.user_metadata?.full_name ||
+    currentUser?.user_metadata?.name ||
+    "";
+  const resolvedPhone =
+    profile?.phone ||
+    user?.user_metadata?.phone ||
+    user?.phone ||
+    currentUser?.user_metadata?.phone ||
+    "";
+  const resolvedCountry =
+    profile?.country ||
+    user?.user_metadata?.country ||
+    currentUser?.user_metadata?.country ||
+    "";
 
   const [tab, setTab] = useState<Tab>(initialTab);
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
 
-  const [fullName, setFullName] = useState(
-    profile?.full_name || currentUser?.user_metadata?.full_name || "Timothy Nduva"
-  );
-  const [phone, setPhone] = useState(
-    profile?.phone || currentUser?.user_metadata?.phone || "+254 742 004 187"
-  );
-  const [country, setCountry] = useState(
-    profile?.country || currentUser?.user_metadata?.country || "Kenya"
-  );
+  const [fullName, setFullName] = useState(googleName);
+  const [phone, setPhone] = useState(resolvedPhone);
+  const [country, setCountry] = useState(resolvedCountry);
   const [email, setEmail] = useState(effectiveEmail);
   const [savingProfile, setSavingProfile] = useState(false);
 
+  const activeUserId = user?.id || profile?.id || "";
   const avatarUrl =
     profile?.avatar_url ||
     user?.user_metadata?.avatar_url ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem(`beeyield_user_avatar_${user?.id || profile?.id || "usr_kibwezi_owner_01"}`) ||
-        localStorage.getItem("beeyield_user_avatar")
+    user?.user_metadata?.picture ||
+    (typeof window !== "undefined" && activeUserId
+      ? localStorage.getItem(`beeyield_user_avatar_${activeUserId}`)
       : null);
 
   const [modules, setModules] = useState<Record<string, boolean>>(DEFAULT_MODULES);
@@ -221,29 +201,41 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
   const [savingCard, setSavingCard] = useState(false);
 
   useEffect(() => {
-    if (profile?.full_name) setFullName(profile.full_name);
-    if (profile?.phone) setPhone(profile.phone);
-    if (profile?.country) setCountry(profile.country);
-    if (profile?.email || user?.email) setEmail(profile?.email || user?.email || "");
+    setFullName(
+      profile?.full_name ||
+      user?.user_metadata?.full_name ||
+      user?.user_metadata?.name ||
+      ""
+    );
+    setPhone(
+      profile?.phone ||
+      user?.user_metadata?.phone ||
+      user?.phone ||
+      ""
+    );
+    setCountry(
+      profile?.country ||
+      user?.user_metadata?.country ||
+      ""
+    );
+    setEmail(user?.email || profile?.email || "");
   }, [profile, user]);
 
   useEffect(() => {
+    if (!activeUserId) return;
     try {
-      const localStored =
-        localStorage.getItem(`beeyield_user_profile_${deviceId}`) ||
-        localStorage.getItem("beeyield_local_user");
+      const localStored = localStorage.getItem(`beeyield_user_profile_${activeUserId}`);
       if (localStored) {
         const parsed = JSON.parse(localStored);
         const p = parsed.profile || parsed;
-        if (p) {
+        if (p && p.id === activeUserId) {
           if (p.full_name) setFullName((prev) => prev || p.full_name);
           if (p.phone) setPhone((prev) => prev || p.phone);
           if (p.country) setCountry((prev) => prev || p.country);
-          if (p.email) setEmail((prev) => prev || p.email);
         }
       }
     } catch {}
-  }, [deviceId]);
+  }, [activeUserId]);
 
   const loadPrefs = useCallback(async () => {
     try {
@@ -301,49 +293,31 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
+    const effectiveId = user?.id || profile?.id;
+    if (!effectiveId) {
+      toast.error("Please sign in to save your profile.");
+      return;
+    }
     setSavingProfile(true);
 
-    const effectiveId = user?.id || currentUser?.id || profile?.id || "usr_kibwezi_owner_01";
-    const resolvedEmail = email.trim() || effectiveEmail;
+    const resolvedEmail = user?.email || email.trim() || effectiveEmail;
 
     const updatedProfile = {
       id: effectiveId,
       email: resolvedEmail,
-      full_name: fullName.trim() || (currentUser?.user_metadata?.full_name ?? "Timothy Nduva"),
-      phone: phone.trim() || (currentUser?.user_metadata?.phone ?? "+254 742 004 187"),
-      country: country.trim() || (currentUser?.user_metadata?.country ?? "Kenya"),
+      full_name: fullName.trim(),
+      phone: phone.trim(),
+      country: country.trim(),
       avatar_url: avatarUrl || null,
       updated_at: new Date().toISOString(),
     };
 
-    // 1. Update local storage for instant reactivity across all views
+    // 1. Update user-scoped local storage for instant reactivity
     try {
-      localStorage.setItem(`beeyield_user_profile_${deviceId}`, JSON.stringify(updatedProfile));
       localStorage.setItem(`beeyield_user_profile_${effectiveId}`, JSON.stringify(updatedProfile));
       if (avatarUrl) {
         localStorage.setItem(`beeyield_user_avatar_${effectiveId}`, avatarUrl);
-        localStorage.setItem("beeyield_user_avatar", avatarUrl);
       }
-
-      const stored = localStorage.getItem("beeyield_local_user");
-      const parsed = stored ? JSON.parse(stored) : {};
-      const updatedUser = {
-        ...(parsed.user || currentUser || user || {}),
-        id: effectiveId,
-        email: resolvedEmail,
-        user_metadata: {
-          ...(parsed.user?.user_metadata || currentUser?.user_metadata || {}),
-          full_name: updatedProfile.full_name,
-          phone: updatedProfile.phone,
-          country: updatedProfile.country,
-          avatar_url: avatarUrl,
-        },
-      };
-
-      localStorage.setItem(
-        "beeyield_local_user",
-        JSON.stringify({ user: updatedUser, profile: updatedProfile })
-      );
     } catch (err) {
       console.warn("Local storage save note:", err);
     }
@@ -686,7 +660,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   type="text"
                   value={fullName}
                   onChange={(e) => setFullName(e.target.value)}
-                  placeholder="e.g. Timothy Nduva"
+                  placeholder="Enter your full name"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -696,7 +670,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   type="text"
                   value={phone}
                   onChange={(e) => setPhone(e.target.value)}
-                  placeholder="e.g. +254 742 004 187"
+                  placeholder="e.g. +254 700 000 000"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -706,7 +680,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   type="text"
                   value={country}
                   onChange={(e) => setCountry(e.target.value)}
-                  placeholder="e.g. Kenya"
+                  placeholder="Enter your country"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -718,7 +692,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="e.g. timothy@beeyield.com"
+                  placeholder="your@email.com"
                   className="w-full px-3 py-2 text-xs rounded-lg border border-border bg-background focus:outline-none focus:ring-1 focus:ring-honey"
                 />
               </div>
@@ -1495,7 +1469,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
         isOpen={isAvatarPickerOpen}
         onClose={() => setIsAvatarPickerOpen(false)}
         currentAvatarUrl={avatarUrl}
-        userName={fullName || profile?.full_name || "Timothy"}
+        userName={fullName || profile?.full_name || effectiveEmail?.split("@")[0] || "Beekeeper"}
         userId={user?.id || profile?.id}
       />
     </div>

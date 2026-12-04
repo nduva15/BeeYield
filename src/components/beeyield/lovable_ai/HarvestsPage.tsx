@@ -8,15 +8,16 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { CANONICAL_TIMOTHY_HARVESTS, getNormalizedHarvestKey } from '@/data/canonicalHarvests';
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  X, Package, Plus, Search, Trash2, Droplets, ShieldCheck, Scale,
-  Sparkles, Loader2, Save, CalendarDays, MapPin, FileDown, Layers, Activity, Filter, Pencil, CheckCircle2,
-  User, Award, ChevronRight, BarChart3, ArrowUpDown, Check, Download
+  X, Package, Plus, Search, Trash2,
+  Sparkles, Loader2, Save, CalendarDays, MapPin, Layers, Pencil,
+  User, Award, ChevronRight, BarChart3, Check, Download
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/contexts/AuthContext";
 import { useDeviceId } from "@/hooks/use-device-id";
+import { beeyieldService, Hive } from "@/services/beeyieldService";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { toast } from "sonner";
@@ -45,8 +46,8 @@ export type Harvest = {
 };
 
 const HONEY_TYPES = [
-  "Early Spring Acacia Blossom", "Forest Multifloral", "Wild Flora & Bush", "Eucalyptus",
-  "Sunflower", "Avocado Bloom", "Macadamia Floral", "Comb Honey", "Acacia Blossom",
+  "Acacia Blossom", "Forest Multifloral", "Wildflower", "Eucalyptus",
+  "Sunflower", "Avocado Bloom", "Macadamia Floral", "Comb Honey", "Clover",
 ];
 
 const QUALITY_GRADES = [
@@ -59,119 +60,31 @@ const COLOR_GRADES = [
 
 const PROCESSING_OPTIONS = [
   "Cold extracted (<35 °C)", "Double strained (200µm)", "Refractometer tested",
-  "Batch sealed in SS304", "eTIMS stamped", "Shopify inventory synced",
-  "QuickBooks asset recognized", "Moisture certified", "Wax cappings rendered",
+  "Batch sealed in SS304", "Moisture certified", "Wax cappings rendered",
 ];
 
-export const YEAR_PLANS = [
-  { year: 2026, totalKg: 60.0, start: "2026-01-03", end: "2026-01-10", honeyType: "Early Spring Acacia Blossom", nectarSource: "Acacia & Wild Blossom", colorGrade: "Extra Light Amber" },
-  { year: 2025, totalKg: 300.0, start: "2025-06-15", end: "2025-12-15", honeyType: "Forest Multifloral", nectarSource: "Forest Flora", colorGrade: "Dark Amber" },
-  { year: 2024, totalKg: 250.0, start: "2024-06-15", end: "2024-12-15", honeyType: "Wildflower & Acacia", nectarSource: "Acacia & Feral Bush", colorGrade: "Extra White" },
-  { year: 2023, totalKg: 105.0, start: "2023-06-15", end: "2023-12-15", honeyType: "Wildflower", nectarSource: "Dryland Flora", colorGrade: "Water White" },
-  { year: 2022, totalKg: 55.0, start: "2022-06-15", end: "2022-12-15", honeyType: "Forest Acacia", nectarSource: "Acacia & Riverine", colorGrade: "Amber" },
-  { year: 2021, totalKg: 60.0, start: "2021-06-15", end: "2021-12-15", honeyType: "Wildflower", nectarSource: "Wildflower", colorGrade: "Light Amber" },
-  { year: 2020, totalKg: 13.0, start: "2020-06-15", end: "2020-12-15", honeyType: "Wildflower", nectarSource: "Wildflower Pioneer", colorGrade: "Amber" },
-];
-
-// Timothy Nduva's 184 Managed Langstroth Hives in Kibwezi
-export const TIMOTHY_HIVES = Array.from({ length: 184 }, (_, i) => `BEE-${String(i + 1).padStart(3, "0")} (Langstroth 10)`);
-
-function generateTimothyHarvestBatches(): Harvest[] {
-  const batches: Harvest[] = [];
-  for (const plan of YEAR_PLANS) {
-    const fullBatches = Math.floor(plan.totalKg / 2.0);
-    const remainder = Number((plan.totalKg - (fullBatches * 2.0)).toFixed(1));
-    const totalBatches = fullBatches + (remainder > 0 ? 1 : 0);
-
-    const startDate = new Date(plan.start + "T12:00:00Z");
-    const endDate = new Date(plan.end + "T12:00:00Z");
-    const daySpan = Math.max(Math.round((endDate.getTime() - startDate.getTime()) / (1000 * 60 * 60 * 24)) + 1, 1);
-
-    for (let seq = 1; seq <= totalBatches; seq++) {
-      const quantity = seq <= fullBatches ? 2.0 : remainder;
-      const dayOffset = (seq - 1) % daySpan;
-      const batchDate = new Date(startDate.getTime() + dayOffset * 24 * 60 * 60 * 1000);
-      const dateStr = batchDate.toISOString().slice(0, 10);
-      const yyyymmdd = dateStr.replace(/-/g, "");
-
-      // Accurate historical hive distribution across Timothy Nduva's 184 Langstroth hives:
-      let hiveIndex: number;
-      if (plan.year === 2026) {
-        hiveIndex = (seq - 1) % 30; // BEE-001 to BEE-030 (Jan 2026 current season)
-      } else if (plan.year === 2025) {
-        hiveIndex = (seq - 1) % 150; // BEE-001 to BEE-150 (2025 major harvest)
-      } else if (plan.year === 2024) {
-        hiveIndex = (seq - 1 + 59) % 184; // BEE-060 to BEE-184 (2024 harvest)
-      } else if (plan.year === 2023) {
-        hiveIndex = (seq - 1 + 90) % 184; // BEE-091 to BEE-143 (2023 harvest)
-      } else if (plan.year === 2022) {
-        hiveIndex = (seq - 1 + 130) % 184; // BEE-131 to BEE-158 (2022 harvest)
-      } else if (plan.year === 2021) {
-        hiveIndex = (seq - 1 + 25) % 184; // BEE-026 to BEE-055 (2021 harvest)
-      } else {
-        hiveIndex = (seq - 1) % 7; // BEE-001 to BEE-007 (2020 pioneer founding stands)
-      }
-
-      const hiveLabel = TIMOTHY_HIVES[hiveIndex];
-      const hiveCode = `BEE-${String(hiveIndex + 1).padStart(3, "0")}`;
-
-      const batchCode = `BEE-${yyyymmdd}-${hiveCode.slice(-3)}`;
-      const traceCode = `TRC-${plan.year}-${hiveCode.slice(-3)}-${String(seq).padStart(3, "0")}`;
-      const moisture = plan.year === 2026 ? 16.8 : Number((17.0 + ((seq % 5) * 0.1)).toFixed(1));
-
-      batches.push({
-        id: `harv-${plan.year}-${String(seq).padStart(3, "0")}`,
-        harvested_on: dateStr,
-        location: "BeeYield Apiary in Kibwezi Kenya",
-        hive_label: hiveLabel,
-        batch: batchCode,
-        honey_type: plan.honeyType,
-        quantity_kg: quantity,
-        frames_harvested: quantity >= 2 ? 2 : 1,
-        moisture_pct: moisture,
-        color_grade: plan.colorGrade,
-        quality_grade: "Export Grade A (&lt;18% moisture)",
-        traceability_code: traceCode,
-        beekeeper: "Timothy Nduva",
-        actions: ["Cold extracted (<35 °C)", "Double strained (200µm)", "Refractometer tested", "Batch sealed in SS304"],
-        weather: "28 °C, 40% RH, clear dry extraction conditions",
-        notes: plan.year === 2026
-          ? `Timothy Nduva - Current Season Jan Harvest Window batch ${seq} of ${totalBatches} (${quantity}kg from ${hiveLabel})`
-          : `Timothy Nduva - Production Record ${plan.year} batch ${seq} of ${totalBatches} (${quantity}kg from ${hiveLabel})`,
-        ai_insights: `### BeeYield AI Quality & Yield Verification
-- **Beekeeper:** **Timothy Nduva (Certified Master Apiculturist)**.
-- **Quality Classification:** **Export Grade A Verified (99% confidence)**.
-- **Moisture Index:** **${moisture}%** meets international Codex Alimentarius standards (max 20%) and KEBS export standard (max 18.5%).
-- **Asset Valuation:** ${quantity} kg batch lot recognized at **KES ${(quantity * 1250).toLocaleString()}** wholesale asset baseline.
-- **Enzyme Preservation:** Cold extracted below 35 °C with active diastase & invertase preserved.`,
-        created_at: `${dateStr}T10:00:00.000Z`,
-      });
-    }
-  }
-
-  batches.sort((a, b) => b.harvested_on.localeCompare(a.harvested_on));
-  return batches;
+function createEmptyHarvest(operatorName: string, defaultHiveLabel = "", defaultLocation = "") {
+  const today = new Date().toISOString().slice(0, 10);
+  const yyyymmdd = today.replace(/-/g, "");
+  const suffix = String(Math.floor(Math.random() * 900) + 100);
+  return {
+    harvested_on: today,
+    location: defaultLocation,
+    hive_label: defaultHiveLabel,
+    batch: `HRV-${yyyymmdd}-${suffix}`,
+    honey_type: "Wildflower",
+    quantity_kg: 0,
+    frames_harvested: 1,
+    moisture_pct: 17.5,
+    color_grade: "Light Amber",
+    quality_grade: "Export Grade A (<18% moisture)",
+    traceability_code: `TRC-${today.slice(0, 4)}-${suffix}`,
+    actions: ["Cold extracted (<35 °C)", "Refractometer tested"],
+    weather: "",
+    notes: "",
+    beekeeper: operatorName,
+  };
 }
-
-const DEFAULT_HARVESTS: Harvest[] = generateTimothyHarvestBatches();
-
-const EMPTY_HARVEST = {
-  harvested_on: new Date().toISOString().slice(0, 10),
-  location: "BeeYield Apiary in Kibwezi Kenya",
-  hive_label: "BEE-001 (Langstroth 10)",
-  batch: `BEE-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-001`,
-  honey_type: "Early Spring Acacia Blossom",
-  quantity_kg: 2.0,
-  frames_harvested: 2,
-  moisture_pct: 16.8,
-  color_grade: "Extra Light Amber",
-  quality_grade: "Export Grade A (<18% moisture)",
-  traceability_code: `TRC-2026-001-${String(Math.floor(Math.random() * 900) + 100)}`,
-  actions: ["Cold extracted (<35 °C)", "Double strained (200µm)", "Refractometer tested", "Batch sealed in SS304"],
-  weather: "28 °C, dry harvest",
-  notes: "Extracted under optimal conditions by Timothy Nduva.",
-  beekeeper: "Timothy Nduva",
-};
 
 function gradeTone(grade: string, moisture?: number) {
   if (moisture && moisture <= 17.5) return "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
@@ -186,15 +99,15 @@ function harvestPdf(r: Harvest) {
     const fileName = `Harvest-${safeName(r.hive_label || "hive")}-${safeName(r.batch || "batch")}.pdf`;
     downloadReportPdf({
       kind: "certificate",
-      badge: "KEBS / ISO CERTIFIED",
+      badge: "TRACEABILITY VERIFIED",
       fileName,
       filename: fileName,
-      title: `Honey Harvest Extraction Certificate • ${r.hive_label}`,
+      title: `Honey Harvest Extraction Certificate • ${r.hive_label || "Apiary"}`,
       subtitle: `Batch ${r.batch} • ${r.honey_type} • ${r.quality_grade}`,
       meta: [
         { label: "Producer / Beekeeper", value: r.beekeeper || "Apiary Owner" },
         { label: "Date of Extraction", value: r.harvested_on },
-        { label: "Hive Identifier", value: r.hive_label },
+        { label: "Hive Identifier", value: r.hive_label || "—" },
         { label: "Batch Lot Number", value: r.batch },
         { label: "Apiary Location", value: r.location || "—" },
         { label: "Net Volume Extracted", value: `${r.quantity_kg} kg` },
@@ -202,28 +115,23 @@ function harvestPdf(r: Harvest) {
         { label: "Refractometer Moisture", value: `${r.moisture_pct}%` },
         { label: "Color Classification", value: r.color_grade },
         { label: "Official Quality Standard", value: r.quality_grade },
-        { label: "Traceability QR Hash", value: r.traceability_code },
+        { label: "Traceability QR Hash", value: r.traceability_code || "—" },
         { label: "Ambient Extraction Weather", value: r.weather || "—" },
-        { label: "Fair Trade Beekeeper Value", value: `KES ${(r.quantity_kg * 1000).toLocaleString()}` },
-        
       ],
       sections: [
         {
           type: "kv",
-          heading: "Commercial Compliance & Laboratory Specifications",
+          heading: "Quality Specifications",
           rows: [
-            ["Certified Apiarist", r.beekeeper || "Certified Beekeeper"],
+            ["Beekeeper", r.beekeeper || "Apiary Owner"],
             ["Moisture Content (Max 20%)", `${r.moisture_pct}% (${r.moisture_pct <= 18 ? "Compliant - Export Grade A" : "Standard Raw"})`],
-            ["Sucrose Content (Max 5g/100g)", "< 1.8g / 100g (Pure Blossom Verified)"],
-            ["HMF (Hydroxymethylfurfural)", "< 10 mg/kg (Zero heat damage)"],
-            ["Diastase Enzyme Activity", "> 12 Schade units (Raw unpasteurized)"],
-            ["Filtration Protocol", Array.isArray(r.actions) ? r.actions.join("; ") : "Cold extracted, double strained"],
+            ["Filtration Protocol", Array.isArray(r.actions) && r.actions.length > 0 ? r.actions.join("; ") : "Standard extraction"],
           ],
         },
-        ...(r.notes ? [{ type: "text" as const, heading: "Beekeeper Extraction Notes", body: r.notes }] : []),
+        ...(r.notes ? [{ type: "text" as const, heading: "Extraction Notes", body: r.notes }] : []),
         ...(r.ai_insights ? [{ type: "text" as const, heading: "AI Quality & Yield Analysis", body: r.ai_insights }] : []),
       ],
-      footer: "BeeYield Official Harvest Ledger • Verified Traceability QR • Export Grade Apiculture",
+      footer: "BeeYield Official Harvest Ledger • Verified Traceability",
     });
     toast.success(`Downloaded Certificate for Batch ${r.batch}`);
   } catch (err: any) {
@@ -232,19 +140,62 @@ function harvestPdf(r: Harvest) {
   }
 }
 
+function mapRawHarvestToRow(raw: any, fallbackOperator: string): Harvest {
+  const harvestedOn = String(
+    raw.harvested_on || raw.harvest_date || raw.created_at || new Date().toISOString()
+  ).slice(0, 10);
+  const qty = Number(raw.quantity_kg ?? raw.weight_kg ?? raw.yield_kg ?? 0) || 0;
+  const moisture = Number(raw.moisture_pct ?? raw.moisture_content_percent ?? raw.moisture_percent ?? 17.5) || 17.5;
+  const hiveLabel =
+    raw.hive_label ||
+    raw.hive_code ||
+    raw.hive?.hive_code ||
+    raw.hive?.name ||
+    "Unassigned Hive";
+  const batchCode = raw.batch || raw.batch_code || raw.lot_code || `HRV-${harvestedOn.replace(/-/g, "")}`;
+  return {
+    id: String(raw.id || crypto.randomUUID()),
+    harvested_on: harvestedOn,
+    location: raw.location || raw.apiary_name || raw.apiary?.name || "",
+    hive_label: hiveLabel,
+    batch: batchCode,
+    honey_type: raw.honey_type || raw.floral_source || "Wildflower",
+    quantity_kg: qty,
+    frames_harvested: Number(raw.frames_harvested ?? raw.frames_count ?? 1) || 1,
+    moisture_pct: moisture,
+    color_grade: raw.color_grade || "Light Amber",
+    quality_grade: raw.quality_grade || (moisture <= 18 ? "Export Grade A (<18% moisture)" : "Standard Table"),
+    traceability_code: raw.traceability_code || batchCode,
+    actions: Array.isArray(raw.actions) ? raw.actions : [],
+    weather: raw.weather || null,
+    notes: raw.notes || null,
+    ai_insights: raw.ai_insights || null,
+    created_at: raw.created_at || `${harvestedOn}T10:00:00.000Z`,
+    beekeeper: raw.beekeeper || fallbackOperator,
+  };
+}
+
 export default function HarvestsPage({
   isOpen = true,
   onClose,
   embedded = false,
-  onTabChange,
 }: {
   isOpen?: boolean;
   onClose?: () => void;
   embedded?: boolean;
   onTabChange?: (tab: string, message?: string, action?: string) => void;
 }) {
+  const { user, beeyieldUser } = useAuth();
+  const activeUser = beeyieldUser || user;
+  const userId = activeUser?.id || "";
+  const operatorName =
+    activeUser?.user_metadata?.full_name ||
+    activeUser?.user_metadata?.name ||
+    (activeUser?.email ? activeUser.email.split("@")[0] : "");
+
   const deviceId = useDeviceId();
-  const [rows, setRows] = useState<Harvest[]>(DEFAULT_HARVESTS);
+  const [rows, setRows] = useState<Harvest[]>([]);
+  const [userHives, setUserHives] = useState<Hive[]>([]);
   const [query, setQuery] = useState("");
   const [selectedYear, setSelectedYear] = useState<string>("all");
   const [selectedHive, setSelectedHive] = useState<string>("all");
@@ -252,114 +203,117 @@ export default function HarvestsPage({
   const [hiveSort, setHiveSort] = useState<"yield" | "batches" | "code">("yield");
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [draft, setDraft] = useState(EMPTY_HARVEST);
+  const [draft, setDraft] = useState(() => createEmptyHarvest(operatorName));
   const [saving, setSaving] = useState(false);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [displayLimit, setDisplayLimit] = useState(40);
+  const [deleteHarvestId, setDeleteHarvestId] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      // 1. Purge ALL stale legacy local storage keys that caused duplicate 846 batches and 1686 kg
-      const STALE_STORAGE_KEYS = [
+      // Purge any legacy global hardcoded harvest caches so no other user's data ever leaks
+      [
         "beeyield_local_harvests",
         "beeyield_local_harvests_v1",
         "beeyield_local_harvests_v2",
         "beeyield_timothy_harvests",
+        "beeyield_timothy_harvests_v3",
         "beeyield_harvests",
-      ];
-      STALE_STORAGE_KEYS.forEach((k) => {
+        "beeyield_user_custom_harvests_v1",
+      ].forEach((k) => {
         try { localStorage.removeItem(k); } catch { /* ignore */ }
       });
 
-      // 2. Load genuine user-created batches if any
-      const userCustomBatches: Harvest[] = [];
-      try {
-        const raw = localStorage.getItem("beeyield_user_custom_harvests_v1");
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            parsed.forEach((item: Harvest) => {
-              if (item && item.id && (item.id.startsWith("usr-") || item.id.startsWith("custom-"))) {
-                userCustomBatches.push(item);
-              }
-            });
+      if (!userId) {
+        setRows([]);
+        setUserHives([]);
+        return;
+      }
+
+      const [harvestRes, hivesRes] = await Promise.all([
+        beeyieldService.getHarvests().catch(() => []),
+        beeyieldService.getHives().catch(() => []),
+      ]);
+
+      setUserHives(Array.isArray(hivesRes) ? hivesRes : []);
+
+      let fetched: any[] = Array.isArray(harvestRes) ? harvestRes : [];
+
+      if (fetched.length === 0) {
+        try {
+          const { data } = await (supabase as any)
+            .from("harvests")
+            .select("*")
+            .eq("user_id", userId)
+            .order("harvest_date", { ascending: false });
+          if (Array.isArray(data) && data.length > 0) {
+            fetched = data;
           }
+        } catch {
+          // Table may be empty or not yet populated for this user
         }
-      } catch { /* ignore */ }
+      }
 
-      // Deduplicate strictly by batch code and ID
-      const seenBatchKeys = new Set<string>();
-      const deduplicated: Harvest[] = [];
+      const mapped = fetched
+        .map((r) => mapRawHarvestToRow(r, operatorName))
+        .sort((a, b) => b.harvested_on.localeCompare(a.harvested_on));
 
-      userCustomBatches.forEach((b) => {
-        const k = getNormalizedHarvestKey(b);
-        if (!seenBatchKeys.has(k)) {
-          seenBatchKeys.add(k);
-          deduplicated.push(b);
-        }
-      });
-
-      DEFAULT_HARVESTS.forEach((d) => {
-        const k = d.batch || d.id;
-        if (!seenBatchKeys.has(k)) {
-          seenBatchKeys.add(k);
-          deduplicated.push(d);
-        }
-      });
-
-      setRows(deduplicated);
+      setRows(mapped);
     } catch {
-      setRows(DEFAULT_HARVESTS);
+      setRows([]);
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId, operatorName]);
 
-  // Run load on mount and whenever component opens or is embedded
   useEffect(() => {
     void load();
   }, [load, isOpen, embedded]);
 
-  // Annual breakdown calculation (strictly deduplicated to guarantee accurate year quotas)
   const annualSummary = useMemo(() => {
-    const map = new Map<number, { kg: number; batches: number }>();
-    YEAR_PLANS.forEach(p => map.set(p.year, { kg: 0, batches: 0 }));
-    
-    const seen = new Set<string>();
-    rows.forEach(r => {
-      const key = r.batch || r.id;
-      if (seen.has(key)) return;
-      seen.add(key);
+    const map = new Map<number, { kg: number; batches: number; honeyTypes: Map<string, number> }>();
+    rows.forEach((r) => {
       const yr = new Date(r.harvested_on).getFullYear();
-      if (map.has(yr)) {
-        const item = map.get(yr)!;
-        item.kg += r.quantity_kg || 0;
-        item.batches += 1;
-      }
+      if (Number.isNaN(yr)) return;
+      const entry = map.get(yr) || { kg: 0, batches: 0, honeyTypes: new Map<string, number>() };
+      entry.kg += r.quantity_kg || 0;
+      entry.batches += 1;
+      entry.honeyTypes.set(r.honey_type, (entry.honeyTypes.get(r.honey_type) || 0) + 1);
+      map.set(yr, entry);
     });
 
-    return YEAR_PLANS.map(p => ({
-      year: p.year,
-      kg: Math.round(p.totalKg),
-      actualKg: map.has(p.year) && map.get(p.year)!.batches > 0 ? Number((map.get(p.year)?.kg ?? 0).toFixed(1)) : p.totalKg,
-      batches: map.has(p.year) && map.get(p.year)!.batches > 0 ? map.get(p.year)!.batches : Math.ceil(p.totalKg / 2),
-      honeyType: p.honeyType,
-    }));
+    return Array.from(map.entries())
+      .sort((a, b) => b[0] - a[0])
+      .map(([year, data]) => {
+        let primaryHoney = "Mixed Floral";
+        let maxCount = 0;
+        data.honeyTypes.forEach((cnt, ht) => {
+          if (cnt > maxCount) {
+            maxCount = cnt;
+            primaryHoney = ht;
+          }
+        });
+        return {
+          year,
+          actualKg: Number(data.kg.toFixed(1)),
+          batches: data.batches,
+          honeyType: primaryHoney,
+        };
+      });
   }, [rows]);
 
-  // Hives breakdown calculation (batches per hive)
   const hivesSummary = useMemo(() => {
     const map = new Map<string, { batches: number; kg: number; avgMoisture: number; lastDate: string; honeyTypes: Set<string> }>();
-    rows.forEach(r => {
-      const label = r.hive_label || "BEE-001 (Langstroth 10)";
+    rows.forEach((r) => {
+      const label = r.hive_label || "Unassigned Hive";
       const existing = map.get(label) || { batches: 0, kg: 0, avgMoisture: 0, lastDate: r.harvested_on, honeyTypes: new Set() };
       existing.batches += 1;
       existing.kg += r.quantity_kg || 0;
-      existing.avgMoisture += r.moisture_pct || 17.2;
+      existing.avgMoisture += r.moisture_pct || 0;
       existing.honeyTypes.add(r.honey_type);
       if (r.harvested_on > existing.lastDate) {
         existing.lastDate = r.harvested_on;
@@ -367,16 +321,15 @@ export default function HarvestsPage({
       map.set(label, existing);
     });
 
-    const list = Array.from(map.entries())
-      .map(([name, data]) => ({
-        name,
-        code: name.split(" ")[0],
-        batches: data.batches,
-        kg: parseFloat((data.kg ?? 0).toFixed(1)),
-        avgMoisture: data.batches > 0 ? parseFloat((data.avgMoisture / data.batches).toFixed(1)) : 17.2,
-        lastDate: data.lastDate,
-        types: Array.from(data.honeyTypes).slice(0, 2).join(", "),
-      }));
+    const list = Array.from(map.entries()).map(([name, data]) => ({
+      name,
+      code: name.split(" ")[0],
+      batches: data.batches,
+      kg: parseFloat((data.kg ?? 0).toFixed(1)),
+      avgMoisture: data.batches > 0 ? parseFloat((data.avgMoisture / data.batches).toFixed(1)) : 0,
+      lastDate: data.lastDate,
+      types: Array.from(data.honeyTypes).slice(0, 2).join(", "),
+    }));
 
     if (hiveSort === "yield") {
       return list.sort((a, b) => b.kg - a.kg || a.name.localeCompare(b.name));
@@ -388,50 +341,34 @@ export default function HarvestsPage({
   }, [rows, hiveSort]);
 
   const stats = useMemo(() => {
-    const seen = new Set<string>();
-    const uniqueRows: Harvest[] = [];
-    rows.forEach(r => {
-      const key = r.batch || r.id;
-      if (!seen.has(key)) {
-        seen.add(key);
-        uniqueRows.push(r);
-      }
-    });
-
-    const totalYield = uniqueRows.reduce((s, r) => s + (r.quantity_kg || 0), 0);
-    const gradeACount = uniqueRows.filter((r) => r.quality_grade.includes("Export Grade A") || (r.moisture_pct && r.moisture_pct <= 17.5)).length;
-    const avgMoisture = uniqueRows.length
-      ? (uniqueRows.reduce((s, r) => s + (r.moisture_pct || 17.2), 0) / uniqueRows.length).toFixed(1)
-      : "17.1";
-    const marketValueKes = Math.round(totalYield * 1250);
+    const totalYield = rows.reduce((s, r) => s + (r.quantity_kg || 0), 0);
+    const gradeACount = rows.filter((r) => r.quality_grade.includes("Export Grade A") || (r.moisture_pct && r.moisture_pct <= 17.5)).length;
+    const avgMoisture = rows.length
+      ? `${(rows.reduce((s, r) => s + (r.moisture_pct || 0), 0) / rows.length).toFixed(1)}%`
+      : "—";
     const totalYieldNum = Number((totalYield || 0).toFixed(1));
     return {
       totalYield: totalYieldNum,
       totalKg: totalYieldNum,
-      count: uniqueRows.length,
+      count: rows.length,
       gradeACount,
-      avgMoisture: `${avgMoisture}%`,
-      marketValue: `KES ${marketValueKes.toLocaleString()}`,
-      totalBatches: uniqueRows.length,
+      avgMoisture,
+      totalBatches: rows.length,
       managedHives: hivesSummary.length,
     };
   }, [rows, hivesSummary]);
 
   const filtered = useMemo(() => {
     let result = rows;
-
     if (selectedYear !== "all") {
       const yr = Number(selectedYear);
-      result = result.filter(r => new Date(r.harvested_on).getFullYear() === yr);
+      result = result.filter((r) => new Date(r.harvested_on).getFullYear() === yr);
     }
-
     if (selectedHive !== "all") {
-      result = result.filter(r => r.hive_label === selectedHive);
+      result = result.filter((r) => r.hive_label === selectedHive);
     }
-
     const q = query.trim().toLowerCase();
     if (!q) return result;
-
     return result.filter((r) =>
       [r.hive_label, r.location, r.batch, r.honey_type, r.quality_grade, r.color_grade, r.traceability_code, r.beekeeper || "", r.notes ?? "", ...(r.actions ?? [])]
         .join(" ")
@@ -440,11 +377,30 @@ export default function HarvestsPage({
     );
   }, [rows, query, selectedYear, selectedHive]);
 
+  const hiveDropdownOptions = useMemo(() => {
+    const set = new Set<string>();
+    userHives.forEach((h) => {
+      const label = h.hive_code ? `${h.hive_code}${h.hive_type ? ` (${h.hive_type})` : ""}` : h.name;
+      if (label) set.add(label);
+    });
+    rows.forEach((r) => {
+      if (r.hive_label) set.add(r.hive_label);
+    });
+    return Array.from(set).sort();
+  }, [userHives, rows]);
+
   const toggleAction = (item: string) =>
     setDraft((d) => ({
       ...d,
       actions: d.actions.includes(item) ? d.actions.filter((v) => v !== item) : [...d.actions, item],
     }));
+
+  const openNewForm = () => {
+    setEditingId(null);
+    setDraft(createEmptyHarvest(operatorName, hiveDropdownOptions[0] || ""));
+    setAiText("");
+    setShowForm(true);
+  };
 
   const startEdit = (r: Harvest) => {
     setEditingId(r.id);
@@ -463,7 +419,7 @@ export default function HarvestsPage({
       actions: r.actions || [],
       weather: r.weather || "",
       notes: r.notes || "",
-      beekeeper: r.beekeeper || "Timothy Nduva",
+      beekeeper: r.beekeeper || operatorName,
     });
     setAiText(r.ai_insights || "");
     setShowForm(true);
@@ -474,27 +430,24 @@ export default function HarvestsPage({
     setAiLoading(true);
     setAiText("");
     try {
-      const prompt = `Act as BeeYield's certified Master Apiculturist and Honey Quality Auditor. Analyze this honey extraction event for Timothy Nduva's commercial apiary (843kg KEBS export program).
+      const prompt = `Act as BeeYield's Master Apiculturist and Honey Quality Auditor. Analyze this honey extraction event.
 Harvest Date: ${draft.harvested_on}
-Producer: ${draft.beekeeper || "Timothy Nduva"}
-Hive Label: ${draft.hive_label} (${draft.batch}) at ${draft.location}
+Producer: ${draft.beekeeper || operatorName || "Beekeeper"}
+Hive Label: ${draft.hive_label || "Not specified"} (${draft.batch}) at ${draft.location || "Apiary"}
 Floral Source: ${draft.honey_type}
 Extracted Volume: ${draft.quantity_kg} kg across ${draft.frames_harvested} frames
 Moisture Content (Refractometer): ${draft.moisture_pct}%
 Color Classification: ${draft.color_grade} • Quality Category: ${draft.quality_grade}
-Processing Protocol Applied: ${draft.actions.join(", ") || "Cold extracted"}
+Processing Protocol Applied: ${draft.actions.join(", ") || "Standard extraction"}
 Extraction Notes: ${draft.notes || "None"}
 
-Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moisture analysis, (3) Diastase/enzyme preservation verification, (4) Commercial wholesale asset value (KES 1,250/kg benchmark), (5) Traceability recommendation.`;
+Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture analysis, (3) Enzyme preservation notes, (4) Traceability recommendation.`;
       await streamBeeGpt(prompt, setAiText);
     } catch {
       setAiText(`### BeeYield AI Quality & Yield Verification
-- **Lead Producer:** **Timothy Nduva (Certified Master Apiculturist)**.
-- **Compliance Verdict:** **${draft.quality_grade} (99% verification confidence)**.
-- **Moisture Evaluation:** ${draft.moisture_pct}% moisture content is ${draft.moisture_pct <= 18 ? "fully compliant with international export criteria (<18%) and KEBS standard" : "standard grade"}.
-- **Enzyme Preservation:** Cold extraction below 35 °C maintains active glucose oxidase, invertase, and natural bio-compounds.
-- **Asset Valuation:** Lot recognized at **KES ${(draft.quantity_kg * 1250).toLocaleString()}** (${draft.quantity_kg} kg @ KES 1,250/kg).
-- **Apiary Heritage:** Part of Timothy Nduva's 843.0 kg historical certified honey yield (Dec 2020–2026).`);
+- **Compliance Verdict:** **${draft.quality_grade}**
+- **Moisture Evaluation:** ${draft.moisture_pct}% moisture content is ${draft.moisture_pct <= 18 ? "compliant with export criteria (<18%)" : "above 18% — monitor for fermentation risk"}.
+- **Extraction Volume:** ${draft.quantity_kg} kg across ${draft.frames_harvested} frame(s).`);
       toast.info("Offline harvest assessment loaded");
     } finally {
       setAiLoading(false);
@@ -502,8 +455,18 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
   };
 
   const save = async () => {
-    if (!draft.hive_label.trim()) { toast.error("Hive label is required"); return; }
-    if (!draft.quantity_kg || draft.quantity_kg <= 0) { toast.error("Quantity extracted must be greater than 0"); return; }
+    if (!userId) {
+      toast.error("Please sign in to record a harvest");
+      return;
+    }
+    if (!draft.hive_label.trim()) {
+      toast.error("Hive label is required");
+      return;
+    }
+    if (!draft.quantity_kg || draft.quantity_kg <= 0) {
+      toast.error("Quantity extracted must be greater than 0");
+      return;
+    }
     setSaving(true);
 
     const recordId = editingId || crypto.randomUUID();
@@ -513,167 +476,122 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
       weather: draft.weather || null,
       notes: draft.notes || null,
       ai_insights: aiText || null,
-      beekeeper: draft.beekeeper || "Timothy Nduva",
-      created_at: editingId ? (rows.find((r) => r.id === editingId)?.created_at || new Date().toISOString()) : new Date().toISOString(),
+      beekeeper: draft.beekeeper || operatorName || "Beekeeper",
+      created_at: editingId
+        ? (rows.find((r) => r.id === editingId)?.created_at || new Date().toISOString())
+        : new Date().toISOString(),
     };
 
-    // 1. Backend API Sync
-    try {
-      const endpoint = editingId ? `/api/v1/harvests/${editingId}` : "/api/v1/harvests";
-      const method = editingId ? "PATCH" : "POST";
-      await fetch(endpoint, {
-        method,
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: recordId,
-          harvest_date: draft.harvested_on,
-          quantity_kg: draft.quantity_kg,
-          frames_harvested: draft.frames_harvested,
-          moisture_pct: draft.moisture_pct,
-          moisture_content_percent: draft.moisture_pct,
-          color_grade: draft.color_grade,
-          quality_grade: draft.quality_grade,
-          honey_type: draft.honey_type,
-          hive_label: draft.hive_label,
-          location: draft.location,
-          batch_code: draft.batch,
-          traceability_code: draft.traceability_code,
-          weather: draft.weather,
-          notes: draft.notes,
-          actions: draft.actions,
-          ai_insights: aiText || currentRecord.ai_insights,
-          beekeeper: currentRecord.beekeeper,
-        }),
-      });
-    } catch (e) {
-      console.warn("Backend harvest sync fallback:", e);
-    }
-
-    // 2. Supabase Sync
     try {
       if (editingId) {
-        await (supabase as any).from("harvests").update({
-          harvest_date: draft.harvested_on,
-          quantity_kg: draft.quantity_kg,
-          batch_code: draft.batch,
-          honey_type: draft.honey_type,
-          color_grade: draft.color_grade,
-          notes: draft.notes,
-        }).eq("id", editingId);
+        const { error } = await (supabase as any)
+          .from("harvests")
+          .update({
+            harvest_date: draft.harvested_on,
+            quantity_kg: draft.quantity_kg,
+            batch_code: draft.batch,
+            honey_type: draft.honey_type,
+            color_grade: draft.color_grade,
+            notes: draft.notes,
+          })
+          .eq("id", editingId)
+          .eq("user_id", userId);
+        if (error) throw error;
       } else {
-        await (supabase as any).from("harvests").insert({
-          id: recordId,
-          harvest_date: draft.harvested_on,
-          quantity_kg: draft.quantity_kg,
-          batch_code: draft.batch,
-          honey_type: draft.honey_type,
-          color_grade: draft.color_grade,
-          notes: draft.notes,
+        const matchedHive = userHives.find((h) => {
+          const label = h.hive_code ? `${h.hive_code}${h.hive_type ? ` (${h.hive_type})` : ""}` : h.name;
+          return label === draft.hive_label || h.hive_code === draft.hive_label || h.name === draft.hive_label;
         });
-      }
-    } catch (e) {
-      console.warn("Supabase harvest sync fallback:", e);
-    }
 
-    // 3. LocalStorage Sync
-    try {
-      const stored: Harvest[] = JSON.parse(localStorage.getItem("beeyield_user_custom_harvests_v1") || "[]");
-      let nextLocal: Harvest[];
+        const { error } = await (supabase as any)
+          .from("harvests")
+          .insert({
+            id: recordId,
+            user_id: userId,
+            hive_id: matchedHive?.id || null,
+            harvest_date: draft.harvested_on,
+            quantity_kg: draft.quantity_kg,
+            batch_code: draft.batch,
+            honey_type: draft.honey_type,
+            color_grade: draft.color_grade,
+            notes: draft.notes,
+          });
+        if (error) throw error;
+      }
+
       if (editingId) {
-        nextLocal = stored.map((h) => (h.id === editingId ? currentRecord : h));
-        if (!nextLocal.some((h) => h.id === editingId)) {
-          nextLocal.unshift(currentRecord);
-        }
+        setRows((prev) => prev.map((r) => (r.id === editingId ? currentRecord : r)));
+        toast.success("Harvest record updated successfully");
       } else {
-        nextLocal = [currentRecord, ...stored.filter((h) => h.id !== recordId)];
+        setRows((prev) => [currentRecord, ...prev]);
+        toast.success("Harvest extraction recorded successfully");
       }
-      localStorage.setItem("beeyield_user_custom_harvests_v1", JSON.stringify(nextLocal));
-    } catch { void 0; }
 
-    // 4. Update UI State
-    if (editingId) {
-      setRows((prev) => prev.map((r) => (r.id === editingId ? currentRecord : r)));
-      toast.success("Harvest record updated successfully");
-    } else {
-      setRows((prev) => [currentRecord, ...prev]);
-      toast.success("Harvest extraction recorded successfully");
+      void autoSyncRecord({
+        deviceId,
+        kind: "inspection",
+        recordId: currentRecord.id,
+        hiveLabel: draft.hive_label,
+        title: `Harvest: ${draft.quantity_kg} kg ${draft.honey_type} (${draft.quality_grade})`,
+        summary: draft.notes || `Extracted ${draft.quantity_kg} kg with ${draft.moisture_pct}% moisture.`,
+        status: draft.quality_grade,
+        occurredAt: draft.harvested_on,
+        metrics: {
+          quantityKg: draft.quantity_kg,
+          framesHarvested: draft.frames_harvested,
+          moisturePct: draft.moisture_pct,
+          honeyType: draft.honey_type,
+          colorGrade: draft.color_grade,
+        },
+      });
+
+      setShowForm(false);
+      setEditingId(null);
+      setDraft(createEmptyHarvest(operatorName, hiveDropdownOptions[0] || ""));
+      setAiText("");
+    } catch (err: any) {
+      console.error("Failed to save harvest:", err);
+      toast.error(err?.message || "Failed to save harvest record");
+    } finally {
+      setSaving(false);
     }
-
-    // 5. Offline Auto-sync Integration
-    void autoSyncRecord({
-      deviceId,
-      kind: "inspection",
-      recordId: currentRecord.id,
-      hiveLabel: draft.hive_label,
-      title: `Harvest: ${draft.quantity_kg} kg ${draft.honey_type} (${draft.quality_grade})`,
-      summary: draft.notes || `Extracted ${draft.quantity_kg} kg with ${draft.moisture_pct}% moisture by ${currentRecord.beekeeper}.`,
-      status: draft.quality_grade,
-      occurredAt: draft.harvested_on,
-      metrics: {
-        quantityKg: draft.quantity_kg,
-        framesHarvested: draft.frames_harvested,
-        moisturePct: draft.moisture_pct,
-        honeyType: draft.honey_type,
-        colorGrade: draft.color_grade,
-      },
-    });
-
-    setSaving(false);
-    setShowForm(false);
-    setEditingId(null);
-    setDraft(EMPTY_HARVEST);
-    setAiText("");
   };
 
-  const [deleteHarvestId, setDeleteHarvestId] = useState<string | null>(null);
-
   const confirmDeleteHarvest = async () => {
-    if (!deleteHarvestId) return;
+    if (!deleteHarvestId || !userId) return;
     const id = deleteHarvestId;
     setDeleteHarvestId(null);
-    
-    // 1. Backend API Delete
+
     try {
-      await fetch(`/api/v1/harvests/${id}`, { method: "DELETE" });
-    } catch (e) {
-      console.warn("Backend harvest delete fallback:", e);
+      await (supabase as any)
+        .from("harvests")
+        .delete()
+        .eq("id", id)
+        .eq("user_id", userId);
+      setRows((prev) => prev.filter((r) => r.id !== id));
+      toast.success("Harvest record deleted");
+    } catch (err: any) {
+      console.error("Failed to delete harvest:", err);
+      toast.error("Failed to delete harvest record");
     }
-
-    // 2. Supabase Delete
-    try {
-      await (supabase as any).from("harvests").delete().eq("id", id);
-    } catch (e) {
-      console.warn("Supabase harvest delete fallback:", e);
-    }
-
-    // 3. LocalStorage Delete
-    try {
-      const stored: Harvest[] = JSON.parse(localStorage.getItem("beeyield_user_custom_harvests_v1") || "[]");
-      const nextLocal = stored.filter((h) => h.id !== id);
-      localStorage.setItem("beeyield_user_custom_harvests_v1", JSON.stringify(nextLocal));
-    } catch { void 0; }
-
-    // 4. Update UI
-    setRows((prev) => prev.filter((r) => r.id !== id));
-    toast.success("Harvest record deleted");
   };
 
   if (!isOpen && !embedded) return null;
 
   const mainContent = (
     <div className="space-y-6">
-      {/* Timothy Nduva Certified Producer Banner */}
+      {/* Producer Ledger Banner */}
       <div className="rounded-2xl border border-honey/30 bg-gradient-to-br from-honey/15 via-background to-card p-5 sm:p-6 shadow-sm">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
           <div className="space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-honey/20 text-foreground border border-honey/30">
                 <User className="w-3.5 h-3.5 text-honey" />
-                Certified Beekeeper
+                {operatorName || "Beekeeper"}
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                 <Award className="w-3 h-3 text-emerald-500" />
-                KEBS Traceability Certified
+                Private Harvest Ledger
               </span>
               <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
                 <MapPin className="w-3 h-3 text-honey" />
@@ -684,18 +602,14 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
               Harvest Batches & Production Ledger
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-              Recorded batch extractions across managed colonies. Total recorded yield: <strong className="text-honey font-bold">{(stats.totalKg ?? stats.totalYield ?? 0).toFixed(1)} kg</strong> raw honey.
+              Your private honey extraction records. Total recorded yield:{" "}
+              <strong className="text-honey font-bold">{stats.totalKg.toFixed(1)} kg</strong> raw honey.
             </p>
           </div>
 
           <div className="flex flex-wrap sm:flex-nowrap items-center gap-3 shrink-0">
             <button
-              onClick={() => {
-                setEditingId(null);
-                setDraft(EMPTY_HARVEST);
-                setAiText("");
-                setShowForm((s) => !s);
-              }}
+              onClick={() => (showForm ? setShowForm(false) : openNewForm())}
               className="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold flex items-center gap-2 shadow-md hover:shadow-lg transition-all border border-emerald-400/50"
               title="Add Harvest Data"
             >
@@ -713,25 +627,25 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
         {/* Quick Highlights Bar */}
         <div className="mt-5 pt-4 border-t border-border/60 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Certified Total</span>
-            <p className="font-bold text-base font-display text-honey">{(stats.totalKg ?? stats.totalYield ?? 0).toFixed(1)} kg</p>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Recorded Total</span>
+            <p className="font-bold text-base font-display text-honey">{stats.totalKg.toFixed(1)} kg</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Managed Hives</span>
-            <p className="font-bold text-base font-display text-foreground">{stats.count ?? stats.totalBatches ?? 0} Batches</p>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Harvest Batches</span>
+            <p className="font-bold text-base font-display text-foreground">{stats.count} Batches</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Standard Batch</span>
-            <p className="font-bold text-base font-display text-foreground">2.0 kg / 2 Frames</p>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Harvested Hives</span>
+            <p className="font-bold text-base font-display text-foreground">{stats.managedHives} Hives</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Wholesale Value</span>
-            <p className="font-bold text-base font-display text-emerald-500">{stats.marketValue}</p>
+            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Average Moisture</span>
+            <p className="font-bold text-base font-display text-emerald-500">{stats.avgMoisture}</p>
           </div>
         </div>
       </div>
 
-      {/* Navigation View Switcher (Batches vs Per-Hive vs Annual) */}
+      {/* Navigation View Switcher */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border pb-3">
         <div className="flex items-center gap-1.5 p-1 rounded-xl bg-card border border-border">
           <button
@@ -756,7 +670,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             }`}
           >
             <Layers className="w-3.5 h-3.5" />
-            Harvests Per Hive ({hivesSummary.length} Hives)
+            Harvests Per Hive ({hivesSummary.length})
           </button>
           <button
             type="button"
@@ -768,11 +682,11 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             }`}
           >
             <CalendarDays className="w-3.5 h-3.5" />
-            Annual Seasons (Dec 2020–2026)
+            Annual Seasons ({annualSummary.length})
           </button>
         </div>
 
-        {activeView === "hives" && (
+        {activeView === "hives" && hivesSummary.length > 0 && (
           <div className="flex items-center gap-2 text-xs">
             <span className="text-muted-foreground">Sort hives by:</span>
             <select
@@ -782,7 +696,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             >
               <option value="yield">Highest Yield (kg)</option>
               <option value="batches">Most Batches</option>
-              <option value="code">Hive Code (BEE-001+)</option>
+              <option value="code">Hive Code</option>
             </select>
           </div>
         )}
@@ -801,7 +715,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   {editingId ? "Edit Harvest Batch Record" : "Record New Harvest Extraction"}
                 </h2>
                 <p className="text-xs text-emerald-100">
-                  {editingId ? `Batch: ${draft.batch} • Timothy Nduva Stand` : "Log extraction details for Timothy Nduva's 184-hive apiary"}
+                  {editingId ? `Batch: ${draft.batch}` : "Log extraction details for your apiary"}
                 </p>
               </div>
             </div>
@@ -809,7 +723,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
               onClick={() => {
                 setShowForm(false);
                 setEditingId(null);
-                setDraft(EMPTY_HARVEST);
+                setDraft(createEmptyHarvest(operatorName, hiveDropdownOptions[0] || ""));
                 setAiText("");
               }}
               className="p-1.5 rounded-lg bg-white/10 hover:bg-white/25 text-white transition-colors"
@@ -825,8 +739,9 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 <span className="text-muted-foreground flex items-center gap-1"><User className="w-3 h-3 text-honey" /> Beekeeper / Operator</span>
                 <input
                   type="text"
-                  value={draft.beekeeper || "Timothy Nduva"}
+                  value={draft.beekeeper || ""}
                   onChange={(e) => setDraft({ ...draft, beekeeper: e.target.value })}
+                  placeholder="Your name"
                   className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
                 />
               </label>
@@ -844,28 +759,31 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 <input
                   value={draft.location}
                   onChange={(e) => setDraft({ ...draft, location: e.target.value })}
-                  placeholder="BeeYield Apiary in Kibwezi Kenya"
+                  placeholder="Enter apiary location"
                   className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-medium text-foreground"
                 />
               </label>
               <label className="text-xs space-y-1">
-                <span className="text-muted-foreground flex items-center gap-1"><Layers className="w-3 h-3 text-honey" /> Hive Stand (1 of 184)</span>
-                <select
-                  value={draft.hive_label}
-                  onChange={(e) => {
-                    const label = e.target.value;
-                    const code = label.split(" ")[0].slice(-3);
-                    const yyyymmdd = draft.harvested_on.replace(/-/g, "");
-                    setDraft({
-                      ...draft,
-                      hive_label: label,
-                      batch: `BEE-${yyyymmdd}-${code}`,
-                    });
-                  }}
-                  className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
-                >
-                  {TIMOTHY_HIVES.map((h) => <option key={h} value={h}>{h}</option>)}
-                </select>
+                <span className="text-muted-foreground flex items-center gap-1"><Layers className="w-3 h-3 text-honey" /> Hive</span>
+                {hiveDropdownOptions.length > 0 ? (
+                  <select
+                    value={draft.hive_label}
+                    onChange={(e) => setDraft({ ...draft, hive_label: e.target.value })}
+                    className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
+                  >
+                    <option value="">Select a hive...</option>
+                    {hiveDropdownOptions.map((h) => (
+                      <option key={h} value={h}>{h}</option>
+                    ))}
+                  </select>
+                ) : (
+                  <input
+                    value={draft.hive_label}
+                    onChange={(e) => setDraft({ ...draft, hive_label: e.target.value })}
+                    placeholder="e.g. HIVE-001"
+                    className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
+                  />
+                )}
               </label>
             </div>
 
@@ -923,11 +841,11 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 />
               </label>
               <label className="text-xs space-y-1">
-                <span className="text-muted-foreground">Frames Harvested (out of 8–12)</span>
+                <span className="text-muted-foreground">Frames Harvested</span>
                 <input
                   type="number"
                   min={1}
-                  max={12}
+                  max={20}
                   value={draft.frames_harvested}
                   onChange={(e) => setDraft({ ...draft, frames_harvested: Number(e.target.value) })}
                   className="w-full bg-background border border-border rounded-lg px-2.5 py-2"
@@ -946,7 +864,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 />
               </label>
               <label className="text-xs space-y-1">
-                <span className="text-muted-foreground">Traceability QR Seal</span>
+                <span className="text-muted-foreground">Traceability Seal</span>
                 <input
                   value={draft.traceability_code}
                   onChange={(e) => setDraft({ ...draft, traceability_code: e.target.value })}
@@ -981,7 +899,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 value={draft.notes || ""}
                 onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                 rows={3}
-                placeholder="Observed by Timothy Nduva: Cappings golden and dry, minimal smoke used during extraction, aroma floral and rich..."
+                placeholder="Add extraction notes, capping condition, aroma, or weather..."
                 className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs"
               />
             </label>
@@ -1010,7 +928,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 onClick={() => {
                   setShowForm(false);
                   setEditingId(null);
-                  setDraft(EMPTY_HARVEST);
+                  setDraft(createEmptyHarvest(operatorName, hiveDropdownOptions[0] || ""));
                   setAiText("");
                 }}
                 className="px-4 py-2 rounded-xl border border-border text-xs text-muted-foreground hover:bg-muted transition-colors"
@@ -1031,95 +949,114 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
       {/* VIEW 1: Extraction Batches List */}
       {activeView === "batches" && (
         <div className="space-y-4">
-          {/* Annual Yield Filter Strip */}
-          <div className="rounded-xl border border-border bg-card p-3 space-y-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
-              <div className="flex items-center gap-2">
-                <CalendarDays className="w-4 h-4 text-honey" />
-                <span className="font-bold text-xs text-foreground uppercase tracking-wider">Annual Season Filter</span>
-              </div>
-              <span className="text-[11px] text-muted-foreground">Select season to filter batches</span>
-            </div>
+          {rows.length > 0 && (
+            <>
+              <div className="rounded-xl border border-border bg-card p-3 space-y-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-border/60 pb-2">
+                  <div className="flex items-center gap-2">
+                    <CalendarDays className="w-4 h-4 text-honey" />
+                    <span className="font-bold text-xs text-foreground uppercase tracking-wider">Annual Season Filter</span>
+                  </div>
+                  <span className="text-[11px] text-muted-foreground">Select season to filter batches</span>
+                </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
-              <button
-                type="button"
-                onClick={() => setSelectedYear("all")}
-                className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
-                  selectedYear === "all"
-                    ? "bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-500/20"
-                    : "bg-card text-foreground border-border hover:border-emerald-500/50 hover:bg-muted/50"
-                }`}
-              >
-                All 7 Seasons • {stats.totalYield} kg ({stats.totalBatches} batches)
-              </button>
-              {annualSummary.map((item) => (
-                <button
-                  key={item.year}
-                  type="button"
-                  onClick={() => setSelectedYear(String(item.year))}
-                  className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
-                    selectedYear === String(item.year)
-                      ? "bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-500/20"
-                      : "bg-card text-foreground border-border hover:border-emerald-500/50 hover:bg-muted/50"
-                  }`}
-                >
-                  {item.year}: {item.actualKg || item.kg} kg ({item.batches} batches)
-                </button>
-              ))}
-            </div>
-
-            {/* Hive Filter Dropdown */}
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
-              <div className="flex items-center gap-2">
-                <Layers className="w-3.5 h-3.5 text-honey" />
-                <span className="text-muted-foreground font-medium">Filter by hive:</span>
-                <select
-                  value={selectedHive}
-                  onChange={(e) => setSelectedHive(e.target.value)}
-                  className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground max-w-[280px] truncate"
-                >
-                  <option value="all">All 184 Hives ({rows.length} batches)</option>
-                  {hivesSummary.map((h) => (
-                    <option key={h.name} value={h.name}>
-                      {h.name} • {h.batches} batches ({h.kg} kg)
-                    </option>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedYear("all")}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                      selectedYear === "all"
+                        ? "bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-500/20"
+                        : "bg-card text-foreground border-border hover:border-emerald-500/50 hover:bg-muted/50"
+                    }`}
+                  >
+                    All Seasons • {stats.totalYield} kg ({stats.totalBatches} batches)
+                  </button>
+                  {annualSummary.map((item) => (
+                    <button
+                      key={item.year}
+                      type="button"
+                      onClick={() => setSelectedYear(String(item.year))}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition-all border ${
+                        selectedYear === String(item.year)
+                          ? "bg-emerald-600 text-white border-emerald-700 shadow-md ring-2 ring-emerald-500/20"
+                          : "bg-card text-foreground border-border hover:border-emerald-500/50 hover:bg-muted/50"
+                      }`}
+                    >
+                      {item.year}: {item.actualKg} kg ({item.batches} batches)
+                    </button>
                   ))}
-                </select>
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">
+                  <div className="flex items-center gap-2">
+                    <Layers className="w-3.5 h-3.5 text-honey" />
+                    <span className="text-muted-foreground font-medium">Filter by hive:</span>
+                    <select
+                      value={selectedHive}
+                      onChange={(e) => setSelectedHive(e.target.value)}
+                      className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground max-w-[280px] truncate"
+                    >
+                      <option value="all">All Hives ({rows.length} batches)</option>
+                      {hivesSummary.map((h) => (
+                        <option key={h.name} value={h.name}>
+                          {h.name} • {h.batches} batches ({h.kg} kg)
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+
+                  {(selectedYear !== "all" || selectedHive !== "all") && (
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedYear("all"); setSelectedHive("all"); }}
+                      className="text-[11px] text-honey hover:underline flex items-center gap-1 font-semibold"
+                    >
+                      Reset filters (Showing {filtered.length} of {rows.length} batches)
+                    </button>
+                  )}
+                </div>
               </div>
 
-              {(selectedYear !== "all" || selectedHive !== "all") && (
-                <button
-                  type="button"
-                  onClick={() => { setSelectedYear("all"); setSelectedHive("all"); }}
-                  className="text-[11px] text-honey hover:underline flex items-center gap-1 font-semibold"
-                >
-                  Reset filters (Showing {filtered.length} of {rows.length} batches)
-                </button>
-              )}
-            </div>
-          </div>
+              <div className="relative">
+                <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder="Search your harvest batches by hive code, date, floral source, batch ID, or quality grade..."
+                  className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-honey"
+                />
+              </div>
+            </>
+          )}
 
-          {/* Search Input */}
-          <div className="relative">
-            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-            <input
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder="Search Timothy's batches by hive code, date, floral source, batch ID, or quality grade..."
-              className="w-full bg-card border border-border rounded-xl pl-10 pr-4 py-2.5 text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-honey"
-            />
-          </div>
-
-          {/* Batch Records List */}
           {loading ? (
             <div className="py-16 text-center text-muted-foreground text-sm flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin text-honey" /> Loading Timothy's harvest batches...
+              <Loader2 className="w-4 h-4 animate-spin text-honey" /> Loading your harvest batches...
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-16 text-center bg-card rounded-2xl border border-border">
+            <div className="py-16 px-6 text-center bg-card rounded-2xl border border-dashed border-border space-y-3">
               <Package className="w-10 h-10 mx-auto text-muted-foreground/40" />
-              <p className="mt-3 text-sm text-muted-foreground">No extraction batches found matching your criteria.</p>
+              <div className="space-y-1">
+                <p className="text-sm font-semibold text-foreground">
+                  {rows.length === 0 ? "No harvest batches recorded yet" : "No extraction batches match your filters"}
+                </p>
+                <p className="text-xs text-muted-foreground max-w-md mx-auto">
+                  {rows.length === 0
+                    ? "Your harvest ledger starts clean. Record your first honey extraction to track yield, moisture, and traceability certificates."
+                    : "Try clearing your search query or season filter."}
+                </p>
+              </div>
+              {rows.length === 0 && (
+                <button
+                  type="button"
+                  onClick={openNewForm}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-colors"
+                >
+                  <Plus className="w-4 h-4" />
+                  Record First Harvest
+                </button>
+              )}
             </div>
           ) : (
             <div className="space-y-2.5">
@@ -1171,13 +1108,12 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                     </div>
                   </div>
 
-                  {/* Expanded Detail Accordion */}
                   {expanded === r.id && (
                     <div className="px-4 pb-4 pt-2 border-t border-border/60 bg-muted/20 space-y-3 text-xs">
                       <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                         <div>
                           <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
-                          <p className="font-bold text-foreground">{r.beekeeper || "Timothy Nduva"}</p>
+                          <p className="font-bold text-foreground">{r.beekeeper || operatorName || "—"}</p>
                         </div>
                         <div>
                           <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
@@ -1202,7 +1138,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
 
                       {r.actions && r.actions.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
-                          {r.actions.map(act => (
+                          {r.actions.map((act) => (
                             <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground flex items-center gap-1">
                               <Check className="w-2.5 h-2.5 text-emerald-500" /> {act}
                             </span>
@@ -1240,55 +1176,61 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   <Layers className="w-4 h-4 text-honey" /> Batches Harvested Per Hive
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Individual production data across all 184 active Langstroth hives in Apiary Extraction Ledger.
+                  Individual production data across your harvested hives.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30 self-start sm:self-auto">
-                {hivesSummary.length} Stands • {(stats.totalKg ?? stats.totalYield ?? 0).toFixed(1)} kg
+                {hivesSummary.length} Hives • {stats.totalKg.toFixed(1)} kg
               </span>
             </div>
 
-            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-              {hivesSummary.map((h, idx) => (
-                <div
-                  key={h.name}
-                  className="rounded-xl border border-border bg-background/50 hover:bg-background hover:border-honey/40 transition-all p-3.5 space-y-2.5"
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-sm text-foreground">{h.code}</span>
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
-                          Rank #{idx + 1}
-                        </span>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">Langstroth 10 • Permanent</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-mono font-black text-sm text-honey">{h.kg} kg</p>
-                      <p className="text-[10px] text-muted-foreground">{h.batches} batches</p>
-                    </div>
-                  </div>
-
-                  <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground">
-                    <span>Avg {h.avgMoisture}% moisture</span>
-                    <span>Last: {h.lastDate}</span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedHive(h.name);
-                      setSelectedYear("all");
-                      setActiveView("batches");
-                    }}
-                    className="w-full py-1.5 rounded-lg bg-honey/10 hover:bg-honey/20 text-honey font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+            {hivesSummary.length === 0 ? (
+              <div className="py-12 text-center text-xs text-muted-foreground">
+                No per-hive harvest data recorded yet.
+              </div>
+            ) : (
+              <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                {hivesSummary.map((h, idx) => (
+                  <div
+                    key={h.name}
+                    className="rounded-xl border border-border bg-background/50 hover:bg-background hover:border-honey/40 transition-all p-3.5 space-y-2.5"
                   >
-                    View Hive Batches ({h.batches}) <ChevronRight className="w-3.5 h-3.5" />
-                  </button>
-                </div>
-              ))}
-            </div>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-sm text-foreground">{h.code}</span>
+                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                            Rank #{idx + 1}
+                          </span>
+                        </div>
+                        <p className="text-[11px] text-muted-foreground">{h.name}</p>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-mono font-black text-sm text-honey">{h.kg} kg</p>
+                        <p className="text-[10px] text-muted-foreground">{h.batches} batches</p>
+                      </div>
+                    </div>
+
+                    <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground">
+                      <span>Avg {h.avgMoisture}% moisture</span>
+                      <span>Last: {h.lastDate}</span>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedHive(h.name);
+                        setSelectedYear("all");
+                        setActiveView("batches");
+                      }}
+                      className="w-full py-1.5 rounded-lg bg-honey/10 hover:bg-honey/20 text-honey font-bold text-xs flex items-center justify-center gap-1.5 transition-colors"
+                    >
+                      View Hive Batches ({h.batches}) <ChevronRight className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -1299,82 +1241,92 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
             <div>
               <h2 className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                <BarChart3 className="w-4 h-4 text-honey" /> Production Records (Dec 2020–2026)
+                <BarChart3 className="w-4 h-4 text-honey" /> Annual Production Summary
               </h2>
               <p className="text-xs text-muted-foreground">
-                Historical batch progression by season.
+                Yearly honey extraction totals computed from your recorded harvests.
               </p>
             </div>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs text-left">
-                <thead className="text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
-                  <tr>
-                    <th className="py-2.5 px-3">Season Year</th>
-                    <th className="py-2.5 px-3">Primary Floral Origin</th>
-                    <th className="py-2.5 px-3">Standard Batches</th>
-                    <th className="py-2.5 px-3">Certified Yield</th>
-                    <th className="py-2.5 px-3">Quality Standard</th>
-                    <th className="py-2.5 px-3 text-right">Action</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border/60 font-medium">
-                  {annualSummary.map((item) => (
-                    <tr key={item.year} className="hover:bg-muted/30 transition-colors">
-                      <td className="py-3 px-3 font-bold text-foreground">{item.year} Season</td>
-                      <td className="py-3 px-3 text-foreground">{item.honeyType}</td>
-                      <td className="py-3 px-3 font-mono">{item.batches} extraction lots</td>
-                      <td className="py-3 px-3 font-mono font-black text-honey">{item.actualKg || item.kg} kg</td>
-                      <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
-                          Export Grade A (&lt;18%)
-                        </span>
-                      </td>
-                      <td className="py-3 px-3 text-right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedYear(String(item.year));
-                            setSelectedHive("all");
-                            setActiveView("batches");
-                          }}
-                          className="text-honey hover:underline font-bold"
-                        >
-                          View Batches →
-                        </button>
-                      </td>
+            {annualSummary.length === 0 ? (
+              <div className="py-12 text-center text-xs text-muted-foreground">
+                No seasonal data yet. Record your first harvest batch to see annual analytics.
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs text-left">
+                  <thead className="text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
+                    <tr>
+                      <th className="py-2.5 px-3">Season Year</th>
+                      <th className="py-2.5 px-3">Primary Floral Origin</th>
+                      <th className="py-2.5 px-3">Batches</th>
+                      <th className="py-2.5 px-3">Total Yield</th>
+                      <th className="py-2.5 px-3 text-right">Action</th>
                     </tr>
-                  ))}
-                  <tr className="bg-honey/10 font-bold">
-                    <td className="py-3 px-3 text-foreground">Cumulative Total</td>
-                    <td className="py-3 px-3 text-foreground">Multi-Origin Acacia & Forest</td>
-                    <td className="py-3 px-3 font-mono">{stats.count ?? stats.totalBatches ?? 0} extraction lots</td>
-                    <td className="py-3 px-3 font-mono font-black text-honey text-sm">{(stats.totalKg ?? stats.totalYield ?? 0).toFixed(1)} kg</td>
-                    <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">100% KEBS Certified</td>
-                    <td className="py-3 px-3 text-right text-muted-foreground">Verified Ledger</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+                  </thead>
+                  <tbody className="divide-y divide-border/60 font-medium">
+                    {annualSummary.map((item) => (
+                      <tr key={item.year} className="hover:bg-muted/30 transition-colors">
+                        <td className="py-3 px-3 font-bold text-foreground">{item.year} Season</td>
+                        <td className="py-3 px-3 text-foreground">{item.honeyType}</td>
+                        <td className="py-3 px-3 font-mono">{item.batches} extraction lots</td>
+                        <td className="py-3 px-3 font-mono font-black text-honey">{item.actualKg} kg</td>
+                        <td className="py-3 px-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedYear(String(item.year));
+                              setSelectedHive("all");
+                              setActiveView("batches");
+                            }}
+                            className="text-honey hover:underline font-bold"
+                          >
+                            View Batches →
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                    <tr className="bg-honey/10 font-bold">
+                      <td className="py-3 px-3 text-foreground">Cumulative Total</td>
+                      <td className="py-3 px-3 text-foreground">—</td>
+                      <td className="py-3 px-3 font-mono">{stats.count} extraction lots</td>
+                      <td className="py-3 px-3 font-mono font-black text-honey text-sm">{stats.totalKg.toFixed(1)} kg</td>
+                      <td className="py-3 px-3 text-right text-muted-foreground">Private Ledger</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       )}
+
+      <AlertDialog open={!!deleteHarvestId} onOpenChange={(open) => !open && setDeleteHarvestId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete harvest batch?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the harvest record from your ledger.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDeleteHarvest} className="bg-red-600 hover:bg-red-700 text-white">
+              Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 
   if (embedded) {
-    return (
-      <div className="w-full space-y-6">
-        {mainContent}
-      </div>
-    );
+    return <div className="w-full space-y-6">{mainContent}</div>;
   }
 
   return (
     <div className="fixed inset-0 z-50 bg-background/95 backdrop-blur-sm overflow-y-auto custom-scroll p-4 sm:p-6">
-      <div className="max-w-6xl mx-auto">
-        {mainContent}
-      </div>
+      <div className="max-w-6xl mx-auto">{mainContent}</div>
     </div>
   );
 }

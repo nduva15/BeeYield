@@ -41,13 +41,7 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
             try {
                 const data = await beeyieldService.getHives();
                 if (!mounted) return;
-                const isTimothy = (user?.email || '').toLowerCase().includes('timothy') || 
-                                  (user?.email || '').toLowerCase().includes('nduva') || 
-                                  !user?.id;
-                let userHives = data || [];
-                if (!isTimothy && user?.id) {
-                    userHives = userHives.filter(h => !h.user_id || h.user_id === user.id);
-                }
+                const userHives = (data || []).filter(h => !user?.id ? false : (!h.user_id || h.user_id === user.id));
                 setHives(userHives);
                 if (!selectedHiveId && userHives.length > 0) {
                     setSelectedHiveId(userHives[0].id);

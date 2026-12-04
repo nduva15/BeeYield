@@ -1,5 +1,4 @@
-import { getNormalizedHarvestKey, CANONICAL_TIMOTHY_HARVESTS } from '@/data/canonicalHarvests';
-import { isTimothyUser } from '@/lib/user-hives';
+import { getNormalizedHarvestKey } from '@/data/canonicalHarvests';
 import React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
@@ -168,45 +167,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     
 
     const userHarvests = React.useMemo(() => {
-        if (isTimothy) {
-            // Guarantee Timothy Nduva's authoritative 423 certified batches (843.0 KG)
-            // Plus any genuine new custom user batches (usr-/custom-)
-            const customBatches: Harvest[] = [];
-            const seenCustom = new Set<string>();
-
-            // 1. Check local custom harvests
-            try {
-                const rawCustom = localStorage.getItem("beeyield_user_custom_harvests_v1");
-                if (rawCustom) {
-                    const parsed = JSON.parse(rawCustom);
-                    if (Array.isArray(parsed)) {
-                        for (const item of parsed) {
-                            if (item && item.id && (item.id.startsWith("usr-") || item.id.startsWith("custom-"))) {
-                                const k = item.id;
-                                if (!seenCustom.has(k)) {
-                                    seenCustom.add(k);
-                                    customBatches.push(item);
-                                }
-                            }
-                        }
-                    }
-                }
-            } catch {}
-
-            // 2. Check server harvests for genuine custom user records only (never duplicate historical 2020-2026 batches)
-            const rawServer = harvestsQuery.data || [];
-            for (const h of rawServer) {
-                const hid = String(h.id || "");
-                if (hid.startsWith("usr-") || hid.startsWith("custom-") || (h as any).is_user_custom) {
-                    if (!seenCustom.has(hid)) {
-                        seenCustom.add(hid);
-                        customBatches.push(h);
-                    }
-                }
-            }
-
-            return [...customBatches, ...CANONICAL_TIMOTHY_HARVESTS];
-        }
+        if (!effectiveUser?.id) return [];
 
         const raw = harvestsQuery.data || [];
         const seen = new Set<string>();
@@ -220,43 +181,20 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             }
         }
 
-        if (effectiveUser?.id) {
-            const userHiveIds = new Set(loadedHives.map(hive => hive.id));
-            const userHiveCodes = new Set(loadedHives.map(hive => (hive.hive_code || '').toLowerCase()));
-            return deduped.filter(h => {
-                if ((h as any).user_id && (h as any).user_id === effectiveUser.id) return true;
-                if ((h as any).farmer_id && (h as any).farmer_id === effectiveUser.id) return true;
-                if (h.hive_id && userHiveIds.has(h.hive_id)) return true;
-                const hCode = String((h as any).hive_label || (h as any).hive_code || '').toLowerCase();
-                if (hCode && userHiveCodes.has(hCode)) return true;
-                return false;
-            });
-        }
-
-        return deduped;
-    }, [harvestsQuery.data, isTimothy, effectiveUser?.id, loadedHives]);
+        const userHiveIds = new Set(loadedHives.map(hive => hive.id));
+        const userHiveCodes = new Set(loadedHives.map(hive => (hive.hive_code || '').toLowerCase()));
+        return deduped.filter(h => {
+            if ((h as any).user_id && (h as any).user_id === effectiveUser.id) return true;
+            if ((h as any).farmer_id && (h as any).farmer_id === effectiveUser.id) return true;
+            if (h.hive_id && userHiveIds.has(h.hive_id)) return true;
+            const hCode = String((h as any).hive_label || (h as any).hive_code || '').toLowerCase();
+            if (hCode && userHiveCodes.has(hCode)) return true;
+            return false;
+        });
+    }, [harvestsQuery.data, effectiveUser?.id, loadedHives]);
 
     const userBatches = React.useMemo(() => {
-        if (isTimothy) {
-            // For Timothy, batches are derived 1:1 from userHarvests (exactly 423 verified batches on ledger)
-            return userHarvests.map(h => ({
-                id: h.batch_code || h.batch || h.id,
-                batch_code: h.batch_code || h.batch || h.id,
-                honey_type: h.honey_type || "Forest Multifloral",
-                harvest_date: h.harvest_date || h.harvested_on,
-                quantity_kg: Number(h.quantity_kg ?? (h as any).weight_kg ?? 2.0),
-                color_grade: h.color_grade || "Amber",
-                apiary: h.apiary || h.hive?.apiary || null,
-                apiary_name: h.apiary?.name || h.hive?.apiary?.name || "BeeYield Apiary in Kibwezi Kenya",
-                farmer: h.farmer || null,
-                farmer_name: h.farmer?.name || effectiveUser?.user_metadata?.full_name || effectiveUser?.user_metadata?.name || effectiveUser?.email?.split("@")[0] || "Beekeeper",
-                hive: h.hive || null,
-                verification_status: 'verified',
-                blockchain_verified: true,
-                status: 'verified',
-                harvest: h,
-            } as any));
-        }
+        if (!effectiveUser?.id) return [];
 
         const raw = batchesQuery.data || [];
         const seen = new Set<string>();
@@ -294,13 +232,9 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             }
         }
 
-        if (effectiveUser?.id) {
-            const userBatchCodes = new Set(userHarvests.map(h => h.batch_code || (h as any).batch).filter(Boolean));
-            return deduped.filter(b => userBatchCodes.has(b.batch_code));
-        }
-
-        return deduped;
-    }, [batchesQuery.data, userHarvests, isTimothy, effectiveUser?.id]);
+        const userBatchCodes = new Set(userHarvests.map(h => h.batch_code || (h as any).batch).filter(Boolean));
+        return deduped.filter(b => userBatchCodes.has(b.batch_code));
+    }, [batchesQuery.data, userHarvests, effectiveUser?.id]);
 
     const harvests = userHarvests;
     const batches = userBatches;
@@ -354,18 +288,16 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
     // Real production stats from user-logged records
     const productionSummary = React.useMemo(() => {
-        const rawHarvestedKg = userHarvests.reduce((sum, h) => sum + (Number(h.quantity_kg ?? (h as any).weight_kg ?? 0) || 0), 0);
-        const totalHarvestedKg = isTimothy ? 843.0 : rawHarvestedKg;
+        const totalHarvestedKg = userHarvests.reduce((sum, h) => sum + (Number(h.quantity_kg ?? (h as any).weight_kg ?? 0) || 0), 0);
         const leftForBeesKg = userHarvests.reduce((sum, h) => sum + (Number(h.quantity_left_for_bees_kg) || 0), 0);
-        const rawVerified = userBatches.filter(b => b.verification_status === 'verified' || b.blockchain_verified).length;
-        const verifiedBatches = isTimothy ? userBatches.length : rawVerified;
+        const verifiedBatches = userBatches.filter(b => b.verification_status === 'verified' || b.blockchain_verified).length;
 
         return {
             totalHarvestedKg,
             leftForBeesKg,
             verifiedBatches,
         };
-    }, [userBatches, userHarvests, isTimothy]);
+    }, [userBatches, userHarvests]);
 
     const { Icon: WeatherIcon } = getWeatherMeta(weather?.weatherCode ?? 2);
     const minTemp = weather?.todayMin ?? 19;
@@ -971,7 +903,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                     <div className="grid grid-cols-2 xl:grid-cols-4 gap-4">
                         {[
                             { label: 'Apiaries', value: loadedApiaries.length, icon: MapPin, hint: primaryApiary?.name || (loadedApiaries.length > 0 ? 'Active Station' : 'No apiaries registered') },
-                            { label: 'Managed Hives', value: isTimothy ? 184 : loadedHives.length, icon: Hexagon, hint: `${isTimothy ? 184 : loadedHives.length} Langstroth hives` },
+                            { label: 'Managed Hives', value: loadedHives.length, icon: Hexagon, hint: `${loadedHives.length} managed hives` },
                             { label: 'Certified Yield', value: `${productionSummary.totalHarvestedKg.toFixed(1)} KG`, icon: Scale, hint: `${userHarvests.length} harvest logs recorded` },
                             { label: 'Batches', value: userBatches.length, icon: Binary, hint: userBatches.length > 0 ? `${productionSummary.verifiedBatches} verified on ledger` : 'No batches logged' },
                         ].map((card) => (
