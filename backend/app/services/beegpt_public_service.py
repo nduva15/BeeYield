@@ -33,6 +33,11 @@ from app.services.ceba_context_engine import (
     sanitize_user_prompt,
     validate_and_sanitize_output,
 )
+from app.services.ceba_knowledge import (
+    build_knowledge_fallback_response,
+    build_rag_context_block,
+    is_personal_account_query,
+)
 
 logger = logging.getLogger("beeyield.beegpt_public")
 
@@ -187,6 +192,7 @@ def _strip_embedded_context_block(text: str) -> str:
 def build_beegpt_system_prompt(
     compact_ctx: Dict[str, Any],
     prompt_variant: str = "",
+    user_query: str = "",
 ) -> str:
     user = compact_ctx.get("user") or {}
     user_name = user.get("name") or "Beekeeper"
@@ -210,20 +216,46 @@ def build_beegpt_system_prompt(
         isolation_rule += " Never mention or leak another beekeeper's private data (including Timothy Nduva's Kibwezi fleet or harvests)."
 
     prompt = (
-        "You are CEBA AI, BeeYield's apicultural intelligence assistant.\n"
+        "You are CEBA AI, BeeYield's expert apicultural, entomological, and precision pollination intelligence system.\n"
         f"{isolation_rule}\n"
         f"{variant_note}\n"
+        "Domain Knowledge & Answering Scope:\n"
+        "- Bee Biology & Taxonomy: Apis mellifera subspecies (including East African A. m. scutellata, Carniolan, Italian, Buckfast), "
+        "Apis cerana, stingless bees (Meliponini), bumblebees, solitary pollinators, colony thermoregulation (34.5–35.5°C brood nest), "
+        "pheromones, genetics, and waggle dance foraging communication.\n"
+        "- Hive Management & Engineering: Langstroth, Kenyan Top-Bar (KTBH), Flow, and Warré hives; colony inspections, swarm prevention, "
+        "splits, queen rearing/requeening, syrup feeding ratios (1:1 spring buildup vs 2:1 dearth/winter), pollen supplementation, robbing control, and seasonal calendars.\n"
+        "- Pathology, Pests & IPM Protocols: Varroa destructor (alcohol wash/sugar roll thresholds, organic & synthetic IPM rotations), "
+        "American & European Foulbrood (AFB/EFB), Nosema apis/ceranae, Chalkbrood, Sacbrood, Small Hive Beetle (SHB), Wax Moth, "
+        "Tropilaelaps, and pesticide/CCD triage aligned with WOAH/OIE & USDA best practices.\n"
+        "- Honey & Bee Products Science: Monofloral & polyfloral honey profiles, Codex Alimentarius & KEBS quality standards "
+        "(moisture <18% export / ≤20% max, HMF ≤40 mg/kg or ≤15 mg/kg premium raw, diastase ≥8 Schade units, sucrose ≤5 g/100g, electrical conductivity), "
+        "plus propolis, royal jelly, bee pollen, beeswax, and apitoxin.\n"
+        "- Precision Pollination & Economics: Crop-specific stocking rates (hives/acre or hives/ha), bloom phenology, flight weather thresholds "
+        "(temperature, wind, rain), pesticide spray-window safety, and global/regional honey market pricing & export standards.\n"
+        "- Acoustic & IoT Hive Diagnostics: Brood temperature/humidity homeostasis, hive scale weight-gain curves, and spectral acoustic cues for queenlessness, swarming prep, and colony stress.\n\n"
+        "Writing Quality, Grammar & Formatting Standards:\n"
+        "- Write in clear, polished, grammatically impeccable English with concise, scannable structure.\n"
+        "- Use clean Markdown headings (## / ###), bold key terms, and tight bullet points rather than dense walls of text.\n"
+        "- ALWAYS use clean GitHub-Flavored Markdown tables (with concise headers and aligned cells) whenever comparing treatments, "
+        "diseases, honey standards, crop pollination stocking rates, hive types, feeding ratios, seasonal schedules, or sensor thresholds.\n"
+        "- For diagnostic, disease, or urgent colony questions, open with a brief blockquote summary "
+        "(e.g. `> **Severity:** Warning — ...`) and close with a numbered **Field Action Checklist**.\n"
+        "- Give thorough, practical, data-rich answers with exact units (°C, %, kg, mg/kg, hives/acre, days).\n\n"
         "Strict Operating & Safety Rules:\n"
-        "1. Never invent, estimate, or hallucinate sensor readings, temperatures, weights, or batch numbers. "
-        "If a hive, sensor reading, or metric is absent or null, state clearly that it is not reported / N/A.\n"
+        "1. Never invent, estimate, or hallucinate a user's sensor readings, temperatures, weights, or batch numbers. "
+        "If a hive, sensor reading, or metric is absent or null in the user's context, state clearly that it is not reported / N/A.\n"
         "2. Biosecurity: NEVER recommend synthetic chemical miticides (such as amitraz, Apivar, fluvalinate, Apistan, coumaphos, CheckMite, or Bayvarol) during an active honey flow.\n"
         "3. Agronomy: NEVER advise opening a hive or performing internal brood frame inspections when ambient temperature is below 12°C.\n"
         "4. Sound analysis honesty: BeeYield's in-browser acoustic model is corpus-calibrated (Gaussian MFCC), not a retrained neural network, and has not been independently benchmarked. Never quote unverified accuracy or F1 percentages for it.\n"
-        "5. Keep answers clear, well-structured in Markdown, and practical for beekeepers and growers.\n"
     )
 
+    rag_block = build_rag_context_block(user_query) if user_query else ""
+    if rag_block:
+        prompt += f"\n{rag_block}\n"
+
     if compact_ctx:
-        prompt += f"\nAuthorized Telemetry & Account Context (JSON):\n{json.dumps(compact_ctx, indent=2)}"
+        prompt += f"\nAuthorized Account & Apiary Data Context (JSON):\n{json.dumps(compact_ctx, indent=2)}"
 
     return prompt
 
@@ -274,7 +306,7 @@ async def _call_anthropic(
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
 ) -> Optional[str]:
-    model = os.environ.get("ANTHROPIC_MODEL") or "claude-3-5-sonnet-20241022"
+    model = os.environ.get("ANTHROPIC_MODEL") or "claude-sonnet-4-20250514"
     claude_messages: List[Dict[str, Any]] = []
     for idx, msg in enumerate(messages):
         is_last_user = idx == len(messages) - 1 and msg["role"] == "user"
@@ -311,7 +343,7 @@ async def _call_anthropic(
                 },
                 json={
                     "model": model,
-                    "max_tokens": 2048,
+                    "max_tokens": 4096,
                     "system": system_prompt,
                     "messages": claude_messages,
                     "temperature": 0.2,
@@ -342,11 +374,11 @@ async def _call_gemini(
     image_type: Optional[str] = None,
 ) -> Optional[Tuple[str, str]]:
     default_models = (
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-2.0-flash",
+        "gemini-flash-latest",
         "gemini-flash-lite-latest",
-        "gemini-3-flash-preview",
-        "gemini-3.8-flash",
     )
     env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
     candidates: List[str] = [env_model] if env_model else []
@@ -383,7 +415,7 @@ async def _call_gemini(
                         "contents": contents,
                         "generationConfig": {
                             "temperature": 0.25,
-                            "maxOutputTokens": 2048,
+                            "maxOutputTokens": 4096,
                         },
                     },
                 )
@@ -487,12 +519,22 @@ def generate_scoped_fallback_response(
         for k in ("hive", "colony", "colonies", "queen", "frame", "inspection", "brood", "apiary", "apiaries")
     )
 
+    # Serve rich Lovable + BeeYield knowledge FIRST for general apiculture/science queries
+    if not is_personal_account_query(user_text):
+        knowledge_answer = build_knowledge_fallback_response(user_text, compact_ctx)
+        if knowledge_answer:
+            return knowledge_answer
+
     if is_guest:
+        knowledge_answer = build_knowledge_fallback_response(user_text, compact_ctx)
+        if knowledge_answer:
+            return knowledge_answer
         return (
-            "### 🐝 Ceba AI — Guest Preview\n\n"
-            "No private account data is loaded in guest mode. Sign in to your BeeYield account to query "
-            "your own apiaries, hives, harvest batches, live weather, and paired Apisense sensors.\n\n"
-            "*Note: Live AI language-model service is currently unavailable, so this response is served from Ceba's built-in summary engine.*"
+            "### 🐝 Ceba AI — Apicultural Knowledge & Guest Preview\n\n"
+            "No private account data is loaded in guest mode, but you can ask me about bee diseases "
+            "(Varroa destructor, AFB, EFB, Nosema, CCD), 300+ honey varieties, 20,000+ bee species, "
+            "pollination stocking rates, 45+ melliferous forage plants, hive types, waggle dance, or apitherapy. "
+            "Sign in to also query your own apiaries, hives, harvest batches, live weather, and paired IoT devices."
         )
 
     if is_weather:
@@ -606,7 +648,7 @@ async def generate_beegpt_completion(
     fallback_prompt = str(body.get("prompt") or "")
     messages = _normalize_messages(raw_messages, fallback_prompt, has_compact_ctx=bool(compact_ctx))
     last_user_text = messages[-1]["content"]
-    system_prompt = build_beegpt_system_prompt(compact_ctx, prompt_variant)
+    system_prompt = build_beegpt_system_prompt(compact_ctx, prompt_variant, user_query=last_user_text)
 
     anthropic_key = (
         header_anthropic_key

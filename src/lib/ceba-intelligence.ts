@@ -32,6 +32,7 @@ import {
 } from "@/lib/user-hives";
 import { CANONICAL_TIMOTHY_HARVESTS } from "@/data/canonicalHarvests";
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
+import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "@/lib/ceba-knowledge";
 
 export interface HiveWeatherSummary {
   apiaryId: string;
@@ -698,6 +699,15 @@ export function matchCebaQueryDomain(
  * tailored strictly to the authenticated user's records.
  */
 export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): string {
+  // General apiculture / Lovable knowledge queries MUST be answered directly,
+  // never hijacked by the user's personal hive summary table.
+  if (!isClientPersonalAccountQuery(query)) {
+    const knowledgeAnswer = matchClientKnowledgeAnswer(query);
+    if (knowledgeAnswer) {
+      return knowledgeAnswer;
+    }
+  }
+
   const domain = matchCebaQueryDomain(query);
   const { user } = ctx;
 

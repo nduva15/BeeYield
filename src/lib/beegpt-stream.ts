@@ -6,6 +6,7 @@ import {
   buildCebaContextPrompt,
   compactCebaTelemetryContext,
 } from "./ceba-intelligence";
+import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "./ceba-knowledge";
 
 export type StreamVariant = "baseline" | "bloom-only" | "flight-only" | "bloom-flight";
 
@@ -18,6 +19,14 @@ export function generateClientAutonomousBeeAnalysis(
   telemetryCtx?: CebaTelemetryContext
 ): string {
   const lower = (prompt || "").toLowerCase();
+
+  // Answer general apiculture & Lovable trained knowledge questions directly first
+  if (!isClientPersonalAccountQuery(prompt)) {
+    const knowledgeAnswer = matchClientKnowledgeAnswer(prompt);
+    if (knowledgeAnswer) {
+      return knowledgeAnswer;
+    }
+  }
 
   // If telemetry context is provided, delegate to synthesizeCebaAnswer which enforces strict user isolation
   if (telemetryCtx) {
