@@ -180,7 +180,7 @@ export default function HarvestsPage({
   onTabChange?: (tab: string, message?: string, action?: string) => void;
 }) {
   const { user, profile } = useAuth();
-  const isTimothy = isTimothyUser(user, profile) || !user;
+  const isTimothy = isTimothyUser(user, profile);
   const deviceId = useDeviceId();
   const [rows, setRows] = useState<Harvest[]>(() =>
     isTimothy ? DEFAULT_HARVESTS : []

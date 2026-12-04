@@ -294,7 +294,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         }
       }
     } catch {}
-    if (isTimothyUser(user, profile) || !user) {
+    if (isTimothyUser(user, profile)) {
       return TIMOTHY_DEFAULT_HEALTH_RECORDS as HiveRecord[];
     }
     return [];

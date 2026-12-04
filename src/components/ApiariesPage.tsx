@@ -6744,7 +6744,7 @@ export function ApiaryDetailModal({
     } catch {
       // fallback
     }
-    return (isTimothyUser(user, profile) || !user) ? CANONICAL_KIBWEZI_HIVES : [];
+    return isTimothyUser(user, profile) ? CANONICAL_KIBWEZI_HIVES : [];
   });
 
   // Load user-specific harvests with fallback
@@ -6763,7 +6763,7 @@ export function ApiaryDetailModal({
     } catch {
       // fallback
     }
-    return (isTimothyUser(user, profile) || !user) ? CANONICAL_KIBWEZI_HARVESTS : [];
+    return isTimothyUser(user, profile) ? CANONICAL_KIBWEZI_HARVESTS : [];
   });
 
   // Sync to Supabase & localStorage whenever hives change

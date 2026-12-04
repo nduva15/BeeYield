@@ -35,7 +35,7 @@ import {
   persistScannedDeviceTelemetry,
   type ScannedDeviceReadings,
 } from "@/services/deviceReadingService";
-import { CANONICAL_TIMOTHY_APIARY } from "@/lib/user-hives";
+import { CANONICAL_TIMOTHY_APIARY, isTimothyUser } from "@/lib/user-hives";
 import { normalizeApiaryName, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 
 // International Queen Marking Color Codes
@@ -214,10 +214,10 @@ export function AddHiveModal({
           }
         }
 
-        // 3. Fallback to passed props or Canonical Timothy
+        // 3. Fallback to passed props (never leak Timothy's canonical apiary to other users)
         if (list.length === 0 && apiaries.length > 0) {
           list = apiaries;
-        } else if (list.length === 0) {
+        } else if (list.length === 0 && isTimothyUser(user)) {
           list = [{ id: CANONICAL_TIMOTHY_APIARY.id, name: CANONICAL_APIARY_NAME }];
         }
 

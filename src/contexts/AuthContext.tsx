@@ -4,6 +4,7 @@ import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 import { Session, User, AuthError, AuthMFAEnrollResponse, AuthMFAChallengeResponse, AuthMFAVerifyResponse, Factor, SupabaseClient } from '@supabase/supabase-js';
 import { buildAuthCallbackUrl, persistAuthRedirectState, readAuthCallbackState } from '@/lib/authRedirect';
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from '@/lib/googleAuth';
+import { clearQueryCache } from '@/components/QueryClientProvider';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
@@ -97,6 +98,14 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const [loading, setLoading] = useState(true);
     const [mfaRequired, setMfaRequired] = useState(false);
+    const lastUserIdRef = React.useRef<string | null>(null);
+    useEffect(() => {
+        const currentId = user?.id ?? null;
+        if (lastUserIdRef.current !== null && lastUserIdRef.current !== currentId) {
+            void clearQueryCache().catch(() => {});
+        }
+        lastUserIdRef.current = currentId;
+    }, [user?.id]);
     const [mfaFactorId, setMfaFactorId] = useState<string | null>(null);
 
     // Determine current backend based on path
@@ -460,6 +469,8 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     };
 
     const signOut = async (backend?: AuthBackend | 'all') => {
+        void clearQueryCache().catch(() => {});
+        try { localStorage.removeItem('beeyield_local_user'); } catch {}
         setMfaRequired(false);
         setMfaFactorId(null);
 
