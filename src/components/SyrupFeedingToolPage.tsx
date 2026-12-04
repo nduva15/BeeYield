@@ -79,7 +79,7 @@ export function SyrupFeedingToolPage({
   // Selected Hive state
   const [selectedHiveId, setSelectedHiveId] = useState<string>(() => {
     if (initialHiveId) return initialHiveId;
-    return allHives[0]?.id || "hive-kib-001";
+    return allHives[0]?.id || "";
   });
 
   useEffect(() => {
@@ -93,11 +93,11 @@ export function SyrupFeedingToolPage({
       allHives.find((h) => h.id === selectedHiveId) ||
       allHives.find((h) => h.code === selectedHiveId) ||
       allHives[0] ||
-      CANONICAL_TIMOTHY_HIVES[0]
+      { id: "", name: "No hive selected", code: "", hive_code: "" }
     );
   }, [allHives, selectedHiveId]);
 
-  const hiveDisplayName = selectedHive.code || selectedHive.hive_code || selectedHive.name || "beeyield 001";
+  const hiveDisplayName = selectedHive.code || selectedHive.hive_code || selectedHive.name || "No hive selected";
 
   // Local FrameSense and Notes intact navigation
   const [isFrameSenseOpen, setIsFrameSenseOpen] = useState(false);

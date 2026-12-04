@@ -49,41 +49,13 @@ export interface UnifiedApiary {
 }
 
 /**
- * Identifies whether the current user is Timothy (Apiary Owner / Founder)
+ * Multi-tenant strict DB isolation:
+ * Hardcoded founder/canonical portfolio injection is disabled so EVERY user
+ * (including admin/founder accounts) sees strictly their own database records
+ * scoped by their authenticated Supabase `user_id`.
  */
-export function isTimothyUser(user?: UserLike | null, profile?: ProfileLike | null): boolean {
-  let effectiveUser = user;
-  let effectiveProfile = profile;
-
-  if (!effectiveUser && !effectiveProfile && typeof window !== "undefined") {
-    try {
-      const stored = localStorage.getItem("beeyield_local_user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        effectiveUser = parsed?.user;
-        effectiveProfile = parsed?.profile;
-      }
-    } catch {}
-  }
-
-  // Strictly require an explicit authenticated user/profile — NEVER default to Timothy
-  if (!effectiveUser && !effectiveProfile) return false;
-  const uid = (effectiveUser?.id || "").toLowerCase().trim();
-  const email = (effectiveUser?.email || effectiveProfile?.email || "").toLowerCase().trim();
-  const name = (effectiveProfile?.full_name || effectiveUser?.user_metadata?.full_name || effectiveUser?.user_metadata?.name || "").toLowerCase().trim();
-
-  if (!uid && !email) return false;
-
-  return (
-    uid === "usr_kibwezi_owner_01" ||
-    email === "info@beeyield.com" ||
-    email === "beekeeper@beeyield.com" ||
-    email.includes("timothy") ||
-    email.includes("tnduva") ||
-    email.includes("nduva") ||
-    name.includes("timothy nduva") ||
-    name.includes("timothy mathuva")
-  );
+export function isTimothyUser(_user?: UserLike | null, _profile?: ProfileLike | null): boolean {
+  return false;
 }
 
 /**

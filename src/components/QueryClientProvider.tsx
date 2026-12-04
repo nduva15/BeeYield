@@ -91,7 +91,7 @@ export function BeeYieldQueryProvider({ children }: { children: React.ReactNode 
             persistOptions={{ 
                 persister: idbPersister, 
                 maxAge: 1000 * 60 * 60 * 24,
-                buster: 'v3' // Force clear stale cross-user cache
+                buster: 'v4' // Force clear any prior hardcoded/cross-user cache
             }} 
         >
             {children}
