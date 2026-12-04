@@ -471,7 +471,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const signOut = async (backend?: AuthBackend | 'all') => {
         void clearQueryCache().catch(() => {});
-        try { localStorage.removeItem('beeyield_local_user'); } catch {}
+        try {
+            for (const k of [
+                'beeyield_local_user',
+                'beeyield_auth:email',
+                'beeyield:auth:email',
+                'beeyield_saved_email',
+                'beeyield_user_profile',
+                'profile',
+            ]) {
+                localStorage.removeItem(k);
+            }
+        } catch {}
         setMfaRequired(false);
         setMfaFactorId(null);
 

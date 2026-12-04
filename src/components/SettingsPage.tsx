@@ -230,43 +230,17 @@ export default function SettingsPage({
   const currentUser = useMemo(() => {
     if (user) return user;
     if (profile?.id) return { ...profile, user_metadata: { ...profile } };
-    try {
-      const stored = localStorage.getItem("beeyield_local_user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.user) return parsed.user;
-      }
-    } catch {}
-    try {
-      const savedEmail =
-        localStorage.getItem("beeyield_auth:email") ||
-        localStorage.getItem("beeyield:auth:email") ||
-        localStorage.getItem("beeyield_saved_email");
-      if (savedEmail) {
-        return {
-          id: "usr_kibwezi_owner_01",
-          email: savedEmail,
-          user_metadata: { full_name: "Timothy Nduva", email: savedEmail },
-        };
-      }
-    } catch {}
-    return {
-      id: "usr_kibwezi_owner_01",
-      email: "timothy@beeyield.com",
-      user_metadata: { full_name: "Timothy Nduva", email: "timothy@beeyield.com" },
-    };
+    return null;
   }, [user, profile]);
+
+  // Only use profile fields if the profile belongs to the currently signed-in user
+  const matchedProfile =
+    profile && (!user?.id || !profile.id || profile.id === user.id) ? profile : null;
 
   const effectiveEmail =
     user?.email ||
-    currentUser?.email ||
-    profile?.email ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("beeyield_auth:email") ||
-        localStorage.getItem("beeyield:auth:email") ||
-        localStorage.getItem("beeyield_saved_email") ||
-        "timothy@beeyield.com"
-      : "timothy@beeyield.com");
+    matchedProfile?.email ||
+    "";
 
   const [tab, setTab] = useState<Tab>(initialTab);
 
@@ -278,18 +252,21 @@ export default function SettingsPage({
   const [isAvatarPickerOpen, setIsAvatarPickerOpen] = useState(false);
 
   const [fullName, setFullName] = useState(
-    profile?.full_name || currentUser?.user_metadata?.full_name || "Timothy Nduva",
+    matchedProfile?.full_name ||
+      user?.user_metadata?.full_name ||
+      user?.user_metadata?.name ||
+      "",
   );
   const [phone, setPhone] = useState(
-    profile?.phone || currentUser?.user_metadata?.phone || "+254 742 004 187",
+    matchedProfile?.phone || user?.user_metadata?.phone || "",
   );
   const [country, setCountry] = useState(
-    profile?.country || currentUser?.user_metadata?.country || "Kenya",
+    matchedProfile?.country || user?.user_metadata?.country || "",
   );
   const [email, setEmail] = useState(effectiveEmail);
   const [savingProfile, setSavingProfile] = useState(false);
 
-  const effectiveUserId = user?.id || profile?.id || "usr_kibwezi_owner_01";
+  const effectiveUserId = user?.id || matchedProfile?.id || "";
   const [avatarUrl, setAvatarUrl] = useState<string | null>(() => {
     return (
       profile?.avatar_url || user?.user_metadata?.avatar_url || getCachedAvatar(effectiveUserId)
@@ -347,29 +324,36 @@ export default function SettingsPage({
   const [savingCard, setSavingCard] = useState(false);
 
   useEffect(() => {
-    if (profile?.full_name) setFullName(profile.full_name);
-    if (profile?.phone) setPhone(profile.phone);
-    if (profile?.country) setCountry(profile.country);
-    if (profile?.email || user?.email) setEmail(profile?.email || user?.email || "");
-  }, [profile, user]);
+    const activeEmail = user?.email || matchedProfile?.email || "";
+    const activeName =
+      matchedProfile?.full_name ||
+      user?.user_metadata?.full_name ||
+      user?.user_metadata?.name ||
+      "";
+    const activePhone = matchedProfile?.phone || user?.user_metadata?.phone || "";
+    const activeCountry = matchedProfile?.country || user?.user_metadata?.country || "";
+    setEmail(activeEmail);
+    setFullName(activeName);
+    setPhone(activePhone);
+    setCountry(activeCountry);
+  }, [matchedProfile, user]);
 
+  // Load per-user cached profile ONLY if keyed to this exact signed-in userId (never deviceId)
   useEffect(() => {
+    if (!effectiveUserId) return;
     try {
-      const localStored =
-        localStorage.getItem(`beeyield_user_profile_${deviceId}`) ||
-        localStorage.getItem("beeyield_local_user");
+      const localStored = localStorage.getItem(`beeyield_user_profile_uid_${effectiveUserId}`);
       if (localStored) {
         const parsed = JSON.parse(localStored);
         const p = parsed.profile || parsed;
-        if (p) {
+        if (p && (!p.id || p.id === effectiveUserId)) {
           if (p.full_name) setFullName((prev: string) => prev || p.full_name);
           if (p.phone) setPhone((prev: string) => prev || p.phone);
           if (p.country) setCountry((prev: string) => prev || p.country);
-          if (p.email) setEmail((prev: string) => prev || p.email);
         }
       }
     } catch {}
-  }, [deviceId]);
+  }, [effectiveUserId]);
 
   const loadPrefs = useCallback(async () => {
     try {
