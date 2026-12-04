@@ -458,12 +458,25 @@ def get_canonical_timothy_harvests() -> list[dict]:
 @app.get("/api/v1/harvests/")
 @app.get("/api/v1/beeyield/harvests")
 @app.get("/api/v1/beeyield/harvests/")
-async def vercel_list_harvests():
-    return JSONResponse(content=get_canonical_timothy_harvests(), headers={
+async def vercel_list_harvests(request: Request):
+    cors_headers = {
         "Access-Control-Allow-Origin": "*",
         "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
         "Access-Control-Allow-Headers": "*",
-    })
+    }
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(content=[], headers=cors_headers)
+
+    status_code, data = await _supabase_rest_request(
+        f"harvests?select=*&user_id=eq.{user_id}&order=harvest_date.desc",
+        method="GET",
+        token=token,
+    )
+    if status_code >= 400 or not isinstance(data, list):
+        data = []
+    return JSONResponse(content=data, headers=cors_headers)
 
 @app.post("/api/v1/harvests")
 @app.post("/api/v1/harvests/")
@@ -531,11 +544,16 @@ SUPPORT_CORS_HEADERS = {
 @app.get("/api/v1/requests")
 @app.get("/api/v1/requests/")
 async def vercel_list_support_tickets(request: Request):
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(content=[], headers=SUPPORT_CORS_HEADERS)
+
     device_id = request.query_params.get("device_id")
-    endpoint = "support_tickets?select=*&order=created_at.desc"
+    endpoint = f"support_tickets?select=*&user_id=eq.{user_id}&order=created_at.desc"
     if device_id:
-        endpoint = f"support_tickets?select=*&device_id=eq.{device_id}&order=created_at.desc"
-    status_code, data = _query_supabase_tickets(endpoint, method="GET")
+        endpoint = f"support_tickets?select=*&user_id=eq.{user_id}&device_id=eq.{device_id}&order=created_at.desc"
+    status_code, data = await _supabase_rest_request(endpoint, method="GET", token=token)
     if status_code >= 400 or not isinstance(data, list):
         data = []
     return JSONResponse(content=data, headers=SUPPORT_CORS_HEADERS)

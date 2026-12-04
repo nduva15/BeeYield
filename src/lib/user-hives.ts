@@ -66,23 +66,23 @@ export function isTimothyUser(user?: UserLike | null, profile?: ProfileLike | nu
     } catch {}
   }
 
-  // Timothy Nduva is our sole primary user
-  if (!effectiveUser && !effectiveProfile) return true;
-  const uid = (effectiveUser?.id || "").toLowerCase();
-  const email = (effectiveUser?.email || effectiveProfile?.email || "").toLowerCase();
-  const name = (effectiveProfile?.full_name || effectiveUser?.user_metadata?.full_name || effectiveUser?.user_metadata?.name || "").toLowerCase();
+  // Strictly require an explicit authenticated user/profile — NEVER default to Timothy
+  if (!effectiveUser && !effectiveProfile) return false;
+  const uid = (effectiveUser?.id || "").toLowerCase().trim();
+  const email = (effectiveUser?.email || effectiveProfile?.email || "").toLowerCase().trim();
+  const name = (effectiveProfile?.full_name || effectiveUser?.user_metadata?.full_name || effectiveUser?.user_metadata?.name || "").toLowerCase().trim();
+
+  if (!uid && !email) return false;
 
   return (
     uid === "usr_kibwezi_owner_01" ||
+    email === "info@beeyield.com" ||
+    email === "beekeeper@beeyield.com" ||
     email.includes("timothy") ||
     email.includes("tnduva") ||
     email.includes("nduva") ||
-    name.includes("timothy") ||
-    name.includes("nduva") ||
-    email === "info@beeyield.com" ||
-    email.includes("info@beeyield.com") ||
-    !email ||
-    email === "beekeeper@beeyield.com"
+    name.includes("timothy nduva") ||
+    name.includes("timothy mathuva")
   );
 }
 
@@ -141,7 +141,7 @@ export function getAuthenticatedUserName(user?: UserLike | null, profile?: Profi
     return "Apiary Owner";
   }
 
-  return "Timothy Nduva";
+  return "Beekeeper";
 }
 
 // Timothy Nduva operates 184 managed Langstroth hive stands in Kibwezi with zero hardware IoT sensors connected so far

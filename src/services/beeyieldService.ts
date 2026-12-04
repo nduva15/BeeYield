@@ -2912,10 +2912,12 @@ export const beeyieldService = {
       console.warn("getNotes (API failed, checking Supabase/local):", error);
     }
 
-    // Try Supabase if API returned empty
+    // Try Supabase if API returned empty (strictly scoped to signed-in user)
     if (remote.length === 0 && sb) {
       try {
-        let query = sb.from("notes").select("*").order("created_at", { ascending: false });
+        const userId = await getBeeYieldUserId();
+        if (!userId) return [];
+        let query = sb.from("notes").select("*").eq("user_id", userId).order("created_at", { ascending: false });
         if (apiaryId) query = query.eq("apiary_id", apiaryId);
         if (hiveId) query = query.eq("hive_id", hiveId);
         const { data, error } = await query;
