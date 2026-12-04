@@ -325,7 +325,7 @@ export function normalizeApiaryName(name?: string): string {
 }
 
 export function normalizeApiaryLocation(loc?: string): string {
-  if (!loc) return "Kibwezi, Makueni, Kenya";
+  if (!loc) return "";
   const trimmed = loc.trim();
   const lower = trimmed.toLowerCase();
   if (

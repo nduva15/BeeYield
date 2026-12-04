@@ -142,7 +142,7 @@ function harvestPdf(r: Harvest) {
         { label: "Traceability QR Hash", value: r.traceability_code },
         { label: "Ambient Extraction Weather", value: r.weather || "28 °C, dry harvest" },
         { label: "Fair Trade Beekeeper Value", value: `KES ${(r.quantity_kg * 1000).toLocaleString()}` },
-        { label: "Cumulative Certified Yield", value: "843.0 kg KEBS Certified" },
+        { label: "Batch Yield", value: `${r.quantity_kg} kg` },
       ],
       sections: [
         {
@@ -765,7 +765,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 <span className="text-muted-foreground flex items-center gap-1"><User className="w-3 h-3 text-honey" /> Beekeeper / Operator</span>
                 <input
                   type="text"
-                  value={draft.beekeeper || "Timothy Nduva"}
+                  value={draft.beekeeper || ""}
                   onChange={(e) => setDraft({ ...draft, beekeeper: e.target.value })}
                   className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
                 />
@@ -806,7 +806,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   }}
                   className="w-full bg-background border border-border rounded-lg px-2.5 py-2 font-semibold text-foreground"
                 >
-                  {TIMOTHY_HIVES.map((h) => (
+                  {hivesSummary.map((h) => h.name).map((h) => (
                     <option key={h} value={h}>
                       {h} • Active Producing Colony
                     </option>
@@ -927,7 +927,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 value={draft.notes || ""}
                 onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
                 rows={3}
-                placeholder="Observed by Timothy Nduva: Cappings golden and dry, minimal smoke used during extraction, aroma floral and rich..."
+                placeholder="Extraction notes: cappings condition, moisture reading, floral aroma..."
                 className="w-full bg-background border border-border rounded-lg px-3 py-2 text-xs"
               />
             </label>
@@ -1127,7 +1127,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                         <div>
                           <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
-                          <p className="font-bold text-foreground">{r.beekeeper || "Timothy Nduva"}</p>
+                          <p className="font-bold text-foreground">{r.beekeeper || "Registered Beekeeper"}</p>
                         </div>
                         <div>
                           <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
@@ -1193,14 +1193,14 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
               <div>
                 <h2 className="text-base font-bold font-display text-foreground flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-honey" /> Batches Harvested Per Hive (Timothy Nduva Stand)
+                  <Layers className="w-4 h-4 text-honey" /> Batches Harvested Per Hive
                 </h2>
                 <p className="text-xs text-muted-foreground">
-                  Individual production data across all 184 active Langstroth hives in Kibwezi, Makueni County.
+                  Individual production totals across your logged hives.
                 </p>
               </div>
               <span className="px-3 py-1 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30 self-start sm:self-auto">
-                184 Managed Stands • 843 kg
+                {stats.managedHives} Hives • {stats.totalYield} kg
               </span>
             </div>
 
@@ -1272,7 +1272,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 <BarChart3 className="w-4 h-4 text-honey" /> Production Records (Dec 2020–2026)
               </h2>
               <p className="text-xs text-muted-foreground">
-                Historical batch progression for Timothy Nduva summing to exactly 843.0 kg export-certified raw honey.
+                Annual harvest progression calculated strictly from your recorded extraction batches.
               </p>
             </div>
 
