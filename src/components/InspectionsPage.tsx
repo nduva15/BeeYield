@@ -422,13 +422,9 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
         );
       } else {
         setUserHives([]);
-      } else {
-        setUserHives([]);
       }
       if (apiariesRes.data && apiariesRes.data.length > 0) {
         setUserApiaries(apiariesRes.data.map((a: any) => ({ id: a.id, name: normalizeApiaryName(a.name) })));
-      } else {
-        setUserApiaries([]);
       } else {
         setUserApiaries([]);
       }

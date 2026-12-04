@@ -179,8 +179,10 @@ export const saveUserAvatar = async (
   avatarUrl: string,
 ): Promise<{ success: boolean; error: any }> => {
   try {
-    const uid = userId || "usr_kibwezi_owner_01";
-    await broadcastAvatarUpdate(uid, avatarUrl);
+    if (!userId) {
+      return { success: false, error: new Error("User ID is required") };
+    }
+    await broadcastAvatarUpdate(userId, avatarUrl);
     return { success: true, error: null };
   } catch (error) {
     console.error("saveUserAvatar error:", error);
@@ -688,16 +690,16 @@ export interface Request {
   subject: string;
   description: string;
   status:
-    | "pending"
-    | "open"
-    | "in_progress"
-    | "resolved"
-    | "closed"
-    | "new"
-    | "Draft"
-    | "Open"
-    | "In Progress"
-    | "Resolved";
+  | "pending"
+  | "open"
+  | "in_progress"
+  | "resolved"
+  | "closed"
+  | "new"
+  | "Draft"
+  | "Open"
+  | "In Progress"
+  | "Resolved";
   priority: "low" | "medium" | "high" | "Low" | "Medium" | "High" | "Critical";
   type?: "maintenance" | "support" | "inspection" | "other" | string;
   apiary_id?: string;
@@ -1137,7 +1139,7 @@ export interface VarroaReading extends VarroaReadingCreateInput {
 export interface VarroaTreatmentCreateInput {
   hive_id: string;
   treatment_type:
-    "oxalic_acid" | "formic_acid" | "thymol" | "amitraz" | "fluvalinate" | "biotechnical" | "other";
+  "oxalic_acid" | "formic_acid" | "thymol" | "amitraz" | "fluvalinate" | "biotechnical" | "other";
   start_date: string;
   end_date?: string;
   dosage?: string;
@@ -2081,9 +2083,9 @@ async function generateClientReportPdf(input: ReportCreateInput): Promise<Genera
       "Managed Apiary Centres",
       userApiaries.length > 0
         ? `${userApiaries.length} Hubs (${userApiaries
-            .map((a) => a.name)
-            .slice(0, 2)
-            .join(", ")})`
+          .map((a) => a.name)
+          .slice(0, 2)
+          .join(", ")})`
         : "Primary Apiary IoT Device",
     ],
     ["Total Colony Units", `${totalHivesCount} Hives (${activeHivesCount} Active)`],
@@ -2419,7 +2421,7 @@ export const beeyieldService = {
           hiveId: payload.hive_id || null,
           apiaryId: payload.apiary_id || null,
         });
-      } catch {}
+      } catch { }
 
       if (!options?.silent) {
         toast.success("Device linked successfully!");
@@ -2461,7 +2463,7 @@ export const beeyieldService = {
       try {
         const { deleteAndSyncSensor } = await import("@/services/sensorSyncService");
         await deleteAndSyncSensor(id, id);
-      } catch {}
+      } catch { }
       toast.success("Device deleted");
       return { success: true, error: null };
     } catch (error) {
@@ -3342,7 +3344,7 @@ export const beeyieldService = {
       STALE_HARVEST_KEYS.forEach((k) => {
         try {
           localStorage.removeItem(k);
-        } catch {}
+        } catch { }
       });
     }
 
@@ -3392,18 +3394,8 @@ export const beeyieldService = {
       return deduped;
     }
 
-    // 4. Offline mode: only return genuine user custom batches if any exist
-    const customLocal = _lsReadAlways<Harvest[]>("beeyield_user_custom_harvests_v1", []);
-    const seen = new Set<string>();
-    const deduped: Harvest[] = [];
-    for (const item of customLocal) {
-      const key = getNormalizedHarvestKey(item);
-      if (!seen.has(key)) {
-        seen.add(key);
-        deduped.push(item);
-      }
-    }
-    return deduped;
+    // 4. Never fall back to global/shared localStorage harvests (strict per-user isolation)
+    return [];
   },
 
   async getBatches(filters?: {
@@ -3411,6 +3403,10 @@ export const beeyieldService = {
     year?: number;
     limit?: number;
   }): Promise<BatchView[]> {
+    const sbBatches = await getBatchesFromSupabase(filters);
+    if (Array.isArray(sbBatches) && sbBatches.length > 0) {
+      return sbBatches;
+    }
     try {
       const params: any = {};
       if (filters?.honey_type) params.honey_type = filters.honey_type;
@@ -3420,10 +3416,10 @@ export const beeyieldService = {
       if (Array.isArray(data) && data.length > 0) {
         return data.map((record: any) => mapBatchRecord(record));
       }
-    } catch (error) {
-      console.error("getBatches:", error);
+    } catch {
+      // Non-blocking: empty array for users with no batches yet
     }
-    return getBatchesFromSupabase(filters);
+    return [];
   },
 
   // ========== REAL-TIME SUBSCRIPTIONS (PULSE) ==========
@@ -4717,7 +4713,7 @@ export const beeyieldService = {
           type: input.report_type,
           parameters,
           file_format: input.file_format || "PDF",
-        }).catch(() => {});
+        }).catch(() => { });
       });
 
       return { data: clientReport, error: null };

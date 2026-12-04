@@ -46,17 +46,7 @@ export function generateSensorUuid(): string {
 }
 
 function getEffectiveUserId(userId?: string | null): string {
-  if (userId) return userId;
-  if (typeof window !== "undefined") {
-    try {
-      const stored = localStorage.getItem("beeyield_local_user");
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        if (parsed?.user?.id) return parsed.user.id;
-      }
-    } catch {}
-  }
-  return "usr_kibwezi_owner_01";
+  return userId || "";
 }
 
 function getLocalSensorStorageKey(userId: string, apiaryId?: string | null): string {
@@ -139,7 +129,7 @@ export async function fetchSyncedSensors(
           cached = parsed.filter((d) => !isFakeSensorDevice(d));
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // 2. Query Supabase PostgreSQL devices table
@@ -161,7 +151,7 @@ export async function fetchSyncedSensors(
         if (fakeIds.length > 0) {
           try {
             void (supabase as any).from("devices").delete().in("id", fakeIds);
-          } catch {}
+          } catch { }
         }
 
         const validRows = data.filter((d: any) => !isFakeSensorDevice(d));
@@ -187,7 +177,7 @@ export async function fetchSyncedSensors(
           try {
             localStorage.setItem(cacheKey, JSON.stringify(mapped));
             localStorage.setItem(`beeyield_synced_sensors_${uid}_all`, JSON.stringify(mapped));
-          } catch {}
+          } catch { }
         }
         return mapped;
       }
@@ -209,12 +199,12 @@ export async function fetchSyncedSensors(
         if (typeof window !== "undefined") {
           try {
             localStorage.setItem(cacheKey, JSON.stringify(filtered));
-          } catch {}
+          } catch { }
         }
         return filtered;
       }
     }
-  } catch {}
+  } catch { }
 
   return cached;
 }
@@ -262,14 +252,14 @@ export async function saveAndSyncNewSensor(
         const apiaryUpdated = [normalized, ...apiaryExisting.filter((d) => d.id !== normalized.id && d.serial !== normalized.serial)];
         localStorage.setItem(apiaryKey, JSON.stringify(apiaryUpdated));
       }
-    } catch {}
+    } catch { }
 
     // Dispatch window event
     try {
       window.dispatchEvent(
         new CustomEvent("beeyield-sensor-updated", { detail: { action: "connected", device: normalized } }),
       );
-    } catch {}
+    } catch { }
 
     // BroadcastChannel across tabs on this device
     try {
@@ -278,7 +268,7 @@ export async function saveAndSyncNewSensor(
         bc.postMessage({ action: "connected", device: normalized, timestamp: Date.now() });
         bc.close();
       }
-    } catch {}
+    } catch { }
   }
 
   // 2. Persist to Supabase Database (devices table)
@@ -344,7 +334,7 @@ export async function saveAndSyncNewSensor(
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(normalized),
     });
-  } catch {}
+  } catch { }
 
   return normalized;
 }
@@ -383,17 +373,17 @@ export async function deleteAndSyncSensor(
                 localStorage.setItem(k, JSON.stringify(filtered));
               }
             }
-          } catch {}
+          } catch { }
         }
       }
-    } catch {}
+    } catch { }
 
     // Dispatch local events
     try {
       window.dispatchEvent(
         new CustomEvent("beeyield-sensor-updated", { detail: { action: "removed", deviceId, serial } }),
       );
-    } catch {}
+    } catch { }
 
     try {
       if ("BroadcastChannel" in window) {
@@ -401,7 +391,7 @@ export async function deleteAndSyncSensor(
         bc.postMessage({ action: "removed", deviceId, serial, timestamp: Date.now() });
         bc.close();
       }
-    } catch {}
+    } catch { }
   }
 
   // 2. Remove from Supabase devices table
@@ -422,7 +412,7 @@ export async function deleteAndSyncSensor(
       await supabase.auth.updateUser({
         data: { connected_sensors: updated },
       });
-    } catch {}
+    } catch { }
 
     // 4. Realtime broadcast removal
     try {
@@ -433,13 +423,13 @@ export async function deleteAndSyncSensor(
         payload: { deviceId, serial, timestamp: Date.now() },
       });
       supabase.removeChannel(channel);
-    } catch {}
+    } catch { }
   }
 
   // 5. Backend API delete
   try {
     await fetch(`/api/v1/devices/${deviceId}`, { method: "DELETE" });
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -488,7 +478,7 @@ export async function removeAllSensorsFully(userId?: string | null): Promise<voi
                 localStorage.setItem(k, JSON.stringify(cleaned));
               }
             }
-          } catch {}
+          } catch { }
         }
       }
     } catch (e) {
@@ -499,7 +489,7 @@ export async function removeAllSensorsFully(userId?: string | null): Promise<voi
     try {
       window.dispatchEvent(new CustomEvent("beeyield-sensors-purged", { detail: { timestamp: Date.now() } }));
       window.dispatchEvent(new CustomEvent("beeyield-sensor-updated", { detail: { action: "purged" } }));
-    } catch {}
+    } catch { }
 
     // BroadcastChannel across tabs
     try {
@@ -508,7 +498,7 @@ export async function removeAllSensorsFully(userId?: string | null): Promise<voi
         bc.postMessage({ action: "purged", timestamp: Date.now() });
         bc.close();
       }
-    } catch {}
+    } catch { }
   }
 
   // 2. Delete all records from Supabase devices table
@@ -527,7 +517,7 @@ export async function removeAllSensorsFully(userId?: string | null): Promise<voi
           devices: [],
         },
       });
-    } catch {}
+    } catch { }
 
     // 4. Broadcast Realtime purge across phones, laptops, and tablets
     try {
@@ -538,13 +528,13 @@ export async function removeAllSensorsFully(userId?: string | null): Promise<voi
         payload: { timestamp: Date.now() },
       });
       supabase.removeChannel(channel);
-    } catch {}
+    } catch { }
   }
 
   // 5. Backend API purge call
   try {
     await fetch("/api/v1/devices/purge", { method: "POST" });
-  } catch {}
+  } catch { }
 }
 
 /**
@@ -566,7 +556,7 @@ export function subscribeToSensorSync(
       if (isSubscribed) {
         onUpdate(fresh);
       }
-    } catch {}
+    } catch { }
   };
 
   // 1. Local window event listener
@@ -586,7 +576,7 @@ export function subscribeToSensorSync(
       bc.onmessage = () => {
         void refresh();
       };
-    } catch {}
+    } catch { }
   }
 
   // 3. Supabase Realtime channel for cross-device sync (Phone, Laptop, Tablet)
@@ -599,7 +589,7 @@ export function subscribeToSensorSync(
         .on("broadcast", { event: "sensor_removed" }, () => void refresh())
         .on("broadcast", { event: "sensors_purged" }, () => void refresh())
         .subscribe();
-    } catch {}
+    } catch { }
   }
 
   // Cleanup
@@ -612,12 +602,12 @@ export function subscribeToSensorSync(
     if (bc) {
       try {
         bc.close();
-      } catch {}
+      } catch { }
     }
     if (rtChannel && supabase) {
       try {
         supabase.removeChannel(rtChannel);
-      } catch {}
+      } catch { }
     }
   };
 }

@@ -59,47 +59,47 @@ function auditPdf(opts: {
 }) {
   const sections: ReportSection[] = [
     {
-        type: "kv",
-        heading: "Result",
-        rows: [
-          ["Beekeeper", "Apiary Owner"],
-          ["Hive", opts.hive],
-          ["Recorded at", opts.when],
-          ["Health state", opts.state],
-          ["Confidence", `${(opts.confidence * 100).toFixed(1)}%`],
-          ["Queen piping", opts.piping],
-          ["Clip length", `${opts.durationSec.toFixed(1)} s`],
-          ["Windows scored", String(opts.segments)],
-        ],
+      type: "kv",
+      heading: "Result",
+      rows: [
+        ["Beekeeper", "Apiary Owner"],
+        ["Hive", opts.hive],
+        ["Recorded at", opts.when],
+        ["Health state", opts.state],
+        ["Confidence", `${(opts.confidence * 100).toFixed(1)}%`],
+        ["Queen piping", opts.piping],
+        ["Clip length", `${opts.durationSec.toFixed(1)} s`],
+        ["Windows scored", String(opts.segments)],
+      ],
+    },
+    ...(opts.diseases.length > 0
+      ? [{
+        type: "bars" as const,
+        heading: "Disease risk ranking",
+        rows: opts.diseases.map((d) => ({ label: `${d.name} (${d.severity})`, pct: d.score })),
       },
-      ...(opts.diseases.length > 0
-        ? [{
-            type: "bars" as const,
-            heading: "Disease risk ranking",
-            rows: opts.diseases.map((d) => ({ label: `${d.name} (${d.severity})`, pct: d.score })),
-          },
-          {
-            type: "list" as const,
-            heading: "Acoustic evidence",
-            items: opts.diseases.map((d) => `${d.name}: ${d.acousticMarker} — ${d.rationale}`),
-          }]
-        : []),
       {
-        type: "kv",
-        heading: "Model",
-        rows: [
-          ["Model", MODEL_META.name],
-          ["Version", MODEL_META.version],
-          ["Runs on", MODEL_META.runsOn],
-          ["Signal pipeline", MODEL_META.pipeline],
-          ["Classes", MODEL_META.classes.join(", ")],
-        ],
-      },
-      { type: "text", heading: "How the confidence score is computed", body: MODEL_META.confidence.headline },
-      { type: "list", heading: "Scoring steps", items: [...MODEL_META.confidence.steps] },
-      { type: "list", heading: "Reading the score", items: [...MODEL_META.confidence.reading] },
-      { type: "text", heading: "Limitations", body: `${MODEL_META.weights}\n\n${MODEL_META.confidence.caveat}` },
-      ...(opts.notes ? [{ type: "text" as const, heading: "Notes", body: opts.notes }] : []),
+        type: "list" as const,
+        heading: "Acoustic evidence",
+        items: opts.diseases.map((d) => `${d.name}: ${d.acousticMarker} — ${d.rationale}`),
+      }]
+      : []),
+    {
+      type: "kv",
+      heading: "Model",
+      rows: [
+        ["Model", MODEL_META.name],
+        ["Version", MODEL_META.version],
+        ["Runs on", MODEL_META.runsOn],
+        ["Signal pipeline", MODEL_META.pipeline],
+        ["Classes", MODEL_META.classes.join(", ")],
+      ],
+    },
+    { type: "text", heading: "How the confidence score is computed", body: MODEL_META.confidence.headline },
+    { type: "list", heading: "Scoring steps", items: [...MODEL_META.confidence.steps] },
+    { type: "list", heading: "Reading the score", items: [...MODEL_META.confidence.reading] },
+    { type: "text", heading: "Limitations", body: `${MODEL_META.weights}\n\n${MODEL_META.confidence.caveat}` },
+    ...(opts.notes ? [{ type: "text" as const, heading: "Notes", body: opts.notes }] : []),
     ...(opts.ai ? [{ type: "text" as const, heading: "AI interpretation", body: opts.ai }] : []),
   ];
   downloadReportPdf({
@@ -245,7 +245,7 @@ export default function SoundAnalysis({
               }
             }
           }
-        } catch {}
+        } catch { }
 
         // 3. Fallback to beeyieldService.getHives()
         try {
@@ -257,7 +257,7 @@ export default function SoundAnalysis({
               }
             }
           }
-        } catch {}
+        } catch { }
 
         if (!mounted) return;
         setUserHives(options);

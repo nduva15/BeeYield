@@ -285,7 +285,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
                     <span className="text-[11px] font-bold px-3 py-1 bg-white border border-emerald-200 rounded-lg text-emerald-800 shadow-sm">
-                        184 Active Colonies
+                        {hives.length} Registered {hives.length === 1 ? 'Hive' : 'Hives'}
                     </span>
                 </div>
             </div>
@@ -539,7 +539,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                         </div>
                         <div>
                             <h3 className="text-sm font-bold text-foreground">Hive Status Matrix</h3>
-                            <p className="text-[10px] text-muted-foreground">Certified colony health and physical inspection records across all 184 hives</p>
+                            <p className="text-[10px] text-muted-foreground">Colony health and physical inspection records across your registered hives</p>
                         </div>
                     </div>
 

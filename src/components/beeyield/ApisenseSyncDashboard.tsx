@@ -171,7 +171,7 @@ export default function ApisenseSyncDashboard({
           <div className="space-y-1.5 max-w-lg mx-auto">
             <h3 className="text-lg font-bold text-foreground">Zero Connected Hardware IoT Sensors</h3>
             <p className="text-xs text-muted-foreground leading-relaxed">
-              Operating 184 Langstroth hive stands via verified biological field inspections and certified honey extractions. No hardware IoT sensors are currently connected or paired.
+              Connect your BeeYield IoT scales or brood sensors to stream live hive telemetry here. No hardware IoT sensors are currently paired.
             </p>
           </div>
           <div>
