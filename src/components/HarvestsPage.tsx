@@ -85,24 +85,24 @@ const PROCESSING_OPTIONS = [
   "QuickBooks asset recognized", "Moisture certified", "Wax cappings rendered",
 ];
 
-const DEFAULT_HARVESTS: Harvest[] = CANONICAL_TIMOTHY_HARVESTS as unknown as Harvest[];
+const DEFAULT_HARVESTS: Harvest[] = [];
 
 const EMPTY_HARVEST: Omit<Harvest, "id"> = {
   harvested_on: new Date().toISOString().slice(0, 10),
-  location: "BeeYield Apiary in Kibwezi Kenya",
+  location: "",
   hive_label: "",
-  batch: `BEE-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-001`,
-  honey_type: "Early Spring Acacia Blossom",
-  florage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
-  nectar_source: "Acacia, Neem, Maize, Mango & Forest Multifloral",
-  quantity_kg: 2.0,
-  frames_harvested: 2,
-  moisture_pct: 16.8,
-  color_grade: "Extra Light Amber",
+  batch: `HRV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-001`,
+  honey_type: "Wildflower",
+  florage_type: "",
+  nectar_source: "",
+  quantity_kg: 0,
+  frames_harvested: 1,
+  moisture_pct: 17.5,
+  color_grade: "Light Amber",
   quality_grade: "Export Grade A (<18% moisture)",
-  traceability_code: `TRC-2026-001-${String(Math.floor(Math.random() * 900) + 100)}`,
-  actions: ["Cold extracted (<35 °C)", "Double strained (200µm)", "Refractometer tested", "Batch sealed in SS304"],
-  weather: "28 °C, dry harvest",
+  traceability_code: `TRC-${new Date().getFullYear()}-${String(Math.floor(Math.random() * 900) + 100)}`,
+  actions: ["Cold extracted (<35 °C)", "Refractometer tested"],
+  weather: "",
   notes: "",
   beekeeper: "",
   created_at: new Date().toISOString(),

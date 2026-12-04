@@ -296,7 +296,7 @@ function hivePdf(
             "Total Honey Harvested",
             harvestInfo && harvestInfo.totalKg > 0
               ? `${harvestInfo.totalKg} kg (${harvestInfo.batches} batch(es))`
-              : hasColony ? "Recorded in seasonal aggregate (843 kg total)" : "0 kg (Standby Box)",
+              : "0 kg",
           ],
         ],
       },
@@ -1805,7 +1805,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                               {harvest.totalKg} kg total ({harvest.batches} batch{harvest.batches > 1 ? "es" : ""})
                             </strong>
                           ) : hasColony ? (
-                            <span className="text-muted-foreground">Documented in 843 kg seasonal aggregate</span>
+                            <span className="text-muted-foreground">No harvests recorded yet</span>
                           ) : (
                             <span className="text-stone-400">0 kg (Standby Box — No colony colonized yet)</span>
                           )}

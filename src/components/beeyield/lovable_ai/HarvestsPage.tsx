@@ -15,6 +15,7 @@ import {
   User, Award, ChevronRight, BarChart3, Check, Download
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { beeyieldService, Hive } from "@/services/beeyieldService";
@@ -187,6 +188,7 @@ export default function HarvestsPage({
 }) {
   const { user, beeyieldUser } = useAuth();
   const activeUser = beeyieldUser || user;
+  const activeSb = supabaseBeeYield || supabase;
   const userId = activeUser?.id || "";
   const operatorName =
     activeUser?.user_metadata?.full_name ||
@@ -245,7 +247,7 @@ export default function HarvestsPage({
 
       if (fetched.length === 0) {
         try {
-          const { data } = await (supabase as any)
+          const { data } = await (activeSb as any)
             .from("harvests")
             .select("*")
             .eq("user_id", userId)
@@ -484,7 +486,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
 
     try {
       if (editingId) {
-        const { error } = await (supabase as any)
+        const { error } = await (activeSb as any)
           .from("harvests")
           .update({
             harvest_date: draft.harvested_on,
@@ -503,7 +505,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
           return label === draft.hive_label || h.hive_code === draft.hive_label || h.name === draft.hive_label;
         });
 
-        const { error } = await (supabase as any)
+        const { error } = await (activeSb as any)
           .from("harvests")
           .insert({
             id: recordId,
@@ -563,7 +565,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
     setDeleteHarvestId(null);
 
     try {
-      await (supabase as any)
+      await (activeSb as any)
         .from("harvests")
         .delete()
         .eq("id", id)

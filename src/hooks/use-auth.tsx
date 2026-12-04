@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState, useCallback, useMemo, type ReactNode } from "react";
 import type { Session, User } from "@supabase/supabase-js";
 import { supabaseBeeYield, supabaseShop } from "@/lib/supabase";
-import { useAuth as useMainAuth } from "@/contexts/AuthContext";
+import MainAuthContext from "@/contexts/AuthContext";
 import { broadcastAvatarUpdate, getCachedAvatar, subscribeToAvatarSync } from "@/services/avatarSyncService";
 
 export type Profile = {
@@ -171,12 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 export function useAuth(): AuthCtx {
   const localCtx = useContext(Ctx);
 
-  let mainAuth: ReturnType<typeof useMainAuth> | null = null;
-  try {
-    mainAuth = useMainAuth();
-  } catch {
-    mainAuth = null;
-  }
+  const mainAuth = useContext(MainAuthContext) ?? null;
 
   const activeUser = mainAuth
     ? (mainAuth.beeyieldUser || mainAuth.user || null)

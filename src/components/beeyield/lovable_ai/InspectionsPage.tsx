@@ -228,7 +228,7 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
     userApiaries.forEach((ua) => {
       const norm = normalizeApiaryName(ua.name);
       if (!list.some((a) => a.name.toLowerCase() === norm.toLowerCase())) {
-        list.push({ id: ua.id, name: norm, region: "Kibwezi East", county: "Makueni" });
+        list.push({ id: ua.id, name: norm, region: (ua as any).location_name || "", county: "" });
       }
     });
     return deduplicateApiaries(list);
@@ -238,13 +238,13 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
   const allHives = useMemo(() => {
     const list: Array<{ id: string; hive_code: string; name: string; apiary_name: string; frame_count: number }> = [...CANONICAL_HIVES];
     userHives.forEach((uh) => {
-      const code = uh.hive_code || uh.name || "BEE-001";
+      const code = uh.hive_code || uh.name || "HIVE";
       if (!list.some((h) => h.hive_code === code)) {
         list.unshift({
           id: uh.id,
           hive_code: code,
           name: uh.name || code,
-          apiary_name: uh.apiary_name || "BeeYield Apiary in Kibwezi Kenya",
+          apiary_name: uh.apiary_name || "My Apiary",
           frame_count: 10,
         });
       }

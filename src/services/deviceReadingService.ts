@@ -39,7 +39,7 @@ export function extractCleanSerial(rawText: string): string {
       if (parsed.serial) return String(parsed.serial).toUpperCase().trim();
       if (parsed.id) return String(parsed.id).toUpperCase().trim();
       if (parsed.code) return String(parsed.code).toUpperCase().trim();
-    } catch {}
+    } catch { }
   }
 
   // 2. URL check (e.g. https://beeyield.app/device/VS-KBZ-042?apiary=kibwezi)
@@ -193,8 +193,8 @@ export function detectDeviceCategoryFromSerial(serial: string): {
         s.includes("VARROA") || s.includes("SPEC") || s.includes("DIS")
           ? "Spectral Comb & Varroa Scanner"
           : s.includes("VOC") || s.includes("AFB") || s.includes("PATHOGEN")
-          ? "Pathogen VOC Gas Detector"
-          : "Small Hive Beetle Optical Counter",
+            ? "Pathogen VOC Gas Detector"
+            : "Small Hive Beetle Optical Counter",
     };
   }
 
@@ -220,8 +220,8 @@ export function detectDeviceCategoryFromSerial(serial: string): {
         s.includes("FOR") || s.includes("FLIGHT")
           ? "Forage & Flight Velocity Sensor"
           : s.includes("HUB") || s.includes("GATEWAY") || s.includes("RELAY")
-          ? "Apiary LoRaWAN / 4G Solar Hub"
-          : "Solar Microclimate Station",
+            ? "Apiary LoRaWAN / 4G Solar Hub"
+            : "Solar Microclimate Station",
     };
   }
 
@@ -245,8 +245,8 @@ export function detectDeviceCategoryFromSerial(serial: string): {
         s.includes("MIC") || s.includes("ACOUSTIC") || s.includes("QUEEN")
           ? "Bio-Acoustic Queen Health Mic"
           : s.includes("SCALE") || s.includes("SCL")
-          ? "Continuous Hive Scale"
-          : "VitalSensor Brood Core",
+            ? "Continuous Hive Scale"
+            : "VitalSensor Brood Core",
     };
   }
 
@@ -329,8 +329,8 @@ export function validateSensorDeviceSerial(
       normExpected === "in_hive"
         ? "In-Hive Colony Sensor"
         : normExpected === "in_land"
-        ? "In-Land Environmental IoT Device"
-        : "Biosecurity & Disease Diagnostic IoT";
+          ? "In-Land Environmental IoT Device"
+          : "Biosecurity & Disease Diagnostic IoT";
     errorMsg = `Device serial '${clean}' is an ${detected.categoryName} device, which does not match the selected category (${expectedLabel}).`;
   }
 
@@ -379,8 +379,8 @@ export async function resolveDeviceReadings(
   const deviceName = isDisease
     ? "Spectral Comb & Varroa Scanner v2.1"
     : isLand
-    ? "In-Land Microclimate Weather IoT Device v1.8"
-    : "Apisense VitalSensor Brood Core v2.4";
+      ? "In-Land Microclimate Weather IoT Device v1.8"
+      : "Apisense VitalSensor Brood Core v2.4";
 
   // Check Supabase device_measurements table first if online
   if (typeof window !== "undefined" && supabase) {
@@ -422,7 +422,7 @@ export async function resolveDeviceReadings(
           hiveName: targetHiveName,
         };
       }
-    } catch {}
+    } catch { }
   }
 
   // Check local storage cached measurement devices
@@ -468,7 +468,7 @@ export async function resolveDeviceReadings(
           }
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // Strictly real telemetry only: if no database record or local sensor packet exists yet,
@@ -506,7 +506,8 @@ export async function persistScannedDeviceTelemetry(
   hiveName: string,
   userId?: string | null
 ): Promise<void> {
-  const userKey = userId || "usr_kibwezi_owner_01";
+  const userKey = userId || "";
+  if (!userKey) return;
   const now = new Date().toISOString();
 
   // 1. Create a Hive Health Record
@@ -534,13 +535,13 @@ export async function persistScannedDeviceTelemetry(
       const existing = raw ? JSON.parse(raw) : [];
       const updated = [newHealthRecord, ...existing];
       localStorage.setItem(storageKey, JSON.stringify(updated));
-    } catch {}
+    } catch { }
 
     // Dispatch global events for instant reactive UI updates
     try {
       window.dispatchEvent(new CustomEvent("beeyield_data_updated"));
       window.dispatchEvent(new CustomEvent("beeyield_sensor_readings_updated", { detail: reading }));
-    } catch {}
+    } catch { }
   }
 
   // 3. Persist to Supabase device_measurements table
@@ -581,5 +582,5 @@ export async function persistScannedDeviceTelemetry(
       },
       rawFindings: `Live data captured via camera QR scan from IoT device ${reading.serial}. Colony vitals stable.`,
     });
-  } catch {}
+  } catch { }
 }

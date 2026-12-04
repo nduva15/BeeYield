@@ -285,7 +285,7 @@ export default function ActivityCounter({
         id: hiveIdStr,
         name: hiveName,
         code: hiveCode,
-        apiary: h.apiary_name || h.apiaries?.name || h.apiary || "BeeYield Apiary - Kibwezi",
+        apiary: h.apiary_name || h.apiaries?.name || h.apiary || "My Apiary",
         hasColony,
         isStandby,
         hasDevice,
@@ -718,7 +718,7 @@ export default function ActivityCounter({
             <div className="flex items-center justify-between text-xs text-muted-foreground">
               <span className="font-semibold flex items-center gap-1.5">
                 <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                Authentic colony inventory ({monitoredHivesList.length} stands in Kibwezi). Real-time data displayed when hardware is paired or field audits logged.
+                Authentic colony inventory ({monitoredHivesList.length} hives). Real-time data displayed when hardware is paired or field audits logged.
               </span>
               <span className="text-[11px]">
                 Audited: <strong>{fleetMetrics.auditedCount} / {monitoredHivesList.length}</strong>
@@ -1141,7 +1141,7 @@ export default function ActivityCounter({
             <span>•</span>
             <span>Precision Hive Audits</span>
             <span>•</span>
-            <span>Kibwezi Apiary Fleet</span>
+            <span>Managed Apiary Fleet</span>
           </div>
         </div>
       </div>

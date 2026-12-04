@@ -80,7 +80,7 @@ interface ApisenseHarvestWeightCardProps {
 }
 
 export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps> = ({
-  apiaryId = "apiary-kibwezi",
+  apiaryId = "",
   apiaryName = "beeyield 2",
   hiveId,
   hiveCode = "KIB-007",
