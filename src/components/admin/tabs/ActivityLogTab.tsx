@@ -1,36 +1,36 @@
-
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { adminService, ActivityLog } from '@/services/adminService';
-import { Loader2, Search, Filter, History, Eye, Download, FileText, CreditCard, Shield, Activity, Calendar, RefreshCw } from "lucide-react";
-import { format } from 'date-fns';
+import { Loader2, Search, History, Download, FileText, CreditCard, Shield, Activity, RefreshCw } from "lucide-react";
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
+import { safeFormatDateTime } from '@/lib/adminFarmerLinkage';
 import { cn } from '@/lib/utils';
 
 export function ActivityLogTab() {
     const [loading, setLoading] = useState(true);
     const [activities, setActivities] = useState<ActivityLog[]>([]);
+    const [searchQuery, setSearchQuery] = useState('');
     const [filters, setFilters] = useState({
         activity_type: 'all',
-        days: '30'
+        days: '30',
     });
     const [stats, setStats] = useState<any>(null);
 
     const loadData = React.useCallback(async () => {
         setLoading(true);
-        setActivities([]); // Show skeleton/empty during load
         try {
-            const apiFilters: any = { days: parseInt(filters.days) };
+            const apiFilters: any = { days: parseInt(filters.days, 10) };
             if (filters.activity_type !== 'all') {
                 apiFilters.activity_type = filters.activity_type;
             }
 
             const [logsData, statsData] = await Promise.all([
                 adminService.getActivityLogs(apiFilters),
-                adminService.getActivityStats(parseInt(filters.days))
+                adminService.getActivityStats(parseInt(filters.days, 10)),
             ]);
 
             setActivities(logsData || []);
@@ -46,163 +46,175 @@ export function ActivityLogTab() {
         loadData();
     }, [loadData]);
 
+    const filteredActivities = useMemo(() => {
+        const q = searchQuery.trim().toLowerCase();
+        if (!q) return activities;
+        return activities.filter((log) =>
+            [log.activity_type, log.action, log.entity_type, log.entity_reference, log.user_name, log.user_email]
+                .filter(Boolean)
+                .join(' ')
+                .toLowerCase()
+                .includes(q),
+        );
+    }, [activities, searchQuery]);
+
     const getActivityIcon = (type: string) => {
         switch (type) {
-            case 'trace': return <Search className="h-4 w-4 text-primary" />;
-            case 'invoice': return <FileText className="h-4 w-4 text-[#F4D03F]" />;
-            case 'payment': return <CreditCard className="h-4 w-4 text-emerald-500" />;
-            case 'document': return <Download className="h-4 w-4 text-orange-500" />;
-            default: return <History className="h-4 w-4 text-primary/60" />;
+            case 'trace': return <Search className="h-3.5 w-3.5 text-sky-500" />;
+            case 'invoice': return <FileText className="h-3.5 w-3.5 text-amber-500" />;
+            case 'payment': return <CreditCard className="h-3.5 w-3.5 text-emerald-500" />;
+            case 'document': return <Download className="h-3.5 w-3.5 text-orange-500" />;
+            default: return <History className="h-3.5 w-3.5 text-amber-500" />;
         }
     };
 
     const getActionBadge = (action: string) => {
         const styles: Record<string, string> = {
-            created: 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20',
-            viewed: 'bg-primary/10 text-primary border-primary/20',
-            downloaded: 'bg-orange-500/10 text-orange-500 border-orange-500/20',
-            generated: 'bg-purple-500/10 text-purple-500 border-purple-500/20',
-            deleted: 'bg-destructive/10 text-destructive border-destructive/20',
+            created: 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30',
+            updated: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30',
+            viewed: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
+            downloaded: 'bg-orange-500/10 text-orange-700 dark:text-orange-300 border-orange-500/30',
+            generated: 'bg-purple-500/10 text-purple-700 dark:text-purple-300 border-purple-500/30',
+            deleted: 'bg-destructive/10 text-destructive border-destructive/30',
         };
         return (
-            <Badge variant="outline" className={cn("font-black text-[9px] px-2 py-0.5 rounded-lg uppercase tracking-widest", styles[action] || 'bg-muted/50 text-muted-foreground')}>
-                {action}
+            <Badge variant="outline" className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-md capitalize", styles[action] || 'bg-muted/50 text-muted-foreground border-border')}>
+                {action || 'event'}
             </Badge>
         );
     };
 
     return (
-        <div className="space-y-6 animate-in fade-in duration-300">
+        <div className="space-y-5 animate-in fade-in duration-300">
             <PageHeader
                 icon={Activity}
-                label="System Audit"
-                title="Activity Monitoring"
-                subtitle="End-to-end traceability and audit logs for all administrative actions."
+                label="Audit Trail"
+                title="Activity Log"
+                subtitle="Track administrative changes, traceability lookups, billing events, and exports."
                 actions={
-                    <div className="flex gap-3">
-                        <Select
-                            value={filters.activity_type}
-                            onValueChange={(val) => setFilters({ ...filters, activity_type: val })}
-                        >
-                            <SelectTrigger className="w-[160px] h-9 rounded-xl bg-background border-border/80 font-semibold text-xs text-foreground shadow-xs">
-                                <SelectValue placeholder="EVENT CLASS" />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl font-bold">
-                                <SelectItem value="all">ALL ACTIVITIES</SelectItem>
-                                <SelectItem value="trace">TRACEABILITY</SelectItem>
-                                <SelectItem value="payment">PAYMENTS</SelectItem>
-                                <SelectItem value="invoice">INVOICES</SelectItem>
-                                <SelectItem value="document">DOCUMENTS</SelectItem>
-                                <SelectItem value="export">EXPORTS</SelectItem>
-                                <SelectItem value="account">ACCOUNTS</SelectItem>
-                            </SelectContent>
-                        </Select>
-
-                        <Select
-                            value={filters.days}
-                            onValueChange={(val) => setFilters({ ...filters, days: val })}
-                        >
-                            <SelectTrigger className="w-[140px] h-9 rounded-xl bg-background border-border/80 font-semibold text-xs text-foreground shadow-xs">
-                                <SelectValue placeholder="TIMEFRAME" />
-                            </SelectTrigger>
-                            <SelectContent className="rounded-xl font-bold">
-                                <SelectItem value="1">TODAY</SelectItem>
-                                <SelectItem value="7">7 DAYS</SelectItem>
-                                <SelectItem value="30">30 DAYS</SelectItem>
-                                <SelectItem value="90">90 DAYS</SelectItem>
-                            </SelectContent>
-                        </Select>
-
-                        <Button variant="outline" size="icon" className="h-10 w-10 rounded-xl border-border/50 hover:bg-primary/10 transition-all active:scale-95" onClick={loadData}>
-                            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
-                        </Button>
-                    </div>
+                    <Button variant="outline" size="sm" className={glass.btnSecondary} onClick={loadData}>
+                        <RefreshCw className={cn("h-3.5 w-3.5", loading && "animate-spin")} />
+                        <span>Refresh</span>
+                    </Button>
                 }
             />
 
-            <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-                <GlassStatCard
-                    label="Volume"
-                    value={stats?.total_activities || 0}
-                    icon={Activity}
-                />
-                {Object.entries(stats?.by_type || {}).slice(0, 3).map(([type, count]: any) => (
+            <div className="grid gap-3.5 grid-cols-2 lg:grid-cols-4">
+                <GlassStatCard label="Total Events" value={stats?.total_activities ?? activities.length} icon={Activity} color="text-[#f59e0b]" />
+                {Object.entries(stats?.by_type || {}).slice(0, 3).map(([type, count]: any, idx) => (
                     <GlassStatCard
                         key={type}
-                        label={`${type.toUpperCase()}S`}
+                        label={`${type.charAt(0).toUpperCase()}${type.slice(1)} Events`}
                         value={count}
                         icon={Shield}
+                        color={idx === 0 ? "text-emerald-500" : idx === 1 ? "text-sky-500" : "text-amber-500"}
+                        index={idx + 1}
                     />
                 ))}
             </div>
 
-            <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                <Table>
-                    <TableHeader>
-                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
-                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Entity Class</TableHead>
-                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol</TableHead>
-                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Target Reference</TableHead>
-                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Operator</TableHead>
-                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Timestamp</TableHead>
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {loading && activities.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="py-24 text-center">
-                                    <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto opacity-50" />
-                                    <p className="mt-4 font-black text-[10px] tracking-widest text-muted-foreground uppercase">Accessing secure logs...</p>
-                                </TableCell>
+            <div className={cn(glass.filterBar, "flex-col sm:flex-row sm:items-center justify-between")}>
+                <div className="relative w-full sm:max-w-xs">
+                    <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                        value={searchQuery}
+                        onChange={(e) => setSearchQuery(e.target.value)}
+                        placeholder="Search event, user, or reference..."
+                        className="h-9 pl-9 text-xs rounded-xl bg-background border-border"
+                    />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                    <Select value={filters.activity_type} onValueChange={(val) => setFilters({ ...filters, activity_type: val })}>
+                        <SelectTrigger className="w-[155px] h-9 rounded-xl bg-background border-border text-xs font-semibold">
+                            <SelectValue placeholder="All Categories" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-border">
+                            <SelectItem value="all" className="text-xs">All Categories</SelectItem>
+                            <SelectItem value="trace" className="text-xs">Traceability</SelectItem>
+                            <SelectItem value="payment" className="text-xs">Payments</SelectItem>
+                            <SelectItem value="invoice" className="text-xs">Invoices</SelectItem>
+                            <SelectItem value="document" className="text-xs">Documents</SelectItem>
+                            <SelectItem value="export" className="text-xs">Exports</SelectItem>
+                            <SelectItem value="account" className="text-xs">Accounts</SelectItem>
+                        </SelectContent>
+                    </Select>
+
+                    <Select value={filters.days} onValueChange={(val) => setFilters({ ...filters, days: val })}>
+                        <SelectTrigger className="w-[130px] h-9 rounded-xl bg-background border-border text-xs font-semibold">
+                            <SelectValue placeholder="Timeframe" />
+                        </SelectTrigger>
+                        <SelectContent className="rounded-xl border-border">
+                            <SelectItem value="1" className="text-xs">Today</SelectItem>
+                            <SelectItem value="7" className="text-xs">Last 7 Days</SelectItem>
+                            <SelectItem value="30" className="text-xs">Last 30 Days</SelectItem>
+                            <SelectItem value="90" className="text-xs">Last 90 Days</SelectItem>
+                        </SelectContent>
+                    </Select>
+                </div>
+            </div>
+
+            <div className={cn(glass.table)}>
+                <div className="overflow-x-auto">
+                    <Table>
+                        <TableHeader>
+                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80 hover:bg-amber-500/[0.07]">
+                                <TableHead className="py-3 px-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Category</TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Action</TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Record &amp; Reference</TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground">Performed By</TableHead>
+                                <TableHead className="py-3 px-4 text-[11px] font-bold uppercase tracking-wider text-muted-foreground text-right">Date &amp; Time</TableHead>
                             </TableRow>
-                        ) : activities.length === 0 ? (
-                            <TableRow>
-                                <TableCell colSpan={5} className="py-24 text-center">
-                                    <div className="p-4 rounded-full bg-muted/50 w-fit mx-auto mb-4">
-                                        <Shield className="h-8 w-8 text-muted-foreground/30" />
-                                    </div>
-                                    <p className="font-black text-[10px] tracking-widest text-muted-foreground uppercase">No administrative events recorded</p>
-                                </TableCell>
-                            </TableRow>
-                        ) : (
-                            activities.map((log) => (
-                                <TableRow key={log.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
-                                    <TableCell className="py-5 px-6">
-                                        <div className="flex items-center gap-3">
-                                            <div className="p-2 rounded-xl bg-background/50 border border-border/50 group-hover:border-primary/30 transition-colors">
-                                                {getActivityIcon(log.activity_type)}
-                                            </div>
-                                            <div className="font-black text-[10px] tracking-tight uppercase text-primary/80">{log.activity_type}</div>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="py-5 px-6 text-center">
-                                        {getActionBadge(log.action)}
-                                    </TableCell>
-                                    <TableCell className="py-5 px-6">
-                                        <div className="flex flex-col">
-                                            <span className="font-black text-[11px] tracking-tighter uppercase">{log.entity_type}</span>
-                                            <span className="font-mono text-[9px] opacity-40 uppercase tracking-widest line-clamp-1">{log.entity_reference || 'PROTOCOL_NULL'}</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="py-5 px-6 text-center">
-                                        <div className="flex flex-col items-center">
-                                            <span className="font-black text-[11px] tracking-tighter uppercase">{log.user_name || 'SYSTEM_DAEMON'}</span>
-                                            <span className="font-mono text-[9px] opacity-40 uppercase tracking-widest">{log.user_email || 'ROOT_AUTH'}</span>
-                                        </div>
-                                    </TableCell>
-                                    <TableCell className="py-5 px-6 text-right">
-                                        <div className="flex flex-col items-end">
-                                            <span className="font-black text-[11px] tracking-tighter">{format(new Date(log.created_at), 'MMM dd, yyyy')}</span>
-                                            <span className="font-mono text-[9px] opacity-40 tracking-widest">{format(new Date(log.created_at), 'HH:mm:ss')} (UTC)</span>
-                                        </div>
+                        </TableHeader>
+                        <TableBody>
+                            {loading && filteredActivities.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="py-16 text-center">
+                                        <Loader2 className="h-7 w-7 animate-spin text-[#f59e0b] mx-auto" />
+                                        <p className="mt-3 text-xs text-muted-foreground">Loading activity log...</p>
                                     </TableCell>
                                 </TableRow>
-                            ))
-                        )}
-                    </TableBody>
-                </Table>
+                            ) : filteredActivities.length === 0 ? (
+                                <TableRow>
+                                    <TableCell colSpan={5} className="py-16 text-center">
+                                        <Shield className="h-7 w-7 text-muted-foreground/30 mx-auto mb-2" />
+                                        <p className="text-sm font-semibold text-foreground">No activity recorded</p>
+                                        <p className="text-xs text-muted-foreground mt-1">Administrative events for this timeframe will appear here.</p>
+                                    </TableCell>
+                                </TableRow>
+                            ) : (
+                                filteredActivities.map((log) => (
+                                    <TableRow key={log.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors border-b border-border/50 last:border-0">
+                                        <TableCell className="px-4 py-3">
+                                            <div className="flex items-center gap-2.5">
+                                                <div className="w-7 h-7 rounded-lg bg-muted/60 border border-border flex items-center justify-center shrink-0">
+                                                    {getActivityIcon(log.activity_type)}
+                                                </div>
+                                                <span className="text-xs font-semibold text-foreground capitalize">{log.activity_type}</span>
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3">{getActionBadge(log.action)}</TableCell>
+                                        <TableCell className="px-4 py-3">
+                                            <div className="text-xs font-semibold text-foreground capitalize">{log.entity_type || 'Record'}</div>
+                                            <div className="text-[11px] font-mono text-muted-foreground truncate max-w-[200px]">
+                                                {log.entity_reference || '—'}
+                                            </div>
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3">
+                                            <div className="text-xs font-semibold text-foreground">{log.user_name || 'System'}</div>
+                                            {log.user_email && (
+                                                <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">{log.user_email}</div>
+                                            )}
+                                        </TableCell>
+                                        <TableCell className="px-4 py-3 text-right text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                                            {safeFormatDateTime(log.created_at)}
+                                        </TableCell>
+                                    </TableRow>
+                                ))
+                            )}
+                        </TableBody>
+                    </Table>
+                </div>
             </div>
         </div>
     );
 }
-

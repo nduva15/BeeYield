@@ -701,7 +701,7 @@ export const ReferenceLibraryTab: React.FC = () => {
                     if (!open) resetForms();
                 }}
             >
-                <DialogContent className="max-h-[90vh] overflow-y-auto rounded-3xl sm:max-w-4xl">
+                <DialogContent className="max-h-[90vh] overflow-y-auto rounded-2xl border border-border bg-card shadow-2xl sm:max-w-4xl">
                     <DialogHeader>
                         <DialogTitle>
                             {kind === 'diseases'

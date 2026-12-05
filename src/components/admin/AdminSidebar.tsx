@@ -100,9 +100,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
         built.push({
             label: 'System & Utilities',
             items: [
-                { id: 'cms', label: 'Content Manager', icon: Edit },
-                { id: 'team', label: 'User Directory', icon: Users },
-                { id: 'pages', label: 'Sitemap', icon: Globe },
+                { id: 'content', label: 'Content Manager', icon: Edit },
                 { id: 'settings', label: 'System Settings', icon: Settings },
             ],
         });

@@ -227,7 +227,7 @@ export function RecruitmentTab() {
                                                 <div className="flex flex-col">
                                                     <span className="font-black text-[11px] tracking-tighter uppercase text-primary/80">{app.full_name}</span>
                                                     <span className="font-mono text-[9px] opacity-40 uppercase tracking-widest">{app.email}</span>
-                                                    <span className="font-mono text-[8px] opacity-30 mt-0.5 tracking-tighter">{app.phone}</span>
+                                                    <span className="font-mono text-[11px] text-muted-foreground mt-0.5">{app.phone}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-6 py-5">
@@ -244,7 +244,7 @@ export function RecruitmentTab() {
                                                     <Button
                                                         variant="outline"
                                                         size="sm"
-                                                        className="h-7 px-3 rounded-lg border-border/50 font-black text-[8px] tracking-widest uppercase hover:bg-primary/10 transition-all"
+                                                        className="h-8 px-3 rounded-lg border-border font-semibold text-xs hover:bg-amber-500/10 hover:text-[#f59e0b] transition-all"
                                                         onClick={() => handleViewCV(app.resume_url)}
                                                     >
                                                         <Download className="h-3 w-3 mr-1.5" />
@@ -302,7 +302,7 @@ export function RecruitmentTab() {
                                 )}>
                                     <div className="flex justify-between items-start mb-4">
                                         <Badge variant="outline" className={cn(
-                                            "font-black text-[8px] tracking-widest px-2 py-0.5 rounded-lg uppercase",
+                                            "font-semibold text-[10px] px-2 py-0.5 rounded-md capitalize",
                                             job.is_active ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" : "bg-muted/50 text-muted-foreground border-border/50"
                                         )}>
                                             {job.is_active ? 'DEPLOYED' : 'QUARANTINE'}
@@ -346,8 +346,8 @@ export function RecruitmentTab() {
 
                                     <div className="space-y-4">
                                         <div className="flex flex-wrap gap-2">
-                                            <Badge variant="outline" className="font-black text-[8px] tracking-widest rounded-lg border-border/50 uppercase">{job.department}</Badge>
-                                            <Badge variant="outline" className="font-black text-[8px] tracking-widest rounded-lg border-border/50 uppercase">{job.type.replace('_', ' ')}</Badge>
+                                            <Badge variant="outline" className="font-semibold text-[10px] rounded-md border-border">{job.department}</Badge>
+                                            <Badge variant="outline" className="font-semibold text-[10px] rounded-md border-border capitalize">{job.type.replace('_', ' ')}</Badge>
                                         </div>
                                         <div className="flex items-center gap-2 pt-2 text-muted-foreground">
                                             <MapPin className="h-3.5 w-3.5 opacity-40" />

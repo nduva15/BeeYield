@@ -269,7 +269,7 @@ export const SupportRequestsTab: React.FC = () => {
                                         onChange={(e) => setReplyText(e.target.value)}
                                     />
                                     <Button
-                                        className="rounded-2xl h-auto aspect-square flex items-center justify-center p-0 w-20 shadow-glow"
+                                        className="rounded-xl h-auto aspect-square flex items-center justify-center p-0 w-16 bg-emerald-600 hover:bg-emerald-500 text-white shadow-sm"
                                         disabled={!replyText.trim() || addCommentMutation.isPending}
                                         onClick={() => addCommentMutation.mutate({ requestId: selectedRequest.id, text: replyText })}
                                     >

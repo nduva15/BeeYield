@@ -2136,7 +2136,7 @@ const AdminDashboard: React.FC = () => {
                                     const selectedVariant = product.variants?.find(v => v.size === selectedSize) || product.variants?.[0];
 
                                     return (
-                                        <div key={product.id} className={cn(glass.card, "group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 p-5 border border-transparent hover:border-[#F4D03F]/20")}>
+                                        <div key={product.id} className={cn(glass.card, "group relative overflow-hidden transition-all duration-300 hover:-translate-y-1 p-5 border border-transparent hover:border-amber-500/40")}>
                                             <div className="aspect-square rounded-2xl overflow-hidden bg-muted mb-5 relative">
                                                 {product.images?.[0] ? (
                                                     <img src={product.images[0]} alt={product.name} className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500" />
@@ -2163,7 +2163,7 @@ const AdminDashboard: React.FC = () => {
                                                             <SelectTrigger className="w-full h-8 text-[10px] font-black rounded-lg bg-muted/30 border-none">
                                                                 <SelectValue placeholder="Select Size" />
                                                             </SelectTrigger>
-                                                            <SelectContent className="rounded-xl border-none shadow-glow">
+                                                            <SelectContent className="rounded-xl border border-border shadow-lg">
                                                                 {product.variants.map(v => (
                                                                     <SelectItem key={v.id} value={v.size} className="text-[10px] font-bold">
                                                                         {v.size} {v.batch_code ? `(${v.batch_code})` : ''}
@@ -2275,7 +2275,7 @@ const AdminDashboard: React.FC = () => {
                                     </div>
                                     <DialogFooter className="gap-2 sm:gap-0">
                                         <Button variant="ghost" onClick={() => setIsProductModalOpen(false)} className="rounded-xl font-bold">Cancel</Button>
-                                        <Button onClick={handleCreateProduct} className="rounded-xl font-black text-xs px-8 shadow-glow">{editingProduct ? 'Save changes' : 'Add product'}</Button>
+                                        <Button onClick={handleCreateProduct} className={cn(glass.btnPrimary, "px-6")}>{editingProduct ? 'Save changes' : 'Add product'}</Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
@@ -2287,7 +2287,7 @@ const AdminDashboard: React.FC = () => {
                                     <p className="text-xs text-muted-foreground mt-1">Track inventory additions, removals, and adjustments.</p>
                                 </div>
                                 <div className="flex gap-2 items-center">
-                                    <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-[#1B9157]/20 px-4 py-1.5 rounded-xl font-black text-[10px]">
+                                    <Badge className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 px-3 py-1 rounded-lg font-semibold text-xs">
                                         {stockMovements.length} RECORDS
                                     </Badge>
                                     <Button onClick={() => setIsStockModalOpen(true)} size="sm" className={cn(glass.btnSecondary, "h-8 px-4")}>
@@ -2391,7 +2391,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleCreateStockMovement} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                        <Button onClick={handleCreateStockMovement} className={cn(glass.btnPrimary, "w-full h-10")}>
                                             Record Movement
                                         </Button>
                                     </DialogFooter>
@@ -2676,7 +2676,7 @@ const AdminDashboard: React.FC = () => {
                                     <div className="grid gap-6 py-4">
                                         {/* Basic Info */}
                                         <div className="space-y-4">
-                                            <h4 className="font-black text-xs text-primary border-b border-[#F4D03F]/20 pb-2">Batch Details</h4>
+                                            <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Batch Details</h4>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
                                                     <Label className=" text-[10px] font-black ml-1">Honey Variety</Label>
@@ -2741,7 +2741,7 @@ const AdminDashboard: React.FC = () => {
 
                                         {/* Source Info */}
                                         <div className="space-y-4">
-                                            <h4 className="font-black text-xs text-primary border-b border-[#F4D03F]/20 pb-2">Source Origin</h4>
+                                            <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Source Origin</h4>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
                                                     <Label className=" text-[10px] font-black ml-1">Farmer Name</Label>
@@ -2851,7 +2851,7 @@ const AdminDashboard: React.FC = () => {
 
                                         {/* Quality Metrics */}
                                         <div className="space-y-4">
-                                            <h4 className="font-black text-xs text-primary border-b border-[#F4D03F]/20 pb-2">Quality Assurance</h4>
+                                            <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Quality Assurance</h4>
                                             <div className="grid grid-cols-3 gap-4">
                                                 <div className="space-y-2">
                                                     <Label className=" text-[10px] font-black ml-1">Grade</Label>
@@ -2900,7 +2900,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveBatch} className="w-full rounded-2xl py-6 font-black text-xs bg-[#F4D03F] hover:bg-[#F4D03F]-dark text-[#1A1A1A] border-none shadow-glow">Save</Button>
+                                        <Button onClick={handleSaveBatch} className={cn(glass.btnPrimary, "w-full h-10")}>Save Batch Record</Button>
                                     </DialogFooter>
                                 </DialogContent>
                             </Dialog>
@@ -2926,8 +2926,8 @@ const AdminDashboard: React.FC = () => {
                                                     <p className="text-[10px] font-black text-muted-foreground">Batch Code</p>
                                                     <p className="text-xl font-black font-mono text-primary">{selectedBatch.batch_code}</p>
                                                 </div>
-                                                <Badge className="bg-[#1B9157] text-[#1B9157] px-4 py-1 h-8 rounded-xl font-black border-none">
-                                                    VERIFIED HISTORY
+                                                <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 px-3 py-1 rounded-lg text-xs font-bold">
+                                                    <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Verified Batch
                                                 </Badge>
                                             </div>
 
@@ -3352,7 +3352,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveFarmer} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                        <Button onClick={handleSaveFarmer} className={cn(glass.btnPrimary, "w-full h-10")}>
                                             {editingFarmer ? 'Update Partner Records' : 'Register Farmer'}
                                         </Button>
                                     </DialogFooter>
@@ -3627,7 +3627,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveApiary} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                        <Button onClick={handleSaveApiary} className={cn(glass.btnPrimary, "w-full h-10")}>
                                             {editingApiary ? 'Update Production Site' : 'Save Apiary'}
                                         </Button>
                                     </DialogFooter>
@@ -3920,7 +3920,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveHive} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                        <Button onClick={handleSaveHive} className={cn(glass.btnPrimary, "w-full h-10")}>
                                             {editingHive ? 'Sync Unit Parameters' : 'Save Hive'}
                                         </Button>
                                     </DialogFooter>
@@ -4270,7 +4270,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                     </div>
                                     <DialogFooter>
-                                        <Button onClick={handleSaveHarvest} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                        <Button onClick={handleSaveHarvest} className={cn(glass.btnPrimary, "w-full h-10")}>
                                             {editingHarvest ? 'Update Yield Records' : 'Record Yield'}
                                         </Button>
                                     </DialogFooter>
@@ -4300,7 +4300,7 @@ const AdminDashboard: React.FC = () => {
                                                 <div className="p-6 relative">
                                                     <div className="flex justify-between items-start mb-6">
                                                         <div className="flex items-center gap-4">
-                                                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-xl relative shadow-glow">
+                                                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-xl relative shadow-sm">
                                                                 {userObj.email?.[0].toUpperCase()}
                                                                 {userObj.role === 'super_admin' && (
                                                                     <div className="absolute -top-1 -right-1 bg-[#F4D03F] text-[#1A1A1A] rounded-xl p-0.5 shadow-lg border-2 border-[#1A1A1A]">
@@ -4446,7 +4446,7 @@ const AdminDashboard: React.FC = () => {
                                                 </div>
                                             </div>
                                             <DialogFooter>
-                                                <Button onClick={handleSaveUser} className="w-full h-14 rounded-2xl shadow-glow font-black transition-all hover:scale-[1.02]">
+                                                <Button onClick={handleSaveUser} className={cn(glass.btnPrimary, "w-full h-10")}>
                                                     {editingUser ? 'Save Changes' : 'Add User'}
                                                 </Button>
                                             </DialogFooter>
@@ -4871,6 +4871,95 @@ const AdminDashboard: React.FC = () => {
 
                         <TabsContent value="recruitment">
                             <RecruitmentTab />
+                        </TabsContent>
+
+                        <TabsContent value="settings" className="space-y-5">
+                            <PageHeader
+                                icon={Shield}
+                                label="Administration"
+                                title="System Settings"
+                                subtitle="Manage BeeYield Admin session controls, live data sync, and quick navigation."
+                                actions={
+                                    <Button onClick={loadAllData} className={glass.btnSecondary}>
+                                        <RefreshCw className="w-3.5 h-3.5" /> Sync All Data
+                                    </Button>
+                                }
+                            />
+
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <GlassStatCard
+                                    label="Admin Role"
+                                    value={isSuperAdmin ? 'Super Admin' : 'Admin'}
+                                    icon={Shield}
+                                    color="text-emerald-500"
+                                />
+                                <GlassStatCard
+                                    label="Linked Partners"
+                                    value={linkedFarmerDirectory.length}
+                                    icon={Users}
+                                    color="text-[#f59e0b]"
+                                    index={1}
+                                />
+                                <GlassStatCard
+                                    label="Live Sync"
+                                    value={lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Active'}
+                                    icon={RefreshCw}
+                                    color="text-sky-500"
+                                    index={2}
+                                />
+                            </div>
+
+                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+                                <div className={cn(glass.section, "p-5 space-y-4")}>
+                                    <div>
+                                        <h3 className={glass.sectionTitle}>Active Administrator Session</h3>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            Authenticated account and permissions governing this console.
+                                        </p>
+                                    </div>
+                                    <div className="space-y-2.5 text-xs">
+                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
+                                            <span className="text-muted-foreground font-medium">Email</span>
+                                            <span className="font-mono font-semibold text-foreground">{user?.email || '—'}</span>
+                                        </div>
+                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
+                                            <span className="text-muted-foreground font-medium">Role</span>
+                                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold">
+                                                {isSuperAdmin ? 'Super Admin' : userRole}
+                                            </Badge>
+                                        </div>
+                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
+                                            <span className="text-muted-foreground font-medium">Realtime Sync</span>
+                                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
+                                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Connected
+                                            </span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className={cn(glass.section, "p-5 space-y-4")}>
+                                    <div>
+                                        <h3 className={glass.sectionTitle}>Platform Portals &amp; Maintenance</h3>
+                                        <p className="text-xs text-muted-foreground mt-0.5">
+                                            Jump directly to customer-facing portals or trigger a live data refresh.
+                                        </p>
+                                    </div>
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/beeyield-dashboard')}>
+                                            <Leaf className="w-4 h-4 mr-2 text-emerald-500" /> BeeYield Tools
+                                        </Button>
+                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/shop')}>
+                                            <ShoppingBag className="w-4 h-4 mr-2 text-[#f59e0b]" /> Honey Shop
+                                        </Button>
+                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/traceability')}>
+                                            <Globe className="w-4 h-4 mr-2 text-sky-500" /> Public Traceability
+                                        </Button>
+                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => setActiveTab('accounts')}>
+                                            <Users className="w-4 h-4 mr-2 text-amber-500" /> Account Registry
+                                        </Button>
+                                    </div>
+                                </div>
+                            </div>
                         </TabsContent>
                     </Tabs>
                 </div>

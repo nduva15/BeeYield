@@ -33,9 +33,8 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
         }
         const fallbacks: Record<string, string> = {
             overview: 'Admin Overview',
-            cms: 'Content Manager',
+            content: 'Content Manager',
             team: 'Team & Roles',
-            pages: 'Sitemap',
             settings: 'System Settings',
         };
         return fallbacks[activeTab] || activeTab;
