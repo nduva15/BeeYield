@@ -134,8 +134,15 @@ export interface PaymentTransaction {
 export interface AccountRecord {
     id: string;
     email: string;
+    full_name?: string;
     first_name?: string;
     last_name?: string;
+    phone?: string;
+    region?: string;
+    farm_name?: string;
+    occupation?: string;
+    user_role_type?: string;
+    heard_from?: string;
     account_type: string;
     verification_status: string;
     is_active: boolean;

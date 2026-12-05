@@ -39,11 +39,12 @@ import { extractCleanSerial } from '@/services/deviceReadingService';
 import {
   BeeYieldOnboardingProfile,
   BeeYieldOnboardingStep,
-  BeeYieldUserRoleType,
+  BeeYieldUserOccupation,
   ONBOARDING_STEP_ORDER,
   clearBeeYieldPendingOnboarding,
   getBeeYieldOnboardingProfile,
   isBeeYieldNewSignup,
+  normalizeBeeYieldOccupation,
   saveBeeYieldOnboardingProfile,
   setBeeYieldPendingOnboarding,
 } from '@/lib/beeyieldOnboarding';
@@ -73,41 +74,29 @@ const COUNTRIES = [
   'Other',
 ];
 
-const ROLE_OPTIONS: Array<{
-  id: BeeYieldUserRoleType;
+const OCCUPATION_OPTIONS: Array<{
+  id: BeeYieldUserOccupation;
   label: string;
   subtitle: string;
   icon: typeof User;
 }> = [
   {
-    id: 'apiarist',
-    label: 'Apiarist / Beekeeper',
-    subtitle: 'Manage hives, colony health, and honey production',
-    icon: Box,
-  },
-  {
     id: 'farmer',
-    label: 'Farmer / Orchard Grower',
-    subtitle: 'Grow mango, citrus, sunflower, beans, or mixed crops needing pollination',
+    label: 'Farmer',
+    subtitle: 'Grow mango, citrus, sunflower, beans, orchards, or mixed crops',
     icon: Sprout,
   },
   {
-    id: 'commercial_pollinator',
-    label: 'Commercial Pollinator',
-    subtitle: 'Operate commercial hive fleets and pollination contracts',
+    id: 'apiarist',
+    label: 'Apiarist',
+    subtitle: 'Manage beehives, colony health, inspections, and honey production',
+    icon: Box,
+  },
+  {
+    id: 'pollination',
+    label: 'Pollination',
+    subtitle: 'Provide or book precision pollination services and bloom hive placements',
     icon: Briefcase,
-  },
-  {
-    id: 'researcher',
-    label: 'Researcher / Agronomist',
-    subtitle: 'Study bee health, acoustics, ecology, or crop pollination data',
-    icon: GraduationCap,
-  },
-  {
-    id: 'buyer_partner',
-    label: 'Honey Buyer / Partner',
-    subtitle: 'Source QR-traceable raw honey or partner with BeeYield',
-    icon: Building2,
   },
 ];
 
@@ -128,7 +117,7 @@ const STEPS_META: Array<{
   shortTitle: string;
 }> = [
   { id: 'profile', number: 1, title: 'Your Details', shortTitle: 'Details' },
-  { id: 'role', number: 2, title: 'Who You Are', shortTitle: 'Role' },
+  { id: 'role', number: 2, title: 'Occupation', shortTitle: 'Occupation' },
   { id: 'apiary', number: 3, title: 'Add Apiary', shortTitle: 'Apiary' },
   { id: 'hive', number: 4, title: 'Add Hive', shortTitle: 'Hive' },
   { id: 'harvest', number: 5, title: 'Harvests & Batches', shortTitle: 'Harvests' },
@@ -198,9 +187,14 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   });
   const [savingProfile, setSavingProfile] = useState(false);
 
-  // Step 2: Who You Are & Referral
-  const [roleType, setRoleType] = useState<BeeYieldUserRoleType>(
-    savedProfile?.userRoleType || meta.user_role_type || 'apiarist'
+  // Step 2: User Occupation & Referral
+  const [occupation, setOccupation] = useState<BeeYieldUserOccupation>(
+    normalizeBeeYieldOccupation(
+      savedProfile?.occupation ||
+        savedProfile?.userRoleType ||
+        meta.occupation ||
+        meta.user_role_type
+    ) || 'farmer'
   );
   const [heardFrom, setHeardFrom] = useState<string>(
     savedProfile?.heardFrom || meta.heard_from || ''
@@ -297,7 +291,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       region: payload.region,
       farm_name: payload.farmName || null,
       bio: payload.details || null,
-      user_role_type: payload.userRoleType,
+      occupation: payload.occupation,
+      user_role_type: payload.occupation,
       heard_from: referralValue || null,
       onboarding_profile_completed: true,
     };
@@ -317,7 +312,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       // non-fatal
     }
 
-    // Best-effort upsert into public.profiles (gracefully falls back to base columns if migration not yet applied)
+    // Best-effort upsert into public.profiles on BOTH primary and BeeYield Supabase projects
+    // so the Admin Dashboard reflects occupation & onboarding details automatically.
     if (userId) {
       const baseProfile = {
         id: userId,
@@ -331,7 +327,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
         region: payload.region,
         farm_name: payload.farmName || null,
         bio: payload.details || null,
-        user_role_type: payload.userRoleType,
+        occupation: payload.occupation,
+        user_role_type: payload.occupation,
         heard_from: referralValue || null,
         ...(markCompleted
           ? {
@@ -341,16 +338,24 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
           : {}),
       };
 
-      try {
-        const { error } = await supabase
-          .from('profiles')
-          .upsert(extendedProfile as any, { onConflict: 'id' });
-        if (error) {
-          await supabase.from('profiles').upsert(baseProfile as any, { onConflict: 'id' });
+      const upsertProfileOnClient = async (client: typeof supabase) => {
+        try {
+          const { error } = await client
+            .from('profiles')
+            .upsert(extendedProfile as any, { onConflict: 'id' });
+          if (error) {
+            // Fall back if optional columns aren't migrated yet
+            await client.from('profiles').upsert(baseProfile as any, { onConflict: 'id' });
+          }
+        } catch {
+          // non-fatal
         }
-      } catch {
-        // non-fatal
-      }
+      };
+
+      await Promise.allSettled([
+        upsertProfileOnClient(supabase),
+        upsertProfileOnClient(supabaseBeeYield),
+      ]);
 
       // Keep local cached user profile fresh for Ceba AI & dashboard headers
       try {
@@ -394,7 +399,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
         region: profileForm.region.trim() || profileForm.country,
         farmName: profileForm.farmName.trim(),
         details: profileForm.details.trim(),
-        userRoleType: roleType,
+        occupation,
+        userRoleType: occupation,
         heardFrom: heardFrom || 'Not specified',
         heardFromOther: heardFromOther.trim(),
       };
@@ -418,11 +424,11 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     }
   };
 
-  // Step 2 Submit: Role & Referral Source
+  // Step 2 Submit: User Occupation & Referral Source
   const handleSaveRole = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!roleType) {
-      toast.error('Please choose who you are');
+    if (!occupation) {
+      toast.error('Please choose your occupation');
       return;
     }
     if (!heardFrom) {
@@ -444,13 +450,14 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
           region: profileForm.region.trim() || profileForm.country,
           farmName: profileForm.farmName.trim(),
           details: profileForm.details.trim(),
-          userRoleType: roleType,
+          occupation,
+          userRoleType: occupation,
           heardFrom,
           heardFromOther: heardFromOther.trim(),
         },
         false
       );
-      toast.success('Welcome aboard! Next, set up your first apiary.');
+      toast.success('Occupation saved! Next, set up your first apiary.');
       persistStep('apiary');
     } catch (err: any) {
       toast.error(err?.message || 'Could not save your preferences');
@@ -645,7 +652,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
           region: profileForm.region.trim() || profileForm.country,
           farmName: profileForm.farmName.trim(),
           details: profileForm.details.trim(),
-          userRoleType: roleType,
+          occupation,
+          userRoleType: occupation,
           heardFrom: heardFrom || 'Not specified',
           heardFromOther: heardFromOther.trim(),
         },
@@ -924,7 +932,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                 disabled={savingProfile}
                 className="h-12 px-7 rounded-2xl bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold text-sm inline-flex items-center gap-2 transition-colors disabled:opacity-60"
               >
-                {savingProfile ? 'Saving...' : 'Continue to Role & Source'}
+                {savingProfile ? 'Saving...' : 'Continue to Occupation'}
                 <ArrowRight className="w-4 h-4" />
               </button>
             </div>
@@ -942,28 +950,28 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
               </div>
               <div>
                 <h2 className="text-xl font-bold text-neutral-900">
-                  2. Who are you &amp; where did you hear about BeeYield?
+                  2. Your occupation &amp; where you heard about BeeYield
                 </h2>
                 <p className="text-sm text-neutral-600">
-                  This helps us personalize your pollination calculators, hive dashboard, and Ceba AI guidance.
+                  Select your primary occupation — Farmer, Apiarist, or Pollination — so your dashboard and BeeYield team can support your work.
                 </p>
               </div>
             </div>
 
-            {/* Who are you */}
+            {/* User Occupation */}
             <div className="space-y-3">
               <label className="text-xs font-bold text-neutral-700 uppercase tracking-wider block">
-                Who are you? *
+                User Occupation *
               </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                {ROLE_OPTIONS.map((opt) => {
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {OCCUPATION_OPTIONS.map((opt) => {
                   const Icon = opt.icon;
-                  const active = roleType === opt.id;
+                  const active = occupation === opt.id;
                   return (
                     <button
                       key={opt.id}
                       type="button"
-                      onClick={() => setRoleType(opt.id)}
+                      onClick={() => setOccupation(opt.id)}
                       className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 ${
                         active
                           ? 'border-beeyield-green bg-beeyield-green/5 ring-2 ring-beeyield-green/20'

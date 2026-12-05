@@ -221,6 +221,16 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             farmers_by_user_id[str(f["user_id"])] = f
 
     # 1. Build unified user/signup directory keyed by user_id
+    def _normalize_occupation(val: Any) -> str:
+        raw = str(val or "").strip().lower()
+        if raw == "farmer":
+            return "farmer"
+        if raw in ("apiarist", "beekeeper"):
+            return "apiarist"
+        if raw in ("pollination", "commercial_pollinator", "pollinator"):
+            return "pollination"
+        return raw
+
     users_by_id: Dict[str, Dict[str, Any]] = {}
     for u in raw_auth_users:
         if not isinstance(u, dict) or not u.get("id"):
@@ -242,7 +252,17 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         phone = prof.get("phone") or meta.get("phone") or u.get("phone") or farmer_row.get("phone") or ""
         country = prof.get("country") or meta.get("country") or ""
         county = prof.get("county") or farmer_row.get("county") or ""
-        region = prof.get("region") or farmer_row.get("region") or ""
+        region = prof.get("region") or meta.get("region") or farmer_row.get("region") or ""
+        farm_name = prof.get("farm_name") or meta.get("farm_name") or ""
+        occupation = _normalize_occupation(
+            prof.get("occupation")
+            or prof.get("user_role_type")
+            or meta.get("occupation")
+            or meta.get("user_role_type")
+            or farmer_row.get("occupation")
+        )
+        heard_from = prof.get("heard_from") or meta.get("heard_from") or ""
+        onboarding_completed = bool(prof.get("onboarding_completed") or meta.get("onboarding_completed"))
         provider = app_meta.get("provider") or "email"
 
         users_by_id[uid] = {
@@ -257,11 +277,16 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "country": country,
             "county": county,
             "region": region,
-            "location_name": farmer_row.get("location_name") or county or country or "",
+            "farm_name": farm_name,
+            "occupation": occupation,
+            "user_role_type": occupation,
+            "heard_from": heard_from,
+            "onboarding_completed": onboarding_completed,
+            "location_name": farmer_row.get("location_name") or region or county or country or "",
             "avatar_url": prof.get("avatar_url") or meta.get("avatar_url") or meta.get("picture"),
             "provider": provider,
             "role": prof.get("role") or meta.get("role") or "beekeeper",
-            "account_type": "beekeeper",
+            "account_type": occupation or "beekeeper",
             "verification_status": "verified" if u.get("email_confirmed_at") else "pending",
             "certification_status": farmer_row.get("certification_status") or ("verified" if u.get("email_confirmed_at") else "pending"),
             "is_active": True,
@@ -281,6 +306,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         if uid not in users_by_id:
             email = prof.get("email") or ""
             full_name = prof.get("full_name") or (email.split("@")[0] if email else "Beekeeper")
+            occupation = _normalize_occupation(prof.get("occupation") or prof.get("user_role_type"))
             users_by_id[uid] = {
                 "id": uid,
                 "user_id": uid,
@@ -293,11 +319,16 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
                 "country": prof.get("country") or "",
                 "county": prof.get("county") or "",
                 "region": prof.get("region") or "",
-                "location_name": prof.get("county") or prof.get("country") or "",
+                "farm_name": prof.get("farm_name") or "",
+                "occupation": occupation,
+                "user_role_type": occupation,
+                "heard_from": prof.get("heard_from") or "",
+                "onboarding_completed": bool(prof.get("onboarding_completed")),
+                "location_name": prof.get("region") or prof.get("county") or prof.get("country") or "",
                 "avatar_url": prof.get("avatar_url"),
                 "provider": "email",
                 "role": prof.get("role") or "beekeeper",
-                "account_type": "beekeeper",
+                "account_type": occupation or "beekeeper",
                 "verification_status": "verified",
                 "certification_status": "verified",
                 "is_active": True,
@@ -538,6 +569,13 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
 
     total_honey_kg = round(sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests), 2)
 
+    occupation_counts = {
+        "farmer": sum(1 for u in users_list if u.get("occupation") == "farmer"),
+        "apiarist": sum(1 for u in users_list if u.get("occupation") == "apiarist"),
+        "pollination": sum(1 for u in users_list if u.get("occupation") == "pollination"),
+        "unspecified": sum(1 for u in users_list if u.get("occupation") not in ("farmer", "apiarist", "pollination")),
+    }
+
     return {
         "configured": True,
         "synced_at": datetime.now(timezone.utc).isoformat(),
@@ -556,6 +594,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "total_batches": len(enriched_batches),
             "total_honey_kg": total_honey_kg,
             "new_signups_7d": new_signups_7d,
+            "occupation_counts": occupation_counts,
         },
     }
 
@@ -587,6 +626,29 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
         return JSONResponse(content=snapshot["users"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/accounts/stats")
+    async def admin_account_stats(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        users_list = snapshot["users"]
+        occ = snapshot["stats"].get("occupation_counts", {})
+        return JSONResponse(
+            content={
+                "total_accounts": len(users_list),
+                "active_accounts": sum(1 for u in users_list if u.get("is_active", True)),
+                "by_type": {
+                    "farmer": occ.get("farmer", 0),
+                    "apiarist": occ.get("apiarist", 0),
+                    "pollination": occ.get("pollination", 0),
+                    "unspecified": occ.get("unspecified", 0),
+                },
+                "occupation_counts": occ,
+            },
+            headers=ADMIN_CORS_HEADERS,
+        )
 
     @app.get("/api/v1/admin/farmers")
     async def admin_list_farmers(request: Request):

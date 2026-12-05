@@ -6,12 +6,40 @@ export type BeeYieldOnboardingStep =
   | 'harvest'
   | 'device';
 
-export type BeeYieldUserRoleType =
+export type BeeYieldUserOccupation =
   | 'farmer'
   | 'apiarist'
+  | 'pollination';
+
+export type BeeYieldUserRoleType =
+  | BeeYieldUserOccupation
   | 'commercial_pollinator'
   | 'researcher'
   | 'buyer_partner';
+
+export const normalizeBeeYieldOccupation = (
+  value?: string | null
+): BeeYieldUserOccupation | '' => {
+  const raw = (value || '').trim().toLowerCase();
+  if (raw === 'farmer') return 'farmer';
+  if (raw === 'apiarist' || raw === 'beekeeper') return 'apiarist';
+  if (raw === 'pollination' || raw === 'commercial_pollinator' || raw === 'pollinator') {
+    return 'pollination';
+  }
+  return '';
+};
+
+export const formatBeeYieldOccupation = (value?: string | null): string => {
+  const normalized = normalizeBeeYieldOccupation(value);
+  if (normalized === 'farmer') return 'Farmer';
+  if (normalized === 'apiarist') return 'Apiarist';
+  if (normalized === 'pollination') return 'Pollination';
+  const raw = (value || '').trim();
+  if (!raw) return '';
+  return raw
+    .replace(/_/g, ' ')
+    .replace(/\b\w/g, (ch) => ch.toUpperCase());
+};
 
 export interface BeeYieldOnboardingProfile {
   fullName: string;
@@ -20,6 +48,7 @@ export interface BeeYieldOnboardingProfile {
   region: string;
   farmName?: string;
   details?: string;
+  occupation: BeeYieldUserOccupation;
   userRoleType: BeeYieldUserRoleType;
   heardFrom: string;
   heardFromOther?: string;

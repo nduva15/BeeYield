@@ -203,14 +203,33 @@ const AdminDashboard: React.FC = () => {
         [apiaries]
     );
 
+    const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
+
     useEffect(() => {
         if (!authLoading && !user) {
             navigate('/ceba/login');
         } else if (!authLoading && user && isAdmin) {
-            initDashboard();
+            initDashboard(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, authLoading, navigate, isAdmin]);
+
+    // Live auto-refresh every 30s and on window focus so new signups, hives, locations, harvests & batches appear automatically
+    useEffect(() => {
+        if (authLoading || !user || !isAdmin) return;
+        const intervalId = window.setInterval(() => {
+            void initDashboard(true);
+        }, 30000);
+        const handleFocus = () => {
+            void initDashboard(true);
+        };
+        window.addEventListener('focus', handleFocus);
+        return () => {
+            window.clearInterval(intervalId);
+            window.removeEventListener('focus', handleFocus);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [user, authLoading, isAdmin]);
 
     useEffect(() => {
         const params = new URLSearchParams(location.search);
@@ -227,30 +246,54 @@ const AdminDashboard: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [activeTab, isAdmin, loadedTabs]);
 
-    const initDashboard = async () => {
-        setIsLoading(true);
+    const initDashboard = async (silent = false) => {
+        if (!silent) setIsLoading(true);
         try {
-            // AUTOMATIC DEEP SYNC: Guaranteed data freshness on entry
-            await Promise.allSettled([
-                adminService.syncAll()
-            ]);
-
-            // Preload all critical data for automatic population on entry
-            const [
-                ordersData, productsData, batchesData,
-                apiariesData, hivesData, harvestsData,
-                farmersData
-            ] = await Promise.all([
+            // Fetch unified BeeYield multi-tenant overview (every signup, farmer, location/apiary, hive, harvest, batch)
+            // alongside shop orders/products without letting any single endpoint block the rest.
+            const [overviewRes, ordersRes, productsRes, statsRes] = await Promise.allSettled([
+                adminService.getBeeYieldOverview(),
                 adminService.getOrders(),
                 adminService.getProducts(),
-                adminService.getBatches(),
-                adminService.getApiaries(),
-                adminService.getHives(),
-                adminService.getHarvests(),
-                adminService.getFarmers()
+                adminService.getDashboardStats(),
             ]);
 
-            // Enrich batches with Hive info from harvests (linked by batch_code)
+            const overview = overviewRes.status === 'fulfilled' ? overviewRes.value : null;
+            const ordersData = ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value) ? ordersRes.value : [];
+            const productsData = productsRes.status === 'fulfilled' && Array.isArray(productsRes.value) ? productsRes.value : [];
+            const stats = statsRes.status === 'fulfilled' ? statsRes.value : null;
+
+            let batchesData: any[] = [];
+            let apiariesData: any[] = [];
+            let hivesData: any[] = [];
+            let harvestsData: any[] = [];
+            let farmersData: any[] = [];
+            let usersData: any[] = [];
+
+            if (overview && overview.configured) {
+                usersData = Array.isArray(overview.users) ? overview.users : [];
+                farmersData = Array.isArray(overview.farmers) ? overview.farmers : [];
+                apiariesData = Array.isArray(overview.apiaries) ? overview.apiaries : [];
+                hivesData = Array.isArray(overview.hives) ? overview.hives : [];
+                harvestsData = Array.isArray(overview.harvests) ? overview.harvests : [];
+                batchesData = Array.isArray(overview.batches) ? overview.batches : [];
+                setLastSyncedAt(overview.synced_at || new Date().toISOString());
+            } else {
+                const [bRes, aRes, hRes, hrRes, fRes] = await Promise.allSettled([
+                    adminService.getBatches(),
+                    adminService.getApiaries(),
+                    adminService.getHives(),
+                    adminService.getHarvests(),
+                    adminService.getFarmers(),
+                ]);
+                batchesData = bRes.status === 'fulfilled' && Array.isArray(bRes.value) ? bRes.value : [];
+                apiariesData = aRes.status === 'fulfilled' && Array.isArray(aRes.value) ? aRes.value : [];
+                hivesData = hRes.status === 'fulfilled' && Array.isArray(hRes.value) ? hRes.value : [];
+                harvestsData = hrRes.status === 'fulfilled' && Array.isArray(hrRes.value) ? hrRes.value : [];
+                farmersData = fRes.status === 'fulfilled' && Array.isArray(fRes.value) ? fRes.value : [];
+                setLastSyncedAt(new Date().toISOString());
+            }
+
             setOrders(ordersData);
             setProducts(productsData);
             setBatches(enrichAndSortBatches(batchesData, harvestsData));
@@ -258,34 +301,37 @@ const AdminDashboard: React.FC = () => {
             setHives(hivesData);
             setHarvests(harvestsData);
             setFarmers(farmersData);
-
-            const stats = await adminService.getDashboardStats();
-            if (stats) {
-                setDashboardStats({
-                    totalRevenue: stats.total_revenue_kes || 0,
-                    pendingOrders: stats.pending_orders || 0,
-                    totalHoneyKg: stats.total_honey_kg || 0,
-                    totalAcres: stats.total_acres || 0,
-                    totalUsers: stats.total_users || 0,
-                    totalApiaries: stats.total_apiaries || 0,
-                    totalHives: stats.total_hives || 0,
-                    totalFarmers: (stats as any).total_farmers || 0,
-                    totalHarvests: (stats as any).total_harvests || 0,
-                    categoryCounts: (stats as any).category_counts || {
-                        honey: 0, learn: 0, sensors: 0
-                    }
-                });
+            if (usersData.length > 0) {
+                setSystemUsers(usersData);
             }
+
+            const ovStats = overview?.stats;
+            const totalHoneyKg = ovStats?.total_honey_kg ?? stats?.total_honey_kg ?? harvestsData.reduce((s, h) => s + (Number(h.quantity_kg) || 0), 0);
+
+            setDashboardStats({
+                totalRevenue: stats?.total_revenue_kes || 0,
+                pendingOrders: stats?.pending_orders || 0,
+                totalHoneyKg: Number(Number(totalHoneyKg || 0).toFixed(1)),
+                totalAcres: stats?.total_acres || 0,
+                totalUsers: ovStats?.total_users ?? Math.max(usersData.length, stats?.total_users || 0),
+                totalApiaries: ovStats?.total_apiaries ?? Math.max(apiariesData.length, stats?.total_apiaries || 0),
+                totalHives: ovStats?.total_hives ?? Math.max(hivesData.length, stats?.total_hives || 0),
+                totalFarmers: ovStats?.total_farmers ?? Math.max(farmersData.length, (stats as any)?.total_farmers || 0),
+                totalHarvests: ovStats?.total_harvests ?? Math.max(harvestsData.length, (stats as any)?.total_harvests || 0),
+                categoryCounts: (stats as any)?.category_counts || {
+                    honey: productsData.length, learn: 0, sensors: 0
+                }
+            });
 
             setLoadedTabs(prev => {
                 const next = new Set(prev);
-                ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches'].forEach(t => next.add(t));
+                ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches', 'team'].forEach(t => next.add(t));
                 return next;
             });
         } catch (error) {
             console.error("Failed to load initial stats:", error);
         } finally {
-            setIsLoading(false);
+            if (!silent) setIsLoading(false);
         }
     };
 
@@ -1170,11 +1216,94 @@ const AdminDashboard: React.FC = () => {
                                 title="Admin Overview"
                                 subtitle="Welcome to your centralized intelligence hub. Monitor network activity and store performance."
                                 actions={
-                                    <button onClick={loadAllData} className={glass.btnSecondary}>
-                                        <RefreshCw className="w-4 h-4" /> Refresh Data
-                                    </button>
+                                    <div className="flex items-center gap-3">
+                                        {lastSyncedAt && (
+                                            <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                                                Live sync: {new Date(lastSyncedAt).toLocaleTimeString()}
+                                            </span>
+                                        )}
+                                        <button onClick={loadAllData} className={glass.btnSecondary}>
+                                            <RefreshCw className="w-4 h-4" /> Refresh Data
+                                        </button>
+                                    </div>
                                 }
                             />
+
+                            {/* Live Signups & Per-Farmer Operations Directory */}
+                            <div className={cn(glass.section, "p-5")}>
+                                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
+                                    <div>
+                                        <h3 className={glass.sectionTitle}>Live BeeYield Signups &amp; Farmer Operations</h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            Auto-updates every 30s with every new signup, apiary location, hive count, harvest total, and batch count per farmer.
+                                        </p>
+                                    </div>
+                                    <div className="flex items-center gap-2 text-xs">
+                                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 font-semibold">
+                                            {farmers.length} Farmers
+                                        </span>
+                                        <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 font-semibold">
+                                            {hives.length} Hives
+                                        </span>
+                                        <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-700 font-semibold">
+                                            {batches.length} Batches
+                                        </span>
+                                    </div>
+                                </div>
+                                <div className="overflow-x-auto rounded-xl border border-border/60">
+                                    <table className="w-full text-xs text-left">
+                                        <thead className="bg-muted/60 text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border/60">
+                                            <tr>
+                                                <th className="px-3.5 py-2.5">Farmer / Signup</th>
+                                                <th className="px-3.5 py-2.5">Locations / Apiaries</th>
+                                                <th className="px-3.5 py-2.5 text-right">Hives</th>
+                                                <th className="px-3.5 py-2.5 text-right">Harvests</th>
+                                                <th className="px-3.5 py-2.5 text-right">Batches</th>
+                                                <th className="px-3.5 py-2.5 text-right">Joined</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody className="divide-y divide-border/40">
+                                            {farmers.length === 0 ? (
+                                                <tr>
+                                                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
+                                                        No BeeYield signups or farmer records loaded yet.
+                                                    </td>
+                                                </tr>
+                                            ) : (
+                                                farmers.slice(0, 25).map((f: any) => (
+                                                    <tr key={f.id || f.email} className="hover:bg-muted/30 transition-colors">
+                                                        <td className="px-3.5 py-2.5">
+                                                            <div className="font-semibold text-foreground">{f.full_name || f.name || 'Beekeeper'}</div>
+                                                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                                                                <span>{f.email || '—'}</span>
+                                                                {f.provider && (
+                                                                    <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase font-medium">
+                                                                        {f.provider}
+                                                                    </span>
+                                                                )}
+                                                            </div>
+                                                        </td>
+                                                        <td className="px-3.5 py-2.5 text-muted-foreground">
+                                                            {Array.isArray(f.locations) && f.locations.length > 0
+                                                                ? f.locations.join(' · ')
+                                                                : (f.location_name || f.county || f.country || '—')}
+                                                        </td>
+                                                        <td className="px-3.5 py-2.5 text-right font-semibold">{f.hives_count ?? 0}</td>
+                                                        <td className="px-3.5 py-2.5 text-right">
+                                                            <span className="font-semibold text-amber-600">{Number(f.total_harvest_kg ?? 0).toFixed(1)} kg</span>
+                                                            <span className="text-muted-foreground ml-1">({f.harvests_count ?? 0})</span>
+                                                        </td>
+                                                        <td className="px-3.5 py-2.5 text-right font-semibold">{f.batches_count ?? 0}</td>
+                                                        <td className="px-3.5 py-2.5 text-right text-muted-foreground whitespace-nowrap">
+                                                            {f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}
+                                                        </td>
+                                                    </tr>
+                                                ))
+                                            )}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
 
                             {/* KPIs */}
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
