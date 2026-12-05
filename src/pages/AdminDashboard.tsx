@@ -1357,13 +1357,13 @@ const AdminDashboard: React.FC = () => {
     ];
 
     return (
-        <BeeYieldPageShell className="p-0 m-0">
-            <AdminLayout
-                activeTab={activeTab}
-                onTabChange={setActiveTab}
-                onLogout={signOut}
-                navItems={navItems}
-            >
+        <AdminLayout
+            activeTab={activeTab}
+            onTabChange={setActiveTab}
+            onLogout={signOut}
+            navItems={navItems}
+            onRefresh={loadAllData}
+        >
                 <div className="space-y-5 animate-in fade-in duration-500">
                     <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                         {/* Hide original TabsList as we use Sidebar */}
@@ -1488,7 +1488,7 @@ const AdminDashboard: React.FC = () => {
                                 </div>
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-xs text-left">
-                                        <thead className="bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground border-b border-border">
+                                        <thead className="bg-amber-500/[0.07] dark:bg-amber-500/10 text-[11px] font-bold uppercase tracking-wider text-muted-foreground border-b border-border/80">
                                             <tr>
                                                 <th className="px-4 py-3">Partner / Account</th>
                                                 <th className="px-4 py-3">Occupation</th>
@@ -2049,7 +2049,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Order Details Dialog */}
                             <Dialog open={isOrderDetailsOpen} onOpenChange={setIsOrderDetailsOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-2xl">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-2xl">
                                     <DialogHeader>
                                         <DialogTitle className="text-xl font-bold flex gap-2 items-center">
                                             <Package className="w-6 h-6 text-primary" /> Order Details
@@ -2194,9 +2194,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Product Dialog */}
                             <Dialog open={isProductModalOpen} onOpenChange={setIsProductModalOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-md">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter">{editingProduct ? 'Edit Product' : 'Add Product'}</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingProduct ? 'Edit Product' : 'Add Product'}</DialogTitle>
                                         <DialogDescription>Fill in the product details below.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-5 py-4">
@@ -2297,12 +2297,12 @@ const AdminDashboard: React.FC = () => {
                                 <div className="overflow-x-auto">
                                     <Table>
                                         <TableHeader>
-                                            <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Product</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Type</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px] text-right">Quantity</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Reason</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Date</TableHead>
+                                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Product</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Type</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Quantity</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Reason</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Date</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -2331,9 +2331,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Stock Movement Dialog */}
                             <Dialog open={isStockModalOpen} onOpenChange={setIsStockModalOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-md">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter text-foreground">Record Movement</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground text-foreground">Record Movement</DialogTitle>
                                         <DialogDescription>Register an addition or removal from product inventory.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-5 py-4">
@@ -2623,7 +2623,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Batch Creation Dialog */}
                             <Dialog open={isBatchModalOpen} onOpenChange={setIsBatchModalOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-2xl max-h-[90vh] overflow-y-auto">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
                                         <DialogTitle className="text-2xl font-black">New History Entry</DialogTitle>
                                         <DialogDescription>Enter the details for this honey batch record.</DialogDescription>
@@ -2862,7 +2862,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Batch Details Dialog */}
                             <Dialog open={isBatchDetailsOpen} onOpenChange={setIsBatchDetailsOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-2xl max-h-[90vh] overflow-y-auto">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
                                         <DialogTitle className="text-2xl font-black flex items-center gap-2">
                                             <Shield className="w-6 h-6 text-[#1B9157]" />
@@ -3192,9 +3192,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Farmer Registration Dialog */}
                             <Dialog open={isFarmerModalOpen} onOpenChange={(open) => { setIsFarmerModalOpen(open); if (!open) setEditingFarmer(null); }}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-2xl max-h-[90vh] overflow-y-auto">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter">{editingFarmer ? 'Modify Partner' : 'Register Partner'}</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingFarmer ? 'Modify Partner' : 'Register Partner'}</DialogTitle>
                                         <DialogDescription>{editingFarmer ? 'Update beekeeper credentials.' : 'Add a new beekeeper to the directory.'}</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
@@ -3501,9 +3501,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Apiary Modal */}
                             <Dialog open={isApiaryModalOpen} onOpenChange={(open) => { setIsApiaryModalOpen(open); if (!open) setEditingApiary(null); }}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-xl">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-xl">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter">{editingApiary ? 'Edit Apiary' : 'Add Apiary'}</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingApiary ? 'Edit Apiary' : 'Add Apiary'}</DialogTitle>
                                         <DialogDescription>Set apiary details and assign a farmer.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
@@ -3789,9 +3789,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Hive Modal */}
                             <Dialog open={isHiveModalOpen} onOpenChange={(open) => { setIsHiveModalOpen(open); if (!open) setEditingHive(null); }}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-xl">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-xl">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter">{editingHive ? 'Edit Hive' : 'Add Hive'}</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingHive ? 'Edit Hive' : 'Add Hive'}</DialogTitle>
                                         <DialogDescription>Enter the hive details below.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
@@ -4092,9 +4092,9 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Harvest Modal */}
                             <Dialog open={isHarvestModalOpen} onOpenChange={(open) => { setIsHarvestModalOpen(open); if (!open) setEditingHarvest(null); }}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass max-w-xl">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-xl">
                                     <DialogHeader>
-                                        <DialogTitle className="text-3xl font-black tracking-tighter">{editingHarvest ? 'Edit Harvest' : 'Record Harvest'}</DialogTitle>
+                                        <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingHarvest ? 'Edit Harvest' : 'Record Harvest'}</DialogTitle>
                                         <DialogDescription>Log honey yield from a specific hive.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
@@ -4188,7 +4188,7 @@ const AdminDashboard: React.FC = () => {
                         {/* --- TEAM MANAGEMENT (SUPER ADMIN ONLY) --- */}
                         {
                             isSuperAdmin && (
-                                <TabsContent value="team" className="space-y-6 animate-in slide-in-from-bottom-4 duration-500">
+                                <TabsContent value="team" className="space-y-6 animate-in fade-in duration-300">
                                     <PageHeader
                                         icon={Shield}
                                         label="Administrative Control"
@@ -4227,7 +4227,7 @@ const AdminDashboard: React.FC = () => {
                                                         </div>
                                                     </div>
 
-                                                    <div className="space-y-4 pt-4 border-t border-[#F4D03F]/10">
+                                                    <div className="space-y-4 pt-4 border-t border-border/70">
                                                         <div className="flex justify-between items-center">
                                                             <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Authority</span>
                                                             <Select
@@ -4282,9 +4282,9 @@ const AdminDashboard: React.FC = () => {
 
                                     {/* User CRUD Dialog */}
                                     <Dialog open={isUserModalOpen} onOpenChange={setIsUserModalOpen}>
-                                        <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-md">
+                                        <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
                                             <DialogHeader>
-                                                <DialogTitle className="text-3xl font-black tracking-tighter">{editingUser ? 'Edit user' : 'Add user'}</DialogTitle>
+                                                <DialogTitle className="text-xl font-extrabold font-display tracking-tight text-foreground">{editingUser ? 'Edit user' : 'Add user'}</DialogTitle>
                                                 <DialogDescription>Set access and permissions.</DialogDescription>
                                             </DialogHeader>
                                             <div className="grid gap-5 py-4">
@@ -4382,16 +4382,16 @@ const AdminDashboard: React.FC = () => {
                                 <div className="overflow-x-auto">
                                     <Table>
                                         <TableHeader>
-                                            <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Name</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Email</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Phone</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Crop Type</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Farm Size</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Location</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Date</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Status</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px] text-right">Actions</TableHead>
+                                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Name</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Email</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Phone</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Crop Type</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Farm Size</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Location</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Date</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Status</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -4399,7 +4399,7 @@ const AdminDashboard: React.FC = () => {
                                                 <TableRow><TableCell colSpan={9} className="text-center h-48 text-muted-foreground font-medium">No pollination requests yet.</TableCell></TableRow>
                                             ) : (
                                                 pollinationRequests.map((req) => (
-                                                    <TableRow key={req.id} className="hover:bg-muted/10 transition-colors border-b border-[#F4D03F]/10">
+                                                    <TableRow key={req.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
                                                         <TableCell className="px-6 font-bold">{req.name || req.first_name}</TableCell>
                                                         <TableCell className="px-6 text-sm">{req.email}</TableCell>
                                                         <TableCell className="px-6 text-[10px] font-mono tracking-tighter">{req.phone}</TableCell>
@@ -4451,7 +4451,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Pollination Details Dialog */}
                             <Dialog open={isPollinationDetailsOpen} onOpenChange={setIsPollinationDetailsOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-md">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
                                     <DialogHeader>
                                         <DialogTitle className="text-2xl font-black flex gap-2 items-center">
                                             <Bug className="w-6 h-6 text-primary" /> Service Request
@@ -4514,14 +4514,14 @@ const AdminDashboard: React.FC = () => {
                                 <div className="overflow-x-auto">
                                     <Table>
                                         <TableHeader>
-                                            <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Sender</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Contact Info</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Subject</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px] max-w-md">Message Preview</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Date</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Status</TableHead>
-                                                <TableHead className="py-4 px-6 font-black text-[10px] text-right">Actions</TableHead>
+                                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Sender</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Contact Info</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subject</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground max-w-md">Message Preview</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Date</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Status</TableHead>
+                                                <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -4529,7 +4529,7 @@ const AdminDashboard: React.FC = () => {
                                                 <TableRow><TableCell colSpan={7} className="text-center h-48 text-muted-foreground font-medium">No contact messages yet.</TableCell></TableRow>
                                             ) : (
                                                 contacts.map((contact) => (
-                                                    <TableRow key={contact.id} className="hover:bg-muted/10 transition-colors border-b border-[#F4D03F]/10">
+                                                    <TableRow key={contact.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
                                                         <TableCell className="px-6">
                                                             <div className="font-bold text-sm tracking-tight">{contact.name || `${contact.first_name} ${contact.last_name}`}</div>
                                                         </TableCell>
@@ -4580,7 +4580,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Contact Details Dialog */}
                             <Dialog open={isContactDetailsOpen} onOpenChange={setIsContactDetailsOpen}>
-                                <DialogContent className="rounded-3xl border-none shadow-2xl glass sm:max-w-xl max-h-[85vh] overflow-y-auto">
+                                <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-xl max-h-[85vh] overflow-y-auto">
                                     <DialogHeader>
                                         <DialogTitle className="text-2xl font-black flex gap-2 items-center">
                                             <MessageSquare className="w-6 h-6 text-primary" /> Message Details
@@ -4704,11 +4704,11 @@ const AdminDashboard: React.FC = () => {
                             <div className={cn(glass.section, "p-0 overflow-hidden")}>
                                 <Table>
                                     <TableHeader>
-                                        <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                            <TableHead className="py-4 px-6 font-black text-[10px]">Email Address</TableHead>
-                                            <TableHead className="py-4 px-6 font-black text-[10px]">Subscriber Name</TableHead>
-                                            <TableHead className="py-4 px-6 font-black text-[10px]">Subscription Date</TableHead>
-                                            <TableHead className="py-4 px-6 font-black text-[10px] text-right">Actions</TableHead>
+                                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Email Address</TableHead>
+                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subscriber Name</TableHead>
+                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Subscription Date</TableHead>
+                                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Actions</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
@@ -4716,7 +4716,7 @@ const AdminDashboard: React.FC = () => {
                                             <TableRow><TableCell colSpan={4} className="text-center h-48 text-muted-foreground font-medium">No subscribers yet.</TableCell></TableRow>
                                         ) : (
                                             subscribers.map((sub) => (
-                                                <TableRow key={sub.id} className="hover:bg-muted/10 transition-colors border-b border-[#F4D03F]/10">
+                                                <TableRow key={sub.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
                                                     <TableCell className="px-6">
                                                         <div className="font-bold text-primary tracking-tight">{sub.email}</div>
                                                     </TableCell>
@@ -4797,8 +4797,7 @@ const AdminDashboard: React.FC = () => {
                     }}
                     onNavigateTab={(tab) => setActiveTab(tab)}
                 />
-            </AdminLayout>
-        </BeeYieldPageShell>
+        </AdminLayout>
     );
 };
 

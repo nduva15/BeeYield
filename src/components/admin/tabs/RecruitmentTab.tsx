@@ -132,7 +132,7 @@ export function RecruitmentTab() {
     };
 
     return (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-700">
+        <div className="space-y-6 animate-in fade-in duration-300">
             <PageHeader
                 icon={Briefcase}
                 label="Talent"
@@ -180,7 +180,7 @@ export function RecruitmentTab() {
             </div>
 
             <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full">
-                <TabsList className="bg-muted/20 p-1 border border-[#F4D03F]/10 rounded-xl mb-8">
+                <TabsList className="bg-muted/20 p-1 border border-border/70 rounded-xl mb-8">
                     <TabsTrigger value="applications" className="flex items-center gap-2 rounded-lg px-6 py-2 transition-all data-[state=active]:bg-primary data-[state=active]:text-black font-black text-[10px] tracking-widest uppercase">
                         <Users className="h-4 w-4" />
                         Applications
@@ -195,12 +195,12 @@ export function RecruitmentTab() {
                     <div className={cn(glass.section, "p-0 overflow-hidden")}>
                         <Table>
                             <TableHeader>
-                                <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                    <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Identity</TableHead>
-                                    <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Target Position</TableHead>
-                                    <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Protocol Class</TableHead>
-                                    <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Documents</TableHead>
-                                    <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-right">Magnitude</TableHead>
+                                <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                    <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Identity</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Target Position</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol Class</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Documents</TableHead>
+                                    <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Magnitude</TableHead>
                                 </TableRow>
                             </TableHeader>
                             <TableBody>
@@ -222,7 +222,7 @@ export function RecruitmentTab() {
                                     </TableRow>
                                 ) : (
                                     applications.map((app) => (
-                                        <TableRow key={app.id} className="hover:bg-muted/10 transition-all border-b border-[#F4D03F]/10 group">
+                                        <TableRow key={app.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
                                             <TableCell className="px-6 py-5">
                                                 <div className="flex flex-col">
                                                     <span className="font-black text-[11px] tracking-tighter uppercase text-primary/80">{app.full_name}</span>
@@ -271,7 +271,7 @@ export function RecruitmentTab() {
                                                     <SelectTrigger className="w-[120px] h-8 rounded-lg border-border/50 text-black font-black text-[9px] tracking-widest uppercase bg-primary hover:bg-primary/90 transition-all ml-auto">
                                                         <SelectValue placeholder="ACTION" />
                                                     </SelectTrigger>
-                                                    <SelectContent className="rounded-xl border border-[#F4D03F]/10">
+                                                    <SelectContent className="rounded-xl border border-border/70">
                                                         <SelectItem value="reviewing" className="font-black text-[9px] uppercase tracking-widest">Protocol Review</SelectItem>
                                                         <SelectItem value="interviewed" className="font-black text-[9px] uppercase tracking-widest">Interview Gate</SelectItem>
                                                         <SelectItem value="hired" className="font-black text-[9px] uppercase tracking-widest text-emerald-500">Authorize Hire</SelectItem>
@@ -425,7 +425,7 @@ export function RecruitmentTab() {
                                         <SelectTrigger className="h-12 bg-white/5 border-border/50 rounded-xl font-black text-xs uppercase focus:ring-primary transition-all px-4">
                                             <SelectValue placeholder="Select type" />
                                         </SelectTrigger>
-                                        <SelectContent className="rounded-xl border border-[#F4D03F]/10">
+                                        <SelectContent className="rounded-xl border border-border/70">
                                             <SelectItem value="full_time" className="font-black text-[10px] uppercase tracking-widest">Full-Spectrum</SelectItem>
                                             <SelectItem value="part_time" className="font-black text-[10px] uppercase tracking-widest">Partial Sync</SelectItem>
                                             <SelectItem value="contract" className="font-black text-[10px] uppercase tracking-widest">Fixed Protocol</SelectItem>

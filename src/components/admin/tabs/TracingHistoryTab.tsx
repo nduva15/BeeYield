@@ -51,7 +51,7 @@ export function TracingHistoryTab() {
     };
 
     return (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-700">
+        <div className="space-y-6 animate-in fade-in duration-300">
             <PageHeader
                 icon={Search}
                 label="Traceability"
@@ -60,7 +60,7 @@ export function TracingHistoryTab() {
                 actions={
                     <div className="flex gap-3">
                         <Select value={filters.days} onValueChange={(v) => setFilters({ days: v })}>
-                            <SelectTrigger className="w-[180px] h-10 rounded-xl bg-background/50 border-border/50 font-black text-[10px] uppercase tracking-tighter">
+                            <SelectTrigger className="w-[180px] h-9 rounded-xl bg-background border-border/80 font-semibold text-xs text-foreground shadow-xs">
                                 <SelectValue placeholder="TIMEFRAME" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl font-bold">
@@ -102,12 +102,12 @@ export function TracingHistoryTab() {
             <div className={cn(glass.section, "p-0 overflow-hidden")}>
                 <Table>
                     <TableHeader>
-                        <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Batch ID</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Resource Info</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Protocol</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Operator Environment</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-right">Timestamp</TableHead>
+                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Batch ID</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Resource Info</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Operator Environment</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Timestamp</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -129,7 +129,7 @@ export function TracingHistoryTab() {
                             </TableRow>
                         ) : (
                             traces.map((trace) => (
-                                <TableRow key={trace.id} className="hover:bg-muted/10 transition-all border-b border-[#F4D03F]/10 group">
+                                <TableRow key={trace.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
                                     <TableCell className="px-6 py-5">
                                         <Badge variant="outline" className="font-mono text-[10px] font-black tracking-widest bg-primary/5 text-primary border-primary/20 rounded-lg px-2 py-1">
                                             {trace.batch_code}

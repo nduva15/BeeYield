@@ -32,6 +32,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
+import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
 import referenceLibraryService, {
     DiseaseReferenceEntry,
     ReferenceKind,
@@ -490,7 +491,7 @@ export const ReferenceLibraryTab: React.FC = () => {
     const secondaryOptions = kind === 'diseases' ? typeOptions : categoryOptions;
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 animate-in fade-in duration-300">
             <input
                 ref={importFileRef}
                 type="file"
@@ -499,41 +500,28 @@ export const ReferenceLibraryTab: React.FC = () => {
                 onChange={handleImportFileChange}
             />
 
+            <PageHeader
+                icon={Database}
+                label="Knowledge Base"
+                title="Bee Species & Diseases Editor"
+                subtitle="Maintain the live reference library, bulk import starter datasets, and export the current database state."
+            />
+
             <div className="grid gap-4 md:grid-cols-3">
-                <Card className="rounded-2xl border-border/60">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Total Records</CardDescription>
-                        <CardTitle className="text-3xl font-black">{stats.total}</CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card className="rounded-2xl border-border/60">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Published</CardDescription>
-                        <CardTitle className="text-3xl font-black text-emerald-600">{stats.published}</CardTitle>
-                    </CardHeader>
-                </Card>
-                <Card className="rounded-2xl border-border/60">
-                    <CardHeader className="pb-2">
-                        <CardDescription>Draft / Hidden</CardDescription>
-                        <CardTitle className="text-3xl font-black text-amber-600">{stats.draft}</CardTitle>
-                    </CardHeader>
-                </Card>
+                <GlassStatCard label="Total Records" value={stats.total} icon={Database} />
+                <GlassStatCard label="Published" value={stats.published} icon={Dna} color="text-emerald-500" index={1} />
+                <GlassStatCard label="Draft / Hidden" value={stats.draft} icon={Bug} color="text-amber-500" index={2} />
             </div>
 
-            <Card className="rounded-3xl border-border/60">
-                <CardHeader className="gap-4">
+            <Card className={cn(glass.section)}>
+                <CardHeader className="gap-4 border-b border-border/70 bg-muted/20">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-                        <div className="space-y-2">
-                            <div className="flex items-center gap-2">
-                                <Badge variant="outline" className="rounded-full px-3 py-1 text-[10px] font-black uppercase tracking-widest">
-                                    Database-backed reference library
-                                </Badge>
-                            </div>
-                            <CardTitle className="text-2xl font-black tracking-tight">
-                                Bee Species and Bee Diseases Editor
+                        <div className="space-y-1">
+                            <CardTitle className="text-lg font-extrabold font-display tracking-tight">
+                                Reference Library Controls
                             </CardTitle>
                             <CardDescription>
-                                Maintain the live knowledge base, bulk import starter datasets, and export the current database state.
+                                Switch between bee diseases and bee species, import/export datasets, or add entries.
                             </CardDescription>
                         </div>
 

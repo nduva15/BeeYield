@@ -72,7 +72,7 @@ export function ActivityLogTab() {
     };
 
     return (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-700">
+        <div className="space-y-6 animate-in fade-in duration-300">
             <PageHeader
                 icon={Activity}
                 label="System Audit"
@@ -84,7 +84,7 @@ export function ActivityLogTab() {
                             value={filters.activity_type}
                             onValueChange={(val) => setFilters({ ...filters, activity_type: val })}
                         >
-                            <SelectTrigger className="w-[160px] h-10 rounded-xl bg-background/50 border-border/50 font-black text-[10px] uppercase tracking-tighter">
+                            <SelectTrigger className="w-[160px] h-9 rounded-xl bg-background border-border/80 font-semibold text-xs text-foreground shadow-xs">
                                 <SelectValue placeholder="EVENT CLASS" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl font-bold">
@@ -102,7 +102,7 @@ export function ActivityLogTab() {
                             value={filters.days}
                             onValueChange={(val) => setFilters({ ...filters, days: val })}
                         >
-                            <SelectTrigger className="w-[140px] h-10 rounded-xl bg-background/50 border-border/50 font-black text-[10px] uppercase tracking-tighter">
+                            <SelectTrigger className="w-[140px] h-9 rounded-xl bg-background border-border/80 font-semibold text-xs text-foreground shadow-xs">
                                 <SelectValue placeholder="TIMEFRAME" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl font-bold">
@@ -139,12 +139,12 @@ export function ActivityLogTab() {
             <div className={cn(glass.section, "p-0 overflow-hidden")}>
                 <Table>
                     <TableHeader>
-                        <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Entity Class</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Protocol</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Target Reference</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Operator</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-right">Timestamp</TableHead>
+                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Entity Class</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Target Reference</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Operator</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Timestamp</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -166,7 +166,7 @@ export function ActivityLogTab() {
                             </TableRow>
                         ) : (
                             activities.map((log) => (
-                                <TableRow key={log.id} className="hover:bg-muted/10 transition-all border-b border-[#F4D03F]/10 group">
+                                <TableRow key={log.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
                                     <TableCell className="py-5 px-6">
                                         <div className="flex items-center gap-3">
                                             <div className="p-2 rounded-xl bg-background/50 border border-border/50 group-hover:border-primary/30 transition-colors">

@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import AdminSidebar, { AdminNavItem } from './AdminSidebar';
 import AdminHeader from './AdminHeader';
 import { OfflineStatusBanner } from '@/components/common/OfflineStatusBanner';
@@ -9,6 +10,7 @@ interface AdminLayoutProps {
     onTabChange: (tab: string) => void;
     onLogout: () => void;
     navItems: AdminNavItem[];
+    onRefresh?: () => void;
 }
 
 const AdminLayout: React.FC<AdminLayoutProps> = ({
@@ -17,6 +19,7 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
     onTabChange,
     onLogout,
     navItems,
+    onRefresh,
 }) => {
     const [sidebarOpen, setSidebarOpen] = useState(false);
 
@@ -29,9 +32,9 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
             }
         }
         const fallbacks: Record<string, string> = {
-            overview: 'Overview',
+            overview: 'Admin Overview',
             cms: 'Content Manager',
-            team: 'User Directory',
+            team: 'Team & Roles',
             pages: 'Sitemap',
             settings: 'System Settings',
         };
@@ -48,17 +51,29 @@ const AdminLayout: React.FC<AdminLayoutProps> = ({
                 open={sidebarOpen}
                 onClose={() => setSidebarOpen(false)}
             />
-            <main className="flex-1 flex flex-col h-full overflow-hidden relative bg-background">
+            <main className="flex-1 flex flex-col h-full overflow-hidden relative transition-all duration-300">
                 <OfflineStatusBanner />
                 <AdminHeader
                     onLogout={onLogout}
+                    activeTab={activeTab}
                     activeTabLabel={activeTabLabel}
+                    navItems={navItems}
                     onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
                     onTabChange={onTabChange}
+                    onRefresh={onRefresh}
                 />
-                <div className="flex-1 overflow-y-auto custom-scrollbar">
-                    <div className="w-full max-w-[1600px] mx-auto px-3 sm:px-5 md:px-6 py-4 sm:py-6">
-                        {children}
+                {/* Content Area — exact BeeYield Dashboard viewport rhythm */}
+                <div className="flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-muted/10 touch-pan-y">
+                    <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 md:px-6 py-2.5 sm:py-4 md:py-6 relative z-10 overflow-x-hidden">
+                        <motion.div
+                            key={activeTab}
+                            initial={{ opacity: 0, y: 6 }}
+                            animate={{ opacity: 1, y: 0 }}
+                            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-full max-w-full overflow-x-hidden"
+                        >
+                            {children}
+                        </motion.div>
                     </div>
                 </div>
             </main>

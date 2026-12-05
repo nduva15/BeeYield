@@ -49,7 +49,7 @@ export function InvoicesTab() {
     };
 
     return (
-        <div className="space-y-8 animate-in slide-in-from-bottom-4 duration-700">
+        <div className="space-y-6 animate-in fade-in duration-300">
             <PageHeader
                 icon={Receipt}
                 label="Billing"
@@ -90,14 +90,14 @@ export function InvoicesTab() {
             <div className={cn(glass.section, "p-0 overflow-hidden")}>
                 <Table>
                     <TableHeader>
-                        <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Invoice Identity</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Protocol Ref</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase">Entity Email</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-right">Magnitude</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Protocol Status</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-right">Timestamp</TableHead>
-                            <TableHead className="py-4 px-6 font-black text-[10px] tracking-widest uppercase text-center">Action</TableHead>
+                        <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Invoice Identity</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol Ref</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground">Entity Email</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Magnitude</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Protocol Status</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-right">Timestamp</TableHead>
+                            <TableHead className="py-3 px-4 font-bold text-[11px] tracking-wider uppercase text-muted-foreground text-center">Action</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
@@ -119,7 +119,7 @@ export function InvoicesTab() {
                             </TableRow>
                         ) : (
                             invoices.map((inv) => (
-                                <TableRow key={inv.id} className="hover:bg-muted/10 transition-all border-b border-[#F4D03F]/10 group">
+                                <TableRow key={inv.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
                                     <TableCell className="px-6 py-5">
                                         <span className="font-mono text-[10px] font-black tracking-widest text-primary/80 uppercase">
                                             {inv.invoice_number}

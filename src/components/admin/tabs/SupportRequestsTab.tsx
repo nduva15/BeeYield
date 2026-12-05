@@ -14,6 +14,7 @@ import {
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
+import { glass, PageHeader } from '@/components/beeyield/GlassTheme';
 import {
     Dialog, DialogContent, DialogDescription,
     DialogHeader, DialogTitle
@@ -97,24 +98,31 @@ export const SupportRequestsTab: React.FC = () => {
     };
 
     return (
-        <div className="space-y-6">
-            <div className="flex flex-col md:flex-row gap-4 items-center justify-between">
+        <div className="space-y-6 animate-in fade-in duration-300">
+            <PageHeader
+                icon={MessageSquare}
+                label="Support Desk"
+                title="Support Requests"
+                subtitle="Manage incoming hardware, software, and traceability assistance tickets from farmers and apiarists."
+            />
+
+            <div className={cn(glass.filterBar, "justify-between")}>
                 <div className="relative w-full md:w-96">
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                     <Input
                         placeholder="Search by ID or subject..."
-                        className="pl-10 rounded-xl"
+                        className="pl-10 rounded-xl bg-background border-border/80 h-9 text-sm"
                         value={searchQuery}
                         onChange={(e) => setSearchQuery(e.target.value)}
                     />
                 </div>
-                <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-2 md:pb-0">
+                <div className="flex items-center gap-2 w-full md:w-auto overflow-x-auto pb-1 md:pb-0">
                     {['all', 'Open', 'In Progress', 'Resolved', 'Draft'].map((status) => (
                         <Button
                             key={status}
                             variant={statusFilter === status ? 'default' : 'outline'}
                             size="sm"
-                            className="rounded-full whitespace-nowrap"
+                            className="rounded-xl whitespace-nowrap h-8 text-xs font-semibold"
                             onClick={() => setStatusFilter(status)}
                         >
                             {status === 'all' ? 'All' : status}
@@ -123,22 +131,24 @@ export const SupportRequestsTab: React.FC = () => {
                 </div>
             </div>
 
-            <Card className="bg-card border-border rounded-2xl overflow-hidden shadow-sm">
-                <CardHeader className="border-b border-border bg-muted/30">
-                    <CardTitle className="text-xl font-bold">Support Pipeline</CardTitle>
-                    <CardDescription>Manage incoming hardware, software and traceability assistance requests.</CardDescription>
-                </CardHeader>
-                <CardContent className="p-0">
+            <div className={cn(glass.table)}>
+                <div className={glass.sectionHeader}>
+                    <div>
+                        <h3 className="text-base font-bold text-foreground">Support Pipeline</h3>
+                        <p className="text-xs text-muted-foreground">Live incoming assistance requests across monitored apiaries.</p>
+                    </div>
+                </div>
+                <div className="overflow-x-auto">
                     <Table>
                         <TableHeader>
-                            <TableRow className="border-b border-border bg-muted/20">
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Reference</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Category</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Subject</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Priority</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Status</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest">Date</TableHead>
-                                <TableHead className="py-4 px-6 font-bold uppercase text-[10px] tracking-widest text-right">Actions</TableHead>
+                            <TableRow className="bg-amber-500/[0.07] dark:bg-amber-500/10 border-b border-border/80">
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Reference</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Category</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Subject</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Priority</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Status</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground">Date</TableHead>
+                                <TableHead className="py-3 px-4 font-bold uppercase text-[11px] tracking-wider text-muted-foreground text-right">Actions</TableHead>
                             </TableRow>
                         </TableHeader>
                         <TableBody>
@@ -148,29 +158,29 @@ export const SupportRequestsTab: React.FC = () => {
                                 <TableRow><TableCell colSpan={7} className="text-center py-20 text-muted-foreground">No matching requests found.</TableCell></TableRow>
                             ) : (
                                 filteredRequests.map((req) => (
-                                    <TableRow key={req.id} className="hover:bg-muted/20 transition-colors border-border/10 cursor-pointer" onClick={() => setSelectedRequest(req)}>
-                                        <TableCell className="px-6 font-mono text-xs text-primary">{requestReference(req)}</TableCell>
-                                        <TableCell className="px-6 capitalize text-xs font-semibold">{req.category}</TableCell>
-                                        <TableCell className="px-6 max-w-[200px]">
+                                    <TableRow key={req.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 cursor-pointer" onClick={() => setSelectedRequest(req)}>
+                                        <TableCell className="px-4 font-mono text-xs text-primary">{requestReference(req)}</TableCell>
+                                        <TableCell className="px-4 capitalize text-xs font-semibold">{req.category}</TableCell>
+                                        <TableCell className="px-4 max-w-[200px]">
                                             <div className="font-bold truncate">{req.subject}</div>
-                                            <div className="text-[10px] text-muted-foreground truncate">{req.description}</div>
+                                            <div className="text-[11px] text-muted-foreground truncate">{req.description}</div>
                                         </TableCell>
-                                        <TableCell className="px-6">
-                                            <Badge variant="outline" className={cn("text-[10px] px-1.5 py-0 capitalize", getPriorityColor(req.priority))}>
+                                        <TableCell className="px-4">
+                                            <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5 capitalize rounded-full", getPriorityColor(req.priority))}>
                                                 {req.priority}
                                             </Badge>
                                         </TableCell>
-                                        <TableCell className="px-6">
+                                        <TableCell className="px-4">
                                             <div className="flex items-center gap-2">
                                                 {getStatusIcon(req.status)}
                                                 <span className="text-xs font-medium">{normalizeStatus(req.status)}</span>
                                             </div>
                                         </TableCell>
-                                        <TableCell className="px-6 text-xs text-muted-foreground">
+                                        <TableCell className="px-4 text-xs text-muted-foreground">
                                             {format(new Date(req.created_at), 'MMM d, yyyy')}
                                         </TableCell>
-                                        <TableCell className="px-6 text-right">
-                                            <Button variant="ghost" size="icon" className="rounded-full h-8 w-8">
+                                        <TableCell className="px-4 text-right">
+                                            <Button variant="ghost" size="icon" className="rounded-xl h-8 w-8">
                                                 <MessageSquare className="h-4 w-4" />
                                             </Button>
                                         </TableCell>
@@ -179,11 +189,11 @@ export const SupportRequestsTab: React.FC = () => {
                             )}
                         </TableBody>
                     </Table>
-                </CardContent>
-            </Card>
+                </div>
+            </div>
 
             <Dialog open={!!selectedRequest} onOpenChange={(open) => !open && setSelectedRequest(null)}>
-                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-3xl p-0 overflow-hidden border-none glass">
+                <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto rounded-2xl p-0 overflow-hidden border border-border bg-card shadow-2xl">
                     {selectedRequest && (
                         <>
                             <DialogHeader className="p-6 border-b border-border/50 bg-muted/30">
