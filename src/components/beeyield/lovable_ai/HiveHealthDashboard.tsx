@@ -436,8 +436,10 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         } catch {}
       }
 
-      // Fetch live weather from real coordinates
-      void fetchAmbientWeather(targetLat, targetLon);
+      // Fetch live weather only when the user has real apiary coordinates
+      if (targetLat != null && targetLon != null) {
+        void fetchAmbientWeather(targetLat, targetLon);
+      }
 
       // 2. Fetch logged-in user's real hives and paired devices (strictly eq user_id, no guessing fallbacks)
       const [hivesResult, inspResult, devicesResult] = await Promise.allSettled([

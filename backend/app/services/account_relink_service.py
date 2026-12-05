@@ -7,12 +7,6 @@ from app.core.config import settings
 from app.db.supabase_db import db_insert, db_select, db_update, db_upsert
 
 
-DEFAULT_TIMOTHY_STORY = (
-    "Timothy Nduva manages BeeYield Apiary in Kibwezi and maintains the hive, "
-    "harvest, and traceability records for the operation."
-)
-
-
 def _service_token(token: Optional[str]) -> Optional[str]:
     return settings.SUPABASE_SERVICE_ROLE_KEY or token or settings.SUPABASE_KEY
 
@@ -107,7 +101,7 @@ async def ensure_farmer(
         "county": county,
         "region": region,
         "experience_years": 0,
-        "story": DEFAULT_TIMOTHY_STORY,
+        "story": "",
     }
 
     if existing:
@@ -151,17 +145,25 @@ async def relink_beeyield_account(
     target_email: Optional[str],
     source_user_id: str,
     apiary_id: str,
-    farmer_name: str = "Timothy Nduva",
-    first_name: str = "Timothy",
-    last_name: str = "Nduva",
+    farmer_name: Optional[str] = None,
+    first_name: Optional[str] = None,
+    last_name: Optional[str] = None,
     phone: Optional[str] = None,
-    location_name: str = "Kibwezi",
-    county: Optional[str] = "Makueni",
-    region: Optional[str] = "Eastern",
+    location_name: Optional[str] = None,
+    county: Optional[str] = None,
+    region: Optional[str] = None,
     dry_run: bool = False,
     token: Optional[str] = None,
 ) -> dict[str, Any]:
     lookup_token = _service_token(token)
+    resolved_first = (first_name or "").strip()
+    resolved_last = (last_name or "").strip()
+    resolved_farmer_name = (
+        (farmer_name or "").strip()
+        or " ".join(p for p in [resolved_first, resolved_last] if p)
+        or ((target_email or "").split("@")[0] if target_email else "")
+    )
+    resolved_location = (location_name or "").strip()
 
     apiaries = await db_select("apiaries", filters={"id": apiary_id}, limit=1, token=lookup_token)
     if not apiaries:
@@ -171,17 +173,17 @@ async def relink_beeyield_account(
     profile = await ensure_profile(
         user_id=target_user_id,
         email=target_email,
-        first_name=first_name,
-        last_name=last_name,
+        first_name=resolved_first,
+        last_name=resolved_last,
         phone=phone,
         token=lookup_token,
     )
     farmer = await ensure_farmer(
         user_id=target_user_id,
         email=target_email,
-        farmer_name=farmer_name,
+        farmer_name=resolved_farmer_name,
         phone=phone,
-        location_name=apiary.get("location_name") or location_name,
+        location_name=apiary.get("location_name") or resolved_location,
         county=apiary.get("county") or county,
         region=apiary.get("region") or region,
         token=lookup_token,
@@ -206,7 +208,7 @@ async def relink_beeyield_account(
     devices = await db_select("iot_devices", filters={"apiary_id": apiary_id}, limit=5000, token=lookup_token)
     batch_rows = await db_select(
         "honey_batches",
-        filters={"farmer_name": farmer_name, "apiary_name": apiary.get("name")},
+        filters={"farmer_name": resolved_farmer_name, "apiary_name": apiary.get("name")},
         limit=5000,
         token=lookup_token,
     )

@@ -145,14 +145,14 @@ const AdminDashboard: React.FC = () => {
     const [editingFarmer, setEditingFarmer] = useState<any | null>(null);
     const [farmerForm, setFarmerForm] = useState<FarmerInput>({
         name: '', phone: '', email: '', id_number: '', experience_years: 0,
-        story: '', latitude: -1.286389, longitude: 36.817223, location_name: '',
+        story: '', latitude: 0, longitude: 0, location_name: '',
         region: '', county: '', ward: '', certification_status: 'Pending', status: 'active'
     });
 
     const [editingApiary, setEditingApiary] = useState<any | null>(null);
     const [apiaryForm, setApiaryForm] = useState({
         name: '', location_name: '', county: '', region: '',
-        latitude: -1.286389, longitude: 36.817223, farmer_id: '', status: 'active'
+        latitude: 0, longitude: 0, farmer_id: '', status: 'active'
     });
 
     const [editingHive, setEditingHive] = useState<any | null>(null);
@@ -167,7 +167,7 @@ const AdminDashboard: React.FC = () => {
         hive_id: '',
         harvest_date: new Date().toISOString().split('T')[0],
         quantity_kg: 0,
-        quality_score: 95,
+        quality_score: 0,
         notes: '',
         farmer_id: ''
     });
@@ -1046,7 +1046,7 @@ const AdminDashboard: React.FC = () => {
             setEditingFarmer(null);
             setFarmerForm({
                 name: '', phone: '', email: '', id_number: '', experience_years: 0,
-                story: '', latitude: -1.286389, longitude: 36.817223, location_name: '',
+                story: '', latitude: 0, longitude: 0, location_name: '',
                 region: '', county: '', ward: ''
             });
             loadAllData();
@@ -1066,8 +1066,8 @@ const AdminDashboard: React.FC = () => {
             id_number: farmer.id_number || '',
             experience_years: Number(farmer.experience_years) || 0,
             story: farmer.story || farmer.bio || '',
-            latitude: typeof farmer.latitude === 'number' ? farmer.latitude : -1.286389,
-            longitude: typeof farmer.longitude === 'number' ? farmer.longitude : 36.817223,
+            latitude: typeof farmer.latitude === 'number' ? farmer.latitude : 0,
+            longitude: typeof farmer.longitude === 'number' ? farmer.longitude : 0,
             location_name: farmer.location_name || farmer.region || farmer.county || '',
             region: farmer.region || '',
             county: farmer.county || '',
@@ -1129,7 +1129,7 @@ const AdminDashboard: React.FC = () => {
             setEditingApiary(null);
             setApiaryForm({
                 name: '', location_name: '', county: '', region: '',
-                latitude: -1.286389, longitude: 36.817223, farmer_id: '', status: 'active'
+                latitude: 0, longitude: 0, farmer_id: '', status: 'active'
             });
             loadAllData();
         } catch (error) {
@@ -1144,8 +1144,8 @@ const AdminDashboard: React.FC = () => {
             location_name: apiary.location_name || '',
             county: apiary.county || '',
             region: apiary.region || '',
-            latitude: apiary.latitude || -1.286389,
-            longitude: apiary.longitude || 36.817223,
+            latitude: apiary.latitude || 0,
+            longitude: apiary.longitude || 0,
             farmer_id: apiary.farmer_id || '',
             status: apiary.status || 'active'
         });
@@ -1263,7 +1263,7 @@ const AdminDashboard: React.FC = () => {
                 hive_id: '',
                 harvest_date: new Date().toISOString().split('T')[0],
                 quantity_kg: 0,
-                quality_score: 95,
+                quality_score: 0,
                 notes: '',
                 farmer_id: ''
             });
@@ -2239,7 +2239,7 @@ const AdminDashboard: React.FC = () => {
                                             <Input
                                                 id="product-name"
                                                 name="product-name"
-                                                placeholder="e.g. Amber Infusion VII"
+                                                placeholder="Product name"
                                                 value={productForm.name}
                                                 onChange={e => setProductForm({ ...productForm, name: e.target.value })}
                                                 className="rounded-xl h-12 bg-muted/50 border-border/50"
@@ -2761,7 +2761,7 @@ const AdminDashboard: React.FC = () => {
                                                         name="batch-farmer-name"
                                                         value={(batchForm as any).farmer_name || ''}
                                                         onChange={e => setBatchForm({ ...batchForm, farmer_name: e.target.value } as any)}
-                                                        placeholder="e.g. John Doe"
+                                                        placeholder="Farmer full name"
                                                         className="rounded-xl h-11 bg-muted/50"
                                                     />
                                                 </div>
@@ -2783,7 +2783,7 @@ const AdminDashboard: React.FC = () => {
                                                         name="batch-beekeeper-name"
                                                         value={(batchForm as any).beekeeper_name || ''}
                                                         onChange={e => setBatchForm({ ...batchForm, beekeeper_name: e.target.value } as any)}
-                                                        placeholder="e.g. Timothy Nduva"
+                                                        placeholder="Beekeeper full name"
                                                         className="rounded-xl h-11 bg-muted/50"
                                                     />
                                                 </div>
@@ -2805,7 +2805,7 @@ const AdminDashboard: React.FC = () => {
                                                         name="batch-county"
                                                         value={(batchForm as any).location_county || ''}
                                                         onChange={e => setBatchForm({ ...batchForm, location_county: e.target.value } as any)}
-                                                        placeholder="e.g. Kitui"
+                                                        placeholder="County"
                                                         className="rounded-xl h-11 bg-muted/50"
                                                     />
                                                 </div>
@@ -2816,7 +2816,7 @@ const AdminDashboard: React.FC = () => {
                                                         name="batch-region"
                                                         value={(batchForm as any).location_region || ''}
                                                         onChange={e => setBatchForm({ ...batchForm, location_region: e.target.value } as any)}
-                                                        placeholder="e.g. Mwingi North"
+                                                        placeholder="Region"
                                                         className="rounded-xl h-11 bg-muted/50"
                                                     />
                                                 </div>
@@ -2827,7 +2827,7 @@ const AdminDashboard: React.FC = () => {
                                                         name="batch-apiary-name"
                                                         value={(batchForm as any).apiary_name || ''}
                                                         onChange={e => setBatchForm({ ...batchForm, apiary_name: e.target.value } as any)}
-                                                        placeholder="e.g. Acacia Grove"
+                                                        placeholder="Apiary name"
                                                         className="rounded-xl h-11 bg-muted/50"
                                                     />
                                                 </div>
@@ -3261,7 +3261,7 @@ const AdminDashboard: React.FC = () => {
                                                 <Input
                                                     id="farmer-fullname"
                                                     name="farmer-fullname"
-                                                    placeholder="Timothy Nduva"
+                                                    placeholder="Full name"
                                                     value={farmerForm.name}
                                                     onChange={e => setFarmerForm({ ...farmerForm, name: e.target.value })}
                                                     className="rounded-xl h-12 bg-muted/50 border-border/50"
@@ -3286,7 +3286,7 @@ const AdminDashboard: React.FC = () => {
                                                     id="farmer-email"
                                                     name="farmer-email"
                                                     type="email"
-                                                    placeholder="timothy@beeyield.com"
+                                                    placeholder="Email address"
                                                     value={farmerForm.email}
                                                     onChange={e => setFarmerForm({ ...farmerForm, email: e.target.value })}
                                                     className="rounded-xl h-12 bg-muted/50 border-border/50"
@@ -3344,7 +3344,7 @@ const AdminDashboard: React.FC = () => {
                                             <Input
                                                 id="farmer-location"
                                                 name="farmer-location"
-                                                placeholder="Kibwezi East, Mtito Andei"
+                                                placeholder="Location or ward"
                                                 value={farmerForm.location_name}
                                                 onChange={e => setFarmerForm({ ...farmerForm, location_name: e.target.value })}
                                                 className="rounded-xl h-12 bg-muted/50 border-border/50"
@@ -3569,7 +3569,7 @@ const AdminDashboard: React.FC = () => {
                                             <Input
                                                 id="apiary-name"
                                                 name="apiary-name"
-                                                placeholder="Kibwezi East Cluster A"
+                                                placeholder="Apiary site name"
                                                 value={apiaryForm.name}
                                                 onChange={e => setApiaryForm({ ...apiaryForm, name: e.target.value })}
                                                 className="rounded-xl h-12 bg-muted/50 border-border/50"
@@ -4513,7 +4513,7 @@ const AdminDashboard: React.FC = () => {
                                                         id="user-email"
                                                         name="user-email"
                                                         type="email"
-                                                        placeholder="operator@beeyield.com"
+                                                        placeholder="User email address"
                                                         value={userForm.email}
                                                         onChange={e => setUserForm({ ...userForm, email: e.target.value })}
                                                         className="rounded-xl h-12 bg-muted/50 border-border/50"
