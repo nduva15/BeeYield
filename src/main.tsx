@@ -57,28 +57,38 @@ import ProtectedRoute from '@/components/auth/ProtectedRoute'
 import ErrorBoundary from '@/components/beeyield/ErrorBoundary'
 import '@/index.css'
 
+const forceFreshPageLoad = () => {
+    try {
+        const nextUrl = new URL(window.location.href);
+        nextUrl.searchParams.set('_v', String(Date.now()));
+        window.location.replace(nextUrl.toString());
+    } catch {
+        window.location.reload();
+    }
+};
+
 const retryLazyImport = <T extends { default: React.ComponentType<any> }>(
     loader: () => Promise<T>
 ) =>
     loader().catch(async (error) => {
-        const isChunkError = 
-            error?.message?.includes('dynamically imported module') || 
+        const isChunkError =
+            error?.message?.includes('dynamically imported module') ||
             error?.message?.includes('Failed to fetch dynamically imported module') ||
             error?.message?.includes('Loading chunk') ||
             error?.message?.includes('Loading CSS chunk') ||
             (error?.message?.includes('Failed to fetch') && error?.message?.includes('.js'));
-            
+
         if (isChunkError) {
             const lastReload = Number(sessionStorage.getItem('last_chunk_reload') || '0');
             const now = Date.now();
             if (now - lastReload > 10000) {
                 sessionStorage.setItem('last_chunk_reload', String(now));
-                console.warn('Vite chunk load failed (likely new deployment). Reloading page...', error);
-                window.location.reload();
+                console.warn('Vite chunk load failed (likely new deployment). Reloading fresh bundle...', error);
+                forceFreshPageLoad();
                 return new Promise(() => {}) as Promise<T>;
             }
         }
-        
+
         await new Promise((resolve) => setTimeout(resolve, 400));
         return loader().catch((retryErr) => {
             const isRetryChunkError =
@@ -92,7 +102,7 @@ const retryLazyImport = <T extends { default: React.ComponentType<any> }>(
                 const now = Date.now();
                 if (now - lastReload > 10000) {
                     sessionStorage.setItem('last_chunk_reload', String(now));
-                    window.location.reload();
+                    forceFreshPageLoad();
                     return new Promise(() => {}) as Promise<T>;
                 }
             }
