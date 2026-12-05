@@ -311,3 +311,116 @@ export function findLinkedFarmerForEntity(
 
     return null;
 }
+
+export function buildFallbackFarmerBundle(
+    entity: any,
+    datasets?: {
+        apiaries?: any[];
+        hives?: any[];
+        harvests?: any[];
+        batches?: any[];
+        orders?: any[];
+    },
+): LinkedFarmerBundle {
+    const id = String(
+        entity?.user_id ||
+        entity?.farmer_id ||
+        entity?.id ||
+        entity?.batch_code ||
+        `record-${Date.now()}`,
+    );
+    const email = String(
+        entity?.email || entity?.farmer_email || entity?.farmer?.email || entity?.customer_email || '',
+    ).trim();
+    const name =
+        String(
+            entity?.full_name ||
+            [entity?.first_name, entity?.last_name].filter(Boolean).join(' ') ||
+            entity?.farmer_name ||
+            entity?.beekeeper_name ||
+            entity?.harvester_name ||
+            entity?.farmer?.name ||
+            entity?.name ||
+            email.split('@')[0] ||
+            'BeeYield Partner',
+        ).trim();
+    const normEmail = normStr(email);
+    const normName = normStr(name);
+
+    const matchesRecord = (rec: any): boolean => {
+        if (!rec) return false;
+        const recIds = [rec.user_id, rec.farmer_id, rec.owner_id, rec.beekeeper_id]
+            .map((v) => String(v || '').trim())
+            .filter(Boolean);
+        if (recIds.includes(id)) return true;
+        const recEmail = normStr(rec.email || rec.farmer_email || rec.farmer?.email || rec.customer_email);
+        if (normEmail && recEmail && recEmail === normEmail) return true;
+        const recName = normStr(rec.farmer_name || rec.beekeeper_name || rec.harvester_name || rec.farmer?.name);
+        if (normName && recName && recName === normName) return true;
+        return false;
+    };
+
+    const matchedApiaries = (datasets?.apiaries || []).filter(matchesRecord);
+    const matchedHives = (datasets?.hives || []).filter(matchesRecord);
+    const matchedHarvests = (datasets?.harvests || []).filter(matchesRecord);
+    const matchedBatches = (datasets?.batches || []).filter(matchesRecord);
+    const matchedOrders = (datasets?.orders || []).filter(matchesRecord);
+
+    const rawOcc = entity?.occupation || entity?.user_role_type || entity?.account_type || 'beekeeper';
+    const normOcc = normalizeBeeYieldOccupation(rawOcc) || 'beekeeper';
+    const totalHarvestKg = matchedHarvests.reduce(
+        (sum, h) => sum + (Number(h?.quantity_kg ?? h?.weight_kg ?? 0) || 0),
+        0,
+    );
+    const totalOrdersKes = matchedOrders.reduce(
+        (sum, o) => sum + (Number(o?.total_amount ?? o?.total_kes ?? o?.total ?? 0) || 0),
+        0,
+    );
+
+    return {
+        id,
+        userId: entity?.user_id || entity?.id || null,
+        farmerRecordId: entity?.farmer_id || entity?.id || null,
+        farmerCode: String(entity?.farmer_code || `BY-${id.slice(0, 6).toUpperCase()}`),
+        name,
+        email,
+        phone: String(entity?.phone || entity?.farmer_phone || ''),
+        idNumber: String(entity?.id_number || ''),
+        occupation: normOcc,
+        occupationLabel: formatBeeYieldOccupation(rawOcc) || 'Partner',
+        farmName: String(entity?.farm_name || entity?.apiary_name || ''),
+        region: String(entity?.region || entity?.location_region || ''),
+        county: String(entity?.county || entity?.location_county || ''),
+        country: String(entity?.country || 'Kenya'),
+        locationDisplay: String(
+            entity?.location_display ||
+            entity?.region ||
+            entity?.location_county ||
+            entity?.location_name ||
+            entity?.country ||
+            '—',
+        ),
+        acres: Number(entity?.acres || 0),
+        experienceYears: Number(entity?.experience_years || 0),
+        story: String(entity?.bio || entity?.story || ''),
+        heardFrom: String(entity?.heard_from || ''),
+        provider: String(entity?.provider || 'email'),
+        role: String(entity?.role || 'user'),
+        verificationStatus: String(entity?.verification_status || 'pending'),
+        certificationStatus: String(entity?.certification_status || 'Pending'),
+        onboardingCompleted: Boolean(entity?.onboarding_completed),
+        isActive: entity?.is_active !== false,
+        createdAt: String(entity?.created_at || ''),
+        lastSignInAt: String(entity?.last_sign_in_at || ''),
+        avatarUrl: entity?.avatar_url || undefined,
+        rawFarmer: entity,
+        account: entity,
+        apiaries: matchedApiaries,
+        hives: matchedHives,
+        harvests: matchedHarvests,
+        batches: matchedBatches,
+        orders: matchedOrders,
+        totalHarvestKg,
+        totalOrdersKes,
+    };
+}

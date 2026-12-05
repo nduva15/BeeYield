@@ -9,6 +9,7 @@ import { supabaseBeeYield } from '@/lib/supabase';
 import { formatBeeYieldOccupation, normalizeBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
 import {
     LinkedFarmerBundle,
+    buildFallbackFarmerBundle,
     findLinkedFarmerForEntity,
     safeFormatDate,
 } from '@/lib/adminFarmerLinkage';
@@ -597,14 +598,19 @@ export function AccountsTab({
                                             ? Math.max(8, Math.round((row.totalHarvestKg / summaryTotals.maxYieldKg) * 100))
                                             : 0;
 
+                                    const handleRowClick = () => {
+                                        if (!onSelectFarmer) return;
+                                        onSelectFarmer(linked || buildFallbackFarmerBundle(acc));
+                                    };
+
                                     return (
                                         <TableRow
                                             key={acc.id}
-                                            onClick={() => linked && onSelectFarmer?.(linked)}
+                                            onClick={handleRowClick}
                                             className={cn(
                                                 "border-b border-border/60 last:border-0 transition-colors",
-                                                linked && onSelectFarmer
-                                                    ? "hover:bg-[#1B9157]/[0.04] cursor-pointer group"
+                                                onSelectFarmer
+                                                    ? "hover:bg-[#1B9157]/[0.05] cursor-pointer group"
                                                     : "hover:bg-muted/20",
                                             )}
                                         >
@@ -699,7 +705,7 @@ export function AccountsTab({
                                             <TableCell className="px-4 py-3 text-right">
                                                 <div className="inline-flex items-center gap-1.5 text-xs text-muted-foreground font-mono tabular-nums">
                                                     <span>{safeFormatDate(acc.created_at)}</span>
-                                                    {linked && onSelectFarmer && (
+                                                    {onSelectFarmer && (
                                                         <ChevronRight className="w-3.5 h-3.5 text-muted-foreground/50 group-hover:text-[#1B9157] group-hover:translate-x-0.5 transition-all" />
                                                     )}
                                                 </div>

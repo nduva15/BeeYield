@@ -44,7 +44,6 @@ import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { ReferenceLibraryTab } from '@/components/admin/tabs/ReferenceLibraryTab';
 import { Container, Grid, Col, Section } from '@/components/ui/layout';
-import ContentDashboard from '@/components/beeyield/ContentDashboard';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
@@ -55,6 +54,7 @@ import { formatBeeYieldOccupation, normalizeBeeYieldOccupation } from '@/lib/bee
 import { FarmerProfileDrawer } from '@/components/admin/FarmerProfileDrawer';
 import { FarmerInlineDropdown } from '@/components/admin/FarmerInlineDropdown';
 import {
+    buildFallbackFarmerBundle,
     buildLinkedFarmerDirectory,
     findLinkedFarmerForEntity,
     LinkedFarmerBundle,
@@ -104,6 +104,7 @@ const AdminDashboard: React.FC = () => {
     const [orderSearch, setOrderSearch] = useState('');
     const [orderStatusFilter, setOrderStatusFilter] = useState('all');
     const [selectedFarmerId, setSelectedFarmerId] = useState<string | null>(null);
+    const [selectedFarmerFallback, setSelectedFarmerFallback] = useState<LinkedFarmerBundle | null>(null);
     const [expandedBatchRowKey, setExpandedBatchRowKey] = useState<string | null>(null);
     const [expandedHarvestRowKey, setExpandedHarvestRowKey] = useState<string | null>(null);
 
@@ -248,15 +249,25 @@ const AdminDashboard: React.FC = () => {
     );
 
     const selectedFarmerBundle = React.useMemo(
-        () =>
-            selectedFarmerId
-                ? linkedFarmerDirectory.find((b) => b.id === selectedFarmerId || b.userId === selectedFarmerId) || null
-                : null,
-        [selectedFarmerId, linkedFarmerDirectory]
+        () => {
+            if (!selectedFarmerId) return selectedFarmerFallback;
+            return (
+                linkedFarmerDirectory.find((b) => b.id === selectedFarmerId || b.userId === selectedFarmerId)
+                || selectedFarmerFallback
+            );
+        },
+        [selectedFarmerId, selectedFarmerFallback, linkedFarmerDirectory]
     );
 
+    const closeFarmerDrawer = React.useCallback(() => {
+        setSelectedFarmerId(null);
+        setSelectedFarmerFallback(null);
+    }, []);
+
     const openFarmerDrawer = React.useCallback((bundle: LinkedFarmerBundle | null) => {
-        if (bundle) setSelectedFarmerId(bundle.id);
+        if (!bundle) return;
+        setSelectedFarmerId(bundle.id);
+        setSelectedFarmerFallback(bundle);
     }, []);
 
     const openFarmerForEntity = React.useCallback(
@@ -264,11 +275,20 @@ const AdminDashboard: React.FC = () => {
             const matched = findLinkedFarmerForEntity(entity, linkedFarmerDirectory);
             if (matched) {
                 setSelectedFarmerId(matched.id);
-            } else {
-                toast.info('No linked partner account found for this record yet.');
+                setSelectedFarmerFallback(matched);
+                return;
             }
+            const fallbackBundle = buildFallbackFarmerBundle(entity, {
+                apiaries,
+                hives,
+                harvests,
+                batches,
+                orders,
+            });
+            setSelectedFarmerId(fallbackBundle.id);
+            setSelectedFarmerFallback(fallbackBundle);
         },
-        [linkedFarmerDirectory]
+        [linkedFarmerDirectory, apiaries, hives, harvests, batches, orders]
     );
 
     const availableBatchYears = React.useMemo(() => {
@@ -4865,101 +4885,8 @@ const AdminDashboard: React.FC = () => {
                             <InvoicesTab />
                         </TabsContent>
 
-                        <TabsContent value="content" className="h-[calc(100vh-200px)]">
-                            <ContentDashboard />
-                        </TabsContent>
-
                         <TabsContent value="recruitment">
                             <RecruitmentTab />
-                        </TabsContent>
-
-                        <TabsContent value="settings" className="space-y-5">
-                            <PageHeader
-                                icon={Shield}
-                                label="Administration"
-                                title="System Settings"
-                                subtitle="Manage BeeYield Admin session controls, live data sync, and quick navigation."
-                                actions={
-                                    <Button onClick={loadAllData} className={glass.btnSecondary}>
-                                        <RefreshCw className="w-3.5 h-3.5" /> Sync All Data
-                                    </Button>
-                                }
-                            />
-
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                                <GlassStatCard
-                                    label="Admin Role"
-                                    value={isSuperAdmin ? 'Super Admin' : 'Admin'}
-                                    icon={Shield}
-                                    color="text-emerald-500"
-                                />
-                                <GlassStatCard
-                                    label="Linked Partners"
-                                    value={linkedFarmerDirectory.length}
-                                    icon={Users}
-                                    color="text-[#f59e0b]"
-                                    index={1}
-                                />
-                                <GlassStatCard
-                                    label="Live Sync"
-                                    value={lastSyncedAt ? new Date(lastSyncedAt).toLocaleTimeString() : 'Active'}
-                                    icon={RefreshCw}
-                                    color="text-sky-500"
-                                    index={2}
-                                />
-                            </div>
-
-                            <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                                <div className={cn(glass.section, "p-5 space-y-4")}>
-                                    <div>
-                                        <h3 className={glass.sectionTitle}>Active Administrator Session</h3>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            Authenticated account and permissions governing this console.
-                                        </p>
-                                    </div>
-                                    <div className="space-y-2.5 text-xs">
-                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
-                                            <span className="text-muted-foreground font-medium">Email</span>
-                                            <span className="font-mono font-semibold text-foreground">{user?.email || '—'}</span>
-                                        </div>
-                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
-                                            <span className="text-muted-foreground font-medium">Role</span>
-                                            <Badge variant="outline" className="bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 font-semibold">
-                                                {isSuperAdmin ? 'Super Admin' : userRole}
-                                            </Badge>
-                                        </div>
-                                        <div className="flex items-center justify-between p-3 rounded-xl bg-muted/30 border border-border">
-                                            <span className="text-muted-foreground font-medium">Realtime Sync</span>
-                                            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-600 dark:text-emerald-400">
-                                                <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Connected
-                                            </span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div className={cn(glass.section, "p-5 space-y-4")}>
-                                    <div>
-                                        <h3 className={glass.sectionTitle}>Platform Portals &amp; Maintenance</h3>
-                                        <p className="text-xs text-muted-foreground mt-0.5">
-                                            Jump directly to customer-facing portals or trigger a live data refresh.
-                                        </p>
-                                    </div>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/beeyield-dashboard')}>
-                                            <Leaf className="w-4 h-4 mr-2 text-emerald-500" /> BeeYield Tools
-                                        </Button>
-                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/shop')}>
-                                            <ShoppingBag className="w-4 h-4 mr-2 text-[#f59e0b]" /> Honey Shop
-                                        </Button>
-                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => navigate('/traceability')}>
-                                            <Globe className="w-4 h-4 mr-2 text-sky-500" /> Public Traceability
-                                        </Button>
-                                        <Button variant="outline" className="justify-start h-10 rounded-xl border-border text-xs font-semibold" onClick={() => setActiveTab('accounts')}>
-                                            <Users className="w-4 h-4 mr-2 text-amber-500" /> Account Registry
-                                        </Button>
-                                    </div>
-                                </div>
-                            </div>
                         </TabsContent>
                     </Tabs>
                 </div>
@@ -4968,13 +4895,13 @@ const AdminDashboard: React.FC = () => {
                 <FarmerProfileDrawer
                     farmer={selectedFarmerBundle}
                     open={Boolean(selectedFarmerBundle)}
-                    onClose={() => setSelectedFarmerId(null)}
+                    onClose={closeFarmerDrawer}
                     onEditFarmer={(rawFarmer) => {
-                        setSelectedFarmerId(null);
+                        closeFarmerDrawer();
                         handleEditFarmer(rawFarmer);
                     }}
                     onInspectBatch={(batch) => {
-                        setSelectedFarmerId(null);
+                        closeFarmerDrawer();
                         handleViewBatch(batch);
                     }}
                     onNavigateTab={(tab) => setActiveTab(tab)}

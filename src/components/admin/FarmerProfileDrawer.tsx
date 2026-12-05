@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     X,
     User,
@@ -63,6 +63,19 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
     const [activeSection, setActiveSection] = useState<
         'account' | 'apiaries' | 'hives' | 'harvests' | 'batches'
     >('account');
+
+    useEffect(() => {
+        setActiveSection('account');
+    }, [farmer?.id]);
+
+    useEffect(() => {
+        if (!open) return;
+        const onKeyDown = (e: KeyboardEvent) => {
+            if (e.key === 'Escape') onClose();
+        };
+        window.addEventListener('keydown', onKeyDown);
+        return () => window.removeEventListener('keydown', onKeyDown);
+    }, [open, onClose]);
 
     if (!open || !farmer) return null;
 
