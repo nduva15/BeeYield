@@ -26,6 +26,8 @@ import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/use-auth";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { supabase } from "@/integrations/supabase/client";
+import { beeyieldService } from "@/services/beeyieldService";
+import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
@@ -147,14 +149,11 @@ export default function ForageZonesView({
   // Load apiaries
   const loadApiaries = useCallback(async () => {
     try {
-      let query = (supabase as any)
-        .from("apiaries")
-        .select("id, name, latitude, longitude")
-        .order("name");
-      if (user?.id) {
-        query = query.eq("user_id", user.id);
+      if (!user?.id) {
+        setApiaries([]);
+        return;
       }
-      const { data } = await query;
+      const data = await beeyieldService.getApiaries();
       if (data && Array.isArray(data) && data.length > 0) {
         const clean = deduplicateApiaries(
           data.map((d: any) => ({
@@ -166,14 +165,10 @@ export default function ForageZonesView({
         );
         setApiaries(clean);
       } else {
-        setApiaries([
-          { id: "apiary-kibwezi", name: CANONICAL_APIARY_NAME, latitude: -2.409, longitude: 37.967 },
-        ]);
+        setApiaries([]);
       }
     } catch {
-      setApiaries([
-        { id: "apiary-kibwezi", name: CANONICAL_APIARY_NAME, latitude: -2.409, longitude: 37.967 },
-      ]);
+      setApiaries([]);
     }
   }, [user?.id]);
 
@@ -245,6 +240,12 @@ export default function ForageZonesView({
     void loadApiaries();
     void loadData();
   }, [loadApiaries, loadData]);
+
+  useEffect(() => {
+    return subscribeToBeeYieldDataUpdates(() => {
+      void loadApiaries();
+    });
+  }, [loadApiaries]);
 
   // Set default apiary in draft
   useEffect(() => {

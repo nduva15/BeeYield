@@ -53,7 +53,7 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
             if (result.success) {
                 toast.success("Account created! Logging you in...");
                 localStorage.setItem(getBackendStorageKey('beeyield', 'newUser'), 'true');
-                setBeeYieldPendingOnboarding({ step: 'apiary', email });
+                setBeeYieldPendingOnboarding({ step: 'profile', email });
                 onSuccess?.();
             } else {
                 toast.error("Signup failed", { description: result.error || 'Please try again' });
@@ -71,7 +71,7 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
             localStorage.setItem(getBackendStorageKey('beeyield', 'authReturnTo'), '/beeyield-dashboard');
             localStorage.setItem(getBackendStorageKey('beeyield', 'authBackend'), 'beeyield');
             persistAuthRedirectState({ backend: 'beeyield', returnTo: '/beeyield-dashboard', intent: 'signup' });
-            setBeeYieldPendingOnboarding({ step: 'apiary' });
+            setBeeYieldPendingOnboarding({ step: 'profile' });
             const redirectTo = buildAuthCallbackUrl({ backend: 'beeyield', returnTo: '/beeyield-dashboard', intent: 'signup' });
             const { error } = await signInWithGoogle({ intent: 'signup' }, 'beeyield', { redirectTo });
             if (error) {

@@ -1595,7 +1595,15 @@ async function getHivesFromSupabase(apiaryId?: string): Promise<Hive[]> {
     query = query.eq("apiary_id", apiaryId);
   }
 
-  const { data, error } = await query;
+  let { data, error } = await query;
+  if (error) {
+    console.warn("getHives joined query failed, falling back to plain select:", error.message);
+    let plainQuery = sb.from("hives").select("*").eq("user_id", userId);
+    if (apiaryId) plainQuery = plainQuery.eq("apiary_id", apiaryId);
+    const retry = await plainQuery;
+    data = retry.data;
+    error = retry.error;
+  }
   if (error || !Array.isArray(data)) {
     console.error("getHives direct Supabase:", error);
     return [];
@@ -1635,7 +1643,25 @@ async function getHarvestsFromSupabase(filters?: {
       .lt("harvest_date", `${filters.year + 1}-01-01`);
   }
 
-  const { data, error } = await query;
+  let { data, error } = await query;
+  if (error) {
+    console.warn("getHarvests joined query failed, falling back to plain select:", error.message);
+    let plainQuery = sb
+      .from("harvests")
+      .select("*")
+      .eq("user_id", userId)
+      .order("harvest_date", { ascending: false });
+    if (filters?.hive_id) plainQuery = plainQuery.eq("hive_id", filters.hive_id);
+    if (filters?.apiary_id) plainQuery = plainQuery.eq("apiary_id", filters.apiary_id);
+    if (filters?.year) {
+      plainQuery = plainQuery
+        .gte("harvest_date", `${filters.year}-01-01`)
+        .lt("harvest_date", `${filters.year + 1}-01-01`);
+    }
+    const retry = await plainQuery;
+    data = retry.data;
+    error = retry.error;
+  }
   if (error || !Array.isArray(data)) {
     console.error("getHarvests direct Supabase:", error);
     return [];

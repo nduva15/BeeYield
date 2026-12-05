@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User } from "lucide-react";
 import { ensureProfileForUser } from '@/lib/profileSync';
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
+import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
 
 interface RegisterFormProps {
     onSuccess?: () => void;
@@ -75,6 +76,9 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
         if (error) {
             toast.error("Signup failed", { description: error.message });
         } else {
+            if (activeBackend === 'beeyield') {
+                setBeeYieldPendingOnboarding({ step: 'profile', email });
+            }
             const hasSession = !!signupData?.session;
             const supabaseModule = await import('@/lib/supabase');
             const supabaseInstances = {

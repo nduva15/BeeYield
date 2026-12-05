@@ -6,6 +6,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { beeyieldService, Apiary, ApiaryCreateInput, Hive } from '@/services/beeyieldService';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { notifyBeeYieldDataUpdated } from '@/lib/beeyield-data-sync';
 
 // Query key factory for consistent key management
 export const apiaryKeys = {
@@ -140,7 +141,7 @@ export function useCreateApiary() {
             );
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: apiaryKeys.lists(), refetchType: 'inactive' });
+            notifyBeeYieldDataUpdated('apiaries');
         },
     });
 }
@@ -188,7 +189,7 @@ export function useUpdateApiary() {
             );
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: apiaryKeys.lists(), refetchType: 'inactive' });
+            notifyBeeYieldDataUpdated('apiaries');
         },
     });
 }
@@ -225,7 +226,7 @@ export function useDeleteApiary() {
             }
         },
         onSettled: () => {
-            queryClient.invalidateQueries({ queryKey: apiaryKeys.lists(), refetchType: 'inactive' });
+            notifyBeeYieldDataUpdated('apiaries');
         },
     });
 }

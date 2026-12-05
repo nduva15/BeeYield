@@ -338,6 +338,38 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return shopSession;
     }, [activeBackend, shopSession, beeyieldSession, cebaSession]);
 
+    // Keep the legacy `@/integrations/supabase/client` (sb-auth-token-knowledge)
+    // authenticated with the active BeeYield/Shop session so tools querying it
+    // directly pass strict per-user RLS (`user_id = auth.uid()`).
+    const activeToken = beeyieldSession?.access_token || shopSession?.access_token || null;
+    const activeRefresh = beeyieldSession?.refresh_token || shopSession?.refresh_token || null;
+    useEffect(() => {
+        let cancelled = false;
+        const syncKnowledgeSession = async () => {
+            try {
+                const { supabase: knowledgeSupabase } = await import('@/integrations/supabase/client');
+                if (cancelled || !knowledgeSupabase?.auth) return;
+                if (activeToken && activeRefresh) {
+                    const { data } = await knowledgeSupabase.auth.getSession();
+                    if (data?.session?.access_token !== activeToken) {
+                        await knowledgeSupabase.auth.setSession({
+                            access_token: activeToken,
+                            refresh_token: activeRefresh,
+                        });
+                    }
+                } else {
+                    await knowledgeSupabase.auth.signOut({ scope: 'local' }).catch(() => {});
+                }
+            } catch {
+                // non-blocking
+            }
+        };
+        void syncKnowledgeSession();
+        return () => {
+            cancelled = true;
+        };
+    }, [activeToken, activeRefresh]);
+
     const signIn = async (email: string, password: string, backend?: AuthBackend) => {
         const client = getClient(backend);
         const targetBackend = backend || activeBackend;

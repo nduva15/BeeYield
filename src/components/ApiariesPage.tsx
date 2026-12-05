@@ -75,6 +75,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield } from "@/lib/supabase";
+import { notifyBeeYieldDataUpdated } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { useAuth } from "@/hooks/use-auth";
 import { isTimothyUser, getAuthenticatedUserName } from "@/lib/user-hives";
@@ -7136,12 +7138,14 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
     saveHivesUserScoped(nextHives);
 
     if (user?.id) {
+      const activeSb = supabaseBeeYield || supabase;
       try {
-        await (supabase as any).from("hives").delete().eq("id", hiveId);
-        await (supabase as any).from("devices").delete().eq("hive_id", hiveId);
+        await (activeSb as any).from("hives").delete().eq("id", hiveId);
+        await (activeSb as any).from("devices").delete().eq("hive_id", hiveId);
       } catch (err) {
         console.error("Failed to delete hive from database:", err);
       }
+      notifyBeeYieldDataUpdated("hives");
     }
 
     if (selectedHiveForDetail?.id === hiveId) {
@@ -7156,9 +7160,10 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
   // Handle adding harvest to a specific hive
   const handleAddHarvestToHive = (batch: Omit<HiveHarvestBatch, "id">) => {
     if (!selectedHiveForDetail) return;
+    const harvestUuid = crypto.randomUUID();
     const newBatchItem: HiveHarvestBatch = {
       ...batch,
-      id: `batch-${Date.now()}`,
+      id: harvestUuid,
     };
     const updatedHive: ApiaryHiveItem = {
       ...selectedHiveForDetail,
@@ -7168,7 +7173,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
 
     // Also register in user's certified harvest list
     const newHarvestItem: ApiaryHarvestItem = {
-      id: `harv-${Date.now()}`,
+      id: harvestUuid,
       batch: batch.batchCode,
       hiveCode: selectedHiveForDetail.code,
       harvested_on: batch.date,
@@ -7179,6 +7184,34 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
       quality_grade: "Export Grade A Raw (<18% moisture)",
     };
     saveHarvestsUserScoped([newHarvestItem, ...harvestsList]);
+
+    if (user?.id) {
+      const activeSb = supabaseBeeYield || supabase;
+      void (async () => {
+        try {
+          const fullRow: Record<string, any> = {
+            id: harvestUuid,
+            user_id: user.id,
+            apiary_id: apiary.id,
+            hive_id: selectedHiveForDetail.id,
+            harvest_date: batch.date,
+            quantity_kg: batch.quantityKg,
+            batch_code: batch.batchCode,
+            honey_type: batch.honeyType,
+            color_grade: "Extra Light Amber",
+          };
+          const { error } = await (activeSb as any).from("harvests").insert(fullRow);
+          if (error) {
+            const { apiary_id: _omit, ...minimal } = fullRow;
+            await (activeSb as any).from("harvests").insert(minimal);
+          }
+        } catch {
+          // non-blocking
+        } finally {
+          notifyBeeYieldDataUpdated("harvests");
+        }
+      })();
+    }
   };
 
   // Editing and deleting harvests in Apiary TAB 3
@@ -7242,29 +7275,51 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
 
   // Handle adding a brand new hive
   const handleAddHive = async (newHive: ApiaryHiveItem, initialBatch?: Omit<HiveHarvestBatch, "id">) => {
-    const nextHives = [newHive, ...hivesList];
+    const uuidRe = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+    const normalizedHive: ApiaryHiveItem = uuidRe.test(newHive.id)
+      ? newHive
+      : { ...newHive, id: crypto.randomUUID() };
+    const nextHives = [normalizedHive, ...hivesList];
     saveHivesUserScoped(nextHives);
 
-    // If logged into Supabase, persist to database
+    // If logged into Supabase, persist to database using BeeYield auth client
     if (user?.id) {
+      const activeSb = supabaseBeeYield || supabase;
       try {
-        await (supabase as any).from("hives").insert({
-          id: newHive.id,
+        const fullHiveRow: Record<string, any> = {
+          id: normalizedHive.id,
           apiary_id: apiary.id,
           user_id: user.id,
-          name: newHive.code,
-          max_brood_frames: typeof newHive.broodFrames === "number" ? newHive.broodFrames : null,
-          queen_breeding_year: newHive.queenBreedingYear,
-          queen_origin: newHive.queenStatus,
+          hive_code: normalizedHive.code,
+          nickname: normalizedHive.code,
+          name: normalizedHive.code,
+          hive_type: normalizedHive.hiveType || "Langstroth",
+          frame_count: typeof normalizedHive.broodFrames === "number" ? normalizedHive.broodFrames : 10,
+          max_brood_frames: typeof normalizedHive.broodFrames === "number" ? normalizedHive.broodFrames : null,
+          queen_breeding_year: normalizedHive.queenBreedingYear,
+          queen_origin: normalizedHive.queenStatus,
           hygienic_bottom_board: true,
-        });
-
-        if (newHive.sensorSerial) {
-          await (supabase as any).from("devices").insert({
+          status: "active",
+        };
+        const { error: insertErr } = await (activeSb as any).from("hives").insert(fullHiveRow);
+        if (insertErr) {
+          // Schema fallback: try standard BeeYield columns without optional legacy fields
+          await (activeSb as any).from("hives").insert({
+            id: normalizedHive.id,
             apiary_id: apiary.id,
-            hive_id: newHive.id,
             user_id: user.id,
-            serial: newHive.sensorSerial,
+            hive_code: normalizedHive.code,
+            nickname: normalizedHive.code,
+            status: "active",
+          });
+        }
+
+        if (normalizedHive.sensorSerial) {
+          await (activeSb as any).from("devices").insert({
+            apiary_id: apiary.id,
+            hive_id: normalizedHive.id,
+            user_id: user.id,
+            serial: normalizedHive.sensorSerial,
             device_kind: "vitalsensor",
             link_type: "bluetooth",
             status: "active",
@@ -7273,6 +7328,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
       } catch {
         // non-blocking
       }
+      notifyBeeYieldDataUpdated("hives");
     }
 
     if (initialBatch) {
@@ -9646,7 +9702,7 @@ export default function ApiariesPage({
       return;
     }
 
-    const newId = editingApiary ? editingApiary.id : `apiary-${Date.now()}`;
+    const newId = editingApiary ? editingApiary.id : crypto.randomUUID();
     const newSite: ApiarySite = {
       id: newId,
       name: formData.name,
@@ -9665,10 +9721,11 @@ export default function ApiariesPage({
       created_at: editingApiary ? editingApiary.created_at : new Date().toISOString(),
     };
 
-    // Update Supabase if available
+    // Update Supabase using the authenticated BeeYield client
+    const activeSb = supabaseBeeYield || supabase;
     try {
       if (editingApiary) {
-        await (supabase as any)
+        const { error: updateErr } = await (activeSb as any)
           .from("apiaries")
           .update({
             name: newSite.name,
@@ -9681,20 +9738,51 @@ export default function ApiariesPage({
             expected_hives: newSite.total_hives,
           })
           .eq("id", editingApiary.id);
+        if (updateErr) {
+          await (activeSb as any)
+            .from("apiaries")
+            .update({
+              name: newSite.name,
+              location_name: newSite.location_name,
+              latitude: newSite.latitude,
+              longitude: newSite.longitude,
+              forage_type: newSite.forage_type,
+              notes: newSite.notes,
+            })
+            .eq("id", editingApiary.id);
+        }
       } else {
-        await (supabase as any).from("apiaries").insert({
+        const { error: insertErr } = await (activeSb as any).from("apiaries").insert({
           id: newSite.id,
           name: newSite.name,
           location_name: newSite.location_name,
+          county: newSite.county,
+          region: newSite.region,
           latitude: newSite.latitude,
           longitude: newSite.longitude,
           type: newSite.type,
           forage_type: newSite.forage_type,
           size_acres: newSite.size_acres,
           expected_hives: newSite.total_hives,
+          notes: newSite.notes,
+          status: newSite.status || "active",
           user_id: user?.id,
         });
+        if (insertErr) {
+          // Schema fallback: insert minimal guaranteed columns
+          await (activeSb as any).from("apiaries").insert({
+            id: newSite.id,
+            name: newSite.name,
+            location_name: newSite.location_name,
+            latitude: newSite.latitude,
+            longitude: newSite.longitude,
+            forage_type: newSite.forage_type,
+            notes: newSite.notes,
+            user_id: user?.id,
+          });
+        }
       }
+      notifyBeeYieldDataUpdated("apiaries");
     } catch {
       // Non-blocking fallback
     }

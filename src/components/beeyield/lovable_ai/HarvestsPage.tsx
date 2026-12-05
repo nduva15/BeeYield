@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseBeeYield } from "@/lib/supabase";
+import { notifyBeeYieldDataUpdated, subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useAuth } from "@/contexts/AuthContext";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { beeyieldService, Hive } from "@/services/beeyieldService";
@@ -276,6 +277,12 @@ export default function HarvestsPage({
     void load();
   }, [load, isOpen, embedded]);
 
+  useEffect(() => {
+    return subscribeToBeeYieldDataUpdates(() => {
+      if (isOpen || embedded) void load();
+    });
+  }, [load, isOpen, embedded]);
+
   const annualSummary = useMemo(() => {
     const map = new Map<number, { kg: number; batches: number; honeyTypes: Map<string, number> }>();
     rows.forEach((r) => {
@@ -505,21 +512,30 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
           return label === draft.hive_label || h.hive_code === draft.hive_label || h.name === draft.hive_label;
         });
 
-        const { error } = await (activeSb as any)
+        const insertPayload: Record<string, any> = {
+          id: recordId,
+          user_id: userId,
+          hive_id: matchedHive?.id || null,
+          apiary_id: matchedHive?.apiary_id || (matchedHive as any)?.apiary?.id || null,
+          harvest_date: draft.harvested_on,
+          quantity_kg: draft.quantity_kg,
+          batch_code: draft.batch,
+          honey_type: draft.honey_type,
+          color_grade: draft.color_grade,
+          notes: draft.notes,
+        };
+        let { error } = await (activeSb as any)
           .from("harvests")
-          .insert({
-            id: recordId,
-            user_id: userId,
-            hive_id: matchedHive?.id || null,
-            harvest_date: draft.harvested_on,
-            quantity_kg: draft.quantity_kg,
-            batch_code: draft.batch,
-            honey_type: draft.honey_type,
-            color_grade: draft.color_grade,
-            notes: draft.notes,
-          });
+          .insert(insertPayload);
+        if (error && (error.code === "PGRST204" || error.code === "42703" || /column/i.test(error.message || ""))) {
+          const { apiary_id: _omit, ...minimalPayload } = insertPayload;
+          const retry = await (activeSb as any).from("harvests").insert(minimalPayload);
+          error = retry.error;
+        }
         if (error) throw error;
       }
+
+      notifyBeeYieldDataUpdated("harvests");
 
       if (editingId) {
         setRows((prev) => prev.map((r) => (r.id === editingId ? currentRecord : r)));
@@ -571,6 +587,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
         .eq("id", id)
         .eq("user_id", userId);
       setRows((prev) => prev.filter((r) => r.id !== id));
+      notifyBeeYieldDataUpdated("harvests");
       toast.success("Harvest record deleted");
     } catch (err: any) {
       console.error("Failed to delete harvest:", err);

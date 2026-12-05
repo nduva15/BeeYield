@@ -275,7 +275,7 @@ const AuthCallback = () => {
                         }
 
                         if (isNewAccount && storedBackend === 'beeyield') {
-                            setBeeYieldPendingOnboarding({ step: 'apiary', email: activeUser.email || undefined });
+                            setBeeYieldPendingOnboarding({ step: 'profile', email: activeUser.email || undefined });
                         }
                     }
 
@@ -285,7 +285,10 @@ const AuthCallback = () => {
 
                     toast.success(isNewAccount ? `Account created! Welcome, ${fullName}!` : `Welcome back, ${fullName}!`);
 
-                    const returnTo = callbackState.returnTo || '/';
+                    const returnTo =
+                        isNewAccount && storedBackend === 'beeyield' && (!callbackState.returnTo || callbackState.returnTo === '/')
+                            ? '/beeyield-dashboard'
+                            : (callbackState.returnTo || '/');
                     clearAuthRedirectState();
 
                     // Allow AuthContext onAuthStateChange listener to propagate before routing

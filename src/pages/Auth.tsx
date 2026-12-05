@@ -5,6 +5,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from "@/lib/googleAuth";
 import { notifySignupEmails } from "@/lib/signupNotifications";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from "@/lib/authRedirect";
+import { setBeeYieldPendingOnboarding } from "@/lib/beeyieldOnboarding";
 import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
@@ -153,11 +154,17 @@ export default function Auth() {
         if (cleanPassword.length < 6) throw new Error("Password must be at least 6 characters");
         if (cleanPassword !== confirmPassword.trim()) throw new Error("Passwords do not match");
 
+        const postSignupTarget = next && next !== "/" ? next : "/beeyield-dashboard";
+        const signupEmailRedirect =
+          typeof window !== "undefined"
+            ? `${window.location.origin}${postSignupTarget}`
+            : postSignupTarget;
+
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
           password: cleanPassword,
           options: {
-            emailRedirectTo: returnTo,
+            emailRedirectTo: signupEmailRedirect,
             data: {
               full_name: fullName.trim(),
               phone: phone.trim(),
@@ -179,6 +186,9 @@ export default function Auth() {
           setMode("signin");
           return;
         }
+
+        // Always trigger 6-step onboarding for every new user signup
+        setBeeYieldPendingOnboarding({ step: "profile", email: cleanEmail });
 
         // Case 2: Auto-confirmed / immediate session returned
         if (data?.session) {
@@ -204,8 +214,8 @@ export default function Auth() {
               JSON.stringify({ user: data.session.user, profile: p })
             );
           } catch {}
-          toast.success("Welcome to BeeYield! Your account is created and active.");
-          nav(next, { replace: true });
+          toast.success("Account created! Let's complete your quick BeeYield setup.");
+          nav(postSignupTarget, { replace: true });
           return;
         }
 
@@ -300,6 +310,9 @@ export default function Auth() {
 
       const oauthIntent = mode === "signup" ? "signup" : "login";
       const targetReturnTo = next && next !== "/" ? next : "/beeyield-dashboard";
+      if (oauthIntent === "signup") {
+        setBeeYieldPendingOnboarding({ step: "profile" });
+      }
       persistAuthRedirectState({
         backend: "beeyield",
         returnTo: targetReturnTo,

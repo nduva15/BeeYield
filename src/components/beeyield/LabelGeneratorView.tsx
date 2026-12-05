@@ -56,7 +56,7 @@ import { labelService, LabelDesign as ILabelDesign } from "@/services/labelServi
 import { Loader2 } from "lucide-react";
 import { glass, GlassStatCard } from "./GlassTheme";
 import { useApiaries, useHives } from "@/hooks/useApiaries";
-import { useHarvests } from "@/hooks/useHarvests";
+import { useHarvests, useBatches } from "@/hooks/useHarvests";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -351,12 +351,12 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
   const { data: apiariesData } = useApiaries();
   const { data: hivesData } = useHives();
   const { data: harvestsData } = useHarvests();
+  const { data: batchesData } = useBatches();
 
   const apiaries = (apiariesData as any[]) ?? EMPTY_APIARIES;
   const hives = hivesData ?? EMPTY_HIVES;
   const harvests = harvestsData ?? EMPTY_HARVESTS;
-
-  const [honeyBatches, setHoneyBatches] = React.useState<any[]>([]);
+  const honeyBatches = (batchesData as any[]) ?? EMPTY_HARVESTS;
   const [selectedApiaryId, setSelectedApiaryId] = React.useState<string>("");
   const [selectedHiveId, setSelectedHiveId] = React.useState<string>("");
   const [selectedHarvestId, setSelectedHarvestId] = React.useState<string>("");
@@ -383,11 +383,6 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
     const loadInitialData = async () => {
       setIsLoadingData(true);
       try {
-        // Fetch traceability data not stored in standard react-query cache
-        const batchData = await beeyieldService.getBatches();
-        setHoneyBatches(batchData);
-        console.log("[LabelGen] Loaded:", batchData.length, "traceability batches");
-
         // Load saved designs
         const labelData = await labelService.getLabels();
         setSavedDesigns(labelData as LabelDesign[]);
@@ -560,85 +555,116 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
     }
   };
 
-  // Auto-select first apiary and hive when available
+  // Auto-select first apiary when available (or recover if deleted/changed)
   React.useEffect(() => {
-    if (apiaries.length > 0 && !selectedApiaryId) {
-      const firstAp = apiaries[0];
-      setSelectedApiaryId(firstAp.id);
-      const matchingHives = hives.filter((h) => (h.apiary_id || h.apiary?.id) === firstAp.id);
-      if (matchingHives.length > 0) {
-        const firstH = matchingHives[0];
-        setSelectedHiveId(firstH.id);
-      }
+    if (apiaries.length === 0) return;
+    const exists = selectedApiaryId && apiaries.some((a) => a.id === selectedApiaryId);
+    if (!exists) {
+      setSelectedApiaryId(apiaries[0].id);
     }
-  }, [apiaries, hives, selectedApiaryId]);
+  }, [apiaries, selectedApiaryId]);
 
   const filteredHives = React.useMemo(() => {
     if (!selectedApiaryId) return hives;
-    return hives.filter((h) => (h.apiary_id || h.apiary?.id) === selectedApiaryId);
+    const direct = hives.filter((h) => (h.apiary_id || h.apiary?.id) === selectedApiaryId);
+    if (direct.length > 0) return direct;
+    // Include hives without an apiary_id so newly added standalone hives still appear
+    const unlinked = hives.filter((h) => !(h.apiary_id || h.apiary?.id));
+    return unlinked.length > 0 ? unlinked : direct;
   }, [hives, selectedApiaryId]);
 
+  // Auto-select first matching hive when hives load or apiary changes
+  React.useEffect(() => {
+    if (filteredHives.length === 0) return;
+    const exists = selectedHiveId && filteredHives.some((h) => h.id === selectedHiveId);
+    if (!exists) {
+      setSelectedHiveId(filteredHives[0].id);
+    }
+  }, [filteredHives, selectedHiveId]);
+
   const filteredHarvests = React.useMemo(() => {
-    if (!selectedHiveId) return [];
-    return harvests.filter((h) => (h.hive_id || h.hive?.id) === selectedHiveId);
-  }, [harvests, selectedHiveId]);
+    if (selectedHiveId) {
+      const byHive = harvests.filter((h) => (h.hive_id || h.hive?.id) === selectedHiveId);
+      if (byHive.length > 0) return byHive;
+    }
+    if (selectedApiaryId) {
+      const hiveIdsInApiary = new Set(
+        hives
+          .filter((h) => (h.apiary_id || h.apiary?.id) === selectedApiaryId)
+          .map((h) => h.id),
+      );
+      const byApiary = harvests.filter((h) => {
+        const hApiaryId = h.apiary_id || h.apiary?.id;
+        const hHiveId = h.hive_id || h.hive?.id;
+        return hApiaryId === selectedApiaryId || (hHiveId && hiveIdsInApiary.has(hHiveId));
+      });
+      if (byApiary.length > 0) return byApiary;
+    }
+    return harvests;
+  }, [harvests, hives, selectedHiveId, selectedApiaryId]);
 
   // Build batch options by merging harvest batch_codes with honey_batches.
-  // Link honey_batches to hives via matching batch_code in harvests.
   const batchOptions = React.useMemo(() => {
     const seen = new Set<string>();
     const result: string[] = [];
 
-    // 1. Batch codes from harvests for this hive (direct link)
-    for (const h of filteredHarvests) {
-      const code = (h.batch_code || "").trim();
+    const addCode = (raw?: string | null) => {
+      const code = (raw || "").trim();
       if (code && !seen.has(code)) {
         seen.add(code);
         result.push(code);
       }
+    };
+
+    // 1. Batch codes from filtered harvests (for selected hive / apiary)
+    for (const h of filteredHarvests) {
+      addCode(h.batch_code);
     }
 
-    // 2. Also include honey_batches that match any harvest for this hive
-    if (selectedHiveId) {
-      const hiveHarvestBatchCodes = new Set(
-        harvests
-          .filter((h) => (h.hive_id || h.hive?.id) === selectedHiveId)
-          .map((h) => (h.batch_code || "").trim())
-          .filter(Boolean),
-      );
-      for (const b of honeyBatches) {
-        const code = (b.batch_code || "").trim();
-        if (code && !seen.has(code) && hiveHarvestBatchCodes.has(code)) {
-          seen.add(code);
-          result.push(code);
-        }
+    // 2. Include honey_batches matching the user's harvests or all user batches if none filtered
+    for (const b of honeyBatches) {
+      addCode(b.batch_code);
+    }
+
+    // 3. Fallback: include any remaining user harvest batch codes
+    if (result.length === 0) {
+      for (const h of harvests) {
+        addCode(h.batch_code);
       }
     }
 
     return result.sort((a, b) => a.localeCompare(b));
-  }, [filteredHarvests, honeyBatches, selectedHiveId, harvests]);
+  }, [filteredHarvests, honeyBatches, harvests]);
 
   const filteredHarvestsByBatch = React.useMemo(() => {
     const batch = (design.batchNumber || "").trim();
-    if (!batch) return [];
-    // Search all harvests (not just filteredHarvests) since batch may have been selected from honey_batches
-    return harvests.filter((h) => (h.batch_code || "").trim() === batch);
-  }, [harvests, design.batchNumber]);
+    if (batch && batchOptions.includes(batch)) {
+      const matched = harvests.filter((h) => (h.batch_code || "").trim() === batch);
+      if (matched.length > 0) return matched;
+    }
+    return filteredHarvests;
+  }, [harvests, filteredHarvests, design.batchNumber, batchOptions]);
 
   const handleApiarySelect = (apiaryId: string) => {
     setSelectedApiaryId(apiaryId);
-    setSelectedHiveId("");
+    const matchingHives = hives.filter((h) => (h.apiary_id || h.apiary?.id) === apiaryId);
+    const nextHiveId = matchingHives[0]?.id || "";
+    setSelectedHiveId(nextHiveId);
     setSelectedHarvestId("");
 
+    const apiary = apiaries.find((a) => a.id === apiaryId);
     updateDesign({
       apiaryId,
-      hiveId: "",
+      hiveId: nextHiveId,
       harvestId: "",
-      batchNumber: "BEE-20260105-001",
+      batchNumber: "",
       traceUrl: "",
+      ...(apiary?.location_name || apiary?.country
+        ? { country: apiary.location_name || apiary.country }
+        : {}),
+      ...(apiary?.name ? { address: apiary.name } : {}),
     });
 
-    const apiary = apiaries.find((a) => a.id === apiaryId);
     toast.success(apiary ? `Apiary selected: ${apiary.name}` : "Apiary selected");
   };
 
@@ -744,9 +770,16 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
       if (nextApiaryId && nextApiaryId !== selectedApiaryId) setSelectedApiaryId(nextApiaryId);
       setSelectedHiveId(hive.id);
       setSelectedHarvestId("");
-      updateDesign({ harvestId: "", batchNumber: "BEE-20260105-001", traceUrl: "" });
+      const firstHiveBatch = harvests
+        .find((h) => (h.hive_id || h.hive?.id) === hive.id && (h.batch_code || "").trim())
+        ?.batch_code?.trim() || "";
+      updateDesign({
+        harvestId: "",
+        batchNumber: firstHiveBatch,
+        traceUrl: firstHiveBatch ? `/traceability?code=${encodeURIComponent(firstHiveBatch)}` : "",
+      });
 
-      toast.success(`Linked to Hive ${hive.hive_code}`);
+      toast.success(`Linked to Hive ${hive.hive_code || (hive as any).nickname || (hive as any).name}`);
     }
   };
 
@@ -949,7 +982,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                     {filteredHives.length > 0 ? (
                       filteredHives.map((h) => (
                         <SelectItem key={h.id} value={h.id} className="font-black text-[10px]">
-                          {h.hive_code} {h.apiary_name ? `- ${h.apiary_name}` : ""}
+                          {h.hive_code || (h as any).nickname || (h as any).name} {h.apiary_name ? `- ${h.apiary_name}` : ""}
                         </SelectItem>
                       ))
                     ) : (
@@ -961,13 +994,16 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                 </Select>
               </div>
 
-              {/* Batch (required before harvest) */}
+              {/* Batch (optional filter for harvests) */}
               <div className="space-y-2.5">
                 <Label className={glass.microLabel}>Batch</Label>
-                <Select value={(design.batchNumber || "").trim()} onValueChange={handleBatchSelect}>
-                  <SelectTrigger className={cn(glass.select, "w-full")} disabled={!selectedHiveId}>
+                <Select
+                  value={batchOptions.includes((design.batchNumber || "").trim()) ? (design.batchNumber || "").trim() : ""}
+                  onValueChange={handleBatchSelect}
+                >
+                  <SelectTrigger className={cn(glass.select, "w-full")} disabled={batchOptions.length === 0}>
                     <SelectValue
-                      placeholder={selectedHiveId ? "Select a batch…" : "Select a hive first"}
+                      placeholder={batchOptions.length > 0 ? "Select a batch…" : "No batches recorded yet"}
                     />
                   </SelectTrigger>
                   <SelectContent className={glass.selectContent}>
@@ -979,34 +1015,26 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                       ))
                     ) : (
                       <div className="p-2 text-center text-[10px] text-muted-foreground/70 font-black">
-                        {selectedHiveId ? "No batches for this hive" : "Select a hive first"}
+                        No batches recorded yet
                       </div>
                     )}
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Harvest (linked to hive + batch) */}
+              {/* Harvest (linked to hive / apiary / batch) */}
               <div className="space-y-2.5">
                 <Label className={glass.microLabel}>Harvest</Label>
                 <Select value={selectedHarvestId} onValueChange={handleHarvestSelect}>
                   <SelectTrigger
                     className={cn(glass.select, "w-full")}
-                    disabled={
-                      !selectedHiveId ||
-                      !(design.batchNumber || "").trim() ||
-                      filteredHarvestsByBatch.length === 0
-                    }
+                    disabled={filteredHarvestsByBatch.length === 0}
                   >
                     <SelectValue
                       placeholder={
-                        !selectedHiveId
-                          ? "Select a hive first"
-                          : !(design.batchNumber || "").trim()
-                            ? "Select a batch first"
-                            : filteredHarvestsByBatch.length === 0
-                              ? "No harvests for this batch"
-                              : "Select a harvest"
+                        filteredHarvestsByBatch.length === 0
+                          ? "No harvests recorded yet"
+                          : "Select a harvest…"
                       }
                     />
                   </SelectTrigger>
@@ -1023,11 +1051,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                       ))
                     ) : (
                       <div className="p-2 text-center text-[10px] text-muted-foreground/70 font-black">
-                        {!selectedHiveId
-                          ? "Select a hive first"
-                          : !(design.batchNumber || "").trim()
-                            ? "Select a batch first"
-                            : "No harvests for this batch"}
+                        No harvests recorded yet
                       </div>
                     )}
                   </SelectContent>

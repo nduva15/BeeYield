@@ -15,6 +15,8 @@ import {
   Tag, ArrowUpDown, ChevronRight, Check
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { beeyieldService } from "@/services/beeyieldService";
+import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { useAuth } from "@/hooks/use-auth";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
@@ -115,15 +117,31 @@ export default function TasksPage({
 
   const loadUserHivesAndApiaries = useCallback(async () => {
     try {
-      if (user?.id) {
-        const { data: apiaryData } = await supabase.from("apiaries").select("id, name").eq("user_id", user.id);
-        if (apiaryData && apiaryData.length > 0) {
-          setUserApiaries(apiaryData);
-        }
-        const { data: hiveData } = await supabase.from("hives").select("id, name, apiary_id").eq("user_id", user.id);
-        if (hiveData && hiveData.length > 0) {
-          setUserHives(hiveData.map((h: any) => ({ id: h.id, name: h.name, apiary: h.apiary_id })));
-        }
+      if (!user?.id) {
+        setUserApiaries([]);
+        setUserHives([]);
+        return;
+      }
+      const [apiariesList, hivesList] = await Promise.all([
+        beeyieldService.getApiaries().catch(() => []),
+        beeyieldService.getHives().catch(() => []),
+      ]);
+      const apiaryNameById = new Map<string, string>();
+      if (Array.isArray(apiariesList)) {
+        const mappedApiaries = apiariesList.map((a: any) => {
+          apiaryNameById.set(a.id, a.name);
+          return { id: a.id, name: a.name };
+        });
+        setUserApiaries(mappedApiaries);
+      }
+      if (Array.isArray(hivesList)) {
+        setUserHives(
+          hivesList.map((h: any) => ({
+            id: h.id,
+            name: h.hive_code || h.nickname || h.name || h.id,
+            apiary: h.apiary_name || h.apiary?.name || apiaryNameById.get(h.apiary_id) || h.apiary_id || "",
+          })),
+        );
       }
     } catch { void 0; }
   }, [user?.id]);
@@ -243,6 +261,14 @@ export default function TasksPage({
       void loadUserHivesAndApiaries();
     }
   }, [isOpen, embedded, load, loadUserHivesAndApiaries]);
+
+  useEffect(() => {
+    return subscribeToBeeYieldDataUpdates(() => {
+      if (isOpen || embedded) {
+        void loadUserHivesAndApiaries();
+      }
+    });
+  }, [isOpen, embedded, loadUserHivesAndApiaries]);
 
   // Derived Stats
   const stats = useMemo(() => {

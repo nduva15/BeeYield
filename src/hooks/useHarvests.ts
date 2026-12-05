@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { beeyieldService, BatchView, Harvest, HarvestCreateInput } from '@/services/beeyieldService';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
+import { notifyBeeYieldDataUpdated } from '@/lib/beeyield-data-sync';
 
 export const harvestKeys = {
     all: ['harvests'] as const,
@@ -62,6 +63,7 @@ export function useCreateHarvest() {
         onSuccess: (data) => {
             queryClient.invalidateQueries({ queryKey: harvestKeys.lists() });
             queryClient.invalidateQueries({ queryKey: harvestKeys.summary() });
+            notifyBeeYieldDataUpdated('harvests');
             toast.success('Harvest recorded', {
                 description: data.batch_code ? `Batch: ${data.batch_code}` : undefined
             });
@@ -87,6 +89,7 @@ export function useUpdateHarvest() {
             queryClient.invalidateQueries({ queryKey: harvestKeys.lists() });
             queryClient.invalidateQueries({ queryKey: harvestKeys.detail(data.id) });
             queryClient.invalidateQueries({ queryKey: harvestKeys.summary() });
+            notifyBeeYieldDataUpdated('harvests');
             toast.success('Harvest record updated');
         },
         onError: (error: any) => {
@@ -108,6 +111,7 @@ export function useDeleteHarvest() {
         onSuccess: () => {
             queryClient.invalidateQueries({ queryKey: harvestKeys.lists() });
             queryClient.invalidateQueries({ queryKey: harvestKeys.summary() });
+            notifyBeeYieldDataUpdated('harvests');
             toast.success('Harvest record deleted');
         },
         onError: (error: any) => {

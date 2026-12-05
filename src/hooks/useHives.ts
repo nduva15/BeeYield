@@ -2,6 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { beeyieldService, Hive, HiveCreateInput } from '@/services/beeyieldService';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
+import { notifyBeeYieldDataUpdated } from '@/lib/beeyield-data-sync';
 export {
     apiaryKeys,
     useApiaries,
@@ -103,6 +104,7 @@ export function useCreateHive() {
                 (current = []) => [created, ...current.filter((hive) => hive.id !== created.id)]
             );
             toast.success('Hive deployed successfully');
+            notifyBeeYieldDataUpdated('hives');
         },
         onError: () => toast.error('Failed to create hive'),
     });
@@ -126,6 +128,7 @@ export function useUpdateHive() {
                     )
             );
             toast.success('Hive updated');
+            notifyBeeYieldDataUpdated('hives');
         },
         onError: () => toast.error('Failed to update hive'),
     });
@@ -146,6 +149,7 @@ export function useDeleteHive() {
                 (current = []) => current.filter((hive) => hive.id !== deletedId)
             );
             toast.success('Hive deleted');
+            notifyBeeYieldDataUpdated('hives');
         },
         onError: () => toast.error('Failed to delete hive'),
     });

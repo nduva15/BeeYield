@@ -18,10 +18,13 @@ Provides:
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
+
+logger = logging.getLogger(__name__)
 
 _STOPWORDS = {
     "a", "an", "and", "are", "as", "at", "be", "by", "can", "do", "does", "for",
@@ -193,7 +196,8 @@ def load_knowledge_corpus() -> List[Dict[str, Any]]:
                 entries = data.get("entries") if isinstance(data, dict) else data
                 if isinstance(entries, list):
                     return entries
-            except Exception:
+            except Exception as exc:
+                logger.warning("Failed to load knowledge corpus from %s: %s", norm, exc)
                 continue
     return []
 

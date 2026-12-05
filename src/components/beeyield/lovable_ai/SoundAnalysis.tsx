@@ -4,6 +4,7 @@ import {
   Activity, ShieldAlert, Radio, Crown, FileDown, Cpu, Info,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { analyzeBlob, type AnalysisResult } from "@/lib/bee-sound";
 import { MODEL_META } from "@/lib/bee-sound-model";
@@ -271,9 +272,13 @@ export default function SoundAnalysis({
     };
 
     void fetchHives();
+    const unsubscribe = subscribeToBeeYieldDataUpdates(() => {
+      void fetchHives();
+    });
 
     return () => {
       mounted = false;
+      unsubscribe();
     };
   }, [user]);
 

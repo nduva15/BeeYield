@@ -27,12 +27,9 @@ import { useSettings } from '@/contexts/SettingsContext';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import {
     clearBeeYieldPendingOnboarding,
-    getBeeYieldDashboardTarget,
+    getBeeYieldOnboardingProfile,
     getBeeYieldPendingOnboarding,
-    resolveBeeYieldOnboardingStep,
-    setBeeYieldPendingOnboarding,
     isBeeYieldNewSignup,
-    BEE_YIELD_ONBOARDING_CUTOFF_MS,
 } from '@/lib/beeyieldOnboarding';
 
 // View Imports
@@ -113,7 +110,6 @@ import HarvestsPage from '@/components/beeyield/lovable_ai/HarvestsPage';
 import IntegrationsPage from '@/components/beeyield/lovable_ai/IntegrationsPage';
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
-const NEW_ACCOUNT_ONBOARDING_WINDOW_MS = 1000 * 60 * 60 * 24 * 7;
 
 const BeeYieldDashboard: React.FC = () => {
     const { user, loading: authLoading, signOut, beeyieldUser } = useAuth();
@@ -147,60 +143,50 @@ const BeeYieldDashboard: React.FC = () => {
 
     const loading = apiariesLoading || hivesLoading || devicesLoading || readingsLoading;
     
-        const hasCompletedOnboarding = React.useMemo(() => {
+    const [onboardingFinishedLocally, setOnboardingFinishedLocally] = React.useState(false);
+
+    const hasCompletedOnboarding = React.useMemo(() => {
+        if (onboardingFinishedLocally) return true;
         if (!effectiveUser?.id) return false;
         return (
+            effectiveUser.user_metadata?.onboarding_completed === true ||
             localStorage.getItem(`beeyield_onboarding_completed_${effectiveUser.id}`) === 'true' ||
             localStorage.getItem(`beeyield_onboarding_dismissed_${effectiveUser.id}`) === 'true'
         );
-    }, [effectiveUser?.id]);
+    }, [effectiveUser?.id, effectiveUser?.user_metadata?.onboarding_completed, onboardingFinishedLocally]);
 
     const pendingOnboarding = React.useMemo(
-        () => (effectiveEmail ? getBeeYieldPendingOnboarding(effectiveEmail) : null),
-        [effectiveEmail]
+        () => getBeeYieldPendingOnboarding(effectiveEmail),
+        [effectiveEmail, onboardingFinishedLocally]
     );
 
-    // Enforce 3-step sequence ONLY for brand new signups:
-    // Step 1: Register primary Apiary
-    // Step 2: Register Hives with initial Harvest logging
-    // Step 3: Log IoT Devices (with skip option)
+    // 6-step new-user onboarding sequence:
+    // 1. profile (Name, phone, details)
+    // 2. role (Farmer / Apiarist + where they heard about BeeYield)
+    // 3. apiary -> 4. hive -> 5. harvest (Harvests & Batches) -> 6. device (IoT Device)
     const onboardingStep = React.useMemo<BeeYieldOnboardingStep | null>(() => {
         if (authLoading || loading) return null;
         if (!effectiveUser) return null;
         if (hasCompletedOnboarding) return null;
 
-        // CRITICAL: Ensure existing clients as of today do NOT see this wizard.
-        // Only brand new signups created on or after today's cutoff are eligible.
         if (!isBeeYieldNewSignup(effectiveUser, effectiveEmail)) {
             return null;
         }
 
-        // If an existing client already has apiaries or hives, do not trap them in device step unless they are in an active pending signup session
-        if (apiaries.length > 0 && hives.length > 0 && !pendingOnboarding) {
-            return null;
+        // If user has an active step persisted in pendingOnboarding, honor it so the wizard flows step-by-step
+        if (pendingOnboarding?.step) {
+            return pendingOnboarding.step;
         }
 
-        // Step 1: Register Apiary (if no apiaries exist)
-        if (apiaries.length === 0) {
-            return 'apiary';
+        // Otherwise start at profile if details/role are not completed yet
+        const savedProfile = getBeeYieldOnboardingProfile(effectiveUser.id);
+        if (!savedProfile && !effectiveUser.user_metadata?.onboarding_profile_completed) {
+            return 'profile';
         }
-
-        // Step 2: Hives with Harvests (if no hives exist)
-        if (hives.length === 0) {
-            return 'hive';
-        }
-
-        // Step 3: Log Devices (unless skipped, and only if user is in an active pending onboarding flow)
-        const hasSkippedDevices = localStorage.getItem(`beeyield_skipped_devices_${effectiveUser.id}`) === 'true';
-        if (devices.length === 0 && !hasSkippedDevices) {
-            if (pendingOnboarding) {
-                return 'device';
-            }
-            return null;
-        }
-
-        return null;
-    }, [authLoading, loading, effectiveUser, effectiveEmail, hasCompletedOnboarding, apiaries.length, hives.length, devices.length, pendingOnboarding]);
+        if (apiaries.length === 0) return 'apiary';
+        if (hives.length === 0) return 'hive';
+        return 'harvest';
+    }, [authLoading, loading, effectiveUser, effectiveEmail, hasCompletedOnboarding, apiaries.length, hives.length, pendingOnboarding]);
 
     React.useEffect(() => {
         const tabTitle = activeTab === 'home' ? 'BeeYield Dashboard | BeeYield' : `BeeYield Dashboard — ${activeTab} | BeeYield`;
@@ -244,53 +230,13 @@ const BeeYieldDashboard: React.FC = () => {
     }, []);
 
     React.useEffect(() => {
-        if (authLoading || loading) return;
-        const pendingState = effectiveEmail ? getBeeYieldPendingOnboarding(effectiveEmail) : null;
-        if (!pendingState || !effectiveUser) return;
-
-        // Existing clients must never be redirected into onboarding flows
+        if (authLoading || loading || !effectiveUser) return;
+        const pendingState = getBeeYieldPendingOnboarding(effectiveEmail);
+        if (!pendingState) return;
         if (!isBeeYieldNewSignup(effectiveUser, effectiveEmail)) {
             clearBeeYieldPendingOnboarding();
-            return;
         }
-
-        const accountCreatedAtMs = effectiveUser.created_at ? new Date(effectiveUser.created_at).getTime() : NaN;
-        if (Number.isNaN(accountCreatedAtMs) || (Date.now() - accountCreatedAtMs) > NEW_ACCOUNT_ONBOARDING_WINDOW_MS || accountCreatedAtMs < BEE_YIELD_ONBOARDING_CUTOFF_MS) {
-            clearBeeYieldPendingOnboarding();
-            return;
-        }
-
-        const requiredStep = resolveBeeYieldOnboardingStep({
-            apiaries: apiaries.length,
-            hives: hives.length,
-            devices: devices.length,
-        });
-
-        if (!requiredStep) {
-            clearBeeYieldPendingOnboarding();
-            return;
-        }
-
-        const target = getBeeYieldDashboardTarget(requiredStep, {
-            apiaryId: pendingState?.apiaryId,
-            hiveId: pendingState?.hiveId,
-        });
-
-        setBeeYieldPendingOnboarding({
-            step: requiredStep,
-            email: effectiveEmail || undefined,
-            apiaryId: pendingState?.apiaryId,
-            hiveId: pendingState?.hiveId,
-        });
-
-        if (activeTab !== target.tab || viewParams?.action !== target.action) {
-            handleTabChange(target.tab, undefined, target.action);
-            const params = new URLSearchParams(window.location.search);
-            params.set('tab', target.tab);
-            params.set('action', target.action);
-            window.history.replaceState({}, '', `${window.location.pathname}?${params.toString()}`);
-        }
-    }, [authLoading, loading, effectiveEmail, effectiveUser, apiaries.length, hives.length, devices.length, activeTab, viewParams?.action]);
+    }, [authLoading, loading, effectiveEmail, effectiveUser]);
 
     const navItems: NavItem[] = React.useMemo(() => [
         { id: 'home', label: 'Home', icon: Home },
@@ -409,6 +355,7 @@ const BeeYieldDashboard: React.FC = () => {
                         hives={hives}
                         devices={devices}
                         onComplete={async () => {
+                            setOnboardingFinishedLocally(true);
                             clearBeeYieldPendingOnboarding();
                             if (effectiveUser?.id) {
                                 localStorage.setItem(`beeyield_onboarding_completed_${effectiveUser.id}`, 'true');

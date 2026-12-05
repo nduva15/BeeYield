@@ -31,6 +31,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { beeyieldService } from "@/services/beeyieldService";
+import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -418,12 +420,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
       if (user?.id) {
         try {
-          const { data: apiaryData } = await (supabase as any)
-            .from("apiaries")
-            .select("id, name, latitude, longitude, location")
-            .eq("user_id", user.id)
-            .limit(1);
-
+          const apiaryData = await beeyieldService.getApiaries();
           if (apiaryData && apiaryData.length > 0) {
             const ap = apiaryData[0];
             if (ap.name) {
@@ -447,12 +444,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         withTimeout(
           (async () => {
             if (user?.id) {
-              const { data } = await (supabase as any)
-                .from("hives")
-                .select("id, name, hive_code, nickname, hive_label, notes, apiary_name, apiaries(name)")
-                .eq("user_id", user.id)
-                .limit(100);
-              return data || [];
+              return await beeyieldService.getHives();
             }
             return [];
           })(),
@@ -658,6 +650,14 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
     if (isOpen || embedded) {
       void loadData();
     }
+  }, [isOpen, embedded, loadData]);
+
+  useEffect(() => {
+    return subscribeToBeeYieldDataUpdates(() => {
+      if (isOpen || embedded) {
+        void loadData();
+      }
+    });
   }, [isOpen, embedded, loadData]);
 
   if (!isOpen && !embedded) return null;

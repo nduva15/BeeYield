@@ -15,6 +15,8 @@ import {
   User, RefreshCw, Thermometer, Droplets, Scale, ShieldCheck, Sun, CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
+import { beeyieldService } from "@/services/beeyieldService";
+import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { useAuth } from "@/hooks/use-auth";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
@@ -398,25 +400,35 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
 
   const loadUserHivesAndApiaries = useCallback(async () => {
     try {
-      let hivesQuery = (supabase as any).from("hives").select("id, name, hive_code, apiary_id, apiaries(name)").limit(100);
-      let apiariesQuery = (supabase as any).from("apiaries").select("id, name").limit(100);
-      if (user?.id) {
-        hivesQuery = hivesQuery.eq("user_id", user.id);
-        apiariesQuery = apiariesQuery.eq("user_id", user.id);
+      if (!user?.id) {
+        setUserHives([]);
+        setUserApiaries([]);
+        return;
       }
-      const [hivesRes, apiariesRes] = await Promise.all([hivesQuery, apiariesQuery]);
-      if (hivesRes.data) {
+      const [hivesList, apiariesList] = await Promise.all([
+        beeyieldService.getHives().catch(() => []),
+        beeyieldService.getApiaries().catch(() => []),
+      ]);
+      const apiaryNameById = new Map<string, string>();
+      if (Array.isArray(apiariesList)) {
+        const mappedApiaries = apiariesList.map((a: any) => {
+          const nm = normalizeApiaryName(a.name);
+          apiaryNameById.set(a.id, nm);
+          return { id: a.id, name: nm };
+        });
+        setUserApiaries(mappedApiaries);
+      }
+      if (Array.isArray(hivesList)) {
         setUserHives(
-          hivesRes.data.map((h: any) => ({
+          hivesList.map((h: any) => ({
             id: h.id,
-            name: h.name,
-            hive_code: h.hive_code,
-            apiary_name: normalizeApiaryName(h.apiaries?.name || CANONICAL_APIARY_NAME),
-          }))
+            name: h.nickname || h.name || h.hive_code || h.id,
+            hive_code: h.hive_code || h.name || h.id,
+            apiary_name: normalizeApiaryName(
+              h.apiary_name || h.apiary?.name || apiaryNameById.get(h.apiary_id) || "",
+            ),
+          })),
         );
-      }
-      if (apiariesRes.data) {
-        setUserApiaries(apiariesRes.data.map((a: any) => ({ id: a.id, name: normalizeApiaryName(a.name) })));
       }
     } catch {
       // non-blocking
@@ -548,6 +560,14 @@ export default function InspectionsPage({ isOpen = true, onClose, embedded = fal
       void loadUserHivesAndApiaries();
     }
   }, [isOpen, embedded, load, loadUserHivesAndApiaries]);
+
+  useEffect(() => {
+    return subscribeToBeeYieldDataUpdates(() => {
+      if (isOpen || embedded) {
+        void loadUserHivesAndApiaries();
+      }
+    });
+  }, [isOpen, embedded, loadUserHivesAndApiaries]);
 
   const stats = useMemo(() => {
     const total = rows.length;

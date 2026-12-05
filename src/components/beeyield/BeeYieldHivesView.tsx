@@ -45,6 +45,7 @@ import { toast } from "sonner";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useAuth } from "@/hooks/use-auth";
 import { beeyieldService, Hive, IoTDevice, Apiary, HiveCreateInput } from "@/services/beeyieldService";
+import { notifyBeeYieldDataUpdated } from "@/lib/beeyield-data-sync";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
 import { setBeeYieldPendingOnboarding } from "@/lib/beeyieldOnboarding";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
@@ -87,6 +88,7 @@ function useCreateHive() {
       const res = await beeyieldService.createHive(payload);
       return res.data;
     },
+    onSuccess: () => notifyBeeYieldDataUpdated("hives"),
   });
 }
 
@@ -96,6 +98,7 @@ function useUpdateHive() {
       const res = await beeyieldService.updateHive(id, data);
       return res.data;
     },
+    onSuccess: () => notifyBeeYieldDataUpdated("hives"),
   });
 }
 
@@ -104,6 +107,7 @@ function useDeleteHive() {
     mutationFn: async (id: string) => {
       return beeyieldService.deleteHive(id);
     },
+    onSuccess: () => notifyBeeYieldDataUpdated("hives"),
   });
 }
 
