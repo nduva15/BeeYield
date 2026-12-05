@@ -176,7 +176,7 @@ async def get_activity_stats(
         }
     except Exception as e:
         print(f"Activity Stats Error: {e}")
-        return _get_mock_activity_stats(days)
+        return _empty_activity_stats(days)
 
 
 # ==========================================
@@ -276,7 +276,7 @@ async def get_document_stats(
         }
     except Exception as e:
         print(f"Document Stats Error: {e}")
-        return _get_mock_document_stats(days)
+        return _empty_document_stats(days)
 
 
 # ==========================================
@@ -372,7 +372,7 @@ async def get_tracing_stats(
         }
     except Exception as e:
         print(f"Tracing Stats Error: {e}")
-        return _get_mock_tracing_stats(days)
+        return _empty_tracing_stats(days)
 
 
 @router.get("/tracing-history/top-batches", response_model=List[dict])
@@ -519,7 +519,7 @@ async def get_payment_stats(
         }
     except Exception as e:
         print(f"Payment Stats Error: {e}")
-        return _get_mock_payment_stats(days)
+        return _empty_payment_stats(days)
 
 
 # ==========================================
@@ -599,7 +599,7 @@ async def get_account_stats(
         }
     except Exception as e:
         print(f"Account Stats Error: {e}")
-        return _get_mock_account_stats(days)
+        return _empty_account_stats(days)
 
 
 # ==========================================
@@ -675,7 +675,7 @@ async def get_invoice_stats(
         }
     except Exception as e:
         print(f"Invoice Stats Error: {e}")
-        return _get_mock_invoice_stats(days)
+        return _empty_invoice_stats(days)
 
 
 # ==========================================
@@ -727,22 +727,22 @@ async def get_extended_dashboard_stats(
             "summary": {"total_traces_today": 0, "documents_generated": 0, "revenue_kes": 0, "new_accounts": 0}
         }
 
-# --- Helper Mock Definitions (Fallback) ---
+# --- Empty Zero-Count Fallbacks (No Mock/Test Data) ---
 
-def _get_mock_activity_stats(days: int):
-    return {"total_activities": 124, "by_type": {"trace": 45, "invoice": 30, "order": 49}, "by_action": {"created": 80, "viewed": 44}, "period_days": days}
+def _empty_activity_stats(days: int):
+    return {"total_activities": 0, "by_type": {}, "by_action": {}, "period_days": days}
 
-def _get_mock_document_stats(days: int):
-    return {"total_documents": 85, "total_downloads": 230, "by_type": {"invoice": 60, "report": 25}, "by_format": {"pdf": 75, "xlsx": 10}, "by_category": {"invoices": 60, "reports": 25}, "period_days": days}
+def _empty_document_stats(days: int):
+    return {"total_documents": 0, "total_downloads": 0, "by_type": {}, "by_format": {}, "by_category": {}, "period_days": days}
 
-def _get_mock_tracing_stats(days: int):
-    return {"total_traces": 450, "unique_batches": 12, "authenticated_traces": 150, "anonymous_traces": 300, "by_source": {"qr_scan": 280, "manual": 170}, "by_device": {"mobile": 400, "desktop": 50}, "period_days": days}
+def _empty_tracing_stats(days: int):
+    return {"total_traces": 0, "unique_batches": 0, "authenticated_traces": 0, "anonymous_traces": 0, "by_source": {}, "by_device": {}, "period_days": days}
 
-def _get_mock_payment_stats(days: int):
-    return {"total_transactions": 56, "total_amount_kes": 245000, "successful_amount_kes": 210000, "by_method": {"mpesa": 40, "card": 16}, "amount_by_method": {"mpesa": 150000, "card": 95000}, "by_status": {"completed": 48, "pending": 5, "failed": 3}, "average_transaction_kes": 4375, "period_days": days}
+def _empty_payment_stats(days: int):
+    return {"total_transactions": 0, "total_amount_kes": 0, "successful_amount_kes": 0, "by_method": {}, "amount_by_method": {}, "by_status": {}, "average_transaction_kes": 0, "period_days": days}
 
-def _get_mock_account_stats(days: int):
-    return {"total_accounts": 15, "active_accounts": 14, "by_type": {"customer": 12, "admin": 3}, "by_verification_status": {"verified": 10, "unverified": 5}, "period_days": days}
+def _empty_account_stats(days: int):
+    return {"total_accounts": 0, "active_accounts": 0, "by_type": {}, "by_verification_status": {}, "period_days": days}
 
-def _get_mock_invoice_stats(days: int):
-    return {"total_invoices": 60, "total_amount_kes": 280000, "paid_amount_kes": 210000, "unpaid_amount_kes": 70000, "by_status": {"paid": 45, "unpaid": 15}, "amount_by_status": {"paid": 210000, "unpaid": 70000}, "period_days": days}
+def _empty_invoice_stats(days: int):
+    return {"total_invoices": 0, "total_amount_kes": 0, "paid_amount_kes": 0, "unpaid_amount_kes": 0, "by_status": {}, "amount_by_status": {}, "period_days": days}

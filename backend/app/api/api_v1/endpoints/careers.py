@@ -24,80 +24,8 @@ async def get_job_listings(token: Optional[str] = Depends(get_token)):
     """
     jobs = await db_select("job_listings", filters={"is_active": True}, order_by="posted_date", ascending=False, token=token)
     
-    # If no jobs in DB, return fallback mock data
-    if not jobs:
-        return [
-            {
-                "id": "job-1",
-                "title": "Senior Agronomist",
-                "slug": "senior-agronomist",
-                "department": "Agriculture",
-                "location": "Nairobi, Kenya",
-                "job_type": "Full-time",
-                "description": "Lead our agricultural research and pollination optimization programs.",
-                "requirements": ["MSc in Agronomy", "5+ years experience"],
-                "benefits": ["Health insurance", "Performance bonus"],
-                "salary_range": "KES 150,000 - 250,000/month",
-                "is_active": True,
-                "posted_date": date.today()
-            },
-            {
-                "id": "job-2",
-                "title": "Field Operations Manager",
-                "slug": "field-operations-manager",
-                "department": "Operations",
-                "location": "Rift Valley, Kenya",
-                "job_type": "Full-time",
-                "description": "Manage hive deployment and pollination services.",
-                "requirements": ["Bachelor's degree", "3+ years in operations"],
-                "benefits": ["Health insurance", "Company vehicle"],
-                "salary_range": "KES 100,000 - 150,000/month",
-                "is_active": True,
-                "posted_date": date.today()
-            },
-            {
-                "id": "job-3",
-                "title": "Data Scientist",
-                "slug": "data-scientist",
-                "department": "Technology",
-                "location": "Remote (Kenya)",
-                "job_type": "Full-time",
-                "description": "Build ML models for pollination optimization.",
-                "requirements": ["MSc in Data Science", "Python experience"],
-                "benefits": ["Remote work", "Stock options"],
-                "salary_range": "KES 200,000 - 350,000/month",
-                "is_active": True,
-                "posted_date": date.today()
-            },
-            {
-                "id": "job-4",
-                "title": "Beekeeping Specialist",
-                "slug": "beekeeping-specialist",
-                "department": "Operations",
-                "location": "Mount Kenya Region",
-                "job_type": "Contract",
-                "description": "Expert guidance on hive management.",
-                "requirements": ["5+ years experience", "Training certification"],
-                "benefits": ["Competitive daily rate", "Equipment provided"],
-                "salary_range": "KES 2,500 - 4,000/day",
-                "is_active": True,
-                "posted_date": date.today()
-            },
-            {
-                "id": "job-5",
-                "title": "Customer Success Manager",
-                "slug": "customer-success-manager",
-                "department": "Sales",
-                "location": "Nairobi, Kenya",
-                "job_type": "Full-time",
-                "description": "Build lasting relationships with grower clients.",
-                "requirements": ["Bachelor's degree", "3+ years in customer success"],
-                "benefits": ["Health insurance", "Performance commission"],
-                "salary_range": "KES 80,000 - 120,000/month",
-                "is_active": True,
-                "posted_date": date.today()
-            }
-        ]
+    # Return real database jobs only (no fallback mock data)
+    return jobs or []
     
     return jobs
 

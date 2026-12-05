@@ -207,6 +207,138 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
     raw_harvests = harvests_res if isinstance(harvests_res, list) else []
     raw_batches = batches_res if isinstance(batches_res, list) else []
 
+    # Strip synthetic test / demo / mock / smoke records so Admin shows only real production data
+    def _is_test_email(val: Any) -> bool:
+        e = str(val or "").strip().lower()
+        if not e:
+            return False
+        local, _, domain = e.partition("@")
+        if domain in ("example.com", "example.org", "example.net", "test.com", "test.local", "mailinator.com", "localhost"):
+            return True
+        if domain.endswith(".test") or domain.endswith(".example") or domain.endswith(".invalid"):
+            return True
+        if any(local.startswith(p) for p in ("test", "demo", "mock", "dummy", "smoke", "e2e", "seed", "fake", "qa-test", "qa_test")):
+            if local in ("test", "demo", "mock", "dummy", "smoke", "e2e", "seed", "fake") or any(
+                local.startswith(f"{p}{sep}") for p in ("test", "demo", "mock", "dummy", "smoke", "e2e", "seed", "fake") for sep in (".", "_", "-", "+")
+            ) or local.startswith("testuser") or local.startswith("demouser"):
+                return True
+        return False
+
+    def _is_test_label(val: Any) -> bool:
+        s = str(val or "").strip().lower()
+        if not s:
+            return False
+        if s in ("test", "test user", "test farmer", "test apiary", "test hive", "demo", "demo user", "demo farmer", "demo apiary", "mock keeper", "mock farm", "dummy", "dummy user", "sample", "john doe"):
+            return True
+        for prefix in ("test-", "test_", "demo-", "demo_", "mock-", "mock_", "seed-", "seed_", "smoke-", "smoke_", "e2e-", "e2e_", "dummy-", "dummy_"):
+            if s.startswith(prefix):
+                return True
+        return False
+
+    def _is_test_row(row: Dict[str, Any]) -> bool:
+        if not isinstance(row, dict):
+            return True
+        if row.get("is_test") is True or row.get("is_demo") is True:
+            return True
+        for k in ("email", "farmer_email", "customer_email", "user_email"):
+            if _is_test_email(row.get(k)):
+                return True
+        for k in ("batch_code", "hive_code", "order_number", "invoice_number", "name", "full_name", "farmer_name", "apiary_name", "farm_name"):
+            if _is_test_label(row.get(k)):
+                return True
+        return False
+
+    excluded_user_ids: set[str] = set()
+    filtered_auth_users = []
+    for u in raw_auth_users:
+        if not isinstance(u, dict) or not u.get("id"):
+            continue
+        meta = u.get("user_metadata") if isinstance(u.get("user_metadata"), dict) else {}
+        if (
+            _is_test_email(u.get("email"))
+            or _is_test_label(meta.get("full_name"))
+            or _is_test_label(meta.get("name"))
+            or meta.get("is_test") is True
+        ):
+            excluded_user_ids.add(str(u["id"]))
+            continue
+        filtered_auth_users.append(u)
+    raw_auth_users = filtered_auth_users
+
+    filtered_profiles = []
+    for p in raw_profiles:
+        if not isinstance(p, dict) or not p.get("id"):
+            continue
+        pid = str(p["id"])
+        if pid in excluded_user_ids or _is_test_row(p):
+            excluded_user_ids.add(pid)
+            continue
+        filtered_profiles.append(p)
+    raw_profiles = filtered_profiles
+
+    excluded_farmer_ids: set[str] = set()
+    filtered_farmers = []
+    for f in raw_farmers:
+        if not isinstance(f, dict):
+            continue
+        if str(f.get("user_id") or "") in excluded_user_ids or _is_test_row(f):
+            if f.get("id"):
+                excluded_farmer_ids.add(str(f["id"]))
+            continue
+        filtered_farmers.append(f)
+    raw_farmers = filtered_farmers
+
+    excluded_apiary_ids: set[str] = set()
+    filtered_apiaries = []
+    for a in raw_apiaries:
+        if not isinstance(a, dict):
+            continue
+        if (
+            str(a.get("user_id") or "") in excluded_user_ids
+            or str(a.get("farmer_id") or "") in excluded_farmer_ids
+            or _is_test_row(a)
+        ):
+            if a.get("id"):
+                excluded_apiary_ids.add(str(a["id"]))
+            continue
+        filtered_apiaries.append(a)
+    raw_apiaries = filtered_apiaries
+
+    excluded_hive_ids: set[str] = set()
+    filtered_hives = []
+    for h in raw_hives:
+        if not isinstance(h, dict):
+            continue
+        if (
+            str(h.get("user_id") or "") in excluded_user_ids
+            or str(h.get("farmer_id") or "") in excluded_farmer_ids
+            or str(h.get("apiary_id") or "") in excluded_apiary_ids
+            or _is_test_row(h)
+        ):
+            if h.get("id"):
+                excluded_hive_ids.add(str(h["id"]))
+            continue
+        filtered_hives.append(h)
+    raw_hives = filtered_hives
+
+    raw_harvests = [
+        hr for hr in raw_harvests
+        if isinstance(hr, dict)
+        and str(hr.get("user_id") or "") not in excluded_user_ids
+        and str(hr.get("farmer_id") or "") not in excluded_farmer_ids
+        and str(hr.get("hive_id") or "") not in excluded_hive_ids
+        and not _is_test_row(hr)
+    ]
+
+    raw_batches = [
+        b for b in raw_batches
+        if isinstance(b, dict)
+        and str(b.get("user_id") or "") not in excluded_user_ids
+        and str(b.get("farmer_id") or "") not in excluded_farmer_ids
+        and str(b.get("hive_id") or "") not in excluded_hive_ids
+        and not _is_test_row(b)
+    ]
+
     profiles_by_id: Dict[str, Dict[str, Any]] = {
         str(p["id"]): p for p in raw_profiles if isinstance(p, dict) and p.get("id")
     }

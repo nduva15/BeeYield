@@ -159,17 +159,93 @@ export interface InvoiceRecord {
     created_at: string;
 }
 
-export const adminService = {
-    // ============== SEEDING / SYNC ==============
-    seedData: async () => {
-        try {
-            return await apiPost<any>('/admin/seed-data', {});
-        } catch (error) {
-            console.error("Failed to seed data:", error);
-            throw error;
-        }
-    },
+const TEST_EMAIL_DOMAINS = new Set([
+    'example.com',
+    'example.org',
+    'example.net',
+    'test.com',
+    'test.local',
+    'mailinator.com',
+    'localhost',
+]);
 
+const TEST_EMAIL_PREFIXES = ['test', 'demo', 'mock', 'dummy', 'smoke', 'e2e', 'seed', 'fake', 'qa-test', 'qa_test'];
+const TEST_CODE_PREFIXES = ['test-', 'test_', 'demo-', 'demo_', 'mock-', 'mock_', 'seed-', 'seed_', 'smoke-', 'smoke_', 'e2e-', 'e2e_', 'dummy-', 'dummy_'];
+const TEST_EXACT_LABELS = new Set([
+    'test', 'test user', 'test farmer', 'test apiary', 'test hive',
+    'demo', 'demo user', 'demo farmer', 'demo apiary',
+    'mock keeper', 'mock farm', 'dummy', 'dummy user', 'sample', 'john doe',
+]);
+
+export function isTestAdminRecord(record: any): boolean {
+    if (!record || typeof record !== 'object') return false;
+    if (record.is_test === true || record.is_demo === true) return true;
+
+    const emailFields = [
+        record.email,
+        record.farmer_email,
+        record.customer_email,
+        record.user_email,
+        record.shipping_address?.email,
+    ];
+    for (const raw of emailFields) {
+        const email = String(raw || '').trim().toLowerCase();
+        if (!email) continue;
+        const [local, domain = ''] = email.split('@');
+        if (
+            TEST_EMAIL_DOMAINS.has(domain) ||
+            domain.endsWith('.test') ||
+            domain.endsWith('.example') ||
+            domain.endsWith('.invalid')
+        ) {
+            return true;
+        }
+        if (
+            TEST_EMAIL_PREFIXES.some(
+                (p) =>
+                    local === p ||
+                    local.startsWith(`${p}.`) ||
+                    local.startsWith(`${p}_`) ||
+                    local.startsWith(`${p}-`) ||
+                    local.startsWith(`${p}+`)
+            ) ||
+            local.startsWith('testuser') ||
+            local.startsWith('demouser')
+        ) {
+            return true;
+        }
+    }
+
+    const labelFields = [
+        record.batch_code,
+        record.hive_code,
+        record.order_number,
+        record.invoice_number,
+        record.name,
+        record.full_name,
+        record.farmer_name,
+        record.apiary_name,
+        record.farm_name,
+        record.title,
+        record.subject,
+    ];
+    for (const raw of labelFields) {
+        const s = String(raw || '').trim().toLowerCase();
+        if (!s) continue;
+        if (TEST_EXACT_LABELS.has(s)) return true;
+        if (TEST_CODE_PREFIXES.some((p) => s.startsWith(p))) return true;
+    }
+
+    return false;
+}
+
+export function stripTestAdminRecords<T>(rows: T[] | null | undefined): T[] {
+    if (!Array.isArray(rows)) return [];
+    return rows.filter((row) => !isTestAdminRecord(row));
+}
+
+export const adminService = {
+    // ============== SYNC ==============
     syncAll: async () => {
         try {
             return await apiPost<any>('/admin/sync-all', {});
@@ -182,7 +258,7 @@ export const adminService = {
     // ============== ORDERS ==============
     getOrders: async () => {
         try {
-            return await apiGet<any[]>('/admin/orders');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/orders'));
         } catch (error) {
             console.error("Failed to fetch orders via API, falling back to direct Supabase", error);
             if (!supabase) throw new Error("Supabase not initialized", { cause: error });
@@ -191,7 +267,7 @@ export const adminService = {
                 .select('*')
                 .order('created_at', { ascending: false });
             if (sbError) throw sbError;
-            return data || [];
+            return stripTestAdminRecords(data || []);
         }
     },
 
@@ -220,7 +296,7 @@ export const adminService = {
     // ============== NEWSLETTER ==============
     getNewsletterSubscribers: async () => {
         try {
-            return await apiGet<any[]>('/admin/newsletter');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/newsletter'));
         } catch (error) {
             console.error("Failed to fetch newsletter via API, falling back to direct Supabase", error);
             if (!supabase) throw new Error("Supabase not initialized", { cause: error });
@@ -229,7 +305,7 @@ export const adminService = {
                 .select('*')
                 .order('created_at', { ascending: false });
             if (sbError) throw sbError;
-            return data || [];
+            return stripTestAdminRecords(data || []);
         }
     },
 
@@ -315,7 +391,7 @@ export const adminService = {
     // ============== BEEYIELD LIVE MULTI-TENANT OVERVIEW ==============
     getBeeYieldOverview: async () => {
         try {
-            return await apiGet<{
+            const raw = await apiGet<{
                 configured: boolean;
                 synced_at?: string;
                 users: any[];
@@ -336,6 +412,31 @@ export const adminService = {
                     new_signups_7d: number;
                 };
             }>('/admin/beeyield-overview');
+            if (!raw) return null;
+            const users = stripTestAdminRecords(raw.users);
+            const farmers = stripTestAdminRecords(raw.farmers);
+            const apiaries = stripTestAdminRecords(raw.apiaries);
+            const hives = stripTestAdminRecords(raw.hives);
+            const harvests = stripTestAdminRecords(raw.harvests);
+            const batches = stripTestAdminRecords(raw.batches);
+            return {
+                ...raw,
+                users,
+                farmers,
+                apiaries,
+                hives,
+                harvests,
+                batches,
+                stats: {
+                    ...raw.stats,
+                    total_users: users.length,
+                    total_farmers: farmers.length,
+                    total_apiaries: apiaries.length,
+                    total_hives: hives.length,
+                    total_harvests: harvests.length,
+                    total_batches: batches.length,
+                },
+            };
         } catch (error) {
             console.warn("Failed to fetch BeeYield admin overview:", error);
             return null;
@@ -345,7 +446,7 @@ export const adminService = {
     // ============== HONEY BATCHES ==============
     getBatches: async () => {
         try {
-            return await apiGet<any[]>('/admin/batches');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/batches'));
         } catch (error) {
             console.warn("Failed to fetch canonical batches via API, returning empty list", error);
             return [];
@@ -367,11 +468,11 @@ export const adminService = {
     // ============== FARMERS ==============
     getFarmers: async () => {
         try {
-            return await apiGet<any[]>('/admin/farmers');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/farmers'));
         } catch (error) {
             if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data, error: sbError } = await supabase.from('farmers').select('*');
-            return data || [];
+            const { data } = await supabase.from('farmers').select('*');
+            return stripTestAdminRecords(data || []);
         }
     },
 
@@ -399,26 +500,26 @@ export const adminService = {
 
     // ============== APIARIES & HIVES ==============
     getApiaries: async () => {
-        try { return await apiGet<any[]>('/admin/apiaries'); }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/apiaries')); }
         catch { 
             if (!supabase) return [];
             const { data } = await supabase
                 .from('apiaries')
                 .select('*, farmer:farmers(name)')
                 .order('created_at', { ascending: false });
-            return data || [];
+            return stripTestAdminRecords(data || []);
         }
     },
 
     getHives: async () => {
-        try { return await apiGet<any[]>('/admin/hives'); }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/hives')); }
         catch { 
             if (!supabase) return [];
             const { data } = await supabase
                 .from('hives')
                 .select('*, apiary:apiaries(name), farmer:farmers(name)')
                 .order('created_at', { ascending: false });
-            return data || [];
+            return stripTestAdminRecords(data || []);
         }
     },
 
@@ -484,14 +585,14 @@ export const adminService = {
 
     // ============== HARVESTS ==============
     getHarvests: async () => {
-        try { return await apiGet<any[]>('/admin/harvests'); }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/harvests')); }
         catch {
             if (!supabase) return [];
             const { data } = await supabase
                 .from('harvests')
                 .select('*, hive:hives(hive_code), farmer:farmers(name)')
                 .order('harvest_date', { ascending: false });
-            return data || [];
+            return stripTestAdminRecords(data || []);
         }
     },
 
@@ -527,8 +628,8 @@ export const adminService = {
 
     // ============== POLLINATION ==============
     getPollinationRequests: async () => {
-        try { return await apiGet<any[]>('/admin/pollination'); }
-        catch { return (await supabase?.from('pollination_contracts').select('*'))?.data || []; }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/pollination')); }
+        catch { return stripTestAdminRecords((await supabase?.from('pollination_contracts').select('*'))?.data || []); }
     },
 
     updatePollinationRequestStatus: async (id: string, status: string) => {
@@ -541,8 +642,8 @@ export const adminService = {
 
     // ============== CONTACT ==============
     getContactRequests: async () => {
-        try { return await apiGet<any[]>('/admin/contact'); }
-        catch { return (await supabase?.from('contact_submissions').select('*'))?.data || []; }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/contact')); }
+        catch { return stripTestAdminRecords((await supabase?.from('contact_submissions').select('*'))?.data || []); }
     },
 
     updateContactRequestStatus: async (id: string, status: string) => {
@@ -556,7 +657,7 @@ export const adminService = {
     // ============== ACTIVITY LOGS ==============
     getActivityLogs: async (filters: any) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/activity-logs?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/activity-logs?${queryParams}`));
     },
 
     getActivityStats: async (days: number) => {
@@ -628,7 +729,7 @@ export const adminService = {
     // ============== USER MANAGEMENT ==============
     getUsers: async () => {
         try {
-            return await apiGet<any[]>('/admin/users');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/users'));
         } catch (error) {
             console.warn("Failed to fetch admin users:", error);
             return [];
@@ -737,7 +838,7 @@ export const adminService = {
     // ============== EXTENDED DASHBOARD ==============
     getGeneratedDocuments: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/documents?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/documents?${queryParams}`));
     },
 
     getDocumentStats: async (days: number = 30) => {
@@ -746,7 +847,7 @@ export const adminService = {
 
     getHistory: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/history?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/history?${queryParams}`));
     },
 
     getHistoryStats: async (days: number = 30) => {
@@ -755,7 +856,7 @@ export const adminService = {
 
     getPaymentTransactions: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/payments?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/payments?${queryParams}`));
     },
 
     getPaymentStats: async (days: number = 30) => {
@@ -764,7 +865,7 @@ export const adminService = {
 
     getAccountRegistry: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/accounts?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/accounts?${queryParams}`));
     },
 
     getAccountStats: async (days: number = 30) => {
@@ -773,7 +874,7 @@ export const adminService = {
 
     getInvoiceRegistry: async (filters: any = {}) => {
         const queryParams = new URLSearchParams(filters).toString();
-        return await apiGet<any[]>(`/admin/invoices?${queryParams}`);
+        return stripTestAdminRecords(await apiGet<any[]>(`/admin/invoices?${queryParams}`));
     },
 
     getInvoiceStats: async (days: number = 30) => {

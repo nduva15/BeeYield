@@ -40,11 +40,8 @@ class HoneyBlockchain:
         
         # Try to load existing chain
         if not self._load_chain():
-            # Create genesis block
+            # Create genesis block (never seed demo/test data automatically)
             self._create_genesis_block()
-            
-            # Seed demo data if in development mode or explicitly requested
-            self._bootstrap_demo_data()
     
     def _create_genesis_block(self) -> None:
         """Create the first block in the chain"""

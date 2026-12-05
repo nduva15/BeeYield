@@ -677,31 +677,6 @@ async def relink_beeyield_account_admin(
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Relink failed: {exc}") from exc
 
-@router.post("/seed-data")
-async def seed_dashboard_data(current_admin: dict = Depends(check_admin_role), token: Optional[str] = Depends(get_token)):
-    """
-    Seed minimal demo data for Admin Dashboard if DB is empty.
-    """
-    # Seed Products
-    existing_products = await db_select("products", limit=1, token=token)
-    if not existing_products:
-        await db_insert("products", {
-            "name": "Organic Wildflower Honey", 
-            "description": "Pure raw honey from the Rift Valley.",
-            "category": "honey",
-            "price_kes": 1200,
-            "stock_quantity": 50,
-            "is_active": True,
-            "images": ["https://images.unsplash.com/photo-1587049352846-4a222e784d38"]
-        }, token=token)
-        
-    # Seed Newsletter
-    existing_subs = await db_select("newsletter_subscribers", limit=1, token=token)
-    if not existing_subs:
-        await db_insert("newsletter_subscribers", {"email": "timothynduva349@gmail.com", "status": "active"}, token=token)
-        
-    return {"status": "success", "message": "Demo data seeded where missing."}
-
 # --- Traceability (Honey Chain) ---
 
 @router.post("/batches", response_model=dict[str, Any])

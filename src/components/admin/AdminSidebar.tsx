@@ -2,8 +2,8 @@ import React, { useMemo, useState, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import {
     LucideIcon, Search, X, LogOut, LayoutDashboard, FileText, Inbox,
-    FolderOpen, ShoppingCart, MessageSquare, Mail, BarChart2, Users,
-    Settings, Layers, Edit, Globe, Activity, Compass
+    FolderOpen, ShoppingCart, MessageSquare, Mail, BarChart2,
+    Layers, Activity, Compass
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -96,14 +96,6 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
         if (standalone.length > 0) {
             built.push({ label: 'Operations & Access', items: standalone });
         }
-
-        built.push({
-            label: 'System & Utilities',
-            items: [
-                { id: 'content', label: 'Content Manager', icon: Edit },
-                { id: 'settings', label: 'System Settings', icon: Settings },
-            ],
-        });
 
         return built;
     }, [navItems]);

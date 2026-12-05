@@ -7,13 +7,9 @@ import {
     LogOut,
     Compass,
     ShieldCheck,
-    Settings,
     Search,
     RefreshCw,
     LayoutDashboard,
-    Edit,
-    Users,
-    Globe,
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useTheme } from '@/contexts/ThemeContext';
@@ -90,14 +86,6 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
         if (standalone.length > 0) {
             groups.push({ title: 'Operations & Access', items: standalone });
         }
-
-        groups.push({
-            title: 'System & Utilities',
-            items: [
-                { id: 'content', label: 'Content Manager', icon: Edit },
-                { id: 'settings', label: 'System Settings', icon: Settings },
-            ],
-        });
 
         return groups;
     }, [navItems]);
@@ -369,25 +357,6 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                     </p>
                                 </div>
                             </DropdownMenuItem>
-
-                            {onTabChange && (
-                                <DropdownMenuItem
-                                    onClick={() => handleTabSelect('settings')}
-                                    className="w-full px-3 py-2.5 text-xs rounded-2xl cursor-pointer flex items-center gap-3 transition-all text-stone-800 dark:text-stone-200 hover:text-stone-950 dark:hover:text-white hover:bg-amber-500/10 dark:hover:bg-amber-500/15 focus:bg-amber-500/10 group"
-                                >
-                                    <div className="w-8 h-8 rounded-xl bg-amber-500/10 dark:bg-amber-500/20 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0">
-                                        <Settings className="w-4 h-4" />
-                                    </div>
-                                    <div className="flex-1 min-w-0">
-                                        <p className="font-semibold text-stone-900 dark:text-white text-xs">
-                                            System Settings
-                                        </p>
-                                        <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
-                                            Admin controls &amp; configuration
-                                        </p>
-                                    </div>
-                                </DropdownMenuItem>
-                            )}
 
                             <div className="px-3 py-2 text-xs flex items-center justify-between rounded-2xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 my-1">
                                 <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400 flex items-center gap-2">
