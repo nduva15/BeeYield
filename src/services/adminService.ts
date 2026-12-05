@@ -1,8 +1,54 @@
-import { supabaseShop, supabaseCEBA } from '@/lib/supabase';
+import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 
 // Prioritize CEBA client for admin operations, fallback to shop if not available (though unlikely)
 const supabase = supabaseCEBA || supabaseShop;
+// Dedicated BeeYield client for direct fallback queries on BeeYield directory & operations tables
+const beeyieldSupabase = supabaseBeeYield || supabaseCEBA || supabaseShop;
 import { apiGet, apiPost, apiPut, apiDelete } from './api';
+
+function extractMissingColumn(err: any): string | null {
+    const msg = String(err?.message || err?.details || err?.hint || '');
+    const m = msg.match(/Could not find the '([^']+)' column/i) || msg.match(/column "([^"]+)" of relation/i);
+    return m ? m[1] : null;
+}
+
+async function sbInsertWithRetry(client: any, table: string, payload: Record<string, any>) {
+    const working: Record<string, any> = {};
+    for (const [k, v] of Object.entries(payload)) {
+        if (v !== undefined && v !== null) working[k] = v;
+    }
+    for (let i = 0; i < 8; i++) {
+        const { data, error } = await client.from(table).insert(working).select().maybeSingle();
+        if (!error) return data;
+        const missing = extractMissingColumn(error);
+        if (missing && missing in working) {
+            delete working[missing];
+            continue;
+        }
+        throw error;
+    }
+    throw new Error(`Failed to insert into ${table}`);
+}
+
+async function sbUpdateWithRetry(client: any, table: string, matchCol: string, matchVal: string, payload: Record<string, any>) {
+    const working: Record<string, any> = {};
+    for (const [k, v] of Object.entries(payload)) {
+        if (v !== undefined && v !== null) working[k] = v;
+    }
+    if (Object.keys(working).length === 0) return null;
+    for (let i = 0; i < 8; i++) {
+        const { data, error } = await client.from(table).update(working).eq(matchCol, matchVal).select().maybeSingle();
+        if (!error) return data;
+        const missing = extractMissingColumn(error);
+        if (missing && missing in working) {
+            delete working[missing];
+            if (Object.keys(working).length === 0) return null;
+            continue;
+        }
+        throw error;
+    }
+    throw new Error(`Failed to update ${table}`);
+}
 
 // Diagnostic check
 if (!import.meta.env.VITE_SUPABASE_URL || !import.meta.env.VITE_SUPABASE_ANON_KEY) {
@@ -454,15 +500,32 @@ export const adminService = {
     },
 
     createBatch: async (batchData: HoneyBatchInput) => {
-        return await apiPost<any>('/admin/batches', batchData);
+        try {
+            return await apiPost<any>('/admin/batches', batchData);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            return await sbInsertWithRetry(beeyieldSupabase, 'honey_batches', batchData as any);
+        }
     },
 
     updateBatch: async (id: string, batchData: Partial<HoneyBatchInput>) => {
-        return await apiPut<any>(`/admin/batches/${id}`, batchData);
+        try {
+            return await apiPut<any>(`/admin/batches/${id}`, batchData);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            return await sbUpdateWithRetry(beeyieldSupabase, 'honey_batches', 'id', id, batchData as any);
+        }
     },
 
     deleteBatch: async (id: string) => {
-        return await apiDelete<any>(`/admin/batches/${id}`);
+        try {
+            return await apiDelete<any>(`/admin/batches/${id}`);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            const { error } = await beeyieldSupabase.from('honey_batches').delete().eq('id', id);
+            if (error) throw error;
+            return { success: true };
+        }
     },
 
     // ============== FARMERS ==============
@@ -470,22 +533,66 @@ export const adminService = {
         try {
             return stripTestAdminRecords(await apiGet<any[]>('/admin/farmers'));
         } catch (error) {
-            if (!supabase) throw new Error("Supabase not initialized", { cause: error });
-            const { data } = await supabase.from('farmers').select('*');
+            if (!beeyieldSupabase) throw new Error("Supabase not initialized", { cause: error });
+            const { data } = await beeyieldSupabase.from('farmers').select('*');
             return stripTestAdminRecords(data || []);
         }
     },
 
     createFarmer: async (farmerData: any) => {
-        return await apiPost<any>('/admin/farmers', farmerData);
+        try {
+            return await apiPost<any>('/admin/farmers', farmerData);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            const { user_id, farmer_record_id, original_email, ...cleanData } = farmerData || {};
+            const payload = user_id ? { ...cleanData, user_id } : cleanData;
+            return await sbInsertWithRetry(beeyieldSupabase, 'farmers', payload);
+        }
     },
 
     updateFarmer: async (id: string, data: any) => {
-        return await apiPut<any>(`/admin/farmers/${id}`, data);
+        try {
+            return await apiPut<any>(`/admin/farmers/${id}`, data);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            const { user_id, farmer_record_id, original_email, ...rest } = data || {};
+            const profilePayload: Record<string, any> = {
+                full_name: rest.name || rest.full_name,
+                phone: rest.phone,
+                email: rest.email || undefined,
+                id_number: rest.id_number,
+                county: rest.county,
+                region: rest.region,
+                bio: rest.story ?? rest.bio,
+            };
+            let updatedProfile: any = null;
+            let updatedFarmer: any = null;
+            try {
+                updatedProfile = await sbUpdateWithRetry(beeyieldSupabase, 'profiles', 'id', user_id || id, profilePayload);
+            } catch {
+                // Ignore profile fallback failure if this is a farmers-only row
+            }
+            try {
+                updatedFarmer = await sbUpdateWithRetry(beeyieldSupabase, 'farmers', 'id', farmer_record_id || id, rest);
+            } catch {
+                // Ignore farmers fallback failure if this is a profiles-only user
+            }
+            if (updatedProfile || updatedFarmer) {
+                return { id, ...(updatedProfile || {}), ...(updatedFarmer || {}) };
+            }
+            throw apiError;
+        }
     },
 
     deleteFarmer: async (id: string) => {
-        return await apiDelete<any>(`/admin/farmers/${id}`);
+        try {
+            return await apiDelete<any>(`/admin/farmers/${id}`);
+        } catch (apiError) {
+            if (!beeyieldSupabase) throw apiError;
+            const { error } = await beeyieldSupabase.from('farmers').delete().eq('id', id);
+            if (error) throw error;
+            return { success: true };
+        }
     },
 
     // ============== STOCK MOVEMENTS ==============

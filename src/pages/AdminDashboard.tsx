@@ -1005,9 +1005,18 @@ const AdminDashboard: React.FC = () => {
     };
 
     const handleSaveFarmer = async () => {
+        if (!farmerForm.name.trim()) {
+            toast.error("Full name is required");
+            return;
+        }
         try {
             if (editingFarmer) {
-                await adminService.updateFarmer(editingFarmer.id, farmerForm);
+                await adminService.updateFarmer(editingFarmer.id, {
+                    ...farmerForm,
+                    user_id: editingFarmer.user_id || undefined,
+                    farmer_record_id: editingFarmer.farmer_record_id || undefined,
+                    original_email: editingFarmer.email || undefined,
+                });
 
                 // Log farmer update
                 adminService.logActivity({
@@ -1041,23 +1050,25 @@ const AdminDashboard: React.FC = () => {
                 region: '', county: '', ward: ''
             });
             loadAllData();
-        } catch (error) {
-            toast.error(editingFarmer ? "Failed to update profile" : "Failed to register farmer");
+        } catch (error: any) {
+            const detail = error?.message || error?.detail;
+            const baseMsg = editingFarmer ? "Failed to update profile" : "Failed to register farmer";
+            toast.error(detail ? `${baseMsg}: ${detail}` : baseMsg);
         }
     };
 
     const handleEditFarmer = (farmer: any) => {
         setEditingFarmer(farmer);
         setFarmerForm({
-            name: farmer.name || '',
+            name: farmer.full_name || farmer.name || '',
             phone: farmer.phone || '',
             email: farmer.email || '',
             id_number: farmer.id_number || '',
-            experience_years: farmer.experience_years || 0,
-            story: farmer.story || '',
-            latitude: farmer.latitude || -1.286389,
-            longitude: farmer.longitude || 36.817223,
-            location_name: farmer.location_name || '',
+            experience_years: Number(farmer.experience_years) || 0,
+            story: farmer.story || farmer.bio || '',
+            latitude: typeof farmer.latitude === 'number' ? farmer.latitude : -1.286389,
+            longitude: typeof farmer.longitude === 'number' ? farmer.longitude : 36.817223,
+            location_name: farmer.location_name || farmer.region || farmer.county || '',
             region: farmer.region || '',
             county: farmer.county || '',
             ward: farmer.ward || ''

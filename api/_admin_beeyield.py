@@ -14,8 +14,10 @@ from __future__ import annotations
 import asyncio
 import logging
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
+from urllib.parse import quote
 
 import httpx
 from fastapi import FastAPI, Request
@@ -25,7 +27,7 @@ logger = logging.getLogger("beeyield.vercel_admin")
 
 ADMIN_CORS_HEADERS: Dict[str, str] = {
     "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
     "Access-Control-Allow-Headers": "*",
 }
 
@@ -434,6 +436,9 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "country": country,
             "county": county,
             "region": region,
+            "ward": farmer_row.get("ward") or prof.get("ward") or "",
+            "latitude": farmer_row.get("latitude"),
+            "longitude": farmer_row.get("longitude"),
             "farm_name": farm_name,
             "occupation": occupation,
             "user_role_type": occupation,
@@ -927,3 +932,855 @@ def register_admin_routes(app: FastAPI) -> None:
             content={"status": "synced", "synced_at": snapshot.get("synced_at"), "stats": snapshot["stats"]},
             headers=ADMIN_CORS_HEADERS,
         )
+
+    # ============== ADMIN FARMERS / PARTNERS WRITE ROUTES ==============
+    @app.post("/api/v1/admin/farmers")
+    @app.post("/api/v1/admin/farmers/")
+    async def admin_create_farmer(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _create_admin_farmer(body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/farmers/{farmer_id}")
+    @app.put("/api/v1/admin/farmers/{farmer_id}/")
+    @app.patch("/api/v1/admin/farmers/{farmer_id}")
+    @app.patch("/api/v1/admin/farmers/{farmer_id}/")
+    async def admin_update_farmer(farmer_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _update_admin_farmer(farmer_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/farmers/{farmer_id}")
+    @app.delete("/api/v1/admin/farmers/{farmer_id}/")
+    async def admin_delete_farmer(farmer_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _delete_admin_farmer(farmer_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    # ============== ADMIN USERS / ACCOUNTS WRITE ROUTES ==============
+    @app.post("/api/v1/admin/users")
+    @app.post("/api/v1/admin/users/")
+    async def admin_create_user(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _create_admin_user(body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/users/{user_id}")
+    @app.put("/api/v1/admin/users/{user_id}/")
+    @app.patch("/api/v1/admin/users/{user_id}")
+    @app.patch("/api/v1/admin/users/{user_id}/")
+    async def admin_update_user(user_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _update_admin_user(user_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/users/{user_id}/role")
+    @app.patch("/api/v1/admin/users/{user_id}/role")
+    async def admin_update_user_role(user_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        role_val = str(body.get("role") or "user").strip()
+        status_code, payload = await _update_admin_user(user_id, {"role": role_val})
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/users/{user_id}")
+    @app.delete("/api/v1/admin/users/{user_id}/")
+    async def admin_delete_user(user_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _delete_admin_user(user_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    # ============== ADMIN APIARIES / HIVES / HARVESTS / BATCHES WRITE ROUTES ==============
+    @app.post("/api/v1/admin/apiaries")
+    @app.post("/api/v1/admin/apiaries/")
+    async def admin_create_apiary(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_create("apiaries", body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/apiaries/{item_id}")
+    @app.put("/api/v1/admin/apiaries/{item_id}/")
+    @app.patch("/api/v1/admin/apiaries/{item_id}")
+    @app.patch("/api/v1/admin/apiaries/{item_id}/")
+    async def admin_update_apiary(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_update("apiaries", item_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/apiaries/{item_id}")
+    @app.delete("/api/v1/admin/apiaries/{item_id}/")
+    async def admin_delete_apiary(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _admin_table_delete("apiaries", item_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.post("/api/v1/admin/hives")
+    @app.post("/api/v1/admin/hives/")
+    async def admin_create_hive(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_create("hives", body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/hives/{item_id}")
+    @app.put("/api/v1/admin/hives/{item_id}/")
+    @app.patch("/api/v1/admin/hives/{item_id}")
+    @app.patch("/api/v1/admin/hives/{item_id}/")
+    async def admin_update_hive(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_update("hives", item_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/hives/{item_id}")
+    @app.delete("/api/v1/admin/hives/{item_id}/")
+    async def admin_delete_hive(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _admin_table_delete("hives", item_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.post("/api/v1/admin/harvests")
+    @app.post("/api/v1/admin/harvests/")
+    async def admin_create_harvest(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_create("harvests", body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/harvests/{item_id}")
+    @app.put("/api/v1/admin/harvests/{item_id}/")
+    @app.patch("/api/v1/admin/harvests/{item_id}")
+    @app.patch("/api/v1/admin/harvests/{item_id}/")
+    async def admin_update_harvest(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_update("harvests", item_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/harvests/{item_id}")
+    @app.delete("/api/v1/admin/harvests/{item_id}/")
+    async def admin_delete_harvest(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _admin_table_delete("harvests", item_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.post("/api/v1/admin/batches")
+    @app.post("/api/v1/admin/batches/")
+    async def admin_create_batch(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_create("honey_batches", body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.put("/api/v1/admin/batches/{item_id}")
+    @app.put("/api/v1/admin/batches/{item_id}/")
+    @app.patch("/api/v1/admin/batches/{item_id}")
+    @app.patch("/api/v1/admin/batches/{item_id}/")
+    async def admin_update_batch(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        body = await _parse_json_body(request)
+        status_code, payload = await _admin_table_update("honey_batches", item_id, body)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+    @app.delete("/api/v1/admin/batches/{item_id}")
+    @app.delete("/api/v1/admin/batches/{item_id}/")
+    async def admin_delete_batch(item_id: str, request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        status_code, payload = await _admin_table_delete("honey_batches", item_id)
+        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+
+
+async def _parse_json_body(request: Request) -> Dict[str, Any]:
+    try:
+        raw = await request.json()
+        return raw if isinstance(raw, dict) else {}
+    except Exception:
+        return {}
+
+
+def _extract_missing_column(error_text: str) -> Optional[str]:
+    if not error_text:
+        return None
+    patterns = [
+        r"Could not find the '([^']+)' column",
+        r'column "([^"]+)" of relation',
+        r"column '([^']+)' of relation",
+        r'record "new" has no field "([^"]+)"',
+    ]
+    for pat in patterns:
+        m = re.search(pat, error_text, flags=re.IGNORECASE)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _service_headers(service_key: str, prefer: Optional[str] = None) -> Dict[str, str]:
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+    }
+    if prefer:
+        headers["Prefer"] = prefer
+    return headers
+
+
+def _parse_response_payload(resp: httpx.Response) -> Any:
+    try:
+        return resp.json()
+    except Exception:
+        return resp.text
+
+
+async def _service_write_with_schema_retry(
+    client: httpx.AsyncClient,
+    method: str,
+    url: str,
+    service_key: str,
+    payload: Dict[str, Any],
+    prefer: str = "return=representation",
+) -> Tuple[int, Any]:
+    working = {k: v for k, v in payload.items() if v is not None}
+    if not working:
+        return 200, []
+
+    last_status = 500
+    last_data: Any = {"detail": "Empty write payload"}
+    for _ in range(10):
+        resp = await client.request(
+            method,
+            url,
+            headers=_service_headers(service_key, prefer=prefer),
+            json=working,
+        )
+        last_status = resp.status_code
+        last_data = _parse_response_payload(resp)
+        if last_status < 400:
+            return last_status, last_data
+
+        err_text = last_data if isinstance(last_data, str) else str(last_data)
+        missing_col = _extract_missing_column(err_text)
+        if missing_col and missing_col in working:
+            logger.info("Stripping unsupported column '%s' during admin %s %s", missing_col, method, url)
+            working.pop(missing_col, None)
+            if not working:
+                return 200, []
+            continue
+        break
+
+    return last_status, last_data
+
+
+def _clean_generic_payload(raw: Dict[str, Any]) -> Dict[str, Any]:
+    uuid_or_date_keys = {
+        "farmer_id",
+        "user_id",
+        "apiary_id",
+        "hive_id",
+        "harvest_date",
+        "packaged_date",
+        "installation_date",
+        "last_inspection_date",
+    }
+    cleaned: Dict[str, Any] = {}
+    for k, v in raw.items():
+        if v is None:
+            continue
+        if k in {"id", "created_at", "updated_at", "farmer_record_id", "original_email"}:
+            continue
+        if k in uuid_or_date_keys and isinstance(v, str) and not v.strip():
+            continue
+        cleaned[k] = v
+    return cleaned
+
+
+async def _admin_table_create(table: str, body: Dict[str, Any]) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    payload = _clean_generic_payload(body)
+    if not payload:
+        return 400, {"detail": f"No valid fields provided to create {table}"}
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        status, data = await _service_write_with_schema_retry(
+            client, "POST", f"{base_url}/rest/v1/{table}", service_key, payload
+        )
+        if status >= 400:
+            return status, {"detail": f"Failed to create {table} record", "error": data}
+        if isinstance(data, list) and data:
+            return 200, data[0]
+        return 200, data
+
+
+async def _admin_table_update(table: str, item_id: str, body: Dict[str, Any]) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    payload = _clean_generic_payload(body)
+    if not payload:
+        return 400, {"detail": f"No valid fields provided to update {table}"}
+
+    safe_id = quote(item_id, safe="")
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        status, data = await _service_write_with_schema_retry(
+            client, "PATCH", f"{base_url}/rest/v1/{table}?id=eq.{safe_id}", service_key, payload
+        )
+        if status >= 400:
+            return status, {"detail": f"Failed to update {table} record", "error": data}
+        if isinstance(data, list) and data:
+            return 200, data[0]
+        return 200, {"id": item_id, **payload}
+
+
+async def _admin_table_delete(table: str, item_id: str) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    safe_id = quote(item_id, safe="")
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.delete(
+            f"{base_url}/rest/v1/{table}?id=eq.{safe_id}",
+            headers=_service_headers(service_key, prefer="return=minimal"),
+        )
+        if resp.status_code >= 400:
+            return resp.status_code, {"detail": f"Failed to delete {table} record", "error": _parse_response_payload(resp)}
+        return 200, {"success": True, "id": item_id}
+
+
+async def _create_admin_farmer(body: Dict[str, Any]) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    full_name = str(body.get("name") or body.get("full_name") or "").strip()
+    if not full_name:
+        return 400, {"detail": "Farmer name is required"}
+
+    farmer_payload: Dict[str, Any] = {
+        "name": full_name,
+        "phone": body.get("phone"),
+        "email": body.get("email"),
+        "id_number": body.get("id_number"),
+        "experience_years": int(body.get("experience_years") or 0) if body.get("experience_years") is not None else 0,
+        "story": body.get("story") if body.get("story") is not None else body.get("bio"),
+        "latitude": body.get("latitude"),
+        "longitude": body.get("longitude"),
+        "location_name": body.get("location_name"),
+        "region": body.get("region"),
+        "county": body.get("county"),
+        "ward": body.get("ward"),
+        "certification_status": body.get("certification_status") or "pending",
+        "status": body.get("status") or "active",
+    }
+    if body.get("user_id"):
+        farmer_payload["user_id"] = str(body["user_id"]).strip()
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        status, data = await _service_write_with_schema_retry(
+            client, "POST", f"{base_url}/rest/v1/farmers", service_key, farmer_payload
+        )
+        if status >= 400:
+            return status, {"detail": "Failed to register farmer", "error": data}
+        if isinstance(data, list) and data:
+            return 200, data[0]
+        return 200, data
+
+
+async def _update_admin_farmer(farmer_id: str, body: Dict[str, Any]) -> Tuple[int, Any]:
+    """
+    Updates a farmer/partner profile across BeeYield's dual identity model:
+      1. `public.profiles` (when the partner is backed by a BeeYield user account)
+      2. `public.farmers` (updating an existing row or creating a linked row when needed)
+      3. `auth.users` `user_metadata` (keeping live directory metadata in sync)
+    """
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    name_val = body.get("name") if body.get("name") is not None else body.get("full_name")
+    full_name = str(name_val).strip() if name_val is not None else None
+    phone_val = str(body["phone"]).strip() if body.get("phone") is not None else None
+    email_val = str(body["email"]).strip() if body.get("email") is not None else None
+    original_email = str(body.get("original_email") or "").strip().lower()
+    lookup_emails = [e for e in dict.fromkeys([original_email, (email_val or "").lower()]) if e]
+
+    id_number_val = str(body["id_number"]).strip() if body.get("id_number") is not None else None
+    county_val = str(body["county"]).strip() if body.get("county") is not None else None
+    region_val = str(body["region"]).strip() if body.get("region") is not None else None
+    ward_val = str(body["ward"]).strip() if body.get("ward") is not None else None
+    location_val = str(body["location_name"]).strip() if body.get("location_name") is not None else None
+    story_val = body.get("story") if body.get("story") is not None else body.get("bio")
+    experience_val = (
+        int(body["experience_years"])
+        if body.get("experience_years") is not None and str(body.get("experience_years")).strip() != ""
+        else None
+    )
+    lat_val = body.get("latitude")
+    lng_val = body.get("longitude")
+    farm_name_val = body.get("farm_name")
+    occupation_val = body.get("occupation") or body.get("user_role_type")
+    acres_val = body.get("acres")
+
+    candidate_user_id = str(body.get("user_id") or "").strip() or None
+    candidate_farmer_record_id = str(body.get("farmer_record_id") or "").strip() or None
+
+    profile_payload: Dict[str, Any] = {}
+    if full_name is not None and full_name != "":
+        profile_payload["full_name"] = full_name
+    if phone_val is not None:
+        profile_payload["phone"] = phone_val
+    if email_val:
+        profile_payload["email"] = email_val
+    if id_number_val is not None:
+        profile_payload["id_number"] = id_number_val
+    if county_val is not None:
+        profile_payload["county"] = county_val
+    if region_val is not None:
+        profile_payload["region"] = region_val
+    if story_val is not None:
+        profile_payload["bio"] = story_val
+    if farm_name_val is not None:
+        profile_payload["farm_name"] = farm_name_val
+    if occupation_val is not None:
+        profile_payload["occupation"] = occupation_val
+        profile_payload["user_role_type"] = occupation_val
+    if acres_val is not None:
+        profile_payload["acres"] = acres_val
+
+    farmer_payload: Dict[str, Any] = {}
+    if full_name is not None and full_name != "":
+        farmer_payload["name"] = full_name
+    if phone_val is not None:
+        farmer_payload["phone"] = phone_val
+    if email_val is not None and email_val != "":
+        farmer_payload["email"] = email_val
+    if id_number_val is not None:
+        farmer_payload["id_number"] = id_number_val
+    if experience_val is not None:
+        farmer_payload["experience_years"] = experience_val
+    if story_val is not None:
+        farmer_payload["story"] = story_val
+    if lat_val is not None:
+        farmer_payload["latitude"] = lat_val
+    if lng_val is not None:
+        farmer_payload["longitude"] = lng_val
+    if location_val is not None:
+        farmer_payload["location_name"] = location_val
+    if region_val is not None:
+        farmer_payload["region"] = region_val
+    if county_val is not None:
+        farmer_payload["county"] = county_val
+    if ward_val is not None:
+        farmer_payload["ward"] = ward_val
+    if body.get("certification_status") is not None:
+        farmer_payload["certification_status"] = body["certification_status"]
+    if body.get("status") is not None:
+        farmer_payload["status"] = body["status"]
+
+    updated_profile: Optional[Dict[str, Any]] = None
+    updated_farmer: Optional[Dict[str, Any]] = None
+    auth_synced = False
+    errors: List[str] = []
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        # 1. Resolve matching profile and auth user
+        resolved_uid: Optional[str] = None
+        existing_profile: Optional[Dict[str, Any]] = None
+
+        for uid_try in [u for u in dict.fromkeys([candidate_user_id, farmer_id]) if u]:
+            rows = await _service_get_json(
+                client, f"{base_url}/rest/v1/profiles?id=eq.{quote(uid_try, safe='')}&limit=1", service_key
+            )
+            if isinstance(rows, list) and rows:
+                existing_profile = rows[0]
+                resolved_uid = str(existing_profile["id"])
+                break
+
+        if not existing_profile and lookup_emails:
+            for em in lookup_emails:
+                rows = await _service_get_json(
+                    client, f"{base_url}/rest/v1/profiles?email=ilike.{quote(em, safe='')}&limit=1", service_key
+                )
+                if isinstance(rows, list) and rows:
+                    existing_profile = rows[0]
+                    resolved_uid = str(existing_profile["id"])
+                    break
+
+        # Check auth.users if we still need to verify whether candidate_user_id / farmer_id is an auth user
+        existing_auth_user: Optional[Dict[str, Any]] = None
+        for uid_try in [u for u in dict.fromkeys([resolved_uid, candidate_user_id, farmer_id]) if u]:
+            try:
+                auth_resp = await client.get(
+                    f"{base_url}/auth/v1/admin/users/{quote(uid_try, safe='')}",
+                    headers=_service_headers(service_key),
+                )
+                if auth_resp.status_code == 200:
+                    auth_json = auth_resp.json()
+                    if isinstance(auth_json, dict) and auth_json.get("id"):
+                        existing_auth_user = auth_json
+                        resolved_uid = str(auth_json["id"])
+                        break
+            except Exception as exc:
+                logger.debug("Auth lookup for %s skipped: %s", uid_try, exc)
+
+        # 2. Update or upsert public.profiles when a user account exists
+        if existing_profile and profile_payload:
+            p_status, p_data = await _service_write_with_schema_retry(
+                client,
+                "PATCH",
+                f"{base_url}/rest/v1/profiles?id=eq.{quote(resolved_uid or str(existing_profile['id']), safe='')}",
+                service_key,
+                profile_payload,
+            )
+            if p_status < 400:
+                updated_profile = p_data[0] if isinstance(p_data, list) and p_data else profile_payload
+            else:
+                errors.append(f"profiles update failed ({p_status}): {p_data}")
+        elif resolved_uid and profile_payload:
+            upsert_payload = {"id": resolved_uid, **profile_payload}
+            p_status, p_data = await _service_write_with_schema_retry(
+                client,
+                "POST",
+                f"{base_url}/rest/v1/profiles?on_conflict=id",
+                service_key,
+                upsert_payload,
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+            if p_status < 400:
+                updated_profile = p_data[0] if isinstance(p_data, list) and p_data else upsert_payload
+            else:
+                errors.append(f"profiles upsert failed ({p_status}): {p_data}")
+
+        # 3. Find and update matching public.farmers row (or insert linked row so farmer-only fields persist)
+        existing_farmer: Optional[Dict[str, Any]] = None
+        for fid_try in [f for f in dict.fromkeys([candidate_farmer_record_id, farmer_id]) if f]:
+            rows = await _service_get_json(
+                client, f"{base_url}/rest/v1/farmers?id=eq.{quote(fid_try, safe='')}&limit=1", service_key
+            )
+            if isinstance(rows, list) and rows:
+                existing_farmer = rows[0]
+                break
+
+        if not existing_farmer and resolved_uid:
+            rows = await _service_get_json(
+                client, f"{base_url}/rest/v1/farmers?user_id=eq.{quote(resolved_uid, safe='')}&limit=1", service_key
+            )
+            if isinstance(rows, list) and rows:
+                existing_farmer = rows[0]
+
+        if not existing_farmer and lookup_emails:
+            for em in lookup_emails:
+                rows = await _service_get_json(
+                    client, f"{base_url}/rest/v1/farmers?email=ilike.{quote(em, safe='')}&limit=1", service_key
+                )
+                if isinstance(rows, list) and rows:
+                    existing_farmer = rows[0]
+                    break
+
+        if existing_farmer and farmer_payload:
+            target_farmer_row_id = str(existing_farmer["id"])
+            f_status, f_data = await _service_write_with_schema_retry(
+                client,
+                "PATCH",
+                f"{base_url}/rest/v1/farmers?id=eq.{quote(target_farmer_row_id, safe='')}",
+                service_key,
+                farmer_payload,
+            )
+            if f_status < 400:
+                updated_farmer = f_data[0] if isinstance(f_data, list) and f_data else {**existing_farmer, **farmer_payload}
+            else:
+                errors.append(f"farmers update failed ({f_status}): {f_data}")
+        elif not existing_farmer and farmer_payload:
+            # Create a linked farmers record so experience_years, story, location_name, ward, GPS persist
+            insert_farmer = {
+                "name": full_name or (existing_profile or {}).get("full_name") or "Partner",
+                **farmer_payload,
+            }
+            if resolved_uid:
+                insert_farmer["user_id"] = resolved_uid
+            f_status, f_data = await _service_write_with_schema_retry(
+                client,
+                "POST",
+                f"{base_url}/rest/v1/farmers",
+                service_key,
+                insert_farmer,
+            )
+            if f_status < 400:
+                updated_farmer = f_data[0] if isinstance(f_data, list) and f_data else insert_farmer
+            else:
+                logger.info("Optional farmers row insert skipped/failed (%s): %s", f_status, f_data)
+                if not updated_profile:
+                    errors.append(f"farmers insert failed ({f_status}): {f_data}")
+
+        # 4. Sync auth.users user_metadata when the partner has an Auth account
+        if existing_auth_user and resolved_uid:
+            existing_meta = (
+                dict(existing_auth_user.get("user_metadata"))
+                if isinstance(existing_auth_user.get("user_metadata"), dict)
+                else {}
+            )
+            meta_updates: Dict[str, Any] = {}
+            if full_name:
+                meta_updates["full_name"] = full_name
+                meta_updates["name"] = full_name
+            if phone_val is not None:
+                meta_updates["phone"] = phone_val
+            if id_number_val is not None:
+                meta_updates["id_number"] = id_number_val
+            if region_val is not None:
+                meta_updates["region"] = region_val
+            if county_val is not None:
+                meta_updates["county"] = county_val
+            if farm_name_val is not None:
+                meta_updates["farm_name"] = farm_name_val
+            if occupation_val is not None:
+                meta_updates["occupation"] = occupation_val
+                meta_updates["user_role_type"] = occupation_val
+
+            if meta_updates:
+                existing_meta.update(meta_updates)
+                try:
+                    auth_put = await client.put(
+                        f"{base_url}/auth/v1/admin/users/{quote(resolved_uid, safe='')}",
+                        headers=_service_headers(service_key),
+                        json={"user_metadata": existing_meta},
+                    )
+                    if auth_put.status_code < 400:
+                        auth_synced = True
+                    else:
+                        logger.warning("Auth metadata sync returned %s: %s", auth_put.status_code, auth_put.text)
+                except Exception as exc:
+                    logger.warning("Auth metadata sync failed: %s", exc)
+
+    if updated_profile or updated_farmer or auth_synced:
+        merged = {
+            "id": farmer_id,
+            "user_id": resolved_uid,
+            "farmer_record_id": str((updated_farmer or {}).get("id") or "") or candidate_farmer_record_id,
+            **(updated_profile or {}),
+            **(updated_farmer or {}),
+        }
+        if full_name:
+            merged["name"] = full_name
+            merged["full_name"] = full_name
+        return 200, merged
+
+    return 400, {
+        "detail": "Failed to update farmer profile",
+        "errors": errors or ["No matching profile or farmer record found"],
+    }
+
+
+async def _delete_admin_farmer(farmer_id: str) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    safe_id = quote(farmer_id, safe="")
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp_by_id = await client.delete(
+            f"{base_url}/rest/v1/farmers?id=eq.{safe_id}",
+            headers=_service_headers(service_key, prefer="return=representation"),
+        )
+        deleted_rows = _parse_response_payload(resp_by_id) if resp_by_id.status_code < 400 else []
+        if not deleted_rows:
+            await client.delete(
+                f"{base_url}/rest/v1/farmers?user_id=eq.{safe_id}",
+                headers=_service_headers(service_key, prefer="return=minimal"),
+            )
+        return 200, {"success": True, "id": farmer_id}
+
+
+async def _create_admin_user(body: Dict[str, Any]) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    email = str(body.get("email") or "").strip().lower()
+    password = str(body.get("password") or "").strip()
+    if not email or not password:
+        return 400, {"detail": "Email and password are required"}
+
+    first_name = str(body.get("first_name") or "").strip()
+    last_name = str(body.get("last_name") or "").strip()
+    full_name = str(body.get("full_name") or f"{first_name} {last_name}".strip() or email.split("@")[0]).strip()
+    role = str(body.get("role") or "user").strip()
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.post(
+            f"{base_url}/auth/v1/admin/users",
+            headers=_service_headers(service_key),
+            json={
+                "email": email,
+                "password": password,
+                "email_confirm": True,
+                "user_metadata": {
+                    "full_name": full_name,
+                    "first_name": first_name,
+                    "last_name": last_name,
+                    "role": role,
+                },
+            },
+        )
+        data = _parse_response_payload(resp)
+        if resp.status_code >= 400:
+            return resp.status_code, {"detail": "Failed to create user", "error": data}
+
+        uid = data.get("id") if isinstance(data, dict) else None
+        if uid:
+            await _service_write_with_schema_retry(
+                client,
+                "POST",
+                f"{base_url}/rest/v1/profiles?on_conflict=id",
+                service_key,
+                {"id": uid, "email": email, "full_name": full_name, "role": role},
+                prefer="resolution=merge-duplicates,return=representation",
+            )
+        return 200, data
+
+
+async def _update_admin_user(user_id: str, body: Dict[str, Any]) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    first_name = str(body.get("first_name") or "").strip()
+    last_name = str(body.get("last_name") or "").strip()
+    combined_name = f"{first_name} {last_name}".strip()
+    full_name = str(body.get("full_name") or body.get("name") or combined_name).strip()
+
+    profile_payload: Dict[str, Any] = {}
+    if full_name:
+        profile_payload["full_name"] = full_name
+    for key in ("email", "phone", "role", "region", "county", "farm_name", "id_number", "occupation", "user_role_type", "bio"):
+        if body.get(key) is not None:
+            profile_payload[key] = body[key]
+
+    safe_id = quote(user_id, safe="")
+    updated_profile: Any = None
+    auth_updated = False
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        if profile_payload:
+            p_status, p_data = await _service_write_with_schema_retry(
+                client,
+                "PATCH",
+                f"{base_url}/rest/v1/profiles?id=eq.{safe_id}",
+                service_key,
+                profile_payload,
+            )
+            if p_status < 400:
+                updated_profile = p_data[0] if isinstance(p_data, list) and p_data else profile_payload
+
+        # Sync auth user metadata too
+        try:
+            auth_get = await client.get(
+                f"{base_url}/auth/v1/admin/users/{safe_id}",
+                headers=_service_headers(service_key),
+            )
+            if auth_get.status_code == 200:
+                auth_user = auth_get.json()
+                meta = dict(auth_user.get("user_metadata") or {}) if isinstance(auth_user, dict) else {}
+                if full_name:
+                    meta["full_name"] = full_name
+                if first_name:
+                    meta["first_name"] = first_name
+                if last_name:
+                    meta["last_name"] = last_name
+                if body.get("role") is not None:
+                    meta["role"] = body["role"]
+                if body.get("phone") is not None:
+                    meta["phone"] = body["phone"]
+                auth_put_body: Dict[str, Any] = {"user_metadata": meta}
+                if body.get("password"):
+                    auth_put_body["password"] = str(body["password"])
+                auth_put = await client.put(
+                    f"{base_url}/auth/v1/admin/users/{safe_id}",
+                    headers=_service_headers(service_key),
+                    json=auth_put_body,
+                )
+                if auth_put.status_code < 400:
+                    auth_updated = True
+        except Exception as exc:
+            logger.warning("Admin auth user update failed for %s: %s", user_id, exc)
+
+    if updated_profile is not None or auth_updated:
+        return 200, {"id": user_id, **(updated_profile if isinstance(updated_profile, dict) else profile_payload)}
+    return 400, {"detail": "Failed to update user profile"}
+
+
+async def _delete_admin_user(user_id: str) -> Tuple[int, Any]:
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return 503, {"detail": "BeeYield Supabase service key is not configured"}
+
+    safe_id = quote(user_id, safe="")
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        resp = await client.delete(
+            f"{base_url}/auth/v1/admin/users/{safe_id}",
+            headers=_service_headers(service_key),
+        )
+        await client.delete(
+            f"{base_url}/rest/v1/profiles?id=eq.{safe_id}",
+            headers=_service_headers(service_key, prefer="return=minimal"),
+        )
+        if resp.status_code >= 400 and resp.status_code != 404:
+            return resp.status_code, {"detail": "Failed to delete user", "error": _parse_response_payload(resp)}
+        return 200, {"success": True, "id": user_id}
