@@ -52,7 +52,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { supabaseBeeYield } from '@/lib/supabase';
 import { formatBeeYieldOccupation, normalizeBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
 import { FarmerProfileDrawer } from '@/components/admin/FarmerProfileDrawer';
-import { FarmerInlineDropdown } from '@/components/admin/FarmerInlineDropdown';
+import { FarmerHarvestsBatchesDialog, FarmerSplitModalTarget } from '@/components/admin/FarmerHarvestsBatchesDialog';
 import {
     buildFallbackFarmerBundle,
     buildLinkedFarmerDirectory,
@@ -105,8 +105,8 @@ const AdminDashboard: React.FC = () => {
     const [orderStatusFilter, setOrderStatusFilter] = useState('all');
     const [selectedFarmerId, setSelectedFarmerId] = useState<string | null>(null);
     const [selectedFarmerFallback, setSelectedFarmerFallback] = useState<LinkedFarmerBundle | null>(null);
-    const [expandedBatchRowKey, setExpandedBatchRowKey] = useState<string | null>(null);
-    const [expandedHarvestRowKey, setExpandedHarvestRowKey] = useState<string | null>(null);
+    const [farmerSplitTarget, setFarmerSplitTarget] = useState<FarmerSplitModalTarget | null>(null);
+    const [expandedHiveFarmerKey, setExpandedHiveFarmerKey] = useState<string | null>(null);
 
     // Loading States
     const [isLoading, setIsLoading] = useState(true);
@@ -2512,14 +2512,13 @@ const AdminDashboard: React.FC = () => {
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Batch Code</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Honey Type</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Origin &amp; Hive</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Linked Farmer</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Harvest Date</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Quantity</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Verification</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Actions</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Farmer</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Occupation &amp; Origin</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Batches</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Harvests</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Total Volume</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Latest Batch</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">View</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -2548,147 +2547,128 @@ const AdminDashboard: React.FC = () => {
                                                 if (filteredBatches.length === 0) {
                                                     return (
                                                         <TableRow>
-                                                            <TableCell colSpan={8} className="text-center py-16 text-xs text-muted-foreground">
+                                                            <TableCell colSpan={7} className="text-center py-16 text-xs text-muted-foreground">
                                                                 No honey batches match your filter.
                                                             </TableCell>
                                                         </TableRow>
                                                     );
                                                 }
-                                                return filteredBatches.map((batch, i) => {
-                                                    const rowKey = String(batch.id || batch.batch_code || i);
+                                                const groupMap = new Map<string, {
+                                                    key: string;
+                                                    farmerName: string;
+                                                    farmerEmail: string;
+                                                    farmer: LinkedFarmerBundle | null;
+                                                    batches: any[];
+                                                    harvests: any[];
+                                                    totalKg: number;
+                                                    verifiedCount: number;
+                                                    latestDate: string;
+                                                }>();
+                                                filteredBatches.forEach((batch) => {
                                                     const linkedPartner = findLinkedFarmerForEntity(batch, linkedFarmerDirectory);
                                                     const partnerLabel = linkedPartner?.name || batch.farmer_name || batch.beekeeper_name || 'Unassigned';
-                                                    const isFarmerExpanded = expandedBatchRowKey === rowKey;
-                                                    const partnerHarvestCount = linkedPartner?.harvests.length ?? 0;
-                                                    const partnerBatchCount = linkedPartner?.batches.length ?? 1;
+                                                    const key = linkedPartner?.id || `name:${partnerLabel.toLowerCase()}`;
+                                                    const existing = groupMap.get(key);
+                                                    const qty = Number(batch.quantity_kg || 0) || 0;
+                                                    const isVerified = Boolean(batch.block_hash) || String(batch.status || '').toLowerCase() === 'verified';
+                                                    const bDate = String(batch.harvest_date || batch.h_date || '');
+                                                    if (existing) {
+                                                        existing.batches.push(batch);
+                                                        existing.totalKg += qty;
+                                                        if (isVerified) existing.verifiedCount += 1;
+                                                        if (bDate && bDate > existing.latestDate) existing.latestDate = bDate;
+                                                    } else {
+                                                        groupMap.set(key, {
+                                                            key,
+                                                            farmerName: partnerLabel,
+                                                            farmerEmail: linkedPartner?.email || batch.farmer_email || '',
+                                                            farmer: linkedPartner,
+                                                            batches: [batch],
+                                                            harvests: linkedPartner?.harvests || [],
+                                                            totalKg: qty,
+                                                            verifiedCount: isVerified ? 1 : 0,
+                                                            latestDate: bDate,
+                                                        });
+                                                    }
+                                                });
+                                                const groupedFarmers = Array.from(groupMap.values()).sort((a, b) => b.totalKg - a.totalKg || b.batches.length - a.batches.length);
+                                                return groupedFarmers.map((grp) => {
+                                                    const initials = grp.farmerName.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+                                                    const openSplit = () => setFarmerSplitTarget({
+                                                        farmerName: grp.farmerName,
+                                                        farmerEmail: grp.farmerEmail,
+                                                        farmer: grp.farmer,
+                                                        harvests: grp.harvests,
+                                                        batches: grp.batches,
+                                                    });
                                                     return (
-                                                        <React.Fragment key={rowKey}>
-                                                            <TableRow
-                                                                className={cn(
-                                                                    "hover:bg-[#1B9157]/[0.04] transition-colors border-b border-border/60 last:border-0 cursor-pointer",
-                                                                    isFarmerExpanded && "bg-[#1B9157]/[0.05]"
-                                                                )}
-                                                                onClick={() => handleViewBatch(batch)}
-                                                            >
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="font-mono font-bold text-xs text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
-                                                                        <CheckCircle2 className="w-3.5 h-3.5 text-[#1B9157] shrink-0" />
-                                                                        {batch.batch_code || `BC-00${i}`}
+                                                        <TableRow
+                                                            key={grp.key}
+                                                            onClick={openSplit}
+                                                            className="hover:bg-[#1B9157]/[0.05] transition-colors border-b border-border/60 last:border-0 cursor-pointer group"
+                                                        >
+                                                            <TableCell className="px-4 py-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="w-9 h-9 rounded-xl bg-amber-500/12 border border-amber-500/30 text-amber-700 dark:text-amber-300 flex items-center justify-center text-xs font-extrabold shrink-0">
+                                                                        {initials || 'F'}
                                                                     </div>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="text-xs font-semibold text-foreground">{batch.honey_type || 'Raw Honey'}</div>
-                                                                    {batch.quality_grade && (
-                                                                        <span className="text-[10px] text-muted-foreground">Grade {batch.quality_grade}</span>
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="text-xs font-medium text-foreground">
-                                                                        {batch.apiary_name || batch.location_county || batch.location_name || '—'}
-                                                                    </div>
-                                                                    <div className="text-[10px] text-muted-foreground font-mono">
-                                                                        {batch.hive_code && batch.hive_code !== 'N/A' ? `Hive ${batch.hive_code}` : (batch.location_region || '')}
-                                                                    </div>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={(e) => {
-                                                                            e.stopPropagation();
-                                                                            setExpandedBatchRowKey(isFarmerExpanded ? null : rowKey);
-                                                                        }}
-                                                                        className={cn(
-                                                                            "text-left group/farmer inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors",
-                                                                            isFarmerExpanded
-                                                                                ? "bg-[#1B9157]/12 text-[#1B9157] dark:text-emerald-300"
-                                                                                : "hover:bg-[#1B9157]/10"
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-xs font-bold text-foreground group-hover:text-[#1B9157] transition-colors truncate">
+                                                                            {grp.farmerName}
+                                                                        </div>
+                                                                        {grp.farmerEmail && (
+                                                                            <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                                                                                {grp.farmerEmail}
+                                                                            </div>
                                                                         )}
-                                                                        title="Click to toggle this farmer's harvests & batches"
-                                                                    >
-                                                                        <ChevronDown
-                                                                            className={cn(
-                                                                                "w-3.5 h-3.5 shrink-0 text-[#1B9157] transition-transform duration-200",
-                                                                                isFarmerExpanded && "rotate-180"
-                                                                            )}
-                                                                        />
-                                                                        <span className="flex flex-col min-w-0">
-                                                                            <span className="text-xs font-semibold text-foreground group-hover/farmer:text-[#1B9157] transition-colors inline-flex items-center gap-1.5">
-                                                                                <span className="truncate max-w-[140px]">{partnerLabel}</span>
-                                                                                <span className="text-[9px] font-mono px-1.5 py-0 rounded bg-muted text-muted-foreground shrink-0">
-                                                                                    {partnerHarvestCount}H · {partnerBatchCount}B
-                                                                                </span>
-                                                                            </span>
-                                                                            {(linkedPartner?.email || batch.farmer_email) && (
-                                                                                <span className="text-[10px] text-muted-foreground truncate max-w-[165px]">
-                                                                                    {linkedPartner?.email || batch.farmer_email}
-                                                                                </span>
-                                                                            )}
-                                                                        </span>
-                                                                    </button>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3 text-xs text-muted-foreground font-mono tabular-nums whitespace-nowrap">
-                                                                    {safeFormatDate(batch.harvest_date || batch.h_date)}
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3 text-right text-xs font-bold font-mono text-foreground tabular-nums whitespace-nowrap">
-                                                                    {Number(batch.quantity_kg || 0).toFixed(1)} kg
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <Badge
-                                                                        variant="outline"
-                                                                        className={cn(
-                                                                            "text-[10px] font-semibold px-2 py-0.5 rounded-md",
-                                                                            batch.block_hash || String(batch.status || '').toLowerCase() === 'verified'
-                                                                                ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
-                                                                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                                                                        )}
-                                                                    >
-                                                                        {batch.block_hash ? `${String(batch.block_hash).slice(0, 8)}…` : (batch.status || 'Recorded')}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="flex items-center justify-end gap-1">
-                                                                        {batch.batch_code && (
-                                                                            <Button
-                                                                                size="icon"
-                                                                                variant="outline"
-                                                                                className="rounded-lg w-8 h-8 border-border text-[#1B9157] hover:bg-[#1B9157]/10"
-                                                                                onClick={(e) => {
-                                                                                    e.stopPropagation();
-                                                                                    window.open(`/trace?code=${batch.batch_code}`, '_blank');
-                                                                                }}
-                                                                                title="View public traceability record"
-                                                                            >
-                                                                                <Globe className="h-3.5 w-3.5" />
-                                                                            </Button>
-                                                                        )}
-                                                                        <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border text-sky-500 hover:bg-sky-500/10" onClick={(e) => { e.stopPropagation(); handleEditBatch(batch); }} title="Edit Batch">
-                                                                            <Edit className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                        <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border text-destructive hover:bg-destructive/10" onClick={(e) => { e.stopPropagation(); handleDeleteBatch(batch.id); }} title="Delete Batch">
-                                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                                        </Button>
                                                                     </div>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                            {isFarmerExpanded && (
-                                                                <TableRow className="bg-muted/15 hover:bg-muted/15 border-b border-border/60">
-                                                                    <TableCell colSpan={8} className="p-0">
-                                                                        <FarmerInlineDropdown
-                                                                            farmerName={partnerLabel}
-                                                                            farmerEmail={linkedPartner?.email || batch.farmer_email}
-                                                                            farmer={linkedPartner}
-                                                                            fallbackBatches={[batch]}
-                                                                            onOpenFullProfile={() => {
-                                                                                if (linkedPartner) openFarmerDrawer(linkedPartner);
-                                                                                else openFarmerForEntity(batch);
-                                                                            }}
-                                                                            onViewBatch={handleViewBatch}
-                                                                            onClose={() => setExpandedBatchRowKey(null)}
-                                                                        />
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            )}
-                                                        </React.Fragment>
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3">
+                                                                <Badge variant="outline" className="text-[10px] font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
+                                                                    {grp.farmer?.occupationLabel || 'Partner'}
+                                                                </Badge>
+                                                                <div className="text-[11px] text-muted-foreground mt-1 truncate max-w-[180px]">
+                                                                    {grp.farmer?.locationDisplay || grp.batches[0]?.location_county || grp.batches[0]?.apiary_name || '—'}
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
+                                                                    {grp.batches.length} {grp.batches.length === 1 ? 'batch' : 'batches'}
+                                                                </div>
+                                                                <div className="text-[10px] font-sans text-muted-foreground">
+                                                                    {grp.verifiedCount} verified
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <span className="text-xs font-semibold text-foreground">
+                                                                    {grp.harvests.length}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <span className="text-xs font-extrabold text-[#1B9157] dark:text-emerald-400">
+                                                                    {grp.totalKg.toFixed(1)} kg
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                                                                {safeFormatDate(grp.latestDate)}
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        openSplit();
+                                                                    }}
+                                                                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-[#1B9157]/30 text-[#1B9157] hover:bg-[#1B9157] hover:text-white gap-1"
+                                                                >
+                                                                    <span>Harvests &amp; Batches</span>
+                                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                                </Button>
+                                                            </TableCell>
+                                                        </TableRow>
                                                     );
                                                 });
                                             })()}
@@ -3753,12 +3733,10 @@ const AdminDashboard: React.FC = () => {
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Hive Code</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Apiary Site</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Linked Farmer</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Type</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Installed</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Status</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Farmer</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Apiary Sites</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Total Hives</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Active</TableHead>
                                                 <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Actions</TableHead>
                                             </TableRow>
                                         </TableHeader>
@@ -3786,76 +3764,171 @@ const AdminDashboard: React.FC = () => {
                                                 if (filteredHives.length === 0) {
                                                     return (
                                                         <TableRow>
-                                                            <TableCell colSpan={7} className="text-center py-16 text-xs text-muted-foreground">
+                                                            <TableCell colSpan={5} className="text-center py-16 text-xs text-muted-foreground">
                                                                 No hives match your filter.
                                                             </TableCell>
                                                         </TableRow>
                                                     );
                                                 }
-                                                return filteredHives.map((hive) => {
+                                                const hiveGroups = new Map<string, {
+                                                    key: string;
+                                                    farmerName: string;
+                                                    farmerEmail: string;
+                                                    farmer: LinkedFarmerBundle | null;
+                                                    hives: any[];
+                                                    sites: Set<string>;
+                                                    activeCount: number;
+                                                }>();
+                                                filteredHives.forEach((hive) => {
                                                     const linkedPartner = findLinkedFarmerForEntity(hive, linkedFarmerDirectory);
                                                     const partnerLabel = linkedPartner?.name || hive.farmer_name || hive.farmer?.name || 'Unassigned';
+                                                    const key = linkedPartner?.id || `name:${partnerLabel.toLowerCase()}`;
+                                                    const siteName = hive.apiaries?.name || hive.apiary?.name || hive.apiary_name || apiaryNameById[hive.apiary_id] || 'Assigned Site';
+                                                    const isActive = String(hive.status || 'active').toLowerCase().includes('active');
+                                                    const existing = hiveGroups.get(key);
+                                                    if (existing) {
+                                                        existing.hives.push(hive);
+                                                        existing.sites.add(siteName);
+                                                        if (isActive) existing.activeCount += 1;
+                                                    } else {
+                                                        hiveGroups.set(key, {
+                                                            key,
+                                                            farmerName: partnerLabel,
+                                                            farmerEmail: linkedPartner?.email || hive.farmer_email || '',
+                                                            farmer: linkedPartner,
+                                                            hives: [hive],
+                                                            sites: new Set([siteName]),
+                                                            activeCount: isActive ? 1 : 0,
+                                                        });
+                                                    }
+                                                });
+                                                const sortedHiveGroups = Array.from(hiveGroups.values()).sort((a, b) => b.hives.length - a.hives.length);
+                                                return sortedHiveGroups.map((grp) => {
+                                                    const isExpanded = expandedHiveFarmerKey === grp.key;
+                                                    const siteList = Array.from(grp.sites);
+                                                    const initials = grp.farmerName.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
                                                     return (
-                                                        <TableRow key={hive.id} className="hover:bg-muted/20 transition-colors border-b border-border/60 last:border-0">
-                                                            <TableCell className="px-4 py-3 font-mono font-bold text-xs text-[#f59e0b]">
-                                                                {hive.hive_code || hive.name || String(hive.id).slice(0, 8)}
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3">
-                                                                <div className="font-semibold text-xs text-foreground">
-                                                                    {hive.apiaries?.name || hive.apiary?.name || hive.apiary_name || apiaryNameById[hive.apiary_id] || 'Assigned Site'}
-                                                                </div>
-                                                                {hive.location_name && (
-                                                                    <div className="text-[10px] text-muted-foreground truncate max-w-[160px]">{hive.location_name}</div>
+                                                        <React.Fragment key={grp.key}>
+                                                            <TableRow
+                                                                onClick={() => setExpandedHiveFarmerKey(isExpanded ? null : grp.key)}
+                                                                className={cn(
+                                                                    "hover:bg-[#1B9157]/[0.05] transition-colors border-b border-border/60 last:border-0 cursor-pointer group",
+                                                                    isExpanded && "bg-[#1B9157]/[0.06]"
                                                                 )}
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => (linkedPartner ? openFarmerDrawer(linkedPartner) : openFarmerForEntity(hive))}
-                                                                    className="text-left group/farmer"
-                                                                >
-                                                                    <div className="font-semibold text-xs text-foreground group-hover/farmer:text-[#f59e0b] group-hover/farmer:underline transition-colors">
-                                                                        {partnerLabel}
-                                                                    </div>
-                                                                    {(linkedPartner?.email || hive.farmer_email) && (
-                                                                        <div className="text-[10px] text-muted-foreground truncate max-w-[150px]">
-                                                                            {linkedPartner?.email || hive.farmer_email}
+                                                            >
+                                                                <TableCell className="px-4 py-3">
+                                                                    <div className="flex items-center gap-3">
+                                                                        <ChevronDown
+                                                                            className={cn(
+                                                                                "w-4 h-4 text-[#1B9157] shrink-0 transition-transform duration-200",
+                                                                                isExpanded && "rotate-180"
+                                                                            )}
+                                                                        />
+                                                                        <div className="w-8 h-8 rounded-xl bg-[#1B9157]/12 border border-[#1B9157]/30 text-[#1B9157] dark:text-emerald-300 flex items-center justify-center text-xs font-extrabold shrink-0">
+                                                                            {initials || 'F'}
                                                                         </div>
-                                                                    )}
-                                                                </button>
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3">
-                                                                <Badge variant="outline" className="rounded-md text-[10px] font-semibold">
-                                                                    {hive.hive_type || hive.type || 'Langstroth'}
-                                                                </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3 text-xs text-muted-foreground tabular-nums">
-                                                                {safeFormatDate(hive.installation_date || hive.created_at)}
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3">
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className={cn(
-                                                                        "rounded-md text-[10px] font-semibold uppercase",
-                                                                        String(hive.status || 'active').toLowerCase().includes('active')
-                                                                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                                                                            : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                                                                    )}
-                                                                >
-                                                                    {hive.status || 'Active'}
-                                                                </Badge>
-                                                            </TableCell>
-                                                            <TableCell className="px-4 py-3 text-right">
-                                                                <div className="flex justify-end gap-1.5">
-                                                                    <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border hover:bg-amber-500/10 hover:text-[#f59e0b]" onClick={() => handleEditHive(hive)} title="Edit Hive">
-                                                                        <Edit className="h-3.5 w-3.5" />
+                                                                        <div className="min-w-0">
+                                                                            <div className="font-bold text-xs text-foreground group-hover:text-[#1B9157] transition-colors truncate">
+                                                                                {grp.farmerName}
+                                                                            </div>
+                                                                            {grp.farmerEmail && (
+                                                                                <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                                                                                    {grp.farmerEmail}
+                                                                                </div>
+                                                                            )}
+                                                                        </div>
+                                                                    </div>
+                                                                </TableCell>
+                                                                <TableCell className="px-4 py-3">
+                                                                    <div className="text-xs font-medium text-foreground truncate max-w-[220px]">
+                                                                        {siteList.slice(0, 2).join(', ')}{siteList.length > 2 ? ` +${siteList.length - 2} more` : ''}
+                                                                    </div>
+                                                                    <div className="text-[10px] text-muted-foreground">
+                                                                        {siteList.length} {siteList.length === 1 ? 'apiary site' : 'apiary sites'}
+                                                                    </div>
+                                                                </TableCell>
+                                                                <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                    <span className="text-xs font-extrabold text-foreground">
+                                                                        {grp.hives.length} hives
+                                                                    </span>
+                                                                </TableCell>
+                                                                <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                    <Badge variant="outline" className="rounded-md text-[10px] font-semibold bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30">
+                                                                        {grp.activeCount} active
+                                                                    </Badge>
+                                                                </TableCell>
+                                                                <TableCell className="px-4 py-3 text-right">
+                                                                    <Button
+                                                                        type="button"
+                                                                        size="sm"
+                                                                        variant="outline"
+                                                                        onClick={(e) => {
+                                                                            e.stopPropagation();
+                                                                            if (grp.farmer) openFarmerDrawer(grp.farmer);
+                                                                            else openFarmerForEntity(grp.hives[0]);
+                                                                        }}
+                                                                        className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-border hover:border-[#1B9157]/40 hover:text-[#1B9157]"
+                                                                    >
+                                                                        Full Profile
                                                                     </Button>
-                                                                    <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border text-destructive hover:bg-destructive/10" onClick={() => handleDeleteHive(hive.id)} title="Delete Hive">
-                                                                        <Trash2 className="h-3.5 w-3.5" />
-                                                                    </Button>
-                                                                </div>
-                                                            </TableCell>
-                                                        </TableRow>
+                                                                </TableCell>
+                                                            </TableRow>
+                                                            {isExpanded && (
+                                                                <TableRow className="bg-muted/15 hover:bg-muted/15 border-b border-border/60">
+                                                                    <TableCell colSpan={5} className="p-3">
+                                                                        <div className="rounded-xl border border-[#1B9157]/25 bg-card overflow-hidden">
+                                                                            <div className="px-4 py-2 bg-[#1B9157]/[0.06] border-b border-border flex items-center justify-between text-[11px]">
+                                                                                <span className="font-bold text-[#1B9157] dark:text-emerald-400">
+                                                                                    {grp.farmerName}&apos;s Hives ({grp.hives.length})
+                                                                                </span>
+                                                                                <span className="text-muted-foreground font-mono">
+                                                                                    {grp.activeCount}/{grp.hives.length} active
+                                                                                </span>
+                                                                            </div>
+                                                                            <div className="max-h-72 overflow-y-auto divide-y divide-border/60">
+                                                                                {grp.hives.map((hive) => (
+                                                                                    <div key={hive.id} className="px-4 py-2.5 flex items-center justify-between gap-3 text-xs hover:bg-muted/30">
+                                                                                        <div className="flex items-center gap-3 min-w-0">
+                                                                                            <span className="font-mono font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                                                                                                {hive.hive_code || hive.name || String(hive.id).slice(0, 8)}
+                                                                                            </span>
+                                                                                            <span className="text-foreground font-medium truncate">
+                                                                                                {hive.apiaries?.name || hive.apiary?.name || hive.apiary_name || apiaryNameById[hive.apiary_id] || 'Assigned Site'}
+                                                                                            </span>
+                                                                                            <Badge variant="outline" className="text-[10px] font-semibold">
+                                                                                                {hive.hive_type || hive.type || 'Langstroth'}
+                                                                                            </Badge>
+                                                                                        </div>
+                                                                                        <div className="flex items-center gap-2 shrink-0">
+                                                                                            <span className="text-[11px] text-muted-foreground font-mono hidden sm:inline">
+                                                                                                {safeFormatDate(hive.installation_date || hive.created_at)}
+                                                                                            </span>
+                                                                                            <Badge
+                                                                                                variant="outline"
+                                                                                                className={cn(
+                                                                                                    "rounded-md text-[10px] font-semibold uppercase",
+                                                                                                    String(hive.status || 'active').toLowerCase().includes('active')
+                                                                                                        ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
+                                                                                                        : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                                                                                                )}
+                                                                                            >
+                                                                                                {hive.status || 'Active'}
+                                                                                            </Badge>
+                                                                                            <Button size="icon" variant="outline" className="rounded-lg w-7 h-7 border-border hover:bg-[#1B9157]/10 hover:text-[#1B9157]" onClick={() => handleEditHive(hive)} title="Edit Hive">
+                                                                                                <Edit className="h-3 w-3" />
+                                                                                            </Button>
+                                                                                            <Button size="icon" variant="outline" className="rounded-lg w-7 h-7 border-border text-destructive hover:bg-destructive/10" onClick={() => handleDeleteHive(hive.id)} title="Delete Hive">
+                                                                                                <Trash2 className="h-3 w-3" />
+                                                                                            </Button>
+                                                                                        </div>
+                                                                                    </div>
+                                                                                ))}
+                                                                            </div>
+                                                                        </div>
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            )}
+                                                        </React.Fragment>
                                                     );
                                                 });
                                             })()}
@@ -4042,13 +4115,13 @@ const AdminDashboard: React.FC = () => {
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="border-b border-border bg-muted/40 hover:bg-muted/40">
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Date</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Hive &amp; Apiary</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Linked Farmer</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Variety &amp; Batch</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Yield</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Quality</TableHead>
-                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Actions</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Farmer</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Occupation &amp; Origin</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Harvests</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Batches</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Total Yield</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">Latest Harvest</TableHead>
+                                                <TableHead className="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground text-right">View</TableHead>
                                             </TableRow>
                                         </TableHeader>
                                         <TableBody>
@@ -4079,133 +4152,131 @@ const AdminDashboard: React.FC = () => {
                                                         </TableRow>
                                                     );
                                                 }
-                                                return filteredHarvests.map((harvest, hIdx) => {
-                                                    const rowKey = String(harvest.id || `harvest-${hIdx}`);
+                                                const harvestGroupMap = new Map<string, {
+                                                    key: string;
+                                                    farmerName: string;
+                                                    farmerEmail: string;
+                                                    farmer: LinkedFarmerBundle | null;
+                                                    harvests: any[];
+                                                    batches: any[];
+                                                    totalKg: number;
+                                                    latestDate: string;
+                                                }>();
+                                                filteredHarvests.forEach((harvest) => {
                                                     const linkedPartner = findLinkedFarmerForEntity(harvest, linkedFarmerDirectory);
                                                     const partnerLabel = linkedPartner?.name || harvest.farmer_name || harvest.farmer?.name || farmerNameById[harvest.farmer_id] || harvest.harvester_name || 'Unassigned';
+                                                    const key = linkedPartner?.id || `name:${partnerLabel.toLowerCase()}`;
+                                                    const qty = Number(harvest.quantity_kg ?? harvest.weight_kg ?? 0) || 0;
+                                                    const hDate = String(harvest.harvest_date || harvest.date || '');
                                                     const linkedBatch = harvest.batch_code
                                                         ? batches.find((b) => b.batch_code === harvest.batch_code)
                                                         : null;
-                                                    const isFarmerExpanded = expandedHarvestRowKey === rowKey;
-                                                    const partnerHarvestCount = linkedPartner?.harvests.length ?? 1;
-                                                    const partnerBatchCount = linkedPartner?.batches.length ?? (linkedBatch ? 1 : 0);
+                                                    const existing = harvestGroupMap.get(key);
+                                                    if (existing) {
+                                                        existing.harvests.push(harvest);
+                                                        existing.totalKg += qty;
+                                                        if (hDate && hDate > existing.latestDate) existing.latestDate = hDate;
+                                                        if (linkedBatch && !existing.batches.some((b) => b.batch_code === linkedBatch.batch_code)) {
+                                                            existing.batches.push(linkedBatch);
+                                                        }
+                                                    } else {
+                                                        harvestGroupMap.set(key, {
+                                                            key,
+                                                            farmerName: partnerLabel,
+                                                            farmerEmail: linkedPartner?.email || harvest.farmer_email || '',
+                                                            farmer: linkedPartner,
+                                                            harvests: [harvest],
+                                                            batches: linkedPartner?.batches?.length ? [...linkedPartner.batches] : (linkedBatch ? [linkedBatch] : []),
+                                                            totalKg: qty,
+                                                            latestDate: hDate,
+                                                        });
+                                                    }
+                                                });
+                                                const groupedHarvestFarmers = Array.from(harvestGroupMap.values()).sort((a, b) => b.totalKg - a.totalKg || b.harvests.length - a.harvests.length);
+                                                const maxYield = Math.max(1, ...groupedHarvestFarmers.map((g) => g.totalKg));
+                                                return groupedHarvestFarmers.map((grp) => {
+                                                    const initials = grp.farmerName.split(/\s+/).map((p) => p[0]).join('').slice(0, 2).toUpperCase();
+                                                    const barPct = grp.totalKg > 0 ? Math.max(8, Math.round((grp.totalKg / maxYield) * 100)) : 0;
+                                                    const openSplit = () => setFarmerSplitTarget({
+                                                        farmerName: grp.farmerName,
+                                                        farmerEmail: grp.farmerEmail,
+                                                        farmer: grp.farmer,
+                                                        harvests: grp.harvests,
+                                                        batches: grp.batches,
+                                                    });
                                                     return (
-                                                        <React.Fragment key={rowKey}>
-                                                            <TableRow
-                                                                className={cn(
-                                                                    "hover:bg-[#1B9157]/[0.04] transition-colors border-b border-border/60 last:border-0",
-                                                                    isFarmerExpanded && "bg-[#1B9157]/[0.05]"
-                                                                )}
-                                                            >
-                                                                <TableCell className="px-4 py-3 font-mono text-xs font-semibold text-foreground tabular-nums whitespace-nowrap">
-                                                                    {safeFormatDate(harvest.harvest_date || harvest.date)}
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="font-mono text-xs font-bold text-amber-600 dark:text-amber-400">
-                                                                        {harvest.hive?.hive_code || harvest.hive_code || '—'}
+                                                        <TableRow
+                                                            key={grp.key}
+                                                            onClick={openSplit}
+                                                            className="hover:bg-[#1B9157]/[0.05] transition-colors border-b border-border/60 last:border-0 cursor-pointer group"
+                                                        >
+                                                            <TableCell className="px-4 py-3">
+                                                                <div className="flex items-center gap-3">
+                                                                    <div className="w-9 h-9 rounded-xl bg-[#1B9157]/12 border border-[#1B9157]/30 text-[#1B9157] dark:text-emerald-300 flex items-center justify-center text-xs font-extrabold shrink-0">
+                                                                        {initials || 'F'}
                                                                     </div>
-                                                                    {harvest.apiary_name && (
-                                                                        <div className="text-[10px] text-muted-foreground truncate max-w-[150px]">
-                                                                            {harvest.apiary_name}
+                                                                    <div className="min-w-0">
+                                                                        <div className="text-xs font-bold text-foreground group-hover:text-[#1B9157] transition-colors truncate">
+                                                                            {grp.farmerName}
                                                                         </div>
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => setExpandedHarvestRowKey(isFarmerExpanded ? null : rowKey)}
-                                                                        className={cn(
-                                                                            "text-left group/farmer inline-flex items-center gap-1.5 px-2 py-1 -ml-2 rounded-lg transition-colors",
-                                                                            isFarmerExpanded
-                                                                                ? "bg-[#1B9157]/12 text-[#1B9157] dark:text-emerald-300"
-                                                                                : "hover:bg-[#1B9157]/10"
+                                                                        {grp.farmerEmail && (
+                                                                            <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
+                                                                                {grp.farmerEmail}
+                                                                            </div>
                                                                         )}
-                                                                        title="Click to toggle this farmer's harvests & batches"
-                                                                    >
-                                                                        <ChevronDown
-                                                                            className={cn(
-                                                                                "w-3.5 h-3.5 shrink-0 text-[#1B9157] transition-transform duration-200",
-                                                                                isFarmerExpanded && "rotate-180"
-                                                                            )}
-                                                                        />
-                                                                        <span className="flex flex-col min-w-0">
-                                                                            <span className="font-semibold text-xs text-foreground group-hover/farmer:text-[#1B9157] transition-colors inline-flex items-center gap-1.5">
-                                                                                <span className="truncate max-w-[140px]">{partnerLabel}</span>
-                                                                                <span className="text-[9px] font-mono px-1.5 py-0 rounded bg-muted text-muted-foreground shrink-0">
-                                                                                    {partnerHarvestCount}H · {partnerBatchCount}B
-                                                                                </span>
-                                                                            </span>
-                                                                            {(linkedPartner?.email || harvest.farmer_email) && (
-                                                                                <span className="text-[10px] text-muted-foreground truncate max-w-[165px]">
-                                                                                    {linkedPartner?.email || harvest.farmer_email}
-                                                                                </span>
-                                                                            )}
-                                                                        </span>
-                                                                    </button>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <div className="text-xs font-medium text-foreground">
-                                                                        {harvest.honey_type || 'Raw Honey'}
                                                                     </div>
-                                                                    {harvest.batch_code ? (
-                                                                        <button
-                                                                            type="button"
-                                                                            onClick={() => linkedBatch && handleViewBatch(linkedBatch)}
-                                                                            className="text-[10px] font-mono text-amber-600 dark:text-amber-400 hover:underline"
-                                                                        >
-                                                                            {harvest.batch_code}
-                                                                        </button>
-                                                                    ) : (
-                                                                        <span className="text-[10px] text-muted-foreground">Unbatched</span>
-                                                                    )}
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3 text-right font-mono font-bold text-xs text-[#1B9157] dark:text-emerald-400 tabular-nums whitespace-nowrap">
-                                                                    {Number(harvest.quantity_kg ?? harvest.weight_kg ?? 0).toFixed(1)} kg
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3">
-                                                                    <Badge
-                                                                        variant="outline"
-                                                                        className={cn(
-                                                                            "rounded-md text-[10px] font-semibold",
-                                                                            (harvest.quality_score || 0) >= 90 || harvest.is_verified
-                                                                                ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
-                                                                                : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                                                                        )}
-                                                                    >
-                                                                        {harvest.quality_score ? `Score ${harvest.quality_score}` : (harvest.quality_grade || (harvest.moisture_content_percent ? `${harvest.moisture_content_percent}% RH` : 'Grade A'))}
-                                                                    </Badge>
-                                                                </TableCell>
-                                                                <TableCell className="px-4 py-3 text-right">
-                                                                    <div className="flex justify-end gap-1.5">
-                                                                        <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border hover:bg-[#1B9157]/10 hover:text-[#1B9157]" onClick={() => handleEditHarvest(harvest)} title="Edit Harvest">
-                                                                            <Edit className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                        <Button size="icon" variant="outline" className="rounded-lg w-8 h-8 border-border text-destructive hover:bg-destructive/10" onClick={() => handleDeleteHarvest(harvest.id)} title="Delete Harvest">
-                                                                            <Trash2 className="h-3.5 w-3.5" />
-                                                                        </Button>
-                                                                    </div>
-                                                                </TableCell>
-                                                            </TableRow>
-                                                            {isFarmerExpanded && (
-                                                                <TableRow className="bg-muted/15 hover:bg-muted/15 border-b border-border/60">
-                                                                    <TableCell colSpan={7} className="p-0">
-                                                                        <FarmerInlineDropdown
-                                                                            farmerName={partnerLabel}
-                                                                            farmerEmail={linkedPartner?.email || harvest.farmer_email}
-                                                                            farmer={linkedPartner}
-                                                                            fallbackHarvests={[harvest]}
-                                                                            fallbackBatches={linkedBatch ? [linkedBatch] : []}
-                                                                            onOpenFullProfile={() => {
-                                                                                if (linkedPartner) openFarmerDrawer(linkedPartner);
-                                                                                else openFarmerForEntity(harvest);
-                                                                            }}
-                                                                            onViewBatch={handleViewBatch}
-                                                                            onClose={() => setExpandedHarvestRowKey(null)}
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3">
+                                                                <Badge variant="outline" className="text-[10px] font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
+                                                                    {grp.farmer?.occupationLabel || 'Partner'}
+                                                                </Badge>
+                                                                <div className="text-[11px] text-muted-foreground mt-1 truncate max-w-[180px]">
+                                                                    {grp.farmer?.locationDisplay || grp.harvests[0]?.apiary_name || '—'}
+                                                                </div>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <span className="text-xs font-bold text-foreground">
+                                                                    {grp.harvests.length}
+                                                                </span>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <Badge variant="outline" className="text-[10px] font-semibold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                                                    {grp.batches.length}
+                                                                </Badge>
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
+                                                                <div className="text-xs font-extrabold text-[#1B9157] dark:text-emerald-400">
+                                                                    {grp.totalKg.toFixed(1)} kg
+                                                                </div>
+                                                                {barPct > 0 && (
+                                                                    <div className="mt-1 ml-auto h-1.5 w-20 rounded-full bg-muted overflow-hidden">
+                                                                        <div
+                                                                            className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-amber-500"
+                                                                            style={{ width: `${barPct}%` }}
                                                                         />
-                                                                    </TableCell>
-                                                                </TableRow>
-                                                            )}
-                                                        </React.Fragment>
+                                                                    </div>
+                                                                )}
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right font-mono text-xs text-muted-foreground tabular-nums whitespace-nowrap">
+                                                                {safeFormatDate(grp.latestDate)}
+                                                            </TableCell>
+                                                            <TableCell className="px-4 py-3 text-right">
+                                                                <Button
+                                                                    type="button"
+                                                                    size="sm"
+                                                                    variant="outline"
+                                                                    onClick={(e) => {
+                                                                        e.stopPropagation();
+                                                                        openSplit();
+                                                                    }}
+                                                                    className="h-7 px-2.5 text-[11px] font-semibold rounded-lg border-[#1B9157]/30 text-[#1B9157] hover:bg-[#1B9157] hover:text-white gap-1"
+                                                                >
+                                                                    <span>Harvests &amp; Batches</span>
+                                                                    <ChevronRight className="w-3.5 h-3.5" />
+                                                                </Button>
+                                                            </TableCell>
+                                                        </TableRow>
                                                     );
                                                 });
                                             })()}
@@ -4901,6 +4972,38 @@ const AdminDashboard: React.FC = () => {
                         </TabsContent>
                     </Tabs>
                 </div>
+
+                {/* Divided Farmer Popup: Harvests (Left) | Batches (Right) */}
+                <FarmerHarvestsBatchesDialog
+                    target={farmerSplitTarget}
+                    open={Boolean(farmerSplitTarget)}
+                    onClose={() => setFarmerSplitTarget(null)}
+                    onOpenFullProfile={(target) => {
+                        setFarmerSplitTarget(null);
+                        if (target.farmer) {
+                            openFarmerDrawer(target.farmer);
+                        } else {
+                            openFarmerForEntity(target.harvests[0] || target.batches[0] || {
+                                full_name: target.farmerName,
+                                email: target.farmerEmail,
+                            });
+                        }
+                    }}
+                    onViewBatch={(batch) => {
+                        setFarmerSplitTarget(null);
+                        handleViewBatch(batch);
+                    }}
+                    onEditBatch={(batch) => {
+                        setFarmerSplitTarget(null);
+                        handleEditBatch(batch);
+                    }}
+                    onDeleteBatch={handleDeleteBatch}
+                    onEditHarvest={(harvest) => {
+                        setFarmerSplitTarget(null);
+                        handleEditHarvest(harvest);
+                    }}
+                    onDeleteHarvest={handleDeleteHarvest}
+                />
 
                 {/* Global 360° Farmer / Account / Apiaries / Hives / Harvests / Batches Drawer */}
                 <FarmerProfileDrawer
