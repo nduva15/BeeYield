@@ -212,6 +212,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
     }
     farmers_by_id: Dict[str, Dict[str, Any]] = {}
     farmers_by_user_id: Dict[str, Dict[str, Any]] = {}
+    farmers_by_email: Dict[str, Dict[str, Any]] = {}
     for f in raw_farmers:
         if not isinstance(f, dict):
             continue
@@ -219,6 +220,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             farmers_by_id[str(f["id"])] = f
         if f.get("user_id"):
             farmers_by_user_id[str(f["user_id"])] = f
+        if f.get("email"):
+            farmers_by_email[str(f["email"]).strip().lower()] = f
 
     # 1. Build unified user/signup directory keyed by user_id
     def _normalize_occupation(val: Any) -> str:
@@ -239,7 +242,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         meta = u.get("user_metadata") if isinstance(u.get("user_metadata"), dict) else {}
         app_meta = u.get("app_metadata") if isinstance(u.get("app_metadata"), dict) else {}
         prof = profiles_by_id.get(uid, {})
-        farmer_row = farmers_by_user_id.get(uid, {})
+        raw_email = str(u.get("email") or prof.get("email") or "").strip().lower()
+        farmer_row = farmers_by_user_id.get(uid) or (farmers_by_email.get(raw_email) if raw_email else None) or {}
 
         email = u.get("email") or prof.get("email") or farmer_row.get("email") or ""
         full_name = (
@@ -283,6 +287,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         users_by_id[uid] = {
             "id": uid,
             "user_id": uid,
+            "farmer_record_id": str(farmer_row.get("id") or "") or None,
+            "farmer_code": farmer_row.get("farmer_id") or farmer_row.get("farmer_number") or "",
             "email": email,
             "full_name": full_name,
             "name": full_name,
@@ -291,6 +297,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "phone": phone,
             "id_number": id_number,
             "acres": round(profile_acres, 2),
+            "experience_years": int(farmer_row.get("experience_years") or 0),
+            "story": farmer_row.get("story") or prof.get("bio") or "",
             "country": country,
             "county": county,
             "region": region,
@@ -362,19 +370,44 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
                 "locations": [],
             }
 
+    users_by_email: Dict[str, str] = {
+        str(u.get("email") or "").strip().lower(): uid
+        for uid, u in users_by_id.items()
+        if u.get("email")
+    }
+    users_by_farmer_record_id: Dict[str, str] = {
+        str(u["farmer_record_id"]): uid
+        for uid, u in users_by_id.items()
+        if u.get("farmer_record_id")
+    }
+
     def _resolve_owner(row: Dict[str, Any]) -> Tuple[Optional[str], str, str]:
         uid = str(row.get("user_id") or "")
         if uid and uid in users_by_id:
             u = users_by_id[uid]
             return uid, u["full_name"], u["email"]
         fid = str(row.get("farmer_id") or "")
+        if fid and fid in users_by_farmer_record_id:
+            matched_uid = users_by_farmer_record_id[fid]
+            u = users_by_id[matched_uid]
+            return matched_uid, u["full_name"], u["email"]
         if fid and fid in farmers_by_id:
             f = farmers_by_id[fid]
             f_uid = str(f.get("user_id") or "")
             if f_uid and f_uid in users_by_id:
                 u = users_by_id[f_uid]
                 return f_uid, u["full_name"], u["email"]
+            f_email = str(f.get("email") or "").strip().lower()
+            if f_email and f_email in users_by_email:
+                matched_uid = users_by_email[f_email]
+                u = users_by_id[matched_uid]
+                return matched_uid, u["full_name"], u["email"]
             return None, f.get("name") or "Beekeeper", f.get("email") or ""
+        row_email = str(row.get("farmer_email") or row.get("email") or "").strip().lower()
+        if row_email and row_email in users_by_email:
+            matched_uid = users_by_email[row_email]
+            u = users_by_id[matched_uid]
+            return matched_uid, u["full_name"], u["email"]
         return uid or None, "Unassigned Beekeeper", ""
 
     # 2. Index and enrich Apiaries / Locations
@@ -398,6 +431,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         apiary_acres = float(a.get("acres") or a.get("acreage") or a.get("area_acres") or 0)
         enriched = {
             **a,
+            "owner_user_id": owner_uid,
             "acres": round(apiary_acres, 2),
             "farmer_name": owner_name,
             "farmer_email": owner_email,
@@ -437,6 +471,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
 
         enriched = {
             **h,
+            "owner_user_id": owner_uid,
             "hive_code": h.get("hive_code") or h.get("name") or hid[:8],
             "apiary_name": apiary_obj.get("name") or h.get("apiary_name") or "",
             "location_name": apiary_obj.get("location_display") or apiary_obj.get("location_name") or "",
@@ -470,6 +505,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         qty = float(hr.get("quantity_kg") or hr.get("weight_kg") or 0)
         enriched = {
             **hr,
+            "owner_user_id": owner_uid,
             "quantity_kg": qty,
             "hive_code": hive_obj.get("hive_code") or hr.get("hive_code") or hr.get("hive_label") or "",
             "apiary_name": apiary_obj.get("name") or hive_obj.get("apiary_name") or "",
@@ -507,9 +543,14 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
 
         enriched = {
             **b,
+            "owner_user_id": owner_uid or linked_hr.get("owner_user_id") or linked_hr.get("user_id"),
+            "user_id": b.get("user_id") or owner_uid or linked_hr.get("user_id"),
+            "farmer_id": b.get("farmer_id") or linked_hr.get("farmer_id"),
+            "hive_id": b.get("hive_id") or linked_hr.get("hive_id"),
+            "apiary_id": b.get("apiary_id") or linked_hr.get("apiary_id"),
             "batch_code": code,
             "farmer_name": b.get("farmer_name") or owner_name,
-            "farmer_email": owner_email,
+            "farmer_email": owner_email or linked_hr.get("farmer_email") or "",
             "hive_code": b.get("hive_code") or linked_hr.get("hive_code") or "",
             "apiary_name": b.get("apiary_name") or linked_hr.get("apiary_name") or "",
             "location_name": linked_hr.get("location_name") or b.get("location_county") or b.get("location_region") or "",
@@ -528,6 +569,11 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         enriched_batches.append(
             {
                 "id": hr.get("id") or code,
+                "owner_user_id": hr.get("owner_user_id") or hr.get("user_id"),
+                "user_id": hr.get("user_id") or hr.get("owner_user_id"),
+                "farmer_id": hr.get("farmer_id"),
+                "hive_id": hr.get("hive_id"),
+                "apiary_id": hr.get("apiary_id"),
                 "batch_code": code,
                 "honey_type": hr.get("honey_type") or "Raw Honey",
                 "harvest_date": hr.get("harvest_date") or "",
@@ -542,7 +588,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
                 "created_at": hr.get("created_at") or "",
             }
         )
-        owner_uid = str(hr.get("user_id") or "")
+        owner_uid = str(hr.get("owner_user_id") or hr.get("user_id") or "")
         if owner_uid and owner_uid in users_by_id:
             users_by_id[owner_uid]["batches_count"] += 1
 
@@ -563,16 +609,25 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         f_email = str(f.get("email") or "").lower()
         if (f_uid and f_uid in users_by_id) or (f_email and f_email in seen_farmer_emails):
             continue
+        f_id_str = str(f.get("id") or "")
+        f_name_lower = str(f.get("name") or "").strip().lower()
+        linked_batches_cnt = sum(
+            1
+            for b in enriched_batches
+            if (f_id_str and str(b.get("farmer_id") or "") == f_id_str)
+            or (f_email and str(b.get("farmer_email") or "").strip().lower() == f_email)
+            or (f_name_lower and str(b.get("farmer_name") or "").strip().lower() == f_name_lower)
+        )
         farmers_list.append(
             {
                 **f,
                 "full_name": f.get("name") or "Farmer",
-                "apiaries_count": sum(1 for a in enriched_apiaries if str(a.get("farmer_id") or "") == str(f.get("id") or "")),
-                "hives_count": sum(1 for h in enriched_hives if str(h.get("farmer_id") or "") == str(f.get("id") or "")),
-                "harvests_count": sum(1 for hr in enriched_harvests if str(hr.get("farmer_id") or "") == str(f.get("id") or "")),
-                "batches_count": 0,
+                "apiaries_count": sum(1 for a in enriched_apiaries if str(a.get("farmer_id") or "") == f_id_str),
+                "hives_count": sum(1 for h in enriched_hives if str(h.get("farmer_id") or "") == f_id_str),
+                "harvests_count": sum(1 for hr in enriched_harvests if str(hr.get("farmer_id") or "") == f_id_str),
+                "batches_count": linked_batches_cnt,
                 "total_harvest_kg": round(
-                    sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests if str(hr.get("farmer_id") or "") == str(f.get("id") or "")),
+                    sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests if str(hr.get("farmer_id") or "") == f_id_str),
                     2,
                 ),
                 "locations": [f.get("location_name")] if f.get("location_name") else [],
@@ -591,7 +646,21 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             except ValueError:
                 pass
 
-    total_honey_kg = round(sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests), 2)
+    # Total honey processed includes ALL honey harvested across every farmer in the dashboard
+    # plus any honey_batches not already counted via a matching harvest batch_code (zero double-counting).
+    harvested_kg = sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests)
+    harvest_codes_counted = {
+        str(hr.get("batch_code") or "").strip().lower()
+        for hr in enriched_harvests
+        if hr.get("batch_code")
+    }
+    extra_batch_kg = sum(
+        float(b.get("quantity_kg") or 0)
+        for b in raw_batches
+        if isinstance(b, dict)
+        and str(b.get("batch_code") or "").strip().lower() not in harvest_codes_counted
+    )
+    total_honey_kg = round(harvested_kg + extra_batch_kg, 2)
     total_acres = round(sum(float(u.get("acres") or 0) for u in farmers_list), 2)
 
     occupation_counts = {

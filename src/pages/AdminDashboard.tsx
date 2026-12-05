@@ -368,7 +368,26 @@ const AdminDashboard: React.FC = () => {
             }
 
             const ovStats = overview?.stats;
-            const totalHoneyKg = ovStats?.total_honey_kg ?? stats?.total_honey_kg ?? harvestsData.reduce((s, h) => s + (Number(h.quantity_kg) || 0), 0);
+            const harvestedKgTotal = harvestsData.reduce(
+                (s: number, h: any) => s + (Number(h?.quantity_kg ?? h?.weight_kg ?? 0) || 0),
+                0,
+            );
+            const countedBatchCodes = new Set(
+                harvestsData
+                    .map((h: any) => String(h?.batch_code || h?.batch || '').trim().toLowerCase())
+                    .filter(Boolean),
+            );
+            const extraBatchKgTotal = batchesData.reduce((s: number, b: any) => {
+                const code = String(b?.batch_code || '').trim().toLowerCase();
+                if (code && countedBatchCodes.has(code)) return s;
+                return s + (Number(b?.quantity_kg ?? 0) || 0);
+            }, 0);
+            const reconciledHarvestAndBatchKg = harvestedKgTotal + extraBatchKgTotal;
+            const totalHoneyKg = Math.max(
+                Number(ovStats?.total_honey_kg || 0),
+                Number(stats?.total_honey_kg || 0),
+                reconciledHarvestAndBatchKg,
+            );
 
             // Reconcile Shop revenue & pending order counts from live orders + payment ledger
             const computedOrderRevenue = ordersData.reduce((sum: number, o: any) => {
