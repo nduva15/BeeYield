@@ -305,13 +305,42 @@ export const adminService = {
         return { success: true };
     },
 
+    // ============== BEEYIELD LIVE MULTI-TENANT OVERVIEW ==============
+    getBeeYieldOverview: async () => {
+        try {
+            return await apiGet<{
+                configured: boolean;
+                synced_at?: string;
+                users: any[];
+                farmers: any[];
+                apiaries: any[];
+                hives: any[];
+                harvests: any[];
+                batches: any[];
+                stats: {
+                    total_users: number;
+                    total_farmers: number;
+                    total_apiaries: number;
+                    total_hives: number;
+                    total_harvests: number;
+                    total_batches: number;
+                    total_honey_kg: number;
+                    new_signups_7d: number;
+                };
+            }>('/admin/beeyield-overview');
+        } catch (error) {
+            console.warn("Failed to fetch BeeYield admin overview:", error);
+            return null;
+        }
+    },
+
     // ============== HONEY BATCHES ==============
     getBatches: async () => {
         try {
             return await apiGet<any[]>('/admin/batches');
         } catch (error) {
-            console.error("Failed to fetch canonical batches via API", error);
-            throw error;
+            console.warn("Failed to fetch canonical batches via API, returning empty list", error);
+            return [];
         }
     },
 
@@ -590,7 +619,12 @@ export const adminService = {
 
     // ============== USER MANAGEMENT ==============
     getUsers: async () => {
-        return await apiGet<any[]>('/admin/users');
+        try {
+            return await apiGet<any[]>('/admin/users');
+        } catch (error) {
+            console.warn("Failed to fetch admin users:", error);
+            return [];
+        }
     },
 
     createUser: async (userData: any) => {

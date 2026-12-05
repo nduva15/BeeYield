@@ -1497,6 +1497,15 @@ async def vercel_get_checkout_session(session_id: str):
         return JSONResponse(status_code=500, content={"detail": f"Session lookup failed: {exc}"})
 
 
+# Register BeeYield Admin Aggregation Endpoints (live signups, farmers, apiaries, hives, harvests, batches)
+try:
+    from _admin_beeyield import register_admin_routes  # type: ignore
+except ImportError:
+    from api._admin_beeyield import register_admin_routes  # type: ignore
+
+register_admin_routes(app)
+
+
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")
 async def options_handler(request: Request):

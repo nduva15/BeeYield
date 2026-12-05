@@ -1,11 +1,12 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import {
-    LucideIcon, ChevronDown, ChevronRight, LogOut,
-    LayoutDashboard, FileText, Inbox, FolderOpen, ShoppingCart,
-    MessageSquare, Mail, Calendar, BarChart2, Users, User,
-    FileCode, Settings, Layers, Edit, Globe, Shield, Activity
+    LucideIcon, Search, X, LogOut, LayoutDashboard, FileText, Inbox,
+    FolderOpen, ShoppingCart, MessageSquare, Mail, BarChart2, Users,
+    Settings, Layers, Edit, Globe, Activity, Compass
 } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import { useAuth } from '@/contexts/AuthContext';
 
 export interface AdminNavItem {
     id: string;
@@ -21,9 +22,11 @@ interface AdminSidebarProps {
     onTabChange: (tab: string) => void;
     onLogout: () => void;
     navItems: AdminNavItem[];
+    open?: boolean;
+    onClose?: () => void;
 }
 
-const defaultNavStructure = [
+const defaultNavStructure: AdminNavItem[] = [
     {
         id: 'dashboard',
         label: 'Dashboard',
@@ -32,13 +35,9 @@ const defaultNavStructure = [
             { id: 'overview', label: 'Analytics', icon: BarChart2 },
             { id: 'stats', label: 'Live Status', icon: Activity },
             { id: 'reports', label: 'Reports', icon: FileText },
-        ]
+        ],
     },
-    {
-        id: 'content',
-        label: 'Content Hub',
-        icon: FileText
-    },
+    { id: 'content', label: 'Content Hub', icon: FileText },
     { id: 'menu-layout', label: 'Menu Layout', icon: Layers },
     { id: 'inbox', label: 'Inbox', icon: Inbox },
     { id: 'file-manager', label: 'Assets', icon: FolderOpen },
@@ -47,164 +46,228 @@ const defaultNavStructure = [
     { id: 'newsletter', label: 'Campaigns', icon: Mail },
 ];
 
+interface AdminNavGroup {
+    label: string;
+    items: AdminNavItem[];
+}
+
+/**
+ * BeeYield Admin vertical tool rail — matches BeeYield Tools' ToolSidebar 1:1:
+ * theme-reactive `bg-sidebar` / `border-border`, live search filter, flat grouped
+ * amber-accented rows (no buried dropdowns), and responsive mobile slide-over drawer.
+ */
 const AdminSidebar: React.FC<AdminSidebarProps> = ({
     className,
     activeTab,
     onTabChange,
     onLogout,
-    navItems
+    navItems,
+    open = false,
+    onClose,
 }) => {
-    // Manually handle expanded state for simplicity in this view
-    const [expandedMenus, setExpandedMenus] = useState<Set<string>>(new Set(['dashboard']));
+    const [query, setQuery] = useState('');
+    const navigate = useNavigate();
+    const { user, beeyieldUser } = useAuth();
+    const currentUser = user || beeyieldUser;
 
-    const toggleMenu = (menuId: string) => {
-        setExpandedMenus(prev => {
-            const next = new Set(prev);
-            if (next.has(menuId)) next.delete(menuId);
-            else next.add(menuId);
-            return next;
+    const groups: AdminNavGroup[] = useMemo(() => {
+        const source = (navItems.length > 0 ? navItems : defaultNavStructure).filter((i) => !i.hidden);
+        const built: AdminNavGroup[] = [];
+        const standalone: AdminNavItem[] = [];
+
+        for (const item of source) {
+            if (item.children && item.children.length > 0) {
+                const seen = new Set<string>();
+                const uniqueChildren = item.children.filter((c) => {
+                    if (c.hidden) return false;
+                    const key = `${c.id}:${c.label}`;
+                    if (seen.has(key)) return false;
+                    seen.add(key);
+                    return true;
+                });
+                if (uniqueChildren.length > 0) {
+                    built.push({ label: item.label, items: uniqueChildren });
+                }
+            } else {
+                standalone.push(item);
+            }
+        }
+
+        if (standalone.length > 0) {
+            built.push({ label: 'Operations & Access', items: standalone });
+        }
+
+        built.push({
+            label: 'System & Utilities',
+            items: [
+                { id: 'cms', label: 'Content Manager', icon: Edit },
+                { id: 'team', label: 'User Directory', icon: Users },
+                { id: 'pages', label: 'Sitemap', icon: Globe },
+                { id: 'settings', label: 'System Settings', icon: Settings },
+            ],
         });
+
+        return built;
+    }, [navItems]);
+
+    const filtered = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        if (!q) return groups;
+        return groups
+            .map((g) => ({
+                ...g,
+                items: g.items.filter(
+                    (i) =>
+                        i.label.toLowerCase().includes(q) ||
+                        g.label.toLowerCase().includes(q),
+                ),
+            }))
+            .filter((g) => g.items.length > 0);
+    }, [groups, query]);
+
+    const handleSelect = (id: string) => {
+        setTimeout(() => {
+            startTransition(() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
+                    onClose();
+                }
+                onTabChange(id);
+            });
+        }, 0);
     };
 
-    const displayItems = navItems.length > 0 ? navItems : defaultNavStructure as any[];
-
     return (
-        <div
-            className={cn(
-                "flex flex-col h-full bg-white border-r border-beeyield-green/10 w-[280px] text-sm shadow-[4px_0_24px_-12px_rgba(0,0,0,0.1)] z-20",
-                className
-            )}
-        >
-            {/* Admin Header */}
-            <div className="px-6 py-8 border-b border-beeyield-green/10 bg-gradient-to-b from-beeyield-cream/50 to-transparent">
-                <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-beeyield-gold/10 rounded-xl flex items-center justify-center border border-beeyield-gold/20 shadow-sm">
-                        <Shield className="w-6 h-6 text-beeyield-gold" />
-                    </div>
-                    <div className="flex flex-col">
-                        <h1 className="font-black text-xl leading-none tracking-tight text-beeyield-green">CEBA</h1>
-                        <span className="text-[10px] text-beeyield-green/60 font-bold uppercase tracking-widest mt-1.5">Admin Command</span>
-                    </div>
-                </div>
-            </div>
-
-            {/* Navigation Body */}
-            <nav className="flex-1 overflow-y-auto py-6 px-4 space-y-8 scrollbar-thin scrollbar-thumb-beeyield-green/10 scrollbar-track-transparent">
-                <div className="space-y-1">
-                    {displayItems.filter(item => !item.hidden).map((item) => {
-                        const isActive = activeTab === item.id;
-                        const hasChildren = item.children && item.children.length > 0;
-                        const isExpanded = expandedMenus.has(item.id);
-
-                        // Check if a child is active
-                        let isChildActive = false;
-                        if (hasChildren) {
-                            isChildActive = item.children.some((child: any) => child.id === activeTab);
-                        }
-
-                        const activeGroup = isActive || isChildActive;
-
-                        return (
-                            <div key={item.id} className="space-y-1">
-                                <button
-                                    onClick={() => {
-                                        if (hasChildren) toggleMenu(item.id);
-                                        else onTabChange(item.id);
-                                    }}
-                                    className={cn(
-                                        "w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-200 group text-sm font-medium",
-                                        activeGroup
-                                            ? "bg-beeyield-green/10 text-beeyield-green shadow-sm ring-1 ring-beeyield-green/20"
-                                            : "text-beeyield-green/60 hover:bg-beeyield-cream hover:text-beeyield-green hover:pl-4"
-                                    )}
-                                >
-                                    <div className="flex items-center gap-3">
-                                        <item.icon className={cn(
-                                            "w-4 h-4 transition-colors",
-                                            activeGroup ? "text-beeyield-green" : "text-beeyield-green/40 group-hover:text-beeyield-green"
-                                        )} />
-                                        <span>{item.label}</span>
-                                    </div>
-                                    {hasChildren && (
-                                        <ChevronDown className={cn(
-                                            "w-3.5 h-3.5 transition-transform duration-200 text-beeyield-green/40",
-                                            isExpanded ? "" : "-rotate-90"
-                                        )} />
-                                    )}
-                                </button>
-
-                                {hasChildren && isExpanded && (
-                                    <div className="ml-4 pl-3 border-l-2 border-beeyield-green/10 space-y-1 mt-1">
-                                        {item.children.map((child: any) => (
-                                            <button
-                                                key={child.id}
-                                                onClick={() => onTabChange(child.id)}
-                                                className={cn(
-                                                    "w-full flex items-center gap-3 px-3 py-2 rounded-md transition-all text-xs font-medium",
-                                                    activeTab === child.id
-                                                        ? "bg-beeyield-gold/10 text-beeyield-green text-beeyield-green-dark"
-                                                        : "text-beeyield-green/50 hover:bg-beeyield-cream/50 hover:text-beeyield-green"
-                                                )}
-                                            >
-                                                <span>{child.label}</span>
-                                            </button>
-                                        ))}
-                                    </div>
-                                )}
-                            </div>
-                        );
-                    })}
-                </div>
-
-                <div className="space-y-1 pt-4 border-t border-beeyield-green/5">
-                    <div className="px-3 pb-3">
-                        <span className="text-[10px] font-black text-beeyield-green/30 uppercase tracking-widest">System Utilities</span>
-                    </div>
-                    {[
-                        { id: 'cms', label: 'Content Manager', icon: Edit },
-                        { id: 'team', label: 'User Directory', icon: Users },
-                        { id: 'pages', label: 'Sitemap', icon: Globe },
-                        { id: 'settings', label: 'System Settings', icon: Settings },
-                    ].map((item) => (
-                        <button
-                            key={item.id}
-                            onClick={() => onTabChange(item.id)}
-                            className={cn(
-                                "w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-200 group text-sm font-medium",
-                                activeTab === item.id
-                                    ? "bg-beeyield-green/10 text-beeyield-green shadow-sm ring-1 ring-beeyield-green/20"
-                                    : "text-beeyield-green/60 hover:bg-beeyield-cream hover:text-beeyield-green hover:pl-4"
-                            )}
-                        >
-                            <div className="flex items-center gap-3">
-                                <item.icon className={cn(
-                                    "w-4 h-4 transition-colors",
-                                    activeTab === item.id ? "text-beeyield-green" : "text-beeyield-green/40 group-hover:text-beeyield-green"
-                                )} />
-                                <span>{item.label}</span>
-                            </div>
-                        </button>
-                    ))}
-                </div>
-            </nav>
-
-            {/* Admin Footer */}
-            <div className="p-4 border-t border-beeyield-green/10 bg-beeyield-cream/30">
+        <>
+            {open && onClose && (
                 <button
-                    onClick={onLogout}
-                    className="w-full flex items-center justify-center gap-2 px-4 py-2.5 rounded-lg border border-beeyield-green/20 bg-white hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition-all text-sm font-bold text-beeyield-green/70 shadow-sm"
-                >
-                    <LogOut className="w-4 h-4" />
-                    <span>Secure Logout</span>
-                </button>
-                <div className="text-center mt-4 flex items-center justify-center gap-2">
-                    <div className="w-1.5 h-1.5 rounded-full bg-beeyield-green animate-pulse"></div>
-                    <p className="text-[10px] text-beeyield-green/40 uppercase tracking-widest font-bold">
-                        System Online v4.1.0
-                    </p>
+                    type="button"
+                    aria-label="Close admin menu"
+                    onClick={onClose}
+                    className="fixed inset-0 z-30 bg-background/70 backdrop-blur-sm lg:hidden"
+                />
+            )}
+
+            <aside
+                className={cn(
+                    'fixed lg:static inset-y-0 left-0 z-40 w-72 flex-shrink-0 border-r border-border bg-sidebar flex flex-col transition-transform duration-200 select-none',
+                    open ? 'translate-x-0' : '-translate-x-full lg:translate-x-0',
+                    className,
+                )}
+            >
+                {/* Brand Header — matches ToolSidebar */}
+                <div className="flex items-center gap-2.5 px-3.5 py-3 border-b border-border">
+                    <img
+                        src="/favicon.svg"
+                        alt="BeeYield Logo"
+                        className="h-7 w-7 object-contain rounded-full shadow-xs shrink-0 block"
+                        onError={(e) => {
+                            (e.target as HTMLImageElement).src = '/favicon-192.png';
+                        }}
+                    />
+                    <div className="flex items-center h-7 min-w-0 flex-1">
+                        <span className="font-display text-sm font-bold text-[#f59e0b] leading-none truncate translate-y-[1px]">
+                            BeeYield Admin
+                        </span>
+                    </div>
+                    {onClose && (
+                        <button
+                            type="button"
+                            onClick={onClose}
+                            aria-label="Close menu"
+                            className="ml-auto p-1.5 rounded-lg border border-border text-muted-foreground hover:text-foreground hover:bg-muted transition-colors lg:hidden"
+                        >
+                            <X className="w-4 h-4" />
+                        </button>
+                    )}
                 </div>
-            </div>
-        </div>
+
+                {/* Live Search — matches ToolSidebar */}
+                <div className="px-3 py-2 border-b border-border">
+                    <div className="relative">
+                        <Search className="w-3.5 h-3.5 absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                        <input
+                            value={query}
+                            onChange={(e) => setQuery(e.target.value)}
+                            placeholder="Search admin tools"
+                            aria-label="Search admin tools"
+                            className="w-full bg-background border border-border rounded-lg pl-8 pr-2 py-1.5 text-xs outline-none focus:border-amber-500/60 text-foreground placeholder:text-muted-foreground"
+                        />
+                    </div>
+                </div>
+
+                {/* Grouped Navigation */}
+                <nav className="flex-1 overflow-y-auto custom-scrollbar px-2 py-2 space-y-4">
+                    {filtered.length === 0 && (
+                        <p className="px-2 text-xs text-muted-foreground">
+                            No section matches “{query}”.
+                        </p>
+                    )}
+                    {filtered.map((group) => (
+                        <div key={group.label}>
+                            <p className="px-2 mb-1 text-[10px] uppercase font-bold tracking-wider text-[#f59e0b]">
+                                {group.label}
+                            </p>
+                            <div className="space-y-0.5">
+                                {group.items.map((item) => {
+                                    const isActive = activeTab === item.id;
+                                    const Icon = item.icon;
+                                    return (
+                                        <button
+                                            key={`${group.label}-${item.id}-${item.label}`}
+                                            type="button"
+                                            onClick={() => handleSelect(item.id)}
+                                            className={cn(
+                                                'w-full flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl text-left text-xs transition-all duration-150 cursor-pointer touch-manipulation select-none active:scale-[0.99]',
+                                                isActive
+                                                    ? 'bg-amber-500/15 border border-amber-500/30 text-foreground font-semibold shadow-xs'
+                                                    : 'text-muted-foreground hover:text-foreground hover:bg-muted/60',
+                                            )}
+                                        >
+                                            <div className="flex items-center gap-2.5 min-w-0">
+                                                <Icon
+                                                    className={cn(
+                                                        'w-4 h-4 flex-shrink-0',
+                                                        isActive ? 'text-[#f59e0b]' : 'text-[#f59e0b]/80',
+                                                    )}
+                                                />
+                                                <span className="truncate pointer-events-none select-none">
+                                                    {item.label}
+                                                </span>
+                                            </div>
+                                            {isActive && (
+                                                <span className="w-1.5 h-1.5 rounded-full bg-[#f59e0b] shrink-0" />
+                                            )}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                        </div>
+                    ))}
+                </nav>
+
+                {/* Footer Quick Switch & Sign Out */}
+                <div className="p-2.5 border-t border-border space-y-1 bg-sidebar">
+                    <button
+                        type="button"
+                        onClick={() => navigate('/beeyield-dashboard')}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-muted-foreground hover:text-foreground hover:bg-muted/60 transition-colors"
+                    >
+                        <Compass className="w-4 h-4 text-[#f59e0b]/80 shrink-0" />
+                        <span className="truncate">Open BeeYield Tools</span>
+                    </button>
+                    <button
+                        type="button"
+                        onClick={onLogout}
+                        className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-left text-xs text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                    >
+                        <LogOut className="w-4 h-4 shrink-0" />
+                        <span className="truncate">
+                            Sign out{currentUser?.email ? ` (${currentUser.email})` : ''}
+                        </span>
+                    </button>
+                </div>
+            </aside>
+        </>
     );
 };
 

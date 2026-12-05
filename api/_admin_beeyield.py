@@ -1,0 +1,640 @@
+"""
+Vercel-native BeeYield Admin Aggregation Endpoints.
+
+Self-contained inside `api/` (underscore-prefixed so Vercel does not mount it as
+a separate serverless function). Uses the BeeYield Supabase service-role key
+server-side ONLY after verifying the caller's JWT belongs to an authorized admin,
+allowing the Admin Dashboard to see every new signup, farmer, apiary/location,
+hive per farmer, harvest, and batch across the entire BeeYield platform while
+keeping normal users strictly isolated via per-user RLS.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import os
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("beeyield.vercel_admin")
+
+ADMIN_CORS_HEADERS: Dict[str, str] = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+}
+
+DEFAULT_ADMIN_EMAILS = {
+    "timothynduva349@gmail.com",
+    "info@beeyield.com",
+    "admin@beeyield.com",
+}
+
+
+def _beeyield_url() -> str:
+    return (
+        os.environ.get("SUPABASE_URL_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_URL_BEEYIELD")
+        or os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or ""
+    ).rstrip("/")
+
+
+def _beeyield_service_key() -> str:
+    return (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or ""
+    ).strip()
+
+
+def _auth_project_candidates() -> List[Tuple[str, str]]:
+    """All Supabase projects an admin might sign in through (CEBA, BeeYield, Shop)."""
+    pairs: List[Tuple[str, str]] = []
+    candidates = [
+        (
+            os.environ.get("SUPABASE_URL_CEBA") or os.environ.get("VITE_SUPABASE_URL_CEBA"),
+            os.environ.get("SUPABASE_KEY_CEBA") or os.environ.get("VITE_SUPABASE_ANON_KEY_CEBA"),
+        ),
+        (
+            os.environ.get("SUPABASE_URL_BEEYIELD") or os.environ.get("VITE_SUPABASE_URL_BEEYIELD"),
+            os.environ.get("SUPABASE_KEY_BEEYIELD")
+            or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY_BEEYIELD")
+            or os.environ.get("VITE_SUPABASE_ANON_KEY_BEEYIELD")
+            or os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD"),
+        ),
+        (
+            os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL"),
+            os.environ.get("SUPABASE_ANON_KEY")
+            or os.environ.get("VITE_SUPABASE_ANON_KEY")
+            or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+            or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY"),
+        ),
+    ]
+    seen: set[str] = set()
+    for url, key in candidates:
+        u = (url or "").rstrip("/")
+        k = (key or "").strip()
+        if u and k and u not in seen:
+            seen.add(u)
+            pairs.append((u, k))
+    return pairs
+
+
+def _allowed_admin_emails() -> set[str]:
+    allowed = set(DEFAULT_ADMIN_EMAILS)
+    for env_key in ("SUPER_ADMIN_EMAIL", "ADMIN_EMAILS", "VITE_SUPER_ADMIN_EMAIL"):
+        raw = os.environ.get(env_key) or ""
+        for item in raw.split(","):
+            cleaned = item.strip().lower()
+            if cleaned:
+                allowed.add(cleaned)
+    return allowed
+
+
+def _is_admin_user_payload(user_data: Dict[str, Any]) -> bool:
+    email = str(user_data.get("email") or "").strip().lower()
+    if email and email in _allowed_admin_emails():
+        return True
+    user_meta = user_data.get("user_metadata") if isinstance(user_data.get("user_metadata"), dict) else {}
+    app_meta = user_data.get("app_metadata") if isinstance(user_data.get("app_metadata"), dict) else {}
+    for role_val in (user_meta.get("role"), app_meta.get("role"), user_data.get("role")):
+        if str(role_val or "").strip().lower() in {"admin", "super_admin", "staff"}:
+            return True
+    return False
+
+
+async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
+    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if not token:
+        return None, JSONResponse(
+            status_code=401,
+            content={"detail": "Admin authentication required"},
+            headers=ADMIN_CORS_HEADERS,
+        )
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        for base_url, api_key in _auth_project_candidates():
+            try:
+                resp = await client.get(
+                    f"{base_url}/auth/v1/user",
+                    headers={"apikey": api_key, "Authorization": f"Bearer {token}"},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, dict) and data.get("id"):
+                        if _is_admin_user_payload(data):
+                            return data, None
+                        return None, JSONResponse(
+                            status_code=403,
+                            content={"detail": "Admin privileges required"},
+                            headers=ADMIN_CORS_HEADERS,
+                        )
+            except Exception as exc:
+                logger.warning("Admin auth check failed against %s: %s", base_url, exc)
+                continue
+
+    return None, JSONResponse(
+        status_code=401,
+        content={"detail": "Invalid or expired admin session"},
+        headers=ADMIN_CORS_HEADERS,
+    )
+
+
+async def _service_get_json(client: httpx.AsyncClient, url: str, service_key: str) -> Any:
+    try:
+        resp = await client.get(
+            url,
+            headers={
+                "apikey": service_key,
+                "Authorization": f"Bearer {service_key}",
+                "Content-Type": "application/json",
+            },
+        )
+        if resp.status_code < 400:
+            return resp.json()
+        logger.warning("Supabase admin GET %s returned HTTP %s", url, resp.status_code)
+    except Exception as exc:
+        logger.warning("Supabase admin GET %s failed: %s", url, exc)
+    return []
+
+
+async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
+    """
+    Fetches all BeeYield signups, profiles, farmers, apiaries/locations, hives,
+    harvests, and batches using the BeeYield service-role key, and enriches every
+    record with farmer/owner attribution.
+    """
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key:
+        return {
+            "configured": False,
+            "users": [],
+            "farmers": [],
+            "apiaries": [],
+            "hives": [],
+            "harvests": [],
+            "batches": [],
+            "stats": {},
+        }
+
+    async with httpx.AsyncClient(timeout=15.0) as client:
+        auth_users_res, profiles_res, farmers_res, apiaries_res, hives_res, harvests_res, batches_res = (
+            await asyncio.gather(
+                _service_get_json(client, f"{base_url}/auth/v1/admin/users?page=1&per_page=1000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/profiles?select=*&order=created_at.desc&limit=1000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/farmers?select=*&order=created_at.desc&limit=1000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/apiaries?select=*&order=created_at.desc&limit=2000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/hives?select=*&order=created_at.desc&limit=5000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/harvests?select=*&order=harvest_date.desc&limit=5000", service_key),
+                _service_get_json(client, f"{base_url}/rest/v1/honey_batches?select=*&order=harvest_date.desc&limit=5000", service_key),
+            )
+        )
+
+    raw_auth_users = auth_users_res.get("users", []) if isinstance(auth_users_res, dict) else (auth_users_res if isinstance(auth_users_res, list) else [])
+    raw_profiles = profiles_res if isinstance(profiles_res, list) else []
+    raw_farmers = farmers_res if isinstance(farmers_res, list) else []
+    raw_apiaries = apiaries_res if isinstance(apiaries_res, list) else []
+    raw_hives = hives_res if isinstance(hives_res, list) else []
+    raw_harvests = harvests_res if isinstance(harvests_res, list) else []
+    raw_batches = batches_res if isinstance(batches_res, list) else []
+
+    profiles_by_id: Dict[str, Dict[str, Any]] = {
+        str(p["id"]): p for p in raw_profiles if isinstance(p, dict) and p.get("id")
+    }
+    farmers_by_id: Dict[str, Dict[str, Any]] = {}
+    farmers_by_user_id: Dict[str, Dict[str, Any]] = {}
+    for f in raw_farmers:
+        if not isinstance(f, dict):
+            continue
+        if f.get("id"):
+            farmers_by_id[str(f["id"])] = f
+        if f.get("user_id"):
+            farmers_by_user_id[str(f["user_id"])] = f
+
+    # 1. Build unified user/signup directory keyed by user_id
+    users_by_id: Dict[str, Dict[str, Any]] = {}
+    for u in raw_auth_users:
+        if not isinstance(u, dict) or not u.get("id"):
+            continue
+        uid = str(u["id"])
+        meta = u.get("user_metadata") if isinstance(u.get("user_metadata"), dict) else {}
+        app_meta = u.get("app_metadata") if isinstance(u.get("app_metadata"), dict) else {}
+        prof = profiles_by_id.get(uid, {})
+        farmer_row = farmers_by_user_id.get(uid, {})
+
+        email = u.get("email") or prof.get("email") or farmer_row.get("email") or ""
+        full_name = (
+            prof.get("full_name")
+            or meta.get("full_name")
+            or meta.get("name")
+            or farmer_row.get("name")
+            or (email.split("@")[0] if email else "Beekeeper")
+        )
+        phone = prof.get("phone") or meta.get("phone") or u.get("phone") or farmer_row.get("phone") or ""
+        country = prof.get("country") or meta.get("country") or ""
+        county = prof.get("county") or farmer_row.get("county") or ""
+        region = prof.get("region") or farmer_row.get("region") or ""
+        provider = app_meta.get("provider") or "email"
+
+        users_by_id[uid] = {
+            "id": uid,
+            "user_id": uid,
+            "email": email,
+            "full_name": full_name,
+            "name": full_name,
+            "first_name": full_name.split(" ")[0] if full_name else "",
+            "last_name": " ".join(full_name.split(" ")[1:]) if full_name and " " in full_name else "",
+            "phone": phone,
+            "country": country,
+            "county": county,
+            "region": region,
+            "location_name": farmer_row.get("location_name") or county or country or "",
+            "avatar_url": prof.get("avatar_url") or meta.get("avatar_url") or meta.get("picture"),
+            "provider": provider,
+            "role": prof.get("role") or meta.get("role") or "beekeeper",
+            "account_type": "beekeeper",
+            "verification_status": "verified" if u.get("email_confirmed_at") else "pending",
+            "certification_status": farmer_row.get("certification_status") or ("verified" if u.get("email_confirmed_at") else "pending"),
+            "is_active": True,
+            "status": "active",
+            "created_at": u.get("created_at") or prof.get("created_at") or "",
+            "last_sign_in_at": u.get("last_sign_in_at") or "",
+            "apiaries_count": 0,
+            "hives_count": 0,
+            "harvests_count": 0,
+            "batches_count": 0,
+            "total_harvest_kg": 0.0,
+            "locations": [],
+        }
+
+    # Ensure any profile or farmer row without an auth.users match is also included
+    for uid, prof in profiles_by_id.items():
+        if uid not in users_by_id:
+            email = prof.get("email") or ""
+            full_name = prof.get("full_name") or (email.split("@")[0] if email else "Beekeeper")
+            users_by_id[uid] = {
+                "id": uid,
+                "user_id": uid,
+                "email": email,
+                "full_name": full_name,
+                "name": full_name,
+                "first_name": full_name.split(" ")[0] if full_name else "",
+                "last_name": " ".join(full_name.split(" ")[1:]) if full_name and " " in full_name else "",
+                "phone": prof.get("phone") or "",
+                "country": prof.get("country") or "",
+                "county": prof.get("county") or "",
+                "region": prof.get("region") or "",
+                "location_name": prof.get("county") or prof.get("country") or "",
+                "avatar_url": prof.get("avatar_url"),
+                "provider": "email",
+                "role": prof.get("role") or "beekeeper",
+                "account_type": "beekeeper",
+                "verification_status": "verified",
+                "certification_status": "verified",
+                "is_active": True,
+                "status": "active",
+                "created_at": prof.get("created_at") or "",
+                "last_sign_in_at": "",
+                "apiaries_count": 0,
+                "hives_count": 0,
+                "harvests_count": 0,
+                "batches_count": 0,
+                "total_harvest_kg": 0.0,
+                "locations": [],
+            }
+
+    def _resolve_owner(row: Dict[str, Any]) -> Tuple[Optional[str], str, str]:
+        uid = str(row.get("user_id") or "")
+        if uid and uid in users_by_id:
+            u = users_by_id[uid]
+            return uid, u["full_name"], u["email"]
+        fid = str(row.get("farmer_id") or "")
+        if fid and fid in farmers_by_id:
+            f = farmers_by_id[fid]
+            f_uid = str(f.get("user_id") or "")
+            if f_uid and f_uid in users_by_id:
+                u = users_by_id[f_uid]
+                return f_uid, u["full_name"], u["email"]
+            return None, f.get("name") or "Beekeeper", f.get("email") or ""
+        return uid or None, "Unassigned Beekeeper", ""
+
+    # 2. Index and enrich Apiaries / Locations
+    apiaries_by_id: Dict[str, Dict[str, Any]] = {}
+    hive_counts_by_apiary: Dict[str, int] = {}
+    for h in raw_hives:
+        if isinstance(h, dict) and h.get("apiary_id"):
+            aid = str(h["apiary_id"])
+            hive_counts_by_apiary[aid] = hive_counts_by_apiary.get(aid, 0) + 1
+
+    enriched_apiaries: List[Dict[str, Any]] = []
+    for a in raw_apiaries:
+        if not isinstance(a, dict):
+            continue
+        aid = str(a.get("id") or "")
+        owner_uid, owner_name, owner_email = _resolve_owner(a)
+        loc_parts = [p for p in [a.get("location_name"), a.get("county"), a.get("region")] if p]
+        loc_label = ", ".join(dict.fromkeys(loc_parts)) or a.get("name") or ""
+        hive_cnt = hive_counts_by_apiary.get(aid, 0)
+
+        enriched = {
+            **a,
+            "farmer_name": owner_name,
+            "farmer_email": owner_email,
+            "farmer": {"id": owner_uid or a.get("farmer_id"), "name": owner_name, "email": owner_email},
+            "hive_count": hive_cnt,
+            "location_display": loc_label,
+        }
+        enriched_apiaries.append(enriched)
+        if aid:
+            apiaries_by_id[aid] = enriched
+
+        if owner_uid and owner_uid in users_by_id:
+            u = users_by_id[owner_uid]
+            u["apiaries_count"] += 1
+            if loc_label and loc_label not in u["locations"]:
+                u["locations"].append(loc_label)
+            if not u["location_name"] and loc_label:
+                u["location_name"] = loc_label
+
+    # 3. Index and enrich Hives (per farmer & apiary)
+    hives_by_id: Dict[str, Dict[str, Any]] = {}
+    enriched_hives: List[Dict[str, Any]] = []
+    for h in raw_hives:
+        if not isinstance(h, dict):
+            continue
+        hid = str(h.get("id") or "")
+        aid = str(h.get("apiary_id") or "")
+        apiary_obj = apiaries_by_id.get(aid, {})
+        owner_uid, owner_name, owner_email = _resolve_owner(h)
+        if owner_name == "Unassigned Beekeeper" and apiary_obj.get("farmer_name"):
+            owner_name = apiary_obj["farmer_name"]
+            owner_email = apiary_obj.get("farmer_email", "")
+            owner_uid = str(apiary_obj.get("user_id") or "") or owner_uid
+
+        enriched = {
+            **h,
+            "hive_code": h.get("hive_code") or h.get("name") or hid[:8],
+            "apiary_name": apiary_obj.get("name") or h.get("apiary_name") or "",
+            "location_name": apiary_obj.get("location_display") or apiary_obj.get("location_name") or "",
+            "farmer_name": owner_name,
+            "farmer_email": owner_email,
+            "apiary": {"id": aid, "name": apiary_obj.get("name") or "", "location_name": apiary_obj.get("location_name") or ""},
+            "farmer": {"id": owner_uid or h.get("farmer_id"), "name": owner_name, "email": owner_email},
+        }
+        enriched_hives.append(enriched)
+        if hid:
+            hives_by_id[hid] = enriched
+
+        if owner_uid and owner_uid in users_by_id:
+            users_by_id[owner_uid]["hives_count"] += 1
+
+    # 4. Enrich Harvests
+    enriched_harvests: List[Dict[str, Any]] = []
+    for hr in raw_harvests:
+        if not isinstance(hr, dict):
+            continue
+        hid = str(hr.get("hive_id") or "")
+        hive_obj = hives_by_id.get(hid, {})
+        aid = str(hr.get("apiary_id") or hive_obj.get("apiary_id") or "")
+        apiary_obj = apiaries_by_id.get(aid, {})
+        owner_uid, owner_name, owner_email = _resolve_owner(hr)
+        if owner_name == "Unassigned Beekeeper" and hive_obj.get("farmer_name"):
+            owner_name = hive_obj["farmer_name"]
+            owner_email = hive_obj.get("farmer_email", "")
+            owner_uid = str(hive_obj.get("user_id") or "") or owner_uid
+
+        qty = float(hr.get("quantity_kg") or hr.get("weight_kg") or 0)
+        enriched = {
+            **hr,
+            "quantity_kg": qty,
+            "hive_code": hive_obj.get("hive_code") or hr.get("hive_code") or hr.get("hive_label") or "",
+            "apiary_name": apiary_obj.get("name") or hive_obj.get("apiary_name") or "",
+            "location_name": apiary_obj.get("location_display") or hive_obj.get("location_name") or "",
+            "farmer_name": owner_name,
+            "farmer_email": owner_email,
+            "hive": {"id": hid, "hive_code": hive_obj.get("hive_code") or ""},
+            "farmer": {"id": owner_uid or hr.get("farmer_id"), "name": owner_name, "email": owner_email},
+        }
+        enriched_harvests.append(enriched)
+
+        if owner_uid and owner_uid in users_by_id:
+            users_by_id[owner_uid]["harvests_count"] += 1
+            users_by_id[owner_uid]["total_harvest_kg"] = round(users_by_id[owner_uid]["total_harvest_kg"] + qty, 2)
+
+    # 5. Enrich Batches (merge honey_batches + harvest batch codes so every farmer's batch shows up)
+    enriched_batches: List[Dict[str, Any]] = []
+    seen_batch_codes: set[str] = set()
+    harvest_by_code = {
+        str(hr.get("batch_code")): hr for hr in enriched_harvests if hr.get("batch_code")
+    }
+
+    for b in raw_batches:
+        if not isinstance(b, dict):
+            continue
+        code = str(b.get("batch_code") or b.get("id") or "")
+        if code:
+            seen_batch_codes.add(code)
+        linked_hr = harvest_by_code.get(code, {})
+        owner_uid, owner_name, owner_email = _resolve_owner(b)
+        if owner_name == "Unassigned Beekeeper" and linked_hr.get("farmer_name"):
+            owner_name = linked_hr["farmer_name"]
+            owner_email = linked_hr.get("farmer_email", "")
+            owner_uid = str(linked_hr.get("user_id") or "") or owner_uid
+
+        enriched = {
+            **b,
+            "batch_code": code,
+            "farmer_name": b.get("farmer_name") or owner_name,
+            "farmer_email": owner_email,
+            "hive_code": b.get("hive_code") or linked_hr.get("hive_code") or "",
+            "apiary_name": b.get("apiary_name") or linked_hr.get("apiary_name") or "",
+            "location_name": linked_hr.get("location_name") or b.get("location_county") or b.get("location_region") or "",
+            "quantity_kg": float(b.get("quantity_kg") or linked_hr.get("quantity_kg") or 0),
+        }
+        enriched_batches.append(enriched)
+        if owner_uid and owner_uid in users_by_id:
+            users_by_id[owner_uid]["batches_count"] += 1
+
+    # Include harvest-derived batches not yet mirrored in honey_batches
+    for hr in enriched_harvests:
+        code = str(hr.get("batch_code") or "").strip()
+        if not code or code in seen_batch_codes:
+            continue
+        seen_batch_codes.add(code)
+        enriched_batches.append(
+            {
+                "id": hr.get("id") or code,
+                "batch_code": code,
+                "honey_type": hr.get("honey_type") or "Raw Honey",
+                "harvest_date": hr.get("harvest_date") or "",
+                "quantity_kg": hr.get("quantity_kg") or 0,
+                "color_grade": hr.get("color_grade") or "",
+                "farmer_name": hr.get("farmer_name") or "",
+                "farmer_email": hr.get("farmer_email") or "",
+                "hive_code": hr.get("hive_code") or "",
+                "apiary_name": hr.get("apiary_name") or "",
+                "location_name": hr.get("location_name") or "",
+                "status": "verified" if hr.get("is_verified") else "recorded",
+                "created_at": hr.get("created_at") or "",
+            }
+        )
+        owner_uid = str(hr.get("user_id") or "")
+        if owner_uid and owner_uid in users_by_id:
+            users_by_id[owner_uid]["batches_count"] += 1
+
+    # Sort users newest signup first
+    users_list = sorted(
+        users_by_id.values(),
+        key=lambda u: str(u.get("created_at") or ""),
+        reverse=True,
+    )
+
+    # Merge explicit farmers table rows that don't have a user_id
+    farmers_list = list(users_list)
+    seen_farmer_emails = {str(u.get("email") or "").lower() for u in users_list if u.get("email")}
+    for f in raw_farmers:
+        if not isinstance(f, dict):
+            continue
+        f_uid = str(f.get("user_id") or "")
+        f_email = str(f.get("email") or "").lower()
+        if (f_uid and f_uid in users_by_id) or (f_email and f_email in seen_farmer_emails):
+            continue
+        farmers_list.append(
+            {
+                **f,
+                "full_name": f.get("name") or "Farmer",
+                "apiaries_count": sum(1 for a in enriched_apiaries if str(a.get("farmer_id") or "") == str(f.get("id") or "")),
+                "hives_count": sum(1 for h in enriched_hives if str(h.get("farmer_id") or "") == str(f.get("id") or "")),
+                "harvests_count": sum(1 for hr in enriched_harvests if str(hr.get("farmer_id") or "") == str(f.get("id") or "")),
+                "batches_count": 0,
+                "total_harvest_kg": round(
+                    sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests if str(hr.get("farmer_id") or "") == str(f.get("id") or "")),
+                    2,
+                ),
+                "locations": [f.get("location_name")] if f.get("location_name") else [],
+            }
+        )
+
+    cutoff_7d = datetime.now(timezone.utc) - timedelta(days=7)
+    new_signups_7d = 0
+    for u in users_list:
+        created = str(u.get("created_at") or "")
+        if created:
+            try:
+                dt = datetime.fromisoformat(created.replace("Z", "+00:00"))
+                if dt >= cutoff_7d:
+                    new_signups_7d += 1
+            except ValueError:
+                pass
+
+    total_honey_kg = round(sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests), 2)
+
+    return {
+        "configured": True,
+        "synced_at": datetime.now(timezone.utc).isoformat(),
+        "users": users_list,
+        "farmers": farmers_list,
+        "apiaries": enriched_apiaries,
+        "hives": enriched_hives,
+        "harvests": enriched_harvests,
+        "batches": enriched_batches,
+        "stats": {
+            "total_users": len(users_list),
+            "total_farmers": len(farmers_list),
+            "total_apiaries": len(enriched_apiaries),
+            "total_hives": len(enriched_hives),
+            "total_harvests": len(enriched_harvests),
+            "total_batches": len(enriched_batches),
+            "total_honey_kg": total_honey_kg,
+            "new_signups_7d": new_signups_7d,
+        },
+    }
+
+
+def register_admin_routes(app: FastAPI) -> None:
+    """Mount all BeeYield admin live aggregation endpoints onto the Vercel FastAPI app."""
+
+    @app.get("/api/v1/admin/beeyield-overview")
+    async def admin_beeyield_overview(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot, headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/dashboard-stats")
+    async def admin_dashboard_stats(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["stats"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/users")
+    @app.get("/api/v1/admin/accounts")
+    async def admin_list_users(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["users"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/farmers")
+    async def admin_list_farmers(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["farmers"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/apiaries")
+    async def admin_list_apiaries(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["apiaries"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/hives")
+    async def admin_list_hives(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["hives"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/harvests")
+    async def admin_list_harvests(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["harvests"], headers=ADMIN_CORS_HEADERS)
+
+    @app.get("/api/v1/admin/batches")
+    async def admin_list_batches(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(content=snapshot["batches"], headers=ADMIN_CORS_HEADERS)
+
+    @app.post("/api/v1/admin/sync-all")
+    async def admin_sync_all(request: Request):
+        _, err = await _require_admin_user(request)
+        if err:
+            return err
+        snapshot = await fetch_beeyield_admin_snapshot()
+        return JSONResponse(
+            content={"status": "synced", "synced_at": snapshot.get("synced_at"), "stats": snapshot["stats"]},
+            headers=ADMIN_CORS_HEADERS,
+        )

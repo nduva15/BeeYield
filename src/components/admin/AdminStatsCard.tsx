@@ -28,7 +28,7 @@ const AdminStatsCard: React.FC<AdminStatsCardProps> = ({
 }) => {
     return (
         <div className={cn(
-            "bg-white rounded-2xl p-5 shadow-sm border border-gray-100",
+            "bg-card rounded-xl p-5 shadow-sm border border-border hover:border-primary/60 transition-all",
             className
         )}>
             <div className="flex items-start justify-between gap-4">
@@ -50,8 +50,8 @@ const AdminStatsCard: React.FC<AdminStatsCardProps> = ({
                             <div className={cn(
                                 "flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-medium",
                                 trend.isPositive
-                                    ? "bg-green-100 text-green-600"
-                                    : "bg-red-100 text-red-600"
+                                    ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400"
+                                    : "bg-destructive/10 text-destructive"
                             )}>
                                 {trend.isPositive ? (
                                     <TrendingUp className="w-3 h-3" />

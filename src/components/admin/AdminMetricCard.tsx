@@ -19,33 +19,43 @@ const AdminMetricCard: React.FC<MetricCardProps> = ({
     trendDirection = 'up',
     description,
     icon: Icon,
-    className
+    className,
 }) => {
     return (
-        <div className={cn(
-            "bg-white rounded-[32px] border border-beeyield-green/5 p-8 flex flex-col justify-between h-full transition-all hover:shadow-2xl hover:shadow-beeyield-green/[0.03] hover:border-beeyield-gold/20 hover:-translate-y-1 relative overflow-hidden",
-            className
-        )}>
-            <div className="relative z-10 flex justify-between items-start">
-                <div className="p-3 bg-beeyield-cream/50 rounded-2xl text-beeyield-green shadow-sm border border-beeyield-green/5">
-                    <Icon className="w-5 h-5 stroke-[2.5]" />
+        <div
+            className={cn(
+                'rounded-xl border border-border bg-card shadow-sm p-5 flex flex-col justify-between h-full transition-all duration-200 hover:border-primary/60 hover:shadow-md relative overflow-hidden',
+                className,
+            )}
+        >
+            <div className="flex justify-between items-start gap-3">
+                <div className="p-2.5 bg-amber-500/10 rounded-lg text-[#f59e0b] border border-amber-500/20">
+                    <Icon className="w-4 h-4" />
                 </div>
                 {trend && (
-                    <div className={cn(
-                        "flex items-center gap-1.5 text-[10px] font-black uppercase tracking-widest px-3 py-1.5 rounded-full shadow-sm",
-                        trendDirection === 'up'
-                            ? "bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/5"
-                            : "bg-beeyield-orange/10 text-beeyield-orange border border-beeyield-orange/5"
-                    )}>
-                        {trendDirection === 'up' ? <TrendingUp className="w-3.5 h-3.5" /> : <TrendingDown className="w-3.5 h-3.5" />}
+                    <div
+                        className={cn(
+                            'flex items-center gap-1 text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md border',
+                            trendDirection === 'up'
+                                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
+                                : 'bg-destructive/10 text-destructive border-destructive/20',
+                        )}
+                    >
+                        {trendDirection === 'up' ? (
+                            <TrendingUp className="w-3 h-3" />
+                        ) : (
+                            <TrendingDown className="w-3 h-3" />
+                        )}
                         {trend}
                     </div>
                 )}
             </div>
 
-            <div className="relative z-10 mt-6 pt-2">
-                <h3 className="text-3xl font-black tracking-tighter text-beeyield-green leading-none">{value}</h3>
-                <p className="text-[11px] font-black uppercase tracking-[0.15em] text-beeyield-green/30 mt-3 whitespace-nowrap overflow-hidden text-ellipsis">
+            <div className="mt-4">
+                <h3 className="text-2xl font-bold tracking-tight text-foreground leading-none">
+                    {value}
+                </h3>
+                <p className="text-[11px] font-semibold text-muted-foreground mt-2 truncate">
                     {description || title}
                 </p>
             </div>

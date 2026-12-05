@@ -1085,7 +1085,7 @@ const AdminDashboard: React.FC = () => {
             children: [
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
                 { id: 'activity', label: 'Activity Log', icon: History },
-                { id: 'tracing', label: 'History', icon: Search },
+                { id: 'tracing', label: 'Tracing History', icon: Search },
             ]
         },
         {
@@ -1124,16 +1124,15 @@ const AdminDashboard: React.FC = () => {
             ]
         },
         {
-            id: 'recruitment',
+            id: 'recruitment-group',
             label: 'Recruitment',
             icon: Briefcase,
             children: [
-                { id: 'recruitment', label: 'Job Board', icon: Briefcase },
-                { id: 'recruitment', label: 'Applications', icon: Users },
+                { id: 'recruitment', label: 'Jobs & Applications', icon: Briefcase },
             ]
         },
-        { id: 'batches', label: 'History', icon: Database },
-        ...(isSuperAdmin ? [{ id: 'team', label: 'Team', icon: Shield }] : [])
+        { id: 'batches', label: 'Traceability Batches', icon: Database },
+        ...(isSuperAdmin ? [{ id: 'team', label: 'Team & Roles', icon: Shield }] : [])
     ];
 
     return (
@@ -1144,23 +1143,15 @@ const AdminDashboard: React.FC = () => {
                 onLogout={signOut}
                 navItems={navItems}
             >
-                <div className="space-y-8 animate-in fade-in duration-700">
-                    {/* Header Header */}
-                    <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-6">
-                        <div>
-                            <h1 className="text-4xl font-black text-beeyield-green tracking-tightest">Admin <span className="text-beeyield-gold italic">Dashboard</span></h1>
-                            <p className="text-beeyield-green/40 font-black text-[10px] mt-2">Management Console</p>
-                        </div>
-                    </div>
-
-                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-10">
+                <div className="space-y-5 animate-in fade-in duration-500">
+                    <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full space-y-6">
                         {/* Hide original TabsList as we use Sidebar */}
                         <div className="hidden">
                             <TabsList>
                                 <TabsTrigger value="overview">Overview</TabsTrigger>
                                 <TabsTrigger value="orders">Orders</TabsTrigger>
                                 <TabsTrigger value="products">Shop</TabsTrigger>
-                                <TabsTrigger value="batches">History</TabsTrigger>
+                                <TabsTrigger value="batches">Traceability Batches</TabsTrigger>
                                 <TabsTrigger value="farmers">Farmers</TabsTrigger>
                                 <TabsTrigger value="apiaries">Apiaries</TabsTrigger>
                                 <TabsTrigger value="hives">Hives</TabsTrigger>
@@ -1170,15 +1161,6 @@ const AdminDashboard: React.FC = () => {
                                 <TabsTrigger value="reference-library">Reference Library</TabsTrigger>
                                 {isSuperAdmin && <TabsTrigger value="team">Team</TabsTrigger>}
                             </TabsList>
-                        </div>
-
-                        {/* Announcement Banner */}
-                        <div className="bg-gradient-to-r from-beeyield-gold to-beeyield-orange rounded-[20px] px-6 py-3.5 flex items-center justify-between text-beeyield-green text-sm mb-4 shadow-lg shadow-beeyield-gold/20">
-                            <div className="flex items-center gap-3">
-                                <span className="text-xl">🐝</span>
-                                <span className="font-bold tracking-tight">Welcome to the new BeeYield dashboard. Updates are rolling out now.</span>
-                            </div>
-                            <button className="text-beeyield-green/60 hover:text-beeyield-green transition-colors">✕</button>
                         </div>
 
                         <TabsContent value="overview" className="space-y-6">
@@ -1357,7 +1339,7 @@ const AdminDashboard: React.FC = () => {
 
                             {/* Interactive Map (Refined) */}
                             <div className={cn(glass.section, "p-0 overflow-hidden")}>
-                                <div className="p-6 border-b border-[#F4D03F]/10 flex items-center justify-between bg-white z-10 relative">
+                                <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-muted/30 z-10 relative">
                                     <div>
                                         <h3 className={glass.sectionTitle}>Global Apiary Network</h3>
                                         <p className="text-xs text-muted-foreground mt-1">Live tracking of {apiaries.length} distribution zones.</p>
@@ -1386,7 +1368,7 @@ const AdminDashboard: React.FC = () => {
                                                 <div className="relative z-10 w-6 h-6 bg-amber-500 rounded-full border-2 border-white shadow-lg flex items-center justify-center text-white font-bold text-[10px]">
                                                     {idx + 1}
                                                 </div>
-                                                <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-white px-3 py-1.5 rounded-lg shadow-xl border border-[#F4D03F]/20 text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all z-50 pointer-events-none">
+                                                <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 bg-card text-foreground px-3 py-1.5 rounded-lg shadow-xl border border-border text-xs font-bold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all z-50 pointer-events-none">
                                                     {apiary.name}
                                                     <span className="block text-[9px] text-muted-foreground font-normal">{apiary.location_county || 'Unknown Location'}</span>
                                                 </div>
