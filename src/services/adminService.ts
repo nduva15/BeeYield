@@ -215,17 +215,37 @@ const TEST_EMAIL_DOMAINS = new Set([
     'localhost',
 ]);
 
-const TEST_EMAIL_PREFIXES = ['test', 'demo', 'mock', 'dummy', 'smoke', 'e2e', 'seed', 'fake', 'qa-test', 'qa_test'];
-const TEST_CODE_PREFIXES = ['test-', 'test_', 'demo-', 'demo_', 'mock-', 'mock_', 'seed-', 'seed_', 'smoke-', 'smoke_', 'e2e-', 'e2e_', 'dummy-', 'dummy_'];
+const TEST_EMAIL_PREFIXES = ['test', 'demo', 'mock', 'dummy', 'smoke', 'e2e', 'seed', 'fake', 'qa-test', 'qa_test', 'sandbox'];
+const TEST_CODE_PREFIXES = ['test-', 'test_', 'demo-', 'demo_', 'mock-', 'mock_', 'seed-', 'seed_', 'smoke-', 'smoke_', 'e2e-', 'e2e_', 'dummy-', 'dummy_', 'fake-', 'fake_', 'sim-', 'sim_'];
 const TEST_EXACT_LABELS = new Set([
-    'test', 'test user', 'test farmer', 'test apiary', 'test hive',
-    'demo', 'demo user', 'demo farmer', 'demo apiary',
-    'mock keeper', 'mock farm', 'dummy', 'dummy user', 'sample', 'john doe',
+    'test', 'test user', 'test customer', 'test buyer', 'test order', 'test farmer', 'test apiary', 'test hive', 'test product',
+    'demo', 'demo user', 'demo customer', 'demo buyer', 'demo order', 'demo farmer', 'demo apiary',
+    'mock', 'mock keeper', 'mock farm', 'mock order', 'mock user',
+    'fake', 'fake user', 'fake order', 'fake customer',
+    'dummy', 'dummy user', 'dummy order', 'sample', 'sample order', 'sample user',
+    'john doe', 'jane doe', 'test account',
 ]);
+const TEST_PHONES = new Set(['0700000000', '254700000000', '+254700000000', '0000000000', '1234567890', '+254712345678', '0712345678']);
+const TEST_TOKEN_REGEX = /\b(fake\s+order|test\s+order|demo\s+order|dummy\s+order|mock\s+order|smoke\s+test|e2e\s+test|simulated\s+payment|sandbox\s+test)\b/i;
 
 export function isTestAdminRecord(record: any): boolean {
     if (!record || typeof record !== 'object') return false;
-    if (record.is_test === true || record.is_demo === true) return true;
+    if (record.is_test === true || record.is_demo === true || record.is_simulated === true || record.is_mock === true) return true;
+
+    const statusFields = [
+        record.status,
+        record.payment_status,
+        record.payment_method,
+        record.payment_provider,
+        record.channel,
+    ];
+    for (const raw of statusFields) {
+        const s = String(raw || '').trim().toLowerCase();
+        if (!s) continue;
+        if (s === 'test' || s === 'mock' || s === 'fake' || s === 'simulated' || s === 'sandbox' || s === 'demo') {
+            return true;
+        }
+    }
 
     const emailFields = [
         record.email,
@@ -253,11 +273,25 @@ export function isTestAdminRecord(record: any): boolean {
                     local.startsWith(`${p}.`) ||
                     local.startsWith(`${p}_`) ||
                     local.startsWith(`${p}-`) ||
-                    local.startsWith(`${p}+`)
+                    local.startsWith(`${p}+`) ||
+                    new RegExp(`^${p}\\d+$`).test(local)
             ) ||
             local.startsWith('testuser') ||
-            local.startsWith('demouser')
+            local.startsWith('demouser') ||
+            local.startsWith('fakeuser')
         ) {
+            return true;
+        }
+    }
+
+    const phoneFields = [
+        record.phone,
+        record.customer_phone,
+        record.shipping_address?.phone,
+    ];
+    for (const raw of phoneFields) {
+        const normalizedPhone = String(raw || '').replace(/[\s\-()]/g, '');
+        if (normalizedPhone && TEST_PHONES.has(normalizedPhone)) {
             return true;
         }
     }
@@ -267,8 +301,15 @@ export function isTestAdminRecord(record: any): boolean {
         record.hive_code,
         record.order_number,
         record.invoice_number,
+        record.mpesa_receipt_number,
+        record.transaction_id,
+        record.reference,
+        record.payment_reference,
         record.name,
         record.full_name,
+        record.customer_name,
+        record.shipping_address?.full_name,
+        record.shipping_address?.name,
         record.farmer_name,
         record.apiary_name,
         record.farm_name,
@@ -280,6 +321,13 @@ export function isTestAdminRecord(record: any): boolean {
         if (!s) continue;
         if (TEST_EXACT_LABELS.has(s)) return true;
         if (TEST_CODE_PREFIXES.some((p) => s.startsWith(p))) return true;
+        if (TEST_TOKEN_REGEX.test(s)) return true;
+    }
+
+    const noteFields = [record.notes, record.message, record.description];
+    for (const raw of noteFields) {
+        const s = String(raw || '').trim();
+        if (s && TEST_TOKEN_REGEX.test(s)) return true;
     }
 
     return false;
@@ -368,7 +416,7 @@ export const adminService = {
     // ============== PRODUCTS ==============
     getProducts: async () => {
         try {
-            return await apiGet<any[]>('/admin/products');
+            return stripTestAdminRecords(await apiGet<any[]>('/admin/products'));
         } catch (error) {
             console.error("Failed to fetch products via API, falling back to direct Supabase", error);
             if (!supabase) throw new Error("Supabase not initialized", { cause: error });
@@ -376,10 +424,12 @@ export const adminService = {
                 .from('products')
                 .select('*, product_variants(*)');
             if (sbError) throw sbError;
-            return data.map(p => ({
-                ...p,
-                variants: p.product_variants || []
-            })) || [];
+            return stripTestAdminRecords(
+                (data || []).map(p => ({
+                    ...p,
+                    variants: p.product_variants || []
+                }))
+            );
         }
     },
 
@@ -597,8 +647,8 @@ export const adminService = {
 
     // ============== STOCK MOVEMENTS ==============
     getStockMovements: async () => {
-        try { return await apiGet<any[]>('/admin/stock-movements'); }
-        catch { return (await supabase?.from('stock_movements').select('*'))?.data || []; }
+        try { return stripTestAdminRecords(await apiGet<any[]>('/admin/stock-movements')); }
+        catch { return stripTestAdminRecords((await supabase?.from('stock_movements').select('*'))?.data || []); }
     },
 
     createStockMovement: async (data: any) => {

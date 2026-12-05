@@ -128,12 +128,41 @@ class BeeYieldAccountRelinkRequest(BaseModel):
 
 # --- Orders ---
 
+def _is_test_order(order: dict[str, Any]) -> bool:
+    if order.get("is_test") is True or order.get("is_demo") is True or order.get("is_simulated") is True:
+        return True
+    for key in ("status", "payment_status", "payment_method", "payment_provider"):
+        val = str(order.get(key) or "").strip().lower()
+        if val in ("test", "mock", "fake", "simulated", "sandbox", "demo"):
+            return True
+    shipping = order.get("shipping_address") if isinstance(order.get("shipping_address"), dict) else {}
+    for email_raw in (order.get("customer_email"), order.get("email"), shipping.get("email")):
+        e = str(email_raw or "").strip().lower()
+        if not e:
+            continue
+        local, _, domain = e.partition("@")
+        if domain in ("example.com", "example.org", "example.net", "test.com", "test.local", "mailinator.com", "localhost") or domain.endswith((".test", ".example", ".invalid")):
+            return True
+        if any(local == p or local.startswith(f"{p}.") or local.startswith(f"{p}_") or local.startswith(f"{p}-") or local.startswith(f"{p}+") for p in ("test", "demo", "mock", "dummy", "smoke", "e2e", "seed", "fake", "sandbox")):
+            return True
+    for label_raw in (order.get("order_number"), order.get("customer_name"), shipping.get("full_name"), shipping.get("name"), order.get("mpesa_receipt_number")):
+        s = str(label_raw or "").strip().lower()
+        if not s:
+            continue
+        if s in ("test", "test user", "test customer", "test order", "demo", "demo order", "fake order", "john doe", "jane doe", "dummy"):
+            return True
+        if s.startswith(("test-", "test_", "demo-", "demo_", "mock-", "mock_", "fake-", "fake_", "sim-", "sim_", "dummy-")):
+            return True
+    return False
+
+
 @router.get("/orders", response_model=list[dict[str, Any]])
 async def get_all_orders(current_admin: dict = Depends(check_admin_role), token: Optional[str] = Depends(get_token)):
     """
-    Get all orders. Requires admin.
+    Get all real (non-test/non-simulated) orders. Requires admin.
     """
-    orders = await db_select("orders", token=token)
+    raw_orders = await db_select("orders", token=token)
+    orders = [o for o in raw_orders if not _is_test_order(o)]
     for order in orders:
          if order.get("id"):
              order["items"] = await db_select("order_items", filters={"order_id": order["id"]}, token=token)

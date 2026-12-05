@@ -473,13 +473,9 @@ const AdminDashboard: React.FC = () => {
                 return s + (Number(b?.quantity_kg ?? 0) || 0);
             }, 0);
             const reconciledHarvestAndBatchKg = harvestedKgTotal + extraBatchKgTotal;
-            const totalHoneyKg = Math.max(
-                Number(ovStats?.total_honey_kg || 0),
-                Number(stats?.total_honey_kg || 0),
-                reconciledHarvestAndBatchKg,
-            );
+            const totalHoneyKg = reconciledHarvestAndBatchKg;
 
-            // Reconcile Shop revenue & pending order counts from live orders + payment ledger
+            // Compute Shop revenue & pending counts strictly from filtered real orders + real payments (no raw/test inflation)
             const computedOrderRevenue = ordersData.reduce((sum: number, o: any) => {
                 const st = String(o?.status || '').toLowerCase();
                 if (st === 'cancelled' || st === 'canceled' || st === 'refunded' || st === 'failed') return sum;
@@ -490,11 +486,7 @@ const AdminDashboard: React.FC = () => {
                 if (st !== 'completed' && st !== 'paid' && st !== 'succeeded' && st !== 'success') return sum;
                 return sum + (Number(p?.amount ?? 0) || 0);
             }, 0);
-            const reconciledRevenue = Math.max(
-                Number(stats?.total_revenue_kes || 0),
-                computedOrderRevenue,
-                computedPaymentRevenue,
-            );
+            const reconciledRevenue = Math.max(computedOrderRevenue, computedPaymentRevenue);
             const computedPendingOrders = ordersData.filter((o: any) => {
                 const st = String(o?.status || 'pending').toLowerCase();
                 return st === 'pending' || st === 'processing';
@@ -506,16 +498,16 @@ const AdminDashboard: React.FC = () => {
 
             setDashboardStats({
                 totalRevenue: reconciledRevenue,
-                pendingOrders: Math.max(Number(stats?.pending_orders || 0), computedPendingOrders),
+                pendingOrders: computedPendingOrders,
                 totalHoneyKg: Number(Number(totalHoneyKg || 0).toFixed(1)),
-                totalAcres: Math.max(Number(ovStats?.total_acres || 0), Number(stats?.total_acres || 0), computedPollinationAcres),
-                totalUsers: ovStats?.total_users ?? Math.max(usersData.length, stats?.total_users || 0),
-                totalApiaries: ovStats?.total_apiaries ?? Math.max(apiariesData.length, stats?.total_apiaries || 0),
-                totalHives: ovStats?.total_hives ?? Math.max(hivesData.length, stats?.total_hives || 0),
-                totalFarmers: ovStats?.total_farmers ?? Math.max(farmersData.length, (stats as any)?.total_farmers || 0),
-                totalHarvests: ovStats?.total_harvests ?? Math.max(harvestsData.length, (stats as any)?.total_harvests || 0),
-                categoryCounts: (stats as any)?.category_counts || {
-                    honey: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('honey')).length || productsData.length,
+                totalAcres: Math.max(Number(ovStats?.total_acres || 0), computedPollinationAcres),
+                totalUsers: ovStats?.total_users ?? usersData.length,
+                totalApiaries: ovStats?.total_apiaries ?? apiariesData.length,
+                totalHives: ovStats?.total_hives ?? hivesData.length,
+                totalFarmers: ovStats?.total_farmers ?? farmersData.length,
+                totalHarvests: ovStats?.total_harvests ?? harvestsData.length,
+                categoryCounts: {
+                    honey: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('honey')).length,
                     learn: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('learn')).length,
                     sensors: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('sensor') || String(p?.category || '').toLowerCase().includes('iot')).length,
                 }
