@@ -159,8 +159,8 @@ export default function ForageZonesView({
           data.map((d: any) => ({
             id: d.id,
             name: normalizeApiaryName(d.name),
-            latitude: d.latitude || -2.409,
-            longitude: d.longitude || 37.967,
+            latitude: d.latitude ?? null,
+            longitude: d.longitude ?? null,
           }))
         );
         setApiaries(clean);
