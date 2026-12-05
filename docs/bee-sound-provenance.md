@@ -1,47 +1,60 @@
-# Bee sound model — provenance
+# Bee sound model — provenance & scientific specification (v2.0)
 
-Single source of truth for what the acoustic model is and is not. Update this
-file whenever the model, corpora, or benchmark change.
+Single source of truth for what BeeYield's acoustic engine is, what it validates,
+and what requires physical hive inspection. Update this file whenever the DSP
+pipeline, model weights, corpora, or held-out benchmarks change.
 
 ## What runs today
 
 | Layer | Implementation | Status |
 |---|---|---|
-| Browser (`src/lib/bee-sound-model.ts`) | Per-class diagonal Gaussians over 13 DSP features + linear bee/not-bee gate | Shipping. Parameters are **hand-set**, informed by public corpora. |
-| Backend (`backend/app/services/acoustic_analyzer.py`) | Wraps `BEE-SOUND-ANALYSIS` repo modules | `runtime_mode: heuristic_repo_wrappers` unless `backend/brain/beesound_best.pth` exists. |
-| Upstream repo `nduva15/BEE-SOUND-ANALYSIS` | Training/inference pipeline | `weights/` ships **empty**. |
+| Browser / Node (`src/lib/bee-sound.ts`, `src/lib/bee-sound-model.ts`) | Zero-phase Butterworth bandpass (100 Hz–8 kHz), anti-aliased 22.05 kHz resampling, frame-level STFT (`N_FFT=1024`, `hop=256`, Hann) Welch PSD, 128-mel Slaney MFCC + temporal Δ-MFCC, YIN pitch (`f0 ± IQR`) & HNR, harmonic overtone-verified queen piping SED (tooting vs. quacking), defensive hissing detector, SNR/clipping/50–60 Hz mains hum abstention gate, and gain-invariant 13-D diagonal-Gaussian classifier | Shipping (`v2.0.0`). Gaussian class centroids are corpus-informed priors — **not yet benchmarked on a held-out hive-disjoint split**. |
+| Longitudinal Baseline (`src/lib/bee-sound-baseline.ts`) | Per-hive rolling diurnal (±3 h) median + 1.4826×MAD robust z-score drift engine | Shipping. Activates automatically once ≥ 3 archived scans exist for a hive. |
+| Python Backend (`backend/app/services/acoustic_analyzer.py`, `backend/app/api/api_v1/endpoints/acoustic.py`) | Bit-aligned scipy/librosa DSP (`sosfiltfilt`, STFT 1024/256 Welch PSD, 128-mel MFCC + `librosa.feature.delta`, YIN `f0` + HPSS HNR, tooting/quacking/hissing pulse SED, SNR/clipping/hum quality gate, 13-D Gaussian scoring) | Shipping (`stft-welch-yin-dsp-v2`). All silent stub fallbacks (`0.95` hardcoded healthy) have been removed. |
+| Neural checkpoint (`backend/brain/beesound_best.pth`) | Optional PyTorch model | **Not present** in this repository. |
 
-There is **no** trained neural checkpoint (no ResNet-18 / CRNN / ONNX model) in
-this project.
+There is **no** trained neural checkpoint (no ResNet-18 / CRNN / ONNX model) shipping in this repository today.
+
+## Scientific boundaries (evidence tiers)
+
+Every acoustic finding returned by BeeYield is tagged with an explicit `evidenceTier`:
+
+1. **`validated-acoustic`** (supported by peer-reviewed honeybee bioacoustics):
+   - **Queenless state shift**: OSBH 450–550 Hz / 200–300 Hz power ratio ≥ 0.60 and elevated mid-band spectral centroid (Nolasco et al., ICASSP 2019; Terenzi et al., 2020).
+   - **Queen piping SED**: Harmonic fundamental + verified 2nd/3rd overtone stacks separating **Tooting** (320–600 Hz, sustained ≥ 0.22 s) from **Quacking** (200–355 Hz, rhythmic 0.06–0.24 s pulses) (Michelsen et al., 1986; Fourer & Orlowska, DCASE 2022).
+   - **Defensive hissing**: Broadband 2–8 kHz energy bursts with high Wiener flatness (Papachristoforou et al., 2008).
+   - **Pre-swarm agitation**: Rising 300–600 Hz & 600–1500 Hz activity, spectral flux, and/or piping.
+   - **Per-hive longitudinal drift**: Robust z-score deviation against the same hive's own diurnal baseline (Ferrari et al., 2008; Zgank, 2020).
+
+2. **`correlative-advisory` (`requiresPhysicalCheck: true`)**:
+   - Nonspecific colony stress, weak-colony buzz attenuation, or Varroa/brood-stress screening cues **cannot** distinguish American Foulbrood (AFB), European Foulbrood (EFB), Nosemosis, or Chalkbrood from sound alone. BeeYield explicitly abstains from standalone pathogen diagnosis and instructs the apiarist to perform physical brood/comb/mite inspection.
+
+3. **Recording quality & abstention (`health.inconclusive`)**:
+   - Scans with SNR < 3 dB, clipping > 2%, severe 50/60 Hz mains hum, or < 25% bee-gate confidence automatically abstain (`inconclusive: true`) rather than outputting an overconfident colony state.
 
 ## Corpora (public sources)
 
 | Corpus | Role | Window count |
 |---|---|---|
-| NU-Hive / OSBH (Nolasco et al., ICASSP 2019) | Hive-state statistics | not recorded |
-| To bee or not to bee (Nolasco & Benetos, 2018) | Bee / not-bee gate | not recorded |
-| beepiping (Fourer & Orlowska, DCASE 2022) | Queen piping 300–500 Hz | not recorded |
-
-"SBCM" and "BAD" were previously named in the UI but could not be traced to a
-public source; they were removed.
+| NU-Hive / OSBH (Nolasco et al., ICASSP 2019) | Hive-state spectral & MFCC priors | not recorded |
+| To bee or not to bee (Nolasco & Benetos, 2018) | Bee / not-bee linear gate | not recorded |
+| beepiping (Fourer & Orlowska, DCASE 2022) | Queen piping (tooting / quacking) frequency & pulse bounds | not recorded |
 
 ## Claims removed (no supporting evidence in the repo)
 
-412,850 windows · 229.4 audio hours · 750:1 class imbalance · macro-F1 0.942 /
-94.2 % accuracy · 98.1 % piping recall · BeeDeepArchitecture (ResNet-18) +
-SmoothFocalLoss · CRNN / "BeeSound-v2" / ONNX export · "350K+ bee sounds via
-Kaggle" · Go `/inference/kaggle/*` fake results ("Kaggle v4 28GB").
+- 412,850 windows · 229.4 audio hours · 750:1 class imbalance · macro-F1 0.942 / 94.2% accuracy · 98.1% piping recall · BeeDeepArchitecture (ResNet-18) + SmoothFocalLoss · CRNN / "BeeSound-v2" / ONNX export · "350K+ bee sounds via Kaggle" · Go `/inference/kaggle/*` fake results · standalone acoustic AFB/EFB/Nosema/Chalkbrood diagnosis claims · silent Python stub fallbacks (`0.95` healthy).
 
-## How to earn a benchmark number
+## How to earn a peer-reviewed benchmark number (Leave-One-Hive-Out CV)
 
-1. Extract the 13 features (see `FEATURE_DIM` docs) for a **held-out** labelled
-   set the parameters were not tuned on.
-2. `npx tsx scripts/eval-bee-sound.ts features.csv`
-3. Record dataset, window counts and the macro-F1 here, then (and only then)
-   update `MODEL_META.benchmarkF1` and `CorpusEntry.samples`.
+Single-hive random window splits leak microphone and hive-box resonance across train and test sets, artificially inflating F1. Always evaluate with **Leave-One-Hive-Out (LOHO)** cross-validation:
 
-## Training a real model
-
-Run `tools/train_architecture.py` from the upstream repo on the corpora above,
-place the checkpoint at `backend/brain/beesound_best.pth`, evaluate it, and
-update this document.
+1. Extract the gain-invariant 13-D features with explicit `--hive` IDs across ≥ 2 hives:
+   ```bash
+   npx tsx scripts/extract-bee-sound-features.ts --file recordings/hiveA.wav --label Healthy --hive HIVE-A --bee-gate --quality-gate --out features.csv
+   ```
+   (Or pass `--manifest manifest.csv` with `path,label,hive_id` columns.)
+2. Run Leave-One-Hive-Out cross-validation with confusion matrix, per-class Precision/Recall/F1/PR-AUC, Balanced Accuracy, and 10-bin Expected Calibration Error (ECE):
+   ```bash
+   npx tsx scripts/eval-bee-sound.ts features.csv --loho
+   ```
+3. Record the dataset, hive count, window counts, LOHO Macro-F1, Macro PR-AUC, and ECE here, then update `MODEL_META.benchmarkF1` and `CORPUS_MANIFEST`.

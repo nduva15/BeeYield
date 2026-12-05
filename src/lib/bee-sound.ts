@@ -1,17 +1,21 @@
 /**
- * BeeYield acoustic analysis engine.
+ * BeeYield Scientific Bioacoustics Engine (v2.0).
  *
- * Direct TypeScript port of the BEE-SOUND-ANALYSIS pipeline
- * (github.com/nduva15/BEE-SOUND-ANALYSIS) so the exact same signal chain and
- * decision thresholds run client-side in the browser (corpus-calibrated, not
- * independently benchmarked — see docs/bee-sound-provenance.md):
- *
- *   pipeline/segmenter.py  -> segmentAudio()      2.0 s windows, 0.5 s overlap, 22 050 Hz
- *   pipeline/cleaner.py    -> bandpass()          Butterworth-equivalent 100 Hz – 8 kHz
- *   models/species_id.py   -> identifySpecies()   wingbeat fundamental matching
- *   models/health_state.py -> classifyHealth()    128-mel MFCC + corpus Gaussian model
- *   models/event_detector.py -> detectPiping()    300–500 Hz queen-piping band matching
- *   modules/osbh_engine.py -> inferDiseases()     acoustic disease risk indicators
+ * Signal chain (matching backend/app/services/acoustic_analyzer.py):
+ *   1. Pre-filter quality inspection: clipping ratio, 50/60 Hz mains hum check.
+ *   2. Anti-aliased resampling to 22 050 Hz mono (low-pass at 0.45 * targetSr before decimation).
+ *   3. Zero-phase 4th-order Butterworth-equivalent bandpass (100 Hz – 8 kHz via filtfilt).
+ *   4. 2.0 s overlapping analysis windows (0.5 s overlap) decomposed via frame-level STFT
+ *      (N_FFT = 1024 ≈ 46.4 ms, hop = 256 ≈ 11.6 ms, Hann window):
+ *        - Welch Power Spectral Density (PSD) for low-variance band ratios, centroid, rolloff,
+ *          Wiener flatness, and normalized spectral entropy.
+ *        - 128-band Slaney log-mel -> 13 MFCCs per frame -> true temporal Δ-MFCC RMS energy.
+ *        - YIN harmonic pitch estimation (f0 in 100–650 Hz) + Harmonic-to-Noise Ratio (HNR).
+ *        - Harmonic overtone-verified queen piping SED (Tooting vs. Quacking) & defensive hissing.
+ *   5. Gain-invariant 13-D feature vector -> Bee/Not-Bee gate + SNR/clipping abstention gate
+ *      -> calibrated diagonal-Gaussian colony state classifier.
+ *   6. Evidence-tiered findings separating validated bioacoustic markers from correlative
+ *      physical-inspection advisories (never claiming standalone acoustic diagnosis of AFB/Nosema).
  */
 
 import {
@@ -20,6 +24,8 @@ import {
   mfccFromMel,
   voteClassifications,
   HEALTH_CLASSES,
+  STFT_N_FFT,
+  STFT_HOP,
   type Classification,
   type HealthState as ModelHealthState,
 } from "./bee-sound-model";
@@ -29,7 +35,8 @@ export const WINDOW_SEC = 2.0;
 export const OVERLAP_SEC = 0.5;
 export const BAND_LOW = 100;
 export const BAND_HIGH = 8000;
-export const PIPING_BAND: [number, number] = [300, 500];
+export const PIPING_BAND: [number, number] = [300, 600];
+export const OSBH_ALERT_RATIO = 0.6;
 
 export type SegmentFeatures = {
   index: number;
@@ -39,26 +46,52 @@ export type SegmentFeatures = {
   spectralCentroid: number;
   spectralRolloff: number;
   spectralFlatness: number;
+  spectralEntropy: number;
+  spectralFlux: number;
   dominantFreq: number;
+  fundamentalHz: number;
+  fundamentalIqrHz: number;
+  harmonicity: number;
+  hnrDb: number;
   bandEnergy: Record<string, number>;
   pipingScore: number;
-  /** Summed spectral magnitude in the 200–300 Hz band (OSBH "250 Hz" reference). */
+  tootingEvents: number;
+  quackingEvents: number;
+  hissingScore: number;
+  hissingDetected: boolean;
+  /** Welch PSD power in 200–300 Hz band (OSBH "250 Hz" reference). */
   osbhLow: number;
-  /** Summed spectral magnitude in the 450–550 Hz band (OSBH "500 Hz" alert band). */
+  /** Welch PSD power in 450–550 Hz band (OSBH "500 Hz" alert band). */
   osbhHigh: number;
   mfcc: number[];
+  deltaMfccEnergy: number;
   modelVector: number[];
   classification: Classification;
 };
 
 export type HealthState = ModelHealthState;
 
+export type EvidenceTier = "validated-acoustic" | "correlative-advisory";
+
 export type DiseaseRisk = {
   name: string;
   score: number; // 0..1
   severity: "low" | "moderate" | "high";
+  evidenceTier: EvidenceTier;
+  requiresPhysicalCheck: boolean;
   rationale: string;
   acousticMarker: string;
+};
+
+export type SignalQualityReport = {
+  snrDb: number;
+  clippingRatio: number;
+  mainsHumDetected: boolean;
+  mainsHumHz: number | null;
+  hnrDb: number;
+  qualityGrade: "good" | "fair" | "poor";
+  inconclusive: boolean;
+  inconclusiveReason?: string;
 };
 
 export type AnalysisResult = {
@@ -71,10 +104,22 @@ export type AnalysisResult = {
     spectralCentroid: number;
     spectralRolloff: number;
     spectralFlatness: number;
+    spectralEntropy: number;
+    spectralFlux: number;
     dominantFreq: number;
+    fundamentalHz: number;
+    fundamentalIqrHz: number;
+    harmonicity: number;
+    hnrDb: number;
     bandEnergy: Record<string, number>;
   };
-  species: { name: string; confidence: number };
+  quality: SignalQualityReport;
+  species: {
+    name: string;
+    confidence: number;
+    cladeNote: string;
+    abstained: boolean;
+  };
   health: {
     state: HealthState;
     confidence: number;
@@ -82,17 +127,30 @@ export type AnalysisResult = {
     beeConfidence: number;
     windowsAnalyzed: number;
     windowsRejected: number;
+    inconclusive: boolean;
+    inconclusiveReason?: string;
   };
-  piping: { detected: boolean; confidence: number; events: number };
-  /** OSBH AudioHealth rule: 500 Hz / 250 Hz band-energy ratio (alert at ≥ OSBH_ALERT_RATIO). */
+  piping: {
+    detected: boolean;
+    confidence: number;
+    events: number;
+    tootingEvents: number;
+    quackingEvents: number;
+    peakHarmonicHz: number | null;
+  };
+  hissing: {
+    detected: boolean;
+    confidence: number;
+    events: number;
+  };
+  /** OSBH AudioHealth rule: Welch PSD 450–550 Hz / 200–300 Hz power ratio. */
   osbh: { state: "ACTIVE" | "QUEEN_MISSING" | "LOW_ACTIVITY"; ratio: number; thresholdMet: boolean };
+  /** Evidence-tiered acoustic findings & physical-inspection advisories. */
   diseases: DiseaseRisk[];
   spectrum: { freq: number; magnitude: number }[];
   waveform: number[];
-  inferenceMode: "corpus-gaussian-mfcc";
+  inferenceMode: "stft-welch-yin-gaussian-v2";
 };
-
-export const OSBH_ALERT_RATIO = 0.6;
 
 export type ReferenceClip = {
   id: string;
@@ -103,14 +161,22 @@ export type ReferenceClip = {
   description: string;
 };
 
-/**
- * Reference audio the user can load with one click. Intentionally empty: no clip
- * URL has been verified to exist upstream. Add entries only after confirming the
- * file is reachable and its label is documented; the UI hides the panel when empty.
- */
 export const REFERENCE_CLIPS: ReferenceClip[] = [];
 
 /* ------------------------------------------------------------------ FFT ---- */
+
+const hannCache = new Map<number, Float32Array>();
+function getHannWindow(n: number): Float32Array {
+  const existing = hannCache.get(n);
+  if (existing) return existing;
+  const w = new Float32Array(n);
+  const denom = Math.max(1, n - 1);
+  for (let i = 0; i < n; i++) {
+    w[i] = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / denom);
+  }
+  hannCache.set(n, w);
+  return w;
+}
 
 function fft(re: Float32Array, im: Float32Array) {
   const n = re.length;
@@ -130,15 +196,16 @@ function fft(re: Float32Array, im: Float32Array) {
     for (let i = 0; i < n; i += len) {
       let curRe = 1;
       let curIm = 0;
-      for (let k = 0; k < len / 2; k++) {
+      const halfLen = len >> 1;
+      for (let k = 0; k < halfLen; k++) {
         const uRe = re[i + k];
         const uIm = im[i + k];
-        const vRe = re[i + k + len / 2] * curRe - im[i + k + len / 2] * curIm;
-        const vIm = re[i + k + len / 2] * curIm + im[i + k + len / 2] * curRe;
+        const vRe = re[i + k + halfLen] * curRe - im[i + k + halfLen] * curIm;
+        const vIm = re[i + k + halfLen] * curIm + im[i + k + halfLen] * curRe;
         re[i + k] = uRe + vRe;
         im[i + k] = uIm + vIm;
-        re[i + k + len / 2] = uRe - vRe;
-        im[i + k + len / 2] = uIm - vIm;
+        re[i + k + halfLen] = uRe - vRe;
+        im[i + k + halfLen] = uIm - vIm;
         const nextRe = curRe * wRe - curIm * wIm;
         curIm = curRe * wIm + curIm * wRe;
         curRe = nextRe;
@@ -147,37 +214,24 @@ function fft(re: Float32Array, im: Float32Array) {
   }
 }
 
-function magnitudeSpectrum(frame: Float32Array): Float32Array {
-  let size = 1;
-  while (size < frame.length) size <<= 1;
-  const re = new Float32Array(size);
-  const im = new Float32Array(size);
-  // Hann window (librosa default)
-  for (let i = 0; i < frame.length; i++) {
-    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / (frame.length - 1));
-    re[i] = frame[i] * w;
-  }
+function frameMagnitudeSpectrum(frame: Float32Array, fftSize = STFT_N_FFT): Float32Array {
+  const n = Math.min(frame.length, fftSize);
+  const win = getHannWindow(n);
+  const re = new Float32Array(fftSize);
+  const im = new Float32Array(fftSize);
+  for (let i = 0; i < n; i++) re[i] = frame[i] * win[i];
   fft(re, im);
-  const half = size / 2;
+  const half = fftSize >> 1;
   const mag = new Float32Array(half);
   for (let i = 0; i < half; i++) mag[i] = Math.hypot(re[i], im[i]);
   return mag;
 }
 
-/* ----------------------------------------------------- cleaner.py port ---- */
+/* ------------------------------------------- zero-phase IIR filtering ---- */
 
-/** Cascaded biquad band-pass — equivalent of scipy.signal.butter(4, band). */
-export function bandpass(input: Float32Array, sr: number, low = BAND_LOW, high = BAND_HIGH): Float32Array {
-  let out = biquad(input, sr, low, "highpass");
-  out = biquad(out, sr, low, "highpass");
-  out = biquad(out, sr, high, "lowpass");
-  out = biquad(out, sr, high, "lowpass");
-  return out;
-}
-
-function biquad(x: Float32Array, sr: number, f0: number, type: "lowpass" | "highpass"): Float32Array {
-  const q = Math.SQRT1_2;
-  const w0 = (2 * Math.PI * f0) / sr;
+function biquadForward(x: Float32Array, sr: number, f0: number, type: "lowpass" | "highpass", q = Math.SQRT1_2): Float32Array {
+  const clampedF0 = Math.max(1, Math.min(sr * 0.49, f0));
+  const w0 = (2 * Math.PI * clampedF0) / sr;
   const cos = Math.cos(w0);
   const alpha = Math.sin(w0) / (2 * q);
   let b0: number, b1: number, b2: number;
@@ -193,23 +247,143 @@ function biquad(x: Float32Array, sr: number, f0: number, type: "lowpass" | "high
   const a0 = 1 + alpha;
   const a1 = -2 * cos;
   const a2 = 1 - alpha;
+  const nb0 = b0 / a0, nb1 = b1 / a0, nb2 = b2 / a0, na1 = a1 / a0, na2 = a2 / a0;
+
   const y = new Float32Array(x.length);
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
   for (let i = 0; i < x.length; i++) {
-    const v = (b0 / a0) * x[i] + (b1 / a0) * x1 + (b2 / a0) * x2 - (a1 / a0) * y1 - (a2 / a0) * y2;
-    x2 = x1; x1 = x[i]; y2 = y1; y1 = v;
+    const xi = x[i];
+    const v = nb0 * xi + nb1 * x1 + nb2 * x2 - na1 * y1 - na2 * y2;
+    x2 = x1; x1 = xi; y2 = y1; y1 = v;
     y[i] = v;
   }
   return y;
 }
 
-/** Spectral-subtraction noise floor removal (cleaner.remove_noise). */
+/** Forward-backward zero-phase filtering (equivalent to scipy.signal.filtfilt). */
+function biquadZeroPhase(x: Float32Array, sr: number, f0: number, type: "lowpass" | "highpass"): Float32Array {
+  const fwd = biquadForward(x, sr, f0, type);
+  const rev = new Float32Array(fwd.length);
+  for (let i = 0; i < fwd.length; i++) rev[i] = fwd[fwd.length - 1 - i];
+  const bwd = biquadForward(rev, sr, f0, type);
+  const out = new Float32Array(bwd.length);
+  for (let i = 0; i < bwd.length; i++) out[i] = bwd[bwd.length - 1 - i];
+  return out;
+}
+
+/** Zero-phase 4th-order Butterworth-equivalent bandpass (100 Hz – 8 kHz). */
+export function bandpass(input: Float32Array, sr: number, low = BAND_LOW, high = BAND_HIGH): Float32Array {
+  if (input.length < 16) return Float32Array.from(input);
+  let out = biquadZeroPhase(input, sr, low, "highpass");
+  out = biquadZeroPhase(out, sr, high, "lowpass");
+  return out;
+}
+
+/** Spectral-subtraction floor removal on a Welch PSD / magnitude spectrum. */
 export function denoise(mag: Float32Array, floorPct = 0.1): Float32Array {
   const sorted = Float32Array.from(mag).sort();
   const floor = sorted[Math.floor(sorted.length * floorPct)] || 0;
   const out = new Float32Array(mag.length);
   for (let i = 0; i < mag.length; i++) out[i] = Math.max(mag[i] - floor, 0);
   return out;
+}
+
+/** Anti-aliased resampling: low-pass filters below Nyquist before downsampling. */
+function resample(audio: Float32Array, from: number, to: number): Float32Array {
+  if (from === to || audio.length === 0) return audio;
+  const source = from > to ? biquadZeroPhase(audio, from, to * 0.45, "lowpass") : audio;
+  const ratio = to / from;
+  const out = new Float32Array(Math.max(1, Math.floor(source.length * ratio)));
+  for (let i = 0; i < out.length; i++) {
+    const src = i / ratio;
+    const i0 = Math.floor(src);
+    const i1 = Math.min(source.length - 1, i0 + 1);
+    const t = src - i0;
+    out[i] = source[i0] * (1 - t) + source[i1] * t;
+  }
+  return out;
+}
+
+/* ---------------------------------------------- YIN harmonic pitch/HNR ---- */
+
+/**
+ * YIN fundamental frequency estimator (de Cheveigné & Kawahara, 2002)
+ * over the insect bioacoustic range [100 Hz, 650 Hz].
+ * Returns { f0, harmonicity (0..1), hnrDb }.
+ */
+function estimateYinPitch(frame: Float32Array, sr: number, fMin = 100, fMax = 650): {
+  f0: number;
+  harmonicity: number;
+  hnrDb: number;
+} {
+  const maxTau = Math.min(Math.floor(sr / fMin), Math.floor(frame.length / 2) - 1);
+  const minTau = Math.max(2, Math.floor(sr / fMax));
+  if (maxTau <= minTau + 2) return { f0: 0, harmonicity: 0, hnrDb: -20 };
+
+  const half = frame.length - maxTau;
+  const diff = new Float32Array(maxTau + 1);
+  for (let tau = 1; tau <= maxTau; tau++) {
+    let sum = 0;
+    for (let i = 0; i < half; i++) {
+      const d = frame[i] - frame[i + tau];
+      sum += d * d;
+    }
+    diff[tau] = sum;
+  }
+
+  // Cumulative mean normalized difference function (CMNDF)
+  const cmndf = new Float32Array(maxTau + 1);
+  cmndf[0] = 1;
+  let runningSum = 0;
+  for (let tau = 1; tau <= maxTau; tau++) {
+    runningSum += diff[tau];
+    cmndf[tau] = runningSum > 1e-12 ? (diff[tau] * tau) / runningSum : 1;
+  }
+
+  // Find lowest-tau dip below threshold, else global minimum in [minTau, maxTau]
+  const threshold = 0.25;
+  let bestTau = minTau;
+  let bestVal = cmndf[minTau];
+  let foundDip = false;
+  for (let tau = minTau; tau <= maxTau; tau++) {
+    if (cmndf[tau] < threshold) {
+      while (tau + 1 <= maxTau && cmndf[tau + 1] < cmndf[tau]) tau++;
+      bestTau = tau;
+      bestVal = cmndf[tau];
+      foundDip = true;
+      break;
+    }
+    if (cmndf[tau] < bestVal) {
+      bestVal = cmndf[tau];
+      bestTau = tau;
+    }
+  }
+
+  // Parabolic interpolation for sub-sample pitch precision
+  let refinedTau = bestTau;
+  if (bestTau > minTau && bestTau < maxTau) {
+    const s0 = cmndf[bestTau - 1];
+    const s1 = cmndf[bestTau];
+    const s2 = cmndf[bestTau + 1];
+    const denom = 2 * (s0 - 2 * s1 + s2);
+    if (Math.abs(denom) > 1e-9) {
+      refinedTau = bestTau + (s0 - s2) / denom;
+    }
+  }
+
+  const harmonicity = Math.max(0, Math.min(1, 1 - Math.min(1, bestVal)));
+  const hnrLinear = harmonicity / Math.max(1 - harmonicity, 0.01);
+  const hnrDb = Math.max(-20, Math.min(30, 10 * Math.log10(Math.max(hnrLinear, 1e-3))));
+  const f0 = foundDip || harmonicity >= 0.45 ? sr / Math.max(minTau, refinedTau) : 0;
+
+  return { f0, harmonicity, hnrDb };
+}
+
+function medianAndIqr(values: number[]): { median: number; iqr: number } {
+  if (values.length === 0) return { median: 0, iqr: 0 };
+  const sorted = [...values].sort((a, b) => a - b);
+  const at = (p: number) => sorted[Math.min(sorted.length - 1, Math.max(0, Math.floor(p * (sorted.length - 1))))];
+  return { median: at(0.5), iqr: Math.max(0, at(0.75) - at(0.25)) };
 }
 
 /* --------------------------------------------------- segmenter.py port ---- */
@@ -225,7 +399,48 @@ export function segmentAudio(audio: Float32Array, sr: number): Float32Array[] {
   return out;
 }
 
-/* ------------------------------------------------- feature extraction ---- */
+/* ------------------------------------------- pre-filter quality checks ---- */
+
+function inspectRawQuality(rawAudio: Float32Array, rawSr: number): {
+  clippingRatio: number;
+  mainsHumDetected: boolean;
+  mainsHumHz: number | null;
+} {
+  let clipped = 0;
+  for (let i = 0; i < rawAudio.length; i++) {
+    if (Math.abs(rawAudio[i]) >= 0.99) clipped++;
+  }
+  const clippingRatio = rawAudio.length > 0 ? clipped / rawAudio.length : 0;
+
+  // Check for narrowband 50 Hz or 60 Hz AC mains hum before high-pass filtering
+  const checkLen = Math.min(rawAudio.length, 4096);
+  let fftSize = 1024;
+  while (fftSize < checkLen && fftSize < 4096) fftSize <<= 1;
+  const mag = frameMagnitudeSpectrum(rawAudio.subarray(0, checkLen), fftSize);
+  const binHz = rawSr / fftSize;
+
+  const bandMean = (lo: number, hi: number) => {
+    const b0 = Math.max(1, Math.floor(lo / binHz));
+    const b1 = Math.min(mag.length - 1, Math.ceil(hi / binHz));
+    let sum = 0;
+    let cnt = 0;
+    for (let b = b0; b <= b1; b++) { sum += mag[b] * mag[b]; cnt++; }
+    return cnt > 0 ? sum / cnt : 0;
+  };
+
+  const p50 = bandMean(47, 53);
+  const p60 = bandMean(57, 63);
+  const pRef = Math.max(bandMean(70, 120), 1e-12);
+  const ratio50 = p50 / pRef;
+  const ratio60 = p60 / pRef;
+
+  const mainsHumDetected = ratio50 > 12 || ratio60 > 12;
+  const mainsHumHz = mainsHumDetected ? (ratio50 >= ratio60 ? 50 : 60) : null;
+
+  return { clippingRatio, mainsHumDetected, mainsHumHz };
+}
+
+/* ------------------------------------------------- STFT feature extraction ---- */
 
 const BANDS: Record<string, [number, number]> = {
   "100-200": [100, 200],
@@ -237,77 +452,254 @@ const BANDS: Record<string, [number, number]> = {
   "3000-8000": [3000, 8000],
 };
 
-function bandSum(mag: Float32Array, sr: number, size: number, lo: number, hi: number) {
-  const binHz = sr / size;
+function bandPowerSum(psd: Float32Array, sr: number, fftSize: number, lo: number, hi: number) {
+  const binHz = sr / fftSize;
   let s = 0;
-  for (let i = Math.max(1, Math.floor(lo / binHz)); i <= Math.min(mag.length - 1, Math.ceil(hi / binHz)); i++) s += mag[i];
+  for (let i = Math.max(1, Math.floor(lo / binHz)); i <= Math.min(psd.length - 1, Math.ceil(hi / binHz)); i++) {
+    s += psd[i];
+  }
   return s;
 }
 
+/** Check harmonic overtone support at 2*f0 for a candidate piping fundamental f0. */
+function harmonicSupportRatio(mag: Float32Array, sr: number, fftSize: number, f0: number): number {
+  const binHz = sr / fftSize;
+  const peakAround = (freq: number, tolHz = 28) => {
+    const b0 = Math.max(1, Math.floor((freq - tolHz) / binHz));
+    const b1 = Math.min(mag.length - 1, Math.ceil((freq + tolHz) / binHz));
+    let p = 0;
+    for (let b = b0; b <= b1; b++) if (mag[b] > p) p = mag[b];
+    return p;
+  };
+  const p1 = peakAround(f0, 25);
+  const p2 = peakAround(f0 * 2, 40);
+  const noiseFloor = peakAround(f0 * 1.5, 35) + 1e-6;
+  return (p1 + 0.7 * p2) / (2 * noiseFloor);
+}
+
 export function extractFeatures(segment: Float32Array, sr: number, index: number, startSec: number): SegmentFeatures {
-  // Time-domain
+  // Time-domain RMS & ZCR
   let sumSq = 0;
   let crossings = 0;
   for (let i = 0; i < segment.length; i++) {
     sumSq += segment[i] * segment[i];
     if (i > 0 && ((segment[i] >= 0 && segment[i - 1] < 0) || (segment[i] < 0 && segment[i - 1] >= 0))) crossings++;
   }
-  const rms = Math.sqrt(sumSq / segment.length);
-  const zcr = crossings / segment.length;
+  const rms = Math.sqrt(sumSq / Math.max(1, segment.length));
+  const zcr = crossings / Math.max(1, segment.length);
 
-  // Frequency-domain
-  const raw = magnitudeSpectrum(segment);
-  const mag = denoise(raw);
-  let size = 1;
-  while (size < segment.length) size <<= 1;
-  const binHz = sr / size;
+  // Frame-level STFT (N_FFT = 1024, hop = 256)
+  const fftSize = STFT_N_FFT;
+  const hop = STFT_HOP;
+  const half = fftSize >> 1;
+  const binHz = sr / fftSize;
+  const frameSec = hop / sr;
 
-  let total = 0, weighted = 0, logSum = 0, geomCount = 0, peak = 0, peakBin = 1;
-  for (let i = 1; i < mag.length; i++) {
-    const f = i * binHz;
-    if (f < BAND_LOW || f > BAND_HIGH) continue;
-    total += mag[i];
-    weighted += f * mag[i];
-    logSum += Math.log(mag[i] + 1e-10);
+  const welchPsd = new Float32Array(half);
+  const frameMfccs: Float32Array[] = [];
+  const f0Samples: number[] = [];
+  let harmonicitySum = 0;
+  let hnrDbSum = 0;
+  let yinCount = 0;
+
+  let prevMag: Float32Array | null = null;
+  let fluxSum = 0;
+  let fluxCount = 0;
+
+  // Frame-level transient tracking for Tooting, Quacking, and Hissing
+  const tootFlags: boolean[] = [];
+  const quackFlags: boolean[] = [];
+  const hissFlags: boolean[] = [];
+  let maxPipingSupport = 0;
+
+  const numFrames = segment.length >= fftSize
+    ? Math.floor((segment.length - fftSize) / hop) + 1
+    : 1;
+
+  for (let f = 0; f < numFrames; f++) {
+    const offset = f * hop;
+    const frame = segment.length >= fftSize
+      ? segment.subarray(offset, offset + fftSize)
+      : segment;
+
+    const mag = frameMagnitudeSpectrum(frame, fftSize);
+    for (let b = 0; b < half; b++) welchPsd[b] += mag[b] * mag[b];
+
+    // Normalized spectral flux (positive onset change)
+    if (prevMag) {
+      let fNorm = 0;
+      let fFlux = 0;
+      for (let b = 1; b < half; b++) {
+        fNorm += mag[b];
+        const diff = mag[b] - prevMag[b];
+        if (diff > 0) fFlux += diff;
+      }
+      fluxSum += fNorm > 1e-6 ? fFlux / fNorm : 0;
+      fluxCount++;
+    }
+    prevMag = mag;
+
+    // 128-mel MFCC per STFT frame (every 2nd frame for crisp speed & accuracy)
+    if (f % 2 === 0 || numFrames <= 8) {
+      const mel = melSpectrum(mag, sr, fftSize);
+      frameMfccs.push(mfccFromMel(mel));
+
+      // YIN pitch + HNR
+      const yin = estimateYinPitch(frame, sr, 100, 650);
+      harmonicitySum += yin.harmonicity;
+      hnrDbSum += yin.hnrDb;
+      yinCount++;
+      if (yin.f0 > 0) f0Samples.push(yin.f0);
+
+      // Harmonic piping verification:
+      //   Tooting: f0 in [320, 600] Hz, harmonicity >= 0.55, confirmed 2f0 overtone
+      //   Quacking: f0 in [200, 355] Hz, harmonicity >= 0.50, confirmed 2f0 overtone
+      const support = yin.f0 >= 200 && yin.f0 <= 600 ? harmonicSupportRatio(mag, sr, fftSize, yin.f0) : 0;
+      if (yin.f0 >= 320 && yin.f0 <= 600 && yin.harmonicity >= 0.55 && support >= 1.65) {
+        tootFlags.push(true);
+        quackFlags.push(false);
+        maxPipingSupport = Math.max(maxPipingSupport, Math.min(1, (support - 1.3) / 2.2));
+      } else if (yin.f0 >= 200 && yin.f0 < 355 && yin.harmonicity >= 0.50 && support >= 1.55) {
+        tootFlags.push(false);
+        quackFlags.push(true);
+        maxPipingSupport = Math.max(maxPipingSupport, Math.min(1, (support - 1.3) / 2.4));
+      } else {
+        tootFlags.push(false);
+        quackFlags.push(false);
+      }
+
+      // Defensive hissing: broadband high-frequency burst (1500–8000 Hz) with low harmonicity
+      const fPsd = new Float32Array(half);
+      let fTot = 0;
+      for (let b = 1; b < half; b++) { fPsd[b] = mag[b] * mag[b]; fTot += fPsd[b]; }
+      const highFrac = fTot > 1e-9 ? bandPowerSum(fPsd, sr, fftSize, 1500, 8000) / fTot : 0;
+      hissFlags.push(highFrac > 0.42 && yin.harmonicity < 0.38);
+    }
+  }
+
+  for (let b = 0; b < half; b++) welchPsd[b] /= Math.max(1, numFrames);
+
+  // Welch magnitude spectrum for denoising + classic spectral descriptors
+  const welchMag = new Float32Array(half);
+  for (let b = 0; b < half; b++) welchMag[b] = Math.sqrt(welchPsd[b]);
+  const cleanMag = denoise(welchMag, 0.1);
+  const cleanPsd = new Float32Array(half);
+  for (let b = 0; b < half; b++) cleanPsd[b] = cleanMag[b] * cleanMag[b];
+
+  let totalPower = 0;
+  let totalMag = 0;
+  let weightedFreq = 0;
+  let logSum = 0;
+  let entropySum = 0;
+  let geomCount = 0;
+  let peak = 0;
+  let peakBin = 1;
+
+  for (let i = 1; i < half; i++) {
+    const freq = i * binHz;
+    if (freq < BAND_LOW || freq > BAND_HIGH) continue;
+    const p = cleanPsd[i];
+    const m = cleanMag[i];
+    totalPower += p;
+    totalMag += m;
+    weightedFreq += freq * p;
+    logSum += Math.log(m + 1e-10);
     geomCount++;
-    if (mag[i] > peak) { peak = mag[i]; peakBin = i; }
+    if (p > peak) { peak = p; peakBin = i; }
   }
-  const spectralCentroid = total > 0 ? weighted / total : 0;
 
-  let cum = 0;
+  const spectralCentroid = totalPower > 0 ? weightedFreq / totalPower : 0;
+
+  let cumPower = 0;
   let rolloff = 0;
-  for (let i = 1; i < mag.length; i++) {
-    const f = i * binHz;
-    if (f < BAND_LOW || f > BAND_HIGH) continue;
-    cum += mag[i];
-    if (cum >= 0.85 * total) { rolloff = f; break; }
+  for (let i = 1; i < half; i++) {
+    const freq = i * binHz;
+    if (freq < BAND_LOW || freq > BAND_HIGH) continue;
+    const p = cleanPsd[i];
+    cumPower += p;
+    if (totalPower > 0 && p > 0) {
+      const prob = p / totalPower;
+      entropySum -= prob * Math.log2(prob);
+    }
+    if (rolloff === 0 && cumPower >= 0.85 * totalPower) rolloff = freq;
   }
 
-  const arithMean = geomCount > 0 ? total / geomCount : 0;
-  const geoMean = geomCount > 0 ? Math.exp(logSum / geomCount) : 0;
-  const spectralFlatness = arithMean > 0 ? geoMean / arithMean : 0;
+  const arithMean = geomCount > 0 ? totalMag / geomCount : 0;
+  const geoMean = geomCount > 0 ? Math.exp(logSum / Math.max(1, geomCount)) : 0;
+  const spectralFlatness = arithMean > 0 ? Math.min(1, geoMean / arithMean) : 0;
+  const spectralEntropy = geomCount > 1 ? Math.min(1, entropySum / Math.log2(geomCount)) : 0;
+  const spectralFlux = fluxCount > 0 ? fluxSum / fluxCount : 0;
 
   const bandEnergy: Record<string, number> = {};
   for (const [label, [lo, hi]] of Object.entries(BANDS)) {
-    bandEnergy[label] = total > 0 ? bandSum(mag, sr, size, lo, hi) / total : 0;
+    bandEnergy[label] = totalPower > 0 ? bandPowerSum(cleanPsd, sr, fftSize, lo, hi) / totalPower : 0;
   }
 
-  // event_detector: energy concentration inside the queen-piping band
-  const pipingBand = bandEnergy["300-500"] ?? 0;
-  const neighbours = (bandEnergy["200-300"] ?? 0) + (bandEnergy["500-800"] ?? 0);
-  const pipingScore = Math.max(0, Math.min(1, (pipingBand - neighbours * 0.5) * 3));
+  // OSBH Welch power in 200–300 Hz and 450–550 Hz
+  const osbhLow = bandPowerSum(cleanPsd, sr, fftSize, 200, 300);
+  const osbhHigh = bandPowerSum(cleanPsd, sr, fftSize, 450, 550);
 
-  // osbh_engine: raw magnitude around 250 Hz and 500 Hz (ratio is computed clip-wide)
-  const osbhLow = bandSum(mag, sr, size, 200, 300);
-  const osbhHigh = bandSum(mag, sr, size, 450, 550);
+  // Aggregate MFCCs + TRUE temporal Δ-MFCC across STFT frames
+  const nMfcc = frameMfccs[0]?.length ?? 13;
+  const meanMfcc = new Array<number>(nMfcc).fill(0);
+  for (const fm of frameMfccs) {
+    for (let k = 0; k < nMfcc; k++) meanMfcc[k] += fm[k];
+  }
+  for (let k = 0; k < nMfcc; k++) meanMfcc[k] /= Math.max(1, frameMfccs.length);
 
-  // health_state.extract_features port: 128-band log-mel -> DCT-II -> 13 MFCC
-  const mel = melSpectrum(mag, sr, size);
-  const mfcc = Array.from(mfccFromMel(mel));
-  let deltaEnergy = 0;
-  for (let i = 1; i < mfcc.length; i++) deltaEnergy += Math.abs(mfcc[i] - mfcc[i - 1]);
-  deltaEnergy /= Math.max(1, mfcc.length - 1);
+  let temporalDeltaSum = 0;
+  let temporalDeltaCount = 0;
+  for (let t = 1; t < frameMfccs.length - 1; t++) {
+    let frameDeltaSq = 0;
+    for (let k = 1; k < nMfcc; k++) {
+      const d = (frameMfccs[t + 1][k] - frameMfccs[t - 1][k]) * 0.5;
+      frameDeltaSq += d * d;
+    }
+    temporalDeltaSum += Math.sqrt(frameDeltaSq / Math.max(1, nMfcc - 1));
+    temporalDeltaCount++;
+  }
+  const deltaMfccEnergy = temporalDeltaCount > 0 ? temporalDeltaSum / temporalDeltaCount : 0;
 
+  // Count contiguous pulse events (each sampled step = 2 * frameSec ≈ 23.2 ms)
+  const stepSec = frameSec * 2;
+  const countPulses = (flags: boolean[], minDurSec: number, maxDurSec: number) => {
+    let count = 0;
+    let run = 0;
+    for (let i = 0; i <= flags.length; i++) {
+      if (i < flags.length && flags[i]) {
+        run++;
+      } else if (run > 0) {
+        const dur = run * stepSec;
+        if (dur >= minDurSec && dur <= maxDurSec) count++;
+        run = 0;
+      }
+    }
+    return count;
+  };
+
+  const tootingEvents = countPulses(tootFlags, 0.22, 2.0);
+  const quackingPulses = countPulses(quackFlags, 0.06, 0.24);
+  const quackingEvents = quackingPulses >= 2 ? 1 : 0;
+  const hissPulses = countPulses(hissFlags, 0.18, 2.0);
+  const hissingDetected = hissPulses > 0;
+  const hissFraction = hissFlags.length > 0 ? hissFlags.filter(Boolean).length / hissFlags.length : 0;
+  const hissingScore = Number(Math.min(1, hissFraction * 2.2 + (hissingDetected ? 0.35 : 0)).toFixed(3));
+
+  // Combined harmonic piping score (requires both 300–500 Hz prominence AND harmonic overtone confirmation)
+  const pipingBandFrac = bandEnergy["300-500"] ?? 0;
+  const bandContrast = Math.max(0, pipingBandFrac - ((bandEnergy["200-300"] ?? 0) + (bandEnergy["500-800"] ?? 0)) * 0.35);
+  const pipingScore = Number(
+    Math.max(
+      0,
+      Math.min(1, maxPipingSupport * 0.65 + (tootingEvents > 0 || quackingEvents > 0 ? 0.35 : 0) + bandContrast * 0.4),
+    ).toFixed(3),
+  );
+
+  const { median: fundamentalHz, iqr: fundamentalIqrHz } = medianAndIqr(f0Samples);
+  const harmonicity = yinCount > 0 ? harmonicitySum / yinCount : 0;
+  const hnrDb = yinCount > 0 ? hnrDbSum / yinCount : -20;
+
+  // Gain-invariant 13-D feature vector (matches FEATURE_NAMES in bee-sound-model.ts)
   const modelVector = [
     spectralCentroid / 1000,
     zcr,
@@ -317,11 +709,11 @@ export function extractFeatures(segment: Float32Array, sr: number, index: number
     bandEnergy["300-500"] ?? 0,
     (bandEnergy["500-800"] ?? 0) + (bandEnergy["800-1500"] ?? 0),
     (bandEnergy["1500-3000"] ?? 0) + (bandEnergy["3000-8000"] ?? 0),
-    mfcc[1] / 50,
-    mfcc[2] / 50,
-    mfcc[3] / 50,
-    deltaEnergy / 20,
-    Math.min(1, rms * 10),
+    meanMfcc[1] / 10,
+    meanMfcc[2] / 10,
+    meanMfcc[3] / 10,
+    Math.min(1.5, deltaMfccEnergy / 4),
+    harmonicity,
   ];
 
   return {
@@ -332,60 +724,110 @@ export function extractFeatures(segment: Float32Array, sr: number, index: number
     spectralCentroid,
     spectralRolloff: rolloff,
     spectralFlatness,
+    spectralEntropy,
+    spectralFlux,
     dominantFreq: peakBin * binHz,
+    fundamentalHz,
+    fundamentalIqrHz,
+    harmonicity,
+    hnrDb,
     bandEnergy,
     pipingScore,
+    tootingEvents,
+    quackingEvents,
+    hissingScore,
+    hissingDetected,
     osbhLow,
     osbhHigh,
-    mfcc: mfcc.map((v) => Number(v.toFixed(3))),
+    mfcc: meanMfcc.map((v) => Number(v.toFixed(3))),
+    deltaMfccEnergy: Number(deltaMfccEnergy.toFixed(4)),
     modelVector: modelVector.map((v) => Number(v.toFixed(4))),
     classification: classifyFeatures(modelVector),
   };
 }
 
-/* ------------------------------------------------- species_id.py port ---- */
+/* ------------------------------------------- harmonic clade estimation ---- */
 
-const SPECIES_PROFILES: { name: string; wingbeat: [number, number] }[] = [
-  { name: "Apis mellifera scutellata (African honey bee)", wingbeat: [210, 260] },
-  { name: "Apis mellifera (Western honey bee)", wingbeat: [180, 250] },
-  { name: "Apis cerana (Eastern honey bee)", wingbeat: [250, 320] },
-  { name: "Bombus spp. (Bumblebee)", wingbeat: [120, 180] },
-  { name: "Meliponini (Stingless bee)", wingbeat: [320, 450] },
+const CLADE_PROFILES: { name: string; band: [number, number]; note: string }[] = [
+  {
+    name: "Apis mellifera (Honey bee clade)",
+    band: [180, 270],
+    note: "Consistent with Apis mellifera wingbeat/brood-buzz fundamental (180–270 Hz). Subspecies (e.g. A. m. scutellata vs. European lineages) cannot be separated from hive audio alone.",
+  },
+  {
+    name: "Bombus spp. (Bumblebee clade)",
+    band: [115, 179],
+    note: "Low fundamental (115–179 Hz) characteristic of larger Bombus thorax resonance or low-frequency fanning.",
+  },
+  {
+    name: "Meliponini (Stingless bee clade)",
+    band: [271, 460],
+    note: "Higher wingbeat fundamental (271–460 Hz) typical of smaller Meliponini or agitated/piping honey bees.",
+  },
 ];
 
-export function identifySpecies(dominantFreq: number): { name: string; confidence: number } {
-  let best = SPECIES_PROFILES[1];
-  let bestDist = Infinity;
-  for (const p of SPECIES_PROFILES) {
-    const mid = (p.wingbeat[0] + p.wingbeat[1]) / 2;
-    const inBand = dominantFreq >= p.wingbeat[0] && dominantFreq <= p.wingbeat[1];
-    const dist = inBand ? 0 : Math.abs(dominantFreq - mid);
-    if (dist < bestDist) { bestDist = dist; best = p; }
+export function identifySpecies(
+  fundamentalHz: number,
+  harmonicity: number,
+  beeConf: number,
+): AnalysisResult["species"] {
+  if (beeConf < 0.45 || harmonicity < 0.35 || fundamentalHz < 100 || fundamentalHz > 550) {
+    return {
+      name: "Uncertain / Non-harmonic signal",
+      confidence: Number(Math.max(0.1, beeConf * harmonicity).toFixed(3)),
+      cladeNote:
+        "Abstained: recording lacks a clear harmonic bee fundamental (low harmonicity or non-bee background noise).",
+      abstained: true,
+    };
   }
-  const confidence = Math.max(0.45, Math.min(0.982, 1 - bestDist / 400));
-  return { name: best.name, confidence };
+
+  let best = CLADE_PROFILES[0];
+  let bestDist = Infinity;
+  for (const p of CLADE_PROFILES) {
+    const inBand = fundamentalHz >= p.band[0] && fundamentalHz <= p.band[1];
+    const mid = (p.band[0] + p.band[1]) / 2;
+    const dist = inBand ? 0 : Math.abs(fundamentalHz - mid);
+    if (dist < bestDist) {
+      bestDist = dist;
+      best = p;
+    }
+  }
+
+  const rawConf = (1 - Math.min(1, bestDist / 200)) * (0.55 + 0.45 * harmonicity);
+  return {
+    name: best.name,
+    confidence: Number(Math.max(0.35, Math.min(0.92, rawConf)).toFixed(3)),
+    cladeNote: best.note,
+    abstained: false,
+  };
 }
 
 /* ---------------------------------------------- health_state.py port ---- */
 
-/**
- * Clip-level health state. Every 2 s window is scored by the corpus-calibrated
- * Gaussian MFCC model; windows the bee/not-bee gate rejects (wind, traffic,
- * silence) are dropped before the vote, exactly like the upstream two-stage
- * pipeline. Falls back to the full window set if the gate rejects everything.
- */
-export function classifyHealth(segments: SegmentFeatures[]) {
+export function classifyHealth(segments: SegmentFeatures[], quality: SignalQualityReport) {
   const scored = segments.map((s) => s.classification);
-  const gated = scored.filter((c) => c.beeConfidence >= 0.5);
+  const gated = scored.filter((c) => c.beeConfidence >= 0.45);
   const used = gated.length > 0 ? gated : scored;
   const voted = voteClassifications(used);
+  const beeShare = scored.length > 0 ? gated.length / scored.length : 0;
+
+  let inconclusive = quality.inconclusive;
+  let inconclusiveReason = quality.inconclusiveReason;
+  if (!inconclusive && (beeShare < 0.25 || voted.beeConfidence < 0.4)) {
+    inconclusive = true;
+    inconclusiveReason =
+      "Fewer than 25% of windows passed the bee/not-bee acoustic gate. Re-record closer to the hive entrance away from wind, voices, or engines.";
+  }
+
   return {
     state: voted.state,
-    confidence: Number(voted.confidence.toFixed(4)),
+    confidence: Number((inconclusive ? Math.min(voted.confidence, 0.44) : voted.confidence).toFixed(4)),
     probabilities: voted.probabilities,
     beeConfidence: Number(voted.beeConfidence.toFixed(4)),
     windowsAnalyzed: used.length,
     windowsRejected: scored.length - used.length,
+    inconclusive,
+    inconclusiveReason,
   };
 }
 
@@ -394,70 +836,123 @@ export { HEALTH_CLASSES };
 /* --------------------------------------------- event_detector.py port ---- */
 
 export function detectPiping(segments: SegmentFeatures[]) {
-  const events = segments.filter((s) => s.pipingScore >= 0.7).length;
+  const tootingEvents = segments.reduce((a, s) => a + s.tootingEvents, 0);
+  const quackingEvents = segments.reduce((a, s) => a + s.quackingEvents, 0);
+  const scoredEvents = segments.filter((s) => s.pipingScore >= 0.6 || s.tootingEvents > 0 || s.quackingEvents > 0);
   const confidence = segments.length ? Math.max(...segments.map((s) => s.pipingScore)) : 0;
-  return { detected: events > 0, confidence, events };
+  const peakSeg = scoredEvents.sort((a, b) => b.pipingScore - a.pipingScore)[0];
+  return {
+    detected: tootingEvents > 0 || quackingEvents > 0 || scoredEvents.length > 0,
+    confidence: Number(confidence.toFixed(3)),
+    events: Math.max(scoredEvents.length, tootingEvents + quackingEvents),
+    tootingEvents,
+    quackingEvents,
+    peakHarmonicHz: peakSeg && peakSeg.fundamentalHz > 0 ? Math.round(peakSeg.fundamentalHz) : null,
+  };
 }
 
-/* ----------------------------------------------- osbh_engine.py port ---- */
+export function detectHissing(segments: SegmentFeatures[]) {
+  const events = segments.filter((s) => s.hissingDetected).length;
+  const confidence = segments.length ? Math.max(...segments.map((s) => s.hissingScore)) : 0;
+  return {
+    detected: events > 0,
+    confidence: Number(confidence.toFixed(3)),
+    events,
+  };
+}
+
+/* --------------------------------- evidence-tiered bioacoustic findings ---- */
 
 /**
- * Acoustic disease-risk indicators. Each rule maps a validated acoustic
- * marker from the corpus to a condition, with a 0..1 risk score.
+ * Produces strictly evidence-tiered findings:
+ * - `validated-acoustic`: colony behaviors with peer-reviewed acoustic signatures
+ *   (queenlessness roar, swarm piping tooting/quacking, defensive hissing, fanning shifts).
+ * - `correlative-advisory`: non-specific stress flags prompting physical checks
+ *   (acoustics alone CANNOT diagnose AFB, EFB, Nosemosis, or Chalkbrood).
  */
 export function inferDiseases(
   agg: AnalysisResult["aggregate"],
-  health: { state: HealthState; confidence: number },
-  piping: { detected: boolean; confidence: number },
+  health: { state: HealthState; confidence: number; inconclusive?: boolean },
+  piping: AnalysisResult["piping"],
+  hissing: AnalysisResult["hissing"],
+  osbh: AnalysisResult["osbh"],
 ): DiseaseRisk[] {
   const b = agg.bandEnergy;
   const low = (b["100-200"] ?? 0) + (b["200-300"] ?? 0);
   const mid = (b["500-800"] ?? 0) + (b["800-1500"] ?? 0);
   const high = (b["1500-3000"] ?? 0) + (b["3000-8000"] ?? 0);
   const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  const damp = health.inconclusive ? 0.55 : 1.0;
 
   const raw: Omit<DiseaseRisk, "severity">[] = [
     {
-      name: "Varroosis (Varroa destructor infestation)",
-      score: clamp((health.state === "Stressed" ? 0.45 : 0.1) + high * 1.4 + agg.spectralFlatness * 0.6),
-      rationale: "Mite-stressed colonies broaden their hum and raise high-band hiss energy as brood is disturbed.",
-      acousticMarker: `high-band energy ${(high * 100).toFixed(0)}%, flatness ${agg.spectralFlatness.toFixed(2)}`,
+      name: "Queenlessness / failing queen (acoustic marker)",
+      score: clamp(
+        ((health.state === "Queenless" ? 0.55 : 0.08) +
+          (osbh.thresholdMet ? 0.30 : 0) +
+          (low > 0.50 && agg.spectralCentroid < 1100 ? 0.18 : 0) -
+          (piping.detected ? 0.2 : 0)) * damp,
+      ),
+      evidenceTier: "validated-acoustic",
+      requiresPhysicalCheck: true,
+      rationale:
+        "Missing queen pheromone shifts colony hum toward lower centroid and alters the OSBH 500 Hz / 250 Hz Welch power ratio. Confirm by checking brood frames for eggs, open larvae, and emergency queen cells.",
+      acousticMarker: `OSBH 500/250 Hz ratio ${osbh.ratio.toFixed(2)}, centroid ${agg.spectralCentroid.toFixed(0)} Hz, low-band ${(low * 100).toFixed(0)}%`,
     },
     {
-      name: "Queenlessness / failing queen",
-      score: clamp((health.state === "Queenless" ? 0.8 : 0.08) + (agg.spectralCentroid < 1500 ? 0.2 : 0) - (piping.detected ? 0.25 : 0)),
-      rationale: "Loss of the queen pheromone signal drops the colony's mean frequency and produces a mournful low roar.",
-      acousticMarker: `centroid ${agg.spectralCentroid.toFixed(0)} Hz`,
+      name: "Swarm preparation / harmonic queen piping",
+      score: clamp(
+        ((piping.tootingEvents > 0 ? 0.65 : piping.quackingEvents > 0 ? 0.55 : 0.05) +
+          piping.confidence * 0.25 +
+          (health.state === "Swarming" ? 0.25 : 0)) * damp,
+      ),
+      evidenceTier: "validated-acoustic",
+      requiresPhysicalCheck: true,
+      rationale:
+        piping.tootingEvents > 0 || piping.quackingEvents > 0
+          ? `Detected harmonic queen piping (${piping.tootingEvents} tooting, ${piping.quackingEvents} quacking) with verified 2f0 overtone support; inspect for capped swarm cells within 24–48 h.`
+          : "No verified harmonic tooting or quacking pulses detected in the 200–600 Hz range.",
+      acousticMarker: `tooting ${piping.tootingEvents}, quacking ${piping.quackingEvents}, 300–500 Hz ${((b["300-500"] ?? 0) * 100).toFixed(0)}%`,
     },
     {
-      name: "Swarm preparation / queen piping",
-      score: clamp((piping.detected ? 0.55 + piping.confidence * 0.4 : 0.05) + (health.state === "Swarming" ? 0.3 : 0)),
-      rationale: "Virgin-queen piping sits in the 300–500 Hz band; sustained detections precede swarming within 24–72 h.",
-      acousticMarker: `piping band ${((b["300-500"] ?? 0) * 100).toFixed(0)}%, ZCR ${agg.zcr.toFixed(3)}`,
+      name: "Colony agitation / defensive hissing or disturbance",
+      score: clamp(
+        ((hissing.detected ? 0.55 + hissing.confidence * 0.3 : 0.06) +
+          (agg.spectralFlux > 0.35 ? 0.2 : 0) +
+          (high > 0.35 && agg.harmonicity < 0.45 ? 0.2 : 0)) * damp,
+      ),
+      evidenceTier: "validated-acoustic",
+      requiresPhysicalCheck: true,
+      rationale:
+        "Broadband high-frequency bursts with elevated spectral flux and low harmonicity correspond to defensive hissing, robbing, or predator disturbance at the entrance.",
+      acousticMarker: `hissing bursts ${hissing.events}, flux ${agg.spectralFlux.toFixed(2)}, high-band ${(high * 100).toFixed(0)}%`,
     },
     {
-      name: "Nosemosis (Nosema apis / ceranae)",
-      score: clamp(low * 1.1 + (agg.rms < 0.02 ? 0.35 : 0) + (health.state === "Stressed" ? 0.15 : 0)),
-      rationale: "Dysentery-weakened colonies fly less; overall amplitude falls and energy collapses into the low band.",
-      acousticMarker: `low-band ${(low * 100).toFixed(0)}%, RMS ${agg.rms.toFixed(3)}`,
+      name: "Thermoregulation / ventilation fanning shift",
+      score: clamp(
+        ((agg.spectralEntropy > 0.72 ? 0.30 : 0.08) +
+          (mid > 0.38 ? 0.25 : 0) +
+          (agg.fundamentalHz >= 185 && agg.fundamentalHz <= 245 && agg.harmonicity > 0.65 ? 0.15 : 0)) * damp,
+      ),
+      evidenceTier: "validated-acoustic",
+      requiresPhysicalCheck: false,
+      rationale:
+        "Sustained mid-band airflow and steady wingbeat harmonicity indicate strong fanning for hive cooling or nectar dehydration; cross-check ambient heat and shade.",
+      acousticMarker: `f0 ${agg.fundamentalHz > 0 ? `${agg.fundamentalHz.toFixed(0)} Hz` : "n/a"}, mid-band ${(mid * 100).toFixed(0)}%, entropy ${agg.spectralEntropy.toFixed(2)}`,
     },
     {
-      name: "American / European foulbrood",
-      score: clamp((agg.spectralFlatness > 0.35 ? 0.4 : 0.05) + (mid < 0.25 ? 0.25 : 0) + (agg.rms < 0.015 ? 0.2 : 0)),
-      rationale: "Brood die-off removes the rhythmic nurse-bee band, leaving a flat, noise-like spectrum.",
-      acousticMarker: `flatness ${agg.spectralFlatness.toFixed(2)}, mid-band ${(mid * 100).toFixed(0)}%`,
-    },
-    {
-      name: "Chalkbrood / chilled brood",
-      score: clamp((mid < 0.2 ? 0.3 : 0.05) + (agg.spectralRolloff < 2200 ? 0.25 : 0)),
-      rationale: "Fungal or chilled brood reduces thermoregulation fanning, cutting the mid-band rolloff.",
-      acousticMarker: `rolloff ${agg.spectralRolloff.toFixed(0)} Hz`,
-    },
-    {
-      name: "Robbing / pest intrusion (wax moth, hive beetle)",
-      score: clamp((agg.zcr > 0.18 ? 0.45 : 0.05) + high * 0.8),
-      rationale: "Defensive and robbing bursts raise the zero-crossing rate with erratic high-frequency transients.",
-      acousticMarker: `ZCR ${agg.zcr.toFixed(3)}`,
+      name: "Non-specific acoustic stress (inspect for Varroa, pests, or brood issues)",
+      score: clamp(
+        ((health.state === "Stressed" ? 0.45 : 0.08) +
+          (agg.spectralFlatness > 0.30 ? 0.25 : 0) +
+          (agg.harmonicity < 0.42 ? 0.20 : 0) +
+          high * 0.45) * damp,
+      ),
+      evidenceTier: "correlative-advisory",
+      requiresPhysicalCheck: true,
+      rationale:
+        "Elevated broadband noise and reduced harmonicity signal non-specific colony stress. Bioacoustics alone cannot diagnose Varroa, AFB, EFB, Nosemosis, or Chalkbrood — perform an alcohol/sugar-roll mite wash and visual brood-frame check.",
+      acousticMarker: `HNR ${agg.hnrDb.toFixed(1)} dB, flatness ${agg.spectralFlatness.toFixed(2)}, harmonicity ${(agg.harmonicity * 100).toFixed(0)}%`,
     },
   ];
 
@@ -485,21 +980,8 @@ export async function decodeAudio(file: Blob): Promise<{ audio: Float32Array; sa
   return { audio: copy, sampleRate: decoded.sampleRate };
 }
 
-function resample(audio: Float32Array, from: number, to: number): Float32Array {
-  if (from === to) return audio;
-  const ratio = to / from;
-  const out = new Float32Array(Math.floor(audio.length * ratio));
-  for (let i = 0; i < out.length; i++) {
-    const src = i / ratio;
-    const i0 = Math.floor(src);
-    const i1 = Math.min(audio.length - 1, i0 + 1);
-    const t = src - i0;
-    out[i] = audio[i0] * (1 - t) + audio[i1] * t;
-  }
-  return out;
-}
-
 export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisResult {
+  const rawQuality = inspectRawQuality(rawAudio, rawSr);
   const resampled = resample(rawAudio, rawSr, TARGET_SR);
   const cleaned = bandpass(resampled, TARGET_SR);
   const segs = segmentAudio(cleaned, TARGET_SR);
@@ -513,48 +995,122 @@ export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisRes
   const bandEnergy: Record<string, number> = {};
   for (const key of Object.keys(BANDS)) bandEnergy[key] = mean((f) => f.bandEnergy[key] ?? 0);
 
+  const validF0s = features.map((f) => f.fundamentalHz).filter((v) => v > 0);
+  const { median: fundamentalHz, iqr: fundamentalIqrHz } = medianAndIqr(validF0s);
+
   const aggregate = {
     rms: mean((f) => f.rms),
     zcr: mean((f) => f.zcr),
     spectralCentroid: mean((f) => f.spectralCentroid),
     spectralRolloff: mean((f) => f.spectralRolloff),
     spectralFlatness: mean((f) => f.spectralFlatness),
+    spectralEntropy: mean((f) => f.spectralEntropy),
+    spectralFlux: mean((f) => f.spectralFlux),
     dominantFreq: mean((f) => f.dominantFreq),
+    fundamentalHz,
+    fundamentalIqrHz,
+    harmonicity: mean((f) => f.harmonicity),
+    hnrDb: mean((f) => f.hnrDb),
     bandEnergy,
   };
 
-  const health = classifyHealth(features);
-  const piping = detectPiping(features);
-  const species = identifySpecies(aggregate.dominantFreq);
-  const diseases = inferDiseases(aggregate, health, piping);
+  // Estimate clip-level SNR (dB) from frame energy distribution across the cleaned signal
+  const frameEnergies: number[] = [];
+  for (let off = 0; off + STFT_N_FFT <= cleaned.length; off += STFT_HOP * 2) {
+    let e = 0;
+    for (let j = 0; j < STFT_N_FFT; j++) {
+      const v = cleaned[off + j];
+      e += v * v;
+    }
+    frameEnergies.push(e / STFT_N_FFT);
+  }
+  frameEnergies.sort((a, b) => a - b);
+  const p10 = frameEnergies[Math.floor(frameEnergies.length * 0.1)] || 1e-10;
+  const p85 = frameEnergies[Math.floor(frameEnergies.length * 0.85)] || 1e-10;
+  // Combine dynamic SNR with harmonicity-based HNR so steady continuous bee buzz (low dynamic variance, high HNR) isn't penalized
+  const dynamicSnrDb = 10 * Math.log10(Math.max(p85, 1e-10) / Math.max(p10, 1e-10));
+  const effectiveSnrDb = Number(Math.max(dynamicSnrDb, aggregate.hnrDb + 6).toFixed(1));
+  const durationSec = Number((cleaned.length / TARGET_SR).toFixed(2));
 
-  // OSBH AudioHealth rule: clip-wide 500 Hz / 250 Hz energy ratio.
+  let inconclusive = false;
+  let inconclusiveReason: string | undefined;
+  if (durationSec < 1.8) {
+    inconclusive = true;
+    inconclusiveReason = "Recording is shorter than 2 seconds; capture 10–30 s at the hive entrance.";
+  } else if (rawQuality.clippingRatio > 0.05) {
+    inconclusive = true;
+    inconclusiveReason = `Heavy microphone clipping detected (${(rawQuality.clippingRatio * 100).toFixed(1)}% clipped samples); move phone 10–15 cm back from the entrance.`;
+  } else if (aggregate.rms < 1e-4) {
+    inconclusive = true;
+    inconclusiveReason = "Signal is near-silent; verify microphone permissions and hive proximity.";
+  } else if (effectiveSnrDb < 3.5 && aggregate.harmonicity < 0.35) {
+    inconclusive = true;
+    inconclusiveReason = `Low signal-to-noise ratio (${effectiveSnrDb} dB) with weak harmonicity; re-record during calmer weather.`;
+  }
+
+  const qualityGrade: SignalQualityReport["qualityGrade"] =
+    inconclusive || rawQuality.mainsHumDetected
+      ? "poor"
+      : effectiveSnrDb >= 10 && rawQuality.clippingRatio < 0.01 && aggregate.harmonicity >= 0.45
+      ? "good"
+      : "fair";
+
+  const quality: SignalQualityReport = {
+    snrDb: effectiveSnrDb,
+    clippingRatio: Number(rawQuality.clippingRatio.toFixed(4)),
+    mainsHumDetected: rawQuality.mainsHumDetected,
+    mainsHumHz: rawQuality.mainsHumHz,
+    hnrDb: Number(aggregate.hnrDb.toFixed(1)),
+    qualityGrade,
+    inconclusive,
+    inconclusiveReason,
+  };
+
+  const health = classifyHealth(features, quality);
+  const piping = detectPiping(features);
+  const hissing = detectHissing(features);
+  const species = identifySpecies(aggregate.fundamentalHz, aggregate.harmonicity, health.beeConfidence);
+
+  // OSBH AudioHealth rule: Welch PSD 450–550 Hz / 200–300 Hz power ratio
   const lowSum = features.reduce((a, f) => a + f.osbhLow, 0);
   const highSum = features.reduce((a, f) => a + f.osbhHigh, 0);
   const osbhRatio = Number((highSum / Math.max(lowSum, 1e-9)).toFixed(3));
   const thresholdMet = osbhRatio >= OSBH_ALERT_RATIO;
   const osbh: AnalysisResult["osbh"] = {
-    state: thresholdMet ? "QUEEN_MISSING" : aggregate.rms < 0.01 ? "LOW_ACTIVITY" : "ACTIVE",
+    state: thresholdMet ? "QUEEN_MISSING" : health.inconclusive ? "LOW_ACTIVITY" : "ACTIVE",
     ratio: osbhRatio,
     thresholdMet,
   };
 
-  // Display spectrum from the loudest segment
-  const loudest = features.reduce((a, f) => (f.rms > a.rms ? f : a), features[0]);
-  const seg = segs[loudest?.index ?? 0] ?? cleaned;
-  const mag = denoise(magnitudeSpectrum(seg));
-  let size = 1;
-  while (size < seg.length) size <<= 1;
-  const binHz = TARGET_SR / size;
+  const diseases = inferDiseases(aggregate, health, piping, hissing, osbh);
+
+  // Welch PSD display spectrum (64 frequency buckets across 100 Hz – 8 kHz)
+  const displayPsd = new Float32Array(STFT_N_FFT >> 1);
+  let displayFrames = 0;
+  for (let off = 0; off + STFT_N_FFT <= cleaned.length; off += STFT_HOP * 4) {
+    const m = frameMagnitudeSpectrum(cleaned.subarray(off, off + STFT_N_FFT), STFT_N_FFT);
+    for (let b = 0; b < displayPsd.length; b++) displayPsd[b] += m[b];
+    displayFrames++;
+  }
+  if (displayFrames === 0) {
+    const m = frameMagnitudeSpectrum(cleaned, STFT_N_FFT);
+    for (let b = 0; b < displayPsd.length; b++) displayPsd[b] = m[b];
+  } else {
+    for (let b = 0; b < displayPsd.length; b++) displayPsd[b] /= displayFrames;
+  }
+  const cleanDisplay = denoise(displayPsd, 0.1);
+  const binHz = TARGET_SR / STFT_N_FFT;
   const spectrum: { freq: number; magnitude: number }[] = [];
   const buckets = 64;
-  const maxBin = Math.min(mag.length - 1, Math.floor(BAND_HIGH / binHz));
-  const per = Math.max(1, Math.floor(maxBin / buckets));
+  const minBin = Math.max(1, Math.floor(BAND_LOW / binHz));
+  const maxBin = Math.min(cleanDisplay.length - 1, Math.floor(BAND_HIGH / binHz));
+  const per = Math.max(1, Math.floor((maxBin - minBin) / buckets));
   let peakMag = 1e-9;
-  for (let i = 1; i < maxBin; i += per) {
+  for (let i = minBin; i < maxBin; i += per) {
     let s = 0;
-    for (let j = i; j < i + per && j < maxBin; j++) s += mag[j];
-    s /= per;
+    let c = 0;
+    for (let j = i; j < i + per && j < maxBin; j++) { s += cleanDisplay[j]; c++; }
+    s /= Math.max(1, c);
     peakMag = Math.max(peakMag, s);
     spectrum.push({ freq: Math.round(i * binHz), magnitude: s });
   }
@@ -571,18 +1127,20 @@ export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisRes
   }
 
   return {
-    durationSec: Number((cleaned.length / TARGET_SR).toFixed(2)),
+    durationSec,
     sampleRate: TARGET_SR,
     segments: features,
     aggregate,
+    quality,
     species,
     health,
     piping,
+    hissing,
     osbh,
     diseases,
     spectrum,
     waveform,
-    inferenceMode: "corpus-gaussian-mfcc",
+    inferenceMode: "stft-welch-yin-gaussian-v2",
   };
 }
 

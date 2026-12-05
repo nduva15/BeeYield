@@ -2,11 +2,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   X, AudioWaveform, Mic, Square, Upload, Loader2, Sparkles, Save, Trash2,
   Activity, ShieldAlert, Radio, Crown, FileDown, Cpu, Info, GitBranch, ExternalLink,
-  Play, Disc3, Gauge, CheckCircle2, Database, Layers,
+  Play, Disc3, Gauge, CheckCircle2, Database, AlertTriangle, TrendingUp, ClipboardCheck,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
-import { analyzeBlob, REFERENCE_CLIPS, type AnalysisResult, type ReferenceClip } from "@/lib/bee-sound";
+import { analyzeBlob, REFERENCE_CLIPS, type AnalysisResult, type DiseaseRisk, type ReferenceClip } from "@/lib/bee-sound";
+import { computeHiveBaselineDrift, type HistoricalAcousticScan } from "@/lib/bee-sound-baseline";
 import { MODEL_META, BEE_SOUND_REPO_URL, CORPUS_MANIFEST } from "@/lib/bee-sound-model";
 import { downloadReportPdf, safeName, type ReportSection } from "@/lib/report-pdf";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
@@ -27,12 +28,19 @@ type SavedAnalysis = {
   piping_detected: boolean;
   piping_confidence: number;
   segments: number;
+  features?: HistoricalAcousticScan["features"];
   disease_predictions: unknown;
   ai_insights: string | null;
   notes: string | null;
 };
 
-type Disease = { name: string; score: number; severity: string; rationale: string; acousticMarker: string };
+type Disease = Partial<DiseaseRisk> & {
+  name: string;
+  score: number;
+  severity: string;
+  rationale: string;
+  acousticMarker: string;
+};
 
 function stateTone(s: string) {
   if (s === "Healthy") return "text-emerald-400 border-emerald-500/30 bg-emerald-500/10";
@@ -58,6 +66,9 @@ function auditPdf(opts: {
   diseases: Disease[];
   osbhRatio?: number;
   osbhState?: string;
+  qualitySummary?: string;
+  fundamentalSummary?: string;
+  baselineSummary?: string;
   notes?: string | null;
   ai?: string | null;
 }) {
@@ -66,7 +77,7 @@ function auditPdf(opts: {
       type: "kv",
       heading: "Result & On-Device Data",
       rows: [
-        ["Lead Farmer / Apiarist", "Timothy Nduva"],
+        ["Lead Farmer / Apiarist", "Apiary Owner"],
         ["Hive", opts.hive],
         ["Recorded at", opts.when],
         ["Health state", opts.state],
@@ -74,6 +85,9 @@ function auditPdf(opts: {
         ["Queen piping", opts.piping],
         ["Clip length", `${opts.durationSec.toFixed(1)} s`],
         ["Windows scored", String(opts.segments)],
+        ...(opts.qualitySummary ? [["Signal quality", opts.qualitySummary] as [string, string]] : []),
+        ...(opts.fundamentalSummary ? [["YIN fundamental pitch", opts.fundamentalSummary] as [string, string]] : []),
+        ...(opts.baselineSummary ? [["Per-hive longitudinal drift", opts.baselineSummary] as [string, string]] : []),
         ...(opts.osbhState ? [["OSBH Health State", opts.osbhState] as [string, string]] : []),
         ...(opts.osbhRatio !== undefined ? [["OSBH Alert Ratio (500Hz/250Hz)", `${opts.osbhRatio.toFixed(2)} (Alert threshold ≥ 0.60)`] as [string, string]] : []),
         ["Training Dataset Scale", MODEL_META.totalTrainingSamples],
@@ -84,13 +98,19 @@ function auditPdf(opts: {
     ...(opts.diseases.length > 0
       ? [{
           type: "bars" as const,
-          heading: "Disease risk ranking",
-          rows: opts.diseases.map((d) => ({ label: `${d.name} (${d.severity})`, pct: d.score })),
+          heading: "Bioacoustic findings & inspection advisories",
+          rows: opts.diseases.map((d) => ({
+            label: `${d.name} (${d.severity}${d.evidenceTier === "correlative-advisory" ? " · physical check" : ""})`,
+            pct: d.score,
+          })),
         },
         {
           type: "list" as const,
-          heading: "Acoustic evidence",
-          items: opts.diseases.map((d) => `${d.name}: ${d.acousticMarker} — ${d.rationale}`),
+          heading: "Acoustic evidence & provenance tier",
+          items: opts.diseases.map(
+            (d) =>
+              `${d.name} [${d.evidenceTier === "validated-acoustic" ? "Validated acoustic" : "Correlative advisory"}]: ${d.acousticMarker} — ${d.rationale}`,
+          ),
         }]
       : []),
     {
@@ -321,12 +341,17 @@ export default function SoundAnalysis({
   const loadHistory = useCallback(async () => {
     const { data } = await supabase
       .from("sound_analyses")
-      .select("id,hive_label,recorded_at,duration_sec,health_state,health_confidence,piping_detected,piping_confidence,segments,disease_predictions,ai_insights,notes")
+      .select("id,hive_label,recorded_at,duration_sec,health_state,health_confidence,piping_detected,piping_confidence,segments,features,disease_predictions,ai_insights,notes")
       .eq("device_id", deviceId)
       .order("recorded_at", { ascending: false })
       .limit(40);
     setHistory((data as SavedAnalysis[]) ?? []);
   }, [deviceId]);
+
+  const baselineDrift = useMemo(
+    () => (result ? computeHiveBaselineDrift(result, hiveLabel, history) : null),
+    [result, hiveLabel, history],
+  );
 
   const loadUserHives = useCallback(async () => {
     try {
@@ -527,24 +552,35 @@ export default function SoundAnalysis({
     setAiLoading(true);
     setAiText("");
     const a = result.aggregate;
-    const top = result.diseases.slice(0, 4).map((d) => `${d.name} ${(d.score * 100).toFixed(0)}%`).join(", ");
-    const prompt = `Act as Beeyield's acoustic hive pathologist. Interpret this in-browser acoustic scan (BEE-SOUND-ANALYSIS DSP pipeline, 22.05 kHz, 2 s windows, 100 Hz–8 kHz bandpass).
+    const q = result.quality;
+    const top = result.diseases
+      .slice(0, 5)
+      .map(
+        (d) =>
+          `${d.name} ${(d.score * 100).toFixed(0)}% [${d.evidenceTier === "validated-acoustic" ? "validated-acoustic" : "correlative-advisory"}]`,
+      )
+      .join(", ");
+    const prompt = `Act as BeeYield's scientific honeybee bioacoustics advisor. Interpret this on-device acoustic scan (STFT N_FFT=1024 / hop=256 Welch PSD, zero-phase Butterworth 100 Hz–8 kHz bandpass, 22.05 kHz, YIN f0 + HNR, 13-D gain-invariant MFCC/Δ-MFCC model).
+
+STRICT SCIENTIFIC RULE: Do NOT diagnose American Foulbrood (AFB), European Foulbrood (EFB), Nosemosis, Chalkbrood, or Varroa solely from sound. Clearly separate validated bioacoustic markers (queenless OSBH 500/250 Hz shift, harmonic tooting/quacking piping, defensive hissing, high-band agitation) from correlative advisories that require physical comb/brood inspection.
 
 Hive: ${hiveLabel}
 Duration analysed: ${result.durationSec} s across ${result.segments.length} windows
-Species match: ${result.species.name} (${(result.species.confidence * 100).toFixed(0)}%)
-Health classification: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%) via 128-mel MFCC corpus model over ${result.health.windowsAnalyzed} bee-gated 2s windows (bee presence ${(result.health.beeConfidence * 100).toFixed(0)}%)
+Signal quality: grade ${q.qualityGrade.toUpperCase()} · SNR ${q.snrDb.toFixed(1)} dB · HNR ${q.hnrDb.toFixed(1)} dB · clipping ${(q.clippingRatio * 100).toFixed(2)}%${q.mainsHumDetected ? ` · ${q.mainsHumHz} Hz mains hum detected` : ""}${result.health.inconclusive ? ` · ABSTAINED (${result.health.inconclusiveReason})` : ""}
+Acoustic clade estimate: ${result.species.name} (${(result.species.confidence * 100).toFixed(0)}%${result.species.abstained ? ", abstained" : ""})
+Health classification: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%) over ${result.health.windowsAnalyzed} bee-gated windows (${result.health.windowsRejected} rejected, bee presence ${(result.health.beeConfidence * 100).toFixed(0)}%)
 Class probabilities: ${Object.entries(result.health.probabilities).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ")}
 OSBH AudioHealth: state ${result.osbh.state} · 500Hz/250Hz alert ratio ${result.osbh.ratio.toFixed(2)} (queenless threshold ≥ 0.60)
-Queen piping: ${result.piping.detected ? `detected in ${result.piping.events} window(s), confidence ${(result.piping.confidence * 100).toFixed(0)}%` : "not detected"}
-Spectral centroid: ${a.spectralCentroid.toFixed(0)} Hz · rolloff(85%): ${a.spectralRolloff.toFixed(0)} Hz
-Zero-crossing rate: ${a.zcr.toFixed(4)} · RMS: ${a.rms.toFixed(4)} · flatness: ${a.spectralFlatness.toFixed(3)}
-Dominant wingbeat frequency: ${a.dominantFreq.toFixed(0)} Hz
+Queen piping: ${result.piping.detected ? `detected (${result.piping.tootingEvents} tooting, ${result.piping.quackingEvents} quacking, peak ${result.piping.peakHarmonicHz ?? "n/a"} Hz, confidence ${(result.piping.confidence * 100).toFixed(0)}%)` : "not detected"}
+Defensive hissing: ${result.hissing.detected ? `detected in ${result.hissing.events} window(s) (${(result.hissing.confidence * 100).toFixed(0)}%)` : "not detected"}
+YIN fundamental pitch: ${a.fundamentalHz > 0 ? `${a.fundamentalHz.toFixed(0)} ± ${a.fundamentalIqrHz.toFixed(0)} Hz` : "unvoiced"} · harmonicity ${(a.harmonicity * 100).toFixed(0)}% · dominant peak ${a.dominantFreq.toFixed(0)} Hz
+Spectral centroid: ${a.spectralCentroid.toFixed(0)} Hz · rolloff(85%): ${a.spectralRolloff.toFixed(0)} Hz · flatness: ${a.spectralFlatness.toFixed(3)} · entropy: ${a.spectralEntropy.toFixed(3)} · flux: ${a.spectralFlux.toFixed(3)}
 Band energy distribution: ${Object.entries(a.bandEnergy).map(([k, v]) => `${k}Hz ${(v * 100).toFixed(0)}%`).join(", ")}
-Ranked acoustic disease indicators: ${top}
+Per-hive longitudinal baseline: ${baselineDrift?.summary ?? "unavailable"}
+Evidence-tiered findings: ${top}
 Beekeeper notes: ${notes || "none"}
 
-Give: (1) a plain-language verdict, (2) the most likely disease/condition with reasoning tied to the acoustic markers above, (3) what to confirm with a physical inspection, (4) treatment and intervention plan for East African conditions, (5) re-scan schedule.`;
+Give: (1) a plain-language verdict accounting for signal quality/abstention, (2) interpretation of the validated acoustic markers and longitudinal drift, (3) exact physical inspection checklist for the apiarist to confirm any correlative advisory, (4) management plan suited to East African beekeeping conditions, (5) re-scan schedule.`;
     try {
       await streamBeeGpt(prompt, setAiText);
     } catch {
@@ -570,14 +606,18 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
       inference_mode: result.inferenceMode,
       features: {
         aggregate: result.aggregate,
+        quality: result.quality,
         species: result.species,
         probabilities: result.health.probabilities,
         beeConfidence: result.health.beeConfidence,
         windowsAnalyzed: result.health.windowsAnalyzed,
         windowsRejected: result.health.windowsRejected,
+        piping: result.piping,
+        hissing: result.hissing,
         mfcc: result.segments[0]?.mfcc ?? [],
         spectrum: result.spectrum,
         osbh: result.osbh,
+        osbhRatio: result.osbh.ratio,
       },
       disease_predictions: result.diseases,
       ai_insights: aiText || null,
@@ -934,22 +974,46 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
           )}
 
           <p className="mt-3 text-[11px] text-muted-foreground">
-            Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Bandpass 100 Hz–8 kHz,
-            2.0 s windows with 0.5 s overlap, queen piping matched in the 300–500 Hz band.
+            Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass,
+            STFT (1024/256) Welch PSD, YIN harmonic pitch &amp; HNR, and harmonic overtone-verified queen piping (tooting vs. quacking).
           </p>
         </div>
 
         {/* Results */}
         {result && (
           <div className="space-y-4 mb-6">
+            {/* Quality / Abstention Banner */}
+            {(result.health.inconclusive || result.quality.mainsHumDetected || result.quality.qualityGrade === "poor") && (
+              <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5 flex items-start gap-2.5 text-xs">
+                <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" />
+                <div className="space-y-0.5">
+                  <p className="font-semibold text-amber-300">
+                    {result.health.inconclusive ? "Inconclusive scan — classification abstained" : "Recording quality advisory"}
+                  </p>
+                  <p className="text-muted-foreground">
+                    {result.health.inconclusiveReason ||
+                      (result.quality.mainsHumDetected
+                        ? `Detected ${result.quality.mainsHumHz} Hz electrical mains hum; move away from power lines/inverters and re-record.`
+                        : "Low signal-to-noise ratio or clipping detected. Re-record 10 cm from the flight board.")}
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
-              <div className={`rounded-xl border p-4 ${stateTone(result.health.state)}`}>
+              <div className={`rounded-xl border p-4 ${result.health.inconclusive ? "text-amber-400 border-amber-500/40 bg-amber-500/10" : stateTone(result.health.state)}`}>
                 <span className="text-[11px] uppercase tracking-wide opacity-80 flex items-center gap-1"><Activity className="w-3 h-3" /> Health state</span>
-                <p className="mt-1 font-display text-2xl font-bold">{result.health.state}</p>
-                <p className="text-[11px] opacity-80">{(result.health.confidence * 100).toFixed(1)}% confidence</p>
+                <p className="mt-1 font-display text-2xl font-bold">
+                  {result.health.inconclusive ? "Inconclusive" : result.health.state}
+                </p>
+                <p className="text-[11px] opacity-80">
+                  {result.health.inconclusive
+                    ? `Tentative: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%)`
+                    : `${(result.health.confidence * 100).toFixed(1)}% confidence`}
+                </p>
                 <p className="mt-1 text-[10px] opacity-70">
-                  128-mel MFCC corpus model · {result.health.windowsAnalyzed} window(s) scored
-                  {result.health.windowsRejected > 0 ? `, ${result.health.windowsRejected} rejected by bee gate` : ""} · bee
+                  Gain-invariant 13-D STFT/MFCC · {result.health.windowsAnalyzed} window(s) scored
+                  {result.health.windowsRejected > 0 ? `, ${result.health.windowsRejected} rejected` : ""} · bee
                   presence {(result.health.beeConfidence * 100).toFixed(0)}%
                 </p>
               </div>
@@ -994,23 +1058,86 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
                 <p className={`mt-1 font-display text-2xl font-bold ${result.piping.detected ? "text-honey" : "text-muted-foreground"}`}>
                   {result.piping.detected ? "Detected" : "None"}
                 </p>
-                <p className="text-[11px] text-muted-foreground">{result.piping.events} window(s) · {(result.piping.confidence * 100).toFixed(0)}%</p>
+                <p className="text-[11px] text-muted-foreground">
+                  {result.piping.tootingEvents} toot · {result.piping.quackingEvents} quack · {(result.piping.confidence * 100).toFixed(0)}%
+                </p>
+                {result.piping.peakHarmonicHz && (
+                  <p className="text-[10px] text-honey/80 mt-0.5">Harmonic peak {result.piping.peakHarmonicHz} Hz</p>
+                )}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> Wingbeat</span>
-                <p className="mt-1 font-display text-2xl font-bold text-honey">{result.aggregate.dominantFreq.toFixed(0)} Hz</p>
-                <p className="text-[11px] text-muted-foreground truncate">{result.species.name}</p>
+                <span className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> YIN Pitch (f0)</span>
+                <p className="mt-1 font-display text-2xl font-bold text-honey">
+                  {result.aggregate.fundamentalHz > 0 ? `${result.aggregate.fundamentalHz.toFixed(0)} Hz` : `${result.aggregate.dominantFreq.toFixed(0)} Hz`}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {result.aggregate.fundamentalHz > 0 ? `±${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz IQR · ` : ""}{result.species.name}
+                </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Sample</span>
-                <p className="mt-1 font-display text-2xl font-bold text-honey">{result.durationSec}s</p>
-                <p className="text-[11px] text-muted-foreground">{result.segments.length} windows @ {result.sampleRate} Hz</p>
+                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Signal quality</span>
+                <p className={`mt-1 font-display text-2xl font-bold uppercase ${
+                  result.quality.qualityGrade === "good" ? "text-emerald-400" : result.quality.qualityGrade === "fair" ? "text-honey" : "text-red-400"
+                }`}>
+                  {result.quality.qualityGrade}
+                </p>
+                <p className="text-[11px] text-muted-foreground">
+                  SNR {result.quality.snrDb.toFixed(1)} dB · HNR {result.quality.hnrDb.toFixed(1)} dB
+                </p>
+                <p className="text-[10px] text-muted-foreground/80 mt-0.5">
+                  {result.durationSec}s · {result.segments.length} windows @ {result.sampleRate} Hz
+                </p>
               </div>
             </div>
 
+            {/* Per-Hive Longitudinal Baseline Drift */}
+            {baselineDrift && (
+              <div className={`rounded-xl border p-4 ${
+                baselineDrift.severity === "significant"
+                  ? "border-red-500/35 bg-red-500/5"
+                  : baselineDrift.severity === "watch"
+                  ? "border-amber-500/35 bg-amber-500/5"
+                  : "border-border bg-card"
+              }`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-1.5">
+                  <p className="text-xs font-semibold text-foreground flex items-center gap-1.5">
+                    <TrendingUp className="w-3.5 h-3.5 text-honey" /> Per-hive longitudinal baseline ({hiveLabel || "Hive"})
+                  </p>
+                  <div className="flex items-center gap-1.5">
+                    {baselineDrift.diurnalMatched && (
+                      <span className="text-[10px] px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                        Diurnal ±3h matched
+                      </span>
+                    )}
+                    <span className="text-[10px] px-2 py-0.5 rounded-full border border-border bg-background text-muted-foreground font-mono">
+                      {baselineDrift.status === "ready"
+                        ? `${baselineDrift.driftScore.toFixed(2)}σ · ${baselineDrift.scansUsed} scans`
+                        : `${baselineDrift.scansUsed}/${baselineDrift.minScansRequired} scans`}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-[11px] text-muted-foreground">{baselineDrift.summary}</p>
+                {baselineDrift.metrics.length > 0 && (
+                  <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
+                    {baselineDrift.metrics.map((m) => (
+                      <div key={m.metric} className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px]">
+                        <p className="text-[10px] text-muted-foreground truncate">{m.metric}</p>
+                        <p className="font-semibold text-foreground">
+                          {m.current}{m.unit} <span className="text-[10px] font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
+                        </p>
+                        <p className={`text-[10px] font-mono ${Math.abs(m.zScore) >= 2 ? "text-amber-400" : "text-emerald-400"}`}>
+                          {m.zScore > 0 ? "+" : ""}{m.zScore}σ
+                        </p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* Spectrum */}
             <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Spectral signature (loudest window)</p>
+              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Welch PSD spectral signature (100 Hz – 8 kHz)</p>
               <div className="flex items-end gap-[2px] h-24">
                 {result.spectrum.map((s) => (
                   <div key={s.freq} title={`${s.freq} Hz`} style={{ height: `${Math.max(2, s.magnitude * 100)}%` }}
@@ -1027,10 +1154,10 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
               {[
                 ["Spectral centroid", `${result.aggregate.spectralCentroid.toFixed(0)} Hz`],
                 ["Spectral rolloff (85%)", `${result.aggregate.spectralRolloff.toFixed(0)} Hz`],
-                ["Spectral flatness", result.aggregate.spectralFlatness.toFixed(3)],
-                ["Zero-crossing rate", result.aggregate.zcr.toFixed(4)],
-                ["RMS amplitude", result.aggregate.rms.toFixed(4)],
-                ["Species confidence", `${(result.species.confidence * 100).toFixed(0)}%`],
+                ["Spectral flatness / entropy", `${result.aggregate.spectralFlatness.toFixed(3)} / ${result.aggregate.spectralEntropy.toFixed(3)}`],
+                ["YIN harmonicity / HNR", `${(result.aggregate.harmonicity * 100).toFixed(0)}% · ${result.aggregate.hnrDb.toFixed(1)} dB`],
+                ["Spectral flux / ZCR", `${result.aggregate.spectralFlux.toFixed(3)} · ${result.aggregate.zcr.toFixed(4)}`],
+                ["Clipping / Defensive hissing", `${(result.quality.clippingRatio * 100).toFixed(2)}% · ${result.hissing.detected ? `${result.hissing.events} win` : "None"}`],
               ].map(([k, v]) => (
                 <p key={k as string} className="flex justify-between border-b border-border/50 pb-1">
                   <span className="text-muted-foreground">{k}</span><span className="text-foreground font-medium">{v}</span>
@@ -1038,17 +1165,31 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
               ))}
             </div>
 
-            {/* Diseases */}
+            {/* Evidence-Tiered Findings */}
             <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-sm font-semibold text-honey flex items-center gap-1.5 mb-3">
-                <ShieldAlert className="w-4 h-4" /> Acoustic disease indicators
-              </p>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <p className="text-sm font-semibold text-honey flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4" /> Bioacoustic findings &amp; inspection advisories
+                </p>
+                <span className="text-[10px] text-muted-foreground">
+                  Peer-reviewed acoustic markers separated from physical-inspection advisories
+                </span>
+              </div>
               <div className="space-y-2">
                 {result.diseases.map((d) => (
                   <div key={d.name} className="rounded-lg border border-border bg-background p-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium text-foreground">{d.name}</span>
                       <span className={`px-2 py-0.5 rounded-full border text-[10px] uppercase ${sevTone(d.severity)}`}>{d.severity}</span>
+                      {d.evidenceTier === "validated-acoustic" ? (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[10px]">
+                          <CheckCircle2 className="w-2.5 h-2.5" /> Validated acoustic
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 text-[10px]">
+                          <ClipboardCheck className="w-2.5 h-2.5" /> Correlative — physical check required
+                        </span>
+                      )}
                       <span className="ml-auto text-xs text-honey font-semibold">{(d.score * 100).toFixed(0)}%</span>
                     </div>
                     <div className="mt-1.5 h-1.5 rounded-full bg-border overflow-hidden">
@@ -1086,11 +1227,16 @@ Give: (1) a plain-language verdict, (2) the most likely disease/condition with r
                   segments: result.health.windowsAnalyzed,
                   durationSec: result.durationSec,
                   piping: result.piping.detected
-                    ? `Detected in ${result.piping.events} window(s) (${(result.piping.confidence * 100).toFixed(0)}%)`
+                    ? `Detected: ${result.piping.tootingEvents} tooting, ${result.piping.quackingEvents} quacking (${(result.piping.confidence * 100).toFixed(0)}%)`
                     : "Not detected",
                   diseases: result.diseases,
                   osbhRatio: result.osbh?.ratio,
                   osbhState: result.osbh?.state,
+                  qualitySummary: `${result.quality.qualityGrade.toUpperCase()} · SNR ${result.quality.snrDb.toFixed(1)} dB · HNR ${result.quality.hnrDb.toFixed(1)} dB · clipping ${(result.quality.clippingRatio * 100).toFixed(2)}%`,
+                  fundamentalSummary: result.aggregate.fundamentalHz > 0
+                    ? `${result.aggregate.fundamentalHz.toFixed(0)} ± ${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz (harmonicity ${(result.aggregate.harmonicity * 100).toFixed(0)}%)`
+                    : `Unvoiced (dominant peak ${result.aggregate.dominantFreq.toFixed(0)} Hz)`,
+                  baselineSummary: baselineDrift?.summary,
                   notes,
                   ai: aiText,
                 })}

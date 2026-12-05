@@ -78,7 +78,7 @@ async def analyze_audio_direct(
             "id": analysis_id,
             "hive_id": hive_id,
             "user_id": user_id,
-            "model_type": "beesound-repo-v2",
+            "model_type": "stft-welch-yin-dsp-v2",
             "status": "completed",
             "prediction": result["state"],
             "confidence": result["confidence"],
@@ -92,15 +92,18 @@ async def analyze_audio_direct(
 
             if hive_id and result["state"] != "Unknown":
                 signal_metrics = result.get("signal_metrics", {})
+                quality = result.get("quality", {})
                 reading_data = {
                     "hive_id": hive_id,
-                    "frequency_hz": signal_metrics.get("dominant_frequency_hz")
-                    or result.get("details", {}).get(result["state"], {}).get("avg_confidence", 0) * 1000,
-                    "amplitude_db": signal_metrics.get("rms_db", 58.0),
+                    "frequency_hz": signal_metrics.get("fundamental_hz")
+                    or signal_metrics.get("dominant_frequency_hz")
+                    or 0.0,
+                    "amplitude_db": signal_metrics.get("rms_db", 0.0),
                     "health_index": result["confidence"],
                     "tags": [
                         result["state"],
-                        "embedded-analysis",
+                        "stft-yin-v2",
+                        f"quality-{quality.get('quality_grade', 'unknown')}",
                         f"segments-{result.get('segments_analyzed', 0)}",
                     ],
                 }
