@@ -761,10 +761,12 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     </div>
 
                                     {/* Inspection Window Readiness */}
-                                    <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 h-9 text-[10px] sm:text-[11px] font-bold text-emerald-700 shadow-xs whitespace-nowrap shrink-0">
-                                        <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                                        Optimal For Inspections
-                                    </div>
+                                    {weather && (
+                                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 h-9 text-[10px] sm:text-[11px] font-bold text-emerald-700 shadow-xs whitespace-nowrap shrink-0">
+                                            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                                            {weather.currentTemp >= 14 && weather.currentTemp <= 36 ? 'Optimal For Inspections' : 'Check Field Conditions'}
+                                        </div>
+                                    )}
 
                                     {/* Manual Refresh Button */}
                                     <button
@@ -800,7 +802,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                     </span>
                                                 </div>
                                                 <p className="text-xs sm:text-sm font-bold text-neutral-800 flex items-center gap-1.5 mt-0.5 truncate">
-                                                    {weather?.conditionText || (isWeatherLoading ? 'Syncing...' : 'Weather data unavailable')}
+                                                    {weather?.conditionText || (isWeatherLoading ? 'Syncing...' : 'Add an apiary with coordinates for live weather')}
                                                 </p>
                                             </div>
                                         </div>
@@ -887,7 +889,14 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
                                     <div className="pt-2 border-t border-neutral-100 flex items-center justify-between text-[11px] text-neutral-500">
                                         <span className="flex items-center gap-1 font-semibold text-emerald-700">
-                                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Safe foraging range
+                                            {weather ? (
+                                                <>
+                                                    <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                                                    {weather.currentTemp >= 12 && weather.currentTemp <= 38 ? 'Safe foraging range' : 'Restricted foraging conditions'}
+                                                </>
+                                            ) : (
+                                                <span className="text-neutral-400 font-medium">Awaiting apiary coordinates</span>
+                                            )}
                                         </span>
                                         <button
                                             onClick={() => onTabChange('places')}

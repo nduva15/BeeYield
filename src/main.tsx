@@ -10,18 +10,30 @@ if (typeof window !== 'undefined') {
     initPrefetch();
     registerWebMcpTools();
 
-    window.addEventListener('vite:preloadError', (event) => {
-        event.preventDefault();
+    let reloadTriggered = false;
+    const triggerFreshDeploymentReload = (reason: string, detail?: unknown) => {
+        if (reloadTriggered) return;
         const lastReload = Number(sessionStorage.getItem('vite_preload_reload_time') || '0');
         const now = Date.now();
         if (now - lastReload > 8000) {
+            reloadTriggered = true;
             sessionStorage.setItem('vite_preload_reload_time', String(now));
-            console.warn('Vite preload dynamic import error detected (likely new deployment). Reloading with cache bust...', event);
-            const sep = window.location.href.includes('?') ? '&' : '?';
-            window.location.href = window.location.href.replace(/([?&])_v=[^&]*/, '') + sep + '_v=' + now;
+            console.warn(`[Deployment Sync] ${reason}. Reloading fresh bundle...`, detail);
+            try {
+                const nextUrl = new URL(window.location.href);
+                nextUrl.searchParams.set('_v', String(now));
+                window.location.replace(nextUrl.toString());
+            } catch {
+                window.location.reload();
+            }
         } else {
-            console.error('Vite preload dynamic import error persisted after reload:', event);
+            console.error(`[Deployment Sync] ${reason} persisted after reload:`, detail);
         }
+    };
+
+    window.addEventListener('vite:preloadError', (event) => {
+        event.preventDefault();
+        triggerFreshDeploymentReload('Vite preload dynamic import error', event);
     });
 }
 

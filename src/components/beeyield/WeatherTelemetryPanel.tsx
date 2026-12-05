@@ -103,14 +103,16 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
     const [openMeteoLive, setOpenMeteoLive] = React.useState<any>(null);
 
     React.useEffect(() => {
-        if (!summary?.current?.temperature_c) {
+        const lat = (summary as any)?.latitude ?? (summary as any)?.location?.latitude;
+        const lon = (summary as any)?.longitude ?? (summary as any)?.location?.longitude;
+        if (!summary?.current?.temperature_c && lat != null && lon != null) {
             async function fetchLive() {
                 try {
-                    const url = 'https://api.open-meteo.com/v1/forecast?latitude=-2.409&longitude=37.967&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,surface_pressure&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto';
+                    const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,surface_pressure&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto`;
                     const res = await fetch(url);
                     if (!res.ok) return;
                     const data = await res.json();
-                    
+
                     const code = data.current?.weather_code ?? 2;
                     let cond = 'Partly Cloudy';
                     if (code === 0) cond = 'Clear Sky';
@@ -120,16 +122,16 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
 
                     const hourlyItems = (data.hourly?.time || []).slice(0, compact ? 6 : 8).map((t: string, i: number) => ({
                         timestamp: t,
-                        temperature_c: data.hourly?.temperature_2m?.[i] ?? 24,
+                        temperature_c: data.hourly?.temperature_2m?.[i] ?? null,
                         condition: cond
                     }));
 
                     setOpenMeteoLive({
                         current: {
-                            temperature_c: data.current?.temperature_2m ?? 24,
-                            humidity_pct: data.current?.relative_humidity_2m ?? 55,
-                            pressure_hpa: data.current?.surface_pressure ? Math.round(data.current.surface_pressure) : 1013,
-                            wind_speed_kmh: data.current?.wind_speed_10m ?? 12,
+                            temperature_c: data.current?.temperature_2m ?? null,
+                            humidity_pct: data.current?.relative_humidity_2m ?? null,
+                            pressure_hpa: data.current?.surface_pressure ? Math.round(data.current.surface_pressure) : null,
+                            wind_speed_kmh: data.current?.wind_speed_10m ?? null,
                             condition: cond,
                             last_observed_at: new Date().toISOString()
                         },
