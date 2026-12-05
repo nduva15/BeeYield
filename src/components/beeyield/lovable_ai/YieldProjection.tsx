@@ -1785,7 +1785,7 @@ export default function YieldProjection({
                     <XAxis dataKey="day" tickLine={false} axisLine={false} fontSize={9} />
                     <YAxis tickLine={false} axisLine={false} fontSize={9} />
                     <Tooltip
-                      contentStyle={{ background: "white", borderRadius: "10px", fontSize: "11px" }}
+                      contentStyle={{ background: "hsl(var(--card))", color: "hsl(var(--card-foreground))", border: "1px solid hsl(var(--border))", borderRadius: "10px", fontSize: "11px" }}
                       formatter={(val: any, name?: any) => [
                         `${val} kg`,
                         name === "cum" ? "Total Honey on Scale" : "Daily Inflow",

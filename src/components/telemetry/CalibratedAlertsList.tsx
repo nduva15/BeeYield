@@ -84,7 +84,7 @@ export const CalibratedAlertsList: React.FC<CalibratedAlertsListProps> = ({
                     className={cn(
                         "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border",
                         selectedTier === 'all'
-                            ? "bg-stone-900 text-white dark:bg-white dark:text-black border-transparent shadow-xs"
+                            ? "bg-stone-900 text-white dark:bg-amber-400 dark:text-stone-950 border-transparent shadow-xs"
                             : "bg-card text-muted-foreground border-border hover:text-foreground"
                     )}
                 >

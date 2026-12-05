@@ -40,6 +40,11 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         const root = window.document.documentElement;
         root.classList.remove("dark", "light", "sunlight");
         root.classList.add(theme);
+        if (theme === "dark") {
+            root.style.backgroundColor = "#14110f";
+        } else {
+            root.style.removeProperty("background-color");
+        }
         window.localStorage.setItem(storageKey, theme);
     }, [theme]);
 

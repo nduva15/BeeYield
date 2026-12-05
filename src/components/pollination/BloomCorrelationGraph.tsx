@@ -49,7 +49,9 @@ const BloomCorrelationGraph: React.FC = () => {
                             fontSize: '10px',
                             fontWeight: 800,
                             textTransform: 'uppercase' as const,
-                            backgroundColor: '#fff'
+                            backgroundColor: 'hsl(var(--card))',
+                            color: 'hsl(var(--card-foreground))',
+                            border: '1px solid hsl(var(--border))',
                         }}
                     />
                     <Area

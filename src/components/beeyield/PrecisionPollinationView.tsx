@@ -1797,11 +1797,11 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
             </AnimatePresence>
 
             <style>{`
-                .custom-popup .leaflet-popup-content-wrapper { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(8px); border-radius: 8px; border: 1px solid #E5E7EB; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06); }
-                .custom-popup .leaflet-popup-tip { background: rgba(255, 255, 255, 0.95); }
+                .custom-popup .leaflet-popup-content-wrapper { background: hsl(var(--card)); color: hsl(var(--card-foreground)); backdrop-filter: blur(8px); border-radius: 8px; border: 1px solid hsl(var(--border)); box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.15), 0 2px 4px -1px rgba(0, 0, 0, 0.08); }
+                .custom-popup .leaflet-popup-tip { background: hsl(var(--card)); }
                 .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
-                .custom-scrollbar::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 10px; }
-                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: #D1D5DB; }
+                .custom-scrollbar::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 10px; }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: hsl(var(--muted-foreground)); }
             `}</style>
             </motion.div>
         </BeeYieldPageShell>

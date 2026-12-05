@@ -383,7 +383,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
                                         <XAxis dataKey="day" hide />
                                         <YAxis stroke="rgba(0,0,0,0.4)" fontSize={10} tickLine={false} axisLine={false} />
-                                        <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '16px', border: 'none', boxShadow: '0 10px 20px rgba(0,0,0,0.05)' }} />
+                                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', borderRadius: '16px', border: '1px solid hsl(var(--border))', boxShadow: '0 10px 20px rgba(0,0,0,0.12)' }} />
                                         <Line type="monotone" dataKey="mites" stroke="#3b82f6" strokeWidth={3} dot={false} />
                                         <Line type="monotone" dataKey="brood" stroke="#fb923c" strokeWidth={2} strokeDasharray="4 4" dot={false} />
                                     </LineChart>
@@ -415,7 +415,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
                                         <XAxis dataKey="day" hide />
                                         <YAxis stroke="rgba(0,0,0,0.4)" fontSize={10} tickLine={false} axisLine={false} />
-                                        <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '16px', border: 'none' }} />
+                                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', borderRadius: '16px', border: '1px solid hsl(var(--border))' }} />
                                         <Line type="monotone" dataKey="risk" stroke="#ef4444" strokeWidth={3} dot={false} />
                                         <Line type="monotone" dataKey="infection" stroke="#a855f7" strokeWidth={2} dot={false} />
                                         <ReferenceLine y={3} stroke="#ef4444" strokeDasharray="3 3" label={{ value: 'Threshold', position: 'insideRight', fill: '#ef4444', fontSize: 10 }} />
@@ -441,7 +441,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
                                         <XAxis dataKey="day" hide />
                                         <YAxis stroke="rgba(0,0,0,0.4)" fontSize={10} tickLine={false} axisLine={false} />
-                                        <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '16px', border: 'none' }} />
+                                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', borderRadius: '16px', border: '1px solid hsl(var(--border))' }} />
                                         <Line type="stepAfter" dataKey="miteFall" stroke="#f97316" strokeWidth={3} dot={false} fill="url(#colorFall)" />
                                         <defs>
                                             <linearGradient id="colorFall" x1="0" y1="0" x2="0" y2="1">
@@ -471,7 +471,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                         <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="rgba(0,0,0,0.05)" />
                                         <XAxis dataKey="day" hide />
                                         <YAxis domain={['auto', 'auto']} stroke="rgba(0,0,0,0.4)" fontSize={10} tickLine={false} axisLine={false} />
-                                        <Tooltip contentStyle={{ backgroundColor: 'rgba(255,255,255,0.9)', borderRadius: '16px', border: 'none' }} />
+                                        <Tooltip contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', borderRadius: '16px', border: '1px solid hsl(var(--border))' }} />
                                         <Line type="monotone" dataKey="population" stroke="#16a34a" strokeWidth={3} dot={false} />
                                         <Line type="monotone" dataKey="treatment" stroke="#3b82f6" strokeWidth={1} strokeDasharray="3 3" dot={false} hide={simInputs.treatmentType === 'None'} />
                                     </LineChart>

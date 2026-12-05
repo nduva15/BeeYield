@@ -264,11 +264,13 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                                         contentStyle={{
                                             borderRadius: '8px',
                                             border: '1px solid #E5E7EB',
-                                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.05)',
+                                            boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.12)',
                                             padding: '8px 12px',
                                             fontSize: '11px',
                                             fontWeight: 600,
-                                            backgroundColor: '#fff',
+                                            backgroundColor: 'hsl(var(--card))',
+                                            color: 'hsl(var(--card-foreground))',
+                                            border: '1px solid hsl(var(--border))',
                                         }}
                                         itemStyle={{ paddingTop: '2px' }}
                                     />

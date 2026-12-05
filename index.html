@@ -20,6 +20,19 @@
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="preload" as="image" href="/logo.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('beeyield_theme_v1');
+        if (t === 'dark') {
+          document.documentElement.classList.add('dark');
+          document.documentElement.style.backgroundColor = '#14110f';
+        } else if (t === 'sunlight') {
+          document.documentElement.classList.add('sunlight');
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>BeeYield - Your Partner in Pollination & Traceable Honey</title>
   <meta name="description"
     content="BeeYield, Your Partner in Pollination and traceable honey: we help pollinate farms with healthy colonies via our frames-per-acre model, tracing every jar." />
@@ -236,6 +249,10 @@
         z-index: 9999;
         font-family: 'Inter', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
         transition: opacity 0.5s ease-out;
+      }
+
+      html.dark #splash {
+        background-color: #14110f;
       }
 
       .splash-content {

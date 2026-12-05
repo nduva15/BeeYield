@@ -334,11 +334,12 @@ const ComparisonsView: React.FC = () => {
                                     />
                                     <Tooltip
                                         contentStyle={{
-                                            backgroundColor: 'rgba(255, 255, 255, 0.95)',
+                                            backgroundColor: 'hsl(var(--card))',
+                                            color: 'hsl(var(--card-foreground))',
                                             backdropFilter: 'blur(12px)',
                                             borderRadius: '1rem',
-                                            border: '1px solid #EEE',
-                                            boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.1)',
+                                            border: '1px solid hsl(var(--border))',
+                                            boxShadow: '0 20px 25px -5px rgb(0 0 0 / 0.18)',
                                             padding: '16px',
                                         }}
                                         itemStyle={{ fontWeight: 600, fontSize: '12px' }}

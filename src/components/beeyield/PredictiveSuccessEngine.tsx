@@ -268,7 +268,7 @@ const PredictiveSuccessEngine: React.FC<PredictiveSuccessEngineProps> = ({ onTab
                                                 <YAxis yAxisId="y" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: '#6B7280' }} />
                                                 <YAxis yAxisId="v" orientation="right" axisLine={false} tickLine={false} tick={{ fontSize: 10, fontWeight: 700, fill: '#6B7280' }} />
                                                 <Tooltip
-                                                    contentStyle={{ backgroundColor: '#fff', border: '1px solid #E5E7EB', borderRadius: '12px' }}
+                                                    contentStyle={{ backgroundColor: 'hsl(var(--card))', color: 'hsl(var(--card-foreground))', border: '1px solid hsl(var(--border))', borderRadius: '12px' }}
                                                     itemStyle={{ fontSize: '10px', textTransform: 'uppercase', fontWeight: 'bold' }}
                                                 />
                                                 <Area yAxisId="y" type="monotone" dataKey="yield_lbs" stroke="#F4D03F" fill="#F4D03F" fillOpacity={0.15} strokeWidth={2} />

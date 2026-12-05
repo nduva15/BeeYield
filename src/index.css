@@ -149,6 +149,11 @@ All colors MUST be HSL.
     text-rendering: optimizeLegibility;
   }
 
+  html.dark {
+    color-scheme: dark;
+    background-color: hsl(var(--background));
+  }
+
   .font-mono {
     font-family: 'JetBrains Mono', 'Fira Code', 'Cascadia Code', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace !important;
   }
@@ -902,25 +907,25 @@ All colors MUST be HSL.
 /* === ADDED FOR AI DASHBOARD DARK MODE AND CUSTOM CLASSES === */
 @layer base {
   .dark {
-    /* === Beeyield Dark Mode — Amber/Honey === */
+    /* === Beeyield Dark Mode — Deep Obsidian & Warm Honey === */
 
     --background: 24 12% 7%;
-    --foreground: 42 80% 92%;
+    --foreground: 40 30% 95%;
 
-    --card: 24 15% 10%;
-    --card-foreground: 42 80% 92%;
+    --card: 24 14% 11%;
+    --card-foreground: 40 30% 95%;
 
-    --popover: 24 15% 10%;
-    --popover-foreground: 42 80% 92%;
+    --popover: 24 14% 11%;
+    --popover-foreground: 40 30% 95%;
 
     --primary: 38 95% 52%;
     --primary-foreground: 24 12% 7%;
 
-    --secondary: 30 20% 15%;
-    --secondary-foreground: 42 70% 80%;
+    --secondary: 26 16% 15%;
+    --secondary-foreground: 40 25% 88%;
 
-    --muted: 24 15% 14%;
-    --muted-foreground: 38 30% 55%;
+    --muted: 24 14% 14%;
+    --muted-foreground: 35 16% 68%;
 
     --accent: 45 100% 60%;
     --accent-foreground: 24 12% 7%;
@@ -928,9 +933,13 @@ All colors MUST be HSL.
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
 
-    --border: 30 20% 18%;
-    --input: 30 20% 18%;
+    --border: 30 14% 21%;
+    --input: 30 14% 22%;
     --ring: 38 95% 52%;
+
+    /* Adapt light brand surface tokens in dark mode */
+    --color-beeyield-cream: #1c1814;
+    --color-beeyield-sand: #15120f;
 
     /* Custom bee tokens */
     --honey: 38 95% 52%;
@@ -1121,4 +1130,770 @@ a svg *,
 [data-state] svg,
 [data-state] svg * {
   pointer-events: none !important;
+}
+
+/* ==========================================================================
+   GLOBAL DARK MODE SURFACE HARMONIZATION
+   Ensures EVERY page, section, card, modal, header, dropdown, chart, and
+   form input renders with a genuinely dark background in .dark mode while
+   leaving light mode and .sunlight mode completely untouched.
+   ========================================================================== */
+
+html.dark,
+html.dark body,
+html.dark #root {
+  background-color: hsl(var(--background));
+  color: hsl(var(--foreground));
+}
+
+/* Custom component classes that default to white in light mode */
+.dark .by-card {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+  color: hsl(var(--card-foreground));
+}
+
+.dark .by-separator {
+  border-color: hsl(var(--border));
+}
+
+.dark .glass-morphism {
+  background-color: rgba(24, 20, 17, 0.82);
+  border-color: rgba(255, 255, 255, 0.1);
+}
+
+.dark .glass-hive {
+  background-color: hsl(var(--card));
+  border-color: hsl(var(--border));
+  box-shadow: 0 10px 28px -8px rgba(0, 0, 0, 0.55);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.28);
+}
+
+/* Native form controls in dark mode */
+.dark input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([class*="dark:bg-"]),
+.dark select:not([class*="dark:bg-"]),
+.dark textarea:not([class*="dark:bg-"]) {
+  background-color: hsl(24 14% 12%);
+  color: hsl(var(--foreground));
+  border-color: hsl(var(--border));
+}
+
+.dark select option,
+.dark select optgroup {
+  background-color: #1b1713;
+  color: #f5f1e8;
+}
+
+/* 1. Pure white & off-white / cream card surfaces -> elevated dark card */
+.dark :where(
+  [class~="bg-white"],
+  [class~="bg-white/98"],
+  [class~="bg-white/95"],
+  [class~="bg-white/90"],
+  [class~="bg-white/85"],
+  [class~="bg-white/80"],
+  [class~="bg-white/75"],
+  [class~="bg-white/70"],
+  [class~="bg-white/60"],
+  [class~="bg-white/50"],
+  [class~="bg-white/40"],
+  [class~="bg-[#FFFFFF]"],
+  [class~="bg-[#ffffff]"],
+  [class~="bg-beeyield-white"],
+  [class~="bg-[#FFFDF8]"],
+  [class~="bg-[#FDFCF9]"],
+  [class~="bg-[#fdfbf7]"],
+  [class~="bg-[#FFF9F0]"],
+  [class~="bg-[#FFF9F0]/95"],
+  [class~="bg-[#FFF9F0]/90"],
+  [class~="bg-[#FFF9F0]/80"],
+  [class~="bg-[#FFF9F0]/60"],
+  [class~="bg-[#FFF9F5]"],
+  [class~="bg-[#FFFBF0]/50"],
+  [class~="bg-[#FFFBF0]/40"],
+  [class~="bg-[#FFFBF0]/30"]
+):not([class*="dark:bg-"]) {
+  background-color: hsl(var(--card));
+}
+
+/* Semi-transparent floating bars/headers (e.g. sticky nav, glass panels) */
+.dark :where(
+  [class~="bg-white/95"],
+  [class~="bg-white/90"],
+  [class~="bg-white/85"],
+  [class~="bg-white/80"],
+  [class~="bg-white/75"],
+  [class~="bg-white/70"],
+  [class~="bg-[#f9f7f2]/95"],
+  [class~="bg-[#FFF9F0]/95"],
+  [class~="bg-[#FFF9F0]/90"],
+  [class~="bg-[#FFF9F0]/80"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(24, 20, 17, 0.88);
+}
+
+/* 2. Page / section light neutrals & warm sand backgrounds -> deep obsidian background */
+.dark :where(
+  [class~="bg-[#FAFAF8]"],
+  [class~="bg-[#FAF9F5]"],
+  [class~="bg-[#FAF9F6]"],
+  [class~="bg-[#FAF8F5]"],
+  [class~="bg-[#FAF4EE]"],
+  [class~="bg-[#FBFAF6]"],
+  [class~="bg-[#FCFAF5]"],
+  [class~="bg-[#FBF8F4]"],
+  [class~="bg-[#F9F7F2]"],
+  [class~="bg-[#F9F7F2]/50"],
+  [class~="bg-[#FAFAFA]"],
+  [class~="bg-[#F8F9FA]"],
+  [class~="bg-[#F8FAFC]"],
+  [class~="bg-[#F1F5F9]"],
+  [class~="bg-[#F4F8FB]"],
+  [class~="bg-beeyield-cream"],
+  [class~="bg-beeyield-cream/50"],
+  [class~="bg-beeyield-cream/30"],
+  [class~="bg-beeyield-cream/10"],
+  [class~="bg-beeyield-sand"],
+  [class~="bg-neutral-50"],
+  [class~="bg-neutral-50/80"],
+  [class~="bg-neutral-50/70"],
+  [class~="bg-neutral-50/60"],
+  [class~="bg-neutral-50/50"],
+  [class~="bg-neutral-50/40"],
+  [class~="bg-gray-50"],
+  [class~="bg-gray-50/70"],
+  [class~="bg-gray-50/50"],
+  [class~="bg-stone-50"],
+  [class~="bg-stone-50/80"],
+  [class~="bg-stone-50/50"],
+  [class~="bg-stone-50/40"],
+  [class~="bg-slate-50"],
+  [class~="bg-slate-50/50"],
+  [class~="bg-zinc-50"]
+):not([class*="dark:bg-"]) {
+  background-color: hsl(24 12% 8.5%);
+}
+
+/* 3. Secondary light neutral fills (100/200/300 & warm earth tones) -> dark muted surface */
+.dark :where(
+  [class~="bg-neutral-100"],
+  [class~="bg-neutral-100/80"],
+  [class~="bg-neutral-200"],
+  [class~="bg-neutral-200/90"],
+  [class~="bg-neutral-200/70"],
+  [class~="bg-neutral-300"],
+  [class~="bg-gray-100"],
+  [class~="bg-gray-200"],
+  [class~="bg-gray-200/50"],
+  [class~="bg-stone-100"],
+  [class~="bg-stone-100/80"],
+  [class~="bg-stone-100/70"],
+  [class~="bg-stone-200"],
+  [class~="bg-stone-200/80"],
+  [class~="bg-stone-200/60"],
+  [class~="bg-stone-200/50"],
+  [class~="bg-stone-300"],
+  [class~="bg-slate-100"],
+  [class~="bg-slate-200"],
+  [class~="bg-slate-300"],
+  [class~="bg-zinc-100"],
+  [class~="bg-zinc-200"],
+  [class~="bg-[#F2ECE4]"],
+  [class~="bg-[#F3ECE3]"],
+  [class~="bg-[#F4EDE4]"],
+  [class~="bg-[#F5EAD9]"],
+  [class~="bg-[#E8E4D9]"],
+  [class~="bg-[#DCD5CB]"],
+  [class~="bg-[#d9d5c8]"]
+):not([class*="dark:bg-"]) {
+  background-color: hsl(24 14% 15%);
+}
+
+/* 4. Pastel semantic tints (50/100/200) -> rich dark translucent semantic tints */
+.dark :where(
+  [class~="bg-emerald-50"],
+  [class~="bg-emerald-50/95"],
+  [class~="bg-emerald-50/90"],
+  [class~="bg-emerald-50/80"],
+  [class~="bg-emerald-50/70"],
+  [class~="bg-emerald-50/60"],
+  [class~="bg-emerald-50/50"],
+  [class~="bg-emerald-50/40"],
+  [class~="bg-emerald-50/30"],
+  [class~="bg-emerald-50/20"],
+  [class~="bg-green-50"],
+  [class~="bg-green-50/80"],
+  [class~="bg-green-50/70"],
+  [class~="bg-green-50/50"],
+  [class~="bg-lime-50"],
+  [class~="bg-teal-50"],
+  [class~="bg-[#F0F7F0]"],
+  [class~="bg-[#E2F7ED]"],
+  [class~="bg-[#eefaf0]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(27, 145, 87, 0.14);
+}
+
+.dark :where(
+  [class~="bg-emerald-100"],
+  [class~="bg-emerald-100/90"],
+  [class~="bg-emerald-100/80"],
+  [class~="bg-emerald-100/50"],
+  [class~="bg-emerald-200"],
+  [class~="bg-green-100"],
+  [class~="bg-green-200"],
+  [class~="bg-teal-100"],
+  [class~="bg-teal-100/90"],
+  [class~="bg-[#DBE9B7]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(27, 145, 87, 0.22);
+}
+
+.dark :where(
+  [class~="bg-amber-50"],
+  [class~="bg-amber-50/95"],
+  [class~="bg-amber-50/90"],
+  [class~="bg-amber-50/80"],
+  [class~="bg-amber-50/70"],
+  [class~="bg-amber-50/60"],
+  [class~="bg-amber-50/50"],
+  [class~="bg-amber-50/20"],
+  [class~="bg-yellow-50"],
+  [class~="bg-orange-50"],
+  [class~="bg-orange-50/70"],
+  [class~="bg-orange-50/50"],
+  [class~="bg-[#FFFBEB]"],
+  [class~="bg-[#fff7de]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.14);
+}
+
+.dark :where(
+  [class~="bg-amber-100"],
+  [class~="bg-amber-100/90"],
+  [class~="bg-amber-100/80"],
+  [class~="bg-amber-100/70"],
+  [class~="bg-amber-100/60"],
+  [class~="bg-amber-100/50"],
+  [class~="bg-amber-200/60"],
+  [class~="bg-yellow-100"],
+  [class~="bg-orange-100"],
+  [class~="bg-orange-200"],
+  [class~="bg-[#FEF3C7]"],
+  [class~="bg-[#FAEFC8]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+
+.dark :where(
+  [class~="bg-red-50"],
+  [class~="bg-red-50/80"],
+  [class~="bg-red-50/70"],
+  [class~="bg-red-50/60"],
+  [class~="bg-red-50/50"],
+  [class~="bg-red-50/40"],
+  [class~="bg-red-50/30"],
+  [class~="bg-red-50/20"],
+  [class~="bg-rose-50"],
+  [class~="bg-[#FFEDEC]"],
+  [class~="bg-[#fff1ef]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(239, 68, 68, 0.14);
+}
+
+.dark :where(
+  [class~="bg-red-100"],
+  [class~="bg-rose-100"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(239, 68, 68, 0.22);
+}
+
+.dark :where(
+  [class~="bg-blue-50"],
+  [class~="bg-blue-50/80"],
+  [class~="bg-blue-50/50"],
+  [class~="bg-sky-50"],
+  [class~="bg-sky-50/70"],
+  [class~="bg-sky-50/60"],
+  [class~="bg-cyan-50"],
+  [class~="bg-indigo-50"],
+  [class~="bg-indigo-50/50"],
+  [class~="bg-[#EAF5FC]"],
+  [class~="bg-[#CBE4F7]"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(56, 189, 248, 0.14);
+}
+
+.dark :where(
+  [class~="bg-blue-100"],
+  [class~="bg-indigo-100"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(56, 189, 248, 0.22);
+}
+
+.dark :where(
+  [class~="bg-purple-50"],
+  [class~="bg-violet-50"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(168, 85, 247, 0.14);
+}
+
+.dark :where(
+  [class~="bg-purple-100"]
+):not([class*="dark:bg-"]) {
+  background-color: rgba(168, 85, 247, 0.22);
+}
+
+/* 5. Light hover backgrounds -> subtle dark hover surfaces */
+.dark :where(
+  [class~="hover:bg-white"],
+  [class~="hover:bg-gray-50"],
+  [class~="hover:bg-neutral-50"],
+  [class~="hover:bg-neutral-100"],
+  [class~="hover:bg-neutral-200"],
+  [class~="hover:bg-neutral-900/5"],
+  [class~="hover:bg-stone-50"],
+  [class~="hover:bg-stone-50/60"],
+  [class~="hover:bg-stone-100"],
+  [class~="hover:bg-stone-100/70"],
+  [class~="hover:bg-stone-200"],
+  [class~="hover:bg-gray-100/50"],
+  [class~="hover:bg-[#FFF9F0]"],
+  [class~="hover:bg-[#F9F7F2]"],
+  [class~="hover:bg-[#F3ECE3]"],
+  [class~="hover:bg-[#E5EBB2]"]
+):not([class*="dark:hover:bg-"]):hover {
+  background-color: hsl(24 14% 18%);
+}
+
+.dark :where(
+  [class~="hover:text-neutral-900"],
+  [class~="hover:text-gray-900"],
+  [class~="hover:text-stone-900"],
+  [class~="hover:text-black"]
+):not([class*="dark:hover:text-"]):hover {
+  color: hsl(var(--foreground));
+}
+
+.dark :where(
+  [class~="hover:bg-emerald-50"],
+  [class~="hover:bg-emerald-50/30"],
+  [class~="hover:bg-emerald-100/90"]
+):not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(27, 145, 87, 0.22);
+}
+
+.dark :where(
+  [class~="hover:bg-amber-50"],
+  [class~="hover:bg-amber-50/80"],
+  [class~="hover:bg-amber-50/60"],
+  [class~="hover:bg-amber-50/50"],
+  [class~="hover:bg-amber-50/40"],
+  [class~="hover:bg-amber-50/30"],
+  [class~="hover:bg-amber-100"],
+  [class~="hover:bg-amber-200"]
+):not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(245, 158, 11, 0.22);
+}
+
+.dark :where(
+  [class~="hover:bg-rose-50"],
+  [class~="hover:bg-red-50"]
+):not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(239, 68, 68, 0.2);
+}
+
+.dark :where(
+  [class~="hover:bg-blue-50"],
+  [class~="hover:bg-purple-50"]
+):not([class*="dark:hover:bg-"]):hover {
+  background-color: rgba(99, 102, 241, 0.2);
+}
+
+/* 6. Light gradient stops (from-*, via-*, to-*) -> cohesive dark gradient stops */
+.dark :where(
+  [class~="from-white"],
+  [class~="from-white/95"],
+  [class~="from-white/94"],
+  [class~="from-white/90"],
+  [class~="from-neutral-50"],
+  [class~="from-slate-50"],
+  [class~="from-beeyield-cream"],
+  [class~="from-beeyield-cream/50"],
+  [class~="from-[#FFFDF8]"],
+  [class~="from-[#FFFDF7]"],
+  [class~="from-[#FFFDF9]"],
+  [class~="from-[#fbf8ef]"],
+  [class~="from-[#f0f7f0]"],
+  [class~="from-[#F5FAF5]"]
+):not([class*="dark:from-"]) {
+  --tw-gradient-from: rgba(20, 17, 15, 0.94);
+}
+
+.dark :where(
+  [class~="from-amber-50"],
+  [class~="from-amber-50/90"],
+  [class~="from-amber-50/80"],
+  [class~="from-amber-50/70"],
+  [class~="from-amber-50/60"],
+  [class~="from-amber-50/40"],
+  [class~="from-amber-50/30"],
+  [class~="from-amber-100/60"],
+  [class~="from-amber-200"],
+  [class~="from-yellow-50"]
+):not([class*="dark:from-"]) {
+  --tw-gradient-from: rgba(245, 158, 11, 0.16);
+}
+
+.dark :where(
+  [class~="from-emerald-50"],
+  [class~="from-emerald-50/90"],
+  [class~="from-emerald-50/80"],
+  [class~="from-emerald-50/70"],
+  [class~="from-emerald-200"],
+  [class~="from-green-50"],
+  [class~="from-teal-50/90"]
+):not([class*="dark:from-"]) {
+  --tw-gradient-from: rgba(27, 145, 87, 0.18);
+}
+
+.dark :where(
+  [class~="from-blue-50"],
+  [class~="from-sky-50/70"],
+  [class~="from-purple-50"]
+):not([class*="dark:from-"]) {
+  --tw-gradient-from: rgba(56, 189, 248, 0.16);
+}
+
+.dark :where(
+  [class~="via-white"],
+  [class~="via-white/88"],
+  [class~="via-white/86"],
+  [class~="via-white/82"],
+  [class~="via-white/80"],
+  [class~="via-neutral-100"],
+  [class~="via-neutral-200"],
+  [class~="via-[#FFFDF8]"],
+  [class~="via-[#FFF9F0]"],
+  [class~="via-[#FFFBEF]"],
+  [class~="via-[#FDFBF7]"],
+  [class~="via-[#F6FAF3]"],
+  [class~="via-[#EDF6EC]"]
+):not([class*="dark:via-"]) {
+  --tw-gradient-via: rgba(26, 22, 19, 0.9);
+}
+
+.dark :where(
+  [class~="via-amber-50"],
+  [class~="via-amber-100/30"],
+  [class~="via-emerald-50"],
+  [class~="via-green-50"],
+  [class~="via-green-200"],
+  [class~="via-purple-50"]
+):not([class*="dark:via-"]) {
+  --tw-gradient-via: rgba(29, 24, 20, 0.92);
+}
+
+.dark :where(
+  [class~="to-white"],
+  [class~="to-white/97"],
+  [class~="to-white/96"],
+  [class~="to-white/95"],
+  [class~="to-neutral-100/50"],
+  [class~="to-slate-50/50"],
+  [class~="to-[#F9F7F2]"],
+  [class~="to-[#FFF9F0]"],
+  [class~="to-[#f4f7f4]"],
+  [class~="to-[#e8f4e8]"],
+  [class~="to-[#F4F9F4]"],
+  [class~="to-[#F6FAF3]"],
+  [class~="to-[#EEF6EC]"],
+  [class~="to-[#F5FBF7]"],
+  [class~="to-[#E5F2E4]"]
+):not([class*="dark:to-"]) {
+  --tw-gradient-to: rgba(20, 17, 15, 0.96);
+}
+
+.dark :where(
+  [class~="to-amber-50"],
+  [class~="to-amber-50/60"],
+  [class~="to-amber-50/50"],
+  [class~="to-amber-50/40"],
+  [class~="to-amber-50/30"],
+  [class~="to-amber-100/60"],
+  [class~="to-amber-100/40"],
+  [class~="to-amber-200"],
+  [class~="to-orange-50"],
+  [class~="to-orange-50/30"],
+  [class~="to-yellow-50"]
+):not([class*="dark:to-"]) {
+  --tw-gradient-to: rgba(245, 158, 11, 0.1);
+}
+
+.dark :where(
+  [class~="to-emerald-50"],
+  [class~="to-emerald-50/70"],
+  [class~="to-emerald-50/40"],
+  [class~="to-green-50"]
+):not([class*="dark:to-"]) {
+  --tw-gradient-to: rgba(27, 145, 87, 0.12);
+}
+
+.dark :where(
+  [class~="to-indigo-50"],
+  [class~="to-purple-50"],
+  [class~="to-violet-50"],
+  [class~="to-red-50"]
+):not([class*="dark:to-"]) {
+  --tw-gradient-to: rgba(29, 24, 20, 0.94);
+}
+
+/* 7. Hardcoded light borders -> subtle dark borders */
+.dark :where(
+  [class~="border-white"],
+  [class~="border-white/80"],
+  [class~="border-neutral-100"],
+  [class~="border-neutral-200"],
+  [class~="border-neutral-200/90"],
+  [class~="border-neutral-200/80"],
+  [class~="border-neutral-200/70"],
+  [class~="border-neutral-200/60"],
+  [class~="border-neutral-300"],
+  [class~="border-gray-100"],
+  [class~="border-gray-200"],
+  [class~="border-gray-300"],
+  [class~="border-stone-50"],
+  [class~="border-stone-100"],
+  [class~="border-stone-200"],
+  [class~="border-stone-200/90"],
+  [class~="border-stone-200/80"],
+  [class~="border-stone-300"],
+  [class~="border-slate-50"],
+  [class~="border-slate-100"],
+  [class~="border-slate-200"],
+  [class~="border-[#EAE3DA]"],
+  [class~="border-[#EFE8DE]"],
+  [class~="border-[#E7E5E4]"]
+):not([class*="dark:border-"]) {
+  border-color: hsl(var(--border));
+}
+
+.dark :where(
+  [class~="border-emerald-50"],
+  [class~="border-emerald-100"],
+  [class~="border-emerald-200"],
+  [class~="border-emerald-200/80"],
+  [class~="border-emerald-300"],
+  [class~="border-green-50"],
+  [class~="border-green-200"]
+):not([class*="dark:border-"]) {
+  border-color: rgba(27, 145, 87, 0.3);
+}
+
+.dark :where(
+  [class~="border-amber-50"],
+  [class~="border-amber-100"],
+  [class~="border-amber-200"],
+  [class~="border-amber-200/90"],
+  [class~="border-amber-200/80"],
+  [class~="border-amber-200/60"],
+  [class~="border-amber-300"],
+  [class~="border-orange-50"]
+):not([class*="dark:border-"]) {
+  border-color: rgba(245, 158, 11, 0.3);
+}
+
+.dark :where(
+  [class~="border-red-50"],
+  [class~="border-red-100"],
+  [class~="border-red-200"],
+  [class~="border-rose-50"]
+):not([class*="dark:border-"]) {
+  border-color: rgba(239, 68, 68, 0.3);
+}
+
+.dark :where(
+  [class~="border-blue-50"],
+  [class~="border-blue-200"],
+  [class~="border-blue-300"],
+  [class~="border-sky-200"],
+  [class~="border-purple-50"]
+):not([class*="dark:border-"]) {
+  border-color: rgba(56, 189, 248, 0.3);
+}
+
+/* 8. Hardcoded dark text -> crisp light text in dark mode (preserving bright gold/yellow button contrast) */
+.dark :where(
+  [class~="text-neutral-950"],
+  [class~="text-neutral-900"],
+  [class~="text-neutral-800"],
+  [class~="text-gray-900"],
+  [class~="text-gray-800"],
+  [class~="text-stone-950"],
+  [class~="text-stone-900"],
+  [class~="text-stone-800"],
+  [class~="text-slate-900"],
+  [class~="text-slate-800"],
+  [class~="text-black"],
+  [class~="text-[#1A1A1A]"],
+  [class~="text-[#0F172A]"],
+  [class~="text-[#2E2A25]"]
+):not([class*="dark:text-"]):not(
+  [class~="bg-primary"],
+  [class~="bg-beeyield-gold"],
+  [class~="bg-[#F4D03F]"],
+  [class~="bg-[#F59E0B]"],
+  [class~="bg-[#FFB800]"],
+  [class~="bg-[#f59e0b]"],
+  [class~="bg-[#F1C40F]"],
+  [class~="bg-[#FBBE24]"],
+  [class~="bg-[#facc15]"],
+  [class~="bg-amber-400"],
+  [class~="bg-amber-500"],
+  [class~="bg-yellow-400"],
+  [class~="bg-yellow-500"],
+  [class~="by-accent-bg"]
+) {
+  color: hsl(var(--foreground));
+}
+
+.dark :where(
+  [class~="text-neutral-700"],
+  [class~="text-neutral-600"],
+  [class~="text-gray-700"],
+  [class~="text-gray-600"],
+  [class~="text-stone-700"],
+  [class~="text-stone-600"],
+  [class~="text-slate-700"],
+  [class~="text-slate-600"],
+  [class~="text-[#5C5349]"]
+):not([class*="dark:text-"]):not(
+  [class~="bg-primary"],
+  [class~="bg-beeyield-gold"],
+  [class~="bg-[#F4D03F]"],
+  [class~="bg-[#F59E0B]"],
+  [class~="bg-[#FFB800]"],
+  [class~="bg-amber-400"],
+  [class~="bg-amber-500"],
+  [class~="bg-yellow-400"],
+  [class~="by-accent-bg"]
+) {
+  color: hsl(36 18% 76%);
+}
+
+/* Keep dark text dark when nested inside bright gold/amber/yellow buttons & badges */
+.dark :where(
+  [class~="bg-primary"],
+  [class~="bg-beeyield-gold"],
+  [class~="bg-[#F4D03F]"],
+  [class~="bg-[#F59E0B]"],
+  [class~="bg-[#FFB800]"],
+  [class~="bg-[#f59e0b]"],
+  [class~="bg-[#F1C40F]"],
+  [class~="bg-[#FBBE24]"],
+  [class~="bg-[#facc15]"],
+  [class~="bg-amber-400"],
+  [class~="bg-amber-500"],
+  [class~="bg-yellow-400"],
+  [class~="bg-yellow-500"],
+  [class~="by-accent-bg"]
+) :where(
+  [class~="text-neutral-950"],
+  [class~="text-neutral-900"],
+  [class~="text-neutral-800"],
+  [class~="text-stone-950"],
+  [class~="text-stone-900"],
+  [class~="text-gray-900"],
+  [class~="text-black"],
+  [class~="text-[#1A1A1A]"]
+) {
+  color: #14110f;
+}
+
+/* Brighten dark semantic text colors (700/800/900/950) on dark backgrounds */
+.dark :where(
+  [class~="text-emerald-950"],
+  [class~="text-emerald-900"],
+  [class~="text-emerald-800"],
+  [class~="text-emerald-700"],
+  [class~="text-green-700"],
+  [class~="text-teal-800"],
+  [class~="text-beeyield-green-dark"],
+  [class~="text-[#064e3b]"]
+):not([class*="dark:text-"]) {
+  color: #6ee7b7;
+}
+
+.dark :where(
+  [class~="text-amber-950"],
+  [class~="text-amber-900"],
+  [class~="text-amber-800"],
+  [class~="text-amber-700"],
+  [class~="text-[#7a5a00]"],
+  [class~="text-[#b4531a]"]
+):not([class*="dark:text-"]) {
+  color: #fcd34d;
+}
+
+.dark :where(
+  [class~="text-blue-900"],
+  [class~="text-blue-800"],
+  [class~="text-blue-700"],
+  [class~="text-sky-700"]
+):not([class*="dark:text-"]) {
+  color: #7dd3fc;
+}
+
+.dark :where(
+  [class~="text-red-800"],
+  [class~="text-red-700"],
+  [class~="text-rose-700"]
+):not([class*="dark:text-"]) {
+  color: #fca5a5;
+}
+
+.dark :where(
+  [class~="text-purple-800"],
+  [class~="text-purple-700"]
+):not([class*="dark:text-"]) {
+  color: #d8b4fe;
+}
+
+/* 9. Recharts & Leaflet popups/tooltips that default to white in dark mode */
+.dark .recharts-default-tooltip {
+  background-color: #1b1713 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  color: #f5f1e8 !important;
+}
+
+.dark .recharts-tooltip-label,
+.dark .recharts-tooltip-item-name,
+.dark .recharts-tooltip-item-value {
+  color: #f5f1e8 !important;
+}
+
+.dark .leaflet-popup-content-wrapper,
+.dark .leaflet-popup-tip {
+  background-color: #1b1713 !important;
+  color: #f5f1e8 !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+}
+
+/* Light dividers -> dark dividers */
+.dark :where(
+  [class~="divide-neutral-100"],
+  [class~="divide-neutral-200"],
+  [class~="divide-gray-100"],
+  [class~="divide-gray-200"],
+  [class~="divide-stone-100"],
+  [class~="divide-stone-200"]
+):not([class*="dark:divide-"]) > :not([hidden]) ~ :not([hidden]) {
+  border-color: hsl(var(--border));
 }

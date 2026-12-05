@@ -189,9 +189,10 @@ const BeeFlightHoursForecast: React.FC = () => {
                                     cursor={{ fill: 'rgba(244,208,63,0.08)' }}
                                     contentStyle={{
                                         borderRadius: '10px',
-                                        border: '1px solid #E5E7EB',
-                                        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.08)',
-                                        backgroundColor: '#fff',
+                                        border: '1px solid hsl(var(--border))',
+                                        boxShadow: '0 8px 24px rgba(0, 0, 0, 0.14)',
+                                        backgroundColor: 'hsl(var(--card))',
+                                        color: 'hsl(var(--card-foreground))',
                                         fontSize: '11px',
                                         fontWeight: 700,
                                     }}

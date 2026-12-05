@@ -60,13 +60,14 @@ const WeightDynamicsChart: React.FC<{ data?: WeightDynamicsPoint[] }> = ({ data 
                 cursor={{ stroke: '#F4D03F', strokeOpacity: 0.35, strokeWidth: 1.5 }}
                 contentStyle={{
                   borderRadius: '18px',
-                  border: '1px solid rgba(244, 208, 63, 0.25)',
-                  background: 'rgba(255, 255, 255, 0.96)',
-                  boxShadow: '0 20px 45px -30px rgba(26,26,26,0.35)',
+                  border: '1px solid hsl(var(--border))',
+                  background: 'hsl(var(--card))',
+                  color: 'hsl(var(--card-foreground))',
+                  boxShadow: '0 20px 45px -30px rgba(0,0,0,0.45)',
                   padding: '10px 12px',
                 }}
-                labelStyle={{ color: '#1A1A1A', fontSize: '10px', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase' }}
-                itemStyle={{ color: '#475569', fontSize: '11px', fontWeight: 700 }}
+                labelStyle={{ color: 'hsl(var(--foreground))', fontSize: '10px', fontWeight: 900, letterSpacing: '0.08em', textTransform: 'uppercase' }}
+                itemStyle={{ color: 'hsl(var(--muted-foreground))', fontSize: '11px', fontWeight: 700 }}
               />
               <Area yAxisId="velocity" type="monotone" dataKey="velocity" fill="url(#velocity-fill)" stroke="none" />
               <Area yAxisId="weight" type="monotone" dataKey="weight" fill="url(#weight-fill)" stroke="none" />

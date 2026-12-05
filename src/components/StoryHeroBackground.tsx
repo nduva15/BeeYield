@@ -16,7 +16,7 @@ export const StoryHeroBackground: React.FC<StoryHeroBackgroundProps> = ({ classN
       loading="eager"
       decoding="async"
     />
-    <div className="absolute inset-0 bg-gradient-to-b from-white/94 via-white/86 to-white/96" />
+    <div className="absolute inset-0 bg-gradient-to-b from-white/94 via-white/86 to-white/96 dark:from-[#14110f]/92 dark:via-[#14110f]/82 dark:to-[#14110f]/96" />
   </div>
 );
 
