@@ -261,7 +261,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
     (user ? "Apiary Owner" : "Guest Beekeeper");
 
   const [selectedHive, setSelectedHive] = useState<string>("all");
-  const [coords, setCoords] = useState<string>("-2.409, 37.967");
+  const [coords, setCoords] = useState<string>("");
   const [apiaryName, setApiaryName] = useState<string>(CANONICAL_APIARY_NAME);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -414,8 +414,8 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
     try {
       // 1. Fetch user's actual apiary location to align weather coords
-      let targetLat = -2.409;
-      let targetLon = 37.967;
+      let targetLat: number | null = null;
+      let targetLon: number | null = null;
       let targetApiaryName = CANONICAL_APIARY_NAME;
 
       if (user?.id) {
@@ -675,14 +675,12 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
         },
         () => {
           setIsLocating(false);
-          toast.info("Using default apiary location (-2.409, 37.967)");
-          void fetchAmbientWeather(-2.409, 37.967);
+          toast.info("Location access denied. Add coordinates to your apiary to sync local weather.");
         }
       );
     } else {
       setIsLocating(false);
-      toast.info("Geolocation not supported. Using -2.409, 37.967");
-      void fetchAmbientWeather(-2.409, 37.967);
+      toast.info("Geolocation not supported. Add coordinates to your apiary to sync local weather.");
     }
   };
 

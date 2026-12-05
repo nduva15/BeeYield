@@ -1,9 +1,7 @@
 import React, { useMemo, useState, startTransition } from 'react';
 import { cn } from '@/lib/utils';
 import {
-    LucideIcon, Search, X, LogOut, LayoutDashboard, FileText, Inbox,
-    FolderOpen, ShoppingCart, MessageSquare, Mail, BarChart2,
-    Layers, Activity, Compass
+    LucideIcon, Search, X, LogOut, Compass
 } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
@@ -25,26 +23,6 @@ interface AdminSidebarProps {
     open?: boolean;
     onClose?: () => void;
 }
-
-const defaultNavStructure: AdminNavItem[] = [
-    {
-        id: 'dashboard',
-        label: 'Dashboard',
-        icon: LayoutDashboard,
-        children: [
-            { id: 'overview', label: 'Analytics', icon: BarChart2 },
-            { id: 'stats', label: 'Live Status', icon: Activity },
-            { id: 'reports', label: 'Reports', icon: FileText },
-        ],
-    },
-    { id: 'content', label: 'Content Hub', icon: FileText },
-    { id: 'menu-layout', label: 'Menu Layout', icon: Layers },
-    { id: 'inbox', label: 'Inbox', icon: Inbox },
-    { id: 'file-manager', label: 'Assets', icon: FolderOpen },
-    { id: 'orders', label: 'Omnichannel', icon: ShoppingCart },
-    { id: 'contact', label: 'Support Chat', icon: MessageSquare },
-    { id: 'newsletter', label: 'Campaigns', icon: Mail },
-];
 
 interface AdminNavGroup {
     label: string;
@@ -71,7 +49,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
     const currentUser = user || beeyieldUser;
 
     const groups: AdminNavGroup[] = useMemo(() => {
-        const source = (navItems.length > 0 ? navItems : defaultNavStructure).filter((i) => !i.hidden);
+        const source = navItems.filter((i) => !i.hidden);
         const built: AdminNavGroup[] = [];
         const standalone: AdminNavItem[] = [];
 

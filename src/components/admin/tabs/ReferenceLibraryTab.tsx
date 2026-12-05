@@ -11,7 +11,6 @@ import {
     RefreshCw,
     Search,
     Trash2,
-    UploadCloud,
 } from 'lucide-react';
 import { toast } from 'sonner';
 
@@ -403,27 +402,6 @@ export const ReferenceLibraryTab: React.FC = () => {
         }
     };
 
-    const handleBootstrap = async () => {
-        if (!window.confirm(`Load the bundled ${kind} starter dataset into the database?`)) {
-            return;
-        }
-        setImporting(true);
-        try {
-            if (kind === 'diseases') {
-                await referenceLibraryService.bootstrapDiseaseEntries();
-            } else {
-                await referenceLibraryService.bootstrapSpeciesEntries();
-            }
-            toast.success(`Bundled ${kind} dataset imported`);
-            await loadData(kind);
-        } catch (error) {
-            console.error('Failed to bootstrap reference library', error);
-            toast.error(`Failed to load bundled ${kind} dataset`);
-        } finally {
-            setImporting(false);
-        }
-    };
-
     const parseImportFile = async (file: File): Promise<Record<string, unknown>[]> => {
         if (file.name.toLowerCase().endsWith('.json')) {
             const raw = JSON.parse(await file.text());
@@ -530,10 +508,6 @@ export const ReferenceLibraryTab: React.FC = () => {
                                 <RefreshCw className={cn('mr-2 h-4 w-4', loading && 'animate-spin')} />
                                 Refresh
                             </Button>
-                            <Button variant="outline" className="rounded-xl" onClick={handleBootstrap} disabled={importing}>
-                                <UploadCloud className="mr-2 h-4 w-4" />
-                                Load bundled dataset
-                            </Button>
                             <Button variant="outline" className="rounded-xl" onClick={() => handleImportClick('upsert')} disabled={importing}>
                                 <FileUp className="mr-2 h-4 w-4" />
                                 Import merge
@@ -631,7 +605,7 @@ export const ReferenceLibraryTab: React.FC = () => {
                                                 <div>
                                                     <p className="font-semibold">No records match the current filters.</p>
                                                     <p className="text-sm text-muted-foreground">
-                                                        Create a new entry or load the bundled starter dataset into the database.
+                                                        Create a new entry or import a CSV/JSON file into the database.
                                                     </p>
                                                 </div>
                                             </div>

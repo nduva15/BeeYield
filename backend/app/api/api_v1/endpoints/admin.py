@@ -117,13 +117,13 @@ class BeeYieldAccountRelinkRequest(BaseModel):
     target_email: Optional[str] = None
     source_user_id: str
     apiary_id: str
-    farmer_name: str = "Timothy Nduva"
-    first_name: str = "Timothy"
-    last_name: str = "Nduva"
+    farmer_name: Optional[str] = None
+    first_name: Optional[str] = None
+    last_name: Optional[str] = None
     phone: Optional[str] = None
-    location_name: str = "Kibwezi"
-    county: Optional[str] = "Makueni"
-    region: Optional[str] = "Eastern"
+    location_name: Optional[str] = None
+    county: Optional[str] = None
+    region: Optional[str] = None
     dry_run: bool = False
 
 # --- Orders ---
