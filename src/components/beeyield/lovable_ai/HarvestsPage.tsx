@@ -8,7 +8,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   X, Package, Plus, Search, Trash2,
   Sparkles, Loader2, Save, CalendarDays, MapPin, Layers, Pencil,
@@ -1078,99 +1078,121 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
               )}
             </div>
           ) : (
-            <div className="space-y-2.5">
-              {filtered.slice(0, displayLimit).map((r) => (
-                <div key={r.id} className="rounded-xl border border-border bg-card overflow-hidden transition-all hover:border-honey/40 shadow-sm">
-                  <div className="w-full p-3.5 sm:p-4 flex flex-wrap items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setExpanded(expanded === r.id ? null : r.id)}
-                      className="flex flex-wrap items-center gap-3 text-left flex-1 min-w-0"
-                    >
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
-                        {r.moisture_pct}% moisture
-                      </span>
-                      <span className="font-bold text-xs sm:text-sm text-foreground">{r.hive_label}</span>
-                      <span className="text-xs text-muted-foreground font-mono">{r.batch}</span>
-                      <span className="text-xs text-muted-foreground">{r.harvested_on}</span>
-                      <span className="text-xs text-honey font-black">{r.quantity_kg} kg</span>
-                      <span className="text-xs text-muted-foreground hidden sm:inline">{r.honey_type}</span>
-                    </button>
+            <div className="space-y-3">
+              <div className="rounded-2xl border border-border/80 bg-card shadow-sm overflow-hidden">
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr>
+                        <th>Date</th>
+                        <th>Hive</th>
+                        <th>Batch ID</th>
+                        <th>Floral Source</th>
+                        <th className="text-right">Yield</th>
+                        <th className="text-right">Moisture</th>
+                        <th className="text-right">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filtered.slice(0, displayLimit).map((r) => (
+                        <Fragment key={r.id}>
+                          <tr
+                            onClick={() => setExpanded(expanded === r.id ? null : r.id)}
+                            className="cursor-pointer transition-colors"
+                          >
+                            <td className="whitespace-nowrap font-medium text-muted-foreground">{r.harvested_on}</td>
+                            <td className="font-bold text-foreground whitespace-nowrap">{r.hive_label}</td>
+                            <td className="font-mono text-muted-foreground whitespace-nowrap">{r.batch}</td>
+                            <td className="text-foreground/90">{r.honey_type}</td>
+                            <td className="text-right font-mono font-black text-honey whitespace-nowrap">{r.quantity_kg} kg</td>
+                            <td className="text-right whitespace-nowrap">
+                              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
+                                {r.moisture_pct}%
+                              </span>
+                            </td>
+                            <td className="text-right whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                              <div className="inline-flex items-center gap-1.5">
+                                <button
+                                  type="button"
+                                  onClick={() => startEdit(r)}
+                                  className="px-2.5 py-1 rounded-lg border border-border text-xs text-foreground/80 hover:text-honey hover:border-honey/40 inline-flex items-center gap-1 transition-colors bg-background/60"
+                                  title="Edit Batch"
+                                >
+                                  <Pencil className="w-3 h-3" />
+                                  <span className="font-medium">Edit</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => harvestPdf(r)}
+                                  className="px-2.5 py-1 rounded-lg border border-honey/40 bg-honey/15 text-xs text-honey hover:bg-honey/25 inline-flex items-center gap-1 transition-colors font-bold"
+                                  title="Download Certificate"
+                                >
+                                  <Download className="w-3 h-3" />
+                                  <span>Cert</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setDeleteHarvestId(r.id)}
+                                  className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 transition-colors bg-background/60"
+                                  title="Delete Batch"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                          {expanded === r.id && (
+                            <tr key={`${r.id}-details`} className="bg-muted/25">
+                              <td colSpan={7} className="p-4">
+                                <div className="space-y-3 text-xs">
+                                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                                    <div>
+                                      <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
+                                      <p className="font-bold text-foreground">{r.beekeeper || operatorName || "—"}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
+                                      <p className="font-bold text-foreground">{r.quality_grade}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] uppercase text-muted-foreground">Color Classification</span>
+                                      <p className="font-bold text-foreground">{r.color_grade}</p>
+                                    </div>
+                                    <div>
+                                      <span className="text-[10px] uppercase text-muted-foreground">Traceability Code</span>
+                                      <p className="font-mono font-bold text-honey">{r.traceability_code}</p>
+                                    </div>
+                                  </div>
 
-                    <div className="flex items-center gap-1.5 ml-auto flex-shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => startEdit(r)}
-                        className="px-2.5 py-1.5 rounded-lg border border-border text-xs text-foreground/80 hover:text-honey hover:border-honey/40 flex items-center gap-1 transition-colors bg-background/50 shadow-sm"
-                        title="Edit Batch"
-                      >
-                        <Pencil className="w-3 h-3" />
-                        <span className="font-medium text-xs">Edit</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => harvestPdf(r)}
-                        className="px-2.5 py-1.5 rounded-lg border border-honey/40 bg-honey/15 text-xs text-honey hover:bg-honey/25 flex items-center gap-1 transition-colors font-bold shadow-sm"
-                        title="Download Certificate"
-                      >
-                        <Download className="w-3 h-3" />
-                        <span className="text-xs">Cert</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setDeleteHarvestId(r.id)}
-                        className="p-1.5 rounded-lg border border-border text-muted-foreground hover:text-red-500 hover:border-red-500/30 transition-colors bg-background/50 shadow-sm"
-                        title="Delete Batch"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </div>
-                  </div>
+                                  {r.notes && (
+                                    <div className="p-3 rounded-xl bg-background border border-border/70">
+                                      <span className="text-[10px] uppercase text-muted-foreground block mb-1">Extraction Notes</span>
+                                      <p className="text-foreground">{r.notes}</p>
+                                    </div>
+                                  )}
 
-                  {expanded === r.id && (
-                    <div className="px-4 pb-4 pt-2 border-t border-border/60 bg-muted/20 space-y-3 text-xs">
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
-                          <p className="font-bold text-foreground">{r.beekeeper || operatorName || "—"}</p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
-                          <p className="font-bold text-foreground">{r.quality_grade}</p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Color Classification</span>
-                          <p className="font-bold text-foreground">{r.color_grade}</p>
-                        </div>
-                        <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Traceability Code</span>
-                          <p className="font-mono font-bold text-honey">{r.traceability_code}</p>
-                        </div>
-                      </div>
-
-                      {r.notes && (
-                        <div className="p-3 rounded-lg bg-background border border-border">
-                          <span className="text-[10px] uppercase text-muted-foreground block mb-1">Extraction Notes</span>
-                          <p className="text-foreground">{r.notes}</p>
-                        </div>
-                      )}
-
-                      {r.actions && r.actions.length > 0 && (
-                        <div className="flex flex-wrap gap-1.5">
-                          {r.actions.map((act) => (
-                            <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground flex items-center gap-1">
-                              <Check className="w-2.5 h-2.5 text-emerald-500" /> {act}
-                            </span>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
+                                  {r.actions && r.actions.length > 0 && (
+                                    <div className="flex flex-wrap gap-1.5">
+                                      {r.actions.map((act) => (
+                                        <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground flex items-center gap-1">
+                                          <Check className="w-2.5 h-2.5 text-emerald-500" /> {act}
+                                        </span>
+                                      ))}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </Fragment>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
+              </div>
 
               {filtered.length > displayLimit && (
-                <div className="text-center pt-2">
+                <div className="text-center pt-1">
                   <button
                     type="button"
                     onClick={() => setDisplayLimit((prev) => prev + 50)}
