@@ -32,6 +32,7 @@ import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import AdminLayout from '@/components/admin/AdminLayout';
 import AdminMetricCard from '@/components/admin/AdminMetricCard';
+import AdminRevenueDistribution from '@/components/admin/AdminRevenueDistribution';
 import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 
 import { ActivityLogTab } from '@/components/admin/tabs/ActivityLogTab';
@@ -48,6 +49,9 @@ import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
 import { motion } from 'framer-motion';
+import { supabase } from '@/integrations/supabase/client';
+import { supabaseBeeYield } from '@/lib/supabase';
+import { formatBeeYieldOccupation, normalizeBeeYieldOccupation } from '@/lib/beeyieldOnboarding';
 
 const AdminDashboard: React.FC = () => {
     const { user, loading: authLoading, signOut } = useAuth();
@@ -62,6 +66,7 @@ const AdminDashboard: React.FC = () => {
 
     // Data States
     const [orders, setOrders] = useState<any[]>([]);
+    const [payments, setPayments] = useState<any[]>([]);
     const [subscribers, setSubscribers] = useState<any[]>([]);
     const [products, setProducts] = useState<any[]>([]);
     const [batches, setBatches] = useState<any[]>([]);
@@ -76,6 +81,7 @@ const AdminDashboard: React.FC = () => {
     const [activeTab, setActiveTab] = useState('overview');
     const [batchYearFilter, setBatchYearFilter] = useState('all');
     const [batchHiveFilter, setBatchHiveFilter] = useState('');
+    const [occupationFilter, setOccupationFilter] = useState<'all' | 'farmer' | 'apiarist' | 'pollination'>('all');
 
     // Loading States
     const [isLoading, setIsLoading] = useState(true);
@@ -214,7 +220,8 @@ const AdminDashboard: React.FC = () => {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, authLoading, navigate, isAdmin]);
 
-    // Live auto-refresh every 30s and on window focus so new signups, hives, locations, harvests & batches appear automatically
+    // Live auto-refresh every 30s, on window focus, AND immediately via Supabase Realtime on profiles
+    // so new signups, occupations (Farmer / Apiarist / Pollination), hives, locations, harvests & batches update automatically
     useEffect(() => {
         if (authLoading || !user || !isAdmin) return;
         const intervalId = window.setInterval(() => {
@@ -224,9 +231,39 @@ const AdminDashboard: React.FC = () => {
             void initDashboard(true);
         };
         window.addEventListener('focus', handleFocus);
+
+        const channels: Array<{ client: any; ch: any }> = [];
+        const subscribeProfiles = (client: any, name: string) => {
+            try {
+                if (!client?.channel) return;
+                const ch = client
+                    .channel(name)
+                    .on(
+                        'postgres_changes',
+                        { event: '*', schema: 'public', table: 'profiles' },
+                        () => {
+                            void initDashboard(true);
+                        }
+                    )
+                    .subscribe();
+                channels.push({ client, ch });
+            } catch {
+                // ignore if realtime unavailable
+            }
+        };
+        subscribeProfiles(supabase, 'admin-dashboard-profiles-main');
+        subscribeProfiles(supabaseBeeYield, 'admin-dashboard-profiles-beeyield');
+
         return () => {
             window.clearInterval(intervalId);
             window.removeEventListener('focus', handleFocus);
+            channels.forEach(({ client, ch }) => {
+                try {
+                    client.removeChannel?.(ch);
+                } catch {
+                    // ignore
+                }
+            });
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [user, authLoading, isAdmin]);
@@ -250,18 +287,38 @@ const AdminDashboard: React.FC = () => {
         if (!silent) setIsLoading(true);
         try {
             // Fetch unified BeeYield multi-tenant overview (every signup, farmer, location/apiary, hive, harvest, batch)
-            // alongside shop orders/products without letting any single endpoint block the rest.
-            const [overviewRes, ordersRes, productsRes, statsRes] = await Promise.allSettled([
+            // alongside Shop orders/products/payments/stock, Pollination, Contacts, and Newsletter subscribers.
+            const [
+                overviewRes,
+                ordersRes,
+                productsRes,
+                statsRes,
+                paymentsRes,
+                pollinationRes,
+                contactsRes,
+                subscribersRes,
+                stockRes,
+            ] = await Promise.allSettled([
                 adminService.getBeeYieldOverview(),
                 adminService.getOrders(),
                 adminService.getProducts(),
                 adminService.getDashboardStats(),
+                adminService.getPaymentTransactions(),
+                adminService.getPollinationRequests(),
+                adminService.getContactRequests(),
+                adminService.getNewsletterSubscribers(),
+                adminService.getStockMovements(),
             ]);
 
             const overview = overviewRes.status === 'fulfilled' ? overviewRes.value : null;
             const ordersData = ordersRes.status === 'fulfilled' && Array.isArray(ordersRes.value) ? ordersRes.value : [];
             const productsData = productsRes.status === 'fulfilled' && Array.isArray(productsRes.value) ? productsRes.value : [];
             const stats = statsRes.status === 'fulfilled' ? statsRes.value : null;
+            const paymentsData = paymentsRes.status === 'fulfilled' && Array.isArray(paymentsRes.value) ? paymentsRes.value : [];
+            const pollinationData = pollinationRes.status === 'fulfilled' && Array.isArray(pollinationRes.value) ? pollinationRes.value : [];
+            const contactsData = contactsRes.status === 'fulfilled' && Array.isArray(contactsRes.value) ? contactsRes.value : [];
+            const subscribersData = subscribersRes.status === 'fulfilled' && Array.isArray(subscribersRes.value) ? subscribersRes.value : [];
+            const stockData = stockRes.status === 'fulfilled' && Array.isArray(stockRes.value) ? stockRes.value : [];
 
             let batchesData: any[] = [];
             let apiariesData: any[] = [];
@@ -295,7 +352,12 @@ const AdminDashboard: React.FC = () => {
             }
 
             setOrders(ordersData);
+            setPayments(paymentsData);
             setProducts(productsData);
+            setPollinationRequests(pollinationData);
+            setContacts(contactsData);
+            setSubscribers(subscribersData);
+            setStockMovements(stockData);
             setBatches(enrichAndSortBatches(batchesData, harvestsData));
             setApiaries(apiariesData);
             setHives(hivesData);
@@ -308,24 +370,51 @@ const AdminDashboard: React.FC = () => {
             const ovStats = overview?.stats;
             const totalHoneyKg = ovStats?.total_honey_kg ?? stats?.total_honey_kg ?? harvestsData.reduce((s, h) => s + (Number(h.quantity_kg) || 0), 0);
 
+            // Reconcile Shop revenue & pending order counts from live orders + payment ledger
+            const computedOrderRevenue = ordersData.reduce((sum: number, o: any) => {
+                const st = String(o?.status || '').toLowerCase();
+                if (st === 'cancelled' || st === 'canceled' || st === 'refunded' || st === 'failed') return sum;
+                return sum + (Number(o?.total_amount ?? o?.total_kes ?? o?.total ?? 0) || 0);
+            }, 0);
+            const computedPaymentRevenue = paymentsData.reduce((sum: number, p: any) => {
+                const st = String(p?.status || '').toLowerCase();
+                if (st !== 'completed' && st !== 'paid' && st !== 'succeeded' && st !== 'success') return sum;
+                return sum + (Number(p?.amount ?? 0) || 0);
+            }, 0);
+            const reconciledRevenue = Math.max(
+                Number(stats?.total_revenue_kes || 0),
+                computedOrderRevenue,
+                computedPaymentRevenue,
+            );
+            const computedPendingOrders = ordersData.filter((o: any) => {
+                const st = String(o?.status || 'pending').toLowerCase();
+                return st === 'pending' || st === 'processing';
+            }).length;
+            const computedPollinationAcres = pollinationData.reduce(
+                (sum: number, r: any) => sum + (Number(r?.acres ?? r?.farm_size_acres ?? 0) || 0),
+                0,
+            );
+
             setDashboardStats({
-                totalRevenue: stats?.total_revenue_kes || 0,
-                pendingOrders: stats?.pending_orders || 0,
+                totalRevenue: reconciledRevenue,
+                pendingOrders: Math.max(Number(stats?.pending_orders || 0), computedPendingOrders),
                 totalHoneyKg: Number(Number(totalHoneyKg || 0).toFixed(1)),
-                totalAcres: stats?.total_acres || 0,
+                totalAcres: Math.max(Number(ovStats?.total_acres || 0), Number(stats?.total_acres || 0), computedPollinationAcres),
                 totalUsers: ovStats?.total_users ?? Math.max(usersData.length, stats?.total_users || 0),
                 totalApiaries: ovStats?.total_apiaries ?? Math.max(apiariesData.length, stats?.total_apiaries || 0),
                 totalHives: ovStats?.total_hives ?? Math.max(hivesData.length, stats?.total_hives || 0),
                 totalFarmers: ovStats?.total_farmers ?? Math.max(farmersData.length, (stats as any)?.total_farmers || 0),
                 totalHarvests: ovStats?.total_harvests ?? Math.max(harvestsData.length, (stats as any)?.total_harvests || 0),
                 categoryCounts: (stats as any)?.category_counts || {
-                    honey: productsData.length, learn: 0, sensors: 0
+                    honey: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('honey')).length || productsData.length,
+                    learn: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('learn')).length,
+                    sensors: productsData.filter((p: any) => String(p?.category || '').toLowerCase().includes('sensor') || String(p?.category || '').toLowerCase().includes('iot')).length,
                 }
             });
 
             setLoadedTabs(prev => {
                 const next = new Set(prev);
-                ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches', 'team'].forEach(t => next.add(t));
+                ['overview', 'apiaries', 'hives', 'harvests', 'farmers', 'orders', 'products', 'batches', 'pollination', 'contact', 'newsletter', 'team'].forEach(t => next.add(t));
                 return next;
             });
         } catch (error) {
@@ -1233,20 +1322,51 @@ const AdminDashboard: React.FC = () => {
                             <div className={cn(glass.section, "p-5")}>
                                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-4">
                                     <div>
-                                        <h3 className={glass.sectionTitle}>Live BeeYield Signups &amp; Farmer Operations</h3>
+                                        <h3 className={glass.sectionTitle}>Live BeeYield Signups &amp; User Occupations</h3>
                                         <p className="text-xs text-muted-foreground">
-                                            Auto-updates every 30s with every new signup, apiary location, hive count, harvest total, and batch count per farmer.
+                                            Auto-updates live on every new signup &amp; onboarding occupation (Farmer, Apiarist, Pollination), apiary location, hive count, harvest total, and batch count.
                                         </p>
                                     </div>
-                                    <div className="flex items-center gap-2 text-xs">
-                                        <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-700 font-semibold">
-                                            {farmers.length} Farmers
-                                        </span>
-                                        <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 font-semibold">
+                                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                                        {(['all', 'farmer', 'apiarist', 'pollination'] as const).map((occKey) => {
+                                            const count =
+                                                occKey === 'all'
+                                                    ? farmers.length
+                                                    : farmers.filter(
+                                                          (f: any) =>
+                                                              normalizeBeeYieldOccupation(f.occupation || f.user_role_type) === occKey
+                                                      ).length;
+                                            const active = occupationFilter === occKey;
+                                            return (
+                                                <button
+                                                    key={occKey}
+                                                    type="button"
+                                                    onClick={() => setOccupationFilter(occKey)}
+                                                    className={cn(
+                                                        "px-2.5 py-1 rounded-full font-semibold transition-all border",
+                                                        active
+                                                            ? "bg-beeyield-green text-white border-beeyield-green"
+                                                            : occKey === 'farmer'
+                                                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/20 hover:bg-emerald-500/20"
+                                                            : occKey === 'apiarist'
+                                                            ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/20 hover:bg-amber-500/20"
+                                                            : occKey === 'pollination'
+                                                            ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/20 hover:bg-sky-500/20"
+                                                            : "bg-muted text-foreground border-border hover:bg-muted/80"
+                                                    )}
+                                                >
+                                                    {occKey === 'all' ? 'All' : formatBeeYieldOccupation(occKey)} ({count})
+                                                </button>
+                                            );
+                                        })}
+                                        <span className="px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 font-semibold">
                                             {hives.length} Hives
                                         </span>
-                                        <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-700 font-semibold">
+                                        <span className="px-2.5 py-1 rounded-full bg-blue-500/10 text-blue-700 dark:text-blue-300 font-semibold">
                                             {batches.length} Batches
+                                        </span>
+                                        <span className="px-2.5 py-1 rounded-full bg-purple-500/10 text-purple-700 dark:text-purple-300 font-semibold">
+                                            {Number(dashboardStats.totalAcres || 0).toFixed(1)} Acres
                                         </span>
                                     </div>
                                 </div>
@@ -1254,8 +1374,11 @@ const AdminDashboard: React.FC = () => {
                                     <table className="w-full text-xs text-left">
                                         <thead className="bg-muted/60 text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border/60">
                                             <tr>
-                                                <th className="px-3.5 py-2.5">Farmer / Signup</th>
+                                                <th className="px-3.5 py-2.5">User / Email</th>
+                                                <th className="px-3.5 py-2.5">Phone / Number</th>
+                                                <th className="px-3.5 py-2.5">Occupation</th>
                                                 <th className="px-3.5 py-2.5">Locations / Apiaries</th>
+                                                <th className="px-3.5 py-2.5 text-right">Acres</th>
                                                 <th className="px-3.5 py-2.5 text-right">Hives</th>
                                                 <th className="px-3.5 py-2.5 text-right">Harvests</th>
                                                 <th className="px-3.5 py-2.5 text-right">Batches</th>
@@ -1263,43 +1386,92 @@ const AdminDashboard: React.FC = () => {
                                             </tr>
                                         </thead>
                                         <tbody className="divide-y divide-border/40">
-                                            {farmers.length === 0 ? (
-                                                <tr>
-                                                    <td colSpan={6} className="px-4 py-8 text-center text-muted-foreground">
-                                                        No BeeYield signups or farmer records loaded yet.
-                                                    </td>
-                                                </tr>
-                                            ) : (
-                                                farmers.slice(0, 25).map((f: any) => (
-                                                    <tr key={f.id || f.email} className="hover:bg-muted/30 transition-colors">
-                                                        <td className="px-3.5 py-2.5">
-                                                            <div className="font-semibold text-foreground">{f.full_name || f.name || 'Beekeeper'}</div>
-                                                            <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-                                                                <span>{f.email || '—'}</span>
-                                                                {f.provider && (
-                                                                    <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase font-medium">
-                                                                        {f.provider}
-                                                                    </span>
+                                            {(() => {
+                                                const visibleFarmers =
+                                                    occupationFilter === 'all'
+                                                        ? farmers
+                                                        : farmers.filter(
+                                                              (f: any) =>
+                                                                  normalizeBeeYieldOccupation(f.occupation || f.user_role_type) ===
+                                                                  occupationFilter
+                                                          );
+                                                if (visibleFarmers.length === 0) {
+                                                    return (
+                                                        <tr>
+                                                            <td colSpan={9} className="px-4 py-8 text-center text-muted-foreground">
+                                                                No BeeYield signups matching this occupation filter yet.
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                }
+                                                return visibleFarmers.slice(0, 50).map((f: any) => {
+                                                    const occNorm = normalizeBeeYieldOccupation(f.occupation || f.user_role_type);
+                                                    const occLabel = formatBeeYieldOccupation(f.occupation || f.user_role_type);
+                                                    return (
+                                                        <tr key={f.id || f.email} className="hover:bg-muted/30 transition-colors">
+                                                            <td className="px-3.5 py-2.5">
+                                                                <div className="font-semibold text-foreground">{f.full_name || f.name || 'Beekeeper'}</div>
+                                                                <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
+                                                                    <span>{f.email || '—'}</span>
+                                                                    {f.provider && (
+                                                                        <span className="px-1.5 py-0.5 rounded bg-muted text-[10px] uppercase font-medium">
+                                                                            {f.provider}
+                                                                        </span>
+                                                                    )}
+                                                                </div>
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 whitespace-nowrap">
+                                                                <div className="font-medium text-foreground">{f.phone || '—'}</div>
+                                                                {f.id_number && (
+                                                                    <div className="text-[10px] text-muted-foreground font-mono">#{f.id_number}</div>
                                                                 )}
-                                                            </div>
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 text-muted-foreground">
-                                                            {Array.isArray(f.locations) && f.locations.length > 0
-                                                                ? f.locations.join(' · ')
-                                                                : (f.location_name || f.county || f.country || '—')}
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 text-right font-semibold">{f.hives_count ?? 0}</td>
-                                                        <td className="px-3.5 py-2.5 text-right">
-                                                            <span className="font-semibold text-amber-600">{Number(f.total_harvest_kg ?? 0).toFixed(1)} kg</span>
-                                                            <span className="text-muted-foreground ml-1">({f.harvests_count ?? 0})</span>
-                                                        </td>
-                                                        <td className="px-3.5 py-2.5 text-right font-semibold">{f.batches_count ?? 0}</td>
-                                                        <td className="px-3.5 py-2.5 text-right text-muted-foreground whitespace-nowrap">
-                                                            {f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}
-                                                        </td>
-                                                    </tr>
-                                                ))
-                                            )}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5">
+                                                                {occLabel ? (
+                                                                    <span
+                                                                        className={cn(
+                                                                            "inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border",
+                                                                            occNorm === 'farmer'
+                                                                                ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                                                                : occNorm === 'apiarist'
+                                                                                ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                                                                                : occNorm === 'pollination'
+                                                                                ? "bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30"
+                                                                                : "bg-muted text-muted-foreground border-border"
+                                                                        )}
+                                                                    >
+                                                                        {occLabel}
+                                                                    </span>
+                                                                ) : (
+                                                                    <span className="text-[11px] text-muted-foreground">Not set</span>
+                                                                )}
+                                                                {f.heard_from && (
+                                                                    <div className="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[150px]" title={`Heard via ${f.heard_from}`}>
+                                                                        via {f.heard_from}
+                                                                    </div>
+                                                                )}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 text-muted-foreground">
+                                                                {Array.isArray(f.locations) && f.locations.length > 0
+                                                                    ? f.locations.join(' · ')
+                                                                    : (f.farm_name || f.location_name || f.region || f.county || f.country || '—')}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 text-right font-semibold text-emerald-700 dark:text-emerald-300 whitespace-nowrap">
+                                                                {Number(f.acres ?? 0) > 0 ? Number(f.acres).toFixed(1) : '—'}
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 text-right font-semibold">{f.hives_count ?? 0}</td>
+                                                            <td className="px-3.5 py-2.5 text-right">
+                                                                <span className="font-semibold text-amber-600">{Number(f.total_harvest_kg ?? 0).toFixed(1)} kg</span>
+                                                                <span className="text-muted-foreground ml-1">({f.harvests_count ?? 0})</span>
+                                                            </td>
+                                                            <td className="px-3.5 py-2.5 text-right font-semibold">{f.batches_count ?? 0}</td>
+                                                            <td className="px-3.5 py-2.5 text-right text-muted-foreground whitespace-nowrap">
+                                                                {f.created_at ? new Date(f.created_at).toLocaleDateString() : '—'}
+                                                            </td>
+                                                        </tr>
+                                                    );
+                                                });
+                                            })()}
                                         </tbody>
                                     </table>
                                 </div>
@@ -1343,6 +1515,21 @@ const AdminDashboard: React.FC = () => {
                                 />
                             </div>
 
+                            {/* Extensive Revenue Distribution & Cross-Platform Analytics (Shop + Payments + Dashboard) */}
+                            <AdminRevenueDistribution
+                                orders={orders}
+                                products={products}
+                                payments={payments}
+                                pollinationRequests={pollinationRequests}
+                                contacts={contacts}
+                                subscribers={subscribers}
+                                apiaries={apiaries}
+                                hives={hives}
+                                harvests={harvests}
+                                batches={batches}
+                                onTabChange={setActiveTab}
+                            />
+
                             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
                                 {/* Platform Audience */}
                                 <div className="lg:col-span-4">
@@ -1351,43 +1538,43 @@ const AdminDashboard: React.FC = () => {
                                         <p className="text-xs text-muted-foreground mb-6">Real-time counts of active participants.</p>
 
                                         <div className="space-y-4">
-                                            <div className="flex justify-between items-center p-3 rounded-lg bg-[#F9F7F2] border border-[#F4D03F]/10">
+                                            <div className="flex justify-between items-center p-3 rounded-lg bg-muted/40 border border-border">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-full bg-[#1B9157]/10 flex items-center justify-center text-[#1B9157]">
+                                                    <div className="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600 dark:text-emerald-400">
                                                         <Users className="w-5 h-5" />
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-bold">Total Users</p>
+                                                        <p className="text-sm font-bold text-foreground">Total Users</p>
                                                         <p className="text-[10px] text-muted-foreground">Registered accounts</p>
                                                     </div>
                                                 </div>
-                                                <span className="text-xl font-black">{dashboardStats.totalUsers}</span>
+                                                <span className="text-xl font-black text-foreground">{dashboardStats.totalUsers}</span>
                                             </div>
 
-                                            <div className="flex justify-between items-center p-3 rounded-lg bg-[#F9F7F2] border border-[#F4D03F]/10">
+                                            <div className="flex justify-between items-center p-3 rounded-lg bg-muted/40 border border-border">
                                                 <div className="flex items-center gap-3">
-                                                    <div className="w-10 h-10 rounded-full bg-[#F4D03F]/10 flex items-center justify-center text-amber-600">
+                                                    <div className="w-10 h-10 rounded-full bg-amber-500/10 flex items-center justify-center text-[#f59e0b]">
                                                         <Leaf className="w-5 h-5" />
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-bold">Verified Farmers</p>
+                                                        <p className="text-sm font-bold text-foreground">Verified Farmers</p>
                                                         <p className="text-[10px] text-muted-foreground">Master beekeepers</p>
                                                     </div>
                                                 </div>
-                                                <span className="text-xl font-black">{dashboardStats.totalFarmers}</span>
+                                                <span className="text-xl font-black text-foreground">{dashboardStats.totalFarmers}</span>
                                             </div>
 
-                                            <div className="flex justify-between items-center p-3 rounded-lg bg-[#F9F7F2] border border-[#F4D03F]/10">
+                                            <div className="flex justify-between items-center p-3 rounded-lg bg-muted/40 border border-border">
                                                 <div className="flex items-center gap-3">
                                                     <div className="w-10 h-10 rounded-full bg-blue-500/10 flex items-center justify-center text-blue-500">
                                                         <Mail className="w-5 h-5" />
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-bold">Subscribers</p>
+                                                        <p className="text-sm font-bold text-foreground">Subscribers</p>
                                                         <p className="text-[10px] text-muted-foreground">Newsletter audience</p>
                                                     </div>
                                                 </div>
-                                                <span className="text-xl font-black">{subscribers.length}</span>
+                                                <span className="text-xl font-black text-foreground">{subscribers.length}</span>
                                             </div>
                                         </div>
                                     </div>
@@ -1398,17 +1585,17 @@ const AdminDashboard: React.FC = () => {
                                     <div className={cn(glass.section, "p-6 h-full")}>
                                         <div className="flex items-center justify-between mb-6">
                                             <h3 className={glass.sectionTitle}>Recent Orders</h3>
-                                            <button onClick={() => setActiveTab('orders')} className="text-[#F4D03F] text-xs font-bold hover:underline">View All</button>
+                                            <button onClick={() => setActiveTab('orders')} className="text-[#f59e0b] text-xs font-bold hover:underline">View All</button>
                                         </div>
 
                                         <div className="space-y-4">
                                             {orders.slice(0, 5).map((order, i) => (
-                                                <div key={order.id || i} className="flex items-center gap-3 p-3 rounded-lg hover:bg-[#F9F7F2] transition-colors border border-transparent hover:border-[#F4D03F]/10">
-                                                    <div className="w-8 h-8 rounded-md bg-[#F4D03F]/10 flex items-center justify-center text-[#1A1A1A] font-bold text-xs">
+                                                <div key={order.id || i} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border">
+                                                    <div className="w-8 h-8 rounded-md bg-amber-500/15 flex items-center justify-center text-[#f59e0b] font-bold text-xs">
                                                         {order.shipping_address?.first_name?.charAt(0) || 'U'}
                                                     </div>
                                                     <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-bold text-[#1A1A1A] truncate">
+                                                        <p className="text-sm font-bold text-foreground truncate">
                                                             {order.shipping_address?.first_name || 'Customer'} {order.shipping_address?.last_name || ''}
                                                         </p>
                                                         <p className="text-[10px] text-muted-foreground truncate">
@@ -1418,7 +1605,7 @@ const AdminDashboard: React.FC = () => {
                                                     <div className="text-right">
                                                         <span className={cn(
                                                             "text-xs font-black block",
-                                                            order.status === 'completed' ? "text-[#1B9157]" : "text-[#F4D03F]"
+                                                            order.status === 'completed' ? "text-emerald-600 dark:text-emerald-400" : "text-[#f59e0b]"
                                                         )}>
                                                             KES {order.total_amount?.toLocaleString() || '0'}
                                                         </span>
@@ -1438,17 +1625,17 @@ const AdminDashboard: React.FC = () => {
                                     <div className={cn(glass.section, "p-6 h-full")}>
                                         <div className="flex items-center justify-between mb-6">
                                             <h3 className={glass.sectionTitle}>Latest Traceability</h3>
-                                            <button onClick={() => setActiveTab('batches')} className="text-[#F4D03F] text-xs font-bold hover:underline">View All</button>
+                                            <button onClick={() => setActiveTab('batches')} className="text-[#f59e0b] text-xs font-bold hover:underline">View All</button>
                                         </div>
 
                                         <div className="space-y-4">
                                             {batches.slice(0, 5).map((batch, i) => (
-                                                <div key={batch.id || i} className="flex items-center gap-3 p-3 rounded-lg hover:bg-[#F9F7F2] transition-colors border border-transparent hover:border-[#F4D03F]/10">
+                                                <div key={batch.id || i} className="flex items-center gap-3 p-3 rounded-lg hover:bg-muted/40 transition-colors border border-transparent hover:border-border">
                                                     <div className="w-8 h-8 rounded-md bg-blue-500/10 flex items-center justify-center text-blue-500 font-bold">
                                                         <Database className="w-4 h-4" />
                                                     </div>
                                                     <div className="flex-1 min-w-0">
-                                                        <p className="text-sm font-bold text-[#1A1A1A] truncate">{batch.batch_code}</p>
+                                                        <p className="text-sm font-bold text-foreground truncate">{batch.batch_code}</p>
                                                         <p className="text-[10px] text-muted-foreground truncate">{batch.honey_type} • {batch.quantity_kg}kg</p>
                                                     </div>
                                                     <div className="text-right">
@@ -2439,7 +2626,8 @@ const AdminDashboard: React.FC = () => {
                                     <Table>
                                         <TableHeader>
                                             <TableRow className="border-b border-[#F4D03F]/10 bg-muted/20">
-                                                <TableHead className="py-4 px-6 font-black text-[10px]">Farmer</TableHead>
+                                                <TableHead className="py-4 px-6 font-black text-[10px]">Partner</TableHead>
+                                                <TableHead className="py-4 px-6 font-black text-[10px]">Occupation</TableHead>
                                                 <TableHead className="py-4 px-6 font-black text-[10px]">Contact</TableHead>
                                                 <TableHead className="py-4 px-6 font-black text-[10px]">Location</TableHead>
                                                 <TableHead className="py-4 px-6 font-black text-[10px]">Experience</TableHead>
@@ -2449,9 +2637,12 @@ const AdminDashboard: React.FC = () => {
                                         </TableHeader>
                                         <TableBody>
                                             {farmers.length === 0 ? (
-                                                <TableRow><TableCell colSpan={6} className="text-center h-48 text-muted-foreground font-medium">No registered farmers found.</TableCell></TableRow>
+                                                <TableRow><TableCell colSpan={7} className="text-center h-48 text-muted-foreground font-medium">No registered partners found.</TableCell></TableRow>
                                             ) : (
-                                                farmers.map((farmer) => (
+                                                farmers.map((farmer) => {
+                                                    const occNorm = normalizeBeeYieldOccupation(farmer.occupation || farmer.user_role_type);
+                                                    const occLabel = formatBeeYieldOccupation(farmer.occupation || farmer.user_role_type) || 'Not set';
+                                                    return (
                                                     <TableRow key={farmer.id} className="hover:bg-muted/10 transition-colors border-b border-[#F4D03F]/10">
                                                         <TableCell className="px-6">
                                                             <div className="flex items-center gap-3">
@@ -2465,16 +2656,33 @@ const AdminDashboard: React.FC = () => {
                                                             </div>
                                                         </TableCell>
                                                         <TableCell className="px-6">
+                                                            <Badge
+                                                                variant="outline"
+                                                                className={cn(
+                                                                    "rounded-lg text-[10px] font-black uppercase",
+                                                                    occNorm === 'farmer'
+                                                                        ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                                                                        : occNorm === 'apiarist'
+                                                                        ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                                                                        : occNorm === 'pollination'
+                                                                        ? 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30'
+                                                                        : 'bg-muted/40 text-muted-foreground border-border/50'
+                                                                )}
+                                                            >
+                                                                {occLabel}
+                                                            </Badge>
+                                                        </TableCell>
+                                                        <TableCell className="px-6">
                                                             <div className="text-sm font-medium">{farmer.phone}</div>
                                                             <div className="text-[10px] text-muted-foreground">{farmer.email || 'No email'}</div>
                                                         </TableCell>
                                                         <TableCell className="px-6">
-                                                            <div className="text-sm font-bold">{farmer.county || 'N/A'}</div>
+                                                            <div className="text-sm font-bold">{farmer.county || farmer.region || 'N/A'}</div>
                                                             <div className="text-[10px] text-muted-foreground">{farmer.region || farmer.location_name || ''}</div>
                                                         </TableCell>
                                                         <TableCell className="px-6">
                                                             <Badge variant="outline" className="bg-blue-500/5 text-blue-600 border-blue-200/50 rounded-lg">
-                                                                {farmer.experience_years} Years
+                                                                {farmer.experience_years ?? 0} Years
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="px-6">
@@ -2498,7 +2706,8 @@ const AdminDashboard: React.FC = () => {
                                                             </div>
                                                         </TableCell>
                                                     </TableRow>
-                                                ))
+                                                    );
+                                                })
                                             )}
                                         </TableBody>
                                     </Table>
@@ -3257,6 +3466,11 @@ const AdminDashboard: React.FC = () => {
                                                             <div className="flex-1 min-w-0">
                                                                 <div className="text-lg font-black tracking-tighter truncate">{userObj.first_name || 'Anonymous'} {userObj.last_name || ''}</div>
                                                                 <div className="font-mono text-[9px] truncate opacity-50 uppercase tracking-widest">{userObj.email}</div>
+                                                                {formatBeeYieldOccupation(userObj.occupation || userObj.user_role_type) && (
+                                                                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20">
+                                                                        {formatBeeYieldOccupation(userObj.occupation || userObj.user_role_type)}
+                                                                    </span>
+                                                                )}
                                                             </div>
                                                         </div>
                                                     </div>

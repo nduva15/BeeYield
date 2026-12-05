@@ -7,6 +7,9 @@
 -- Safe & idempotent: uses ADD COLUMN IF NOT EXISTS.
 
 ALTER TABLE public.profiles
+  ADD COLUMN IF NOT EXISTS phone TEXT,
+  ADD COLUMN IF NOT EXISTS id_number TEXT,
+  ADD COLUMN IF NOT EXISTS acres NUMERIC(10, 2) DEFAULT 0,
   ADD COLUMN IF NOT EXISTS region TEXT,
   ADD COLUMN IF NOT EXISTS farm_name TEXT,
   ADD COLUMN IF NOT EXISTS bio TEXT,
@@ -15,6 +18,9 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS heard_from TEXT,
   ADD COLUMN IF NOT EXISTS onboarding_completed BOOLEAN NOT NULL DEFAULT false,
   ADD COLUMN IF NOT EXISTS onboarding_completed_at TIMESTAMPTZ;
+
+ALTER TABLE public.apiaries
+  ADD COLUMN IF NOT EXISTS acres NUMERIC(10, 2) DEFAULT 0;
 
 CREATE INDEX IF NOT EXISTS idx_profiles_occupation
   ON public.profiles (occupation);

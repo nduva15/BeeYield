@@ -250,6 +250,21 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             or (email.split("@")[0] if email else "Beekeeper")
         )
         phone = prof.get("phone") or meta.get("phone") or u.get("phone") or farmer_row.get("phone") or ""
+        id_number = (
+            prof.get("id_number")
+            or meta.get("id_number")
+            or farmer_row.get("id_number")
+            or farmer_row.get("farmer_number")
+            or farmer_row.get("member_number")
+            or ""
+        )
+        profile_acres = float(
+            prof.get("acres")
+            or meta.get("acres")
+            or farmer_row.get("acres")
+            or farmer_row.get("farm_acres")
+            or 0
+        )
         country = prof.get("country") or meta.get("country") or ""
         county = prof.get("county") or farmer_row.get("county") or ""
         region = prof.get("region") or meta.get("region") or farmer_row.get("region") or ""
@@ -274,6 +289,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "first_name": full_name.split(" ")[0] if full_name else "",
             "last_name": " ".join(full_name.split(" ")[1:]) if full_name and " " in full_name else "",
             "phone": phone,
+            "id_number": id_number,
+            "acres": round(profile_acres, 2),
             "country": country,
             "county": county,
             "region": region,
@@ -316,6 +333,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
                 "first_name": full_name.split(" ")[0] if full_name else "",
                 "last_name": " ".join(full_name.split(" ")[1:]) if full_name and " " in full_name else "",
                 "phone": prof.get("phone") or "",
+                "id_number": prof.get("id_number") or "",
+                "acres": round(float(prof.get("acres") or 0), 2),
                 "country": prof.get("country") or "",
                 "county": prof.get("county") or "",
                 "region": prof.get("region") or "",
@@ -376,10 +395,13 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         loc_label = ", ".join(dict.fromkeys(loc_parts)) or a.get("name") or ""
         hive_cnt = hive_counts_by_apiary.get(aid, 0)
 
+        apiary_acres = float(a.get("acres") or a.get("acreage") or a.get("area_acres") or 0)
         enriched = {
             **a,
+            "acres": round(apiary_acres, 2),
             "farmer_name": owner_name,
             "farmer_email": owner_email,
+            "farmer_phone": users_by_id[owner_uid]["phone"] if owner_uid and owner_uid in users_by_id else "",
             "farmer": {"id": owner_uid or a.get("farmer_id"), "name": owner_name, "email": owner_email},
             "hive_count": hive_cnt,
             "location_display": loc_label,
@@ -391,6 +413,8 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         if owner_uid and owner_uid in users_by_id:
             u = users_by_id[owner_uid]
             u["apiaries_count"] += 1
+            if apiary_acres > 0:
+                u["acres"] = round(float(u.get("acres") or 0) + apiary_acres, 2)
             if loc_label and loc_label not in u["locations"]:
                 u["locations"].append(loc_label)
             if not u["location_name"] and loc_label:
@@ -568,6 +592,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
                 pass
 
     total_honey_kg = round(sum(float(hr.get("quantity_kg") or 0) for hr in enriched_harvests), 2)
+    total_acres = round(sum(float(u.get("acres") or 0) for u in farmers_list), 2)
 
     occupation_counts = {
         "farmer": sum(1 for u in users_list if u.get("occupation") == "farmer"),
@@ -593,6 +618,7 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
             "total_harvests": len(enriched_harvests),
             "total_batches": len(enriched_batches),
             "total_honey_kg": total_honey_kg,
+            "total_acres": total_acres,
             "new_signups_7d": new_signups_7d,
             "occupation_counts": occupation_counts,
         },

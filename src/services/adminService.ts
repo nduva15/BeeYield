@@ -332,6 +332,7 @@ export const adminService = {
                     total_harvests: number;
                     total_batches: number;
                     total_honey_kg: number;
+                    total_acres?: number;
                     new_signups_7d: number;
                 };
             }>('/admin/beeyield-overview');
