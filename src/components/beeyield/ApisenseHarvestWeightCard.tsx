@@ -81,168 +81,71 @@ interface ApisenseHarvestWeightCardProps {
 
 export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps> = ({
   apiaryId = "",
-  apiaryName = "beeyield 2",
+  apiaryName = "",
   hiveId,
-  hiveCode = "KIB-007",
+  hiveCode = "",
   isExpandedInHiveWeight = false,
   hasScale = false,
   hasDevice = false,
   onConfirmHarvest,
   onNavigateToHive,
 }) => {
-  // Season selector state (Current 2026 vs Past Harvest Records)
-  const [selectedSeason, setSelectedSeason] = useState<string>("2026");
+  const currentYear = new Date().getFullYear();
+  const [selectedSeason, setSelectedSeason] = useState<string>(String(currentYear));
   const [isSeasonDropdownOpen, setIsSeasonDropdownOpen] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
 
-  // Track confirmed drops in local storage
-  const [confirmedDrops, setConfirmedDrops] = useState<Record<string, number>>(() => {
-    try {
-      const stored = localStorage.getItem(STORAGE_CONFIRMED_DROPS_KEY);
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  });
+  const [confirmedDrops, setConfirmedDrops] = useState<Record<string, number>>({});
 
   const saveConfirmedDrop = (key: string, kg: number) => {
-    setConfirmedDrops((prev) => {
-      const next = { ...prev, [key]: kg };
-      try {
-        localStorage.setItem(STORAGE_CONFIRMED_DROPS_KEY, JSON.stringify(next));
-      } catch {}
-      return next;
-    });
+    setConfirmedDrops((prev) => ({ ...prev, [key]: kg }));
   };
 
-  const is2026Confirmed = (confirmedDrops["2026"] ?? 0) >= 12.5;
+  const is2026Confirmed = (confirmedDrops[String(currentYear)] ?? 0) > 0;
 
-  // Seasons dataset supporting current (2026) and past harvest records (2025, 2024, 2023, 2022, 2021)
+  // No hardcoded historical yields — only reflects connected scale telemetry when paired
   const seasonsData: Record<string, SeasonHarvestData> = useMemo(() => {
-    const currentConfirmed = is2026Confirmed ? 12.5 : 0.0;
+    const confirmed = confirmedDrops[String(currentYear)] ?? 0;
     return {
-      "2026": {
-        year: 2026,
-        label: "Season 2026 - in progress",
+      [String(currentYear)]: {
+        year: currentYear,
+        label: `Season ${currentYear}`,
         isCurrent: true,
-        estimatedHarvestKg: 12.5,
-        confirmedHarvestKg: currentConfirmed,
-        detectedDropKg: 12.5,
-        topHives: [
-          {
-            hiveCode: "KIB-007",
-            displayName: "beeyield 007",
-            kg: 12.5,
-            pct: 100,
-          },
-        ],
-        apiaryTotalKg: 12.5,
-        ripeningHivesCount: 1,
-        readyHivesCount: is2026Confirmed ? 1 : 0,
-      },
-      "2025": {
-        year: 2025,
-        label: "Season 2025",
-        isCurrent: false,
-        estimatedHarvestKg: 300.0,
-        confirmedHarvestKg: 300.0,
-        detectedDropKg: 300.0,
-        topHives: [
-          { hiveCode: "KIB-001", displayName: "beeyield 001", kg: 42.0, pct: 100 },
-          { hiveCode: "KIB-002", displayName: "beeyield 002", kg: 38.5, pct: 92 },
-          { hiveCode: "KIB-007", displayName: "beeyield 007", kg: 36.0, pct: 86 },
-          { hiveCode: "KIB-004", displayName: "beeyield 004", kg: 32.5, pct: 77 },
-        ],
-        apiaryTotalKg: 300.0,
+        estimatedHarvestKg: 0,
+        confirmedHarvestKg: confirmed,
+        detectedDropKg: 0,
+        topHives: [],
+        apiaryTotalKg: confirmed,
         ripeningHivesCount: 0,
-        readyHivesCount: 6,
-      },
-      "2024": {
-        year: 2024,
-        label: "Season 2024",
-        isCurrent: false,
-        estimatedHarvestKg: 250.0,
-        confirmedHarvestKg: 250.0,
-        detectedDropKg: 250.0,
-        topHives: [
-          { hiveCode: "KIB-002", displayName: "beeyield 002", kg: 40.0, pct: 100 },
-          { hiveCode: "KIB-007", displayName: "beeyield 007", kg: 35.0, pct: 88 },
-          { hiveCode: "KIB-001", displayName: "beeyield 001", kg: 34.0, pct: 85 },
-          { hiveCode: "KIB-003", displayName: "beeyield 003", kg: 31.0, pct: 78 },
-        ],
-        apiaryTotalKg: 250.0,
-        ripeningHivesCount: 0,
-        readyHivesCount: 6,
-      },
-      "2023": {
-        year: 2023,
-        label: "Season 2023",
-        isCurrent: false,
-        estimatedHarvestKg: 105.0,
-        confirmedHarvestKg: 105.0,
-        detectedDropKg: 105.0,
-        topHives: [
-          { hiveCode: "KIB-007", displayName: "beeyield 007", kg: 28.0, pct: 100 },
-          { hiveCode: "KIB-003", displayName: "beeyield 003", kg: 24.0, pct: 86 },
-          { hiveCode: "KIB-001", displayName: "beeyield 001", kg: 20.0, pct: 71 },
-        ],
-        apiaryTotalKg: 105.0,
-        ripeningHivesCount: 0,
-        readyHivesCount: 4,
-      },
-      "2022": {
-        year: 2022,
-        label: "Season 2022",
-        isCurrent: false,
-        estimatedHarvestKg: 55.0,
-        confirmedHarvestKg: 55.0,
-        detectedDropKg: 55.0,
-        topHives: [
-          { hiveCode: "KIB-001", displayName: "beeyield 001", kg: 18.0, pct: 100 },
-          { hiveCode: "KIB-007", displayName: "beeyield 007", kg: 15.0, pct: 83 },
-        ],
-        apiaryTotalKg: 55.0,
-        ripeningHivesCount: 0,
-        readyHivesCount: 3,
-      },
-      "2021": {
-        year: 2021,
-        label: "Season 2021",
-        isCurrent: false,
-        estimatedHarvestKg: 60.0,
-        confirmedHarvestKg: 60.0,
-        detectedDropKg: 60.0,
-        topHives: [
-          { hiveCode: "KIB-001", displayName: "beeyield 001", kg: 22.0, pct: 100 },
-          { hiveCode: "KIB-007", displayName: "beeyield 007", kg: 18.0, pct: 82 },
-        ],
-        apiaryTotalKg: 60.0,
-        ripeningHivesCount: 0,
-        readyHivesCount: 3,
+        readyHivesCount: 0,
       },
     };
-  }, [is2026Confirmed]);
+  }, [confirmedDrops, currentYear]);
 
-  const currentData = seasonsData[selectedSeason] || seasonsData["2026"];
+  const currentData = seasonsData[selectedSeason] || seasonsData[String(currentYear)];
 
   const handleConfirmDrop = () => {
-    saveConfirmedDrop("2026", 12.5);
     setShowConfirmModal(false);
-    toast.success("🎉 Confirmed ~12.5 kg harvest batch for beeyield 007 from scale weight drop!");
+    if (!hiveCode || currentData.detectedDropKg <= 0) {
+      toast.info("Pair a hive scale to detect and confirm weight drops.");
+      return;
+    }
+    saveConfirmedDrop(String(currentYear), currentData.detectedDropKg);
+    toast.success(`Confirmed ${currentData.detectedDropKg} kg harvest batch for ${hiveCode}.`);
     if (onConfirmHarvest) {
       onConfirmHarvest({
-        hiveCode: "KIB-007",
-        quantityKg: 12.5,
+        hiveCode,
+        quantityKg: currentData.detectedDropKg,
         date: new Date().toISOString().slice(0, 10),
-        batchCode: `BEE-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}-007`,
-        honeyType: "Early Spring Acacia Blossom (Apisense Scale Batch)",
-        moisturePct: 16.8,
+        batchCode: `HRV-${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`,
+        honeyType: "Raw Honey",
+        moisturePct: 17.5,
       });
     }
   };
 
   const handleResetConfirmation = () => {
-    saveConfirmedDrop("2026", 0);
+    saveConfirmedDrop(String(currentYear), 0);
     toast.info("Harvest drop reset to unconfirmed estimate for testing.");
   };
 
@@ -507,7 +410,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
               <div className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 space-y-1.5">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Monitored Hive:</span>
-                  <span className="font-bold text-foreground">beeyield 007 (KIB-007)</span>
+                  <span className="font-bold text-foreground">{hiveCode || "Selected Hive"}</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Detected Scale Drop:</span>

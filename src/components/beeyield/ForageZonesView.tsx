@@ -150,19 +150,13 @@ export default function ForageZonesView({
         .from("apiaries")
         .select("id, name, latitude, longitude")
         .order("name");
-      if (data && Array.isArray(data) && data.length > 0) {
+      if (data && Array.isArray(data)) {
         setApiaries(data);
       } else {
-        setApiaries([
-          { id: "primary-apiary", name: "BeeYield Apiary in Kibwezi Kenya", latitude: -2.4251, longitude: 37.9742 },
-          { id: "north-apiary", name: "Mbuinzau Hill Apiary", latitude: -2.4412, longitude: 37.9890 },
-        ]);
+        setApiaries([]);
       }
     } catch {
-      setApiaries([
-        { id: "primary-apiary", name: "BeeYield Apiary in Kibwezi Kenya", latitude: -2.4251, longitude: 37.9742 },
-        { id: "north-apiary", name: "Mbuinzau Hill Apiary", latitude: -2.4412, longitude: 37.9890 },
-      ]);
+      setApiaries([]);
     }
   }, []);
 

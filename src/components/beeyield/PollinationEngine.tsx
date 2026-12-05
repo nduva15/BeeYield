@@ -550,7 +550,7 @@ Required sections:
             </select>
           </Field>
           <Field label="Region / Location">
-            <input value={externalRegion} onChange={(e) => setExternalRegion(e.target.value)} className={inputCls} placeholder="e.g. Kibwezi, Kenya" />
+            <input value={externalRegion} onChange={(e) => setExternalRegion(e.target.value)} className={inputCls} placeholder="e.g. Your region or county" />
           </Field>
           <Field label="Field area (acres)">
             <input type="number" value={externalAcres} onChange={(e) => setExternalAcres(+e.target.value)} className={inputCls} />

@@ -46,11 +46,7 @@ interface Pallet {
 }
 
 const FleetSecurity: React.FC = () => {
-    const [pallets, setPallets] = React.useState<Pallet[]>([
-        { id: 'PAL-001', hives: 12, location: 'North Block', lastMoved: '2h ago', status: 'secured', vibration: 0.02 },
-        { id: 'PAL-002', hives: 12, location: 'East Corridor', lastMoved: '10m ago', status: 'warning', vibration: 0.15 },
-        { id: 'PAL-003', hives: 8, location: 'Hillside Apiary', lastMoved: '5d ago', status: 'secured', vibration: 0.01 },
-    ]);
+    const [pallets, setPallets] = React.useState<Pallet[]>([]);
 
     const [globalAlert, setGlobalAlert] = React.useState(false);
 
@@ -63,17 +59,6 @@ const FleetSecurity: React.FC = () => {
                 if (!mounted) return;
                 const hasCritical = (alerts || []).some((a: any) => String(a?.severity || '').toLowerCase() === 'critical');
                 setGlobalAlert(hasCritical);
-                setPallets((prev) =>
-                    prev.map((p) => {
-                        if (p.id !== 'PAL-002') return p;
-                        return {
-                            ...p,
-                            vibration: hasCritical ? Math.max(p.vibration, 0.35) : Math.min(p.vibration, 0.08),
-                            status: hasCritical ? 'critical' : p.status === 'critical' ? 'warning' : p.status,
-                            lastMoved: hasCritical ? 'Just now' : p.lastMoved,
-                        };
-                    })
-                );
             } catch {
                 // ignore polling failures
             }

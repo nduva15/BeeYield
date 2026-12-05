@@ -36,11 +36,8 @@ interface Pallet {
 }
 
 const HiveLogisticsSecurity: React.FC<HiveLogisticsSecurityProps> = ({ onTabChange }) => {
-    const [pallets, setPallets] = React.useState<Pallet[]>([
-        { id: 'PAL-001', x: -2.4200, y: 37.9700, hives: 4, isSecure: true },
-        { id: 'PAL-002', x: -2.4230, y: 37.9750, hives: 4, isSecure: true },
-    ]);
-    const [mapCenter, setMapCenter] = React.useState<[number, number]>([-2.42, 37.97]); // Active Hub (Kibwezi)
+    const [pallets, setPallets] = React.useState<Pallet[]>([]);
+    const [mapCenter, setMapCenter] = React.useState<[number, number]>([0, 0]);
     const [zoom, setZoom] = React.useState(13);
     const [addingHive, setAddingHive] = React.useState(false);
     const svgRef = React.useRef<SVGSVGElement>(null);

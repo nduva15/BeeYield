@@ -181,7 +181,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     fullName: defaultFullName,
     phone: savedProfile?.phone || meta.phone || '',
     country: savedProfile?.country || meta.country || 'Kenya',
-    region: savedProfile?.region || meta.region || 'Makueni County',
+    region: savedProfile?.region || meta.region || '',
     farmName: savedProfile?.farmName || meta.farm_name || '',
     details: savedProfile?.details || meta.bio || '',
   });
@@ -894,7 +894,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                   required
                   value={profileForm.region}
                   onChange={(e) => setProfileForm({ ...profileForm, region: e.target.value })}
-                  placeholder="e.g. Makueni County, Kibwezi"
+                  placeholder="e.g. Your county or region"
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:border-beeyield-green"
                 />
               </div>
@@ -1100,7 +1100,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                   required
                   value={apiaryForm.name}
                   onChange={(e) => setApiaryForm({ ...apiaryForm, name: e.target.value })}
-                  placeholder="e.g. Kibwezi Orchard Yard"
+                  placeholder="e.g. North Orchard Apiary"
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:border-beeyield-green"
                 />
               </div>
@@ -1114,7 +1114,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                   required
                   value={apiaryForm.location_name}
                   onChange={(e) => setApiaryForm({ ...apiaryForm, location_name: e.target.value })}
-                  placeholder="e.g. Kibwezi, Makueni County"
+                  placeholder="e.g. Town, County or Region"
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:border-beeyield-green"
                 />
               </div>

@@ -461,7 +461,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                             <MapPin className="w-3.5 h-3.5 text-amber-600" />
                                             <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Box Geo-Tag</span>
                                         </div>
-                                        <p className="text-sm font-black text-foreground font-mono">{hive?.hive_code || 'BOX-KIB-001'}</p>
+                                        <p className="text-sm font-black text-foreground font-mono">{hive?.hive_code || '—'}</p>
                                         <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                                             {hive?.latitude ? `${hive.latitude.toFixed(4)}° S, ${hive.longitude?.toFixed(4)}° E` : '-2.4167° S, 37.9667° E'}
                                         </p>
@@ -793,7 +793,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                 <div className="w-full mt-3 pt-3 border-t border-border/ space-y-1.5 text-center">
                                     <div className="flex items-center justify-center gap-1.5">
                                         <span className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-widest font-mono">
-                                            Box Tag: #{hive?.hive_code || 'KIB-001'}
+                                            Box Tag: #{hive?.hive_code || '—'}
                                         </span>
                                     </div>
                                     <p className="text-[10px] text-muted-foreground font-mono">

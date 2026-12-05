@@ -148,7 +148,7 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
                 {
                     id: String(apiary.id),
                     name: apiary.name,
-                    label: `${apiary.name} - ${apiary.location_name || 'Kibwezi, Kenya'}`,
+                    label: `${apiary.name}${apiary.location_name ? ` - ${apiary.location_name}` : ''}`,
                     latitude: apiaryLat,
                     longitude: apiaryLng,
                     hive_count: publicFlightMap.hives.length,
@@ -167,11 +167,11 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
         },
         weather: {
             available: true,
-            message: 'Live Kibwezi weather feed is active.',
+            message: 'Live local weather feed is active.',
             current: publicFlightMap.weather_summary.current,
         },
         education_panel: [
-            'Kibwezi live view is anchored to the public monitoring site.',
+            'Live view is anchored to your active apiary coordinates.',
             'Use the land type dropdown to compare nearby forage zones.',
             `Core flight window is strongest inside ${Math.round(effectiveRadiusKm)} km.`,
         ],
@@ -180,26 +180,26 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
                 {
                     id: String(apiary.id),
                     name: apiary.name,
-                    label: `${apiary.name} - ${apiary.location_name || 'Kibwezi, Kenya'}`,
+                    label: `${apiary.name}${apiary.location_name ? ` - ${apiary.location_name}` : ''}`,
                     latitude: apiaryLat,
                     longitude: apiaryLng,
                 },
             ],
             suggested_hives: publicFlightMap.hives.map((hive) => ({
                 id: String(hive.id),
-                name: hive.hive_code || 'Kibwezi anchor',
+                name: hive.hive_code || 'Apiary anchor',
                 status: hive.status || 'Active',
                 latitude: Number(hive.latitude || apiaryLat),
                 longitude: Number(hive.longitude || apiaryLng),
             })),
             status_summary: statusSummary,
-            helper_text: 'Public routing preview for Kibwezi, Kenya.',
+            helper_text: 'Foraging flight routing preview for your selected apiary.',
         },
         map: {
             center: { lat: apiaryLat, lng: apiaryLng },
             heatmap_points: publicFlightMap.hives.map((hive) => ({
                 id: String(hive.id),
-                name: hive.hive_code || 'Kibwezi anchor',
+                name: hive.hive_code || 'Apiary anchor',
                 lat: Number(hive.latitude || apiaryLat),
                 lng: Number(hive.longitude || apiaryLng),
                 intensity: String(hive.status || '').toLowerCase().includes('limited') ? 0.55 : 0.82,
@@ -218,7 +218,7 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
                 {
                     id: String(apiary.id),
                     name: apiary.name,
-                    location_name: apiary.location_name || 'Kibwezi, Kenya',
+                    location_name: apiary.location_name || '',
                     latitude: apiaryLat,
                     longitude: apiaryLng,
                     hive_count: publicFlightMap.hives.length,
@@ -356,7 +356,7 @@ const FlightMapView: React.FC = () => {
                     .filter((h) => selectedHiveIds.includes(String(h.id)))
                     .map((h) => ({
                         id: String(h.id),
-                        name: h.hive_code || 'Kibwezi anchor',
+                        name: h.hive_code || 'Apiary anchor',
                         latitude: Number(h.latitude || 0),
                         longitude: Number(h.longitude || 0),
                         type: 'stop' as const,
@@ -364,7 +364,7 @@ const FlightMapView: React.FC = () => {
                     }));
 
                 setRoutePath([apiaryNode, ...selectedHivesData]);
-                toast.success('Kibwezi route preview ready.');
+                toast.success('Flight route preview ready.');
                 return;
             }
 
@@ -458,7 +458,7 @@ const FlightMapView: React.FC = () => {
                     </div>
                     <div>
                         <h3 className="font-display text-sm sm:text-base font-bold text-white">
-                            {flightArea?.apiary?.name || 'BeeFlight Data'} · {flightArea?.apiary?.location_name || 'Kibwezi Apiary Zone'}
+                            {flightArea?.apiary?.name || 'BeeFlight Data'}{flightArea?.apiary?.location_name ? ` · ${flightArea.apiary.location_name}` : ''}
                         </h3>
                         <p className="text-xs text-emerald-200/90 mt-0.5">
                             Active GPS: {Number(flightArea?.apiary?.latitude || 0).toFixed(4)}, {Number(flightArea?.apiary?.longitude || 0).toFixed(4)} · Hives: {suggestedHives.length} colonies in flight perimeter

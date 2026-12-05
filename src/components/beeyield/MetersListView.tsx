@@ -48,62 +48,22 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
         other: { primary: '#8B5CF6', bg: 'bg-purple-100', text: 'text-purple-700', border: 'border-purple-200' }
     }[type];
 
-    const buildings = [
-        { name: 'Kibwezi North', address: 'Plot 12A · Makueni - Kibwezi', meters: 1, apartments: 1, coords: '-2.4168, 37.9572' },
-        { name: 'Kibwezi East', address: 'Ranch 43 · Makueni Kibwezi', meters: 1, apartments: 0, coords: '-2.4218, 37.9661' },
-        { name: 'Kilifi Coast', address: 'Grove 55 · Kilifi - North', meters: 2, apartments: 0, coords: '-3.6343, 39.8515' },
-        { name: 'Emali West', address: 'Zone 3 · Makueni - Emali', meters: 2, apartments: 2, coords: '-2.0533, 37.4626' },
-        { name: 'Voi Highlands', address: 'Plot 4 · Taita Taveta', meters: 2, apartments: 3, coords: '-3.3906, 38.5610' },
-        { name: 'Nanyuki Belt', address: 'Field 5 · Laikipia Central', meters: 1, apartments: 3, coords: '0.0158, 37.0754' },
-        { name: 'Machakos Hub', address: 'Plot 10 · Machakos Central', meters: 1, apartments: 3, coords: '-1.5160, 37.2632' },
-    ];
+    const buildings: Array<{ name: string; address: string; meters: number; apartments: number; coords: string }> = [];
 
-    const apartments = [
-        { id: 1, name: 'Kibwezi North - Hive 12', location: 'Section A', meters: 1 },
-        { id: 2, name: 'Emali West - Hive 21', location: 'Section B', meters: 1 },
-        { id: 3, name: 'Emali West - Hive 22', location: 'Section B', meters: 1 },
-        { id: 4, name: 'Voi Highlands - Hive 3', location: 'Upper Hill', meters: 1 },
-        { id: 5, name: 'Voi Highlands - Hive 4', location: 'Upper Hill', meters: 1 },
-    ];
+    const apartments: Array<{ id: number; name: string; location: string; meters: number }> = [];
 
-    const meters = [
-        {
-            id: '1',
-            serial: type === 'energy' ? 'ENE-11104' : type === 'water' ? 'WAT-00221' : 'HEA-9901',
-            code: '(E-EM-PL-2025)',
-            building: 'ul. Zielona 5',
-            location: 'Lodz - Polesie',
-            apartment: '1',
-            medium: title,
-            status: 'Alert',
-            alarm: true,
-            readings: 'Wczoraj 23:11 - 214 kWh'
-        },
-        {
-            id: '2',
-            serial: type === 'energy' ? 'ENE-07001' : type === 'water' ? 'WAT-01110' : 'HEA-8821',
-            code: '(E-EM-PL-3101)',
-            building: 'ul. Kosciuszki 4',
-            location: 'Kalisz - Centrum',
-            apartment: '2',
-            medium: title,
-            status: 'OK',
-            alarm: false,
-            readings: 'Dzisiaj 08:13 - 178 kWh'
-        },
-        {
-            id: '3',
-            serial: type === 'energy' ? 'ENE-07002' : type === 'water' ? 'WAT-01111' : 'HEA-5542',
-            code: '(E-EM-PL-3102)',
-            building: 'ul. Kosciuszki 4',
-            location: 'Kalisz - Centrum',
-            apartment: '4',
-            medium: title,
-            status: 'Alert',
-            alarm: true,
-            readings: 'Wczoraj 22:10 - 585 kWh'
-        },
-    ];
+    const meters: Array<{
+        id: string;
+        serial: string;
+        code: string;
+        building: string;
+        location: string;
+        apartment: string;
+        medium: string;
+        status: string;
+        alarm: boolean;
+        readings: string;
+    }> = [];
 
     const [columns, setColumns] = React.useState([
         { id: 'serial', label: 'Sensor ID', checked: true },

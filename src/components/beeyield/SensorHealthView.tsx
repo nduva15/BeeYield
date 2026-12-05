@@ -400,7 +400,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                         <div>
                             <h2 className="text-sm font-bold text-foreground">Diurnal Microclimate & Bee Foraging Profile</h2>
                             <p className="text-[10px] text-muted-foreground">
-                                Real-time 24-hour weather curve synced from Open-Meteo API for Kibwezi (-2.409°, 37.967°)
+                                Real-time 24-hour weather curve synced from Open-Meteo API for your apiary location
                             </p>
                         </div>
                     </div>
@@ -550,7 +550,7 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
                             type="text"
                             value={searchQuery}
                             onChange={(e) => { setSearchQuery(e.target.value); setPage(1); }}
-                            placeholder="Search hive (e.g. KIB-001)..."
+                            placeholder="Search your hives..."
                             className="w-full pl-8 pr-3 py-1.5 text-xs rounded-xl border border-gray-200 bg-white focus:outline-none focus:ring-1 focus:ring-[#1B9157]"
                         />
                     </div>

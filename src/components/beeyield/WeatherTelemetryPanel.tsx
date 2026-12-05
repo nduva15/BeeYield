@@ -186,7 +186,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                 </div>
                 <div className="hidden sm:flex items-center gap-2">
                     <Badge variant="outline" className="bg-muted/30 text-[9px] font-bold py-0 h-6 border-border/">
-                        Open-Meteo Live API • Kibwezi
+                        Open-Meteo Live Weather API
                     </Badge>
                 </div>
             </div>

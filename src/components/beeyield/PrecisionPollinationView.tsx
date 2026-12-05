@@ -695,7 +695,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
             doc.text(`BeeYield Pollination Export: ${type}`, 14, 18);
             doc.setFontSize(10);
             doc.text(`Date: ${today}`, 14, 26);
-            doc.text(`Farmer: Timothy Nduva`, 14, 32);
+            doc.text(`BeeYield Precision Pollination Report`, 14, 32);
             doc.text(`Apiary: ${selectedApiary?.name || '—'}`, 14, 38);
             doc.text(`Acres: ${selectedApiary?.size_acres ?? calcInputs.totalAcres}`, 14, 38);
             doc.text(`Deployments: ${rows.length}`, 14, 44);
@@ -1582,7 +1582,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     <div className="max-w-sm space-y-3">
                                         <p className="text-sm font-black text-foreground">No apiary coordinates available</p>
                                         <p className="text-[11px] font-bold text-muted-foreground">
-                                            Select an apiary with saved coordinates in Kibwezi before opening the precision map.
+                                            Select an apiary with saved coordinates before opening the precision map.
                                         </p>
                                     </div>
                                 </div>
