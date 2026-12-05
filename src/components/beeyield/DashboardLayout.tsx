@@ -190,15 +190,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 />
 
                 {/* Content Area - Naturally Responsive Fluid Viewport */}
-                <div className="flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-muted/10 touch-pan-y">
-                    <div className="w-full max-w-[1400px] mx-auto px-2.5 sm:px-4 md:px-6 py-2.5 sm:py-4 md:py-6 relative z-10 overflow-x-hidden">
+                <div className="beeyield-dashboard-surface flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-muted/15 touch-pan-y">
+                    <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-7 py-3.5 sm:py-5 md:py-6 relative z-10 overflow-x-hidden">
                         {!isAdmin && !hideBanner && <FirstStepsBanner onTabChange={onTabChange} />}
                         <motion.div
                             key={activeTab}
                             initial={{ opacity: 0, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
-                            transition={{ duration: 0.3, ease: [0.16, 1, 0.3, 1] }}
-                            className="w-full max-w-full overflow-x-hidden"
+                            transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
+                            className="w-full max-w-full overflow-x-hidden space-y-5"
                         >
                             {children}
                         </motion.div>
@@ -208,10 +208,43 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
             <style>{`
                 .custom-scrollbar { -webkit-overflow-scrolling: touch; }
-                .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+                .custom-scrollbar::-webkit-scrollbar { width: 5px; height: 5px; }
                 .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-                .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.1); border-radius: 10px; }
-                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0, 0, 0, 0.2); }
+                .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(120, 113, 108, 0.22); border-radius: 9999px; }
+                .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(120, 113, 108, 0.38); }
+
+                /* Unified Data Table & Numeric Polish across all BeeYield Dashboard views */
+                .beeyield-dashboard-surface table {
+                    width: 100%;
+                    border-collapse: separate;
+                    border-spacing: 0;
+                    font-variant-numeric: tabular-nums;
+                }
+                .beeyield-dashboard-surface thead th {
+                    background: color-mix(in srgb, hsl(var(--muted)) 65%, transparent);
+                    font-size: 11px;
+                    font-weight: 700;
+                    letter-spacing: 0.04em;
+                    text-transform: uppercase;
+                    color: hsl(var(--muted-foreground));
+                    padding: 0.65rem 0.875rem;
+                    border-bottom: 1px solid hsl(var(--border));
+                    white-space: nowrap;
+                }
+                .beeyield-dashboard-surface tbody td {
+                    padding: 0.7rem 0.875rem;
+                    border-bottom: 1px solid color-mix(in srgb, hsl(var(--border)) 55%, transparent);
+                    vertical-align: middle;
+                }
+                .beeyield-dashboard-surface tbody tr:last-child td {
+                    border-bottom: none;
+                }
+                .beeyield-dashboard-surface tbody tr:nth-child(even) {
+                    background: color-mix(in srgb, hsl(var(--muted)) 22%, transparent);
+                }
+                .beeyield-dashboard-surface tbody tr:hover {
+                    background: color-mix(in srgb, #f59e0b 7%, transparent);
+                }
             `}</style>
         </div>
     );

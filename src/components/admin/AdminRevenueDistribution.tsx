@@ -335,10 +335,10 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
     }, [orders, products, payments, pollinationRequests, harvests, range]);
 
     const statusRows = [
-        { key: 'completed' as const, label: 'Paid / Completed', bar: 'bg-emerald-500', text: 'text-emerald-600 dark:text-emerald-400' },
-        { key: 'processing' as const, label: 'Processing / Shipped', bar: 'bg-blue-500', text: 'text-blue-600 dark:text-blue-400' },
-        { key: 'pending' as const, label: 'Pending Payment', bar: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' },
-        { key: 'cancelled' as const, label: 'Cancelled / Refunded', bar: 'bg-destructive', text: 'text-destructive' },
+        { key: 'completed' as const, label: 'Paid / Completed', bar: 'bg-[#1B9157]', dot: 'bg-[#1B9157]', text: 'text-[#1B9157] dark:text-emerald-400' },
+        { key: 'processing' as const, label: 'Processing / Shipped', bar: 'bg-teal-500', dot: 'bg-teal-500', text: 'text-teal-600 dark:text-teal-400' },
+        { key: 'pending' as const, label: 'Pending Payment', bar: 'bg-amber-500', dot: 'bg-amber-500', text: 'text-amber-600 dark:text-amber-400' },
+        { key: 'cancelled' as const, label: 'Cancelled / Refunded', bar: 'bg-destructive', dot: 'bg-destructive', text: 'text-destructive' },
     ];
     const totalAllStatuses =
         analytics.statusTotals.completed.amount +
@@ -520,16 +520,17 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                         </div>
                     ) : (
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-center flex-1">
-                            <div className="h-[180px] w-full">
+                            <div className="h-[190px] w-full relative">
                                 <ResponsiveContainer width="100%" height="100%">
                                     <PieChart>
                                         <Pie
                                             data={analytics.categoryData}
                                             dataKey="amount"
                                             nameKey="name"
-                                            innerRadius={48}
-                                            outerRadius={74}
+                                            innerRadius={54}
+                                            outerRadius={78}
                                             paddingAngle={3}
+                                            strokeWidth={0}
                                         >
                                             {analytics.categoryData.map((entry) => (
                                                 <Cell key={entry.name} fill={entry.color} />
@@ -547,6 +548,14 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                         />
                                     </PieChart>
                                 </ResponsiveContainer>
+                                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                        {analytics.isCatalogFallback ? 'Catalog' : 'Total'}
+                                    </span>
+                                    <span className="text-xs font-extrabold font-mono tabular-nums text-foreground mt-0.5">
+                                        {formatKES(analytics.categoryTotal)}
+                                    </span>
+                                </div>
                             </div>
                             <div className="space-y-2.5">
                                 {analytics.categoryData.map((cat) => {
@@ -558,11 +567,11 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                                     <span className="w-2.5 h-2.5 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
                                                     <span className="truncate">{cat.name}</span>
                                                 </span>
-                                                <span className="font-semibold text-foreground shrink-0 ml-2">{pct}%</span>
+                                                <span className="font-mono font-bold tabular-nums text-foreground shrink-0 ml-2">{pct}%</span>
                                             </div>
-                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground">
+                                            <div className="flex items-center justify-between text-[11px] text-muted-foreground font-mono tabular-nums">
                                                 <span>{formatKES(cat.amount)}</span>
-                                                <span>{cat.units} units</span>
+                                                <span className="font-sans">{cat.units} units</span>
                                             </div>
                                         </div>
                                     );
@@ -585,12 +594,12 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                         <button
                             type="button"
                             onClick={() => onTabChange('payments')}
-                            className="text-xs font-semibold text-[#f59e0b] hover:underline"
+                            className="text-xs font-semibold text-[#1B9157] hover:underline inline-flex items-center gap-0.5"
                         >
-                            Ledger
+                            Ledger <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
                     </div>
-                    <div className="space-y-3">
+                    <div className="space-y-3.5">
                         {analytics.channelData.length === 0 ? (
                             <p className="text-xs text-muted-foreground py-6 text-center">No payment channel records yet.</p>
                         ) : (
@@ -600,12 +609,12 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                     <div key={ch.name} className="space-y-1.5">
                                         <div className="flex items-center justify-between text-xs">
                                             <span className="font-semibold text-foreground">{ch.name}</span>
-                                            <span className="text-muted-foreground">
+                                            <span className="text-muted-foreground font-mono tabular-nums">
                                                 {formatKES(ch.amount)} · <strong className="text-foreground">{pct}%</strong>
                                             </span>
                                         </div>
-                                        <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                                            <div className="h-full rounded-full bg-[#f59e0b]" style={{ width: `${Math.max(pct, 3)}%` }} />
+                                        <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                                            <div className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-amber-500 transition-all duration-500" style={{ width: `${Math.max(pct, 3)}%` }} />
                                         </div>
                                         <p className="text-[10px] text-muted-foreground">{ch.count} transactions</p>
                                     </div>
@@ -625,10 +634,26 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                         <button
                             type="button"
                             onClick={() => onTabChange('orders')}
-                            className="text-xs font-semibold text-[#f59e0b] hover:underline"
+                            className="text-xs font-semibold text-[#1B9157] hover:underline inline-flex items-center gap-0.5"
                         >
-                            Orders
+                            Orders <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
+                    </div>
+                    {/* Combined Stacked Bar */}
+                    <div className="h-2.5 w-full rounded-full bg-muted overflow-hidden flex mb-4">
+                        {statusRows.map((row) => {
+                            const data = analytics.statusTotals[row.key];
+                            const pct = (data.amount / totalAllStatuses) * 100;
+                            if (data.count === 0 || pct <= 0) return null;
+                            return (
+                                <div
+                                    key={row.key}
+                                    className={cn('h-full transition-all duration-500', row.bar)}
+                                    style={{ width: `${pct}%` }}
+                                    title={`${row.label}: ${formatKES(data.amount)}`}
+                                />
+                            );
+                        })}
                     </div>
                     <div className="space-y-3">
                         {statusRows.map((row) => {
@@ -637,13 +662,17 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                             return (
                                 <div key={row.key} className="space-y-1.5">
                                     <div className="flex items-center justify-between text-xs">
-                                        <span className={cn('font-semibold', row.text)}>{row.label}</span>
-                                        <span className="text-foreground font-semibold">
-                                            {formatKES(data.amount)} ({data.count})
+                                        <span className={cn('font-semibold inline-flex items-center gap-1.5', row.text)}>
+                                            <span className={cn('w-2 h-2 rounded-full', row.dot)} />
+                                            {row.label}
+                                        </span>
+                                        <span className="text-foreground font-mono font-semibold tabular-nums">
+                                            {formatKES(data.amount)}{' '}
+                                            <span className="text-muted-foreground font-normal">({data.count})</span>
                                         </span>
                                     </div>
                                     <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
-                                        <div className={cn('h-full rounded-full', row.bar)} style={{ width: `${data.count > 0 ? Math.max(pct, 4) : 0}%` }} />
+                                        <div className={cn('h-full rounded-full transition-all duration-500', row.bar)} style={{ width: `${data.count > 0 ? Math.max(pct, 4) : 0}%` }} />
                                     </div>
                                 </div>
                             );
@@ -663,35 +692,66 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                         <button
                             type="button"
                             onClick={() => onTabChange('products')}
-                            className="text-xs font-semibold text-[#f59e0b] hover:underline"
+                            className="text-xs font-semibold text-[#1B9157] hover:underline inline-flex items-center gap-0.5"
                         >
-                            Manage
+                            Manage <ArrowUpRight className="w-3.5 h-3.5" />
                         </button>
                     </div>
                     <div className="space-y-2.5">
                         {analytics.topProducts.length === 0 ? (
                             <p className="text-xs text-muted-foreground py-6 text-center">No Shop products loaded yet.</p>
                         ) : (
-                            analytics.topProducts.map((p) => (
-                                <div
-                                    key={p.name}
-                                    className="flex items-center justify-between gap-2 p-2.5 rounded-lg bg-muted/40 border border-border/60"
-                                >
-                                    <div className="min-w-0">
-                                        <p className="text-xs font-semibold text-foreground truncate">{p.name}</p>
-                                        <p className="text-[10px] text-muted-foreground truncate">
-                                            {p.category}
-                                            {p.stock !== null && ` · ${p.stock} in stock`}
-                                        </p>
-                                    </div>
-                                    <div className="text-right shrink-0">
-                                        <p className="text-xs font-bold text-foreground">{formatKES(p.revenue)}</p>
-                                        <p className="text-[10px] text-muted-foreground">
-                                            {p.units} {analytics.hasSalesBreakdown ? 'sold' : 'units'}
-                                        </p>
-                                    </div>
-                                </div>
-                            ))
+                            (() => {
+                                const maxProdRev = Math.max(1, ...analytics.topProducts.map((x) => x.revenue || 0));
+                                return analytics.topProducts.map((p, idx) => {
+                                    const sharePct = Math.max(6, Math.round(((p.revenue || 0) / maxProdRev) * 100));
+                                    const isLowStock = p.stock !== null && p.stock <= 5;
+                                    return (
+                                        <div
+                                            key={p.name}
+                                            className="p-2.5 rounded-xl bg-muted/35 hover:bg-[#1B9157]/[0.04] border border-border/60 transition-colors space-y-1.5"
+                                        >
+                                            <div className="flex items-center justify-between gap-2">
+                                                <div className="flex items-center gap-2 min-w-0">
+                                                    <span
+                                                        className={cn(
+                                                            'w-5 h-5 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0',
+                                                            idx === 0
+                                                                ? 'bg-[#1B9157] text-white'
+                                                                : 'bg-muted text-muted-foreground',
+                                                        )}
+                                                    >
+                                                        {idx + 1}
+                                                    </span>
+                                                    <div className="min-w-0">
+                                                        <p className="text-xs font-semibold text-foreground truncate">{p.name}</p>
+                                                        <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
+                                                            <span>{p.category}</span>
+                                                            {p.stock !== null && (
+                                                                <span className={cn(isLowStock && 'text-amber-600 dark:text-amber-400 font-semibold')}>
+                                                                    · {p.stock} in stock
+                                                                </span>
+                                                            )}
+                                                        </p>
+                                                    </div>
+                                                </div>
+                                                <div className="text-right shrink-0 font-mono tabular-nums">
+                                                    <p className="text-xs font-bold text-foreground">{formatKES(p.revenue)}</p>
+                                                    <p className="text-[10px] font-sans text-muted-foreground">
+                                                        {p.units} {analytics.hasSalesBreakdown ? 'sold' : 'units'}
+                                                    </p>
+                                                </div>
+                                            </div>
+                                            <div className="h-1 w-full rounded-full bg-muted overflow-hidden">
+                                                <div
+                                                    className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-amber-500"
+                                                    style={{ width: `${sharePct}%` }}
+                                                />
+                                            </div>
+                                        </div>
+                                    );
+                                });
+                            })()
                         )}
                     </div>
                 </div>
@@ -699,8 +759,12 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
 
             {/* Cross-Platform Live Operations Summary (Shop + BeeYield Dashboard + Pollination + Audience) */}
             <div className={cn(glass.section, 'p-4')}>
-                <div className="flex items-center justify-between mb-3">
-                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#f59e0b]">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B9157] dark:text-emerald-400 inline-flex items-center gap-2">
+                        <span className="relative flex h-2 w-2">
+                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1B9157] opacity-60" />
+                            <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1B9157]" />
+                        </span>
                         Cross-Platform Live Data Pulse
                     </h3>
                     <span className="text-[11px] text-muted-foreground">
@@ -720,14 +784,16 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                             key={tile.label}
                             type="button"
                             onClick={() => onTabChange(tile.tab)}
-                            className="p-3 rounded-xl bg-muted/40 hover:bg-amber-500/10 border border-border hover:border-amber-500/30 text-left transition-all group"
+                            className="p-3 rounded-xl bg-muted/35 hover:bg-[#1B9157]/[0.06] border border-border hover:border-[#1B9157]/40 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-sm group"
                         >
-                            <div className="flex items-center justify-between mb-1.5">
-                                <tile.icon className="w-3.5 h-3.5 text-[#f59e0b]" />
-                                <ArrowUpRight className="w-3 h-3 text-muted-foreground group-hover:text-foreground transition-colors" />
+                            <div className="flex items-center justify-between mb-2">
+                                <span className="p-1.5 rounded-lg bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-400 group-hover:bg-[#1B9157] group-hover:text-white transition-colors">
+                                    <tile.icon className="w-3.5 h-3.5" />
+                                </span>
+                                <ArrowUpRight className="w-3.5 h-3.5 text-muted-foreground/60 group-hover:text-[#1B9157] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-all" />
                             </div>
-                            <p className="text-base font-bold text-foreground leading-tight">{tile.value}</p>
-                            <p className="text-[11px] font-semibold text-foreground/80 mt-0.5">{tile.label}</p>
+                            <p className="text-base font-extrabold font-mono tabular-nums text-foreground leading-tight">{tile.value}</p>
+                            <p className="text-[11px] font-semibold text-foreground/85 mt-0.5">{tile.label}</p>
                             <p className="text-[10px] text-muted-foreground">{tile.sub}</p>
                         </button>
                     ))}

@@ -15,63 +15,63 @@ function humanizeLabel(input?: string) {
 /* ─── Reactive Shared Class Tokens ─── */
 export const glass = {
     /** The outermost page wrapper */
-    page: 'bg-background min-h-screen p-2.5 sm:p-4 md:p-6 space-y-3.5 sm:space-y-5 pb-16 sm:pb-20 animate-in fade-in duration-500 relative overflow-hidden',
+    page: 'bg-background min-h-screen p-3 sm:p-5 md:p-6 space-y-4 sm:space-y-6 pb-16 sm:pb-20 animate-in fade-in duration-300 relative overflow-hidden',
 
     /** Primary Card */
-    card: 'rounded-xl border border-border bg-card shadow-sm hover:border-primary/60 transition-all duration-300 overflow-hidden relative group',
+    card: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md hover:border-amber-500/40 transition-all duration-200 overflow-hidden relative group',
 
     /** Section wrapper */
-    section: 'rounded-xl border border-border bg-card shadow-sm overflow-hidden relative',
+    section: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden relative',
 
     /** Section Header Area */
-    sectionHeader: 'px-5 py-4 border-b border-border bg-muted/30 flex justify-between items-center',
+    sectionHeader: 'px-5 py-4 border-b border-border/70 bg-muted/35 flex flex-wrap justify-between items-center gap-3',
 
     /** Filter Bar */
-    filterBar: 'rounded-xl border border-border bg-card shadow-sm p-3 transition-all duration-300 flex items-center gap-3',
+    filterBar: 'rounded-2xl border border-border/80 bg-card/95 shadow-xs p-3.5 transition-all duration-200 flex flex-wrap items-center gap-3',
 
     /** Stat Card */
-    statCard: 'rounded-xl border border-border bg-card shadow-sm transition-all duration-300 group overflow-hidden relative hover:border-primary hover:shadow-md',
+    statCard: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all duration-200 group overflow-hidden relative hover:border-amber-500/50 hover:shadow-md',
 
     /** Modal overlay */
-    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/20 backdrop-blur-sm',
+    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/40 backdrop-blur-sm',
 
     /** Modal body */
-    modalCard: 'rounded-xl border border-border bg-card shadow-xl overflow-hidden max-w-2xl w-full relative',
+    modalCard: 'rounded-2xl border border-border bg-card shadow-2xl overflow-hidden max-w-2xl w-full relative',
 
     /** Primary Button */
-    btnPrimary: 'h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-sm font-bold shadow-md hover:shadow-lg transition-all active:scale-95 gap-2 flex items-center justify-center border border-emerald-500/40 transform-gpu will-change-transform select-none',
+    btnPrimary: 'h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.98] gap-2 flex items-center justify-center border border-emerald-500/40 transform-gpu will-change-transform select-none',
 
     /** Secondary Button */
-    btnSecondary: 'h-9 px-4 rounded-lg bg-card border border-border text-foreground hover:bg-accent/10 transition-all text-sm font-semibold flex items-center gap-2 justify-center transform-gpu will-change-transform select-none',
+    btnSecondary: 'h-9 px-4 rounded-xl bg-card border border-border/80 text-foreground hover:bg-muted/60 hover:border-border transition-all text-xs sm:text-sm font-semibold flex items-center gap-2 justify-center transform-gpu will-change-transform select-none shadow-xs',
 
     /** Form Input */
-    input: 'h-9 rounded-lg border border-border bg-card text-sm text-foreground transition-all focus:ring-2 focus:ring-primary/50 focus:border-primary px-3 placeholder:text-muted-foreground/40 shadow-sm',
+    input: 'h-9 rounded-xl border border-border/80 bg-background text-sm text-foreground transition-all focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/60 px-3 placeholder:text-muted-foreground/50 shadow-xs',
 
     /** Select Trigger */
-    select: 'h-9 rounded-lg border border-border bg-card text-sm text-foreground focus:ring-2 focus:ring-primary/50 focus:border-primary px-3 shadow-sm',
+    select: 'h-9 rounded-xl border border-border/80 bg-background text-sm text-foreground focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/60 px-3 shadow-xs',
 
     /** Select Dropdown */
     selectContent: 'rounded-xl border border-neutral-200/90 bg-white text-neutral-900 shadow-2xl p-1.5 min-w-[180px]',
 
     /** Table styles */
-    table: 'rounded-xl border border-border bg-card shadow-sm overflow-hidden relative',
-    tableHead: 'bg-muted/30 text-[11px] font-semibold text-muted-foreground/80 h-9 px-4 border-b border-border',
-    tableRow: 'hover:bg-primary/5 transition-colors duration-200 border-b border-border last:border-0 group/row text-foreground h-11',
+    table: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden relative',
+    tableHead: 'bg-amber-500/[0.07] dark:bg-amber-500/10 text-[11px] font-bold uppercase tracking-wider text-muted-foreground h-10 px-4 border-b border-border/80',
+    tableRow: 'even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group/row text-foreground h-12',
 
     /** Compact status badge */
-    badge: 'px-2 py-0.5 rounded-md text-[10px] font-semibold border border-primary/30 bg-primary/10 text-foreground',
+    badge: 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border border-amber-500/30 bg-amber-500/10 text-foreground',
 
     /** Micro label */
-    microLabel: 'text-[11px] font-semibold text-muted-foreground/80',
+    microLabel: 'text-[11px] font-bold uppercase tracking-wider text-muted-foreground/85',
 
     /** Section Title */
-    sectionTitle: 'text-lg font-bold text-foreground tracking-tight',
+    sectionTitle: 'text-lg sm:text-xl font-extrabold font-display text-foreground tracking-tight',
 
     /** Loading skeleton */
-    skeleton: 'bg-primary/20 animate-pulse rounded-xl overflow-hidden',
+    skeleton: 'bg-muted/70 animate-pulse rounded-2xl overflow-hidden',
 
     /** Empty state container */
-    emptyState: 'flex flex-col items-center justify-center p-4 sm:p-8 text-center space-y-2 sm:space-y-3 rounded-xl border border-dashed border-primary/40 bg-muted/20',
+    emptyState: 'flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-3 rounded-2xl border border-dashed border-border bg-muted/15',
 } as const;
 
 
@@ -139,20 +139,20 @@ interface GlassStatCardProps {
 
 export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon: Icon, index = 0, color = "text-primary" }) => (
     <motion.div
-        initial={{ opacity: 0, y: 8 }}
+        initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: index * 0.04, duration: 0.3 }}
+        transition={{ delay: index * 0.035, duration: 0.25 }}
         className="group"
     >
         <div className={glass.statCard}>
-            <div className="p-4 relative z-10">
-                <div className="flex items-center justify-between mb-3">
-                    <div className={cn("w-8 h-8 rounded-lg flex items-center justify-center transition-all duration-300 border border-border bg-muted/20 group-hover:border-primary/20 group-hover:bg-primary/5")}>
+            <div className="p-4 sm:p-5 relative z-10">
+                <div className="flex items-center justify-between gap-2 mb-3">
+                    <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border border-border/70 bg-muted/40 group-hover:border-amber-500/30 group-hover:bg-amber-500/10")}>
                         <Icon className={cn("w-4 h-4", color)} />
                     </div>
-                    <p className={glass.microLabel}>{humanizeLabel(label)}</p>
+                    <p className={cn(glass.microLabel, "text-right")}>{humanizeLabel(label)}</p>
                 </div>
-                <h3 className="text-xl font-bold text-foreground tabular-nums tracking-tight leading-none truncate">
+                <h3 className="text-2xl font-extrabold font-display text-foreground tabular-nums tracking-tight leading-none truncate">
                     {value}
                 </h3>
             </div>
