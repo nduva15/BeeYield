@@ -214,11 +214,9 @@ export function AddHiveModal({
           }
         }
 
-        // 3. Fallback to passed props (never leak Timothy's canonical apiary to other users)
+        // 3. Fallback to passed props only (zero hardcoded apiaries)
         if (list.length === 0 && apiaries.length > 0) {
           list = apiaries;
-        } else if (list.length === 0 && isTimothyUser(user)) {
-          list = [{ id: CANONICAL_TIMOTHY_APIARY.id, name: CANONICAL_APIARY_NAME }];
         }
 
         if (isMounted) {
@@ -469,7 +467,7 @@ export function AddHiveModal({
               ...cur.filter((h: any) => h.id !== hiveId && h.code !== formattedHiveCode),
             ];
             localStorage.setItem(k, JSON.stringify(up));
-          } catch {}
+          } catch { }
         });
       }
     } catch {
@@ -571,11 +569,10 @@ export function AddHiveModal({
           <button
             type="button"
             onClick={() => setStep(1)}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${
-              step === 1
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${step === 1
                 ? "bg-emerald-600 text-white shadow-sm"
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
-            }`}
+              }`}
           >
             <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
               1
@@ -594,11 +591,10 @@ export function AddHiveModal({
               }
               setStep(2);
             }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${
-              step === 2
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${step === 2
                 ? "bg-emerald-600 text-white shadow-sm"
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
-            }`}
+              }`}
           >
             <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
               2
@@ -617,11 +613,10 @@ export function AddHiveModal({
               }
               setStep(3);
             }}
-            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${
-              step === 3
+            className={`flex items-center gap-2 px-3 py-1.5 rounded-xl font-bold transition-all ${step === 3
                 ? "bg-emerald-600 text-white shadow-sm"
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
-            }`}
+              }`}
           >
             <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
               3
@@ -750,11 +745,10 @@ export function AddHiveModal({
                   {/* Card 3: Hygienic Bottom Board Toggle */}
                   <div
                     onClick={() => setHasHygienicBottomBoard(!hasHygienicBottomBoard)}
-                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${
-                      hasHygienicBottomBoard
+                    className={`p-3 rounded-xl border cursor-pointer transition-all flex items-center justify-between gap-3 ${hasHygienicBottomBoard
                         ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200"
                         : "border-border bg-card text-muted-foreground hover:border-border/80"
-                    }`}
+                      }`}
                   >
                     <div>
                       <p className="text-xs font-bold flex items-center gap-1.5">
@@ -768,11 +762,10 @@ export function AddHiveModal({
                       </p>
                     </div>
                     <div
-                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${
-                        hasHygienicBottomBoard
+                      className={`w-5 h-5 rounded-md border flex items-center justify-center transition-colors ${hasHygienicBottomBoard
                           ? "bg-emerald-600 border-emerald-600 text-white"
                           : "border-muted-foreground/40 bg-background"
-                      }`}
+                        }`}
                     >
                       {hasHygienicBottomBoard && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </div>
@@ -792,11 +785,10 @@ export function AddHiveModal({
                     <Crown className="w-3.5 h-3.5 text-amber-500" /> Queen Bee Colony Status
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
-                      queenPresent
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${queenPresent
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                         : "bg-red-500/15 text-red-500"
-                    }`}
+                      }`}
                   >
                     {queenPresent ? "Queen Present" : "Queenless / Standby"}
                   </span>
@@ -806,11 +798,10 @@ export function AddHiveModal({
                   <button
                     type="button"
                     onClick={() => setQueenPresent(true)}
-                    className={`p-3 rounded-xl border text-left font-medium text-xs transition-all flex items-center gap-2.5 ${
-                      queenPresent
+                    className={`p-3 rounded-xl border text-left font-medium text-xs transition-all flex items-center gap-2.5 ${queenPresent
                         ? "border-emerald-500 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200 ring-1 ring-emerald-500/30 font-bold"
                         : "border-border bg-card text-muted-foreground hover:border-border/80"
-                    }`}
+                      }`}
                   >
                     <Crown className="w-4 h-4 text-amber-500 shrink-0" />
                     <div>
@@ -822,11 +813,10 @@ export function AddHiveModal({
                   <button
                     type="button"
                     onClick={() => setQueenPresent(false)}
-                    className={`p-3 rounded-xl border text-left font-medium text-xs transition-all flex items-center gap-2.5 ${
-                      !queenPresent
+                    className={`p-3 rounded-xl border text-left font-medium text-xs transition-all flex items-center gap-2.5 ${!queenPresent
                         ? "border-red-500 bg-red-500/10 text-red-950 dark:text-red-200 ring-1 ring-red-500/30 font-bold"
                         : "border-border bg-card text-muted-foreground hover:border-border/80"
-                    }`}
+                      }`}
                   >
                     <Info className="w-4 h-4 text-red-500 shrink-0" />
                     <div>
@@ -914,11 +904,10 @@ export function AddHiveModal({
                             key={method}
                             type="button"
                             onClick={() => setQueenInsemination(method)}
-                            className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-all ${
-                              queenInsemination === method
+                            className={`py-2 px-3 rounded-lg border text-xs font-semibold transition-all ${queenInsemination === method
                                 ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-bold"
                                 : "border-border bg-card text-muted-foreground hover:border-border/80"
-                            }`}
+                              }`}
                           >
                             {method}
                           </button>
@@ -955,11 +944,10 @@ export function AddHiveModal({
                     Integration
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
-                      pairingMode === "with_device"
+                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${pairingMode === "with_device"
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                         : "bg-stone-500/15 text-stone-500"
-                    }`}
+                      }`}
                   >
                     {pairingMode === "with_device" ? "Live Data" : "Digital Journal"}
                   </span>
@@ -969,11 +957,10 @@ export function AddHiveModal({
                   <button
                     type="button"
                     onClick={() => setPairingMode("with_device")}
-                    className={`p-3.5 rounded-xl border text-left font-medium text-xs transition-all flex items-start gap-3 ${
-                      pairingMode === "with_device"
+                    className={`p-3.5 rounded-xl border text-left font-medium text-xs transition-all flex items-start gap-3 ${pairingMode === "with_device"
                         ? "border-emerald-500 bg-emerald-500/10 text-emerald-950 dark:text-emerald-200 ring-2 ring-emerald-500/30 font-bold shadow-sm"
                         : "border-border bg-card text-muted-foreground hover:border-border/80"
-                    }`}
+                      }`}
                   >
                     <div
                       className={`p-2 rounded-xl mt-0.5 ${pairingMode === "with_device" ? "bg-emerald-600 text-white" : "bg-muted text-muted-foreground"}`}
@@ -994,11 +981,10 @@ export function AddHiveModal({
                       setPairingMode("without_device");
                       setShowScanner(false);
                     }}
-                    className={`p-3.5 rounded-xl border text-left font-medium text-xs transition-all flex items-start gap-3 ${
-                      pairingMode === "without_device"
+                    className={`p-3.5 rounded-xl border text-left font-medium text-xs transition-all flex items-start gap-3 ${pairingMode === "without_device"
                         ? "border-border bg-muted/60 text-foreground ring-1 ring-border font-bold shadow-sm"
                         : "border-border bg-card text-muted-foreground hover:border-border/80"
-                    }`}
+                      }`}
                   >
                     <div
                       className={`p-2 rounded-xl mt-0.5 ${pairingMode === "without_device" ? "bg-stone-800 text-white dark:bg-stone-200 dark:text-stone-900" : "bg-muted text-muted-foreground"}`}
@@ -1060,11 +1046,10 @@ export function AddHiveModal({
                             key={dev.id}
                             type="button"
                             onClick={() => setSensorCategory(dev.id as any)}
-                            className={`p-2.5 rounded-xl border text-center transition-all ${
-                              sensorCategory === dev.id
+                            className={`p-2.5 rounded-xl border text-center transition-all ${sensorCategory === dev.id
                                 ? "border-emerald-600 bg-emerald-600 text-white font-bold shadow-sm"
                                 : "border-border bg-card text-muted-foreground hover:border-emerald-500/40"
-                            }`}
+                              }`}
                           >
                             <dev.icon className="w-4 h-4 mx-auto mb-1" />
                             <p className="text-xs font-bold leading-tight">{dev.name}</p>

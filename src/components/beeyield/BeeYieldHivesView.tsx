@@ -441,7 +441,7 @@ export default function BeeYieldHivesView({
     });
   }, [apisenseDevices]);
 
-  
+
 
   useEffect(() => {
     if (hivesData && hivesData.length > 0) {
@@ -523,7 +523,7 @@ export default function BeeYieldHivesView({
     selectedPlace === "all" ? apiaries[0]?.id : selectedPlace,
     apiaries
   );
-  const outsideTemp = weatherSummary?.currentTemp ?? 26;
+  const outsideTemp = weatherSummary?.currentTemp;
 
   // Aggregated verified harvest metrics per hive from canonical batches & user harvests
   const harvestMetrics = useMemo(() => {
@@ -836,8 +836,8 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           inspectionTaskForm.priority === "high"
             ? "High"
             : inspectionTaskForm.priority === "low"
-            ? "Low"
-            : "Medium",
+              ? "Low"
+              : "Medium",
         type: "Inspection",
         category: "Inspection",
         due_date: new Date(inspectionTaskForm.due_date).toISOString(),
@@ -878,7 +878,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           Material: h.material || "Timber",
           "Installation Date": h.installation_date || "",
           "IoT Sensors Installed": h.has_sensors ? "Yes" : "No (Physical Ledger)",
-          "Outside Temp (C)": outsideTemp,
+          "Outside Temp (C)": outsideTemp ?? "",
           "Total Honey Harvested (kg)": (harvestMetrics[h.hive_code] || harvestMetrics[h.id])?.totalKg || 0,
           "Harvest Batches": (harvestMetrics[h.hive_code] || harvestMetrics[h.id])?.batches || 0,
         };
@@ -1044,44 +1044,40 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("all"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-                viewMode === "hives" && statusFilter === "all"
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "all"
                   ? "bg-honey/20 text-honey border border-honey/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <Hexagon className="w-3 h-3" /> Colonies ({hives.length})
             </button>
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("active"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-                viewMode === "hives" && statusFilter === "active"
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "active"
                   ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <HeartPulse className="w-3 h-3 text-emerald-400" /> Active ({stats.active})
             </button>
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("standby"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-                viewMode === "hives" && statusFilter === "standby"
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "standby"
                   ? "bg-stone-500/20 text-stone-300 border border-stone-500/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <Box className="w-3 h-3 text-stone-400" /> Standby ({stats.standby})
             </button>
             <button
               type="button"
               onClick={() => setViewMode("devices")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${
-                viewMode === "devices"
+              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "devices"
                   ? "bg-honey/20 text-honey border border-honey/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               <Cpu className="w-3 h-3" /> IoT Devices ({devices.length})
             </button>
@@ -1092,44 +1088,40 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setFrameFilter("all")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
-                frameFilter === "all"
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "all"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
-              }`}
+                }`}
             >
               All Frame Sizes ({hives.length})
             </button>
             <button
               type="button"
               onClick={() => setFrameFilter("8")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
-                frameFilter === "8"
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "8"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
-              }`}
+                }`}
             >
               8 Frames (Top Bar / L-8)
             </button>
             <button
               type="button"
               onClick={() => setFrameFilter("10")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
-                frameFilter === "10"
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "10"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
-              }`}
+                }`}
             >
               10 Frames (Langstroth 10)
             </button>
             <button
               type="button"
               onClick={() => setFrameFilter("12")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
-                frameFilter === "12"
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "12"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
-              }`}
+                }`}
             >
               12 Frames (Commercial Deep)
             </button>
@@ -1571,9 +1563,8 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               return (
                 <div
                   key={h.id}
-                  className={`rounded-xl border bg-card overflow-hidden transition-all ${
-                    apisenseDev ? "border-primary/40 shadow-sm" : "border-border hover:border-honey/30"
-                  }`}
+                  className={`rounded-xl border bg-card overflow-hidden transition-all ${apisenseDev ? "border-primary/40 shadow-sm" : "border-border hover:border-honey/30"
+                    }`}
                 >
                   <div className="w-full p-4 flex flex-wrap items-center gap-3">
                     <button
@@ -1603,7 +1594,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         {totalFrames} frames ({h.hive_type || "Langstroth"})
                       </span>
                       <span className="text-xs font-mono font-bold text-amber-700 dark:text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2 py-0.5 rounded-md flex items-center gap-1">
-                        <Sun className="w-3 h-3 text-amber-500" /> {outsideTemp}°C Outside
+                        <Sun className="w-3 h-3 text-amber-500" /> {outsideTemp != null ? `${outsideTemp}°C` : "—"} Outside
                       </span>
                       {h.installation_date && (
                         <span className="text-xs text-muted-foreground">
@@ -1685,7 +1676,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                     </div>
                   </div>
 
-                                    {expanded === h.id && (
+                  {expanded === h.id && (
                     <div className="border-t border-border p-4 space-y-3 text-xs bg-background/50">
                       {apisenseDev && (
                         <div className="rounded-2xl border border-primary/30 bg-primary/[0.03] p-4 space-y-3">
@@ -1776,7 +1767,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                           <Sun className="w-3.5 h-3.5 text-amber-500 shrink-0" />
                           <span className="text-muted-foreground">Outside Hive Temp:</span>{" "}
                           <strong className="text-foreground font-mono font-bold">
-                            {outsideTemp}°C
+                            {outsideTemp != null ? `${outsideTemp}°C` : "—"}
                           </strong>
                           <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">(Weather API)</span>
                         </p>
@@ -1990,14 +1981,12 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         <td className="px-5 py-3">
                           <div className="flex items-center gap-2">
                             <div
-                              className={`w-2 h-2 rounded-full ${
-                                isOnline ? "bg-emerald-400 animate-pulse" : "bg-muted-foreground"
-                              }`}
+                              className={`w-2 h-2 rounded-full ${isOnline ? "bg-emerald-400 animate-pulse" : "bg-muted-foreground"
+                                }`}
                             />
                             <span
-                              className={`font-semibold ${
-                                isOnline ? "text-emerald-400" : "text-muted-foreground"
-                              }`}
+                              className={`font-semibold ${isOnline ? "text-emerald-400" : "text-muted-foreground"
+                                }`}
                             >
                               {isOnline ? "Streaming" : "Offline"}
                             </span>
@@ -2009,13 +1998,12 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                             <div className="w-16 h-1.5 bg-muted rounded-full overflow-hidden">
                               <div
                                 style={{ width: `${device.battery_level}%` }}
-                                className={`h-full ${
-                                  device.battery_level > 60
+                                className={`h-full ${device.battery_level > 60
                                     ? "bg-emerald-500"
                                     : device.battery_level > 20
-                                    ? "bg-honey"
-                                    : "bg-red-500"
-                                }`}
+                                      ? "bg-honey"
+                                      : "bg-red-500"
+                                  }`}
                               />
                             </div>
                           </div>

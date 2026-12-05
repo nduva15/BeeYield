@@ -22,7 +22,7 @@ const SettingsIntegrationsView: React.FC<{ initialConfigs?: any[] }> = ({ initia
     // State for inputs
     const [kraPin, setKraPin] = React.useState('');
     const [branchCode, setBranchCode] = React.useState('00');
-    const [deviceSerial, setDeviceSerial] = React.useState('BY-VSCU-MOCK-2026');
+    const [deviceSerial, setDeviceSerial] = React.useState('');
     const [companyName, setCompanyName] = React.useState('');
 
     const fetchConfigs = React.useCallback(async (force = false) => {
@@ -39,7 +39,7 @@ const SettingsIntegrationsView: React.FC<{ initialConfigs?: any[] }> = ({ initia
             if (etims) {
                 setKraPin(etims.kra_pin || etims.config_json?.kra_pin || '');
                 setBranchCode(etims.branch_code || etims.config_json?.branch_code || '00');
-                setDeviceSerial(etims.device_serial || etims.config_json?.device_serial || 'BY-VSCU-MOCK-2026');
+                setDeviceSerial(etims.device_serial || etims.config_json?.device_serial || '');
                 setCompanyName(etims.company_name || etims.config_json?.company_name || '');
             }
         } catch (e) {
@@ -55,7 +55,7 @@ const SettingsIntegrationsView: React.FC<{ initialConfigs?: any[] }> = ({ initia
             if (etims) {
                 setKraPin(etims.kra_pin || etims.config_json?.kra_pin || '');
                 setBranchCode(etims.branch_code || etims.config_json?.branch_code || '00');
-                setDeviceSerial(etims.device_serial || etims.config_json?.device_serial || 'BY-VSCU-MOCK-2026');
+                setDeviceSerial(etims.device_serial || etims.config_json?.device_serial || '');
                 setCompanyName(etims.company_name || etims.config_json?.company_name || '');
             }
             setConfigs(initialConfigs);
@@ -166,7 +166,7 @@ const SettingsIntegrationsView: React.FC<{ initialConfigs?: any[] }> = ({ initia
                                     <div className="space-y-2">
                                         <label className="text-[10px] font-bold text-muted-foreground tracking-wider ml-1">Device Serial</label>
                                         <Input
-                                            placeholder="BY-VSCU-MOCK-2026"
+                                            placeholder="Enter eTIMS device serial"
                                             value={deviceSerial}
                                             onChange={(e) => setDeviceSerial(e.target.value.toUpperCase())}
                                             className="h-10 bg-gray-50 border-gray-100 text-sm font-bold focus:bg-white transition-colors text-center"

@@ -85,10 +85,10 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
     },
     etims: {
       status: "not_connected",
-      etimsPin: "P051239847K",
+      etimsPin: "",
       etimsBranchCode: "00",
-      etimsDeviceSerial: "BY-VSCU-MOCK-2026",
-      etimsCompanyName: "BeeYield Ltd",
+      etimsDeviceSerial: "",
+      etimsCompanyName: "",
       etimsVatRate: "16.0",
       etimsAppKey: "",
       etimsDeviceCert: "",
@@ -183,7 +183,7 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
 
     const newRecord: SyncRecord = {
       id: `sync_${Date.now()}`,
-      type: Math.random() > 0.5 ? "inspection" : "acoustic",
+      type: "catalog",
       target: selectedPlatform,
       title: `${getPlatformName(selectedPlatform)} Batch Sync`,
       timestamp: "Just now",
@@ -254,21 +254,19 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
         {/* Shopify Card */}
         <div
           onClick={() => setSelectedPlatform("shopify")}
-          className={`cursor-pointer rounded-2xl p-5 border transition-all ${
-            selectedPlatform === "shopify"
+          className={`cursor-pointer rounded-2xl p-5 border transition-all ${selectedPlatform === "shopify"
               ? "border-honey ring-1 ring-honey/40 bg-honey/5"
               : "border-border bg-card hover:border-honey/40"
-          }`}
+            }`}
         >
           <div className="flex items-start justify-between mb-3">
             <div className="w-8 h-8 rounded-lg bg-honey/10 flex items-center justify-center text-honey">
               <ShoppingBag className="w-4 h-4 text-honey" />
             </div>
-            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${
-              configs.shopify.status === "connected"
+            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${configs.shopify.status === "connected"
                 ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium"
                 : "bg-muted/40 text-muted-foreground border-border"
-            }`}>
+              }`}>
               {configs.shopify.status === "connected" ? "Connected" : "Not connected"}
             </span>
           </div>
@@ -281,21 +279,19 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
         {/* QuickBooks Online Card */}
         <div
           onClick={() => setSelectedPlatform("quickbooks")}
-          className={`cursor-pointer rounded-2xl p-5 border transition-all ${
-            selectedPlatform === "quickbooks"
+          className={`cursor-pointer rounded-2xl p-5 border transition-all ${selectedPlatform === "quickbooks"
               ? "border-honey ring-1 ring-honey/40 bg-honey/5"
               : "border-border bg-card hover:border-honey/40"
-          }`}
+            }`}
         >
           <div className="flex items-start justify-between mb-3">
             <div className="w-8 h-8 rounded-lg bg-honey/10 flex items-center justify-center text-honey">
               <Calculator className="w-4 h-4 text-honey" />
             </div>
-            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${
-              configs.quickbooks.status === "connected"
+            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${configs.quickbooks.status === "connected"
                 ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium"
                 : "bg-muted/40 text-muted-foreground border-border"
-            }`}>
+              }`}>
               {configs.quickbooks.status === "connected" ? "Connected" : "Not connected"}
             </span>
           </div>
@@ -308,21 +304,19 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
         {/* KRA eTIMS Card */}
         <div
           onClick={() => setSelectedPlatform("etims")}
-          className={`cursor-pointer rounded-2xl p-5 border transition-all ${
-            selectedPlatform === "etims"
+          className={`cursor-pointer rounded-2xl p-5 border transition-all ${selectedPlatform === "etims"
               ? "border-honey ring-1 ring-honey/40 bg-honey/5"
               : "border-border bg-card hover:border-honey/40"
-          }`}
+            }`}
         >
           <div className="flex items-start justify-between mb-3">
             <div className="w-8 h-8 rounded-lg bg-honey/10 flex items-center justify-center text-honey">
               <ShieldCheck className="w-4 h-4 text-honey" />
             </div>
-            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${
-              configs.etims.status === "connected"
+            <span className={`text-[11px] px-2.5 py-0.5 rounded-full border ${configs.etims.status === "connected"
                 ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30 font-medium"
                 : "bg-muted/40 text-muted-foreground border-border"
-            }`}>
+              }`}>
               {configs.etims.status === "connected" ? "Connected" : "Not connected"}
             </span>
           </div>
@@ -348,11 +342,10 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
                 <h2 className="font-display text-lg font-bold text-honey">
                   {getPlatformName(selectedPlatform)}
                 </h2>
-                <span className={`text-[10px] px-2.5 py-0.5 rounded-full border ${
-                  currentCfg.status === "connected"
+                <span className={`text-[10px] px-2.5 py-0.5 rounded-full border ${currentCfg.status === "connected"
                     ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
                     : "bg-muted/40 text-muted-foreground border-border"
-                }`}>
+                  }`}>
                   {currentCfg.status === "connected" ? "Connected" : "Not connected"}
                 </span>
               </div>
@@ -368,8 +361,8 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
               selectedPlatform === "shopify"
                 ? "https://shopify.dev/docs/api/admin-rest"
                 : selectedPlatform === "quickbooks"
-                ? "https://developer.intuit.com/app/developer/qbo/docs/api"
-                : "https://etims.kra.go.ke"
+                  ? "https://developer.intuit.com/app/developer/qbo/docs/api"
+                  : "https://etims.kra.go.ke"
             }
             target="_blank"
             rel="noreferrer"
@@ -624,8 +617,8 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
                   <label className="text-xs text-foreground font-medium block mb-1.5">Device Serial Number (VSCU/OSCU)</label>
                   <input
                     type="text"
-                    placeholder="BY-VSCU-MOCK-2026"
-                    value={currentCfg.etimsDeviceSerial || "BY-VSCU-MOCK-2026"}
+                    placeholder="Enter VSCU/OSCU device serial"
+                    value={currentCfg.etimsDeviceSerial || ""}
                     onChange={(e) => handleFieldChange("etimsDeviceSerial", e.target.value)}
                     className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-honey"
                   />
@@ -634,8 +627,8 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
                   <label className="text-xs text-foreground font-medium block mb-1.5">Registered Business Name</label>
                   <input
                     type="text"
-                    placeholder="BeeYield Ltd"
-                    value={currentCfg.etimsCompanyName || "BeeYield Ltd"}
+                    placeholder="Enter registered business name"
+                    value={currentCfg.etimsCompanyName || ""}
                     onChange={(e) => handleFieldChange("etimsCompanyName", e.target.value)}
                     className="w-full bg-background border border-border rounded-lg px-3.5 py-2 text-xs focus:outline-none focus:ring-1 focus:ring-honey"
                   />
@@ -828,41 +821,37 @@ export default function IntegrationsModal({ isOpen, onClose, embedded = false }:
           <div className="flex flex-wrap items-center gap-2">
             <button
               onClick={() => setTimelineFilter("all")}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
-                timelineFilter === "all"
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${timelineFilter === "all"
                   ? "bg-honey text-black shadow-sm"
                   : "border border-border text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               All
             </button>
             <button
               onClick={() => setTimelineFilter("inspections")}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
-                timelineFilter === "inspections"
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${timelineFilter === "inspections"
                   ? "bg-honey text-black shadow-sm"
                   : "border border-border text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               Inspections
             </button>
             <button
               onClick={() => setTimelineFilter("acoustic")}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
-                timelineFilter === "acoustic"
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${timelineFilter === "acoustic"
                   ? "bg-honey text-black shadow-sm"
                   : "border border-border text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               Acoustic
             </button>
             <button
               onClick={() => setTimelineFilter("failures")}
-              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${
-                timelineFilter === "failures"
+              className={`px-3 py-1 rounded-full text-xs font-semibold transition-all ${timelineFilter === "failures"
                   ? "bg-honey text-black shadow-sm"
                   : "border border-border text-muted-foreground hover:text-foreground"
-              }`}
+                }`}
             >
               Failures
             </button>

@@ -20,11 +20,15 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
     const [error, setError] = React.useState<string | null>(null);
     const [isCreating, setIsCreating] = React.useState(false);
 
-    const consumptionData = [
-        { label: 'Energy usage', value: '12,483', unit: 'Units', subtext: 'last month', icon: Zap, color: 'text-[#1B9157]' },
-        { label: 'Water usage', value: '3,842', unit: 'm3', subtext: 'last month', icon: Droplet, color: 'text-blue-500' },
-        { label: 'Heat/Fuel usage', value: '1,203', unit: 'GJ', subtext: 'last month', icon: Flame, color: 'text-[#F4D03F]' },
-    ];
+    const consumptionData = React.useMemo(() => {
+        const currencies = new Set(rates.map((r) => r.currency).filter(Boolean));
+        const meterTypes = new Set(rates.map((r) => r.meter_type).filter(Boolean));
+        return [
+            { label: 'Active billing rates', value: String(rates.length), unit: 'Rates', subtext: 'configured in database', icon: Zap, color: 'text-[#1B9157]' },
+            { label: 'Meter categories', value: String(meterTypes.size), unit: 'Types', subtext: 'currently tracked', icon: Droplet, color: 'text-blue-500' },
+            { label: 'Billing currencies', value: String(currencies.size), unit: 'Active', subtext: 'live tariffs', icon: Flame, color: 'text-[#F4D03F]' },
+        ];
+    }, [rates]);
 
     const [columns, setColumns] = React.useState([
         'Sensor ID',

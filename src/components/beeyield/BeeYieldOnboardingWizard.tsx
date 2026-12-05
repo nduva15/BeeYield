@@ -80,25 +80,25 @@ const OCCUPATION_OPTIONS: Array<{
   subtitle: string;
   icon: typeof User;
 }> = [
-  {
-    id: 'farmer',
-    label: 'Farmer',
-    subtitle: 'Grow mango, citrus, sunflower, beans, orchards, or mixed crops',
-    icon: Sprout,
-  },
-  {
-    id: 'apiarist',
-    label: 'Apiarist',
-    subtitle: 'Manage beehives, colony health, inspections, and honey production',
-    icon: Box,
-  },
-  {
-    id: 'pollination',
-    label: 'Pollination',
-    subtitle: 'Provide or book precision pollination services and bloom hive placements',
-    icon: Briefcase,
-  },
-];
+    {
+      id: 'farmer',
+      label: 'Farmer',
+      subtitle: 'Grow mango, citrus, sunflower, beans, orchards, or mixed crops',
+      icon: Sprout,
+    },
+    {
+      id: 'apiarist',
+      label: 'Apiarist',
+      subtitle: 'Manage beehives, colony health, inspections, and honey production',
+      icon: Box,
+    },
+    {
+      id: 'pollination',
+      label: 'Pollination',
+      subtitle: 'Provide or book precision pollination services and bloom hive placements',
+      icon: Briefcase,
+    },
+  ];
 
 const REFERRAL_SOURCES = [
   'Google Search',
@@ -116,13 +116,13 @@ const STEPS_META: Array<{
   title: string;
   shortTitle: string;
 }> = [
-  { id: 'profile', number: 1, title: 'Your Details', shortTitle: 'Details' },
-  { id: 'role', number: 2, title: 'Occupation', shortTitle: 'Occupation' },
-  { id: 'apiary', number: 3, title: 'Add Apiary', shortTitle: 'Apiary' },
-  { id: 'hive', number: 4, title: 'Add Hive', shortTitle: 'Hive' },
-  { id: 'harvest', number: 5, title: 'Harvests & Batches', shortTitle: 'Harvests' },
-  { id: 'device', number: 6, title: 'IoT Device', shortTitle: 'Device' },
-];
+    { id: 'profile', number: 1, title: 'Your Details', shortTitle: 'Details' },
+    { id: 'role', number: 2, title: 'Occupation', shortTitle: 'Occupation' },
+    { id: 'apiary', number: 3, title: 'Add Apiary', shortTitle: 'Apiary' },
+    { id: 'hive', number: 4, title: 'Add Hive', shortTitle: 'Hive' },
+    { id: 'harvest', number: 5, title: 'Harvests & Batches', shortTitle: 'Harvests' },
+    { id: 'device', number: 6, title: 'IoT Device', shortTitle: 'Device' },
+  ];
 
 export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> = ({
   step: initialStep,
@@ -191,9 +191,9 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const [occupation, setOccupation] = useState<BeeYieldUserOccupation>(
     normalizeBeeYieldOccupation(
       savedProfile?.occupation ||
-        savedProfile?.userRoleType ||
-        meta.occupation ||
-        meta.user_role_type
+      savedProfile?.userRoleType ||
+      meta.occupation ||
+      meta.user_role_type
     ) || 'farmer'
   );
   const [heardFrom, setHeardFrom] = useState<string>(
@@ -234,10 +234,10 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const [harvestForm, setHarvestForm] = useState({
     batch_code: `BATCH-${new Date().getFullYear()}-01`,
     harvest_date: new Date().toISOString().split('T')[0],
-    quantity_kg: 12,
+    quantity_kg: 0,
     leave_half_for_bees: true,
-    moisture_pct: 17.2,
-    honey_type: 'Raw Acacia & Wildflower',
+    moisture_pct: 0,
+    honey_type: '',
     extraction_method: 'Cold Extraction (<35°C)',
     notes: '',
   });
@@ -332,9 +332,9 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
         heard_from: referralValue || null,
         ...(markCompleted
           ? {
-              onboarding_completed: true,
-              onboarding_completed_at: new Date().toISOString(),
-            }
+            onboarding_completed: true,
+            onboarding_completed_at: new Date().toISOString(),
+          }
           : {}),
       };
 
@@ -793,21 +793,19 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                 type="button"
                 disabled={idx > currentIdx}
                 onClick={() => idx < currentIdx && persistStep(s.id)}
-                className={`p-2.5 rounded-2xl border text-left transition-all ${
-                  isActive
+                className={`p-2.5 rounded-2xl border text-left transition-all ${isActive
                     ? 'border-beeyield-green bg-beeyield-green/5 shadow-sm ring-2 ring-beeyield-green/20'
                     : isCompleted
-                    ? 'border-beeyield-green/40 bg-white text-neutral-900 hover:bg-beeyield-green/5 cursor-pointer'
-                    : 'border-neutral-200 bg-[#FAFAF8] opacity-60 cursor-default'
-                }`}
+                      ? 'border-beeyield-green/40 bg-white text-neutral-900 hover:bg-beeyield-green/5 cursor-pointer'
+                      : 'border-neutral-200 bg-[#FAFAF8] opacity-60 cursor-default'
+                  }`}
               >
                 <div className="flex items-center justify-between mb-1">
                   <span
-                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${
-                      isCompleted || isActive
+                    className={`w-6 h-6 rounded-full flex items-center justify-center text-xs font-bold ${isCompleted || isActive
                         ? 'bg-beeyield-green text-white'
                         : 'bg-neutral-200 text-neutral-600'
-                    }`}
+                      }`}
                   >
                     {isCompleted ? <Check className="w-3.5 h-3.5" /> : s.number}
                   </span>
@@ -848,7 +846,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                   required
                   value={profileForm.fullName}
                   onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
-                  placeholder="e.g. Jane Wanjiku"
+                  placeholder="Your full name"
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:border-beeyield-green"
                 />
               </div>
@@ -907,7 +905,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                   type="text"
                   value={profileForm.farmName}
                   onChange={(e) => setProfileForm({ ...profileForm, farmName: e.target.value })}
-                  placeholder="e.g. Kalakalya Mango & Honey Farm"
+                  placeholder="Farm, apiary, or organization name"
                   className="w-full h-11 px-3.5 rounded-xl border border-neutral-300 bg-white text-sm text-neutral-900 focus:outline-none focus:border-beeyield-green"
                 />
               </div>
@@ -972,19 +970,17 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                       key={opt.id}
                       type="button"
                       onClick={() => setOccupation(opt.id)}
-                      className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 ${
-                        active
+                      className={`p-4 rounded-2xl border text-left transition-all flex flex-col gap-2 ${active
                           ? 'border-beeyield-green bg-beeyield-green/5 ring-2 ring-beeyield-green/20'
                           : 'border-neutral-200 bg-[#FAFAF8] hover:border-neutral-300'
-                      }`}
+                        }`}
                     >
                       <div className="flex items-center justify-between">
                         <div
-                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${
-                            active
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center ${active
                               ? 'bg-beeyield-green text-white'
                               : 'bg-white border border-neutral-200 text-beeyield-green'
-                          }`}
+                            }`}
                         >
                           <Icon className="w-4 h-4" />
                         </div>
@@ -1013,11 +1009,10 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                       key={source}
                       type="button"
                       onClick={() => setHeardFrom(source)}
-                      className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${
-                        selected
+                      className={`px-4 py-2.5 rounded-xl border text-xs font-bold transition-all ${selected
                           ? 'bg-beeyield-green text-white border-beeyield-green'
                           : 'bg-[#FAFAF8] text-neutral-800 border-neutral-200 hover:border-beeyield-green'
-                      }`}
+                        }`}
                     >
                       {source}
                     </button>
@@ -1531,11 +1526,10 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
               <button
                 type="button"
                 onClick={() => setDeviceMode('pair')}
-                className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${
-                  deviceMode === 'pair'
+                className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${deviceMode === 'pair'
                     ? 'border-beeyield-green bg-beeyield-green/5 ring-2 ring-beeyield-green/20'
                     : 'border-neutral-200 bg-[#FAFAF8]'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <Radio className="w-5 h-5 text-beeyield-green" />
@@ -1550,11 +1544,10 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
               <button
                 type="button"
                 onClick={() => setDeviceMode('none')}
-                className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${
-                  deviceMode === 'none'
+                className={`p-4 rounded-2xl border text-left transition-all space-y-1.5 ${deviceMode === 'none'
                     ? 'border-beeyield-green bg-beeyield-green/5 ring-2 ring-beeyield-green/20'
                     : 'border-neutral-200 bg-[#FAFAF8]'
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <ShieldCheck className="w-5 h-5 text-beeyield-green" />
@@ -1645,8 +1638,8 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
                 {savingDevice
                   ? 'Finishing Setup...'
                   : deviceMode === 'pair'
-                  ? 'Pair Device & Enter Dashboard'
-                  : 'Complete Setup & Enter Dashboard'}
+                    ? 'Pair Device & Enter Dashboard'
+                    : 'Complete Setup & Enter Dashboard'}
                 <Scale className="w-4 h-4" />
               </button>
             </div>

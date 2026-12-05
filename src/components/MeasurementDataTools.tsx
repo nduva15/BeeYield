@@ -252,7 +252,7 @@ function getResolvedLocalUser(contextUser: any) {
       const parsed = JSON.parse(token);
       if (parsed?.user?.id) return parsed.user;
     }
-  } catch {}
+  } catch { }
   return contextUser ?? null;
 }
 
@@ -431,9 +431,8 @@ function AddApiaryWizard({ onDone, onCancel }: { onDone: () => void; onCancel: (
               <button
                 key={m}
                 onClick={() => setMode(m)}
-                className={`w-full rounded-xl py-4 mb-3 border text-base font-medium flex items-center justify-center gap-2 transition-all ${
-                  mode === m ? "bg-honey/30 border-honey text-foreground" : "border-border text-foreground hover:bg-muted"
-                }`}
+                className={`w-full rounded-xl py-4 mb-3 border text-base font-medium flex items-center justify-center gap-2 transition-all ${mode === m ? "bg-honey/30 border-honey text-foreground" : "border-border text-foreground hover:bg-muted"
+                  }`}
               >
                 {mode === m && <Check className="w-4 h-4" />}
                 {m === "with_devices" ? "With devices" : "Without devices"}
@@ -597,9 +596,8 @@ function AddHiveWizard({ apiaries, onDone, onCancel }: { apiaries: Apiary[]; onD
                 key={k}
                 type="button"
                 onClick={() => setSensorKind(k)}
-                className={`p-3 rounded-xl border text-sm font-medium text-left transition-all ${
-                  sensorKind === k ? "border-honey bg-honey/15" : "border-border hover:bg-muted"
-                }`}
+                className={`p-3 rounded-xl border text-sm font-medium text-left transition-all ${sensorKind === k ? "border-honey bg-honey/15" : "border-border hover:bg-muted"
+                  }`}
               >
                 {k === "vitalsensor" ? "Apisense VitalSensor" : "Apisense Tag"}
               </button>
@@ -757,7 +755,7 @@ function AddDeviceWizard({
               has_sensors: true,
             })
             .eq("id", syncedHive);
-        } catch {}
+        } catch { }
       }
     } catch (e: any) {
       console.warn("saveAndSyncNewSensor fallback:", e);
@@ -767,7 +765,7 @@ function AddDeviceWizard({
     toast.success(`Device ${cleanSerial} paired and synchronized to ${syncedHiveName}! 📱💻`);
     try {
       window.dispatchEvent(new CustomEvent("beeyield-sensor-updated", { detail: { action: "connected", serial: cleanSerial } }));
-    } catch {}
+    } catch { }
     onDone();
   };
 
@@ -794,13 +792,12 @@ function AddDeviceWizard({
             key={s.idx}
             type="button"
             onClick={() => setStep(s.idx)}
-            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-              step === s.idx
+            className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all ${step === s.idx
                 ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 font-bold shadow-xs"
                 : step > s.idx
-                ? "bg-honey/20 text-honey border border-honey/30"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-            }`}
+                  ? "bg-honey/20 text-honey border border-honey/30"
+                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+              }`}
           >
             {s.label}
           </button>
@@ -823,11 +820,10 @@ function AddDeviceWizard({
                 <div
                   key={catKey}
                   onClick={() => handleCategoryChange(catKey)}
-                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${
-                    isSelected
+                  className={`p-4 rounded-2xl border-2 cursor-pointer transition-all flex flex-col justify-between ${isSelected
                       ? `border-honey ${cat.badgeBg} ring-2 ring-honey/40 shadow-md`
                       : "border-border bg-card/60 hover:border-border hover:bg-muted/40"
-                  }`}
+                    }`}
                 >
                   <div className="space-y-2">
                     <div className="flex items-center justify-between">
@@ -864,11 +860,10 @@ function AddDeviceWizard({
                     const targetHive = hives.find((h) => h.id === selectedHiveId);
                     setLabel(`${targetHive?.name || "Hive"} ${k.name}`);
                   }}
-                  className={`p-3 rounded-xl border text-left transition-all ${
-                    selectedKindId === k.id
+                  className={`p-3 rounded-xl border text-left transition-all ${selectedKindId === k.id
                       ? "border-honey bg-honey/15 shadow-xs font-semibold text-foreground"
                       : "border-border bg-card/40 hover:bg-muted text-muted-foreground"
-                  }`}
+                    }`}
                 >
                   <p className="text-xs font-bold text-foreground leading-tight">{k.name}</p>
                   <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{k.description}</p>
@@ -977,11 +972,10 @@ function AddDeviceWizard({
                   key={opt.id}
                   type="button"
                   onClick={() => setLinkType(opt.id as any)}
-                  className={`p-3 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${
-                    linkType === opt.id
+                  className={`p-3 rounded-xl border text-center transition-all flex flex-col items-center justify-center gap-1 ${linkType === opt.id
                       ? "border-honey bg-honey/20 font-bold text-foreground shadow-xs"
                       : "border-border bg-card/60 hover:bg-muted text-muted-foreground"
-                  }`}
+                    }`}
                 >
                   <opt.icon className="w-4 h-4 text-honey" />
                   <span className="text-xs">{opt.label}</span>
@@ -1021,15 +1015,14 @@ function AddDeviceWizard({
           {/* Live hardware serial validation & category matching banner */}
           {serial.trim() && (
             <div
-              className={`p-3 rounded-xl border text-xs transition-all ${
-                validation.isValid
+              className={`p-3 rounded-xl border text-xs transition-all ${validation.isValid
                   ? "border-emerald-500/40 bg-emerald-500/10 text-emerald-800 dark:text-emerald-300"
                   : validation.isFakeSample
-                  ? "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300"
-                  : !validation.isCategoryMatch
-                  ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
-                  : "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300"
-              }`}
+                    ? "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300"
+                    : !validation.isCategoryMatch
+                      ? "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                      : "border-red-500/40 bg-red-500/10 text-red-800 dark:text-red-300"
+                }`}
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-start gap-2">
@@ -1043,10 +1036,10 @@ function AddDeviceWizard({
                       {validation.isValid
                         ? `Genuine ${activeCategoryConfig.name} Hardware Verified`
                         : validation.isFakeSample
-                        ? "Simulated / Sample Hardware Code Detected"
-                        : !validation.isCategoryMatch
-                        ? "Device Category Mismatch"
-                        : "Invalid Serial Number"}
+                          ? "Simulated / Sample Hardware Code Detected"
+                          : !validation.isCategoryMatch
+                            ? "Device Category Mismatch"
+                            : "Invalid Serial Number"}
                     </p>
                     <p className="text-[11px] mt-0.5 opacity-90">
                       {validation.isValid
@@ -1291,38 +1284,8 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
     const isTimothy = isTimothyUser(effectiveUser, profile);
     const isGuest = !effectiveUser?.id;
 
-    let apiariesData = (a.data as Apiary[]) ?? [];
-    let hivesData = (h.data as Hive[]) ?? [];
-
-    if (hivesData.length === 0 || isTimothy || isGuest) {
-      if (hivesData.length === 0) {
-        hivesData = CANONICAL_TIMOTHY_HIVES.map((th) => ({
-          id: th.id,
-          apiary_id: "apiary-kibwezi",
-          name: th.name,
-          max_brood_frames: 10,
-          hygienic_bottom_board: true,
-          queen_breeding_year: th.queenBreedingYear ?? 2025,
-          queen_origin: "Active Laying Queen (Marked)",
-          queen_insemination: "Natural",
-          hasColony: th.hasColony,
-        }));
-      }
-    }
-
-    if (apiariesData.length === 0 || isTimothy || isGuest) {
-      if (apiariesData.length === 0) {
-        apiariesData = [
-          {
-            id: CANONICAL_TIMOTHY_APIARY.id,
-            name: CANONICAL_TIMOTHY_APIARY.name,
-            add_mode: "standard",
-            latitude: CANONICAL_TIMOTHY_APIARY.latitude ?? -2.409,
-            longitude: CANONICAL_TIMOTHY_APIARY.longitude ?? 37.967,
-          },
-        ];
-      }
-    }
+    const apiariesData = (a.data as Apiary[]) ?? [];
+    const hivesData = (h.data as Hive[]) ?? [];
 
     // 1. Proactively purge ANY legacy fake/mock devices from Supabase database
     try {
@@ -1339,7 +1302,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
         .from("devices")
         .delete()
         .or("serial.ilike.SENS-INP-001%,serial.ilike.SENS-MIC-002%,serial.ilike.SENS-LAND-01%,serial.ilike.SENS-DIS-001%,serial.ilike.SCALE-KBZ%,serial.ilike.VS-KBZ%,serial.ilike.HUB-KBZ%,serial.ilike.VARROA-KBZ%");
-    } catch {}
+    } catch { }
 
     // 2. Clean out fake devices and fake bindings from localStorage across ALL keys
     try {
@@ -1360,7 +1323,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                 }
               }
             }
-          } catch {}
+          } catch { }
         }
         if (k.includes("hives") || k.includes("apiaries")) {
           try {
@@ -1381,10 +1344,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                 }
               }
             }
-          } catch {}
+          } catch { }
         }
       }
-    } catch {}
+    } catch { }
 
     // 3. Fetch authoritative synced sensors via sensorSyncService
     let syncedSensors: SyncedSensorDevice[] = [];
@@ -1484,7 +1447,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
       try {
         await (supabase as any).from("devices").delete().neq("id", "00000000-0000-0000-0000-000000000000");
         await (supabase as any).from("device_measurements").delete().neq("id", "00000000-0000-0000-0000-000000000000");
-      } catch {}
+      } catch { }
       setDevices([]);
       setMeasurements([]);
       setActiveScannedDevice(null);
@@ -1677,11 +1640,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
           <button
             key={t.id}
             onClick={() => { setWizard(null); setTab(t.id); }}
-            className={`px-4 py-2 rounded-xl border text-sm font-semibold flex items-center gap-2 transition-all ${
-              tab === t.id && !wizard
+            className={`px-4 py-2 rounded-xl border text-sm font-semibold flex items-center gap-2 transition-all ${tab === t.id && !wizard
                 ? "bg-honey/20 border-honey text-foreground shadow-xs"
                 : "border-border text-muted-foreground hover:bg-muted"
-            }`}
+              }`}
           >
             <t.icon className="w-4 h-4" /> {t.label}
           </button>
@@ -2080,11 +2042,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                       <button
                         key={f.id}
                         onClick={() => setHiveFilterMode(f.id as any)}
-                        className={`px-3 py-1 rounded-lg border transition-colors font-medium ${
-                          hiveFilterMode === f.id
+                        className={`px-3 py-1 rounded-lg border transition-colors font-medium ${hiveFilterMode === f.id
                             ? "bg-stone-900 text-white dark:bg-stone-100 dark:text-stone-900 border-transparent font-bold shadow-xs"
                             : "border-border bg-background text-muted-foreground hover:bg-muted"
-                        }`}
+                          }`}
                       >
                         {f.label}
                       </button>

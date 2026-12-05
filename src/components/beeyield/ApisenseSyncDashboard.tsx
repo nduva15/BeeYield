@@ -196,7 +196,7 @@ export default function ApisenseSyncDashboard({
                 {getSyncBadge(primaryDevice.sync_status)}
                 <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground bg-muted/50 px-2 py-0.5 rounded-md">
                   <Box className="w-3.5 h-3.5 text-primary" />
-                  {primaryDevice.hive_code || "Hive 001"}
+                  {primaryDevice.hive_code || "Unassigned Hive"}
                 </span>
               </div>
 
@@ -358,11 +358,10 @@ export default function ApisenseSyncDashboard({
             return (
               <div
                 key={device.serial_number}
-                className={`rounded-2xl border p-4 space-y-3 transition-all ${
-                  isMaster
+                className={`rounded-2xl border p-4 space-y-3 transition-all ${isMaster
                     ? "border-primary/40 bg-primary/[0.02] shadow-sm ring-1 ring-primary/20"
                     : "border-border bg-card hover:border-primary/20"
-                }`}
+                  }`}
               >
                 <div className="flex items-start justify-between gap-2">
                   <div>

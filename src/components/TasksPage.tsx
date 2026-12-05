@@ -126,21 +126,14 @@ export default function TasksPage({
         remoteApiaries = aRes.data || [];
         remoteHives = hRes.data || [];
       }
-      const isTimothy = isTimothyUser(user, profile);
-      const isGuest = !user?.id;
-
       if (remoteHives.length > 0) {
         setUserHives(remoteHives.map((h: any) => ({ id: h.id, name: h.name, apiary: h.apiary_id })));
-      } else if (isTimothy || isGuest) {
-        setUserHives(CANONICAL_TIMOTHY_HIVES.map((h) => ({ id: h.id, name: h.name, apiary: "apiary-kibwezi" })));
       } else {
         setUserHives([]);
       }
 
       if (remoteApiaries.length > 0) {
         setUserApiaries(remoteApiaries);
-      } else if (isTimothy || isGuest) {
-        setUserApiaries([{ id: CANONICAL_TIMOTHY_APIARY.id, name: CANONICAL_TIMOTHY_APIARY.name }]);
       } else {
         setUserApiaries([]);
       }
@@ -671,11 +664,10 @@ Provide concise, bulleted steps:
               <button
                 key={st}
                 onClick={() => setStatusFilter(st)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize whitespace-nowrap transition-colors border ${
-                  statusFilter === st
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium capitalize whitespace-nowrap transition-colors border ${statusFilter === st
                     ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey font-semibold"
                     : "border-border text-muted-foreground hover:text-foreground hover:bg-card"
-                }`}
+                  }`}
               >
                 {st.replace("_", " ")}
               </button>
@@ -692,11 +684,10 @@ Provide concise, bulleted steps:
             <button
               key={p}
               onClick={() => setPriorityFilter(p)}
-              className={`px-2 py-0.5 rounded-md text-[11px] capitalize border transition-colors ${
-                priorityFilter === p
+              className={`px-2 py-0.5 rounded-md text-[11px] capitalize border transition-colors ${priorityFilter === p
                   ? "bg-honey/20 border-honey text-honey font-bold"
                   : "bg-card border-border text-muted-foreground hover:border-honey/40"
-              }`}
+                }`}
             >
               {p}
             </button>
@@ -939,13 +930,12 @@ Provide concise, bulleted steps:
             return (
               <div
                 key={t.id}
-                className={`rounded-xl border p-4 sm:p-5 transition-all bg-card/60 hover:bg-card ${
-                  t.is_completed
+                className={`rounded-xl border p-4 sm:p-5 transition-all bg-card/60 hover:bg-card ${t.is_completed
                     ? "border-border/60 opacity-80"
                     : isOverdue
-                    ? "border-rose-500/40 bg-rose-500/5 shadow-sm"
-                    : "border-border hover:border-honey/40 shadow-sm"
-                }`}
+                      ? "border-rose-500/40 bg-rose-500/5 shadow-sm"
+                      : "border-border hover:border-honey/40 shadow-sm"
+                  }`}
               >
                 <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
                   <div className="flex items-start gap-3 flex-1 min-w-0">
@@ -953,11 +943,10 @@ Provide concise, bulleted steps:
                       type="button"
                       onClick={() => toggleComplete(t)}
                       aria-label={t.is_completed ? "Mark pending" : "Mark completed"}
-                      className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-colors shrink-0 mt-0.5 ${
-                        t.is_completed
+                      className={`w-6 h-6 rounded-lg border flex items-center justify-center transition-colors shrink-0 mt-0.5 ${t.is_completed
                           ? "bg-emerald-500 border-emerald-500 text-white"
                           : "border-border hover:border-emerald-400 bg-background"
-                      }`}
+                        }`}
                     >
                       {t.is_completed && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                     </button>
@@ -965,9 +954,8 @@ Provide concise, bulleted steps:
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4
-                          className={`font-display text-sm sm:text-base font-bold text-foreground truncate ${
-                            t.is_completed ? "line-through text-muted-foreground" : ""
-                          }`}
+                          className={`font-display text-sm sm:text-base font-bold text-foreground truncate ${t.is_completed ? "line-through text-muted-foreground" : ""
+                            }`}
                         >
                           {t.title}
                         </h4>
@@ -991,13 +979,12 @@ Provide concise, bulleted steps:
 
                       <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
                         <span
-                          className={`flex items-center gap-1 font-medium ${
-                            isOverdue
+                          className={`flex items-center gap-1 font-medium ${isOverdue
                               ? "text-rose-400 font-bold"
                               : isDueToday
-                              ? "text-amber-400 font-bold"
-                              : "text-muted-foreground"
-                          }`}
+                                ? "text-amber-400 font-bold"
+                                : "text-muted-foreground"
+                            }`}
                         >
                           <CalendarDays className="w-3.5 h-3.5" />
                           {isOverdue ? `Overdue (${t.due_date})` : isDueToday ? "Due Today" : `Due ${t.due_date}`}
@@ -1025,11 +1012,10 @@ Provide concise, bulleted steps:
                       <button
                         type="button"
                         onClick={() => setExpandedAiTaskId((prev) => (prev === t.id ? null : t.id))}
-                        className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-colors ${
-                          expandedAiTaskId === t.id
+                        className={`p-1.5 rounded-lg border text-xs flex items-center gap-1 transition-colors ${expandedAiTaskId === t.id
                             ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey font-bold"
                             : "border-border text-honey hover:bg-honey/10"
-                        }`}
+                          }`}
                         title="View AI Instructions"
                       >
                         <Sparkles className="w-3.5 h-3.5" />

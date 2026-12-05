@@ -120,7 +120,7 @@ async function resolveActiveUser(
           return { user: parsed.user || null, profile: parsed.profile || null };
         }
       }
-    } catch {}
+    } catch { }
 
     // 2. Check supabase auth tokens in localStorage
     try {
@@ -149,24 +149,24 @@ async function resolveActiveUser(
           }
         }
       }
-    } catch {}
+    } catch { }
   }
 
   // 3. Check Supabase clients directly
   try {
     const { data } = await supabaseBeeYield.auth.getUser();
     if (data?.user) return { user: data.user, profile: null };
-  } catch {}
+  } catch { }
 
   try {
     const { data } = await supabaseCEBA.auth.getUser();
     if (data?.user) return { user: data.user, profile: null };
-  } catch {}
+  } catch { }
 
   try {
     const { data } = await supabaseShop.auth.getUser();
     if (data?.user) return { user: data.user, profile: null };
-  } catch {}
+  } catch { }
 
   return { user: null, profile: null };
 }
@@ -209,101 +209,8 @@ export async function getCebaTelemetryContext(
   let harvests: Harvest[] = [];
   let batches: (BatchView | PublicTraceabilityBatch)[] = [];
 
-  if (isTimothy) {
-    // -------------------------------------------------------------
-    // TIMOTHY NDUVA PORTFOLIO (184 Managed Langstroth Hives & 843.0 kg)
-    // -------------------------------------------------------------
-    const canonicalApiary: Apiary = {
-      id: CANONICAL_TIMOTHY_APIARY.id,
-      name: CANONICAL_TIMOTHY_APIARY.name,
-      location_name: CANONICAL_TIMOTHY_APIARY.location || "Kibwezi, Makueni County, Kenya",
-      county: CANONICAL_TIMOTHY_APIARY.county || "Makueni",
-      region: CANONICAL_TIMOTHY_APIARY.region || "Eastern Kenya",
-      latitude: CANONICAL_TIMOTHY_APIARY.latitude || -2.409,
-      longitude: CANONICAL_TIMOTHY_APIARY.longitude || 37.967,
-      hive_count: CANONICAL_TIMOTHY_HIVES.length,
-      status: "active",
-      forage_type: CANONICAL_TIMOTHY_APIARY.forage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral",
-    };
-
-    // Combine any user-created remote apiaries with canonical Kibwezi Apiary
-    const remoteApiaries = Array.isArray(apiariesRes) ? apiariesRes : [];
-    const apiaryMap = new Map<string, Apiary>();
-    apiaryMap.set(canonicalApiary.id, canonicalApiary);
-    remoteApiaries.forEach((a) => {
-      if (a && a.id) apiaryMap.set(a.id, a);
-    });
-    apiaries = Array.from(apiaryMap.values());
-
-    // Timothy's registered stand ledger. Only registry facts are seeded here; no temperature,
-    // humidity, weight or brood figures are invented — those come from real sensor readings only.
-    const canonicalHives: Hive[] = CANONICAL_TIMOTHY_HIVES.map((uh, idx) => ({
-      id: uh.id,
-      hive_code: uh.code || uh.hive_code || `KIB-${String(idx + 1).padStart(3, "0")}`,
-      nickname: uh.name,
-      apiary_id: canonicalApiary.id,
-      apiary_name: canonicalApiary.name,
-      hive_type: "Langstroth 10-Frame",
-      bee_type: "Apis mellifera scutellata",
-      frame_count: uh.frame_count || 10,
-      status: uh.status || (uh.hasColony ? "ACTIVE" : "STANDBY"),
-      health_status: uh.hasColony ? "Not assessed" : "Standby (Empty)",
-      has_sensors: Boolean(uh.hasSensor),
-      notes: uh.hasColony
-        ? "Registered active colony (no inspection data attached)."
-        : "Standby stand ready for swarm capture or colony split.",
-    }));
-
-    // Overlay any custom/remote modifications
-    const remoteHives = Array.isArray(hivesRes) ? hivesRes : [];
-    const hiveMap = new Map<string, Hive>();
-    canonicalHives.forEach((h) => hiveMap.set(h.hive_code, h));
-    remoteHives.forEach((rh) => {
-      if (rh && rh.hive_code) {
-        hiveMap.set(rh.hive_code, { ...hiveMap.get(rh.hive_code), ...rh });
-      }
-    });
-    hives = Array.from(hiveMap.values());
-
-    // Harvests: Guarantee Timothy's full 843.0 kg across 423 batches (2020–2026)
-    const remoteHarvests = Array.isArray(harvestsRes) ? harvestsRes : [];
-    const harvestMap = new Map<string, Harvest>();
-    // Seed canonical 843kg batches
-    CANONICAL_TIMOTHY_HARVESTS.forEach((ch) => {
-      const rawBatch = typeof ch.batch === "object" && ch.batch !== null ? (ch.batch as any).batch_code : ch.batch;
-      const key = String(ch.batch_code || rawBatch || ch.id);
-      harvestMap.set(key, ch);
-    });
-    // Overlay remote records
-    remoteHarvests.forEach((rh) => {
-      const key = rh.batch_code || rh.id;
-      if (key) harvestMap.set(key, { ...harvestMap.get(key), ...rh });
-    });
-    harvests = Array.from(harvestMap.values()).sort(
-      (a, b) => (b.harvest_date || "").localeCompare(a.harvest_date || "")
-    );
-
-    // Batches
-    batches = Array.isArray(batchesRes) && batchesRes.length > 0
-      ? batchesRes
-      : harvests.map((h) => ({
-          id: h.batch_code || h.id,
-          batch_code: h.batch_code || h.id,
-          honey_type: h.honey_type,
-          total_quantity_kg: Number(h.quantity_kg) || 0,
-          verified: Boolean(h.is_verified),
-          harvest_date: h.harvest_date,
-          moisture: h.moisture_content_percent,
-          floral_source: h.nectar_source,
-          region: "Kibwezi, Makueni",
-          status: h.is_verified ? "verified" : "pending",
-          blockchain_verified: Boolean(h.is_verified),
-        } as any));
-  } else if (!isGuest) {
-    // -------------------------------------------------------------
-    // NEW USER / OTHER REGISTERED USER: STRICT ISOLATION
-    // ONLY load their own records. Never inject Timothy's data!
-    // -------------------------------------------------------------
+  if (!isGuest) {
+    // Strictly load the signed-in user's live database records (zero hardcoded fallback data)
     apiaries = Array.isArray(apiariesRes) ? apiariesRes : [];
     hives = Array.isArray(hivesRes) ? hivesRes : [];
     harvests = Array.isArray(harvestsRes) ? harvestsRes : [];
@@ -405,7 +312,7 @@ export async function getCebaTelemetryContext(
           }
         });
       }
-    } catch {}
+    } catch { }
 
     // 2. Database IoT devices from /iot/devices
     if (Array.isArray(devicesRes) && devicesRes.length > 0) {
@@ -886,19 +793,19 @@ ${rows}
 
 #### 2. Annual Production
 ${(() => {
-  const byYear = new Map<string, { kg: number; batches: number }>();
-  ctx.harvests.forEach((h) => {
-    const y = String(h.harvest_date || "").slice(0, 4) || "Unknown";
-    const cur = byYear.get(y) || { kg: 0, batches: 0 };
-    cur.kg += Number(h.quantity_kg) || 0;
-    cur.batches += 1;
-    byYear.set(y, cur);
-  });
-  const lines = Array.from(byYear.entries())
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([y, v]) => `| **${y}** | ${v.kg.toFixed(1)} kg | ${v.batches} |`);
-  return `| Year | Recorded Yield | Batches |\n|:---|:---|:---|\n${lines.join("\n")}`;
-})()}
+          const byYear = new Map<string, { kg: number; batches: number }>();
+          ctx.harvests.forEach((h) => {
+            const y = String(h.harvest_date || "").slice(0, 4) || "Unknown";
+            const cur = byYear.get(y) || { kg: 0, batches: 0 };
+            cur.kg += Number(h.quantity_kg) || 0;
+            cur.batches += 1;
+            byYear.set(y, cur);
+          });
+          const lines = Array.from(byYear.entries())
+            .sort(([a], [b]) => a.localeCompare(b))
+            .map(([y, v]) => `| **${y}** | ${v.kg.toFixed(1)} kg | ${v.batches} |`);
+          return `| Year | Recorded Yield | Batches |\n|:---|:---|:---|\n${lines.join("\n")}`;
+        })()}
 
 ---
 
@@ -1071,12 +978,12 @@ export function buildCebaScopedContextPayload(ctx: CebaTelemetryContext): CebaSc
       hive_count: ap.hive_count ?? ctx.hives.filter((h) => h.apiary_id === ap.id).length,
       inland_weather_node: weather
         ? {
-            node_id: `node_w_${ap.id.slice(0, 4)}`,
-            temp_c: weather.outsideTemp,
-            humidity_pct: weather.outsideHumidity,
-            barometric_press_hpa: null,
-            bloom_status: null,
-          }
+          node_id: `node_w_${ap.id.slice(0, 4)}`,
+          temp_c: weather.outsideTemp,
+          humidity_pct: weather.outsideHumidity,
+          barometric_press_hpa: null,
+          bloom_status: null,
+        }
         : null,
     };
   });

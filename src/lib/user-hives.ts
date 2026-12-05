@@ -74,7 +74,7 @@ export function getAuthenticatedUserName(user?: UserLike | null, profile?: Profi
         effectiveUser = parsed?.user;
         effectiveProfile = parsed?.profile;
       }
-    } catch {}
+    } catch { }
   }
 
   // 1. Profile full name
@@ -120,123 +120,37 @@ export function getAuthenticatedUserName(user?: UserLike | null, profile?: Profi
 const KIBWEZI_DEVICE_MAP: Record<string, { serial: string; hasSensor: boolean }> = {};
 
 /**
- * Timothy Nduva's 184 Managed Langstroth Hives in Kibwezi, Makueni County
- * All 184 stands are active producing colonies dedicated to honey production.
+ * Zero hardcoded hives: all hives must come strictly from the user's live Supabase database.
  */
-export const CANONICAL_TIMOTHY_HIVES: UnifiedHive[] = Array.from({ length: 184 }, (_, i) => {
-  const code = `KIB-${String(i + 1).padStart(3, "0")}`;
-  const hasColony = true;
-  const dev = KIBWEZI_DEVICE_MAP[code];
-
-  return {
-    id: `hive-kib-${String(i + 1).padStart(3, "0")}`,
-    code,
-    hive_code: code,
-    name: `${code} (Langstroth 10)`,
-    status: "ACTIVE",
-    hasColony: true,
-    apiary_id: "apiary-kibwezi",
-    apiary_name: CANONICAL_APIARY_NAME,
-    apiary: CANONICAL_APIARY_NAME,
-    hasSensor: Boolean(dev?.hasSensor),
-    sensorSerial: dev?.serial,
-    colonyStrength: undefined,
-    colonyAvailability: "Dedicated Honey Production",
-    queenBreedingYear: undefined,
-    queenStatus: "Active Colony",
-    max_brood_frames: undefined,
-    frame_count: 10,
-  };
-});
+export const CANONICAL_TIMOTHY_HIVES: UnifiedHive[] = [];
 
 /**
- * Timothy Nduva's Canonical Apiary in Kibwezi:
- * 184 Active Producing Colonies across 184 Managed Langstroth Hive Stands
+ * Empty placeholder shell preserved only for legacy type compatibility — never injected into live lists.
  */
 export const CANONICAL_TIMOTHY_APIARY: UnifiedApiary = {
-  id: "apiary-kibwezi",
-  name: CANONICAL_APIARY_NAME,
-  location: CANONICAL_APIARY_LOCATION,
-  location_name: CANONICAL_APIARY_LOCATION,
-  region: "Makueni",
-  county: "Kibwezi",
-  latitude: -2.409,
-  longitude: 37.967,
-  active_hives: 184,
-  total_hives: 184,
-  acres: 5,
-  forage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
+  id: "",
+  name: "",
+  location: "",
+  location_name: "",
+  region: "",
+  county: "",
+  latitude: 0,
+  longitude: 0,
+  active_hives: 0,
+  total_hives: 0,
+  acres: 0,
+  forage_type: "",
 };
 
 /**
- * Resolve hives for a user.
- * - If user is Timothy (or guest): returns Timothy's 184 Kibwezi hives merged with any user-saved hives.
- * - If non-Timothy logged in user: returns only that user's specific hives.
+ * Resolve hives for a user strictly from live database/remote records (zero hardcoded fallback hives).
  */
 export function resolveUserHives(
-  user?: UserLike | null,
-  profile?: ProfileLike | null,
+  _user?: UserLike | null,
+  _profile?: ProfileLike | null,
   remoteOrCustomHives: UnifiedHive[] = []
 ): UnifiedHive[] {
-  const isTimothy = isTimothyUser(user, profile);
-  const isGuest = !user?.id;
-
-  if (isTimothy || isGuest) {
-    // Start with Timothy's 184 hives
-    const baseMap = new Map<string, UnifiedHive>();
-    CANONICAL_TIMOTHY_HIVES.forEach((h) => baseMap.set(h.code || h.name, h));
-
-    // Overlay any custom/remote modifications
-    remoteOrCustomHives.forEach((ch) => {
-      const key = ch.hive_code || ch.code || ch.name;
-      if (key) {
-        baseMap.set(key, { ...baseMap.get(key), ...ch });
-      } else {
-        baseMap.set(ch.id, ch);
-      }
-    });
-
-    return Array.from(baseMap.values());
-  }
-
-  // Non-Timothy user: strictly their own hives only
-  if (remoteOrCustomHives.length > 0) {
-    return remoteOrCustomHives;
-  }
-
-  // Check localStorage for any user-specific hives saved across apiaries
-  if (typeof window !== "undefined" && user?.id) {
-    try {
-      const found: UnifiedHive[] = [];
-      const userKey = user.id;
-      for (let i = 0; i < localStorage.length; i++) {
-        const k = localStorage.key(i);
-        if (k && k.startsWith("beeyield_hives_") && k.includes(userKey)) {
-          const raw = localStorage.getItem(k);
-          if (raw) {
-            const parsed = JSON.parse(raw);
-            if (Array.isArray(parsed)) {
-              parsed.forEach((h: any) => {
-                found.push({
-                  id: String(h.id || h.code),
-                  code: h.code || h.hive_code,
-                  name: h.name || h.code || `Hive ${h.id}`,
-                  apiary: normalizeApiaryName(h.apiary || h.apiary_name),
-                  hasSensor: Boolean(h.hasSensor || h.sensorSerial),
-                  sensorSerial: h.sensorSerial,
-                  colonyStrength: h.colonyStrength || (h.broodFrames ? `${h.broodFrames} Frames Brood` : undefined),
-                  colonyAvailability: h.colonyAvailability || undefined,
-                });
-              });
-            }
-          }
-        }
-      }
-      if (found.length > 0) return found;
-    } catch {}
-  }
-
-  return remoteOrCustomHives;
+  return Array.isArray(remoteOrCustomHives) ? remoteOrCustomHives : [];
 }
 
 export interface HiveHealthRecordSeed {
@@ -260,29 +174,13 @@ export interface HiveHealthRecordSeed {
 export const TIMOTHY_DEFAULT_HEALTH_RECORDS: HiveHealthRecordSeed[] = [];
 
 /**
- * Resolve apiaries for a user.
- * - If Timothy or guest: returns Timothy's Kibwezi apiary + custom apiaries.
- * - If non-Timothy: returns strictly that user's apiaries.
+ * Resolve apiaries strictly from live database/remote records (zero hardcoded fallback apiaries).
  */
 export function resolveUserApiaries(
-  user?: UserLike | null,
-  profile?: ProfileLike | null,
+  _user?: UserLike | null,
+  _profile?: ProfileLike | null,
   remoteOrCustomApiaries: UnifiedApiary[] = []
 ): UnifiedApiary[] {
-  const isTimothy = isTimothyUser(user, profile);
-  const isGuest = !user?.id;
-
-  if (isTimothy || isGuest) {
-    const list = [CANONICAL_TIMOTHY_APIARY, ...remoteOrCustomApiaries];
-    const seen = new Set<string>();
-    return list.filter((a) => {
-      const norm = normalizeApiaryName(a.name).toLowerCase();
-      if (seen.has(norm)) return false;
-      seen.add(norm);
-      return true;
-    });
-  }
-
-  return remoteOrCustomApiaries;
+  return Array.isArray(remoteOrCustomApiaries) ? remoteOrCustomApiaries : [];
 }
 

@@ -124,7 +124,7 @@ class Settings(BaseSettings):
     # ============ ETIMS (KRA Compliance) ============
     ETIMS_API_KEY: Optional[str] = None
     ETIMS_BASE_URL: str = "https://etims-sandbox.kra.go.ke/api/v1"
-    ETIMS_VSCU_SERIAL: str = "BY-VSCU-MOCK-2026"
+    ETIMS_VSCU_SERIAL: str = ""
 
     model_config = SettingsConfigDict(
         case_sensitive=True,
