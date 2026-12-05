@@ -74,6 +74,107 @@ def _sigmoid(x: float) -> float:
     return 1.0 / (1.0 + math.exp(-x))
 
 
+def _yin_track_and_hnr(
+    seg: np.ndarray,
+    sr: int,
+    frame_length: int = 1024,
+    hop_length: int = 256,
+    fmin: float = 100.0,
+    fmax: float = 650.0,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Pure vectorized NumPy YIN pitch & harmonicity estimator (de Cheveigné & Kawahara 2002),
+    bit-aligned with `yinPitch()` in `src/lib/bee-sound.ts` without Numba JIT overhead.
+    Returns (f0_track_hz, harmonicity_track) per STFT frame.
+    """
+    n = seg.size
+    if n < frame_length:
+        padded = np.zeros(frame_length, dtype=np.float64)
+        padded[:n] = seg
+        seg_f64 = padded
+    else:
+        seg_f64 = seg.astype(np.float64, copy=False)
+
+    half = frame_length // 2
+    min_tau = max(2, int(math.floor(sr / fmax)))
+    max_tau = min(half - 1, int(math.ceil(sr / fmin)))
+    n_frames = 1 + max(0, (seg_f64.size - frame_length) // hop_length)
+
+    f0_out = np.zeros(n_frames, dtype=np.float64)
+    harm_out = np.zeros(n_frames, dtype=np.float64)
+    if max_tau <= min_tau:
+        return f0_out, harm_out
+
+    fft_size = 1
+    while fft_size < frame_length * 2:
+        fft_size <<= 1
+
+    # Frame matrix: shape (n_frames, frame_length)
+    starts = np.arange(n_frames) * hop_length
+    idx = starts[:, None] + np.arange(frame_length)[None, :]
+    frames = seg_f64[idx]
+    frames = frames - np.mean(frames, axis=1, keepdims=True)
+
+    # Energy per frame
+    sq = frames * frames
+    total_energy = np.sum(sq[:, :half], axis=1)
+
+    # Cumulative power for sliding window energy terms:
+    # d(tau) = sum_{j=0}^{W-1} (x[j] - x[j+tau])^2 = E0 + E_tau - 2 * r(tau)
+    csum = np.concatenate([np.zeros((n_frames, 1), dtype=np.float64), np.cumsum(sq, axis=1)], axis=1)
+    taus = np.arange(half)
+    e_tau = csum[:, taus + half] - csum[:, taus]  # shape (n_frames, half)
+
+    # Cross-correlation via FFT: sum_{j=0}^{W-1} x[j] * x[j+tau]
+    x_first = np.zeros((n_frames, fft_size), dtype=np.float64)
+    x_first[:, :half] = frames[:, :half]
+    x_full = np.zeros((n_frames, fft_size), dtype=np.float64)
+    x_full[:, :frame_length] = frames
+    r = np.fft.irfft(np.conj(np.fft.rfft(x_first, axis=1)) * np.fft.rfft(x_full, axis=1), n=fft_size, axis=1)[:, :half]
+
+    diff = np.maximum(0.0, total_energy[:, None] + e_tau - 2.0 * r)
+
+    # Cumulative mean normalized difference function (CMNDF)
+    cmnd = np.ones_like(diff)
+    running = np.cumsum(diff[:, 1:], axis=1)
+    tau_idx = np.arange(1, half, dtype=np.float64)[None, :]
+    cmnd[:, 1:] = np.where(running > 1e-12, diff[:, 1:] * tau_idx / np.maximum(running, 1e-12), 1.0)
+
+    for fi in range(n_frames):
+        if total_energy[fi] < 1e-9:
+            continue
+        row = cmnd[fi]
+        best_tau = -1
+        best_val = 1.0
+        for tau in range(min_tau, max_tau + 1):
+            v = float(row[tau])
+            if v < 0.18:
+                while tau + 1 <= max_tau and float(row[tau + 1]) < v:
+                    tau += 1
+                    v = float(row[tau])
+                best_tau = tau
+                best_val = v
+                break
+            if v < best_val:
+                best_val = v
+                best_tau = tau
+
+        if best_tau > 0:
+            # Parabolic interpolation around best_tau
+            refined = float(best_tau)
+            if 1 <= best_tau < half - 1:
+                s0, s1, s2 = float(row[best_tau - 1]), float(row[best_tau]), float(row[best_tau + 1])
+                denom = 2.0 * (2.0 * s1 - s2 - s0)
+                if abs(denom) > 1e-12:
+                    refined = best_tau + (s2 - s0) / denom
+            harm = max(0.0, min(1.0, 1.0 - best_val))
+            harm_out[fi] = harm
+            if best_val < 0.45 and refined > 0.0:
+                f0_out[fi] = sr / refined
+
+    return f0_out, harm_out
+
+
 def _classify_feature_vector(vec: np.ndarray, temperature: float = 4.5) -> Dict[str, Any]:
     logp = []
     for cls in HEALTH_CLASSES:
@@ -226,7 +327,7 @@ class AcousticAnalyzer:
 
     def _analyze_segment(self, seg: np.ndarray, sr: int, timestamp_sec: float) -> Dict[str, Any]:
         rms = float(np.sqrt(np.mean(seg * seg))) if seg.size else 0.0
-        zcr = float(np.mean(librosa.feature.zero_crossing_rate(seg, frame_length=self.N_FFT, hop_length=self.HOP_LENGTH)))
+        zcr = float(np.mean(seg[:-1] * seg[1:] < 0.0)) if seg.size > 1 else 0.0
 
         # Frame-level STFT & Welch PSD
         stft_mag = np.abs(librosa.stft(seg, n_fft=self.N_FFT, hop_length=self.HOP_LENGTH, window="hann"))
@@ -278,7 +379,7 @@ class AcousticAnalyzer:
         osbh_low = float(np.sum(clean_psd[(freqs >= 200.0) & (freqs <= 300.0)]))
         osbh_high = float(np.sum(clean_psd[(freqs >= 450.0) & (freqs <= 550.0)]))
 
-        # 128-mel MFCC + TRUE temporal delta-MFCC
+        # 128-mel MFCC + TRUE temporal delta-MFCC (pure NumPy regression matching bee-sound.ts)
         mel_spec = librosa.feature.melspectrogram(
             S=stft_pow,
             sr=sr,
@@ -291,19 +392,27 @@ class AcousticAnalyzer:
         mel_db = (np.maximum(librosa.power_to_db(mel_spec, ref=np.max), -80.0) + 40.0) / 40.0
         mfcc = librosa.feature.mfcc(S=mel_db, n_mfcc=13)
         mean_mfcc = np.mean(mfcc, axis=1)
-        if mfcc.shape[1] >= 3:
-            delta_t = librosa.feature.delta(mfcc[1:], width=min(5, mfcc.shape[1] if mfcc.shape[1] % 2 == 1 else mfcc.shape[1] - 1))
-            delta_mfcc_energy = float(np.mean(np.sqrt(np.mean(delta_t ** 2, axis=0))))
+        if mfcc.shape[1] >= 5:
+            # 5-frame temporal regression slope: (c[t+1] - c[t-1] + 2*(c[t+2] - c[t-2])) / 10
+            m_sub = mfcc[1:]
+            d_t = (
+                (m_sub[:, 3:-1] - m_sub[:, 1:-3])
+                + 2.0 * (m_sub[:, 4:] - m_sub[:, :-4])
+            ) / 10.0
+            delta_mfcc_energy = float(np.mean(np.sqrt(np.mean(d_t ** 2, axis=0))))
+        elif mfcc.shape[1] >= 2:
+            d_t = np.diff(mfcc[1:], axis=1)
+            delta_mfcc_energy = float(np.mean(np.sqrt(np.mean(d_t ** 2, axis=0))))
         else:
             delta_mfcc_energy = 0.0
 
-        # YIN harmonic pitch + HPSS-backed harmonicity / HNR
-        f0_track = librosa.yin(seg, fmin=100.0, fmax=650.0, sr=sr, frame_length=self.N_FFT, hop_length=self.HOP_LENGTH)
-        harmonic_sig, percussive_sig = librosa.effects.hpss(seg)
-        h_pow = float(np.mean(harmonic_sig ** 2))
-        p_pow = float(np.mean(percussive_sig ** 2))
-        harmonicity = float(max(0.0, min(1.0, h_pow / max(h_pow + p_pow, 1e-10))))
-        hnr_db = float(max(-20.0, min(30.0, 10.0 * math.log10(max(h_pow, 1e-10) / max(p_pow, 1e-10)))))
+        # Vectorized NumPy YIN harmonic pitch & HNR (bit-aligned with bee-sound.ts, zero Numba crash)
+        f0_track, harm_track = _yin_track_and_hnr(
+            seg, sr=sr, frame_length=self.N_FFT, hop_length=self.HOP_LENGTH, fmin=100.0, fmax=650.0
+        )
+        harmonicity = float(np.mean(harm_track)) if harm_track.size else 0.0
+        h_clamped = max(1e-4, min(1.0 - 1e-4, harmonicity))
+        hnr_db = float(max(-20.0, min(30.0, 10.0 * math.log10(h_clamped / (1.0 - h_clamped)))))
 
         valid_f0 = f0_track[(f0_track >= 100.0) & (f0_track <= 620.0) & np.isfinite(f0_track)]
         if valid_f0.size > 0 and harmonicity >= 0.30:
