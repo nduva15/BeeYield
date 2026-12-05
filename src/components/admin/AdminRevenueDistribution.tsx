@@ -43,7 +43,7 @@ interface AdminRevenueDistributionProps {
     onTabChange: (tab: string) => void;
 }
 
-const CATEGORY_COLORS = ['#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'];
+const CATEGORY_COLORS = ['#1B9157', '#f59e0b', '#0d9488', '#d97706', '#64748b'];
 
 const PAID_STATUSES = new Set(['completed', 'paid', 'delivered', 'fulfilled', 'succeeded', 'success']);
 const PROCESSING_STATUSES = new Set(['processing', 'shipped', 'confirmed', 'in_transit']);
@@ -350,57 +350,63 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
         <div className="space-y-5">
             {/* Revenue & Commerce Executive Strip */}
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                <div className={cn(glass.statCard, 'p-4')}>
+                <div className={cn(glass.statCard, 'p-4 border-t-2 border-t-[#1B9157]')}>
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground">Realized Revenue</span>
-                        <div className="p-2 rounded-lg bg-emerald-500/10 text-emerald-600 dark:text-emerald-400">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Realized Revenue</span>
+                        <div className="p-2 rounded-lg bg-[#1B9157]/12 text-[#1B9157] dark:text-emerald-400">
                             <Wallet className="w-4 h-4" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-foreground mt-2">{formatKES(analytics.realizedRevenue)}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1">
-                        {analytics.statusTotals.completed.count} completed orders · {analytics.fulfillmentRate}% fulfillment
+                    <p className="text-2xl font-extrabold font-mono tabular-nums text-foreground mt-2">{formatKES(analytics.realizedRevenue)}</p>
+                    <div className="mt-2 h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                            className="h-full rounded-full bg-[#1B9157] transition-all duration-500"
+                            style={{ width: `${Math.min(100, Math.max(0, analytics.fulfillmentRate))}%` }}
+                        />
+                    </div>
+                    <p className="text-[11px] text-muted-foreground mt-1.5">
+                        {analytics.statusTotals.completed.count} completed · <span className="font-mono font-semibold text-[#1B9157]">{analytics.fulfillmentRate}%</span> fulfilled
                     </p>
                 </div>
 
-                <div className={cn(glass.statCard, 'p-4')}>
+                <div className={cn(glass.statCard, 'p-4 border-t-2 border-t-amber-500')}>
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground">Pending &amp; Processing</span>
-                        <div className="p-2 rounded-lg bg-amber-500/10 text-[#f59e0b]">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Pending &amp; Processing</span>
+                        <div className="p-2 rounded-lg bg-amber-500/12 text-amber-600 dark:text-amber-400">
                             <TrendingUp className="w-4 h-4" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-foreground mt-2">
+                    <p className="text-2xl font-extrabold font-mono tabular-nums text-foreground mt-2">
                         {formatKES(analytics.pendingRevenue + analytics.processingRevenue)}
                     </p>
-                    <p className="text-[11px] text-muted-foreground mt-1">
-                        {analytics.statusTotals.pending.count + analytics.statusTotals.processing.count} active orders in pipeline
+                    <p className="text-[11px] text-muted-foreground mt-2">
+                        <span className="font-mono font-semibold text-foreground">{analytics.statusTotals.pending.count + analytics.statusTotals.processing.count}</span> active orders in pipeline
                     </p>
                 </div>
 
-                <div className={cn(glass.statCard, 'p-4')}>
+                <div className={cn(glass.statCard, 'p-4 border-t-2 border-t-teal-600')}>
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground">Avg. Order Value</span>
-                        <div className="p-2 rounded-lg bg-blue-500/10 text-blue-600 dark:text-blue-400">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Avg. Order Value</span>
+                        <div className="p-2 rounded-lg bg-teal-500/12 text-teal-600 dark:text-teal-400">
                             <CreditCard className="w-4 h-4" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-foreground mt-2">{formatKES(analytics.avgOrderValue)}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1">
-                        Across {orders.length} total shop orders
+                    <p className="text-2xl font-extrabold font-mono tabular-nums text-foreground mt-2">{formatKES(analytics.avgOrderValue)}</p>
+                    <p className="text-[11px] text-muted-foreground mt-2">
+                        Across <span className="font-mono font-semibold text-foreground">{orders.length}</span> total shop orders
                     </p>
                 </div>
 
-                <div className={cn(glass.statCard, 'p-4')}>
+                <div className={cn(glass.statCard, 'p-4 border-t-2 border-t-amber-700/70')}>
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold text-muted-foreground">Shop Inventory Value</span>
-                        <div className="p-2 rounded-lg bg-purple-500/10 text-purple-600 dark:text-purple-400">
+                        <span className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Shop Inventory Value</span>
+                        <div className="p-2 rounded-lg bg-amber-600/12 text-amber-700 dark:text-amber-300">
                             <ShoppingBag className="w-4 h-4" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-foreground mt-2">{formatKES(analytics.catalogValue)}</p>
-                    <p className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1.5">
-                        <span>{products.length} SKUs</span>
+                    <p className="text-2xl font-extrabold font-mono tabular-nums text-foreground mt-2">{formatKES(analytics.catalogValue)}</p>
+                    <p className="text-[11px] text-muted-foreground mt-2 flex items-center gap-1.5">
+                        <span className="font-mono font-semibold text-foreground">{products.length}</span> SKUs
                         {analytics.lowStockProducts.length > 0 && (
                             <span className="inline-flex items-center gap-1 text-amber-600 dark:text-amber-400 font-semibold">
                                 · <AlertTriangle className="w-3 h-3" /> {analytics.lowStockProducts.length} low stock
@@ -421,22 +427,34 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                 Realized vs. pending revenue across monthly order cycles.
                             </p>
                         </div>
-                        <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5 self-start">
-                            {(['6m', '12m', 'all'] as const).map((opt) => (
-                                <button
-                                    key={opt}
-                                    type="button"
-                                    onClick={() => setRange(opt)}
-                                    className={cn(
-                                        'px-2.5 py-1 rounded-md text-[11px] font-semibold uppercase transition-colors',
-                                        range === opt
-                                            ? 'bg-amber-500/20 text-foreground border border-amber-500/30'
-                                            : 'text-muted-foreground hover:text-foreground',
-                                    )}
-                                >
-                                    {opt}
-                                </button>
-                            ))}
+                        <div className="flex items-center gap-3 self-start">
+                            <div className="hidden sm:flex items-center gap-3 text-[11px] text-muted-foreground">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-[#1B9157]" />
+                                    Realized
+                                </span>
+                                <span className="inline-flex items-center gap-1.5">
+                                    <span className="w-2 h-2 rounded-full bg-amber-500" />
+                                    Pending
+                                </span>
+                            </div>
+                            <div className="inline-flex rounded-lg border border-border bg-muted/40 p-0.5">
+                                {(['6m', '12m', 'all'] as const).map((opt) => (
+                                    <button
+                                        key={opt}
+                                        type="button"
+                                        onClick={() => setRange(opt)}
+                                        className={cn(
+                                            'px-2.5 py-1 rounded-md text-[11px] font-semibold uppercase transition-colors',
+                                            range === opt
+                                                ? 'bg-[#1B9157] text-white shadow-xs'
+                                                : 'text-muted-foreground hover:text-foreground',
+                                        )}
+                                    >
+                                        {opt}
+                                    </button>
+                                ))}
+                            </div>
                         </div>
                     </div>
 
@@ -445,8 +463,8 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                             <AreaChart data={analytics.trendData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
                                 <defs>
                                     <linearGradient id="adminRevRealized" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="#10b981" stopOpacity={0.35} />
-                                        <stop offset="95%" stopColor="#10b981" stopOpacity={0} />
+                                        <stop offset="5%" stopColor="#1B9157" stopOpacity={0.35} />
+                                        <stop offset="95%" stopColor="#1B9157" stopOpacity={0} />
                                     </linearGradient>
                                     <linearGradient id="adminRevPending" x1="0" y1="0" x2="0" y2="1">
                                         <stop offset="5%" stopColor="#f59e0b" stopOpacity={0.3} />
@@ -469,7 +487,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                         name === 'realized' ? 'Realized Revenue' : 'Pending / Processing',
                                     ]}
                                 />
-                                <Area type="monotone" dataKey="realized" stroke="#10b981" strokeWidth={2} fill="url(#adminRevRealized)" />
+                                <Area type="monotone" dataKey="realized" stroke="#1B9157" strokeWidth={2.25} fill="url(#adminRevRealized)" />
                                 <Area type="monotone" dataKey="pending" stroke="#f59e0b" strokeWidth={2} fill="url(#adminRevPending)" />
                             </AreaChart>
                         </ResponsiveContainer>
