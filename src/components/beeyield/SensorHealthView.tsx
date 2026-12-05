@@ -85,12 +85,20 @@ const SensorHealthView: React.FC<SensorHealthViewProps> = ({ onTabChange }) => {
         setWeatherLoading(true);
 
         try {
-            // 1. Fetch live weather directly from Open-Meteo
-            const wData = await fetchOpenMeteoWeather(-2.409, 37.967);
-            setWeather(wData);
-            setWeatherError(null);
+            // 1. Fetch live weather ONLY if user has an apiary with saved coordinates
+            const apiaries = await beeyieldService.getApiaries().catch(() => []);
+            const coordApiary = (apiaries || []).find((a: any) => a?.latitude != null && a?.longitude != null);
+            if (coordApiary) {
+                const wData = await fetchOpenMeteoWeather(Number(coordApiary.latitude), Number(coordApiary.longitude));
+                setWeather(wData);
+                setWeatherError(null);
+            } else {
+                setWeather(null);
+                setWeatherError(null);
+            }
         } catch (err: any) {
             console.warn("Weather API fetch error:", err);
+            setWeather(null);
             setWeatherError(err?.message || "Failed to sync weather");
         } finally {
             setWeatherLoading(false);

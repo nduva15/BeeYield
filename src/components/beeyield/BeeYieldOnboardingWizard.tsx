@@ -208,11 +208,11 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   const [apiaryForm, setApiaryForm] = useState({
     name: '',
     location_name: profileForm.region ? `${profileForm.region}, ${profileForm.country}` : '',
-    latitude: -2.409,
-    longitude: 37.967,
-    size_acres: 5,
+    latitude: undefined as number | undefined,
+    longitude: undefined as number | undefined,
+    size_acres: 0,
     type: 'Stationary Farm Yard',
-    forage_type: 'Acacia, Mango, Citrus & Wildflower',
+    forage_type: '',
     notes: '',
   });
   const [isDetectingGps, setIsDetectingGps] = useState(false);

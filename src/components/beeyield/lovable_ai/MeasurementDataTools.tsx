@@ -1055,7 +1055,7 @@ function AddDeviceWizard({
               <Input
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
-                placeholder="e.g. KIB-001 Brood Core"
+                placeholder="e.g. HIVE-001 Brood Sensor"
                 className="mt-1"
               />
             </div>

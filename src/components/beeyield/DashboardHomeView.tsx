@@ -244,17 +244,22 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     const [isWeatherLoading, setIsWeatherLoading] = React.useState(false);
 
     const loadWeather = React.useCallback(async (isManual = false) => {
-        const lat = primaryApiary?.latitude ?? -2.409;
-        const lon = primaryApiary?.longitude ?? 37.967;
+        const lat = primaryApiary?.latitude;
+        const lon = primaryApiary?.longitude;
+        if (lat == null || lon == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) {
+            setWeather(null);
+            setIsWeatherLoading(false);
+            return;
+        }
         setIsWeatherLoading(true);
         try {
-            const data = await fetchLiveWeather(lat, lon, { forceRefresh: isManual });
+            const data = await fetchLiveWeather(Number(lat), Number(lon), { forceRefresh: isManual });
             setWeather(data);
             if (isManual) {
                 toast.success("Live microclimate weather synced from Weather API");
             }
         } catch {
-            setWeather(getDynamicFallbackWeather(lat, lon));
+            setWeather(null);
         } finally {
             setIsWeatherLoading(false);
         }

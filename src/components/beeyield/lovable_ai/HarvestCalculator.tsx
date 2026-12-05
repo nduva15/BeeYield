@@ -619,7 +619,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
                   className={inputCls}
                   value={assumptions.region_climate || ""}
                   onChange={(e) => setAssumptions((a) => ({ ...a, region_climate: e.target.value }))}
-                  placeholder="e.g. Makueni semi-arid, 2025 long rains delayed 3 weeks"
+                  placeholder="e.g. Semi-arid region, long rains delayed 3 weeks"
                 />
               </Field>
               <Field label="Bloom window assumptions">

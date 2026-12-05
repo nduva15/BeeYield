@@ -113,19 +113,22 @@ function useDeleteHive() {
 
 function useApiaryWeatherSummary(apiaryId?: string, apiaryList: Apiary[] = []) {
   const currentApiary = apiaryList.find((a) => a.id === apiaryId) || apiaryList[0];
-  const lat = currentApiary?.latitude ?? -2.409;
-  const lon = currentApiary?.longitude ?? 37.962;
+  const lat = currentApiary?.latitude;
+  const lon = currentApiary?.longitude;
+  const hasCoords = lat != null && lon != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon));
 
   return useQuery({
     queryKey: ["apiary-live-weather", lat, lon],
+    enabled: hasCoords,
     queryFn: async () => {
+      if (!hasCoords) return null;
       try {
         const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m&timezone=auto`;
         const res = await fetch(url);
         if (!res.ok) throw new Error("Weather fetch failed");
         const data = await res.json();
         return {
-          currentTemp: Math.round(data.current?.temperature_2m ?? 26),
+          currentTemp: typeof data.current?.temperature_2m === "number" ? Math.round(data.current.temperature_2m) : null,
           source: "Open-Meteo REST API",
         };
       } catch (err) {
@@ -293,7 +296,7 @@ function hivePdf(
           ["Bee Subspecies", hasColony ? (h.bee_type || "African Honey Bee (Apis mellifera scutellata)") : "None (Standby Stand)"],
           ["Hive Material", h.material || "Seasoned Timber / Wood"],
           ["Installation Date", h.installation_date || "2025-12-15"],
-          ["Outside Hive Temp", `${outsideTemp ?? 26.5} °C (Apiary Ambient)`],
+          ["Outside Hive Temp", outsideTemp != null ? `${outsideTemp} °C (Apiary Ambient)` : "Not reported"],
           ["IoT Data Hardware", h.has_sensors ? "IoT Active & Streaming" : "None Connected (Physical Ledger)"],
           ["Gross Scale Weight", h.has_sensors && h.latest_weight ? `${h.latest_weight} kg` : "No Scale Attached (Physical Ledger)"],
           [
