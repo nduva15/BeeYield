@@ -8,6 +8,7 @@ import { Loader2, Mail, Lock as LockIcon, Shield } from "lucide-react";
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { ensureProfileForUser } from '@/lib/profileSync';
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
+import { UnverifiedEmailBanner } from '@/components/auth/EmailVerificationNotice';
 
 interface LoginFormProps {
     onSuccess?: () => void;
@@ -31,9 +32,11 @@ const LoginForm: React.FC<LoginFormProps> = ({
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [showMFAInput, setShowMFAInput] = useState(false);
+    const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
+        setUnverifiedEmail(null);
         setLoading(true);
 
         const backendMap: Record<string, 'shop' | 'beeyield' | 'ceba'> = {
@@ -43,7 +46,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
         };
         const activeBackend = backendMap[variant] || 'shop';
 
-        const { error, mfaRequired: needsMFA } = await signIn(email, password, activeBackend);
+        const { error, mfaRequired: needsMFA, emailNotConfirmed } = await signIn(email, password, activeBackend);
 
         const supabaseModule = await import('@/lib/supabase');
         const supabaseInstances = {
@@ -149,7 +152,12 @@ const LoginForm: React.FC<LoginFormProps> = ({
         }
 
         if (error) {
-            toast.error('Login failed', { description: error.message });
+            if (emailNotConfirmed) {
+                setUnverifiedEmail(email.trim());
+                toast.error('Email verification required', { description: error.message });
+            } else {
+                toast.error('Login failed', { description: error.message });
+            }
         } else if (needsMFA) {
             setShowMFAInput(true);
             toast.info('Verification code sent');
@@ -269,8 +277,14 @@ const LoginForm: React.FC<LoginFormProps> = ({
 
     const isAdminVariant = variant === 'admin';
 
+    const resolvedBackend: 'shop' | 'beeyield' | 'ceba' =
+        variant === 'professional' ? 'beeyield' : variant === 'admin' ? 'ceba' : 'shop';
+
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
+            {unverifiedEmail && (
+                <UnverifiedEmailBanner email={unverifiedEmail} backend={resolvedBackend} />
+            )}
             {!isAdminVariant && (
                 <>
                     <Button

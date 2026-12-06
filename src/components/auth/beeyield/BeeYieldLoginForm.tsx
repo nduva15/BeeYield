@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, LogIn } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeLoginFlow, getBackendStorageKey } from '@/services/backendAuth';
+import { UnverifiedEmailBanner } from '@/components/auth/EmailVerificationNotice';
 
 interface BeeYieldLoginFormProps {
     onSuccess?: () => void;
@@ -33,6 +34,7 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [showMFAInput, setShowMFAInput] = useState(false);
+    const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
     const [rememberMe, setRememberMe] = useState(() => {
         try {
             return Boolean(localStorage.getItem(getBackendStorageKey('beeyield', 'savedEmail')));
@@ -51,6 +53,7 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
         }
 
         // Fast synchronous visual update in next animation frame to prevent INP blocking
+        setUnverifiedEmail(null);
         setLoading(true);
 
         requestAnimationFrame(() => {
@@ -62,6 +65,11 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
                         if (result.needsMFA) {
                             setShowMFAInput(true);
                             toast.info('Two-step verification required');
+                        } else if (result.emailNotConfirmed) {
+                            setUnverifiedEmail(result.email || trimmedEmail);
+                            toast.error('Email verification required', {
+                                description: result.error,
+                            });
                         } else {
                             toast.error('Login failed', { description: result.error || 'Invalid credentials' });
                         }
@@ -197,6 +205,13 @@ const BeeYieldLoginForm: React.FC<BeeYieldLoginFormProps> = ({
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
+            {unverifiedEmail && (
+                <UnverifiedEmailBanner
+                    email={unverifiedEmail}
+                    backend="beeyield"
+                    returnTo="/beeyield-dashboard"
+                />
+            )}
             <Button
                 type="button"
                 variant="outline"

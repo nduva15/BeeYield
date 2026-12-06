@@ -8,6 +8,7 @@ import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
+import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface BeeYieldRegisterFormProps {
     onSuccess?: () => void;
@@ -26,6 +27,7 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
+    const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -51,10 +53,20 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
             const result = await completeSignupFlow('beeyield', email, password, firstName, lastName, 'professional');
 
             if (result.success) {
-                toast.success("Account created! Logging you in...");
                 localStorage.setItem(getBackendStorageKey('beeyield', 'newUser'), 'true');
-                setBeeYieldPendingOnboarding({ step: 'profile', email });
-                onSuccess?.();
+                setBeeYieldPendingOnboarding({ step: 'profile', email: result.email || email });
+                if (result.requiresEmailVerification) {
+                    setPendingVerificationEmail(result.email || email.trim().toLowerCase());
+                    toast.success("Verification email sent!", {
+                        description: "Please verify your email address before signing in.",
+                    });
+                } else {
+                    toast.success("Account created! Logging you in...");
+                    onSuccess?.();
+                }
+            } else if (result.alreadyExists) {
+                toast.info("Account already exists", { description: result.error });
+                onSwitchToLogin?.();
             } else {
                 toast.error("Signup failed", { description: result.error || 'Please try again' });
             }
@@ -83,6 +95,18 @@ const BeeYieldRegisterForm: React.FC<BeeYieldRegisterFormProps> = ({
             setGoogleLoading(false);
         }
     };
+
+    if (pendingVerificationEmail) {
+        return (
+            <VerificationSentPanel
+                email={pendingVerificationEmail}
+                backend="beeyield"
+                accent="green"
+                returnTo="/beeyield-dashboard"
+                onBackToLogin={onSwitchToLogin}
+            />
+        );
+    }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">

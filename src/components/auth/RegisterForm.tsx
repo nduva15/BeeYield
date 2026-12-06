@@ -8,6 +8,8 @@ import { Loader2, Mail, Lock as LockIcon, User } from "lucide-react";
 import { ensureProfileForUser } from '@/lib/profileSync';
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
+import { getEmailVerificationRedirectUrl } from '@/lib/emailVerification';
+import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface RegisterFormProps {
     onSuccess?: () => void;
@@ -38,6 +40,7 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
+    const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
     const isAdminVariant = variant === 'admin';
 
@@ -64,22 +67,25 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
         };
         const returnTo = returnPathMap[variant] || '/';
 
-        const { data: signupData, error } = await signUp(email, password, {
+        const { data: signupData, error, requiresEmailVerification } = await signUp(email, password, {
             first_name: firstName,
             last_name: lastName,
             role: defaultRole,
             ...additionalMetadata
         }, activeBackend, {
-            emailRedirectTo: buildAuthCallbackUrl({ backend: activeBackend, returnTo, intent: 'signup' }),
+            emailRedirectTo: getEmailVerificationRedirectUrl(activeBackend, returnTo),
         });
 
         if (error) {
             toast.error("Signup failed", { description: error.message });
+        } else if (signupData?.user && Array.isArray(signupData.user.identities) && signupData.user.identities.length === 0) {
+            toast.info("An account with this email already exists. Please sign in.");
+            onSwitchToLogin?.();
         } else {
             if (activeBackend === 'beeyield') {
                 setBeeYieldPendingOnboarding({ step: 'profile', email });
             }
-            const hasSession = !!signupData?.session;
+            const hasSession = !!signupData?.session && !requiresEmailVerification;
             const supabaseModule = await import('@/lib/supabase');
             const supabaseInstances = {
                 'shop': supabaseModule.supabaseShop,
@@ -110,10 +116,11 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
 
             if (hasSession) {
                 toast.success("Welcome! Account created.");
+                onSuccess?.();
             } else {
-                toast.success("Check your email to verify your account.");
+                setPendingVerificationEmail(email.trim().toLowerCase());
+                toast.success("Verification email sent! Please verify your email before signing in.");
             }
-            onSuccess?.();
         }
         setLoading(false);
     };
@@ -145,6 +152,22 @@ const RegisterForm: React.FC<RegisterFormProps> = ({
             setGoogleLoading(false);
         }
     };
+
+    if (pendingVerificationEmail) {
+        const backendMap: Record<string, 'shop' | 'beeyield' | 'ceba'> = {
+            shop: 'shop',
+            professional: 'beeyield',
+            admin: 'ceba',
+        };
+        return (
+            <VerificationSentPanel
+                email={pendingVerificationEmail}
+                backend={backendMap[variant] || 'shop'}
+                accent={variant === 'professional' ? 'green' : 'honey'}
+                onBackToLogin={onSwitchToLogin}
+            />
+        );
+    }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">

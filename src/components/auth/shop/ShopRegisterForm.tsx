@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, Sparkles, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
+import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface ShopRegisterFormProps {
     onSuccess?: () => void;
@@ -25,6 +26,7 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
+    const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -50,9 +52,19 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
             const result = await completeSignupFlow('shop', email, password, firstName, lastName, 'user');
 
             if (result.success) {
-                toast.success("Account created! Logging you in...");
                 localStorage.setItem(getBackendStorageKey('shop', 'newUser'), 'true');
-                onSuccess?.();
+                if (result.requiresEmailVerification) {
+                    setPendingVerificationEmail(result.email || email.trim().toLowerCase());
+                    toast.success("Verification email sent!", {
+                        description: "Please verify your email address before signing in.",
+                    });
+                } else {
+                    toast.success("Account created! Logging you in...");
+                    onSuccess?.();
+                }
+            } else if (result.alreadyExists) {
+                toast.info("Account already exists", { description: result.error });
+                onSwitchToLogin?.();
             } else {
                 toast.error("Signup failed", { description: result.error || 'Please try again' });
             }
@@ -80,6 +92,18 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
             setGoogleLoading(false);
         }
     };
+
+    if (pendingVerificationEmail) {
+        return (
+            <VerificationSentPanel
+                email={pendingVerificationEmail}
+                backend="shop"
+                accent="honey"
+                returnTo="/shop-dashboard"
+                onBackToLogin={onSwitchToLogin}
+            />
+        );
+    }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">

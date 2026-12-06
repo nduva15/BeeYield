@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
+import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface CebaRegisterFormProps {
     onSuccess?: () => void;
@@ -25,6 +26,7 @@ const CebaRegisterForm: React.FC<CebaRegisterFormProps> = ({
     const [confirmPassword, setConfirmPassword] = useState('');
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
+    const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -50,9 +52,19 @@ const CebaRegisterForm: React.FC<CebaRegisterFormProps> = ({
             const result = await completeSignupFlow('ceba', email, password, firstName, lastName, 'admin');
 
             if (result.success) {
-                toast.success("Access request submitted!", { description: "We'll review and get back to you soon." });
                 localStorage.setItem(getBackendStorageKey('ceba', 'newUser'), 'true');
-                onSuccess?.();
+                if (result.requiresEmailVerification) {
+                    setPendingVerificationEmail(result.email || email.trim().toLowerCase());
+                    toast.success("Verification email sent!", {
+                        description: "Please verify your email address before signing in.",
+                    });
+                } else {
+                    toast.success("Access request submitted!", { description: "We'll review and get back to you soon." });
+                    onSuccess?.();
+                }
+            } else if (result.alreadyExists) {
+                toast.info("Account already exists", { description: result.error });
+                onSwitchToLogin?.();
             } else {
                 toast.error("Request failed", { description: result.error || 'Please try again' });
             }
@@ -80,6 +92,18 @@ const CebaRegisterForm: React.FC<CebaRegisterFormProps> = ({
             setGoogleLoading(false);
         }
     };
+
+    if (pendingVerificationEmail) {
+        return (
+            <VerificationSentPanel
+                email={pendingVerificationEmail}
+                backend="ceba"
+                accent="honey"
+                returnTo="/ceba"
+                onBackToLogin={onSwitchToLogin}
+            />
+        );
+    }
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">

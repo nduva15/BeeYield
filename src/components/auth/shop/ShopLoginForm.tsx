@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, ArrowRight, LogIn } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
 import { completeLoginFlow, getBackendStorageKey } from '@/services/backendAuth';
+import { UnverifiedEmailBanner } from '@/components/auth/EmailVerificationNotice';
 
 interface ShopLoginFormProps {
     onSuccess?: () => void;
@@ -27,6 +28,7 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
     const [loading, setLoading] = useState(false);
     const [googleLoading, setGoogleLoading] = useState(false);
     const [showMFAInput, setShowMFAInput] = useState(false);
+    const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
     const [rememberMe, setRememberMe] = useState(() => Boolean(localStorage.getItem(getBackendStorageKey('shop', 'savedEmail'))));
 
     const handleSubmit = async (e: React.FormEvent) => {
@@ -36,6 +38,7 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
             return;
         }
 
+        setUnverifiedEmail(null);
         setLoading(true);
 
         try {
@@ -45,6 +48,9 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
                 if (result.needsMFA) {
                     setShowMFAInput(true);
                     toast.info('Two-step verification required');
+                } else if (result.emailNotConfirmed) {
+                    setUnverifiedEmail(result.email || email.trim());
+                    toast.error('Email verification required', { description: result.error });
                 } else {
                     toast.error('Login failed', { description: result.error || 'Invalid credentials' });
                 }
@@ -157,6 +163,13 @@ const ShopLoginForm: React.FC<ShopLoginFormProps> = ({
 
     return (
         <form onSubmit={handleSubmit} className="space-y-6">
+            {unverifiedEmail && (
+                <UnverifiedEmailBanner
+                    email={unverifiedEmail}
+                    backend="shop"
+                    returnTo="/shop-dashboard"
+                />
+            )}
             <Button
                 type="button"
                 variant="outline"
