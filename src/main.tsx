@@ -3,10 +3,12 @@ import ReactDOM from 'react-dom/client'
 import { Buffer } from 'buffer';
 import { initPrefetch } from './prefetch'
 import { registerWebMcpTools } from './lib/webmcp'
+import { ensureFavicons } from './lib/favicon'
 
 // Global Vite preload error recovery for deployments
 if (typeof window !== 'undefined') {
     globalThis.Buffer = Buffer;
+    ensureFavicons();
     initPrefetch();
     registerWebMcpTools();
 
@@ -185,6 +187,7 @@ const AnalyticsTracker = () => {
 
     useEffect(() => {
         try {
+            ensureFavicons();
             const hasMalformedPercentEncoding = /%(?![0-9A-Fa-f]{2})/.test(location.search);
             const safeSearch = hasMalformedPercentEncoding ? '' : location.search;
             const routeTitle = ROUTE_TITLES[location.pathname];

@@ -147,7 +147,16 @@
       ]
     },
     {
-      "source": "/((?!assets/).*)",
+      "source": "/(favicon\\.ico|favicon\\.svg|favicon-.*\\.png|apple-touch-icon\\.png|site\\.webmanifest)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=86400, must-revalidate"
+        }
+      ]
+    },
+    {
+      "source": "/((?!assets/|favicon\\.ico|favicon\\.svg|favicon-.*\\.png|apple-touch-icon\\.png|site\\.webmanifest).*)",
       "headers": [
         {
           "key": "Cache-Control",

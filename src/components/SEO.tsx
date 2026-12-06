@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { ensureFavicons } from "@/lib/favicon";
 
 interface SEOProps {
   title: string;
@@ -79,6 +80,7 @@ const SEO = ({
 }: SEOProps) => {
   useEffect(() => {
     if (typeof document === "undefined") return;
+    ensureFavicons();
 
     const siteUrl = SITE_ORIGIN;
     const path = url ?? (window.location.pathname === "/" ? "" : window.location.pathname.replace(/\/+$/, ""));
