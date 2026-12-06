@@ -46,8 +46,8 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
 }) => {
     const navigate = useNavigate();
     const { theme, setTheme } = useTheme();
-    const { user, beeyieldUser } = useAuth();
-    const activeUser = user || beeyieldUser;
+    const { user, cebaUser, beeyieldUser } = useAuth();
+    const activeUser = cebaUser || user || beeyieldUser;
 
     const [dropdownOpen, setDropdownOpen] = useState(false);
     const [dropdownQuery, setDropdownQuery] = useState('');
@@ -384,7 +384,9 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                         <Separator className="my-1.5 bg-stone-200/80 dark:bg-stone-800" />
 
                         <DropdownMenuItem
-                            onClick={onLogout}
+                            onSelect={() => {
+                                onLogout();
+                            }}
                             className="w-full px-3 py-2.5 text-xs rounded-2xl cursor-pointer flex items-center gap-3 transition-all text-rose-600 dark:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 focus:bg-rose-50 dark:focus:bg-rose-950/40 group font-semibold"
                         >
                             <div className="w-8 h-8 rounded-xl bg-rose-500/10 dark:bg-rose-500/20 text-rose-600 dark:text-rose-400 flex items-center justify-center shrink-0">

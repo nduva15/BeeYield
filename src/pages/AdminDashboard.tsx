@@ -62,15 +62,35 @@ import {
 } from '@/lib/adminFarmerLinkage';
 
 const AdminDashboard: React.FC = () => {
-    const { user, loading: authLoading, signOut } = useAuth();
+    const { user, cebaUser, loading: authLoading, signOut } = useAuth();
+    const adminUser = cebaUser || user;
     const navigate = useNavigate();
     const location = useLocation();
 
     // Role check
-    const userRole = user?.user_metadata?.role || 'user';
-    const isSuperAdminEmail = [SUPER_ADMIN_EMAIL].includes(user?.email?.toLowerCase() || '');
+    const userRole = adminUser?.user_metadata?.role || 'user';
+    const isSuperAdminEmail = [SUPER_ADMIN_EMAIL].includes(adminUser?.email?.toLowerCase() || '');
     const isAdmin = userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail;
     const isSuperAdmin = userRole === 'super_admin' || isSuperAdminEmail;
+
+    const handleAdminLogout = React.useCallback(async () => {
+        try {
+            await signOut('all');
+            await supabase?.auth?.signOut().catch(() => {});
+            try {
+                localStorage.removeItem('beeyield_local_user');
+                localStorage.removeItem('beeyield_user');
+                localStorage.removeItem('beeyield_auth_user');
+            } catch {
+                // ignore storage errors
+            }
+            toast.success('Signed out of Admin Portal');
+        } catch (err) {
+            console.error('Admin logout error:', err);
+        } finally {
+            navigate('/admin/login', { replace: true });
+        }
+    }, [signOut, navigate]);
 
     // Data States
     const [orders, setOrders] = useState<any[]>([]);
@@ -1386,7 +1406,7 @@ const AdminDashboard: React.FC = () => {
         <AdminLayout
             activeTab={activeTab}
             onTabChange={setActiveTab}
-            onLogout={signOut}
+            onLogout={handleAdminLogout}
             navItems={navItems}
             onRefresh={loadAllData}
         >

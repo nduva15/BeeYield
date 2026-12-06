@@ -3,15 +3,19 @@ import SEO from "@/components/SEO";
 import { useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
-import { 
-    Shield, 
-    Lock as LockIcon, 
-    Database, 
-    ArrowLeft 
+import {
+    Shield,
+    Lock as LockIcon,
+    Database,
+    ArrowLeft,
+    LogOut,
+    AlertCircle,
 } from "lucide-react";
 
-import { useAuth } from '@/hooks/useAuth';
+import { useAuth } from '@/contexts/AuthContext';
+import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 
@@ -22,150 +26,184 @@ import CebaForgotPasswordForm from '@/components/auth/ceba/CebaForgotPasswordFor
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
 const AdminAuth = () => {
-    const { user, loading } = useAuth();
+    const { user, cebaUser, loading, signOut } = useAuth();
+    const activeUser = cebaUser || user;
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [authMode, setAuthMode] = useState<AuthMode>('login');
+    const [switchingAccount, setSwitchingAccount] = useState(false);
 
-    const redirectPath = searchParams.get('redirect') || '/ceba';
+    const redirectPath = searchParams.get('redirect') || '/admin';
+
+    const userRole = activeUser?.user_metadata?.role || 'user';
+    const isSuperAdminEmail = [SUPER_ADMIN_EMAIL.toLowerCase()].includes(activeUser?.email?.toLowerCase() || '');
+    const isAdmin = Boolean(activeUser) && (userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail);
 
     useEffect(() => {
-        if (!loading && user) {
-            const userRole = user?.user_metadata?.role || 'user';
-            const isSuperAdminEmail = [SUPER_ADMIN_EMAIL].includes(user?.email?.toLowerCase() || '');
-            const isAdmin = userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail;
-
-            if (isAdmin) {
-                navigate(redirectPath);
-            }
+        if (!loading && isAdmin) {
+            navigate(redirectPath, { replace: true });
         }
-    }, [user, loading, navigate, redirectPath]);
+    }, [isAdmin, loading, navigate, redirectPath]);
+
+    const handleSwitchAccount = async () => {
+        setSwitchingAccount(true);
+        try {
+            await signOut('all');
+            await supabase?.auth?.signOut().catch(() => {});
+            try {
+                localStorage.removeItem('beeyield_local_user');
+                localStorage.removeItem('beeyield_user');
+                localStorage.removeItem('beeyield_auth_user');
+            } catch {
+                // ignore storage errors
+            }
+            toast.success('Signed out. You can now sign in with an admin account.');
+        } catch (err: any) {
+            toast.error('Failed to sign out', { description: err?.message });
+        } finally {
+            setSwitchingAccount(false);
+        }
+    };
 
     if (loading) {
         return (
-      <BeeYieldPageShell className="bg-white flex items-center justify-center m-0">
+            <BeeYieldPageShell className="bg-[#FCFAF5] min-h-screen flex items-center justify-center m-0">
                 <div className="flex flex-col items-center gap-4">
-                    <div className="relative">
-                        <div className="w-12 h-12 rounded-full border-4 border-honey/10 border-t-honey animate-spin" />
-                    </div>
-                    <span className="text-honey font-bold text-sm">Authorizing...</span>
+                    <div className="w-12 h-12 rounded-full border-4 border-[#1B9157]/15 border-t-[#1B9157] animate-spin" />
+                    <span className="text-[#1B9157] font-bold text-sm">Authorizing Admin Portal...</span>
                 </div>
             </BeeYieldPageShell>
         );
     }
 
     return (
-        <BeeYieldPageShell className="bg-[#FDFCF9] text-gray-900 selection:bg-honey/20 font-sans relative overflow-hidden p-0 md:p-0 -m-4 md:-m-6">
-            <SEO title="CEBA Admin Sign In" description="Sign in to the BeeYield CEBA Admin console." url="/ceba/login" />
-            {/* Ambient Background */}
-            <div className="absolute top-0 right-0 w-[800px] h-[800px] bg-honey/5 rounded-full blur-[120px] -mr-96 -mt-96 opacity-60" />
-            <div className="absolute bottom-0 left-0 w-[800px] h-[800px] bg-beeyield-green/5 rounded-full blur-[120px] -ml-96 -mb-96 opacity-60" />
+        <BeeYieldPageShell className="bg-[#FCFAF5] text-stone-900 selection:bg-[#1B9157]/20 font-sans relative overflow-hidden min-h-screen p-0">
+            <SEO title="BeeYield Admin Sign In" description="Sign in to the BeeYield Admin & CEBA console." url="/admin/login" />
 
-            <div className="container mx-auto px-6 min-h-screen flex flex-col relative z-10">
-                <header className="py-10 flex items-center justify-between">
-                    <Link to="/" className="flex items-center gap-4 group">
-                        <div className="w-12 h-12 bg-white rounded-2xl shadow-sm flex items-center justify-center border border-gray-100 group-hover:border-honey/30 group-hover:shadow-honey/10 transition-all duration-500">
-                            <Shield className="h-6 w-6 text-honey" />
+            {/* Subtle BeeYield Ambient Accents */}
+            <div className="pointer-events-none absolute top-0 right-0 w-[640px] h-[640px] bg-amber-500/8 rounded-full blur-[120px] -mr-72 -mt-72" />
+            <div className="pointer-events-none absolute bottom-0 left-0 w-[640px] h-[640px] bg-[#1B9157]/8 rounded-full blur-[120px] -ml-72 -mb-72" />
+
+            <div className="container mx-auto px-4 sm:px-6 min-h-screen flex flex-col relative z-10">
+                <header className="py-6 sm:py-8 flex items-center justify-between">
+                    <Link to="/" className="flex items-center gap-3 group">
+                        <div className="w-11 h-11 bg-white rounded-2xl shadow-sm flex items-center justify-center border border-stone-200/80 group-hover:border-[#1B9157]/40 transition-all">
+                            <Shield className="h-5 w-5 text-[#1B9157]" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-2xl font-black tracking-tight text-gray-900 leading-none">
-                                Bee<span className="text-honey">Yield</span>
+                            <span className="text-xl font-black tracking-tight text-stone-900 leading-none">
+                                Bee<span className="text-[#1B9157]">Yield</span>
                             </span>
-                    <span className="text-[10px] font-black text-gray-400 mt-1.5 ml-0.5">Admin portal</span>
+                            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mt-1">
+                                Admin Console
+                            </span>
                         </div>
                     </Link>
 
                     <Link
                         to="/"
-                        className="flex items-center gap-2.5 text-sm font-bold text-gray-400 hover:text-gray-900 transition-all group"
+                        className="inline-flex items-center gap-2 text-xs sm:text-sm font-semibold text-stone-500 hover:text-[#1B9157] transition-colors group"
                     >
-                        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-1 transition-transform" />
+                        <ArrowLeft className="h-4 w-4 group-hover:-translate-x-0.5 transition-transform" />
                         <span>Return Home</span>
                     </Link>
                 </header>
 
-                <main className="flex-1 flex flex-col items-center justify-center py-16">
-                    <motion.div 
-                        initial={{ opacity: 0, y: 30 }}
+                <main className="flex-1 flex flex-col items-center justify-center py-8 sm:py-12">
+                    <motion.div
+                        initial={{ opacity: 0, y: 18 }}
                         animate={{ opacity: 1, y: 0 }}
-                        transition={{ duration: 0.8, ease: "easeOut" }}
+                        transition={{ duration: 0.45, ease: "easeOut" }}
                         className="max-w-md w-full"
                     >
-                        <div className="text-center mb-12 space-y-4">
-                            <h2 className="text-4xl font-black tracking-tight text-gray-900 leading-tight">
-                                {authMode === 'login' ? 'Sign in' : authMode === 'register' ? 'Request access' : 'Reset password'}
-                            </h2>
-                            <p className="text-gray-500 font-medium text-lg max-w-[80%] mx-auto leading-relaxed">
-                                {authMode === 'login' 
-                                    ? 'Sign in to access the admin dashboard.' 
-                                    : authMode === 'register' 
-                                    ? 'Request an admin account. We’ll review and get back to you.' 
-                                    : 'Enter your email and we’ll send a reset link.'}
+                        <div className="text-center mb-8 space-y-2">
+                            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-[#1B9157]/10 border border-[#1B9157]/25 text-[#1B9157] text-[11px] font-bold">
+                                <Shield className="w-3.5 h-3.5" />
+                                Authorized Personnel
+                            </div>
+                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-stone-900 leading-tight">
+                                {authMode === 'login' ? 'Admin Sign In' : authMode === 'register' ? 'Request Admin Access' : 'Reset Password'}
+                            </h1>
+                            <p className="text-stone-500 font-medium text-sm max-w-sm mx-auto leading-relaxed">
+                                {authMode === 'login'
+                                    ? 'Sign in to manage farmers, apiaries, harvests, batches, and shop orders.'
+                                    : authMode === 'register'
+                                        ? 'Request an administrator account. Our team will review your request.'
+                                        : 'Enter your admin email address and we will send a reset link.'}
                             </p>
                         </div>
 
-                        <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] bg-white/80 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
-                            <CardContent className="p-10">
-                                <div className="space-y-8">
-                                    {authMode === 'login' && (
-                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-                                            <CebaLoginForm
-                                                onSuccess={() => navigate(redirectPath)}
-                                                onSwitchToRegister={() => setAuthMode('register')}
-                                                onForgotPassword={() => setAuthMode('forgot-password')}
-                                            />
-                                        </motion.div>
-                                    )}
-
-                                    {authMode === 'register' && (
-                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-                                            <CebaRegisterForm
-                                                onSuccess={() => {
-                                                    toast.success("Request received", { description: "We will review your application soon." });
-                                                    setAuthMode('login');
-                                                }}
-                                                onSwitchToLogin={() => setAuthMode('login')}
-                                            />
-                                        </motion.div>
-                                    )}
-
-                                    {authMode === 'forgot-password' && (
-                                        <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
-                                            <CebaForgotPasswordForm
-                                                onBackToLogin={() => setAuthMode('login')}
-                                            />
-                                        </motion.div>
-                                    )}
+                        {/* Non-admin active session banner */}
+                        {activeUser && !isAdmin && (
+                            <div className="mb-5 p-4 rounded-2xl border border-amber-500/30 bg-amber-50/90 flex items-start justify-between gap-3">
+                                <div className="flex items-start gap-2.5 min-w-0">
+                                    <AlertCircle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                                    <div className="text-xs text-amber-950 min-w-0">
+                                        <p className="font-bold">Signed in as non-admin</p>
+                                        <p className="text-amber-800 truncate mt-0.5">{activeUser.email}</p>
+                                    </div>
                                 </div>
+                                <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={switchingAccount}
+                                    onClick={handleSwitchAccount}
+                                    className="h-8 px-3 text-xs font-bold border-amber-400 bg-white text-amber-900 hover:bg-amber-100 shrink-0 gap-1.5"
+                                >
+                                    <LogOut className="w-3.5 h-3.5" />
+                                    {switchingAccount ? 'Signing out...' : 'Sign Out'}
+                                </Button>
+                            </div>
+                        )}
+
+                        <Card className="border border-stone-200/90 shadow-xl bg-white rounded-3xl overflow-hidden">
+                            <CardContent className="p-6 sm:p-8">
+                                {authMode === 'login' && (
+                                    <CebaLoginForm
+                                        onSuccess={() => navigate(redirectPath, { replace: true })}
+                                        onSwitchToRegister={() => setAuthMode('register')}
+                                        onForgotPassword={() => setAuthMode('forgot-password')}
+                                    />
+                                )}
+
+                                {authMode === 'register' && (
+                                    <CebaRegisterForm
+                                        onSuccess={() => {
+                                            toast.success("Request received", { description: "We will review your application soon." });
+                                            setAuthMode('login');
+                                        }}
+                                        onSwitchToLogin={() => setAuthMode('login')}
+                                    />
+                                )}
+
+                                {authMode === 'forgot-password' && (
+                                    <CebaForgotPasswordForm
+                                        onBackToLogin={() => setAuthMode('login')}
+                                    />
+                                )}
                             </CardContent>
                         </Card>
 
-                        <div className="mt-12 text-center space-y-8">
-                            <div className="flex items-center justify-center gap-10 opacity-20 grayscale hover:grayscale-0 transition-all duration-700">
-                                <Shield className="h-6 w-6" />
-                                <LockIcon className="h-6 w-6" />
-                                <Database className="h-6 w-6" />
-                            </div>
-                            
-                            <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-gray-50 border border-gray-100 rounded-2xl">
-                                <div className="w-2 h-2 rounded-full bg-beeyield-green" />
-                                <span className="text-[10px] font-black text-gray-500">
-                                    Secure sign-in
+                        <div className="mt-8 text-center">
+                            <div className="inline-flex items-center gap-2.5 px-4 py-2 bg-white border border-stone-200/80 rounded-full shadow-xs">
+                                <span className="w-2 h-2 rounded-full bg-[#1B9157]" />
+                                <span className="text-[11px] font-semibold text-stone-600 inline-flex items-center gap-1.5">
+                                    <LockIcon className="w-3 h-3 text-[#1B9157]" />
+                                    Encrypted admin session
                                 </span>
+                                <Database className="w-3 h-3 text-stone-400" />
                             </div>
                         </div>
                     </motion.div>
                 </main>
 
-                <footer className="py-12 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="flex flex-col gap-1 items-center md:items-start text-[10px] font-black text-gray-400">
-                        <p>© 2026 BeeYield. All rights reserved.</p>
-                        <p className="opacity-60">Admin access</p>
-                    </div>
-                    <div className="flex gap-8 text-[10px] font-black">
-                        <Link to="/contact" className="text-gray-400 hover:text-honey transition-colors">Support</Link>
-                        <Link to="/privacy" className="text-gray-400 hover:text-honey transition-colors">Privacy</Link>
-                        <Link to="/terms" className="text-gray-400 hover:text-honey transition-colors">Terms</Link>
+                <footer className="py-6 border-t border-stone-200/80 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-stone-400">
+                    <p>© {new Date().getFullYear()} BeeYield. All rights reserved.</p>
+                    <div className="flex gap-6 font-semibold">
+                        <Link to="/contact" className="hover:text-[#1B9157] transition-colors">Support</Link>
+                        <Link to="/privacy" className="hover:text-[#1B9157] transition-colors">Privacy</Link>
+                        <Link to="/terms" className="hover:text-[#1B9157] transition-colors">Terms</Link>
                     </div>
                 </footer>
             </div>
