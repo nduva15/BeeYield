@@ -27,22 +27,22 @@ export const glass = {
     sectionHeader: 'px-5 py-4 border-b border-border/70 bg-muted/35 flex flex-wrap justify-between items-center gap-3',
 
     /** Filter Bar */
-    filterBar: 'rounded-2xl border border-border/80 bg-card/95 shadow-xs p-3.5 transition-all duration-200 flex flex-wrap items-center gap-3',
+    filterBar: 'rounded-2xl border border-border/80 bg-card/95 shadow-xs p-2.5 sm:p-3.5 transition-all duration-200 flex flex-wrap items-center gap-2 sm:gap-3 w-full max-w-full',
 
     /** Stat Card */
-    statCard: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all duration-200 group overflow-hidden relative hover:border-amber-500/50 hover:shadow-md',
+    statCard: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all duration-200 group overflow-hidden relative hover:border-[#1B9157]/50 hover:shadow-md',
 
     /** Modal overlay */
-    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-4 bg-background/40 backdrop-blur-sm',
+    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-background/40 backdrop-blur-sm',
 
     /** Modal body */
     modalCard: 'rounded-2xl border border-border bg-card shadow-2xl overflow-hidden max-w-2xl w-full relative',
 
     /** Primary Button */
-    btnPrimary: 'h-9 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs sm:text-sm font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.98] gap-2 flex items-center justify-center border border-emerald-500/40 transform-gpu will-change-transform select-none',
+    btnPrimary: 'h-9 px-3.5 sm:px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#11653b] text-white text-xs sm:text-sm font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.98] gap-2 inline-flex items-center justify-center border border-[#1B9157]/40 whitespace-nowrap max-w-full select-none',
 
     /** Secondary Button */
-    btnSecondary: 'h-9 px-4 rounded-xl bg-card border border-border/80 text-foreground hover:bg-muted/60 hover:border-border transition-all text-xs sm:text-sm font-semibold flex items-center gap-2 justify-center transform-gpu will-change-transform select-none shadow-xs',
+    btnSecondary: 'h-9 px-3 sm:px-4 rounded-xl bg-card border border-border/80 text-foreground hover:bg-muted/60 hover:border-[#1B9157]/40 transition-all text-xs sm:text-sm font-semibold inline-flex items-center gap-2 justify-center whitespace-nowrap max-w-full select-none shadow-xs',
 
     /** Form Input */
     input: 'h-9 rounded-xl border border-border/80 bg-background text-sm text-foreground transition-all focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/60 px-3 placeholder:text-muted-foreground/50 shadow-xs',
@@ -103,13 +103,13 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     const displayLabel = humanizeLabel(label || 'BeeYield AI');
 
     return (
-        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4 pb-5 border-b border-border relative mb-6">
-            <div className="space-y-1.5">
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-border relative mb-5 sm:mb-6">
+            <div className="space-y-1.5 min-w-0">
                 <div className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border", bg, color, borderColor)}>
-                    <Icon className="w-3 h-3" />
+                    <Icon className="w-3 h-3 shrink-0" />
                     {displayLabel}
                 </div>
-                <h1 className={cn(glass.sectionTitle, 'mt-1')}>
+                <h1 className={cn(glass.sectionTitle, 'mt-1 text-base sm:text-lg')}>
                     {typeof title === 'string' ? (
                         <span>{title}</span>
                     ) : (
@@ -117,12 +117,16 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
                     )}
                 </h1>
                 {subtitle && (
-                    <p className="text-sm text-muted-foreground max-w-2xl leading-relaxed">
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl leading-relaxed">
                         {subtitle}
                     </p>
                 )}
             </div>
-            {headerActions && <div className="flex items-center gap-2.5 relative z-10">{headerActions}</div>}
+            {headerActions && (
+                <div className="flex flex-wrap items-center gap-2 relative z-10 w-full lg:w-auto">
+                    {headerActions}
+                </div>
+            )}
         </div>
     );
 };
@@ -145,14 +149,14 @@ export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon
         className="group"
     >
         <div className={glass.statCard}>
-            <div className="p-4 sm:p-5 relative z-10">
-                <div className="flex items-center justify-between gap-2 mb-3">
-                    <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center transition-all duration-200 border border-border/70 bg-muted/40 group-hover:border-amber-500/30 group-hover:bg-amber-500/10")}>
+            <div className="p-3.5 sm:p-5 relative z-10 min-w-0">
+                <div className="flex items-center justify-between gap-2 mb-2.5 sm:mb-3">
+                    <div className={cn("w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-all duration-200 border border-border/70 bg-muted/40 group-hover:border-[#1B9157]/35 group-hover:bg-[#1B9157]/10")}>
                         <Icon className={cn("w-4 h-4", color)} />
                     </div>
-                    <p className={cn(glass.microLabel, "text-right")}>{humanizeLabel(label)}</p>
+                    <p className={cn(glass.microLabel, "text-right truncate")}>{humanizeLabel(label)}</p>
                 </div>
-                <h3 className="text-2xl font-extrabold font-display text-foreground tabular-nums tracking-tight leading-none truncate">
+                <h3 className="text-xl sm:text-2xl font-extrabold font-display text-foreground tabular-nums tracking-tight leading-none truncate">
                     {value}
                 </h3>
             </div>

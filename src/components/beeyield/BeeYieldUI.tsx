@@ -93,14 +93,14 @@ export function BeeYieldPageHeader(props: {
   ) : null;
 
   const headerActions = (
-    <div className="flex items-center gap-2.5">
+    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
       {badgeNode}
       {onTabChange && (
         <button
           onClick={() => onTabChange('assistant')}
-          className={cn(glass.btnPrimary, "gap-2 shadow-lg shadow-primary/20 h-9 px-4 text-sm")}
+          className={cn(glass.btnPrimary, "gap-2 shadow-sm h-9 px-3.5 text-xs sm:text-sm")}
         >
-          <Hexagon className="w-4 h-4" />
+          <Hexagon className="w-4 h-4 shrink-0" />
           BeeYield AI
         </button>
       )}

@@ -812,6 +812,19 @@ All colors MUST be HSL.
 
 /* ===== MOBILE-SPECIFIC OVERRIDES ===== */
 @media (max-width: 640px) {
+  html,
+  body {
+    background-color: hsl(var(--background));
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
+
+  /* Prevent overscroll / dark black bands on mobile viewports */
+  #root {
+    background-color: hsl(var(--background));
+    overflow-x: hidden;
+    max-width: 100vw;
+  }
 
   /* Ensure hero content is visible */
   .hero-content {
@@ -829,21 +842,27 @@ All colors MUST be HSL.
   .rounded-\[3rem\],
   .rounded-\[4rem\],
   .rounded-\[5rem\] {
-    border-radius: 1.5rem;
+    border-radius: 1.25rem;
   }
 
-  /* Ensure grids collapse properly */
+  /* Ensure grids collapse cleanly on narrow phones */
   .grid-cols-3,
   .grid-cols-4,
   .grid-cols-5 {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
-  /* Fix card padding on mobile */
+  /* Fix oversized card padding on phones */
   .p-10,
   .p-12,
   .p-16 {
-    padding: 1.5rem;
+    padding: 1.25rem;
+  }
+
+  /* Ensure buttons & action rows never clip horizontally on phones */
+  button,
+  a[role="button"] {
+    max-width: 100%;
   }
 
   /* Ensure buttons are full width on mobile when needed */
