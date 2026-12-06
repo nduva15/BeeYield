@@ -125,6 +125,14 @@ ADD COLUMN IF NOT EXISTS actual_fpa DECIMAL(4,2),
 ADD COLUMN IF NOT EXISTS payment_amount DECIMAL(12,2),
 ADD COLUMN IF NOT EXISTS terms_json JSONB;
 
+-- Ensure legacy core tables have ownership/link columns required by RLS policies below
+ALTER TABLE IF EXISTS public.apiaries
+ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE IF EXISTS public.hives
+ADD COLUMN IF NOT EXISTS apiary_id UUID REFERENCES public.apiaries(id) ON DELETE CASCADE,
+ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+
 -- 7. SECURITY: ROW LEVEL SECURITY (RLS)
 -- Enable RLS on all new tables
 ALTER TABLE public.orchards ENABLE ROW LEVEL SECURITY;
@@ -174,10 +182,14 @@ CREATE POLICY "Parties view own contracts" ON public.pollination_contracts
 DROP POLICY IF EXISTS "Growers see contracted apiaries" ON public.apiaries;
 CREATE POLICY "Growers see contracted apiaries" ON public.apiaries
     FOR SELECT USING (
-        id IN (SELECT apiary_id FROM public.hives WHERE id IN (
-            SELECT h.id FROM public.hives h
-            JOIN public.pollination_contracts c ON h.apiary_id = c.id -- Simplified logic for now
-        ))
+        EXISTS (
+            SELECT 1
+            FROM public.hives h
+            JOIN public.pollination_contracts c ON h.user_id = c.beekeeper_id
+            WHERE h.apiary_id = apiaries.id
+              AND c.grower_id = (SELECT auth.uid())
+              AND c.status = 'active'
+        )
     );
 
 -- 10. UPDATE TRIGGERS

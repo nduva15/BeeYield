@@ -97,6 +97,14 @@ ADD COLUMN IF NOT EXISTS start_date DATE,
 ADD COLUMN IF NOT EXISTS end_date DATE,
 ADD COLUMN IF NOT EXISTS terms_json JSONB;
 
+-- Ensure legacy core tables have ownership/link columns required by RLS policies below
+ALTER TABLE IF EXISTS public.apiaries
+ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+
+ALTER TABLE IF EXISTS public.hives
+ADD COLUMN IF NOT EXISTS apiary_id UUID REFERENCES public.apiaries(id) ON DELETE CASCADE,
+ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE;
+
 -- 2. PROFESSIONAL RLS (PRD SECTION 6 COMPLIANCE)
 
 -- DROPPING LEGACY POLICIES
