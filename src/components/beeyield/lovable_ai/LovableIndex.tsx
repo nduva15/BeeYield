@@ -12,6 +12,7 @@ import {
   Sun,
   Moon,
   History,
+  ChevronDown,
   Info,
   Download,
   Bug,
@@ -686,40 +687,49 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     <div className="flex h-screen w-full bg-background honeycomb-bg overflow-hidden">
       {!embedded && <ToolSidebar groups={toolGroups} open={toolsOpen} onClose={() => setToolsOpen(false)} />}
       <div className="flex flex-col flex-1 min-w-0 overflow-hidden">
-        {/* Chat History Sidebar */}
-        <ChatHistory
-          conversations={conversations}
-          activeId={conversationId}
-          onSelect={loadConversation}
-          onNew={() => {
-            resetChat();
-            setHistoryOpen(false);
-          }}
-          onDelete={handleDeleteConversation}
-          onRename={handleRenameConversation}
-          isOpen={historyOpen}
-          onClose={() => setHistoryOpen(false)}
-        />
-
         {/* Header */}
-        <header className="flex-shrink-0 border-b border-border bg-sidebar px-4 py-3 flex items-center justify-between">
+        <header className="flex-shrink-0 border-b border-border bg-sidebar px-4 py-3 flex items-center justify-between relative z-20">
           <div className="flex items-center gap-3">
-            <button
-              onClick={() => {
-                setHistoryOpen(true);
-                void loadConversations();
-              }}
-              className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border hover:border-primary/50 transition-all text-muted-foreground hover:text-foreground bg-muted"
-              title="Chat history"
-            >
-              <History className="w-4 h-4" />
-              <span className="text-xs font-medium">History</span>
-              {conversations.length > 0 && (
-                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[#f59e0b] text-[10px] font-bold leading-none">
-                  {conversations.length}
-                </span>
-              )}
-            </button>
+            <div className="relative">
+              <button
+                type="button"
+                data-ceba-history-trigger="true"
+                aria-expanded={historyOpen}
+                aria-haspopup="menu"
+                onClick={() => {
+                  setHistoryOpen((prev) => {
+                    const next = !prev;
+                    if (next) void loadConversations();
+                    return next;
+                  });
+                }}
+                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border hover:border-primary/50 transition-all text-muted-foreground hover:text-foreground bg-muted"
+                title="Chat history"
+              >
+                <History className="w-4 h-4" />
+                <span className="text-xs font-medium">History</span>
+                {conversations.length > 0 && (
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[#f59e0b] text-[10px] font-bold leading-none">
+                    {conversations.length}
+                  </span>
+                )}
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform duration-150 ${historyOpen ? "rotate-180" : ""}`} />
+              </button>
+              <ChatHistory
+                conversations={conversations}
+                activeId={conversationId}
+                onSelect={loadConversation}
+                onNew={() => {
+                  resetChat();
+                  setHistoryOpen(false);
+                }}
+                onDelete={handleDeleteConversation}
+                onRename={handleRenameConversation}
+                isOpen={historyOpen}
+                onClose={() => setHistoryOpen(false)}
+                align="left"
+              />
+            </div>
             <img src={beeyieldLogo} alt="Ceba AI" className="h-9 w-auto" />
             <div className="hidden sm:block">
               <div className="font-display font-bold text-foreground text-base leading-tight">

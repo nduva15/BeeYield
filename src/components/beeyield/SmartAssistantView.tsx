@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Send, Loader2, Image, Mic, MicOff, X, User, Sun, Moon, History, Bot, Info, ExternalLink, Bug } from "lucide-react";
+import { Send, Loader2, Image, Mic, MicOff, X, User, Sun, Moon, History, Bot, Info, ExternalLink, Bug, ChevronDown } from "lucide-react";
 import { toast } from "sonner";
 import Logo from "@/assets/Logo.png";
 import { useTheme } from "@/hooks/use-theme";
@@ -330,20 +330,8 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
             <div className="absolute top-0 right-0 w-1/3 h-1/3 bg-[#F4D03F][0.02] rounded-full blur-[100px] pointer-events-none" />
             <div className="absolute bottom-0 left-0 w-1/3 h-1/3 bg-[#1B9157][0.02] rounded-full blur-[100px] pointer-events-none" />
 
-            {/* Chat History Sidebar */}
-            <ChatHistory
-                conversations={conversations}
-                activeId={conversationId}
-                onSelect={loadConversation}
-                onNew={handleNewChat}
-                onDelete={handleDeleteConversation}
-                onRename={handleRenameConversation}
-                isOpen={historyOpen}
-                onClose={() => setHistoryOpen(false)}
-            />
-
             {/* Header */}
-            <div className="flex-shrink-0 px-4 pt-4">
+            <div className="flex-shrink-0 px-4 pt-4 relative z-20">
                 <BeeYieldPageHeader
                     icon={Bot}
                     label="BeeYield AI"
@@ -351,15 +339,39 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
                     subtitle="Ask about hive health, inspections, pollination, or traceability."
                     actions={
                         <div className="flex items-center gap-2">
+                            <div className="relative">
+                                <button
+                                    type="button"
+                                    data-ceba-history-trigger="true"
+                                    aria-expanded={historyOpen}
+                                    aria-haspopup="menu"
+                                    onClick={() => setHistoryOpen((prev) => !prev)}
+                                    className={cn(glass.btnSecondary, "px-3 py-1.5 h-9 gap-1.5")}
+                                    title="Chat history"
+                                >
+                                    <History className="w-4 h-4 shrink-0" />
+                                    <span className="text-[11px] font-bold">History</span>
+                                    {conversations.length > 0 && (
+                                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 text-[10px] font-bold leading-none">
+                                            {conversations.length}
+                                        </span>
+                                    )}
+                                    <ChevronDown className={cn("w-3.5 h-3.5 transition-transform duration-150", historyOpen && "rotate-180")} />
+                                </button>
+                                <ChatHistory
+                                    conversations={conversations}
+                                    activeId={conversationId}
+                                    onSelect={loadConversation}
+                                    onNew={handleNewChat}
+                                    onDelete={handleDeleteConversation}
+                                    onRename={handleRenameConversation}
+                                    isOpen={historyOpen}
+                                    onClose={() => setHistoryOpen(false)}
+                                    align="right"
+                                />
+                            </div>
                             <button
-                                onClick={() => setHistoryOpen(true)}
-                                className={cn(glass.btnSecondary, "px-3 py-1.5 h-9")}
-                                title="Chat history"
-                            >
-                                <History className="w-4 h-4 mr-2" />
-                                <span className="text-[10px] font-bold">History</span>
-                            </button>
-                            <button
+                                type="button"
                                 onClick={handleNewChat}
                                 className={cn(glass.btnPrimary, "px-4 py-1.5 h-9 text-[10px]")}
                             >

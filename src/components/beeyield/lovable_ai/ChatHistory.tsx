@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { MessageSquare, Trash2, Plus, Pencil, Check, X, Search } from "lucide-react";
 import {
   AlertDialog,
@@ -27,6 +27,7 @@ interface ChatHistoryProps {
   onRename: (id: string, newTitle: string) => void;
   isOpen: boolean;
   onClose: () => void;
+  align?: "left" | "right";
 }
 
 export default function ChatHistory({
@@ -38,11 +39,36 @@ export default function ChatHistory({
   onRename,
   isOpen,
   onClose,
+  align = "left",
 }: ChatHistoryProps) {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editTitle, setEditTitle] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; title: string } | null>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handlePointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (!target) return;
+      if (dropdownRef.current?.contains(target)) return;
+      if (target.closest("[data-ceba-history-trigger]")) return;
+      if (target.closest('[role="alertdialog"]')) return;
+      onClose();
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !deleteConfirm) {
+        onClose();
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [isOpen, onClose, deleteConfirm]);
 
   if (!isOpen) return null;
 
@@ -97,102 +123,121 @@ export default function ChatHistory({
 
   return (
     <>
-      <div className="fixed inset-0 z-50 flex">
-        <div className="absolute inset-0 bg-background/60 backdrop-blur-sm" onClick={onClose} />
-
-        <div className="relative w-72 max-w-[80vw] h-full bg-card border-r border-border flex flex-col shadow-lg animate-fade-in">
-          <div className="p-4 border-b border-border flex items-center justify-between">
-            <h2 className="font-display font-bold text-foreground text-sm">Chat History</h2>
+      <div
+        ref={dropdownRef}
+        role="menu"
+        aria-label="Chat History"
+        className={`absolute top-full mt-2 ${
+          align === "right" ? "right-0" : "left-0"
+        } z-40 w-80 max-w-[min(22rem,calc(100vw-2rem))] max-h-[min(28rem,65vh)] rounded-2xl bg-card border border-border flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
+      >
+        <div className="px-3.5 py-3 border-b border-border flex items-center justify-between gap-2 bg-muted/30">
+          <h2 className="font-display font-bold text-foreground text-xs sm:text-sm">Chat History</h2>
+          <div className="flex items-center gap-1.5">
             <button
-              onClick={onNew}
-              className="flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-primary text-primary-foreground hover:opacity-90 transition-all"
+              type="button"
+              onClick={() => {
+                onNew();
+                onClose();
+              }}
+              className="flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-semibold hover:opacity-90 transition-all"
             >
               <Plus className="w-3 h-3" />
               New
             </button>
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-1 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+              aria-label="Close history"
+            >
+              <X className="w-3.5 h-3.5" />
+            </button>
           </div>
+        </div>
 
-          <div className="px-3 py-2 border-b border-border">
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
-              <Input
-                placeholder="Search conversations..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="h-8 pl-8 text-xs bg-muted border-border"
-              />
-            </div>
+        <div className="px-3 py-2 border-b border-border">
+          <div className="relative">
+            <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground" />
+            <Input
+              placeholder="Search conversations..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="h-8 pl-8 text-xs bg-muted border-border"
+            />
           </div>
+        </div>
 
-          <div className="flex-1 overflow-y-auto custom-scroll p-2 space-y-1">
-            {filteredConversations.length === 0 && (
-              <p className="text-xs text-muted-foreground text-center py-8">
-                {searchQuery ? "No matching conversations" : "No conversations yet"}
-              </p>
-            )}
-            {filteredConversations.map((c) => (
-              <div
-                key={c.id}
-                className={`group flex items-center gap-2 px-3 py-2.5 rounded-lg cursor-pointer transition-all text-sm ${
-                  c.id === activeId
-                    ? "bg-primary/10 text-foreground border border-primary/30"
-                    : "hover:bg-muted text-muted-foreground hover:text-foreground"
-                }`}
-                onClick={() => {
-                  if (editingId !== c.id) {
-                    onSelect(c.id);
-                    onClose();
-                  }
-                }}
-              >
-                <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" />
+        <div className="flex-1 overflow-y-auto custom-scroll p-2 space-y-1">
+          {filteredConversations.length === 0 && (
+            <p className="text-xs text-muted-foreground text-center py-8">
+              {searchQuery ? "No matching conversations" : "No conversations yet"}
+            </p>
+          )}
+          {filteredConversations.map((c) => (
+            <div
+              key={c.id}
+              className={`group flex items-center gap-2 px-3 py-2 rounded-xl cursor-pointer transition-all text-sm ${
+                c.id === activeId
+                  ? "bg-primary/10 text-foreground border border-primary/30"
+                  : "hover:bg-muted text-muted-foreground hover:text-foreground"
+              }`}
+              onClick={() => {
+                if (editingId !== c.id) {
+                  onSelect(c.id);
+                  onClose();
+                }
+              }}
+            >
+              <MessageSquare className="w-3.5 h-3.5 flex-shrink-0" />
 
-                {editingId === c.id ? (
-                  <div className="flex-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
-                    <input
-                      value={editTitle}
-                      onChange={(e) => setEditTitle(e.target.value)}
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") confirmEdit();
-                        if (e.key === "Escape") cancelEdit();
-                      }}
-                      className="flex-1 text-xs bg-muted border border-border rounded px-1.5 py-0.5 outline-none focus:border-primary/50 text-foreground"
-                      autoFocus
-                    />
-                    <button onClick={confirmEdit} className="text-primary hover:text-primary/80 p-0.5" title="Save">
-                      <Check className="w-3 h-3" />
+              {editingId === c.id ? (
+                <div className="flex-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                  <input
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") confirmEdit();
+                      if (e.key === "Escape") cancelEdit();
+                    }}
+                    className="flex-1 text-xs bg-muted border border-border rounded px-1.5 py-0.5 outline-none focus:border-primary/50 text-foreground"
+                    autoFocus
+                  />
+                  <button type="button" onClick={confirmEdit} className="text-primary hover:text-primary/80 p-0.5" title="Save">
+                    <Check className="w-3 h-3" />
+                  </button>
+                  <button type="button" onClick={cancelEdit} className="text-muted-foreground hover:text-foreground p-0.5" title="Cancel">
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <div className="flex-1 min-w-0">
+                    <span className="block truncate text-xs font-medium">{c.title}</span>
+                    <span className="block text-[10px] text-muted-foreground/70">{formatDate(c.updated_at)}</span>
+                  </div>
+                  <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); startEdit(c); }}
+                      className="text-muted-foreground hover:text-foreground p-0.5"
+                      title="Rename"
+                    >
+                      <Pencil className="w-3 h-3" />
                     </button>
-                    <button onClick={cancelEdit} className="text-muted-foreground hover:text-foreground p-0.5" title="Cancel">
-                      <X className="w-3 h-3" />
+                    <button
+                      type="button"
+                      onClick={(e) => handleDeleteClick(e, c)}
+                      className="text-muted-foreground hover:text-destructive p-0.5"
+                      title="Delete"
+                    >
+                      <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
-                ) : (
-                  <>
-                    <div className="flex-1 min-w-0">
-                      <span className="block truncate text-xs">{c.title}</span>
-                      <span className="block text-[10px] text-muted-foreground/60">{formatDate(c.updated_at)}</span>
-                    </div>
-                    <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
-                      <button
-                        onClick={(e) => { e.stopPropagation(); startEdit(c); }}
-                        className="text-muted-foreground hover:text-foreground p-0.5"
-                        title="Rename"
-                      >
-                        <Pencil className="w-3 h-3" />
-                      </button>
-                      <button
-                        onClick={(e) => handleDeleteClick(e, c)}
-                        className="text-muted-foreground hover:text-destructive p-0.5"
-                        title="Delete"
-                      >
-                        <Trash2 className="w-3 h-3" />
-                      </button>
-                    </div>
-                  </>
-                )}
-              </div>
-            ))}
-          </div>
+                </>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
