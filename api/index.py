@@ -1497,6 +1497,188 @@ async def vercel_get_checkout_session(session_id: str):
         return JSONResponse(status_code=500, content={"detail": f"Session lookup failed: {exc}"})
 
 
+def _build_heuristic_label_pack(
+    floral_type: str,
+    location: str,
+    harvest_year: str,
+    product_name: str = "",
+    tone: str = "luxury",
+) -> dict:
+    floral = (floral_type or "Wildflower").strip() or "Wildflower"
+    origin = (location or "").strip() or "Kenya"
+    year = (harvest_year or "").strip() or str(datetime.now(timezone.utc).year)
+    name = (product_name or "").strip() or f"{floral} Reserve"
+    tone_clean = (tone or "luxury").strip() or "luxury"
+    season = "Mar–Apr" if year.isdigit() else "Seasonal"
+
+    return {
+        "product_name": name,
+        "short_blurb": f"Traceable {floral} honey from {origin} ({year}). Zero-disturbance harvested with BeeYield's 50/50 promise.",
+        "long_story": (
+            f"Harvested in {origin}, this {floral.lower()} batch is produced under BeeYield's 50/50 promise—supporting "
+            f"local apiary partners while funding colony health research and precision pollination monitoring.\n\n"
+            f"Every jar of {name} is captured through zero-disturbance harvesting protocols and sealed with full "
+            f"hive-to-jar traceability. Scan the QR code on the label to verify origin, harvest timing, and colony stewardship."
+        ),
+        "tasting_notes": [
+            f"Distinct {floral.lower()} blossom aroma with clean, bright sweetness",
+            "Warm amber nectar body with gentle botanical depth",
+            "Silky, unheated raw texture with balanced natural acidity",
+            "Subtle wild pollen and light warm-spice finish",
+            "Clean, lingering aftertaste with zero bitterness",
+        ],
+        "origin": origin,
+        "harvest_date_range": f"{season} {year}",
+        "sustainability_claims": [
+            "50/50 Promise: farmer livelihoods + pollinator ecosystem research",
+            "Zero-disturbance harvesting protecting colony strength and brood",
+            "100% QR-traceable single-origin batch verification",
+        ],
+        "pairings": [
+            "Artisan sourdough toast, cultured butter, and flaky sea salt",
+            "Aged cheddar, brie, or goat cheese boards",
+            "Warm spiced chai, herbal infusions, and pour-over coffee",
+            "Greek yogurt, roasted nuts, and seasonal orchard fruit",
+        ],
+        "allergen_notes": "Raw natural honey. Not suitable for infants under 12 months. May contain natural traces of bee pollen.",
+        "qr_landing_copy": (
+            f"Welcome to the verified origin record for {name} ({floral}, {origin} {year}). "
+            f"This batch was harvested with zero-disturbance apiary protocols and monitored by BeeYield to protect healthy colonies and guarantee pure, traceable honey."
+        ),
+        "tone": tone_clean,
+    }
+
+
+def _extract_json_object(raw_text: str):
+    if not raw_text:
+        return None
+    cleaned = raw_text.strip()
+    try:
+        parsed = json.loads(cleaned)
+        if isinstance(parsed, dict):
+            return parsed
+    except Exception:
+        pass
+    match = re.search(r"\{[\s\S]*\}", cleaned)
+    if match:
+        try:
+            parsed = json.loads(match.group(0))
+            if isinstance(parsed, dict):
+                return parsed
+        except Exception:
+            pass
+    return None
+
+
+@app.post("/api/v1/ai/generate-label-pack")
+@app.post("/api/ai/generate-label-pack")
+async def vercel_generate_label_pack(request: Request):
+    """Generate a structured honey Label Pack using Gemini (primary), OpenAI (fallback), or curated heuristic."""
+    import httpx
+
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+
+    floral = str(payload.get("floral_type") or "Wildflower").strip() or "Wildflower"
+    origin = str(payload.get("location") or "Kenya").strip() or "Kenya"
+    year = str(payload.get("harvest_year") or datetime.now(timezone.utc).year).strip()
+    product_name = str(payload.get("product_name") or "").strip() or f"{floral} Reserve"
+    tone = str(payload.get("tone") or "luxury").strip() or "luxury"
+
+    fallback_pack = _build_heuristic_label_pack(floral, origin, year, product_name, tone)
+
+    prompt = (
+        "You are an expert honey brand copywriter and compliance-conscious label specialist.\n"
+        "Return ONLY valid JSON with these exact keys: product_name, short_blurb, long_story, "
+        "tasting_notes (array of 5 strings), origin, harvest_date_range, sustainability_claims (array of 3 strings), "
+        "pairings (array of 4 strings), allergen_notes, qr_landing_copy, tone.\n"
+        f"Inputs: floral_type={floral}, location={origin}, harvest_year={year}, product_name={product_name}, tone={tone}.\n"
+        "Rules: short_blurb <= 180 chars (no quotes/hashtags); highlight BeeYield traceability, zero-disturbance harvesting, and 50/50 promise; "
+        "allergen_notes must note raw honey is not suitable for infants under 12 months."
+    )
+
+    ai_pack = None
+
+    # 1. Gemini Primary (REST API — lightweight, no heavy SDK required)
+    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    if gemini_key:
+        gemini_model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+        try:
+            async with httpx.AsyncClient(timeout=20.0) as client:
+                resp = await client.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
+                    params={"key": gemini_key},
+                    json={
+                        "contents": [{"parts": [{"text": prompt}]}],
+                        "generationConfig": {
+                            "temperature": 0.35,
+                            "maxOutputTokens": 1400,
+                            "responseMimeType": "application/json",
+                        },
+                    },
+                )
+            if resp.status_code == 200:
+                data = resp.json()
+                text = (
+                    ((data.get("candidates") or [{}])[0].get("content") or {})
+                    .get("parts", [{}])[0]
+                    .get("text", "")
+                )
+                ai_pack = _extract_json_object(text)
+        except Exception as exc:
+            print(f"[LabelPack] Gemini fallback triggered: {exc}")
+
+    # 2. OpenAI Fallback
+    if not ai_pack:
+        openai_key = (os.getenv("OPENAI_API_KEY") or "").strip()
+        if openai_key and not openai_key.startswith("sk-proj-REPLACE"):
+            try:
+                async with httpx.AsyncClient(timeout=20.0) as client:
+                    resp = await client.post(
+                        "https://api.openai.com/v1/chat/completions",
+                        headers={"Authorization": f"Bearer {openai_key}", "Content-Type": "application/json"},
+                        json={
+                            "model": "gpt-4o-mini",
+                            "messages": [
+                                {"role": "system", "content": "Return strict JSON only."},
+                                {"role": "user", "content": prompt},
+                            ],
+                            "temperature": 0.35,
+                            "max_tokens": 1400,
+                            "response_format": {"type": "json_object"},
+                        },
+                    )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    raw = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
+                    ai_pack = _extract_json_object(raw)
+            except Exception as exc:
+                print(f"[LabelPack] OpenAI fallback triggered: {exc}")
+
+    # Merge AI output with guaranteed schema keys from fallback_pack
+    result = dict(fallback_pack)
+    if isinstance(ai_pack, dict):
+        for key in fallback_pack:
+            val = ai_pack.get(key)
+            if isinstance(fallback_pack[key], list):
+                if isinstance(val, list) and len(val) > 0:
+                    result[key] = [str(item).strip() for item in val if str(item).strip()]
+            elif isinstance(val, str) and val.strip():
+                result[key] = val.strip()
+
+    return result
+
+
+@app.post("/api/v1/ai/generate-blurb")
+@app.post("/api/ai/generate-blurb")
+async def vercel_generate_blurb(request: Request):
+    """Generate a short marketing blurb for honey labels."""
+    pack = await vercel_generate_label_pack(request)
+    return {"blurb": pack.get("short_blurb", "")}
+
+
 # Register BeeYield Admin Aggregation Endpoints (live signups, farmers, apiaries, hives, harvests, batches)
 try:
     from _admin_beeyield import register_admin_routes  # type: ignore
