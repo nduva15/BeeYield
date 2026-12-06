@@ -280,7 +280,6 @@ export default function ShopAuthModal({
                 </button>
               </p>
             </div>
-                      )}
           </TabsContent>
 
           {/* TAB 2: SIGN UP */}
@@ -442,6 +441,7 @@ export default function ShopAuthModal({
                 )}
               </Button>
             </form>
+            )}
           </TabsContent>
 
         </Tabs>

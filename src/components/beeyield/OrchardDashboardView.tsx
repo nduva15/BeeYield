@@ -263,7 +263,6 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                                     <Tooltip
                                         contentStyle={{
                                             borderRadius: '8px',
-                                            border: '1px solid #E5E7EB',
                                             boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.12)',
                                             padding: '8px 12px',
                                             fontSize: '11px',
