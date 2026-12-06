@@ -203,7 +203,7 @@ export function AddApiaryModal({
       status: formData.status,
       active_hives: Number(formData.active_hives) || 0,
       total_hives: Number(formData.total_hives) || Number(formData.active_hives) || 1,
-      size_acres: Number(formData.size_acres) || 1,
+      size_acres: Number(formData.size_acres) > 0 ? Number(formData.size_acres) : 1,
       forage_type: formData.forage_type.trim(),
       notes: formData.notes.trim(),
       created_at: initialApiary?.created_at || new Date().toISOString(),
@@ -239,10 +239,10 @@ export function AddApiaryModal({
       // Non-blocking
     }
 
-    // 2. Supabase Integration
+    // 2. Supabase Integration (write real columns including size_acres; fallback to structured notes)
     try {
-      if (user && supabase) {
-        // Serialize extended attributes into notes to guarantee full schema portability
+      const activeSb = (supabaseBeeYield || supabase) as any;
+      if (user && activeSb) {
         const structuredNotes = JSON.stringify({
           location_name: newSite.location_name,
           county: newSite.county,
@@ -255,57 +255,81 @@ export function AddApiaryModal({
           notes: newSite.notes,
         });
 
-        // Try insert or update
+        const fullColumns = {
+          name: newSite.name,
+          location_name: newSite.location_name,
+          county: newSite.county,
+          region: newSite.region,
+          latitude: newSite.latitude,
+          longitude: newSite.longitude,
+          type: newSite.type,
+          forage_type: newSite.forage_type,
+          size_acres: newSite.size_acres,
+          expected_hives: newSite.total_hives,
+          notes: newSite.notes,
+          status: newSite.status || "Optimal",
+        };
+
         if (initialApiary?.id) {
-          const res = await (supabase as any)
+          const res = await activeSb
             .from("apiaries")
-            .update({
-              name: newSite.name,
-              add_mode: addMode,
-              latitude: newSite.latitude,
-              longitude: newSite.longitude,
-              notes: structuredNotes,
-            })
-            .eq("id", newSite.id);
+            .update(fullColumns)
+            .eq("id", newSite.id)
+            .eq("user_id", user.id);
 
           if (res.error) {
-            // Also try plain notes if JSON rejected
-            await (supabase as any)
+            const fallbackRes = await activeSb
               .from("apiaries")
               .update({
                 name: newSite.name,
-                add_mode: addMode,
                 latitude: newSite.latitude,
                 longitude: newSite.longitude,
-                notes: newSite.notes,
+                size_acres: newSite.size_acres,
+                notes: structuredNotes,
               })
               .eq("id", newSite.id)
-              .catch(() => undefined);
+              .eq("user_id", user.id);
+
+            if (fallbackRes.error) {
+              await activeSb
+                .from("apiaries")
+                .update({
+                  name: newSite.name,
+                  latitude: newSite.latitude,
+                  longitude: newSite.longitude,
+                  notes: structuredNotes,
+                })
+                .eq("id", newSite.id)
+                .eq("user_id", user.id);
+            }
           }
         } else {
-          const res = await (supabase as any).from("apiaries").insert({
+          const res = await activeSb.from("apiaries").insert({
             id: newSite.id,
             user_id: user.id,
-            name: newSite.name,
-            add_mode: addMode,
-            latitude: newSite.latitude,
-            longitude: newSite.longitude,
-            notes: structuredNotes,
+            ...fullColumns,
           });
 
           if (res.error) {
-            // Fallback without explicit ID if default gen_random_uuid() is mandated
-            await (supabase as any)
-              .from("apiaries")
-              .insert({
+            const fallbackRes = await activeSb.from("apiaries").insert({
+              id: newSite.id,
+              user_id: user.id,
+              name: newSite.name,
+              latitude: newSite.latitude,
+              longitude: newSite.longitude,
+              size_acres: newSite.size_acres,
+              notes: structuredNotes,
+            });
+
+            if (fallbackRes.error) {
+              await activeSb.from("apiaries").insert({
                 user_id: user.id,
                 name: newSite.name,
-                add_mode: addMode,
                 latitude: newSite.latitude,
                 longitude: newSite.longitude,
-                notes: newSite.notes,
-              })
-              .catch(() => undefined);
+                notes: structuredNotes,
+              });
+            }
           }
         }
       }
@@ -870,13 +894,21 @@ export function AddApiaryModal({
                     </label>
                     <input
                       type="number"
-                      step="0.5"
+                      step="any"
                       min="0.1"
                       required
-                      value={formData.size_acres}
-                      onChange={(e) =>
-                        setFormData({ ...formData, size_acres: parseFloat(e.target.value) || 1 })
-                      }
+                      value={formData.size_acres || ""}
+                      onChange={(e) => {
+                        const raw = e.target.value;
+                        if (raw === "") {
+                          setFormData({ ...formData, size_acres: 0 });
+                          return;
+                        }
+                        const parsed = parseFloat(raw);
+                        if (Number.isFinite(parsed) && parsed >= 0) {
+                          setFormData({ ...formData, size_acres: parsed });
+                        }
+                      }}
                       className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
                   </div>

@@ -26,6 +26,8 @@ const OPTIONAL_TABLES = new Set([
   "support_tickets",
   "ticket_comments",
   "device_support_tickets",
+  "conversations",
+  "chat_messages",
 ]);
 
 const missingTables = new Set<string>();

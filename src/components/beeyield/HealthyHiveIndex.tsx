@@ -42,14 +42,44 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                     beeyieldService.getTasks()
                 ]);
 
-                // Map metrics from real readings
-                const avgHealth = readings.length ? readings.reduce((sum, r) => sum + (r.health_index || 0), 0) / readings.length : 0;
-                const avgTemp = readings.length ? readings.reduce((sum, r) => sum + (r.temperature || 35), 0) / readings.length : 35.2;
+                // Map metrics strictly from real readings — zero fabricated defaults
+                const hasReadings = readings.length > 0;
+                const avgHealth = hasReadings
+                    ? Math.round(readings.reduce((sum, r) => sum + (Number(r.health_index) || 0), 0) / readings.length)
+                    : 0;
+                const tempReadings = readings.filter((r) => typeof r.temperature === 'number');
+                const avgTemp = tempReadings.length
+                    ? tempReadings.reduce((sum, r) => sum + Number(r.temperature), 0) / tempReadings.length
+                    : null;
 
                 const metrics = [
-                    { label: 'Colony Strength', value: readings.length ? (readings.length / 10).toFixed(1) : '—', unit: 'Index', status: 'Optimal', method: 'Sensor Sweep', detail: 'Measures activity density across the apiary.', score: avgHealth || 90 },
-                    { label: 'Brood Stability', value: avgTemp.toFixed(1), unit: '°C', status: 'Stable', method: 'Thermal Scan', detail: 'Confirms active queen and growth.', score: 95 },
-                    { label: 'System Integrity', value: '100', unit: '%', status: 'Nominal', method: 'Pulse Check', detail: 'All devices reporting health status.', score: 100 },
+                    {
+                        label: 'Colony Strength',
+                        value: hasReadings ? String(avgHealth) : '—',
+                        unit: hasReadings ? 'Index' : '',
+                        status: hasReadings ? (avgHealth >= 75 ? 'Optimal' : 'Monitor') : 'No Data',
+                        method: 'Sensor Sweep',
+                        detail: hasReadings ? 'Computed from your recorded hive readings.' : 'Pair a sensor or log an acoustic audit to populate.',
+                        score: avgHealth,
+                    },
+                    {
+                        label: 'Brood Stability',
+                        value: avgTemp != null ? avgTemp.toFixed(1) : '—',
+                        unit: avgTemp != null ? '°C' : '',
+                        status: avgTemp != null ? (avgTemp >= 33 && avgTemp <= 36.5 ? 'Stable' : 'Alert') : 'No Data',
+                        method: 'Thermal Scan',
+                        detail: avgTemp != null ? 'Average brood-nest temperature from connected sensors.' : 'No brood temperature sensors connected yet.',
+                        score: avgTemp != null ? (avgTemp >= 33 && avgTemp <= 36.5 ? 95 : 60) : 0,
+                    },
+                    {
+                        label: 'Recorded Readings',
+                        value: String(readings.length),
+                        unit: 'logs',
+                        status: hasReadings ? 'Active' : 'Empty',
+                        method: 'Pulse Check',
+                        detail: 'Verified telemetry and acoustic entries in the last 7 days.',
+                        score: hasReadings ? 100 : 0,
+                    },
                 ];
 
                 const exceptions = (tasks || [])

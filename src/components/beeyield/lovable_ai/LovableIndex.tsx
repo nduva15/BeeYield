@@ -55,6 +55,15 @@ import { useAuth as useGlobalAuth } from "@/contexts/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { useVoiceInput } from "@/hooks/use-voice-input";
 import { supabase } from "@/integrations/supabase/client";
+import {
+  listCebaConversations,
+  loadCebaMessages,
+  createCebaConversation,
+  saveCebaMessage,
+  renameCebaConversation,
+  deleteCebaConversation,
+  readCachedConversations,
+} from "@/lib/ceba-chat-history";
 import ChatHistory, { type Conversation } from "./ChatHistory";
 import AboutModal from "./AboutModal";
 import MessageActions from "./MessageActions";
@@ -236,7 +245,9 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
 
   // Conversation state
   const [conversationId, setConversationId] = useState<string | null>(null);
-  const [conversations, setConversations] = useState<Conversation[]>([]);
+  const [conversations, setConversations] = useState<Conversation[]>(() =>
+    readCachedConversations(user?.id, deviceId),
+  );
   const [historyOpen, setHistoryOpen] = useState(false);
   const [aboutOpen, setAboutOpen] = useState(false);
   const [diseasesOpen, setDiseasesOpen] = useState(false);
@@ -304,46 +315,34 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   } = useVoiceInput(handleVoiceResult);
 
   const loadConversations = useCallback(async () => {
-    const { data } = await supabase
-      .from("conversations")
-      .select("id, title, updated_at")
-      .eq("device_id", deviceId)
-      .order("updated_at", { ascending: false })
-      .limit(50);
-    if (data) setConversations(data);
-  }, [deviceId]);
+    const list = await listCebaConversations(user?.id, deviceId);
+    setConversations(list);
+  }, [user?.id, deviceId]);
+
+  useEffect(() => {
+    void loadConversations();
+  }, [loadConversations]);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
   const loadConversation = async (id: string) => {
-    const { data } = await supabase
-      .from("chat_messages")
-      .select("id, role, content, created_at")
-      .eq("conversation_id", id)
-      .order("created_at", { ascending: true });
-    if (data) {
-      setMessages(
-        data.map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content })),
-      );
-      setConversationId(id);
-    }
+    const loaded = await loadCebaMessages(id, user?.id, deviceId);
+    setMessages(
+      loaded.map((m) => ({ id: m.id, role: m.role, content: m.content })),
+    );
+    setConversationId(id);
   };
 
-  const saveMessage = async (convId: string, role: string, content: string) => {
-    await supabase.from("chat_messages").insert({ conversation_id: convId, role, content });
+  const saveMessage = async (convId: string, role: "user" | "assistant", content: string) => {
+    await saveCebaMessage(convId, role, content, user?.id, deviceId);
   };
 
   const createConversation = async (title: string): Promise<string> => {
-    const { data } = await supabase
-      .from("conversations")
-      .insert({ device_id: deviceId, title })
-      .select("id")
-      .single();
-    if (!data) throw new Error("Failed to create conversation");
-    loadConversations();
-    return data.id;
+    const conv = await createCebaConversation(title, user?.id, deviceId);
+    setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+    return conv.id;
   };
 
   const clearAttachments = useCallback(() => {
@@ -480,15 +479,9 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
         },
         () => {
           setIsLoading(false);
-          // Save assistant message
+          // Save assistant message and refresh history list
           if (convId && assistantContent) {
-            saveMessage(convId, "assistant", assistantContent);
-            // Update conversation timestamp
-            supabase
-              .from("conversations")
-              .update({ updated_at: new Date().toISOString() })
-              .eq("id", convId)
-              .then(() => loadConversations());
+            void saveMessage(convId, "assistant", assistantContent).then(() => loadConversations());
           }
         },
         (err) => {
@@ -522,15 +515,18 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   };
 
   const handleDeleteConversation = async (id: string) => {
-    await supabase.from("chat_messages").delete().eq("conversation_id", id);
-    await supabase.from("conversations").delete().eq("id", id);
+    await deleteCebaConversation(id, user?.id, deviceId);
     if (conversationId === id) resetChat();
-    loadConversations();
+    setConversations((prev) => prev.filter((c) => c.id !== id));
+    void loadConversations();
   };
 
   const handleRenameConversation = async (id: string, newTitle: string) => {
-    await supabase.from("conversations").update({ title: newTitle }).eq("id", id);
-    loadConversations();
+    await renameCebaConversation(id, newTitle, user?.id, deviceId);
+    setConversations((prev) =>
+      prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)),
+    );
+    void loadConversations();
   };
 
   const toolGroups: ToolGroup[] = [
@@ -709,12 +705,20 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
         <header className="flex-shrink-0 border-b border-border bg-sidebar px-4 py-3 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <button
-              onClick={() => setHistoryOpen(true)}
+              onClick={() => {
+                setHistoryOpen(true);
+                void loadConversations();
+              }}
               className="flex items-center gap-2 px-3 py-2 rounded-lg border border-border hover:border-primary/50 transition-all text-muted-foreground hover:text-foreground bg-muted"
               title="Chat history"
             >
               <History className="w-4 h-4" />
               <span className="text-xs font-medium">History</span>
+              {conversations.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[#f59e0b] text-[10px] font-bold leading-none">
+                  {conversations.length}
+                </span>
+              )}
             </button>
             <img src={beeyieldLogo} alt="Ceba AI" className="h-9 w-auto" />
             <div className="hidden sm:block">

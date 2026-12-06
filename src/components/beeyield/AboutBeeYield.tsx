@@ -54,25 +54,25 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                         <h2 className="text-2xl font-black text-foreground tracking-tighter leading-none">Our Story</h2>
                     </div>
                     <p className="text-sm text-foreground/60 leading-relaxed font-semibold italic">
-                        BeeYield is a knowledge platform for apiculture research. Utilizing over 750,000 curated research datasets, we provide accurate diagnostics, support tools, and global economic metrics for the modern beekeeper.
+                        BeeYield is a multi-tenant apiculture management and diagnostics platform powered by CEBA AI, live Open-Meteo weather feeds, acoustic spectral analysis, and private per-account hive &amp; harvest ledgers.
                     </p>
                 </div>
 
-                {/* Global Bee Data */}
+                {/* Verified System Specs */}
                 <div className="space-y-6">
                     <div className="flex items-center gap-4">
                         <div className="h-px flex-1 bg-[#F4D03F]/10" />
-                        <h3 className="text-[9px] font-black text-foreground/30 italic">Research Core</h3>
+                        <h3 className="text-[9px] font-black text-foreground/30 italic">Live Platform Specs</h3>
                         <div className="h-px flex-1 bg-[#F4D03F]/10" />
                     </div>
                     
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-4">
-                        <StatCard icon={Bug} value="20,000+" label="Species Profiles" />
-                        <StatCard icon={Home} value="300+" label="Honey Varieties" />
-                        <StatCard icon={Shield} value="50+" label="Active Protocols" />
-                        <StatCard icon={Microscope} value="750K+" label="Research IoT Devices" />
-                        <StatCard icon={Hexagon} value="91M" label="Tracked Hives" />
-                        <StatCard icon={DollarSign} value="$577B" label="Economy Impact" />
+                        <StatCard icon={Bug} value="25" label="Diseases & Pests Indexed" />
+                        <StatCard icon={Shield} value="16" label="Biosecurity Triggers" />
+                        <StatCard icon={Microscope} value="128-Mel" label="On-Device Sound DSP" />
+                        <StatCard icon={Hexagon} value="34.5–35.5°C" label="Brood Target Band" />
+                        <StatCard icon={Globe} value="10 min" label="Open-Meteo Weather Sync" />
+                        <StatCard icon={Home} value="Per-User" label="RLS Isolated Ledgers" />
                     </div>
                 </div>
 
@@ -87,23 +87,23 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
                         <CapabilityCard 
                             icon={Database} 
-                            title="Librarian Engine" 
-                            description="Direct lookup from a massive library of peer-reviewed bee science."
+                            title="CEBA AI Engine" 
+                            description="Structured apiculture diagnostics, IPM protocols, and honey grading grounded in your own apiary records."
                         />
                         <CapabilityCard 
                             icon={ImageIcon} 
-                            title="Image Scanning" 
-                            description="Real-time species and disease detection from hive imagery."
+                            title="Comb & Sound Analysis" 
+                            description="Upload comb photos or run browser-based 128-Mel acoustic checks for colony stress cues."
                         />
                         <CapabilityCard 
                             icon={Globe} 
-                            title="Global Sensors" 
-                            description="Aggregated climate and production metrics from over 50 countries."
+                            title="Live Local Weather" 
+                            description="Real-time Open-Meteo microclimate forecasts synced to your saved apiary coordinates."
                         />
                         <CapabilityCard 
                             icon={Shield} 
-                            title="Bio-Security" 
-                            description="Emergency response protocols for invasive species and infections."
+                            title="Bio-Security Guardrails" 
+                            description="Safety-first treatment rules and private row-level security for every beekeeper account."
                         />
                     </div>
                 </div>

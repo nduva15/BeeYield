@@ -8,6 +8,16 @@ import { useVoiceInput } from "@/hooks/use-voice-input";
 import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 import ChatHistory, { type Conversation } from "@/components/ChatHistory";
+import { useAuth } from "@/contexts/AuthContext";
+import {
+    listCebaConversations,
+    loadCebaMessages,
+    createCebaConversation,
+    saveCebaMessage,
+    renameCebaConversation,
+    deleteCebaConversation,
+    readCachedConversations,
+} from "@/lib/ceba-chat-history";
 import {
     buildExpansionInstruction,
     evaluateReportQuality,
@@ -64,13 +74,14 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
     const [isLoading, setIsLoading] = useState(false);
     const { theme, toggleTheme } = useTheme();
     const deviceId = useDeviceId();
+    const { user, beeyieldUser } = useAuth();
+    const userId = beeyieldUser?.id || user?.id || null;
 
     // Conversation state
     const [conversationId, setConversationId] = useState<string | null>(null);
-    const [conversations, setConversations] = useState<Conversation[]>(() => {
-        const cached = localStorage.getItem(CONVERSATIONS_CACHE_KEY);
-        return cached ? JSON.parse(cached) : [];
-    });
+    const [conversations, setConversations] = useState<Conversation[]>(() =>
+        readCachedConversations(userId, deviceId),
+    );
     const [historyOpen, setHistoryOpen] = useState(false);
     const [aboutOpen, setAboutOpen] = useState(false);
 
@@ -99,49 +110,31 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
 
     const loadConversations = useCallback(async () => {
         try {
-            const { data, error } = await supabase
-                .from("conversations")
-                .select("id, title, updated_at")
-                .eq("device_id", deviceId)
-                .order("updated_at", { ascending: false })
-                .limit(50);
-            
-            if (error) throw error;
-            if (data) {
-                setConversations(data);
-                localStorage.setItem(CONVERSATIONS_CACHE_KEY, JSON.stringify(data));
-            }
+            const list = await listCebaConversations(userId, deviceId);
+            setConversations(list);
         } catch (err) {
             console.error("Failed to load conversations:", err);
-            // We keep the cached ones
         }
-    }, [deviceId]);
+    }, [userId, deviceId]);
+
+    useEffect(() => {
+        void loadConversations();
+    }, [loadConversations]);
 
     const loadConversation = async (id: string) => {
-        const { data } = await supabase
-            .from("chat_messages")
-            .select("id, role, content, created_at")
-            .eq("conversation_id", id)
-            .order("created_at", { ascending: true });
-        if (data) {
-            setMessages(data.map((m) => ({ id: m.id, role: m.role as "user" | "assistant", content: m.content })));
-            setConversationId(id);
-        }
+        const loaded = await loadCebaMessages(id, userId, deviceId);
+        setMessages(loaded.map((m) => ({ id: m.id, role: m.role, content: m.content })));
+        setConversationId(id);
     };
 
-    const saveMessage = async (convId: string, role: string, content: string) => {
-        await supabase.from("chat_messages").insert({ conversation_id: convId, role, content });
+    const saveMessage = async (convId: string, role: "user" | "assistant", content: string) => {
+        await saveCebaMessage(convId, role, content, userId, deviceId);
     };
 
     const createConversation = async (title: string): Promise<string> => {
-        const { data } = await supabase
-            .from("conversations")
-            .insert({ device_id: deviceId, title })
-            .select("id")
-            .single();
-        if (!data) throw new Error("Failed to create conversation");
-        loadConversations();
-        return data.id;
+        const conv = await createCebaConversation(title, userId, deviceId);
+        setConversations((prev) => [conv, ...prev.filter((c) => c.id !== conv.id)]);
+        return conv.id;
     };
 
     const clearAttachments = useCallback(() => {
@@ -283,9 +276,7 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
             // Save assistant message
             const contentToSave = expandedOverride ?? assistantText;
             if (convId && contentToSave) {
-                saveMessage(convId, "assistant", contentToSave);
-                // Update conversation timestamp
-                supabase.from("conversations").update({ updated_at: new Date().toISOString() }).eq("id", convId).then(() => loadConversations());
+                void saveMessage(convId, "assistant", contentToSave).then(() => loadConversations());
             }
         } catch {
             toast.error("Failed to connect to BeeYield AI");
@@ -318,15 +309,16 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
     };
 
     const handleDeleteConversation = async (id: string) => {
-        await supabase.from("chat_messages").delete().eq("conversation_id", id);
-        await supabase.from("conversations").delete().eq("id", id);
+        await deleteCebaConversation(id, userId, deviceId);
         if (conversationId === id) resetChat();
-        loadConversations();
+        setConversations((prev) => prev.filter((c) => c.id !== id));
+        void loadConversations();
     };
 
     const handleRenameConversation = async (id: string, newTitle: string) => {
-        await supabase.from("conversations").update({ title: newTitle }).eq("id", id);
-        loadConversations();
+        await renameCebaConversation(id, newTitle, userId, deviceId);
+        setConversations((prev) => prev.map((c) => (c.id === id ? { ...c, title: newTitle } : c)));
+        void loadConversations();
     };
 
     // Note: We intentionally avoid auto-sending `initialMessage` from render/effects to keep

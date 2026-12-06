@@ -28,20 +28,22 @@ const ComparisonsView: React.FC = () => {
     const [isLoading, setIsLoading] = React.useState(false);
     const [isOffline, setIsOffline] = React.useState(false);
 
-    const LS_KEY = "beeyield_comparisons_cache_v1";
+    const LS_KEY = userId ? `beeyield_comparisons_cache_v1_${userId}` : "";
 
     const readCache = React.useCallback(() => {
+        if (!LS_KEY) return null;
         try {
             const raw = localStorage.getItem(LS_KEY);
             return raw ? JSON.parse(raw) : null;
         } catch { return null; }
-    }, []);
+    }, [LS_KEY]);
 
     const writeCache = React.useCallback((data: any) => {
+        if (!LS_KEY) return;
         try {
             localStorage.setItem(LS_KEY, JSON.stringify(data));
         } catch { /* ignore */ }
-    }, []);
+    }, [LS_KEY]);
 
     React.useEffect(() => {
         const loadApiaries = async () => {

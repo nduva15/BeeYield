@@ -2835,6 +2835,7 @@ export const beeyieldService = {
         latitude: input?.latitude !== undefined && input?.latitude !== "" ? Number(input.latitude) : null,
         longitude: input?.longitude !== undefined && input?.longitude !== "" ? Number(input.longitude) : null,
         forage_type: input?.forage_type || input?.primary_forage || null,
+        size_acres: input?.size_acres !== undefined && input?.size_acres !== "" ? Number(input.size_acres) : null,
         sun_exposure: input?.sun_exposure || null,
         notes: input?.notes || null,
         status: input?.status || "active",
@@ -2879,7 +2880,7 @@ export const beeyieldService = {
       const userId = await getBeeYieldUserId();
       if (!sb || !userId) throw new Error("Please sign in to update this apiary.");
       const patch: Record<string, any> = {};
-      for (const k of ["name", "location_name", "county", "region", "latitude", "longitude", "forage_type", "sun_exposure", "notes", "status"] as const) {
+      for (const k of ["name", "location_name", "county", "region", "latitude", "longitude", "forage_type", "size_acres", "sun_exposure", "notes", "status"] as const) {
         if ((input as any)?.[k] !== undefined) patch[k] = (input as any)[k];
       }
       let { data, error } = await sb.from("apiaries").update(patch).eq("id", id).eq("user_id", userId).select("*").single();

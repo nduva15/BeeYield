@@ -172,7 +172,7 @@ export default function ChatHistory({
                       <span className="block truncate text-xs">{c.title}</span>
                       <span className="block text-[10px] text-muted-foreground/60">{formatDate(c.updated_at)}</span>
                     </div>
-                    <div className="flex items-center gap-0.5 opacity-0 group-hover:opacity-100 transition-all">
+                    <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
                       <button
                         onClick={(e) => { e.stopPropagation(); startEdit(c); }}
                         className="text-muted-foreground hover:text-foreground p-0.5"

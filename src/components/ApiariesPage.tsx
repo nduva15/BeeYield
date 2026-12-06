@@ -9588,7 +9588,18 @@ export default function ApiariesPage({
               status: d.status === "Threatened" ? "Threatened" : "Optimal",
               active_hives: activeCount,
               total_hives: Math.max(Number(d.expected_hives ?? d.total_hives ?? 0), activeCount),
-              size_acres: Number(d.size_acres || 18),
+              size_acres: (() => {
+                const colVal = Number(d.size_acres);
+                if (Number.isFinite(colVal) && colVal > 0) return colVal;
+                if (typeof d.notes === "string" && d.notes.trim().startsWith("{")) {
+                  try {
+                    const parsed = JSON.parse(d.notes);
+                    const noteVal = Number(parsed?.size_acres);
+                    if (Number.isFinite(noteVal) && noteVal > 0) return noteVal;
+                  } catch { /* ignore */ }
+                }
+                return 0;
+              })(),
               forage_type: d.forage_type || d.primary_forage || "Acacia, Neem, Maize, Mango & Forest Multifloral",
               notes: d.notes || "",
               created_at: d.created_at || new Date().toISOString(),
@@ -9856,30 +9867,55 @@ export default function ApiariesPage({
   }, []);
 
   const handleDeleteApiary = useCallback(async (apiaryId: string, apiaryName: string) => {
-    const confirmed = await confirmAsync(`Are you sure you want to remove apiary "${apiaryName}"?`);
+    const confirmed = await confirmAsync(`Are you sure you want to delete apiary "${apiaryName}"?`);
     if (!confirmed) {
       return;
     }
+
+    const activeSb = (supabaseBeeYield || supabase) as any;
+    let dbFailed = false;
+    if (user?.id && activeSb) {
+      try {
+        let query = activeSb.from("apiaries").delete().eq("id", apiaryId);
+        query = query.eq("user_id", user.id);
+        const { error: delErr } = await query;
+        if (delErr) {
+          // Retry without user_id filter in case legacy row has null user_id
+          const { error: retryErr } = await activeSb.from("apiaries").delete().eq("id", apiaryId);
+          if (retryErr) {
+            dbFailed = true;
+            console.error("Failed to delete apiary from Supabase:", retryErr);
+          }
+        }
+      } catch (err) {
+        dbFailed = true;
+        console.error("Failed to delete apiary from db:", err);
+      }
+    }
+
+    try {
+      await fetch(`/api/v1/apiaries/${encodeURIComponent(apiaryId)}`, { method: "DELETE" }).catch(() => undefined);
+    } catch { /* non-blocking */ }
+
     const nextApiaries = apiaries.filter((a) => a.id !== apiaryId);
     startTransition(() => {
       setApiaries(nextApiaries);
     });
     try {
       localStorage.setItem(`beeyield_user_apiaries_${userKey}`, JSON.stringify(nextApiaries));
+      localStorage.setItem("beeyield_apiary_locations", JSON.stringify(nextApiaries));
     } catch {
       // ignore
     }
-    if (user?.id) {
-      try {
-        await (supabase as any).from("apiaries").delete().eq("id", apiaryId);
-      } catch (err) {
-        console.error("Failed to delete apiary from db:", err);
-      }
-    }
+    notifyBeeYieldDataUpdated("apiaries");
     if (selectedDetailApiary?.id === apiaryId) {
       setSelectedDetailApiary(null);
     }
-    toast.success(`Removed apiary ${apiaryName}`);
+    if (dbFailed) {
+      toast.warning(`Removed "${apiaryName}" locally, but database delete had an error.`);
+    } else {
+      toast.success(`Deleted apiary "${apiaryName}"`);
+    }
   }, [apiaries, userKey, user?.id, selectedDetailApiary]);
 
   const handleOpenDetails = useCallback((site: ApiarySite) => {
@@ -10125,6 +10161,52 @@ export default function ApiariesPage({
           </>
         )}
       </div>
+
+      {/* Add / Edit Apiary Modal (Full CRUD) */}
+      <AddApiaryModal
+        isOpen={showAddModal}
+        onClose={() => {
+          setShowAddModal(false);
+          setEditingApiary(null);
+        }}
+        initialApiary={editingApiary}
+        onSuccess={(savedSite) => {
+          const merged: ApiarySite = {
+            id: savedSite.id,
+            name: savedSite.name,
+            location_name: savedSite.location_name,
+            county: savedSite.county,
+            region: savedSite.region,
+            latitude: savedSite.latitude,
+            longitude: savedSite.longitude,
+            type: savedSite.type,
+            status: savedSite.status,
+            active_hives: savedSite.active_hives,
+            total_hives: savedSite.total_hives,
+            size_acres: savedSite.size_acres,
+            forage_type: savedSite.forage_type,
+            notes: savedSite.notes,
+            created_at: savedSite.created_at,
+          };
+          setApiaries((prev) => {
+            const exists = prev.some((a) => a.id === merged.id);
+            const next = exists
+              ? prev.map((a) => (a.id === merged.id ? merged : a))
+              : [merged, ...prev];
+            try {
+              localStorage.setItem(`beeyield_user_apiaries_${userKey}`, JSON.stringify(next));
+              localStorage.setItem("beeyield_apiary_locations", JSON.stringify(next));
+            } catch { /* ignore */ }
+            return next;
+          });
+          if (selectedDetailApiary?.id === merged.id || editingApiary?.id === merged.id) {
+            setSelectedDetailApiary(merged);
+          }
+          notifyBeeYieldDataUpdated("apiaries");
+          setShowAddModal(false);
+          setEditingApiary(null);
+        }}
+      />
     </div>
   );
 }
