@@ -12,7 +12,8 @@ ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS first_name TEXT;
 ALTER TABLE public.profiles ADD COLUMN IF NOT EXISTS last_name TEXT;
 
 -- 2. Fix apiary_code constraint
--- If it's NOT NULL, make it NULLable as its generation is handled by backend or we can add a default
+-- Ensure apiary_code exists and is nullable so inserts without it succeed
+ALTER TABLE public.apiaries ADD COLUMN IF NOT EXISTS apiary_code TEXT;
 ALTER TABLE public.apiaries ALTER COLUMN apiary_code DROP NOT NULL;
 
 -- 3. Update handle_new_user trigger function
