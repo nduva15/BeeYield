@@ -17,6 +17,29 @@ import { toast } from "sonner";
 import { autoSyncRecord } from "@/lib/integration-sync";
 import { useAuth } from "@/contexts/AuthContext";
 import beeyieldService from "@/services/beeyieldService";
+import {
+  getEdgeRuntimeStatus,
+  loadEdgeAcousticRuntime,
+  type AcousticConditioningContext,
+  type BeeSubspecies,
+  type EdgeRuntimeStatus,
+  type HiveBoxType,
+  type MicPlacement,
+} from "@/lib/bee-sound-runtime";
+import { LiveAcousticCoach, type LiveQualityMetrics } from "@/lib/bee-sound-live-coach";
+import {
+  buildCebaAcousticPrompt,
+  buildDeterministicCebaAcousticBriefing,
+  computeApiaryCrossHiveDifferential,
+  getFieldTriageQuestions,
+  type RecentInspectionSummary,
+} from "@/lib/bee-sound-ceba";
+import {
+  AcousticDomainControls,
+  CebaTriageChecklistStrip,
+  GroundTruthVerificationCard,
+  LiveQualityCoachStrip,
+} from "@/components/beeyield/AcousticV3Extensions";
 
 type SavedAnalysis = {
   id: string;
@@ -205,6 +228,16 @@ export default function SoundAnalysis({
   const [aiLoading, setAiLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [history, setHistory] = useState<SavedAnalysis[]>([]);
+  const [savedScanId, setSavedScanId] = useState<string | null>(null);
+  const [subspecies, setSubspecies] = useState<BeeSubspecies>("apis_mellifera_scutellata");
+  const [hiveType, setHiveType] = useState<HiveBoxType>("Langstroth");
+  const [micPlacement, setMicPlacement] = useState<MicPlacement>("entrance");
+  const [ambientTemp, setAmbientTemp] = useState<string>("26");
+  const [runtimeStatus, setRuntimeStatus] = useState<EdgeRuntimeStatus>(() => getEdgeRuntimeStatus());
+  const [liveMetrics, setLiveMetrics] = useState<LiveQualityMetrics | null>(null);
+  const [triageAnswers, setTriageAnswers] = useState<Record<string, string>>({});
+  const [recentInspections, setRecentInspections] = useState<RecentInspectionSummary[]>([]);
+  const coachRef = useRef<LiveAcousticCoach | null>(null);
 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
@@ -303,19 +336,83 @@ export default function SoundAnalysis({
     };
   }, [user]);
 
+  const conditioning = useMemo<AcousticConditioningContext>(() => {
+    const n = Number(ambientTemp);
+    return {
+      subspecies,
+      hiveType,
+      micPlacement,
+      ambientTempC: ambientTemp.trim() !== "" && Number.isFinite(n) ? n : null,
+      recordedHour: new Date().getHours(),
+    };
+  }, [subspecies, hiveType, micPlacement, ambientTemp]);
+
+  const activeHiveObj = useMemo(
+    () => userHives.find((h) => h.code === hiveLabel || h.id === hiveLabel) || null,
+    [userHives, hiveLabel],
+  );
+
+  useEffect(() => {
+    void loadEdgeAcousticRuntime().then(setRuntimeStatus);
+  }, []);
+
+  useEffect(() => {
+    if (!activeHiveObj?.id || !user?.id) {
+      setRecentInspections([]);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const { data } = await (supabase as any)
+          .from("inspections")
+          .select("id,date,health_status,health_rating,queen_seen,eggs_seen,queen_cells_seen,varroa_mite_count,brood_pattern,notes")
+          .eq("hive_id", activeHiveObj.id)
+          .order("date", { ascending: false })
+          .limit(3);
+        if (!cancelled && Array.isArray(data)) setRecentInspections(data);
+      } catch {
+        if (!cancelled) setRecentInspections([]);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [activeHiveObj?.id, user?.id]);
+
   const loadHistory = useCallback(async () => {
-    const { data } = await supabase
+    let query = supabase
       .from("sound_analyses")
       .select("id,hive_label,recorded_at,duration_sec,health_state,health_confidence,piping_detected,piping_confidence,segments,features,disease_predictions,ai_insights,notes")
-      .eq("device_id", deviceId)
       .order("recorded_at", { ascending: false })
       .limit(40);
+    if (user?.id) {
+      query = query.eq("user_id", user.id);
+    } else {
+      query = query.eq("device_id", deviceId);
+    }
+    const { data } = await query;
     setHistory((data as SavedAnalysis[]) ?? []);
-  }, [deviceId]);
+  }, [deviceId, user?.id]);
 
   const baselineDrift = useMemo(
     () => (result ? computeHiveBaselineDrift(result, hiveLabel, history) : null),
     [result, hiveLabel, history],
+  );
+
+  const crossHiveDiff = useMemo(
+    () =>
+      result
+        ? computeApiaryCrossHiveDifferential(
+            hiveLabel,
+            result.health.inconclusive ? "Inconclusive" : result.health.state,
+            history,
+          )
+        : null,
+    [result, hiveLabel, history],
+  );
+
+  const triageQuestions = useMemo(
+    () => (result ? getFieldTriageQuestions(result) : []),
+    [result],
   );
 
   useEffect(() => { if (isOpen) void loadHistory(); }, [isOpen, loadHistory]);
@@ -325,6 +422,9 @@ export default function SoundAnalysis({
     if (timerRef.current) clearInterval(timerRef.current);
     rafRef.current = null;
     timerRef.current = null;
+    coachRef.current?.stop();
+    coachRef.current = null;
+    setLiveMetrics(null);
     streamRef.current?.getTracks().forEach((t) => t.stop());
     streamRef.current = null;
     void audioCtxRef.current?.close();
@@ -382,10 +482,17 @@ export default function SoundAnalysis({
   const runAnalysis = async (blob: Blob) => {
     setAnalyzing(true);
     setAiText("");
+    setSavedScanId(null);
+    setTriageAnswers({});
     try {
-      const res = await analyzeBlob(blob);
+      const res = await analyzeBlob(blob, conditioning);
       setResult(res);
-      toast.success(`Acoustic scan complete — ${res.health.state}`);
+      setRuntimeStatus(getEdgeRuntimeStatus());
+      toast.success(
+        res.health.inconclusive
+          ? "Recording inconclusive — see quality guidance"
+          : `Acoustic scan complete — ${res.health.state} (${Math.round(res.health.confidence * 100)}%)`,
+      );
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Could not decode this audio");
     } finally {
@@ -407,6 +514,9 @@ export default function SoundAnalysis({
       analyser.fftSize = 2048;
       ctx.createMediaStreamSource(stream).connect(analyser);
       drawLive(analyser);
+      const coach = new LiveAcousticCoach();
+      coachRef.current = coach;
+      coach.start(stream, (m) => setLiveMetrics(m));
 
       const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
       const rec = new MediaRecorder(stream, { mimeType: mime });
@@ -436,40 +546,52 @@ export default function SoundAnalysis({
     if (!result) return;
     setAiLoading(true);
     setAiText("");
-    const a = result.aggregate;
-    const q = result.quality;
-    const top = result.diseases
-      .slice(0, 5)
-      .map(
-        (d) =>
-          `${d.name} ${(d.score * 100).toFixed(0)}% [${d.evidenceTier === "validated-acoustic" ? "validated-acoustic" : "correlative-advisory"}]`,
-      )
-      .join(", ");
-    const prompt = `Act as BeeYield's scientific honeybee bioacoustics advisor. Interpret this on-device acoustic scan (STFT N_FFT=1024 / hop=256 Welch PSD, zero-phase Butterworth 100 Hz–8 kHz bandpass, 22.05 kHz, YIN f0 + HNR, 13-D gain-invariant MFCC/Δ-MFCC model).
-
-STRICT SCIENTIFIC RULE: Do NOT diagnose American Foulbrood (AFB), European Foulbrood (EFB), Nosemosis, Chalkbrood, or Varroa solely from sound. Clearly separate validated bioacoustic markers (queenless OSBH 500/250 Hz shift, harmonic tooting/quacking piping, defensive hissing, high-band agitation) from correlative advisories that require physical comb/brood inspection.
-
-Hive: ${hiveLabel}
-Duration analysed: ${result.durationSec} s across ${result.segments.length} windows
-Signal quality: grade ${q.qualityGrade.toUpperCase()} · SNR ${q.snrDb.toFixed(1)} dB · HNR ${q.hnrDb.toFixed(1)} dB · clipping ${(q.clippingRatio * 100).toFixed(2)}%${q.mainsHumDetected ? ` · ${q.mainsHumHz} Hz mains hum detected` : ""}${result.health.inconclusive ? ` · ABSTAINED (${result.health.inconclusiveReason})` : ""}
-Acoustic clade estimate: ${result.species.name} (${(result.species.confidence * 100).toFixed(0)}%${result.species.abstained ? ", abstained" : ""})
-Health classification: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%) over ${result.health.windowsAnalyzed} bee-gated windows (${result.health.windowsRejected} rejected, bee presence ${(result.health.beeConfidence * 100).toFixed(0)}%)
-Class probabilities: ${Object.entries(result.health.probabilities).map(([k, v]) => `${k} ${(v * 100).toFixed(0)}%`).join(", ")}
-OSBH 500/250 Hz ratio: ${result.osbh.ratio.toFixed(2)} (${result.osbh.state}, alert ≥ 0.60)
-Queen piping: ${result.piping.detected ? `detected (${result.piping.tootingEvents} tooting, ${result.piping.quackingEvents} quacking, peak ${result.piping.peakHarmonicHz ?? "n/a"} Hz, confidence ${(result.piping.confidence * 100).toFixed(0)}%)` : "not detected"}
-Defensive hissing: ${result.hissing.detected ? `detected in ${result.hissing.events} window(s) (${(result.hissing.confidence * 100).toFixed(0)}%)` : "not detected"}
-YIN fundamental pitch: ${a.fundamentalHz > 0 ? `${a.fundamentalHz.toFixed(0)} ± ${a.fundamentalIqrHz.toFixed(0)} Hz` : "unvoiced"} · harmonicity ${(a.harmonicity * 100).toFixed(0)}% · dominant peak ${a.dominantFreq.toFixed(0)} Hz
-Spectral centroid: ${a.spectralCentroid.toFixed(0)} Hz · rolloff(85%): ${a.spectralRolloff.toFixed(0)} Hz · flatness: ${a.spectralFlatness.toFixed(3)} · entropy: ${a.spectralEntropy.toFixed(3)} · flux: ${a.spectralFlux.toFixed(3)}
-Band energy distribution: ${Object.entries(a.bandEnergy).map(([k, v]) => `${k}Hz ${(v * 100).toFixed(0)}%`).join(", ")}
-Per-hive longitudinal baseline: ${baselineDrift?.summary ?? "unavailable"}
-Evidence-tiered findings: ${top}
-Beekeeper notes: ${notes || "none"}
-
-Give: (1) a plain-language verdict accounting for signal quality/abstention, (2) interpretation of the validated acoustic markers and longitudinal drift, (3) exact physical inspection checklist for the apiarist to confirm any correlative advisory, (4) management plan suited to East African beekeeping conditions, (5) re-scan schedule.`;
+    const drift = baselineDrift ?? computeHiveBaselineDrift(result, hiveLabel, history);
+    const crossHive =
+      crossHiveDiff ??
+      computeApiaryCrossHiveDifferential(
+        hiveLabel,
+        result.health.inconclusive ? "Inconclusive" : result.health.state,
+        history,
+      );
+    const packet = {
+      hiveLabel: hiveLabel || "Hive",
+      apiaryName: activeHiveObj?.apiary_name,
+      analysis: result,
+      drift,
+      conditioning,
+      runtime: runtimeStatus,
+      recentInspections,
+      crossHive,
+    };
+    const prompt = buildCebaAcousticPrompt(packet, {
+      ...triageAnswers,
+      ...(notes.trim() ? { beekeeper_notes: notes.trim() } : {}),
+    });
     try {
-      await streamBeeGpt(prompt, setAiText);
+      const apiRes = await fetch("/api/v1/acoustic/ceba-triage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ prompt }),
+      });
+      if (apiRes.ok) {
+        const data = await apiRes.json();
+        if (data?.ok && data?.analysis) {
+          setAiText(data.analysis);
+          setAiLoading(false);
+          return;
+        }
+      }
     } catch {
-      toast.error("AI interpretation failed");
+      // Fall through to streaming Ceba AI
+    }
+    try {
+      const streamed = await streamBeeGpt(prompt, setAiText);
+      if (!streamed || streamed.trim().length < 40) {
+        setAiText(buildDeterministicCebaAcousticBriefing(packet));
+      }
+    } catch {
+      setAiText(buildDeterministicCebaAcousticBriefing(packet));
     } finally {
       setAiLoading(false);
     }
@@ -478,17 +600,25 @@ Give: (1) a plain-language verdict accounting for signal quality/abstention, (2)
   const save = async () => {
     if (!result) return;
     setSaving(true);
-    const { data: saved, error } = await supabase.from("sound_analyses").insert({
+    const { data: saved, error } = await (supabase as any).from("sound_analyses").insert({
+      ...(user?.id ? { user_id: user.id } : {}),
+      ...(activeHiveObj?.id && /^[0-9a-f-]{36}$/i.test(activeHiveObj.id) ? { hive_id: activeHiveObj.id } : {}),
       device_id: deviceId,
       hive_label: hiveLabel,
       duration_sec: result.durationSec,
       sample_rate: result.sampleRate,
       segments: result.segments.length,
-      health_state: result.health.state,
+      health_state: result.health.inconclusive ? "Inconclusive" : result.health.state,
       health_confidence: result.health.confidence,
       piping_detected: result.piping.detected,
       piping_confidence: result.piping.confidence,
       inference_mode: result.inferenceMode,
+      hive_type: hiveType,
+      subspecies,
+      mic_placement: micPlacement,
+      ambient_temp_c: conditioning.ambientTempC ?? null,
+      baseline_drift_score: baselineDrift?.status === "ready" ? baselineDrift.driftScore : null,
+      model_version: runtimeStatus.version,
       features: {
         aggregate: result.aggregate,
         quality: result.quality,
@@ -510,6 +640,7 @@ Give: (1) a plain-language verdict accounting for signal quality/abstention, (2)
     }).select("id").single();
     setSaving(false);
     if (error) { toast.error(error.message); return; }
+    if (saved?.id) setSavedScanId(saved.id);
     toast.success("Scan archived");
     void autoSyncRecord({
       deviceId,
@@ -620,6 +751,21 @@ Give: (1) a plain-language verdict accounting for signal quality/abstention, (2)
                 {recording ? `Recording ${elapsed}s` : analyzing ? "Analysing…" : result ? "Scan complete" : "Scanner standby"}
               </span>
             </div>
+          </div>
+
+          <div className="mb-3 space-y-2.5">
+            <AcousticDomainControls
+              subspecies={subspecies}
+              onSubspeciesChange={setSubspecies}
+              hiveType={hiveType}
+              onHiveTypeChange={setHiveType}
+              micPlacement={micPlacement}
+              onMicPlacementChange={setMicPlacement}
+              ambientTemp={ambientTemp}
+              onAmbientTempChange={setAmbientTemp}
+              runtimeStatus={runtimeStatus}
+            />
+            {recording && <LiveQualityCoachStrip metrics={liveMetrics} />}
           </div>
 
           <div className="rounded-lg border border-border bg-background p-3 mb-4">
@@ -880,13 +1026,32 @@ Give: (1) a plain-language verdict accounting for signal quality/abstention, (2)
               </button>
             </div>
 
-            <ModelCard />
+            <CebaTriageChecklistStrip
+              questions={triageQuestions}
+              answers={triageAnswers}
+              onAnswer={(id, ans) => setTriageAnswers((prev) => ({ ...prev, [id]: ans }))}
+              crossHive={crossHiveDiff}
+              onAskCeba={runAi}
+              loading={aiLoading}
+            />
 
             {aiText && (
               <div className="rounded-xl border border-honey/20 bg-card p-4">
                 <MarkdownRenderer content={aiText} />
               </div>
             )}
+
+            <GroundTruthVerificationCard
+              analysis={result}
+              hiveLabel={hiveLabel}
+              hiveId={activeHiveObj?.id && /^[0-9a-f-]{36}$/i.test(activeHiveObj.id) ? activeHiveObj.id : null}
+              soundAnalysisId={savedScanId}
+              conditioning={conditioning}
+              runtimeStatus={runtimeStatus}
+              userId={user?.id}
+            />
+
+            <ModelCard />
           </div>
         )}
 

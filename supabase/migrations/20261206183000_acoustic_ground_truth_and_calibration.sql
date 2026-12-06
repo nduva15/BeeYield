@@ -19,6 +19,8 @@ CREATE TABLE IF NOT EXISTS public.sound_analyses (
     hive_label TEXT NOT NULL DEFAULT 'Hive',
     recorded_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     duration_sec DOUBLE PRECISION NOT NULL DEFAULT 0,
+    sample_rate INTEGER DEFAULT 22050,
+    inference_mode TEXT DEFAULT 'conditioned-dsp-gaussian-v3',
     health_state TEXT NOT NULL DEFAULT 'Unknown',
     health_confidence DOUBLE PRECISION NOT NULL DEFAULT 0,
     piping_detected BOOLEAN NOT NULL DEFAULT FALSE,
@@ -43,6 +45,8 @@ CREATE TABLE IF NOT EXISTS public.sound_analyses (
 
 ALTER TABLE public.sound_analyses
     ADD COLUMN IF NOT EXISTS user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE,
+    ADD COLUMN IF NOT EXISTS sample_rate INTEGER DEFAULT 22050,
+    ADD COLUMN IF NOT EXISTS inference_mode TEXT DEFAULT 'conditioned-dsp-gaussian-v3',
     ADD COLUMN IF NOT EXISTS hive_id UUID REFERENCES public.hives(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS apiary_id UUID REFERENCES public.apiaries(id) ON DELETE SET NULL,
     ADD COLUMN IF NOT EXISTS hive_type TEXT DEFAULT 'Langstroth',
@@ -62,6 +66,29 @@ CREATE INDEX IF NOT EXISTS idx_sound_analyses_hive_time
     ON public.sound_analyses (hive_id, recorded_at DESC);
 CREATE INDEX IF NOT EXISTS idx_sound_analyses_apiary_time
     ON public.sound_analyses (apiary_id, recorded_at DESC);
+
+ALTER TABLE public.sound_analyses
+    ALTER COLUMN user_id SET DEFAULT auth.uid();
+
+CREATE OR REPLACE FUNCTION public.beeyield_autofill_sound_analysis_user_id()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+SECURITY INVOKER
+SET search_path = public
+AS $$
+BEGIN
+    IF NEW.user_id IS NULL THEN
+        NEW.user_id := auth.uid();
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_sound_analyses_autofill_user_id ON public.sound_analyses;
+CREATE TRIGGER trg_sound_analyses_autofill_user_id
+    BEFORE INSERT ON public.sound_analyses
+    FOR EACH ROW
+    EXECUTE FUNCTION public.beeyield_autofill_sound_analysis_user_id();
 
 ALTER TABLE public.sound_analyses ENABLE ROW LEVEL SECURITY;
 

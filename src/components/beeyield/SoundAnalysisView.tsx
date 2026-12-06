@@ -350,20 +350,13 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                 // Fall through to streaming Ceba AI or deterministic scientific briefing
             }
 
-            // 2. Fallback to streaming BeeGPT if configured, else instant deterministic scientific briefing
+            // 2. Fallback to streaming BeeGPT (Ceba AI), else instant deterministic scientific briefing
             let streamed = '';
             try {
-                await new Promise<void>((resolve, reject) => {
-                    void streamBeeGpt({
-                        messages: [{ role: 'user', content: prompt }],
-                        onDelta: (chunk) => {
-                            streamed += chunk;
-                            setCebaResponse(streamed);
-                            setCebaProvider('Ceba AI Live Stream');
-                        },
-                        onDone: () => resolve(),
-                        onError: (err) => reject(err),
-                    });
+                streamed = await streamBeeGpt(prompt, (chunkText) => {
+                    streamed = chunkText;
+                    setCebaResponse(chunkText);
+                    setCebaProvider('Ceba AI Live Stream');
                 });
                 if (streamed.trim().length > 40) {
                     setCebaLoading(false);
