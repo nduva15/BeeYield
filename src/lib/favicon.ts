@@ -10,24 +10,8 @@ interface LinkSpec {
 
 const FAVICON_LINKS: LinkSpec[] = [
   {
-    selector: 'link[rel="icon"][href="/favicon.ico"]',
-    attrs: { rel: "icon", href: "/favicon.ico", sizes: "any" },
-  },
-  {
-    selector: 'link[rel="icon"][type="image/svg+xml"]',
-    attrs: { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
-  },
-  {
     selector: 'link[rel="icon"][sizes="48x48"]',
     attrs: { rel: "icon", type: "image/png", sizes: "48x48", href: "/favicon-48x48.png" },
-  },
-  {
-    selector: 'link[rel="icon"][sizes="32x32"]',
-    attrs: { rel: "icon", type: "image/png", sizes: "32x32", href: "/favicon-32x32.png" },
-  },
-  {
-    selector: 'link[rel="icon"][sizes="16x16"]',
-    attrs: { rel: "icon", type: "image/png", sizes: "16x16", href: "/favicon-16x16.png" },
   },
   {
     selector: 'link[rel="icon"][sizes="192x192"]',
@@ -38,12 +22,20 @@ const FAVICON_LINKS: LinkSpec[] = [
     attrs: { rel: "icon", type: "image/png", sizes: "512x512", href: "/favicon-512.png" },
   },
   {
-    selector: 'link[rel="apple-touch-icon"]',
-    attrs: { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
+    selector: 'link[rel="icon"][type="image/svg+xml"]',
+    attrs: { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" },
+  },
+  {
+    selector: 'link[rel="icon"][href="/favicon.ico"]',
+    attrs: { rel: "icon", type: "image/x-icon", href: "/favicon.ico", sizes: "any" },
   },
   {
     selector: 'link[rel="shortcut icon"]',
-    attrs: { rel: "shortcut icon", href: "/favicon.ico" },
+    attrs: { rel: "shortcut icon", type: "image/x-icon", href: "/favicon.ico" },
+  },
+  {
+    selector: 'link[rel="apple-touch-icon"]',
+    attrs: { rel: "apple-touch-icon", sizes: "180x180", href: "/apple-touch-icon.png" },
   },
   {
     selector: 'link[rel="manifest"]',
