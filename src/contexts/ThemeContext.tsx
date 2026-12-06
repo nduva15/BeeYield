@@ -29,11 +29,10 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
     const storageKey = "beeyield_theme_v1";
     const [theme, setThemeState] = useState<ThemeMode>(() => {
         const saved = window.localStorage.getItem(storageKey);
-        if (saved === "sunlight") {
+        if (saved === "sunlight" || saved === "dark") {
             window.localStorage.setItem(storageKey, "light");
-            return "light";
         }
-        return saved === "dark" ? "dark" : "light";
+        return "light";
     });
 
     useEffect(() => {

@@ -23,6 +23,8 @@
   <link rel="shortcut icon" href="/favicon.ico" />
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#00A35F" />
+  <meta name="color-scheme" content="light only" />
+  <meta name="supported-color-schemes" content="light" />
   <link rel="preload" as="image" href="/logo.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <script>
@@ -30,11 +32,11 @@
       try {
         var t = localStorage.getItem('beeyield_theme_v1');
         if (t === 'dark') {
-          document.documentElement.classList.add('dark');
-          document.documentElement.style.backgroundColor = '#14110f';
-        } else if (t === 'sunlight') {
-          document.documentElement.classList.add('sunlight');
+          localStorage.setItem('beeyield_theme_v1', 'light');
         }
+        document.documentElement.classList.remove('dark');
+        document.documentElement.classList.add('light');
+        document.documentElement.style.removeProperty('background-color');
       } catch (e) {}
     })();
   </script>
