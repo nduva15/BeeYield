@@ -80,6 +80,18 @@ import AddApiaryModal from "@/components/AddApiaryModal";
 import { AddHiveModal } from "@/components/AddHiveModal";
 import NewRecordModal from "./NewRecordModal";
 import { FieldTimezoneIndicator } from "@/components/telemetry/FieldTimezoneIndicator";
+import { toast } from "sonner";
+import {
+  CEBA_NOTIS_EVENT,
+  type CebaBriefingPreference,
+  type CebaNotification,
+  getCebaBriefingPreference,
+  getCebaNotifications,
+  markAllCebaNotificationsRead,
+  markCebaNotificationRead,
+  runCebaDailyBriefing,
+  setCebaBriefingPreference,
+} from "@/services/cebaDailyBriefingService";
 
 
 interface DashboardHeaderProps {
@@ -151,6 +163,64 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const userEmail = activeUser?.email || "";
   const userName = (userFullName || userEmail?.split("@")[0] || "Beekeeper").split(" ")[0];
   const effectiveUserId = activeUser?.id || "";
+
+  const [cebaNotis, setCebaNotis] = React.useState<CebaNotification[]>([]);
+  const [briefingPref, setBriefingPref] = React.useState<CebaBriefingPreference>({ enabled: true, time: "07:00" });
+  const [runningBriefing, setRunningBriefing] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!effectiveUserId) {
+      setCebaNotis([]);
+      return;
+    }
+
+    const syncLocal = () => {
+      setCebaNotis(getCebaNotifications(effectiveUserId));
+      setBriefingPref(getCebaBriefingPreference(effectiveUserId));
+    };
+    syncLocal();
+
+    const checkDailyBriefing = async () => {
+      const created = await runCebaDailyBriefing(effectiveUserId, { farmerName: userName });
+      if (created) {
+        setCebaNotis(getCebaNotifications(effectiveUserId));
+        toast.info(`CEBA AI Daily Update: ${created.summary}`);
+      }
+    };
+
+    void checkDailyBriefing();
+    const timer = window.setInterval(() => {
+      void checkDailyBriefing();
+    }, 60000);
+
+    window.addEventListener(CEBA_NOTIS_EVENT, syncLocal);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener(CEBA_NOTIS_EVENT, syncLocal);
+    };
+  }, [effectiveUserId, userName]);
+
+  const handleRunBriefingNow = async () => {
+    if (!effectiveUserId || runningBriefing) return;
+    setRunningBriefing(true);
+    try {
+      const created = await runCebaDailyBriefing(effectiveUserId, { force: true, farmerName: userName });
+      if (created) {
+        setCebaNotis(getCebaNotifications(effectiveUserId));
+        toast.success("CEBA AI apiary & weather briefing added to notifications");
+      }
+    } catch {
+      toast.error("Could not generate CEBA AI update");
+    } finally {
+      setRunningBriefing(false);
+    }
+  };
+
+  const unreadCebaCount = React.useMemo(
+    () => cebaNotis.filter((n) => !n.read).length,
+    [cebaNotis]
+  );
+  const totalBadgeCount = unreadCebaCount + alerts.length;
 
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(() => {
     return (
@@ -476,65 +546,149 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               title="View Alerts & Notifications"
             >
               <Bell className="w-4 h-4 text-stone-600 dark:text-stone-300 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" />
-              {alerts.length > 0 && (
-                <div className="absolute top-2.5 right-2.5 w-2 h-2 bg-amber-500 rounded-full shadow-[0_0_8px_rgba(245,158,11,0.6)] animate-pulse" />
+              {totalBadgeCount > 0 && (
+                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                  {totalBadgeCount > 9 ? "9+" : totalBadgeCount}
+                </span>
               )}
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-80 sm:w-96 rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-50 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
+            className="w-80 sm:w-[400px] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-50 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
           >
-            <div className="px-4 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/10 rounded-2xl mb-2.5 border border-amber-500/25 flex items-center justify-between">
+            <div className="px-4 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/10 rounded-2xl mb-2.5 border border-amber-500/25 flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-xs">
-                  <ShieldCheck className="w-5 h-5" />
+                  <Sparkles className="w-5 h-5" />
                 </div>
                 <div>
                   <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white">
-                    Alerts & Data
+                    CEBA AI Updates &amp; Alerts
                   </p>
                   <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
-                    {alerts.length} active updates
+                    {totalBadgeCount} unread · Daily at {briefingPref.time}
                   </p>
                 </div>
               </div>
-              {alerts.length > 0 && (
-                <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" />
+              {unreadCebaCount > 0 && effectiveUserId && (
+                <button
+                  type="button"
+                  onClick={() => setCebaNotis(markAllCebaNotificationsRead(effectiveUserId))}
+                  className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline shrink-0"
+                >
+                  Mark read
+                </button>
               )}
             </div>
-            <div className="space-y-1 max-h-72 overflow-y-auto custom-scrollbar">
-              {alerts.length > 0 ? (
-                alerts.map((n) => (
-                  <DropdownMenuItem
-                    key={n.id}
-                    className="flex items-start gap-3 px-3.5 py-3 rounded-2xl hover:bg-amber-50/80 dark:hover:bg-stone-800/80 transition-colors cursor-pointer border border-transparent hover:border-amber-200/60 dark:hover:border-stone-700/60"
-                  >
-                    <div
-                      className={cn(
-                        "w-2 h-2 rounded-full mt-1.5 flex-shrink-0",
-                        n.severity === "critical" ? "bg-red-500" : "bg-amber-500",
-                      )}
-                    />
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
-                        {n.message}
+
+            {/* Daily Briefing Time & Manual Trigger Bar */}
+            {effectiveUserId && (
+              <div className="mb-2.5 px-3 py-2 rounded-2xl bg-stone-50 dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 flex items-center justify-between gap-2 text-[11px]">
+                <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300 font-medium">
+                  <span>Daily weather/hive brief:</span>
+                  <input
+                    type="time"
+                    value={briefingPref.time}
+                    onChange={(e) => {
+                      const next = setCebaBriefingPreference(effectiveUserId, { time: e.target.value, enabled: true });
+                      setBriefingPref(next);
+                      toast.success(`Daily CEBA AI briefing set for ${next.time}`);
+                    }}
+                    className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg px-1.5 py-0.5 text-[11px] font-mono font-semibold text-stone-900 dark:text-stone-100"
+                  />
+                </label>
+                <button
+                  type="button"
+                  onClick={() => void handleRunBriefingNow()}
+                  disabled={runningBriefing}
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] disabled:opacity-50 transition-colors shrink-0"
+                >
+                  {runningBriefing ? "Running..." : "Run Now"}
+                </button>
+              </div>
+            )}
+
+            <div className="space-y-1.5 max-h-80 overflow-y-auto custom-scrollbar">
+              {cebaNotis.map((n) => (
+                <DropdownMenuItem
+                  key={n.id}
+                  onSelect={() => {
+                    if (effectiveUserId) {
+                      setCebaNotis(markCebaNotificationRead(effectiveUserId, n.id));
+                    }
+                    onTabChange("assistant");
+                  }}
+                  className={cn(
+                    "flex items-start gap-3 px-3.5 py-3 rounded-2xl transition-colors cursor-pointer border",
+                    n.read
+                      ? "border-transparent hover:bg-stone-50 dark:hover:bg-stone-800/60"
+                      : "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-800/40 hover:bg-amber-50 dark:hover:bg-stone-800/80"
+                  )}
+                >
+                  <div
+                    className={cn(
+                      "w-2 h-2 rounded-full mt-1.5 flex-shrink-0",
+                      n.severity === "critical"
+                        ? "bg-red-500"
+                        : n.severity === "warning"
+                        ? "bg-amber-500"
+                        : "bg-emerald-500"
+                    )}
+                  />
+                  <div className="flex-1 min-w-0 space-y-0.5">
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
+                        {n.title}
                       </p>
-                      <span className="text-[10px] text-stone-500 dark:text-stone-400">
-                        {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
-                      </span>
+                      {!n.read && (
+                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
+                          New
+                        </span>
+                      )}
                     </div>
-                  </DropdownMenuItem>
-                ))
-              ) : (
-                <div className="py-8 text-center space-y-1">
+                    <p className="text-[11px] text-stone-600 dark:text-stone-300 line-clamp-2">
+                      {n.summary}
+                    </p>
+                    <span className="block text-[10px] text-stone-400">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Open in CEBA AI →
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+              ))}
+
+              {alerts.map((n) => (
+                <DropdownMenuItem
+                  key={n.id}
+                  onSelect={() => onTabChange("sensor-alerts")}
+                  className="flex items-start gap-3 px-3.5 py-3 rounded-2xl hover:bg-amber-50/80 dark:hover:bg-stone-800/80 transition-colors cursor-pointer border border-transparent hover:border-amber-200/60 dark:hover:border-stone-700/60"
+                >
+                  <div
+                    className={cn(
+                      "w-2 h-2 rounded-full mt-1.5 flex-shrink-0",
+                      n.severity === "critical" ? "bg-red-500" : "bg-amber-500",
+                    )}
+                  />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
+                      {n.message}
+                    </p>
+                    <span className="text-[10px] text-stone-500 dark:text-stone-400">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                    </span>
+                  </div>
+                </DropdownMenuItem>
+              ))}
+
+              {cebaNotis.length === 0 && alerts.length === 0 && (
+                <div className="py-8 text-center space-y-1.5">
                   <Activity className="w-8 h-8 text-stone-400/60 mx-auto mb-1" />
                   <p className="text-xs font-medium text-stone-600 dark:text-stone-300">
                     All Systems Optimal
                   </p>
                   <p className="text-[10px] text-stone-400">
-                    No active alerts across monitored apiaries
+                    Click &ldquo;Run Now&rdquo; for an instant CEBA AI weather &amp; hive update.
                   </p>
                 </div>
               )}
