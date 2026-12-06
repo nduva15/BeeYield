@@ -20,6 +20,7 @@ import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 
 import CebaLoginForm from '@/components/auth/ceba/CebaLoginForm';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 import CebaRegisterForm from '@/components/auth/ceba/CebaRegisterForm';
 import CebaForgotPasswordForm from '@/components/auth/ceba/CebaForgotPasswordForm';
 
@@ -37,7 +38,9 @@ const AdminAuth = () => {
 
     const userRole = activeUser?.user_metadata?.role || 'user';
     const isSuperAdminEmail = [SUPER_ADMIN_EMAIL.toLowerCase()].includes(activeUser?.email?.toLowerCase() || '');
-    const isAdmin = Boolean(activeUser) && (userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail);
+    const isAdmin = Boolean(activeUser) && isEmailVerifiedUser(activeUser) && (userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail);
+    const justVerified = searchParams.get('verified') === '1';
+    const verifyRequired = searchParams.get('verify_required') === '1';
 
     useEffect(() => {
         if (!loading && isAdmin) {
@@ -154,6 +157,17 @@ const AdminAuth = () => {
                                     <LogOut className="w-3.5 h-3.5" />
                                     {switchingAccount ? 'Signing out...' : 'Sign Out'}
                                 </Button>
+                            </div>
+                        )}
+
+                        {justVerified && (
+                            <div className="mb-5 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+                                Your email is verified! You can sign in below.
+                            </div>
+                        )}
+                        {verifyRequired && !justVerified && (
+                            <div className="mb-5 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                                Please verify your email address before signing in.
                             </div>
                         )}
 

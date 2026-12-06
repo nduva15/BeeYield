@@ -30,6 +30,7 @@ import {
   EyeOff,
 } from "lucide-react";
 import { useShopAuth } from "@/hooks/use-shop-auth";
+import { VerificationSentPanel, UnverifiedEmailBanner } from "@/components/auth/EmailVerificationNotice";
 import { toast } from "sonner";
 
 interface ShopAuthModalProps {
@@ -67,6 +68,8 @@ export default function ShopAuthModal({
 
   // Sign In Form State
   const [signInEmail, setSignInEmail] = useState("");
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null);
+  const [pendingVerificationEmail, setPendingVerificationEmail] = useState<string | null>(null);
   const [signInPassword, setSignInPassword] = useState("");
 
   // Sign Up Form State
@@ -90,6 +93,7 @@ export default function ShopAuthModal({
       return;
     }
 
+    setUnverifiedEmail(null);
     setLoading(true);
     const res = await signIn({ email: signInEmail, password: signInPassword });
     setLoading(false);
@@ -97,6 +101,9 @@ export default function ShopAuthModal({
     if (res.success) {
       toast.success("Welcome to BeeYield Store!");
       onClose();
+    } else if (res.emailNotConfirmed) {
+      setUnverifiedEmail(res.email || signInEmail.trim());
+      toast.error("Please verify your email before signing in.");
     } else {
       toast.error(res.error || "Failed to sign in. Please check your credentials.");
     }
@@ -135,8 +142,17 @@ export default function ShopAuthModal({
     setLoading(false);
 
     if (res.success) {
-      toast.success("Shop account created successfully!");
-      onClose();
+      if (res.requiresEmailVerification) {
+        setPendingVerificationEmail(res.email || signUpEmail.trim().toLowerCase());
+        toast.success("Verification email sent! Please check your inbox before signing in.");
+      } else {
+        toast.success("Shop account created successfully!");
+        onClose();
+      }
+    } else if (res.alreadyExists) {
+      toast.info(res.error || "Account already exists. Please sign in.");
+      setSignInEmail(signUpEmail.trim());
+      setActiveTab("signin");
     } else {
       toast.error(res.error || "Failed to register account.");
     }
@@ -185,6 +201,13 @@ export default function ShopAuthModal({
 
           {/* TAB 1: SIGN IN */}
           <TabsContent value="signin" className="space-y-4 focus:outline-none">
+            {unverifiedEmail && (
+              <UnverifiedEmailBanner
+                email={unverifiedEmail}
+                backend="shop"
+                returnTo="/shop-dashboard"
+              />
+            )}
             <form onSubmit={handleSignIn} className="space-y-3.5">
               <div className="space-y-1.5">
                 <Label className="text-xs text-foreground font-medium flex items-center gap-1.5">
@@ -257,10 +280,24 @@ export default function ShopAuthModal({
                 </button>
               </p>
             </div>
+                      )}
           </TabsContent>
 
           {/* TAB 2: SIGN UP */}
           <TabsContent value="signup" className="space-y-3.5 focus:outline-none max-h-[60vh] overflow-y-auto pr-1">
+            {pendingVerificationEmail ? (
+              <VerificationSentPanel
+                email={pendingVerificationEmail}
+                backend="shop"
+                accent="honey"
+                returnTo="/shop-dashboard"
+                onBackToLogin={() => {
+                  setSignInEmail(pendingVerificationEmail);
+                  setPendingVerificationEmail(null);
+                  setActiveTab("signin");
+                }}
+              />
+            ) : (
             <form onSubmit={handleSignUp} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
                 <button

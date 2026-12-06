@@ -5,6 +5,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from "@/lib/googleAuth";
 import { notifySignupEmails } from "@/lib/signupNotifications";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from "@/lib/authRedirect";
+import {
+  getEmailVerificationRedirectUrl,
+  isEmailNotConfirmedError,
+  isEmailVerifiedUser,
+  requestBackendVerificationEmail,
+  resendVerificationEmail,
+  UNVERIFIED_SIGNIN_MESSAGE,
+} from "@/lib/emailVerification";
 import { setBeeYieldPendingOnboarding } from "@/lib/beeyieldOnboarding";
 import { supabaseBeeYield } from "@/lib/supabase";
 import { useAuth } from "@/hooks/use-auth";
@@ -77,7 +85,7 @@ export default function Auth() {
   const [signupPendingConfirmation, setSignupPendingConfirmation] = useState(false);
 
   useEffect(() => {
-    if (user) {
+    if (user && isEmailVerifiedUser(user)) {
       nav(next, { replace: true });
     }
   }, [user, nav, next]);
@@ -108,15 +116,17 @@ export default function Auth() {
     }
     setResending(true);
     try {
-      const { error } = await supabase.auth.resend({
-        type: "signup",
-        email: targetEmail.trim(),
-        options: {
-          emailRedirectTo: returnTo,
-        },
-      });
-      if (error) throw error;
-      toast.success("Confirmation link resent! Check your inbox and spam folder.");
+      const res = await resendVerificationEmail("beeyield", targetEmail.trim(), next);
+      if (res.alreadyVerified) {
+        toast.success("Your email is already verified! You can sign in now.");
+        setUnconfirmedEmail(null);
+        setSignupPendingConfirmation(false);
+        setMode("signin");
+      } else if (res.success) {
+        toast.success("Confirmation link resent! Check your inbox and spam folder.");
+      } else {
+        throw new Error(res.error || "Failed to resend confirmation email.");
+      }
     } catch (err: any) {
       toast.error(err?.message || "Failed to resend confirmation email.");
     } finally {
@@ -155,10 +165,7 @@ export default function Auth() {
         if (cleanPassword !== confirmPassword.trim()) throw new Error("Passwords do not match");
 
         const postSignupTarget = next && next !== "/" ? next : "/beeyield-dashboard";
-        const signupEmailRedirect =
-          typeof window !== "undefined"
-            ? `${window.location.origin}${postSignupTarget}`
-            : postSignupTarget;
+        const signupEmailRedirect = getEmailVerificationRedirectUrl("beeyield", postSignupTarget);
 
         const { data, error } = await supabase.auth.signUp({
           email: cleanEmail,
@@ -190,8 +197,29 @@ export default function Auth() {
         // Always trigger 6-step onboarding for every new user signup
         setBeeYieldPendingOnboarding({ step: "profile", email: cleanEmail });
 
-        // Case 2: Auto-confirmed / immediate session returned
+        // Case 2: Immediate session returned (Supabase auto-confirm enabled) — enforce backend email verification
         if (data?.session) {
+          const verifyDispatch = await requestBackendVerificationEmail({
+            accessToken: data.session.access_token,
+            email: cleanEmail,
+            fullName: fullName.trim(),
+            backend: "beeyield",
+            returnTo: postSignupTarget,
+          });
+          if (verifyDispatch.verificationRequired || !isEmailVerifiedUser(data.session.user)) {
+            await supabase.auth.signOut().catch(() => {});
+            void notifySignupEmails({
+              email: cleanEmail,
+              fullName: fullName.trim(),
+              phone: phone.trim(),
+              country,
+              source: "beeyield",
+              emailConfirmed: false,
+            });
+            setSignupPendingConfirmation(true);
+            toast.success("Account created! Please verify your email before signing in.");
+            return;
+          }
           void notifySignupEmails({
             email: cleanEmail,
             fullName: fullName.trim(),
@@ -241,12 +269,9 @@ export default function Auth() {
         });
 
         if (error) {
-          if (
-            error.message.toLowerCase().includes("email not confirmed") ||
-            (error as any).code === "email_not_confirmed"
-          ) {
+          if (isEmailNotConfirmedError(error)) {
             setUnconfirmedEmail(cleanEmail);
-            throw new Error("Your email has not been confirmed yet. Please verify your inbox.");
+            throw new Error(UNVERIFIED_SIGNIN_MESSAGE);
           }
           if (error.message.toLowerCase().includes("invalid login credentials")) {
             throw new Error("Invalid email or password. Please verify your credentials.");
@@ -255,6 +280,11 @@ export default function Auth() {
         }
 
         if (data?.session) {
+          if (!isEmailVerifiedUser(data.session.user)) {
+            await supabase.auth.signOut().catch(() => {});
+            setUnconfirmedEmail(cleanEmail);
+            throw new Error(UNVERIFIED_SIGNIN_MESSAGE);
+          }
           try {
             const p = {
               id: data.session.user.id,

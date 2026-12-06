@@ -20,6 +20,7 @@ import {
     Hexagon
 } from "lucide-react";
 import ShopLoginForm from '@/components/auth/shop/ShopLoginForm';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 import ShopRegisterForm from '@/components/auth/shop/ShopRegisterForm';
 import ShopForgotPasswordForm from '@/components/auth/shop/ShopForgotPasswordForm';
 import Logo from '@/assets/Logo.png';
@@ -46,8 +47,12 @@ const ShopAuth: React.FC = () => {
         navigate(`${location.pathname}?${params.toString()}`, { replace: true });
     };
 
+    const pageParams = new URLSearchParams(location.search);
+    const justVerified = pageParams.get('verified') === '1';
+    const verifyRequired = pageParams.get('verify_required') === '1';
+
     useEffect(() => {
-        if (user && !authLoading) {
+        if (user && isEmailVerifiedUser(user) && !authLoading) {
             const params = new URLSearchParams(location.search);
             const redirect = params.get('redirect');
 
@@ -127,6 +132,16 @@ const ShopAuth: React.FC = () => {
                         <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] bg-white/80 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
                             <CardContent className="p-10">
                                 <div className="space-y-8">
+                                    {justVerified && (
+                                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+                                            Your email is verified! Sign in below to continue to the BeeYield Shop.
+                                        </div>
+                                    )}
+                                    {verifyRequired && !justVerified && (
+                                        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                                            Please verify your email address before signing in.
+                                        </div>
+                                    )}
                                     {authMode === 'login' && (
                                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
                                             <ShopLoginForm

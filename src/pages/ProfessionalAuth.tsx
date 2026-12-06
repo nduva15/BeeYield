@@ -23,6 +23,7 @@ import {
     Layers
 } from "lucide-react";
 import BeeYieldLoginForm from '@/components/auth/beeyield/BeeYieldLoginForm';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterForm';
 import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
 type AuthMode = 'login' | 'register' | 'forgot-password';
@@ -32,8 +33,13 @@ const ProfessionalAuth: React.FC = () => {
     const { user, loading: authLoading, beeyieldUser } = useAuth();
     const [authMode, setAuthMode] = useState<AuthMode>('login');
 
+    const location = useLocation();
+    const searchParams = new URLSearchParams(location.search);
+    const justVerified = searchParams.get('verified') === '1';
+    const verifyRequired = searchParams.get('verify_required') === '1';
+
     useEffect(() => {
-        if (beeyieldUser && !authLoading) {
+        if (beeyieldUser && isEmailVerifiedUser(beeyieldUser) && !authLoading) {
             navigate('/beeyield-dashboard');
         }
     }, [beeyieldUser, authLoading, navigate]);
@@ -104,6 +110,16 @@ const ProfessionalAuth: React.FC = () => {
                         <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] bg-white/80 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
                             <CardContent className="p-10">
                                 <div className="space-y-8">
+                                    {justVerified && (
+                                        <div className="rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-semibold text-emerald-900">
+                                            Your email is verified! Sign in below to access your BeeYield dashboard.
+                                        </div>
+                                    )}
+                                    {verifyRequired && !justVerified && (
+                                        <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+                                            Please verify your email address before signing in.
+                                        </div>
+                                    )}
                                     {authMode === 'login' && (
                                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
                                             <BeeYieldLoginForm
