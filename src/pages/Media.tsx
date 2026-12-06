@@ -89,9 +89,9 @@ const KEY_METRICS = [
     detail: "Mango, citrus, maize, vegetables & agroforestry",
   },
   {
-    value: "20 IoT Devices",
-    label: "Live ApiSense IoT Devices",
-    detail: "Active in Makueni hives since June 2026",
+    value: "21 IoT Devices",
+    label: "20 Apisense + 1 PLIP",
+    detail: "20 Apisense in-hive + 1 PLIP active in Makueni since June 2026",
   },
   {
     value: "184 Hives",
@@ -108,20 +108,20 @@ const KEY_METRICS = [
 const FIELD_DISPATCHES: FieldDispatch[] = [
   {
     id: "apisense-vitalsensor-field",
-    title: "ApiSense VitalSensor Live Inside a Makueni Colony",
+    title: "Apisense VitalSensor Live Inside a Makueni Colony",
     category: "in-hive",
-    categoryLabel: "In-Hive Sensing (ApiSense)",
-    hardwareOrCrop: "ApiSense VitalSensor • 20 Active Units",
+    categoryLabel: "In-Hive Sensing (Apisense)",
+    hardwareOrCrop: "Apisense VitalSensor • 20 Active Units",
     location: "Kibwezi & Makueni County",
     date: "June 2026 – Present",
     image: "/images/story/apisense-bees-closeup-2.png",
-    thumbLabel: "ApiSense IoT",
+    thumbLabel: "Apisense IoT",
     summary:
-      "Through BeeYield's official June 2026 partnership with ApiSense (Poland), 20 biocompatible in-hive ApiSense VitalSensor IoT devices are operating continuously inside working African honey bee colonies across Makueni County.",
+      "Through BeeYield's official June 2026 partnership with Apisense (Poland), 20 biocompatible in-hive Apisense VitalSensor IoT devices are operating continuously inside working African honey bee colonies across Makueni County.",
     telemetryInsight:
       "Up to 95% accuracy in disease recognition and up to 85% accuracy in disease spread prediction for Foulbrood, Nosema, and Varroa stress — with zero disruption to comb building.",
     highlights: [
-      "BeeYield does not build in-hive hardware — in-hive sensing is delivered via ApiSense",
+      "BeeYield does not build in-hive hardware — in-hive sensing is delivered via Apisense",
       "Validated in both modern Langstroth hives and traditional Kenyan log hives",
       "Tracks brood temperature (34–36°C target), humidity, and internal acoustics 24/7",
     ],
@@ -132,14 +132,14 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     id: "apisense-cluster-thermoregulation",
     title: "Zero-Disruption Brood Clustering Around Active IoT Device",
     category: "in-hive",
-    categoryLabel: "In-Hive Sensing (ApiSense)",
+    categoryLabel: "In-Hive Sensing (Apisense)",
     hardwareOrCrop: "Colony Health & Brood Thermoregulation",
     location: "Kibwezi Apiary Yard, Makueni",
     date: "2026 Field Validation",
     image: "/images/story/apisense-bees-cluster-1.png",
     thumbLabel: "Brood Cluster",
     summary:
-      "Worker bees cluster naturally directly across the biocompatible ApiSense sensor enclosure inside the brood chamber, enabling continuous thermal and acoustic screening under 38°C dryland conditions.",
+      "Worker bees cluster naturally directly across the biocompatible Apisense sensor enclosure inside the brood chamber, enabling continuous thermal and acoustic screening under 38°C dryland conditions.",
     telemetryInsight:
       "Detects brood chilling, dryland heat stress (>40°C), and pre-swarming signatures days before visual symptoms appear during manual inspections.",
     highlights: [
@@ -293,7 +293,7 @@ const FIELD_DISPATCHES: FieldDispatch[] = [
     image: "/images/dashboard/dashboard-hive-telemetry.png",
     thumbLabel: "Data UI",
     summary:
-      "Unified data dashboard ingesting live ApiSense in-hive readings, Intelligent Hives scale curves, and Open-Meteo 10-minute orchard weather data in one operator view.",
+      "Unified data dashboard ingesting live Apisense in-hive readings, Intelligent Hives scale curves, and Open-Meteo 10-minute orchard weather data in one operator view.",
     telemetryInsight:
       "Turns raw temperature, humidity, acoustic, and mass time-series into clear colony health scores and actionable farm alerts.",
     highlights: [
@@ -337,7 +337,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
     image: "/images/pollination/mango-pollination-fruitlet-set.jpg",
     badge: "Primary Commercial Crop",
     summary:
-      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by ApiSense in-hive health data.",
+      "Mango panicles carry thousands of tiny flowers that depend on timely insect visits during short anthesis windows. BeeYield deploys strong colonies along Makueni orchard edges as panicles open, verified by Apisense in-hive health data.",
     metrics: [
       { label: "Observed Yield Lift", value: "9–18%" },
       { label: "Active Region", value: "Makueni" },
@@ -425,7 +425,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
     ],
     notes: [
       "Acacia and native dryland flowering corridors anchor wild nectar flows",
-      "Biocompatible ApiSense sensors validated in both Langstroth and traditional log hives",
+      "Biocompatible Apisense sensors validated in both Langstroth and traditional log hives",
       "Directly linked to BeeYield's ESG and biodiversity stewardship commitments",
     ],
   },
@@ -446,7 +446,7 @@ const HONEY_DISPATCHES: HoneyDispatch[] = [
     highlights: [
       "184 tracked hives operating across Kibwezi and Makueni County",
       "Seasonal floral logging across Acacia, Mango, and Citrus blooms",
-      "20 hives instrumented with ApiSense VitalSensor IoT devices for colony health verification",
+      "20 hives instrumented with Apisense VitalSensor IoT devices for colony health verification",
     ],
     qualityGuarantee:
       "100% single-origin Makueni honey — never blended with imported or unverified bulk syrups.",
@@ -519,7 +519,7 @@ const FEATURED_BLOG_SLUGS = [
 
 const CATEGORY_FILTERS: { id: FieldCategory; label: string }[] = [
   { id: "all", label: "All Field Media" },
-  { id: "in-hive", label: "In-Hive (ApiSense)" },
+  { id: "in-hive", label: "In-Hive (Apisense)" },
   { id: "in-land", label: "In-Land & Scales" },
   { id: "farms", label: "Makueni Farms" },
   { id: "dashboards", label: "Dashboards & Ceba AI" },
@@ -585,8 +585,8 @@ const Media: React.FC = () => {
     <BeeYieldPageShell>
       <SEO
         title="Media & Field Dispatches | BeeYield Makueni County Operations"
-        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 20 live ApiSense in-hive IoT devices, PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
-        keywords="BeeYield media, Makueni County pollination, ApiSense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
+        description="Real 2026 field media from BeeYield in Makueni County, Kenya: 21 live IoT devices (20 Apisense + 1 PLIP), PLIP in-land pollination & Intelligent Hives scales, Ceba AI dashboards, 105+ pollinated acres, and QR-traceable honey."
+        keywords="BeeYield media, Makueni County pollination, Apisense VitalSensor Kenya, Intelligent Hives load cell scale, PLIP pollination platform, Ceba AI beekeeping, Kenya honey traceability"
         url="/media"
         image="/images/story/apisense-bees-closeup-2.png"
         schema={{
@@ -594,7 +594,7 @@ const Media: React.FC = () => {
           "@type": "ImageGallery",
           name: "BeeYield Makueni County Field & IoT Media Archive",
           description:
-            "Verified field photography of ApiSense in-hive IoT devices, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, and traceable raw honey extraction.",
+            "Verified field photography of Apisense in-hive IoT devices, PLIP in-land pollination hardware, Makueni County orchards, Ceba AI dashboards, and traceable raw honey extraction.",
           publisher: {
             "@type": "Organization",
             name: "BeeYield",
@@ -653,7 +653,7 @@ const Media: React.FC = () => {
               </h1>
               <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
                 Field documentation from BeeYield&apos;s active Makueni County footprint:
-                20 live ApiSense in-hive IoT devices operating since June 2026, PLIP in-land
+                21 live IoT devices (20 Apisense + 1 PLIP) operating since June 2026, PLIP in-land
                 data and Intelligent Hives scales, Ceba AI dashboards, and 105+
                 pollinated acres across Kibwezi and Makueni.
               </p>
@@ -811,7 +811,7 @@ const Media: React.FC = () => {
                   </h2>
                   <p className="text-base md:text-lg text-neutral-600 font-normal mt-3 leading-relaxed">
                     Inspect real field deployments from our Makueni County apiaries and
-                    partner orchards — covering ApiSense in-hive IoT devices, PLIP &amp;
+                    partner orchards — covering Apisense in-hive IoT devices, PLIP &amp;
                     Intelligent Hives hardware, blooming crops, and BeeYield Cloud.
                   </p>
                 </div>
@@ -1023,10 +1023,10 @@ const Media: React.FC = () => {
                       <Cpu className="w-5 h-5" />
                     </div>
                     <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
-                      In-Hive Partner • ApiSense (Poland)
+                      In-Hive Partner • Apisense (Poland)
                     </p>
                     <h3 className="text-xl font-bold text-neutral-900">
-                      ApiSense VitalSensor
+                      Apisense VitalSensor
                     </h3>
                     <p className="text-sm text-neutral-600 font-normal leading-relaxed">
                       20 live in-hive IoT devices active in Makueni colonies since June 2026.

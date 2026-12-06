@@ -511,7 +511,7 @@ const Team = () => {
                                     <p className="text-[10px] uppercase font-bold text-neutral-500">Hive Growth</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
-                                    <p className="text-lg font-black text-neutral-900">22 IoT</p>
+                                    <p className="text-lg font-black text-neutral-900">21 IoT</p>
                                     <p className="text-[10px] uppercase font-bold text-neutral-500">Live Stations</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">

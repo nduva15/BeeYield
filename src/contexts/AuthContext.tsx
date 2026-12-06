@@ -7,6 +7,13 @@ import { isBrandedGoogleOAuthConfigured, startBrandedGoogleOAuth } from '@/lib/g
 import { clearQueryCache } from '@/components/QueryClientProvider';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
+import {
+    getEmailVerificationRedirectUrl,
+    isEmailNotConfirmedError,
+    isEmailVerifiedUser,
+    requestBackendVerificationEmail,
+    UNVERIFIED_SIGNIN_MESSAGE,
+} from '@/lib/emailVerification';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 
 interface MFAEnrollResult {
@@ -34,14 +41,14 @@ interface AuthContextType {
     cebaUser: User | null;
 
     // Methods
-    signIn: (email: string, password: string, backend?: AuthBackend) => Promise<{ error: AuthError | null; mfaRequired?: boolean }>;
+    signIn: (email: string, password: string, backend?: AuthBackend) => Promise<{ error: AuthError | null; mfaRequired?: boolean; emailNotConfirmed?: boolean }>;
     signUp: (
         email: string,
         password: string,
         metadata?: Record<string, any>,
         backend?: AuthBackend,
         options?: { emailRedirectTo?: string }
-    ) => Promise<{ error: AuthError | null; data?: { user: User | null; session: Session | null } }>;
+    ) => Promise<{ error: AuthError | null; data?: { user: User | null; session: Session | null }; requiresEmailVerification?: boolean }>;
     signInWithGoogle: (
         metadata?: Record<string, any>,
         backend?: AuthBackend,
@@ -257,18 +264,33 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                 ]);
 
                 if (results[0].status === 'fulfilled' && results[0].value?.data?.session) {
-                    setShopSession(results[0].value.data.session);
-                    setShopUser(results[0].value.data.session.user);
+                    const s = results[0].value.data.session;
+                    if (isEmailVerifiedUser(s.user)) {
+                        setShopSession(s);
+                        setShopUser(s.user);
+                    } else {
+                        void supabaseShop?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    }
                 }
 
                 if (results[1].status === 'fulfilled' && results[1].value?.data?.session) {
-                    setBeeyieldSession(results[1].value.data.session);
-                    setBeeyieldUser(results[1].value.data.session.user);
+                    const s = results[1].value.data.session;
+                    if (isEmailVerifiedUser(s.user)) {
+                        setBeeyieldSession(s);
+                        setBeeyieldUser(s.user);
+                    } else {
+                        void supabaseBeeYield?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    }
                 }
 
                 if (results[2].status === 'fulfilled' && results[2].value?.data?.session) {
-                    setCebaSession(results[2].value.data.session);
-                    setCebaUser(results[2].value.data.session.user);
+                    const s = results[2].value.data.session;
+                    if (isEmailVerifiedUser(s.user)) {
+                        setCebaSession(s);
+                        setCebaUser(s.user);
+                    } else {
+                        void supabaseCEBA?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    }
                 }
             } catch (err) {
                 console.error('Auth initialization error:', err);
@@ -292,6 +314,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (supabaseShop) {
             subscriptions.push(supabaseShop.auth.onAuthStateChange((_event, session) => {
+                if (session?.user && !isEmailVerifiedUser(session.user)) {
+                    setShopSession(null);
+                    setShopUser(null);
+                    return;
+                }
                 setShopSession(session);
                 setShopUser(session?.user ?? null);
             }));
@@ -299,6 +326,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (supabaseBeeYield) {
             subscriptions.push(supabaseBeeYield.auth.onAuthStateChange((_event, session) => {
+                if (session?.user && !isEmailVerifiedUser(session.user)) {
+                    setBeeyieldSession(null);
+                    setBeeyieldUser(null);
+                    return;
+                }
                 setBeeyieldSession(session);
                 setBeeyieldUser(session?.user ?? null);
             }));
@@ -306,6 +338,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
         if (supabaseCEBA) {
             subscriptions.push(supabaseCEBA.auth.onAuthStateChange((_event, session) => {
+                if (session?.user && !isEmailVerifiedUser(session.user)) {
+                    setCebaSession(null);
+                    setCebaUser(null);
+                    return;
+                }
                 setCebaSession(session);
                 setCebaUser(session?.user ?? null);
             }));
@@ -376,6 +413,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const { data, error } = await client.auth.signInWithPassword({ email, password });
 
         if (error) {
+            if (isEmailNotConfirmedError(error)) {
+                return {
+                    error: { ...error, message: UNVERIFIED_SIGNIN_MESSAGE } as AuthError,
+                    emailNotConfirmed: true,
+                };
+            }
             return { error };
         }
 
@@ -390,6 +433,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (data?.user) {
+            if (!isEmailVerifiedUser(data.user)) {
+                await client.auth.signOut().catch(() => {});
+                return {
+                    error: {
+                        name: 'AuthApiError',
+                        message: UNVERIFIED_SIGNIN_MESSAGE,
+                        status: 400,
+                    } as AuthError,
+                    emailNotConfirmed: true,
+                };
+            }
+
             const membershipError = await requirePlatformMembership(client, targetBackend, data.user);
             if (membershipError) {
                 return { error: membershipError };
@@ -408,31 +463,64 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     ) => {
         const client = getClient(backend);
         const targetBackend = backend || activeBackend;
+        const cleanEmail = email.trim().toLowerCase();
+        const fullName =
+            metadata?.full_name
+            || metadata?.name
+            || [metadata?.first_name, metadata?.last_name].filter(Boolean).join(' ').trim();
         const { data, error } = await client.auth.signUp({
-            email,
+            email: cleanEmail,
             password,
             options: {
                 data: {
                     ...metadata,
+                    ...(fullName ? { full_name: fullName } : {}),
                     auth_backend: targetBackend,
                     [`${targetBackend}_active`]: true,
                 },
                 emailRedirectTo:
                     options?.emailRedirectTo
-                    || buildAuthCallbackUrl({ backend: targetBackend, returnTo: '/' }),
+                    || getEmailVerificationRedirectUrl(targetBackend),
             },
         });
-        if (!error && data.user && !(Array.isArray(data.user.identities) && data.user.identities.length === 0)) {
-            void notifySignupEmails({
-                email,
-                fullName: metadata?.full_name || metadata?.name || '',
-                phone: metadata?.phone || '',
-                country: metadata?.country || '',
-                source: targetBackend,
-                emailConfirmed: Boolean(data.session),
-            });
+        const isExistingDuplicate = Boolean(
+            data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0
+        );
+        if (error || !data.user || isExistingDuplicate) {
+            return { error, data: { user: data.user, session: data.session }, requiresEmailVerification: false };
         }
-        return { error, data: { user: data.user, session: data.session } };
+
+        let requiresEmailVerification = !data.session || !isEmailVerifiedUser(data.user);
+
+        if (!requiresEmailVerification && data.session) {
+            const verifyDispatch = await requestBackendVerificationEmail({
+                accessToken: data.session.access_token,
+                email: cleanEmail,
+                fullName,
+                backend: targetBackend,
+            });
+            if (verifyDispatch.verificationRequired) {
+                requiresEmailVerification = true;
+                await client.auth.signOut().catch(() => {});
+            }
+        } else if (data.session) {
+            await client.auth.signOut().catch(() => {});
+        }
+
+        void notifySignupEmails({
+            email: cleanEmail,
+            fullName,
+            phone: metadata?.phone || '',
+            country: metadata?.country || '',
+            source: targetBackend,
+            emailConfirmed: !requiresEmailVerification,
+        });
+
+        return {
+            error: null,
+            data: { user: data.user, session: requiresEmailVerification ? null : data.session },
+            requiresEmailVerification,
+        };
     };
 
     const signInWithGoogle = async (

@@ -74,9 +74,9 @@ const CommitmentPage = () => {
       icon: Bug,
     },
     {
-      value: "23",
+      value: "21",
       label: "Live Partner IoT Devices",
-      sub: "20 in-hive, 1 PLIP, 2 scales",
+      sub: "20 Apisense + 1 PLIP",
       icon: Radio,
     },
     {
@@ -149,7 +149,7 @@ const CommitmentPage = () => {
       description:
         "Our field data infrastructure runs on off-grid solar LTE gateways and low-power biocompatible IoT devices, bringing continuous monitoring to remote farms without relying on grid power.",
       verified2026:
-        "23 live solar-backed partner IoT devices operating in the field (including 20 ApiSense in-hive IoT devices active since June 2026).",
+        "21 live solar-backed partner IoT devices operating in the field (20 Apisense in-hive IoT devices + 1 PLIP device active since June 2026).",
       futureCommitment:
         "Maintain 100% solar-powered field gateways and hive hubs across every future regional deployment.",
       icon: Zap,
@@ -196,7 +196,7 @@ const CommitmentPage = () => {
       description:
         "We pair specialized European IoT engineering with East African agronomy and local farming communities to deliver measurable colony health and pollination outcomes at scale.",
       verified2026:
-        "Active field partnerships with ApiSense (Poland), Intelligent Hives (Poland), and partner farmers across Makueni County.",
+        "Active field partnerships with Apisense (Poland), Intelligent Hives (Poland), and partner farmers across Makueni County.",
       futureCommitment:
         "Deepen research, hardware, and grower partnerships to make verified precision pollination accessible across East Africa.",
       icon: Heart,
@@ -207,8 +207,8 @@ const CommitmentPage = () => {
     <BeeYieldPageShell className="min-h-screen bg-white text-neutral-900 p-0">
       <SEO
         title="Our Commitment to the Future & UN SDGs | BeeYield"
-        description="How BeeYield advances 8 UN Sustainable Development Goals in Makueni County with 184+ managed hives, 23 live partner IoT devices, 105+ pollinated acres, 2,500+ indigenous trees planted, and clear 2030 commitments."
-        keywords="BeeYield commitment, UN SDGs, ESG commitments Kenya, Project Panda Miti, precision pollination impact, ApiSense, Makueni County"
+        description="How BeeYield advances 8 UN Sustainable Development Goals in Makueni County with 184+ managed hives, 21 live partner IoT devices (20 Apisense + 1 PLIP), 105+ pollinated acres, 2,500+ indigenous trees planted, and clear 2030 commitments."
+        keywords="BeeYield commitment, UN SDGs, ESG commitments Kenya, Project Panda Miti, precision pollination impact, Apisense, Makueni County"
         url="/commitment"
       />
 
@@ -225,7 +225,7 @@ const CommitmentPage = () => {
           </h1>
           <p className="max-w-3xl mx-auto text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
             At BeeYield, our ESG mission is anchored in verified field outcomes
-            in Makueni County. Through 23 live partner IoT devices, indigenous
+            in Makueni County. Through 21 live partner IoT devices (20 Apisense + 1 PLIP), indigenous
             reforestation in Kibwezi, and precision pollination across 105+
             acres, we advance 8 UN Sustainable Development Goals today and hold
             ourselves accountable through 2030.

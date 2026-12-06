@@ -10,7 +10,6 @@ import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
 import { clearQueryCache } from '@/components/QueryClientProvider';
 import { notifySignupEmails } from '@/lib/signupNotifications';
 import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
-import { notifySignupEmails } from '@/lib/signupNotifications';
 
 /**
  * Auth Callback Page
@@ -69,6 +68,13 @@ const AuthCallback = () => {
                 }
 
                 const code = url.searchParams.get('code');
+                const tokenHash = url.searchParams.get('token_hash');
+                const authType = url.searchParams.get('type') || hashParams.get('type');
+                const isEmailVerificationFlow =
+                    url.searchParams.get('verify') === '1'
+                    || authType === 'signup'
+                    || authType === 'email'
+                    || Boolean(tokenHash);
                 let sessionResult;
 
                 if (googleOidc) {
@@ -76,6 +82,11 @@ const AuthCallback = () => {
                         provider: 'google',
                         token: googleOidc.idToken,
                         nonce: googleOidc.nonce,
+                    });
+                } else if (tokenHash) {
+                    sessionResult = await activeClient.auth.verifyOtp({
+                        token_hash: tokenHash,
+                        type: authType === 'email' ? 'email' : 'signup',
                     });
                 } else if (code) {
                     sessionResult = await activeClient.auth.exchangeCodeForSession(code);
@@ -93,7 +104,7 @@ const AuthCallback = () => {
                 }
 
                 // Strip sensitive tokens/codes from the URL bar once consumed
-                if (window.location.hash || code) {
+                if (window.location.hash || code || tokenHash) {
                     window.history.replaceState(null, '', window.location.pathname);
                 }
 
@@ -102,7 +113,9 @@ const AuthCallback = () => {
                 if (error) {
                     console.error('Auth callback error:', error);
                     clearAuthRedirectState();
-                    toast.error('Google sign-in failed', { description: error.message });
+                    toast.error(isEmailVerificationFlow ? 'Email verification failed' : 'Sign-in failed', {
+                        description: error.message,
+                    });
                     navigate(`${getLoginPathForBackend(storedBackend)}?error=auth_failed`, { replace: true });
                     return;
                 }
@@ -187,6 +200,10 @@ const AuthCallback = () => {
                         const isSuperAdmin = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
 
                         if (!isSuperAdmin) {
+                            if (user.user_metadata?.email_verification_pending === true) {
+                                metadataUpdates.email_verification_pending = false;
+                                metadataUpdates.email_verified_at = new Date().toISOString();
+                            }
                             if (user.user_metadata?.auth_backend !== storedBackend) {
                                 metadataUpdates.auth_backend = storedBackend;
                             }
@@ -283,7 +300,13 @@ const AuthCallback = () => {
                         (user?.user_metadata?.first_name ? `${user.user_metadata.first_name} ${user.user_metadata.last_name || ''}`.trim() : null) ||
                         'there';
 
-                    toast.success(isNewAccount ? `Account created! Welcome, ${fullName}!` : `Welcome back, ${fullName}!`);
+                    toast.success(
+                        isEmailVerificationFlow
+                            ? `Email verified! Welcome, ${fullName}!`
+                            : isNewAccount
+                                ? `Account created! Welcome, ${fullName}!`
+                                : `Welcome back, ${fullName}!`
+                    );
 
                     const returnTo =
                         isNewAccount && storedBackend === 'beeyield' && (!callbackState.returnTo || callbackState.returnTo === '/')

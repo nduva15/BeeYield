@@ -1,8 +1,8 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { Loader2 } from 'lucide-react';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
@@ -38,13 +38,18 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireBeeYie
         return <Navigate to={loginPath} state={{ from: location }} replace />;
     }
 
+    // Enforce verified email before entering any protected area
+    if (!isEmailVerifiedUser(effectiveUser)) {
+        return <Navigate to={`${loginPath}?verify_required=1`} state={{ from: location }} replace />;
+    }
+
     // Special check for BeeYield dashboard if required
     if (requireBeeYield) {
         const isBeeYieldActive =
             Boolean(effectiveUser) ||
             !!user?.user_metadata?.beeyield_active ||
             ['timothynduva349@gmail.com', SUPER_ADMIN_EMAIL.toLowerCase()].includes(user?.email?.toLowerCase() || '') ||
-            !!beeyieldUser; // Also accept if user is authenticated on the beeyield backend
+            !!beeyieldUser;
         if (!isBeeYieldActive) {
             return <Navigate to="/beeyield-login" replace />;
         }

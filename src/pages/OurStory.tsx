@@ -197,7 +197,7 @@ const TIMELINE: YearMilestone[] = [
   {
     year: "2026",
     title: "The Technology Year",
-    subtitle: "22 IoT devices, 105 and counting acres pollinated, global partnerships",
+    subtitle: "21 IoT devices (20 Apisense + 1 PLIP), 105 and counting acres pollinated, global partnerships",
     color: "from-violet-600 to-purple-500",
     stats: [
       { label: "IoT Devices", value: "22" },
@@ -296,7 +296,7 @@ const OurStory = () => {
               <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                 {[
                   { icon: Hexagon, text: "4 → 184 hives" },
-                  { icon: Radio, text: "22 IoT devices" },
+                  { icon: Radio, text: "21 IoT devices (20 Apisense + 1 PLIP)" },
                   { icon: Scale, text: "105+ acres pollinated" },
                 ].map((chip) => (
                   <div key={chip.text} className="px-4 py-2 bg-white/80 backdrop-blur rounded-2xl border border-neutral-200 shadow-sm flex items-center gap-2">
@@ -659,7 +659,7 @@ const OurStory = () => {
                 }
               ]}
               badge="Network Scale"
-              title="22 IoT Deployed Stations"
+              title="21 Live IoT Devices (20 Apisense + 1 PLIP)"
               subtitle="Solar antennas & hive stands"
               dark={false}
             />
@@ -826,7 +826,7 @@ const OurStory = () => {
                 Help shape <span className="text-[#1B9157]">what comes next</span>
               </h2>
               <p className="text-neutral-600 max-w-2xl mx-auto mb-10 text-lg relative z-10">
-                From a small honey business with 4 hives to 184 hives, 22 IoT devices, 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
+                From a small honey business with 4 hives to 184 hives, 21 IoT devices (20 Apisense + 1 PLIP), 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
                 <Button size="lg" className="bg-[#1B9157] text-white hover:bg-[#157a48] font-bold px-8 h-12 rounded-xl" asChild>

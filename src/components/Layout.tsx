@@ -68,12 +68,12 @@ const Layout = ({ children }: LayoutProps) => {
 
 
   return (
-    <div className="flex min-h-screen flex-col">
+    <div className="flex min-h-screen flex-col bg-[#F9F7F2] text-neutral-900" style={{ colorScheme: 'light only' }}>
       <OfflineStatusBanner />
       <CartDrawer />
       <Header />
 
-      <main className="flex-1 overflow-x-hidden animate-in fade-in duration-500">
+      <main className="flex-1 overflow-x-hidden bg-[#F9F7F2] text-neutral-900 animate-in fade-in duration-500">
         {children}
       </main>
 

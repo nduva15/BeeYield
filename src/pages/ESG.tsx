@@ -81,10 +81,10 @@ const ESG = () => {
 
   const impactStats = [
     {
-      value: "23",
+      value: "21",
       label: "Live Partner IoT Devices",
       icon: Radio,
-      description: "20 in-hive, 1 in-land PLIP, 2 scales",
+      description: "20 Apisense + 1 PLIP",
     },
     {
       value: hiveCount,
@@ -162,7 +162,7 @@ const ESG = () => {
       description:
         "Our field data infrastructure runs on off-grid solar LTE gateways and low-power biocompatible IoT devices, bringing continuous monitoring to remote farms without relying on grid power.",
       verified2026:
-        "23 live solar-backed partner IoT devices operating in the field (including 20 ApiSense in-hive IoT devices active since June 2026).",
+        "21 live solar-backed partner IoT devices operating in the field (20 Apisense in-hive IoT devices + 1 PLIP device active since June 2026).",
       futureCommitment:
         "Maintain 100% solar-powered field gateways and hive hubs across every future regional deployment.",
       icon: Zap,
@@ -209,7 +209,7 @@ const ESG = () => {
       description:
         "We pair specialized European IoT engineering with East African agronomy and local farming communities to deliver measurable colony health and pollination outcomes at scale.",
       verified2026:
-        "Active field partnerships with ApiSense (Poland), Intelligent Hives (Poland), and partner farmers across Makueni County.",
+        "Active field partnerships with Apisense (Poland), Intelligent Hives (Poland), and partner farmers across Makueni County.",
       futureCommitment:
         "Deepen research, hardware, and grower partnerships to make verified precision pollination accessible across East Africa.",
       icon: Heart,
@@ -220,7 +220,7 @@ const ESG = () => {
     <BeeYieldPageShell className="bg-white">
       <SEO
         title="2026 ESG Report & Commitments to the Future | BeeYield"
-        description="Explore BeeYield's 2026 ESG framework and future commitments across 8 UN SDGs: 184+ managed hives, 23 live partner IoT devices, 105+ pollinated acres in Makueni County, 2,500+ Panda Miti trees planted, and our 50/50 harvest rule."
+        description="Explore BeeYield's 2026 ESG framework and future commitments across 8 UN SDGs: 184+ managed hives, 21 live partner IoT devices, 105+ pollinated acres in Makueni County, 2,500+ Panda Miti trees planted, and our 50/50 harvest rule."
         keywords="BeeYield ESG report, ESG commitments Kenya, UN SDGs beekeeping, Panda Miti reforestation, precision pollination ESG, 50/50 honey harvest, Makueni County"
         url="/esg"
         image="/images/story/apisense-bees-cluster-2.png"
@@ -242,7 +242,7 @@ const ESG = () => {
             </h1>
             <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto leading-relaxed mb-10">
               Every Environmental, Social, and Governance commitment at BeeYield
-              is grounded in verifiable field records from 23 live partner IoT
+              is grounded in verifiable field records from 21 live partner IoT
               devices, {hiveCount} managed hives, 105+ pollinated acres, and
               2,500+ native trees planted across Makueni County, Kenya.
             </p>
@@ -428,9 +428,9 @@ const ESG = () => {
                   Auditable Field Data &amp; the 50/50 Ethical Harvest Rule
                 </h2>
                 <p className="text-base text-neutral-600 font-normal leading-relaxed">
-                  Through our official partnerships with ApiSense and
-                  Intelligent Hives (Poland), 23 live partner IoT devices—20
-                  ApiSense in-hive IoT devices, 1 in-land PLIP station, and 2
+                  Through our official partnerships with Apisense and
+                  Intelligent Hives (Poland), 21 live partner IoT devices—20
+                  Apisense in-hive IoT devices, 1 in-land PLIP station, and 2
                   under-hive weight scales—stream over 2,000 daily readings into
                   Ceba AI and the BeeYield Dashboard. Every honey harvest
                   follows our strict 50/50 rule, leaving half of the honey
@@ -458,7 +458,7 @@ const ESG = () => {
               <div className="rounded-3xl overflow-hidden shadow-md border border-neutral-200 aspect-[4/3] bg-neutral-100">
                 <img
                   src={ESG_IMAGES.apisenseCluster2}
-                  alt="ApiSense in-hive IoT device surrounded by worker bees"
+                  alt="Apisense in-hive IoT device surrounded by worker bees"
                   loading="lazy"
                   className="w-full h-full object-cover"
                 />
@@ -694,7 +694,7 @@ const ESG = () => {
               <p className="text-neutral-600 text-base md:text-lg font-normal leading-relaxed mb-10">
                 Across semi-arid Makueni County, reliable pollination directly
                 strengthens household food security and farm revenue. We manage{" "}
-                {hiveCount} hives supported by 23 live partner IoT devices
+                {hiveCount} hives supported by 21 live partner IoT devices
                 across 105+ acres of smallholder mango, citrus, sunflower,
                 maize, vegetable, and bean farms to improve fruit set and
                 harvest consistency.
@@ -764,7 +764,7 @@ const ESG = () => {
             </h2>
             <p className="text-neutral-600 text-base sm:text-lg font-normal leading-relaxed">
               Every claim in our ESG report is tied to live operations in
-              Makueni County—23 active partner IoT devices, {hiveCount} managed
+              Makueni County—21 active partner IoT devices (20 Apisense + 1 PLIP), {hiveCount} managed
               hives, 105+ pollinated acres, 3.0 tons of annual CO₂ removal, and
               QR-verified honey traceability from hive to jar.
             </p>

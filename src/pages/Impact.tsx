@@ -48,7 +48,7 @@ const Impact = () => {
   }, []);
 
   const stats = [
-    { label: "Live partner IoT devices", value: "23", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
+    { label: "Live IoT devices (20 Apisense + 1 PLIP)", value: "21", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
     { label: "Honey harvested (2020–2026)", value: `${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(0)} kg`, icon: Droplets, color: "text-amber-600", bg: "bg-amber-100" },
     { label: "Acres pollinated", value: "105+", icon: Sprout, color: "text-yellow-600", bg: "bg-yellow-100" },
     { label: "Bees protected", value: "2.4M+", icon: Bug, color: "text-orange-600", bg: "bg-orange-100" },
@@ -60,7 +60,7 @@ const Impact = () => {
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
         title="2020–2026 Impact Report | Honey Sales, Pollination, Panda Miti & IoT"
-        description="Measurable impact of BeeYield (2020–2026): 843 kg pure honey harvested under the 50/50 rule, 2.4M+ bees protected, 105+ acres pollinated, 23 live partner IoT devices, and 2,500+ native Panda Miti trees planted."
+        description="Measurable impact of BeeYield (2020–2026): 843 kg pure honey harvested under the 50/50 rule, 2.4M+ bees protected, 105+ acres pollinated, 21 live IoT devices (20 Apisense + 1 PLIP), and 2,500+ native Panda Miti trees planted."
         keywords="protecting bees, bees, apiary, precision pollination, honey sales 2020-2026, Panda Miti, IoT hive sensors, Makueni farmers, ecological impact Kenya"
         url="/impact"
         image="/images/story/apisense-bees-cluster-1.png"
@@ -86,7 +86,7 @@ const Impact = () => {
               What We&apos;ve Built <br /> From 2020 to 2026
             </h1>
             <p className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
-              184+ managed hives, {HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(0)} kg of traceable honey harvested under our 50/50 rule, 23 live partner IoT devices, 105+ acres pollinated, and 2,500+ Panda Miti trees planted in Makueni County, Kenya.
+              184+ managed hives, {HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(0)} kg of traceable honey harvested under our 50/50 rule, 21 live IoT devices (20 Apisense + 1 PLIP), 105+ acres pollinated, and 2,500+ Panda Miti trees planted in Makueni County, Kenya.
             </p>
 
             <Button
@@ -304,7 +304,7 @@ const Impact = () => {
                 </div>
                 <CardContent className="p-6">
                   <p className="text-sm text-muted-foreground mb-1">Makueni, Kenya • Active Since June 2026</p>
-                  <h4 className="text-xl font-bold text-foreground">23 Live Partner IoT Devices • 105+ Acres</h4>
+                  <h4 className="text-xl font-bold text-foreground">21 Live IoT Devices (20 Apisense + 1 PLIP) • 105+ Acres</h4>
                 </CardContent>
               </Card>
             </motion.div>
@@ -323,7 +323,7 @@ const Impact = () => {
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>23 live IoT units</strong> directly inside Kenyan hives—streaming 2,000+ daily data points into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) directly inside Kenyan hives—streaming 2,000+ daily data points into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
@@ -331,7 +331,7 @@ const Impact = () => {
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Radio className="h-5 w-5 text-beeyield-green mb-2" />
                   <p className="text-xl font-black text-foreground">20</p>
-                  <p className="text-xs text-muted-foreground font-medium">ApiSense In-Hive IoT Devices (Temp, Humidity, Acoustics)</p>
+                  <p className="text-xs text-muted-foreground font-medium">Apisense In-Hive IoT Devices (Temp, Humidity, Acoustics)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Sprout className="h-5 w-5 text-amber-600 mb-2" />

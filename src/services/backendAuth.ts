@@ -1,9 +1,18 @@
 /**
- * Backend Authentication Service - SIMPLIFIED & FAST
- * Lightweight auth flow without blocking operations
+ * Backend Authentication Service - Email-Verification Enforced
+ * Handles signup, signin, logout, and backend isolation across shop, beeyield, and ceba.
  */
 
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
+import { getDefaultReturnTo } from '@/lib/authRedirect';
+import {
+    getEmailVerificationRedirectUrl,
+    isEmailNotConfirmedError,
+    isEmailVerifiedUser,
+    requestBackendVerificationEmail,
+    UNVERIFIED_SIGNIN_MESSAGE,
+} from '@/lib/emailVerification';
+import { notifySignupEmails } from '@/lib/signupNotifications';
 
 export type AuthBackend = 'shop' | 'beeyield' | 'ceba';
 
@@ -19,14 +28,14 @@ export function getBackendStorageKey(backend: AuthBackend, key: string): string 
  */
 export function clearBackendStorage(backend: AuthBackend): void {
     const keysToRemove: string[] = [];
-    
+
     for (let i = 0; i < localStorage.length; i++) {
         const key = localStorage.key(i);
         if (key?.startsWith(`${backend}:`)) {
             keysToRemove.push(key);
         }
     }
-    
+
     keysToRemove.forEach(key => localStorage.removeItem(key));
 }
 
@@ -37,12 +46,10 @@ export function clearBackendStorage(backend: AuthBackend): void {
 export async function isolateBackendSession(targetBackend: AuthBackend): Promise<void> {
     console.log(`[Auth] Isolating to ${targetBackend} backend`);
 
-    // Get all other backends
     const otherBackends: AuthBackend[] = (['shop', 'beeyield', 'ceba'] as const).filter(
         b => b !== targetBackend
     );
 
-    // Run asynchronously outside current execution tick so lock contention never blocks sign in
     setTimeout(() => {
         otherBackends.forEach(backend => {
             const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
@@ -56,7 +63,7 @@ export async function isolateBackendSession(targetBackend: AuthBackend): Promise
 }
 
 /**
- * FAST Signup flow - No backend sync blocking
+ * Signup flow with strict email verification enforcement.
  */
 export async function completeSignupFlow(
     backend: AuthBackend,
@@ -66,26 +73,36 @@ export async function completeSignupFlow(
     lastName: string,
     role: string = 'user',
     metadata?: Record<string, any>
-): Promise<{ success: boolean; error?: string }> {
+): Promise<{
+    success: boolean;
+    error?: string;
+    requiresEmailVerification?: boolean;
+    alreadyExists?: boolean;
+    email?: string;
+}> {
     try {
-        // Get Supabase client
+        const cleanEmail = email.trim().toLowerCase();
+        const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
         const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
         if (!client) {
             return { success: false, error: 'Backend not configured' };
         }
 
-        // Isolate session (don't block on this)
         isolateBackendSession(backend);
 
-        // Sign up on Supabase (THIS MUST BE FAST)
-        console.log(`[${backend}] Signing up on Supabase:`, email);
+        const defaultReturnTo = getDefaultReturnTo(backend);
+        const emailRedirectTo = getEmailVerificationRedirectUrl(backend, defaultReturnTo);
+
+        console.log(`[${backend}] Signing up on Supabase:`, cleanEmail);
         const { data, error } = await client.auth.signUp({
-            email,
+            email: cleanEmail,
             password,
             options: {
+                emailRedirectTo,
                 data: {
-                    first_name: firstName,
-                    last_name: lastName,
+                    first_name: firstName.trim(),
+                    last_name: lastName.trim(),
+                    full_name: fullName,
                     role,
                     auth_backend: backend,
                     [`${backend}_active`]: true,
@@ -103,12 +120,72 @@ export async function completeSignupFlow(
             return { success: false, error: 'User creation failed' };
         }
 
-        // Save backend context immediately
-        localStorage.setItem(getBackendStorageKey(backend, 'auth:email'), email);
+        // Duplicate account check (Supabase returns empty identities array to prevent email enumeration)
+        if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+            return {
+                success: false,
+                alreadyExists: true,
+                email: cleanEmail,
+                error: 'An account with this email already exists. Please sign in instead.',
+            };
+        }
+
+        // Case 1: Supabase native email confirmation is enabled (no active session or unconfirmed user)
+        if (!data.session || !isEmailVerifiedUser(data.user)) {
+            if (data.session) {
+                await client.auth.signOut().catch(() => {});
+            }
+            void notifySignupEmails({
+                email: cleanEmail,
+                fullName,
+                source: backend,
+                emailConfirmed: false,
+            });
+            return {
+                success: true,
+                requiresEmailVerification: true,
+                email: cleanEmail,
+            };
+        }
+
+        // Case 2: Supabase project had auto-confirm enabled — enforce verification via our backend email link
+        const verifyDispatch = await requestBackendVerificationEmail({
+            accessToken: data.session.access_token,
+            email: cleanEmail,
+            fullName,
+            backend,
+            returnTo: defaultReturnTo,
+        });
+
+        if (verifyDispatch.verificationRequired) {
+            await client.auth.signOut().catch(() => {});
+            clearBackendStorage(backend);
+            void notifySignupEmails({
+                email: cleanEmail,
+                fullName,
+                source: backend,
+                emailConfirmed: false,
+            });
+            return {
+                success: true,
+                requiresEmailVerification: true,
+                email: cleanEmail,
+            };
+        }
+
+        // Save backend context when email verification is already satisfied
+        localStorage.setItem(getBackendStorageKey(backend, 'auth:email'), cleanEmail);
         localStorage.setItem(getBackendStorageKey(backend, 'auth:backend'), backend);
 
-        console.log(`[${backend}] Signup successful:`, email);
-        return { success: true };
+        void notifySignupEmails({
+            email: cleanEmail,
+            fullName,
+            source: backend,
+            emailConfirmed: true,
+        });
+
+        console.log(`[${backend}] Signup successful:`, cleanEmail);
+        return { success: true, requiresEmailVerification: false, email: cleanEmail };
     } catch (error: any) {
         console.error(`[${backend}] Signup error:`, error);
         return { success: false, error: error.message || 'Signup failed' };
@@ -116,25 +193,29 @@ export async function completeSignupFlow(
 }
 
 /**
- * FAST Login flow - No backend verification blocking
+ * Login flow with strict pre-signin email verification check.
  */
 export async function completeLoginFlow(
     backend: AuthBackend,
     email: string,
     password: string
-): Promise<{ success: boolean; error?: string; needsMFA?: boolean }> {
+): Promise<{
+    success: boolean;
+    error?: string;
+    needsMFA?: boolean;
+    emailNotConfirmed?: boolean;
+    email?: string;
+}> {
     try {
-        // Get Supabase client
+        const cleanEmail = email.trim().toLowerCase();
         const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
         if (!client) {
             return { success: false, error: 'Backend not configured' };
         }
 
-        // Isolate session (don't block on this)
         isolateBackendSession(backend);
 
-        // Sign in on Supabase (THIS MUST BE FAST)
-        console.log(`[${backend}] Signing in on Supabase:`, email);
+        console.log(`[${backend}] Signing in on Supabase:`, cleanEmail);
         const timeoutPromise = new Promise<{ data: any; error: any }>((_, reject) => {
             setTimeout(() => {
                 reject(new Error('Sign in request timed out. Please check your network connection and try again.'));
@@ -142,12 +223,20 @@ export async function completeLoginFlow(
         });
 
         const { data, error } = await Promise.race([
-            client.auth.signInWithPassword({ email, password }),
+            client.auth.signInWithPassword({ email: cleanEmail, password }),
             timeoutPromise
         ]);
 
         if (error) {
             console.error(`[${backend}] Supabase signin error:`, error.message);
+            if (isEmailNotConfirmedError(error)) {
+                return {
+                    success: false,
+                    emailNotConfirmed: true,
+                    email: cleanEmail,
+                    error: UNVERIFIED_SIGNIN_MESSAGE,
+                };
+            }
             return { success: false, error: error.message };
         }
 
@@ -156,7 +245,7 @@ export async function completeLoginFlow(
             const { data: factorsData } = await client.auth.mfa.listFactors();
             if (factorsData?.totp && factorsData.totp.length > 0) {
                 console.log(`[${backend}] MFA required for user`);
-                return { success: false, error: null, needsMFA: true };
+                return { success: false, error: undefined, needsMFA: true };
             }
         }
 
@@ -164,8 +253,19 @@ export async function completeLoginFlow(
             return { success: false, error: 'Login failed' };
         }
 
-        // Save backend context immediately
-        localStorage.setItem(getBackendStorageKey(backend, 'auth:email'), email);
+        // STRICT GATE: Block unverified accounts from signing in
+        if (!isEmailVerifiedUser(data.user)) {
+            await client.auth.signOut().catch(() => {});
+            clearBackendStorage(backend);
+            return {
+                success: false,
+                emailNotConfirmed: true,
+                email: cleanEmail,
+                error: UNVERIFIED_SIGNIN_MESSAGE,
+            };
+        }
+
+        localStorage.setItem(getBackendStorageKey(backend, 'auth:email'), cleanEmail);
         localStorage.setItem(getBackendStorageKey(backend, 'auth:backend'), backend);
 
         console.log(`[${backend}] Login successful`);
@@ -183,13 +283,11 @@ export async function completeLogoutFlow(backend: AuthBackend): Promise<void> {
     try {
         console.log(`[${backend}] Starting logout`);
 
-        // Sign out from Supabase
         const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
         if (client) {
             await client.auth.signOut();
         }
 
-        // Clear storage
         clearBackendStorage(backend);
 
         console.log(`[${backend}] Logout complete`);
@@ -199,7 +297,7 @@ export async function completeLogoutFlow(backend: AuthBackend): Promise<void> {
 }
 
 /**
- * Check if user is authenticated on backend
+ * Check if user is authenticated and email-verified on backend
  */
 export async function isAuthenticatedOnBackend(backend: AuthBackend): Promise<boolean> {
     try {
@@ -207,7 +305,7 @@ export async function isAuthenticatedOnBackend(backend: AuthBackend): Promise<bo
         if (!client) return false;
 
         const { data } = await client.auth.getSession();
-        return data.session !== null;
+        return Boolean(data.session && isEmailVerifiedUser(data.session.user));
     } catch (error) {
         console.error(`[${backend}] Auth check error:`, error);
         return false;
@@ -215,7 +313,7 @@ export async function isAuthenticatedOnBackend(backend: AuthBackend): Promise<bo
 }
 
 /**
- * Get current user for backend
+ * Get current verified user for backend
  */
 export async function getBackendUser(backend: AuthBackend) {
     try {
@@ -223,6 +321,7 @@ export async function getBackendUser(backend: AuthBackend) {
         if (!client) return null;
 
         const { data } = await client.auth.getUser();
+        if (!isEmailVerifiedUser(data.user)) return null;
         return data.user;
     } catch (error) {
         console.error(`[${backend}] Get user error:`, error);

@@ -146,7 +146,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     solution:
       "Data-backed Pollination Intelligence uniting calibrated In-Land Hives-Per-Acre placement modeling with real-time In-Hive vitality verification so farmers receive auditable pollination proof from drop-off to harvest.",
     technology:
-      "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & weight scales (23 live partner IoT devices), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
+      "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & weight scales (21 live IoT devices (20 Apisense + 1 PLIP)), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
     achieved:
       "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
   },
@@ -263,7 +263,7 @@ function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.1): num
  * including the 3-Category Problem -> Solution -> Technology -> Achieved matrix,
  * Honey Production & Sales (2020–2026), Farmers & Pollination, Field Media,
  * Full 5-Pillar Technology Stack (PLIP, In-Hive, Diseases, Edge Sound Analysis, Ceba AI),
- * 23 Live IoT Devices, Project Panda Miti, Journey, and UN SDGs.
+ * 21 Live IoT Devices (20 Apisense + 1 PLIP), Project Panda Miti, Journey, and UN SDGs.
  */
 export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
@@ -643,14 +643,14 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawHeader(
     doc,
     "BeeYield Technology Stack",
-    "PLIP • In-Hive • Diseases • Edge Sound Analysis • Ceba AI (23 Live Partner IoT Devices)",
+    "PLIP • In-Hive • Diseases • Edge Sound Analysis • Ceba AI (21 Live IoT Devices (20 Apisense + 1 PLIP))",
   );
 
   y = 31;
   y = sectionHeading(doc, "10. Five Integrated Technology Modules in Field & Production", y);
   y = bodyParagraph(
     doc,
-    "Since June 2026, BeeYield operates 23 live partner IoT devices inside Kenyan apiaries under official partnerships with Apisense (Poland) and Intelligent Hives (Poland). Apisense's Biological Intelligence and VitalSensor hardware are deployed by BeeYield through our partnership alongside BeeYield's PLIP platform, Bee Diseases intelligence, on-device Edge Sound Analysis, and Ceba AI.",
+    "Since June 2026, BeeYield operates 21 live IoT devices (20 Apisense + 1 PLIP) inside Kenyan apiaries under official partnerships with Apisense (Poland) and Intelligent Hives (Poland). Apisense's Biological Intelligence and VitalSensor hardware are deployed by BeeYield through our partnership alongside BeeYield's PLIP platform, Bee Diseases intelligence, on-device Edge Sound Analysis, and Ceba AI.",
     y,
     8.3,
   );
@@ -750,7 +750,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• 2021–2022: Sisters Carole Mumbe (COO) and Agatha Ndinda (CTO) join; harvests grow to 60.0 kg (2021) and 55.0 kg (2022).",
     "• 2023–2024: Expanded Langstroth yards on anti-termite stands; harvests reach 105.0 kg (2023) and 250.0 kg (2024); Panda Miti tree planting scales.",
     "• 2025: Record 300.0 kg harvest (150 batches). After pesticide drift threatened local colonies, Timothy transitions full-time to build precision pollination and colony health infrastructure.",
-    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 23 live IoT devices active in field (20 in-hive IoT devices, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
+    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 21 live IoT devices (20 Apisense + 1 PLIP) active in field (20 in-hive IoT devices, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
   ];
 
   doc.setFont("helvetica", "normal");
@@ -773,7 +773,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   doc.setFontSize(8.4);
   doc.setTextColor(...COLORS.body);
   const attrText =
-    "BeeYield deploys 23 live partner IoT devices (20 Apisense VitalSensor in-hive IoT devices, 1 in-land PLIP station, 2 weight scales) streaming 2,000+ daily data points at 99.9% uptime. Biological Intelligence and VitalSensor hardware are Apisense proprietary technology deployed by BeeYield through our official partnership, integrated with BeeYield's Dashboard, Edge Sound Analysis, HoneyTrace, and Ceba AI.";
+    "BeeYield deploys 21 live IoT devices (20 Apisense VitalSensor in-hive IoT devices and 1 PLIP device) streaming 2,000+ daily data points at 99.9% uptime. Biological Intelligence and VitalSensor hardware are Apisense proprietary technology deployed by BeeYield through our official partnership, integrated with BeeYield's Dashboard, Edge Sound Analysis, HoneyTrace, and Ceba AI.";
   const attrLines = doc.splitTextToSize(attrText, tableW - 8);
   doc.text(attrLines, 18, y + 6.5);
 

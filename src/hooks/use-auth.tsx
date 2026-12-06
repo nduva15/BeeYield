@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, useCallback, useMemo, t
 import type { Session, User } from "@supabase/supabase-js";
 import { supabaseBeeYield, supabaseShop } from "@/lib/supabase";
 import MainAuthContext from "@/contexts/AuthContext";
+import { isEmailVerifiedUser } from "@/lib/emailVerification";
 import { broadcastAvatarUpdate, getCachedAvatar, subscribeToAvatarSync } from "@/services/avatarSyncService";
 
 export type Profile = {
@@ -96,15 +97,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return;
     }
     const { data: sub } = client.auth.onAuthStateChange((_e, s) => {
+      if (s?.user && !isEmailVerifiedUser(s.user)) {
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
       setSession(s);
       setUser(s?.user ?? null);
       void loadProfile(s?.user ?? null);
       setLoading(false);
     });
     client.auth.getSession().then(({ data }) => {
-      setSession(data.session ?? null);
-      setUser(data.session?.user ?? null);
-      void loadProfile(data.session?.user ?? null);
+      const s = data.session ?? null;
+      if (s?.user && !isEmailVerifiedUser(s.user)) {
+        void client.auth.signOut({ scope: "local" }).catch(() => {});
+        setSession(null);
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
+      }
+      setSession(s);
+      setUser(s?.user ?? null);
+      void loadProfile(s?.user ?? null);
       setLoading(false);
     });
     return () => sub.subscription.unsubscribe();

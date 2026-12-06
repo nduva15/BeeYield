@@ -150,6 +150,7 @@ const UpdatePassword = lazy(() => retryLazyImport(() => import('@/pages/UpdatePa
 const ShopAuth = lazy(() => retryLazyImport(() => import('@/pages/ShopAuth')))
 const ProfessionalAuth = lazy(() => retryLazyImport(() => import('@/pages/ProfessionalAuth')))
 const AuthCallback = lazy(() => retryLazyImport(() => import('@/pages/AuthCallback')))
+const VerifyEmail = lazy(() => retryLazyImport(() => import('@/pages/VerifyEmail')))
 const NotFound = lazy(() => retryLazyImport(() => import('@/pages/NotFound')))
 const Receipt = lazy(() => retryLazyImport(() => import('@/pages/Receipt')))
 const MeasurementData = lazy(() => retryLazyImport(() => import('@/pages/MeasurementData')))
@@ -172,6 +173,8 @@ const ROUTE_TITLES: Record<string, string> = {
     '/signup': 'Create Account | BeeYield',
     '/auth': 'Sign In | BeeYield',
     '/auth/callback': 'Signing In | BeeYield',
+    '/auth/verify-email': 'Verify Email | BeeYield',
+    '/verify-email': 'Verify Email | BeeYield',
     '/ceba': 'CEBA Admin | BeeYield',
     '/admin': 'CEBA Admin | BeeYield',
     '/ceba/login': 'CEBA Admin Sign In | BeeYield',
@@ -289,6 +292,8 @@ root.render(
                                                         <Route path="/integrations/callback/:platform" element={<IntegrationCallback />} />
                                                         <Route path="/auth" element={<Auth />} />
                                                         <Route path="/auth/callback" element={<AuthCallback />} />
+                                                        <Route path="/auth/verify-email" element={<VerifyEmail />} />
+                                                        <Route path="/verify-email" element={<VerifyEmail />} />
                                                         <Route path="/receipt/:orderId" element={<ProtectedRoute><Receipt /></ProtectedRoute>} />
                                                         <Route path="/privacy" element={<Privacy />} />
                                                         <Route path="/terms" element={<Terms />} />

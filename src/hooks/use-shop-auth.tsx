@@ -2,6 +2,13 @@ import { createContext, useContext, useEffect, useState, useCallback, type React
 import type { Session, User } from "@supabase/supabase-js";
 import { supabaseShop, isDedicatedShopBackendConfigured } from "@/lib/supabase";
 import { notifySignupEmails } from "@/lib/signupNotifications";
+import {
+  getEmailVerificationRedirectUrl,
+  isEmailNotConfirmedError,
+  isEmailVerifiedUser,
+  requestBackendVerificationEmail,
+  UNVERIFIED_SIGNIN_MESSAGE,
+} from "@/lib/emailVerification";
 import { toast } from "sonner";
 
 export interface ShopCustomerAddress {
@@ -31,7 +38,7 @@ interface ShopAuthContextType {
   loading: boolean;
   isShopAuthenticated: boolean;
   isDedicatedBackend: boolean;
-  signIn: (credentials: { email: string; password: string }) => Promise<{ success: boolean; error?: string }>;
+  signIn: (credentials: { email: string; password: string }) => Promise<{ success: boolean; error?: string; emailNotConfirmed?: boolean; email?: string }>;
   signUp: (params: {
     email: string;
     password: string;
@@ -41,7 +48,7 @@ interface ShopAuthContextType {
     city?: string;
     county?: string;
     role?: "customer" | "wholesale";
-  }) => Promise<{ success: boolean; error?: string }>;
+  }) => Promise<{ success: boolean; error?: string; requiresEmailVerification?: boolean; alreadyExists?: boolean; email?: string }>;
   signOut: () => Promise<void>;
   signInDemoCustomer: (type?: "retail" | "wholesale" | "manager") => void;
   updateProfile: (data: Partial<ShopCustomerProfile>) => Promise<boolean>;
@@ -157,8 +164,14 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
       .getSession()
       .then(({ data: { session } }) => {
         if (session?.user) {
-          setShopSession(session);
-          buildCustomerProfileFromUser(session.user);
+          if (isEmailVerifiedUser(session.user)) {
+            setShopSession(session);
+            buildCustomerProfileFromUser(session.user);
+          } else {
+            void supabaseShop.auth.signOut({ scope: "local" }).catch(() => {});
+            setShopSession(null);
+            setShopUser(null);
+          }
         }
       })
       .catch((err) => {
@@ -171,6 +184,12 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     // 2. Listen to Shop Supabase auth state changes
     const { data: { subscription } } = supabaseShop.auth.onAuthStateChange(
       async (_event, session) => {
+        if (session?.user && !isEmailVerifiedUser(session.user)) {
+          setShopSession(null);
+          setShopUser(null);
+          setLoading(false);
+          return;
+        }
         setShopSession(session);
         if (session?.user) {
           buildCustomerProfileFromUser(session.user);
@@ -194,7 +213,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     };
   }, [buildCustomerProfileFromUser]);
 
-  const signIn = async ({ email, password }: { email: string; password: string }): Promise<{ success: boolean; error?: string }> => {
+  const signIn = async ({ email, password }: { email: string; password: string }): Promise<{ success: boolean; error?: string; emailNotConfirmed?: boolean; email?: string }> => {
     setLoading(true);
     try {
       const cleanEmail = email.trim().toLowerCase();
@@ -208,27 +227,35 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
           });
 
           if (!error && data.user) {
+            if (!isEmailVerifiedUser(data.user)) {
+              await supabaseShop.auth.signOut().catch(() => {});
+              try {
+                localStorage.removeItem(STORAGE_KEY_SHOP_USER);
+              } catch {}
+              setShopSession(null);
+              setShopUser(null);
+              setLoading(false);
+              return {
+                success: false,
+                emailNotConfirmed: true,
+                email: cleanEmail,
+                error: UNVERIFIED_SIGNIN_MESSAGE,
+              };
+            }
             setShopSession(data.session);
             buildCustomerProfileFromUser(data.user);
             setLoading(false);
             return { success: true };
           }
 
-          // If Supabase returned an invalid credentials error, check local registered store accounts
-          if (error && error.message.toLowerCase().includes("invalid login credentials")) {
-            const registeredStr = localStorage.getItem(STORAGE_KEY_SHOP_ACCOUNTS);
-            if (registeredStr) {
-              const accounts: Array<{ email: string; password: string; profile: ShopCustomerProfile }> = JSON.parse(registeredStr);
-              const found = accounts.find(
-                (a) => a.email.toLowerCase() === cleanEmail && a.password === password
-              );
-              if (found) {
-                setShopUser(found.profile);
-                localStorage.setItem(STORAGE_KEY_SHOP_USER, JSON.stringify(found.profile));
-                setLoading(false);
-                return { success: true };
-              }
-            }
+          if (error && isEmailNotConfirmedError(error)) {
+            setLoading(false);
+            return {
+              success: false,
+              emailNotConfirmed: true,
+              email: cleanEmail,
+              error: UNVERIFIED_SIGNIN_MESSAGE,
+            };
           }
 
           if (error) {
@@ -237,21 +264,6 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
           }
         } catch (sbErr: any) {
           console.warn("Supabase Shop login error:", sbErr);
-        }
-      }
-
-      // 3. Fallback: check locally registered accounts for dev/offline resilience
-      const registeredStr = localStorage.getItem(STORAGE_KEY_SHOP_ACCOUNTS);
-      if (registeredStr) {
-        const accounts: Array<{ email: string; password: string; profile: ShopCustomerProfile }> = JSON.parse(registeredStr);
-        const found = accounts.find(
-          (a) => a.email.toLowerCase() === cleanEmail && a.password === password
-        );
-        if (found) {
-          setShopUser(found.profile);
-          localStorage.setItem(STORAGE_KEY_SHOP_USER, JSON.stringify(found.profile));
-          setLoading(false);
-          return { success: true };
         }
       }
 
@@ -272,7 +284,7 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
     city?: string;
     county?: string;
     role?: "customer" | "wholesale";
-  }): Promise<{ success: boolean; error?: string }> => {
+  }): Promise<{ success: boolean; error?: string; requiresEmailVerification?: boolean; alreadyExists?: boolean; email?: string }> => {
     setLoading(true);
     try {
       const cleanEmail = params.email.trim().toLowerCase();
@@ -295,66 +307,105 @@ export function ShopAuthProvider({ children }: { children: ReactNode }) {
         created_at: new Date().toISOString(),
       };
 
-      // 1. Try Supabase Shop Auth Registration
-      if (supabaseShop) {
-        try {
-          const { data, error } = await supabaseShop.auth.signUp({
-            email: cleanEmail,
-            password: params.password,
-            options: {
-              emailRedirectTo: `${window.location.origin}/auth/callback`,
-              data: {
-                full_name: newProfile.full_name,
-                phone: newProfile.phone,
-                role: newProfile.role,
-                avatar_url: newProfile.avatar_url,
-                shipping_address,
-                street: params.street,
-                city: params.city,
-                county: params.county,
-              },
-            },
-          });
-
-          if (!error && data.user) {
-            if (data.session) {
-              setShopSession(data.session);
-            }
-            newProfile.id = data.user.id;
-            void notifySignupEmails({
-              email: cleanEmail,
-              fullName: newProfile.full_name,
-              phone: newProfile.phone,
-              country: params.county || "Kenya",
-              source: "shop",
-              emailConfirmed: Boolean(data.session),
-            });
-          }
-        } catch (sbErr) {
-          console.warn("Supabase Shop signUp error (continuing with local registration):", sbErr);
-        }
+      // 1. Register on Supabase Shop Auth with email verification enforced
+      if (!supabaseShop) {
+        setLoading(false);
+        return { success: false, error: "Shop authentication service is not configured." };
       }
 
-      // 2. Persist locally to registered accounts storage
-      try {
-        const registeredStr = localStorage.getItem(STORAGE_KEY_SHOP_ACCOUNTS);
-        const accounts = registeredStr ? JSON.parse(registeredStr) : [];
-        accounts.push({
-          email: cleanEmail,
-          password: params.password,
-          profile: newProfile,
-        });
-        localStorage.setItem(STORAGE_KEY_SHOP_ACCOUNTS, JSON.stringify(accounts));
-      } catch {}
+      const { data, error } = await supabaseShop.auth.signUp({
+        email: cleanEmail,
+        password: params.password,
+        options: {
+          emailRedirectTo: getEmailVerificationRedirectUrl("shop", "/shop-dashboard"),
+          data: {
+            full_name: newProfile.full_name,
+            phone: newProfile.phone,
+            role: newProfile.role,
+            avatar_url: newProfile.avatar_url,
+            shipping_address,
+            street: params.street,
+            city: params.city,
+            county: params.county,
+            auth_backend: "shop",
+            shop_active: true,
+          },
+        },
+      });
 
-      // 3. Set as active shop user
+      if (error) {
+        setLoading(false);
+        return { success: false, error: error.message };
+      }
+
+      if (!data.user) {
+        setLoading(false);
+        return { success: false, error: "Account creation failed. Please try again." };
+      }
+
+      if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
+        setLoading(false);
+        return {
+          success: false,
+          alreadyExists: true,
+          email: cleanEmail,
+          error: "An account with this email already exists. Please sign in instead.",
+        };
+      }
+
+      newProfile.id = data.user.id;
+
+      let requiresEmailVerification = !data.session || !isEmailVerifiedUser(data.user);
+
+      if (!requiresEmailVerification && data.session) {
+        const verifyDispatch = await requestBackendVerificationEmail({
+          accessToken: data.session.access_token,
+          email: cleanEmail,
+          fullName: newProfile.full_name,
+          backend: "shop",
+          returnTo: "/shop-dashboard",
+        });
+        if (verifyDispatch.verificationRequired) {
+          requiresEmailVerification = true;
+          await supabaseShop.auth.signOut().catch(() => {});
+        }
+      } else if (data.session) {
+        await supabaseShop.auth.signOut().catch(() => {});
+      }
+
+      void notifySignupEmails({
+        email: cleanEmail,
+        fullName: newProfile.full_name,
+        phone: newProfile.phone,
+        country: params.county || "Kenya",
+        source: "shop",
+        emailConfirmed: !requiresEmailVerification,
+      });
+
+      if (requiresEmailVerification) {
+        setShopSession(null);
+        setShopUser(null);
+        try {
+          localStorage.removeItem(STORAGE_KEY_SHOP_USER);
+        } catch {}
+        setLoading(false);
+        return {
+          success: true,
+          requiresEmailVerification: true,
+          email: cleanEmail,
+        };
+      }
+
+      if (data.session) {
+        setShopSession(data.session);
+      }
       setShopUser(newProfile);
       try {
         localStorage.setItem(STORAGE_KEY_SHOP_USER, JSON.stringify(newProfile));
       } catch {}
 
       setLoading(false);
-      return { success: true };
+      return { success: true, requiresEmailVerification: false, email: cleanEmail };
     } catch (e: any) {
       setLoading(false);
       return { success: false, error: e?.message || "Failed to create shop account." };

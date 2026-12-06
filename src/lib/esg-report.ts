@@ -87,14 +87,14 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   y = sectionHeading(doc, "1. ESG Governance Statement", y);
   y = bodyParagraph(
     doc,
-    `Every ESG metric at BeeYield is backed by live field data across ${hiveCount} managed hives and 23 live partner IoT devices (20 Apisense in-hive IoT devices, 1 in-land PLIP device, and 2 weight scales). Across 105+ pollinated acres in Makueni County, partner orchards observe 9–18% higher yields using our frames-per-acre model, while our Panda Miti initiative has planted 2,500+ native trees toward a 45,000-tree goal.`,
+    `Every ESG metric at BeeYield is backed by live field data across ${hiveCount} managed hives and 21 live IoT devices (20 Apisense in-hive IoT devices and 1 PLIP device). Across 105+ pollinated acres in Makueni County, partner orchards observe 9–18% higher yields using our frames-per-acre model, while our Panda Miti initiative has planted 2,500+ native trees toward a 45,000-tree goal.`,
     y,
   );
 
   y = sectionHeading(doc, "2. Verified 2026 ESG Highlights", y + 1);
 
   const kpis = [
-    { label: "Live Partner IoT Devices", value: "23 Active Devices (Apisense + PLIP)" },
+    { label: "Live Partner IoT Devices", value: "21 Active Devices (20 Apisense + 1 PLIP)" },
     { label: "Managed Hives", value: `${hiveCount} Hives in Active Apiaries` },
     { label: "Farmland Pollinated", value: "105+ Acres (9–18% Yield Lift)" },
     { label: "Indigenous Trees Planted", value: "2,500+ of 45,000 Panda Miti Goal" },
@@ -169,7 +169,7 @@ export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
     {
       tag: "G — GOVERNANCE & VERIFIABLE DATA",
       title: "Transparent Telemetry, Official Partnerships & The 50/50 Rule",
-      body: "Under our official partnership with Apisense (signed June 2026), 23 live partner IoT devices stream 2,000+ daily readings alongside BeeYield PLIP and Ceba AI. Every honey jar is QR-traceable to its source apiary, and our 50/50 Ethical Rule leaves at least half of all honey in the hive so bees eat first.",
+      body: "Under our official partnership with Apisense (signed June 2026), 21 live IoT devices (20 Apisense + 1 PLIP) stream 2,000+ daily readings alongside BeeYield PLIP and Ceba AI. Every honey jar is QR-traceable to its source apiary, and our 50/50 Ethical Rule leaves at least half of all honey in the hive so bees eat first.",
     },
   ];
 

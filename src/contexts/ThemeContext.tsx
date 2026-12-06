@@ -1,7 +1,19 @@
 import { createContext, useContext, useEffect, useMemo, useState, useCallback } from "react"
+import { useLocation } from "react-router-dom"
 import { beeyieldService } from "@/services/beeyieldService"
 
 export type ThemeMode = "light" | "dark" | "sunlight";
+
+const DARK_MODE_ALLOWED_PREFIXES = [
+    "/admin",
+    "/beeyield-dashboard",
+    "/ceba",
+];
+
+function isPublicFrontendRoute(pathname: string): boolean {
+    const normalized = (pathname || "/").toLowerCase();
+    return !DARK_MODE_ALLOWED_PREFIXES.some((prefix) => normalized.startsWith(prefix));
+}
 
 type ThemeState = {
     theme: ThemeMode;
@@ -27,6 +39,9 @@ type ThemeProviderProps = {
 
 export function ThemeProvider({ children }: ThemeProviderProps) {
     const storageKey = "beeyield_theme_v1";
+    const location = useLocation();
+    const isPublicRoute = isPublicFrontendRoute(location.pathname);
+
     const [theme, setThemeState] = useState<ThemeMode>(() => {
         const saved = window.localStorage.getItem(storageKey);
         if (saved === "sunlight" || saved === "dark") {
@@ -35,37 +50,57 @@ export function ThemeProvider({ children }: ThemeProviderProps) {
         return "light";
     });
 
+    // Public frontend pages (Home, Honey, Shop, Our Story, etc.) are strictly light-only.
+    // Dark mode is only ever applied on internal dashboard/admin routes if explicitly toggled.
+    const effectiveTheme: ThemeMode = isPublicRoute ? "light" : theme;
+
     useEffect(() => {
         const root = window.document.documentElement;
+        const body = window.document.body;
         root.classList.remove("dark", "light", "sunlight");
-        root.classList.add(theme);
-        if (theme === "dark") {
+        root.classList.add(effectiveTheme);
+        root.setAttribute("data-theme", effectiveTheme);
+
+        if (effectiveTheme === "dark") {
+            root.style.colorScheme = "dark";
             root.style.backgroundColor = "#14110f";
+            if (body) {
+                body.style.colorScheme = "dark";
+                body.style.backgroundColor = "#14110f";
+            }
         } else {
-            root.style.removeProperty("background-color");
+            root.style.colorScheme = "light only";
+            root.style.backgroundColor = "#F9F7F2";
+            if (body) {
+                body.style.colorScheme = "light only";
+                body.style.backgroundColor = "#F9F7F2";
+            }
         }
-        window.localStorage.setItem(storageKey, theme);
-    }, [theme]);
+
+        window.localStorage.setItem(storageKey, effectiveTheme);
+    }, [effectiveTheme]);
 
     const setTheme = useCallback((next: ThemeMode) => {
-        setThemeState(next);
-        void beeyieldService.updateUserMetadata({ theme: next });
-    }, []);
+        const safeNext: ThemeMode = isPublicRoute ? "light" : next;
+        setThemeState(safeNext);
+        void beeyieldService.updateUserMetadata({ theme: safeNext });
+    }, [isPublicRoute]);
 
     const toggleSunlightMode = useCallback(() => {
+        if (isPublicRoute) return;
         setThemeState((prev) => {
             const next = prev === "sunlight" ? "light" : "sunlight";
             void beeyieldService.updateUserMetadata({ theme: next });
             return next;
         });
-    }, []);
+    }, [isPublicRoute]);
 
     const value = useMemo(() => ({
-        theme,
+        theme: effectiveTheme,
         setTheme,
-        isSunlightMode: theme === "sunlight",
+        isSunlightMode: effectiveTheme === "sunlight",
         toggleSunlightMode
-    }), [theme, setTheme, toggleSunlightMode]);
+    }), [effectiveTheme, setTheme, toggleSunlightMode]);
 
     return (
         <ThemeContext.Provider value={value}>

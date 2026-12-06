@@ -169,10 +169,10 @@ const TECH_AND_IDEA_MODULES = [
     linkLabel: "Read 2020–2026 Impact Report",
   },
   {
-    tag: "In-Hive Partnership • ApiSense (Poland)",
-    title: "20 Live ApiSense In-Hive IoT Devices",
+    tag: "In-Hive Partnership • Apisense (Poland)",
+    title: "21 Live IoT Devices (20 Apisense + 1 PLIP)",
     description:
-      "BeeYield does not build in-hive hardware; through our June 2026 partnership with ApiSense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
+      "BeeYield does not build in-hive hardware; through our June 2026 partnership with Apisense, 20 biocompatible in-hive IoT devices monitor brood temperature, humidity, acoustics, and disease stress (up to 95% recognition / 85% spread prediction)—proving in real time how shaded corridors protect colonies.",
     icon: Radio,
     linkTo: "/diseases",
     linkLabel: "Explore Colony Health",
@@ -220,7 +220,7 @@ const ACHIEVEMENTS = [
     value: "23 Units",
     label: "Live Partner IoT Devices (2026)",
     detail:
-      "20 ApiSense in-hive IoT devices, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
+      "20 Apisense in-hive IoT devices, 1 PLIP in-land station, and 2 Intelligent Hives load-cell scales operating continuously in Makueni since June 2026.",
   },
   {
     value: "843.0 kg",
@@ -259,7 +259,7 @@ const MILESTONES = [
     period: "June 2026 – Present",
     title: "Data-Verified Restoration",
     detail:
-      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 23 live partner IoT devices (ApiSense + Intelligent Hives) verifying hive microclimates and nectar flows in real time.",
+      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 21 live IoT devices (20 Apisense + 1 PLIP) verifying hive microclimates and nectar flows in real time.",
   },
 ];
 
@@ -328,7 +328,7 @@ export default function PandaMitiPage() {
       <SEO
         title="Project Panda Miti | Problem, Solution, Tech & 45,000-Tree Impact in Makueni"
         description="Project Panda Miti restores 45,000 native bee-forage trees across Kibwezi and Makueni County, Kenya—solving dry-season bee famine and heat stress with data-backed agroforestry. 2,500+ trees planted."
-        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, ApiSense data, PLIP pollination, BeeYield"
+        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, Apisense data, PLIP pollination, BeeYield"
         url="/panda-miti"
         image="/images/apiary/beeyield-apiary-04.jpg"
       />
@@ -443,7 +443,7 @@ export default function PandaMitiPage() {
                 105+ Pollinated Acres
               </p>
               <p className="text-xs text-neutral-600 font-normal mt-1">
-                Backed by 23 live partner IoT devices
+                Backed by 21 live IoT devices (20 Apisense + 1 PLIP)
               </p>
             </div>
           </div>
@@ -686,7 +686,7 @@ export default function PandaMitiPage() {
                     </p>
                   </div>
                   <Badge className="bg-beeyield-green text-white border-none text-xs font-bold shrink-0">
-                    23 Live IoT Devices
+                    21 Live IoT Devices
                   </Badge>
                 </div>
               </div>

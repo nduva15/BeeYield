@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="light" style="color-scheme: light only; background-color: #F9F7F2;">
 
 <head>
   <!-- Google Tag Manager -->
@@ -24,19 +24,35 @@
   <link rel="manifest" href="/site.webmanifest" />
   <meta name="theme-color" content="#00A35F" />
   <meta name="color-scheme" content="light only" />
-  <meta name="supported-color-schemes" content="light" />
+  <meta name="supported-color-schemes" content="light only" />
+  <meta name="darkreader-lock" />
   <link rel="preload" as="image" href="/logo.png" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    :root, html, body, #root {
+      color-scheme: light only;
+      background-color: #F9F7F2;
+      color: #171717;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not(.dark), html:not(.dark), html:not(.dark) body, html:not(.dark) #root {
+        color-scheme: light only !important;
+        background-color: #F9F7F2 !important;
+        color: #171717 !important;
+      }
+    }
+  </style>
   <script>
     (function () {
       try {
-        var t = localStorage.getItem('beeyield_theme_v1');
-        if (t === 'dark') {
-          localStorage.setItem('beeyield_theme_v1', 'light');
-        }
-        document.documentElement.classList.remove('dark');
+        localStorage.setItem('beeyield_theme_v1', 'light');
+        localStorage.removeItem('vite-ui-theme');
+        localStorage.removeItem('theme');
+        document.documentElement.classList.remove('dark', 'sunlight');
         document.documentElement.classList.add('light');
-        document.documentElement.style.removeProperty('background-color');
+        document.documentElement.setAttribute('data-theme', 'light');
+        document.documentElement.style.colorScheme = 'light only';
+        document.documentElement.style.backgroundColor = '#F9F7F2';
       } catch (e) {}
     })();
   </script>

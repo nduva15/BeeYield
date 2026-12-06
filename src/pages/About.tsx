@@ -278,7 +278,7 @@ const TIMELINE: YearMilestone[] = [
   {
     year: "2026",
     title: "The Technology Year",
-    subtitle: "22 IoT devices, 105 and counting acres pollinated, global partnerships",
+    subtitle: "21 IoT devices (20 Apisense + 1 PLIP), 105 and counting acres pollinated, global partnerships",
     image: "/images/story/2025-iot-pivot.jpg",
     imageAlt:
       "2026 — IoT devices deployed, global partnerships with Apisense and Intelligent Hives",
@@ -634,7 +634,7 @@ export default function About() {
               {
                 icon: Wifi,
                 title: "Precision Pollination",
-                desc: "22 IoT devices deployed, over 2,000 data points daily and growing, real-time temperature, weight, humidity, pressure, colony state, Varroa detection, and Asian hornet alerts. We use data to protect bees and maximize yields for Kenyan smallholders.",
+                desc: "21 IoT devices (20 Apisense + 1 PLIP) deployed, over 2,000 data points daily and growing, real-time temperature, weight, humidity, pressure, colony state, Varroa detection, and Asian hornet alerts. We use data to protect bees and maximize yields for Kenyan smallholders.",
                 color: "text-sky-700",
                 border: "border-sky-200/80",
                 bg: "from-sky-50/70 via-white to-amber-50/40",
@@ -934,7 +934,7 @@ export default function About() {
               Our Journey — Year by Year
             </h2>
             <p className="text-center text-stone-600 font-medium max-w-xl mx-auto mb-16">
-              From 4 hives on a half-acre to 184 hives, 22 IoT devices, and global partnerships —
+              From 4 hives on a half-acre to 184 hives, 21 IoT devices (20 Apisense + 1 PLIP), and global partnerships —
               in less than 6 years.
             </p>
           </FadeIn>
@@ -1507,7 +1507,7 @@ export default function About() {
             </h2>
             <p className="text-muted-foreground leading-relaxed mb-8 max-w-2xl mx-auto">
               843 kg of honey. 105 and counting acres pollinated. 2,500 of 45,000 trees planted. 3 tons of CO₂ offset. 40
-              partner farmers. 22 IoT devices. 2 global partnerships. Zero external funding.
+              partner farmers. 21 IoT devices (20 Apisense + 1 PLIP). 2 global partnerships. Zero external funding.
               <br />
               <br />
               All built by three siblings from Makueni, Kenya — with nothing but grit, savings, and

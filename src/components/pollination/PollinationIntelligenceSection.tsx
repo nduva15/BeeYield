@@ -191,7 +191,7 @@ const KEY_DATAPOINTS = [
   { value: "105+", label: "Acres Pollinated" },
   { value: "2,000+", label: "Daily Datapoints" },
   { value: "9–18%", label: "Observed Yield Lift" },
-  { value: "23", label: "Apisense Field Units" },
+  { value: "21", label: "Live IoT Devices (20 Apisense + 1 PLIP)" },
 ] as const;
 
 const USP_POINTS = [

@@ -547,7 +547,7 @@ const PollinationServices = () => {
                                     BeeYield × Apisense Partnership
                                 </h3>
                                 <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-3xl">
-                                    BeeYield partners officially with <strong className="text-neutral-900">Apisense (Poland)</strong> under their Global Field Partner Program — deploying <strong className="text-neutral-900">20 in-hive sensors, 1 in-land field unit, and 2 precision weight scales</strong> directly inside Kenyan apiaries to detect colony stress and verify pollination in real time.
+                                    BeeYield partners officially with <strong className="text-neutral-900">Apisense (Poland)</strong> under their Global Field Partner Program — deploying <strong className="text-neutral-900">20 Apisense in-hive IoT devices and 1 PLIP in-land device</strong> directly inside Kenyan apiaries to detect colony stress and verify pollination in real time.
                                 </p>
                                 <div className="flex flex-wrap items-center gap-4 pt-1 text-xs font-bold">
                                     <Link to="/diseases" className="text-[#1B9157] hover:underline inline-flex items-center gap-1">
@@ -561,7 +561,7 @@ const PollinationServices = () => {
                                 <div className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-white border border-neutral-200/80 p-3 flex items-center justify-center shadow-sm">
                                     <img src="/partners/apisense.png" alt="Apisense Partner Logo" loading="lazy" className="h-full w-full object-contain" />
                                 </div>
-                                <span className="text-[11px] font-bold text-neutral-600">23 Live Partner IoT Units</span>
+                                <span className="text-[11px] font-bold text-neutral-600">21 Live IoT Devices (20 Apisense + 1 PLIP)</span>
                             </div>
                         </div>
                     </div>

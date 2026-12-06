@@ -2,8 +2,8 @@ import React, { useEffect } from 'react';
 import { useAuth } from '@/contexts/AuthContext';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
-
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 
 interface AuthGuardProps {
     children: React.ReactNode;
@@ -12,8 +12,8 @@ interface AuthGuardProps {
 }
 
 /**
- * AuthGuard - Secures pages against unauthorized access.
- * Redirects to login if not authenticated, or to dashboard if unauthorized.
+ * AuthGuard - Secures pages against unauthorized or unverified access.
+ * Redirects to login if not authenticated/verified, or to dashboard if unauthorized.
  */
 const AuthGuard: React.FC<AuthGuardProps> = ({
     children,
@@ -24,6 +24,7 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
     const navigate = useNavigate();
     const location = useLocation();
 
+    const isVerified = isEmailVerifiedUser(user);
     const userRole = user?.user_metadata?.role || 'user';
     const isSuperAdminEmail = [SUPER_ADMIN_EMAIL].includes(user?.email?.toLowerCase() || '');
     const isAdmin = userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail;
@@ -31,8 +32,7 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
 
     useEffect(() => {
         if (!loading) {
-            if (!user) {
-                // Not logged in -> redirect to correct login based on path
+            if (!user || !isVerified) {
                 const path = location.pathname;
                 let loginPath = '/login';
                 if (path.startsWith('/admin') || path.startsWith('/ceba')) {
@@ -40,16 +40,15 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
                 } else if (path.includes('beeyield')) {
                     loginPath = '/beeyield-login';
                 }
-                navigate(loginPath, { state: { from: location.pathname }, replace: true });
+                const target = user && !isVerified ? `${loginPath}?verify_required=1` : loginPath;
+                navigate(target, { state: { from: location.pathname }, replace: true });
             } else if (requireSuperAdmin && !isSuperAdmin) {
-                // Not super admin -> redirect to admin dashboard
                 navigate('/admin', { replace: true });
             } else if (requireAdmin && !isAdmin) {
-                // Not admin -> redirect to main dashboard or home
                 navigate('/beeyield-dashboard', { replace: true });
             }
         }
-    }, [user, loading, isAdmin, isSuperAdmin, requireAdmin, requireSuperAdmin, navigate, location]);
+    }, [user, isVerified, loading, isAdmin, isSuperAdmin, requireAdmin, requireSuperAdmin, navigate, location]);
 
     if (loading) {
         return (
@@ -62,8 +61,7 @@ const AuthGuard: React.FC<AuthGuardProps> = ({
         );
     }
 
-    // Secondary check to prevent transient rendering before redirect
-    if (!user) return null;
+    if (!user || !isVerified) return null;
     if (requireAdmin && !isAdmin) return null;
     if (requireSuperAdmin && !isSuperAdmin) return null;
 

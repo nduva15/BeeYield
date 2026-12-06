@@ -1505,6 +1505,14 @@ except ImportError:
 
 register_admin_routes(app)
 
+# Register BeeYield Email Verification Endpoints (signup verification, resend, confirm)
+try:
+    from _email_verification import register_email_verification_routes  # type: ignore
+except ImportError:
+    from api._email_verification import register_email_verification_routes  # type: ignore
+
+register_email_verification_routes(app)
+
 
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")
