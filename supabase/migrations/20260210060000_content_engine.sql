@@ -66,6 +66,22 @@ ALTER TABLE public.blog_posts ADD COLUMN IF NOT EXISTS author_id UUID REFERENCES
 ALTER TABLE public.blog_posts ADD COLUMN IF NOT EXISTS word_count INTEGER DEFAULT 0;
 ALTER TABLE public.blog_posts ADD COLUMN IF NOT EXISTS target_word_count INTEGER DEFAULT 6000;
 
+-- Ensure legacy TEXT status CHECK constraint allows Content Engine statuses ('idea', 'writing', 'seo_review', 'published')
+DO $$ BEGIN
+    IF EXISTS (
+        SELECT 1
+        FROM information_schema.columns
+        WHERE table_schema = 'public'
+          AND table_name = 'blog_posts'
+          AND column_name = 'status'
+          AND data_type = 'text'
+    ) THEN
+        ALTER TABLE public.blog_posts DROP CONSTRAINT IF EXISTS blog_posts_status_check;
+        ALTER TABLE public.blog_posts ADD CONSTRAINT blog_posts_status_check
+            CHECK (status IN ('idea', 'writing', 'seo_review', 'draft', 'published', 'archived'));
+    END IF;
+END $$;
+
 -- ============================================================
 -- BLOG_CHAPTERS — The Modular AI Writer sections
 -- ============================================================
