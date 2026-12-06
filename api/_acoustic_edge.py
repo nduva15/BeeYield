@@ -1,0 +1,286 @@
+"""
+Vercel-native BeeYield Edge Acoustic API Endpoints.
+
+Provides:
+  - GET  /api/v1/acoustic/model-status   : Returns active edge model status & verified LOHO benchmark (if checkpoint present)
+  - POST /api/v1/acoustic/ground-truth   : Persists physical-inspection verified ground-truth labels for LOHO retraining
+  - POST /api/v1/acoustic/ceba-triage    : Multi-modal Ceba AI scientific acoustic triage (Gemini when configured + deterministic scientific fallback)
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, Optional, Tuple
+from urllib.parse import quote
+
+import httpx
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
+
+logger = logging.getLogger("beeyield.acoustic_edge")
+
+ACOUSTIC_CORS_HEADERS: Dict[str, str] = {
+    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+    "Access-Control-Allow-Headers": "*",
+}
+
+VALID_VERIFIED_LABELS = {"Healthy", "Queenless", "Swarming", "Stressed", "Noise_NonBee"}
+
+
+def _beeyield_supabase_creds() -> Tuple[str, str, str]:
+    url = (
+        os.environ.get("SUPABASE_URL_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_URL_BEEYIELD")
+        or os.environ.get("SUPABASE_URL")
+        or os.environ.get("VITE_SUPABASE_URL")
+        or ""
+    ).rstrip("/")
+    anon = (
+        os.environ.get("SUPABASE_KEY_BEEYIELD")
+        or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+        or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY")
+        or os.environ.get("SUPABASE_ANON_KEY")
+        or ""
+    ).strip()
+    service = (
+        os.environ.get("SUPABASE_SERVICE_ROLE_KEY_BEEYIELD")
+        or os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+        or ""
+    ).strip()
+    return url, anon, service
+
+
+def _load_deployed_ensemble_meta() -> Dict[str, Any]:
+    candidates = [
+        Path(__file__).resolve().parent.parent / "public" / "models" / "beesound_v3_ensemble.json",
+        Path(__file__).resolve().parent.parent / "backend" / "brain" / "beesound_v3_ensemble.json",
+    ]
+    for path in candidates:
+        if path.exists():
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                return {
+                    "engine": "onnx-web" if data.get("onnxModelUrl") else "trained-ensemble-json",
+                    "version": data.get("version", "3.0.0"),
+                    "checkpoint_loaded": True,
+                    "loho_benchmark": data.get("lohoBenchmark"),
+                    "onnx_model_url": data.get("onnxModelUrl"),
+                }
+            except Exception as exc:
+                logger.warning("Could not parse deployed ensemble artifact %s: %s", path, exc)
+    return {
+        "engine": "conditioned-dsp-gaussian-v3",
+        "version": "3.0.0-dsp",
+        "checkpoint_loaded": False,
+        "loho_benchmark": None,
+        "onnx_model_url": None,
+    }
+
+
+async def _verify_user_jwt(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
+    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if not token:
+        return None, JSONResponse(
+            status_code=401,
+            content={"detail": "Authentication required"},
+            headers=ACOUSTIC_CORS_HEADERS,
+        )
+
+    base_url, anon_key, service_key = _beeyield_supabase_creds()
+    if not base_url or not (anon_key or service_key):
+        return None, JSONResponse(
+            status_code=503,
+            content={"detail": "Supabase auth backend not configured"},
+            headers=ACOUSTIC_CORS_HEADERS,
+        )
+
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        resp = await client.get(
+            f"{base_url}/auth/v1/user",
+            headers={"apikey": anon_key or service_key, "Authorization": f"Bearer {token}"},
+        )
+        if resp.status_code == 200:
+            user_data = resp.json()
+            if isinstance(user_data, dict) and user_data.get("id"):
+                return user_data, None
+
+    return None, JSONResponse(
+        status_code=401,
+        content={"detail": "Invalid or expired user session"},
+        headers=ACOUSTIC_CORS_HEADERS,
+    )
+
+
+async def _call_gemini_acoustic_triage(prompt: str) -> Optional[str]:
+    api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
+    if not api_key:
+        return None
+    model = (os.environ.get("GEMINI_MODEL") or "gemini-2.0-flash").strip()
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={quote(api_key, safe='')}"
+    try:
+        async with httpx.AsyncClient(timeout=18.0) as client:
+            resp = await client.post(
+                url,
+                json={
+                    "contents": [{"role": "user", "parts": [{"text": prompt}]}],
+                    "generationConfig": {"temperature": 0.25, "maxOutputTokens": 900},
+                },
+            )
+            if resp.status_code < 400:
+                payload = resp.json()
+                candidates = payload.get("candidates") or []
+                if candidates:
+                    parts = candidates[0].get("content", {}).get("parts") or []
+                    text = "".join(str(p.get("text") or "") for p in parts).strip()
+                    if text:
+                        return text
+    except Exception as exc:
+        logger.warning("Gemini acoustic triage fallback triggered: %s", exc)
+    return None
+
+
+def register_acoustic_edge_routes(app: FastAPI) -> None:
+    """Mount Vercel-native edge sound model status, Ceba AI triage, and ground-truth label routes."""
+
+    @app.get("/api/v1/acoustic/model-status")
+    async def acoustic_model_status():
+        return JSONResponse(content=_load_deployed_ensemble_meta(), headers=ACOUSTIC_CORS_HEADERS)
+
+    @app.post("/api/v1/acoustic/ground-truth")
+    async def save_acoustic_ground_truth(request: Request):
+        user_data, err = await _verify_user_jwt(request)
+        if err or not user_data:
+            return err
+
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                body = {}
+        except Exception:
+            body = {}
+
+        verified_label = str(body.get("verified_label") or "").strip()
+        if verified_label not in VALID_VERIFIED_LABELS:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": f"verified_label must be one of {sorted(VALID_VERIFIED_LABELS)}"},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+        feature_vector = body.get("feature_vector")
+        if not isinstance(feature_vector, list) or len(feature_vector) != 13:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "feature_vector must be a 13-element numeric array"},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+        uid = str(user_data["id"])
+        base_url, _, service_key = _beeyield_supabase_creds()
+        if not base_url or not service_key:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Supabase service key not configured"},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+        row: Dict[str, Any] = {
+            "user_id": uid,
+            "hive_code": str(body.get("hive_code") or "HIVE").strip(),
+            "predicted_state": str(body.get("predicted_state") or "Unknown").strip(),
+            "predicted_confidence": body.get("predicted_confidence"),
+            "verified_label": verified_label,
+            "queen_seen": body.get("queen_seen"),
+            "eggs_seen": body.get("eggs_seen"),
+            "swarm_cells_seen": body.get("swarm_cells_seen"),
+            "pests_or_robbing_seen": body.get("pests_or_robbing_seen"),
+            "hive_type": body.get("hive_type") or "Langstroth",
+            "subspecies": body.get("subspecies") or "apis_mellifera_scutellata",
+            "mic_placement": body.get("mic_placement") or "entrance",
+            "ambient_temp_c": body.get("ambient_temp_c"),
+            "snr_db": body.get("snr_db"),
+            "feature_vector": [float(v) for v in feature_vector],
+            "osbh_ratio": body.get("osbh_ratio"),
+            "fundamental_hz": body.get("fundamental_hz"),
+            "model_version": str(body.get("model_version") or "3.0.0"),
+            "triage_notes": body.get("triage_notes"),
+            "consent_for_training": bool(body.get("consent_for_training", True)),
+        }
+        for fk in ("sound_analysis_id", "hive_id", "apiary_id"):
+            if body.get(fk):
+                row[fk] = str(body[fk]).strip()
+
+        headers = {
+            "apikey": service_key,
+            "Authorization": f"Bearer {service_key}",
+            "Content-Type": "application/json",
+            "Prefer": "return=representation",
+        }
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            ins_resp = await client.post(
+                f"{base_url}/rest/v1/acoustic_ground_truth_labels",
+                headers=headers,
+                json=row,
+            )
+            if ins_resp.status_code >= 400:
+                return JSONResponse(
+                    status_code=ins_resp.status_code,
+                    content={"detail": "Failed to store ground-truth label", "error": ins_resp.text[:300]},
+                    headers=ACOUSTIC_CORS_HEADERS,
+                )
+
+            if row.get("sound_analysis_id"):
+                await client.patch(
+                    f"{base_url}/rest/v1/sound_analyses?id=eq.{quote(row['sound_analysis_id'], safe='')}&user_id=eq.{quote(uid, safe='')}",
+                    headers=headers,
+                    json={
+                        "ground_truth_label": verified_label,
+                        "verified_by_inspection": True,
+                        "verified_at": datetime.now(timezone.utc).isoformat(),
+                    },
+                )
+
+            saved = ins_resp.json()
+            return JSONResponse(
+                status_code=200,
+                content={"ok": True, "record": saved[0] if isinstance(saved, list) and saved else saved},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+    @app.post("/api/v1/acoustic/ceba-triage")
+    async def acoustic_ceba_triage(request: Request):
+        try:
+            body = await request.json()
+            if not isinstance(body, dict):
+                body = {}
+        except Exception:
+            body = {}
+
+        prompt = str(body.get("prompt") or "").strip()
+        if not prompt:
+            return JSONResponse(
+                status_code=400,
+                content={"ok": False, "detail": "Prompt is required"},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+        ai_text = await _call_gemini_acoustic_triage(prompt)
+        if ai_text:
+            return JSONResponse(
+                status_code=200,
+                content={"ok": True, "provider": "gemini", "analysis": ai_text},
+                headers=ACOUSTIC_CORS_HEADERS,
+            )
+
+        return JSONResponse(
+            status_code=200,
+            content={"ok": False, "provider": "fallback_required", "analysis": None},
+            headers=ACOUSTIC_CORS_HEADERS,
+        )

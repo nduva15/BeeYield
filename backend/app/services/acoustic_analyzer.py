@@ -16,6 +16,7 @@ Zero silent mock fallbacks: never fabricates a hardcoded 0.95 "healthy" response
 """
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -175,6 +176,33 @@ def _yin_track_and_hnr(
     return f0_out, harm_out
 
 
+def _load_v3_ensemble_artifact() -> Optional[Dict[str, Any]]:
+    backend_root = Path(__file__).parent.parent.parent
+    repo_root = backend_root.parent
+    for candidate in (
+        backend_root / "brain" / "beesound_v3_ensemble.json",
+        repo_root / "public" / "models" / "beesound_v3_ensemble.json",
+    ):
+        if candidate.exists():
+            try:
+                data = json.loads(candidate.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and data.get("format") == "beeyield-ensemble-v3":
+                    return data
+            except Exception as exc:
+                logger.warning("Failed to load ensemble artifact %s: %s", candidate, exc)
+    return None
+
+
+_V3_ENSEMBLE_CACHE: Optional[Dict[str, Any]] = _load_v3_ensemble_artifact()
+
+
+def _softmax_temp(logits: np.ndarray, temperature: float) -> np.ndarray:
+    t = max(0.25, float(temperature))
+    shifted = (logits - float(np.max(logits))) / t
+    exps = np.exp(shifted)
+    return exps / max(float(np.sum(exps)), 1e-12)
+
+
 def _classify_feature_vector(vec: np.ndarray, temperature: float = 4.5) -> Dict[str, Any]:
     logp = []
     for cls in HEALTH_CLASSES:
@@ -183,13 +211,42 @@ def _classify_feature_vector(vec: np.ndarray, temperature: float = 4.5) -> Dict[
         ll = math.log(max(m["prior"], 1e-6)) + float(np.sum(-0.5 * z * z - np.log(np.maximum(m["std"], 0.01))))
         logp.append(ll)
 
-    logp_arr = np.array(logp, dtype=np.float64)
-    shifted = (logp_arr - float(np.max(logp_arr))) / max(temperature, 0.25)
-    exps = np.exp(shifted)
-    probs = exps / max(float(np.sum(exps)), 1e-12)
+    gauss_probs = _softmax_temp(np.array(logp, dtype=np.float64), temperature)
+    bee_conf = round(_sigmoid(float(np.dot(vec, BEE_GATE_W) + BEE_GATE_B)), 4)
+
+    artifact = _V3_ENSEMBLE_CACHE
+    if artifact is not None:
+        scaler = artifact.get("scaler") or {}
+        mean = np.array(scaler.get("mean") or np.zeros(len(vec)), dtype=np.float64)
+        std = np.maximum(np.array(scaler.get("std") or np.ones(len(vec)), dtype=np.float64), 1e-6)
+        scaled = (vec - mean) / std
+        t_art = float(artifact.get("temperature") or 1.0)
+        weights = artifact.get("ensembleWeights") or {"mlp": 0.60, "linear": 0.30, "gaussian": 0.10}
+        w_mlp = float(weights.get("mlp", 0.0)) if artifact.get("mlp") else 0.0
+        w_lin = float(weights.get("linear", 0.0)) if artifact.get("linear") else 0.0
+        w_g = float(weights.get("gaussian", 0.10))
+        w_tot = max(w_mlp + w_lin + w_g, 1e-6)
+
+        mlp_probs = np.zeros(len(HEALTH_CLASSES), dtype=np.float64)
+        if artifact.get("mlp"):
+            m_cfg = artifact["mlp"]
+            h1 = np.maximum(0.0, np.array(m_cfg["w1"], dtype=np.float64) @ scaled + np.array(m_cfg["b1"], dtype=np.float64))
+            h2 = np.maximum(0.0, np.array(m_cfg["w2"], dtype=np.float64) @ h1 + np.array(m_cfg["b2"], dtype=np.float64))
+            logits = np.array(m_cfg["w3"], dtype=np.float64) @ h2 + np.array(m_cfg["b3"], dtype=np.float64)
+            mlp_probs = _softmax_temp(logits, t_art)
+
+        lin_probs = np.zeros(len(HEALTH_CLASSES), dtype=np.float64)
+        if artifact.get("linear"):
+            l_cfg = artifact["linear"]
+            l_logits = np.array(l_cfg["weights"], dtype=np.float64) @ scaled + np.array(l_cfg["bias"], dtype=np.float64)
+            lin_probs = _softmax_temp(l_logits, t_art)
+
+        probs = (w_mlp * mlp_probs + w_lin * lin_probs + w_g * gauss_probs) / w_tot
+    else:
+        probs = gauss_probs
+
     prob_map = {cls: round(float(probs[i]), 4) for i, cls in enumerate(HEALTH_CLASSES)}
     best_idx = int(np.argmax(probs))
-    bee_conf = round(_sigmoid(float(np.dot(vec, BEE_GATE_W) + BEE_GATE_B)), 4)
 
     return {
         "state": HEALTH_CLASSES[best_idx],
@@ -215,15 +272,20 @@ class AcousticAnalyzer:
     def _build_model_inventory(self) -> Dict[str, Any]:
         backend_root = Path(__file__).parent.parent.parent
         pth_path = backend_root / "brain" / "beesound_best.pth"
-        onnx_path = backend_root / "brain" / "beesound_best.onnx"
+        onnx_path = backend_root / "brain" / "beesound_v3.onnx"
+        ens_path = backend_root / "brain" / "beesound_v3_ensemble.json"
+        has_ens = _V3_ENSEMBLE_CACHE is not None
         return {
-            "runtime_mode": "scientific_stft_yin_dsp_v2",
-            "dsp_version": "2.0.0",
+            "runtime_mode": "trained_ensemble_v3" if has_ens else "scientific_stft_yin_dsp_v3",
+            "dsp_version": "3.0.0",
+            "ensemble_checkpoint": str(ens_path),
+            "ensemble_checkpoint_present": has_ens,
+            "loho_benchmark": (_V3_ENSEMBLE_CACHE or {}).get("lohoBenchmark"),
             "expected_backend_checkpoint": str(pth_path),
             "expected_backend_checkpoint_present": pth_path.exists(),
             "onnx_checkpoint": str(onnx_path),
             "onnx_checkpoint_present": onnx_path.exists(),
-            "pipeline": "22.05kHz mono -> zero-phase sosfiltfilt 100-8000Hz -> 2s/0.5s windows -> STFT(1024/256) Welch PSD + 128-mel MFCC + temporal delta-MFCC + YIN f0/HNR",
+            "pipeline": "22.05kHz mono -> zero-phase sosfiltfilt 100-8000Hz -> 2s/0.5s windows -> STFT(1024/256) Welch PSD + 128-mel MFCC + temporal delta-MFCC + YIN f0/HNR -> calibrated edge ensemble",
         }
 
     def _resolve_suffix(self, filename: Optional[str], content_type: Optional[str]) -> str:

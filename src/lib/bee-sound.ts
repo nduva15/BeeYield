@@ -20,6 +20,7 @@
 
 import {
   classifyFeatures,
+  FEATURE_DIM,
   melSpectrum,
   mfccFromMel,
   voteClassifications,
@@ -29,6 +30,13 @@ import {
   type Classification,
   type HealthState as ModelHealthState,
 } from "./bee-sound-model";
+import {
+  classifyWithEdgeRuntime,
+  getEdgeRuntimeStatus,
+  loadEdgeAcousticRuntime,
+  type AcousticConditioningContext,
+  type EdgeRuntimeStatus,
+} from "./bee-sound-runtime";
 
 export const TARGET_SR = 22050;
 export const WINDOW_SEC = 2.0;
@@ -149,7 +157,13 @@ export type AnalysisResult = {
   diseases: DiseaseRisk[];
   spectrum: { freq: number; magnitude: number }[];
   waveform: number[];
-  inferenceMode: "stft-welch-yin-gaussian-v2";
+  /** Clip-mean gain-invariant 13-D feature vector (for active learning ground-truth logging & LOHO retraining). */
+  meanModelVector?: number[];
+  /** Domain conditioning notes applied (subspecies, hive type, mic placement, heatwave fanning). */
+  conditioningNotes?: string[];
+  /** Active edge inference engine used to score this clip. */
+  runtimeEngine?: EdgeRuntimeStatus["engine"];
+  inferenceMode: "stft-welch-yin-gaussian-v2" | "onnx-web" | "trained-ensemble-json" | "conditioned-dsp-gaussian-v3";
 };
 
 export type ReferenceClip = {
@@ -477,7 +491,13 @@ function harmonicSupportRatio(mag: Float32Array, sr: number, fftSize: number, f0
   return (p1 + 0.7 * p2) / (2 * noiseFloor);
 }
 
-export function extractFeatures(segment: Float32Array, sr: number, index: number, startSec: number): SegmentFeatures {
+export function extractFeatures(
+  segment: Float32Array,
+  sr: number,
+  index: number,
+  startSec: number,
+  conditioning?: AcousticConditioningContext,
+): SegmentFeatures {
   // Time-domain RMS & ZCR
   let sumSq = 0;
   let crossings = 0;
@@ -742,7 +762,9 @@ export function extractFeatures(segment: Float32Array, sr: number, index: number
     mfcc: meanMfcc.map((v) => Number(v.toFixed(3))),
     deltaMfccEnergy: Number(deltaMfccEnergy.toFixed(4)),
     modelVector: modelVector.map((v) => Number(v.toFixed(4))),
-    classification: classifyFeatures(modelVector),
+    classification: conditioning || getEdgeRuntimeStatus().checkpointLoaded
+      ? classifyWithEdgeRuntime(modelVector, conditioning)
+      : classifyFeatures(modelVector),
   };
 }
 
@@ -980,14 +1002,18 @@ export async function decodeAudio(file: Blob): Promise<{ audio: Float32Array; sa
   return { audio: copy, sampleRate: decoded.sampleRate };
 }
 
-export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisResult {
+export function analyzeAudio(
+  rawAudio: Float32Array,
+  rawSr: number,
+  conditioning?: AcousticConditioningContext,
+): AnalysisResult {
   const rawQuality = inspectRawQuality(rawAudio, rawSr);
   const resampled = resample(rawAudio, rawSr, TARGET_SR);
   const cleaned = bandpass(resampled, TARGET_SR);
   const segs = segmentAudio(cleaned, TARGET_SR);
   const hop = Math.max(1, Math.floor(WINDOW_SEC * TARGET_SR) - Math.floor(OVERLAP_SEC * TARGET_SR));
 
-  const features = segs.map((s, i) => extractFeatures(s, TARGET_SR, i, (i * hop) / TARGET_SR));
+  const features = segs.map((s, i) => extractFeatures(s, TARGET_SR, i, (i * hop) / TARGET_SR, conditioning));
 
   const mean = (pick: (f: SegmentFeatures) => number) =>
     features.reduce((a, f) => a + pick(f), 0) / Math.max(1, features.length);
@@ -1126,6 +1152,15 @@ export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisRes
     waveform.push(Number(m.toFixed(4)));
   }
 
+  const meanModelVector: number[] = [];
+  for (let d = 0; d < FEATURE_DIM; d++) {
+    const avg = features.reduce((acc, f) => acc + (f.modelVector[d] ?? 0), 0) / Math.max(1, features.length);
+    meanModelVector.push(Number(avg.toFixed(4)));
+  }
+
+  const runtimeProbe = classifyWithEdgeRuntime(meanModelVector, conditioning);
+  const runtimeStatus = getEdgeRuntimeStatus();
+
   return {
     durationSec,
     sampleRate: TARGET_SR,
@@ -1140,11 +1175,18 @@ export function analyzeAudio(rawAudio: Float32Array, rawSr: number): AnalysisRes
     diseases,
     spectrum,
     waveform,
-    inferenceMode: "stft-welch-yin-gaussian-v2",
+    meanModelVector,
+    conditioningNotes: runtimeProbe.conditioningNotes,
+    runtimeEngine: runtimeStatus.engine,
+    inferenceMode: runtimeStatus.checkpointLoaded ? runtimeStatus.engine : conditioning ? "conditioned-dsp-gaussian-v3" : "stft-welch-yin-gaussian-v2",
   };
 }
 
-export async function analyzeBlob(blob: Blob): Promise<AnalysisResult> {
+export async function analyzeBlob(
+  blob: Blob,
+  conditioning?: AcousticConditioningContext,
+): Promise<AnalysisResult> {
+  await loadEdgeAcousticRuntime().catch(() => {});
   const { audio, sampleRate } = await decodeAudio(blob);
-  return analyzeAudio(audio, sampleRate);
+  return analyzeAudio(audio, sampleRate, conditioning);
 }

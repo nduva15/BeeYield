@@ -1695,6 +1695,14 @@ except ImportError:
 
 register_email_verification_routes(app)
 
+# Register BeeYield Edge Acoustic Endpoints (model status, ground-truth labels, Ceba AI triage)
+try:
+    from _acoustic_edge import register_acoustic_edge_routes  # type: ignore
+except ImportError:
+    from api._acoustic_edge import register_acoustic_edge_routes  # type: ignore
+
+register_acoustic_edge_routes(app)
+
 
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")

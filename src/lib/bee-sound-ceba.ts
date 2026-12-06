@@ -246,6 +246,9 @@ export function buildCebaAcousticPrompt(
           .join("\n")}`
       : "";
 
+  const totalWindows = Math.max(1, analysis.health.windowsAnalyzed + analysis.health.windowsRejected);
+  const beeCoveragePct = Math.round((analysis.health.windowsAnalyzed / totalWindows) * 100);
+
   return `You are Ceba AI, BeeYield's scientific apicultural specialist. Perform a rigorous, evidence-tiered interpretation of this Edge Acoustic Scan.
 
 STRICT SCIENTIFIC RULES:
@@ -259,9 +262,9 @@ ACOUSTIC TELEMETRY PACKET:
 - Hive Context: type=${conditioning.hiveType || "Langstroth"}, subspecies=${conditioning.subspecies || "apis_mellifera_scutellata"}, mic=${conditioning.micPlacement || "entrance"}${typeof conditioning.ambientTempC === "number" ? `, ambient_temp=${conditioning.ambientTempC}°C` : ""}
 - Predicted State: ${analysis.health.inconclusive ? "Inconclusive" : analysis.health.state} (${Math.round(analysis.health.confidence * 100)}% confidence)
 - Class Probabilities: ${probs}
-- Signal Quality: grade=${analysis.quality.qualityGrade}, SNR=${analysis.quality.snrDb} dB, clipping=${(analysis.quality.clippingRatio * 100).toFixed(1)}%, mains_hum=${analysis.quality.mainsHumDetected ? `${analysis.quality.mainsHumHz} Hz` : "none"}, bee_coverage=${Math.round(analysis.quality.beeWindowCoverage * 100)}%
-- Spectral & Pitch Biomarkers: fundamental f0=${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz, HNR=${analysis.aggregate.hnrDb} dB, centroid=${analysis.aggregate.spectralCentroid} Hz, flatness=${analysis.aggregate.spectralFlatness}, OSBH 500/250 Hz ratio=${analysis.osbhRatio} (threshold 0.60)
-- Sound Events: queen_piping=${analysis.piping.detected ? `${analysis.piping.tootingCount} tooting / ${analysis.piping.quackingCount} quacking` : "none"}, defensive_hissing=${analysis.hissing.detected ? `detected (${analysis.hissing.burstCount} bursts)` : "none"}
+- Signal Quality: grade=${analysis.quality.qualityGrade}, SNR=${analysis.quality.snrDb} dB, clipping=${(analysis.quality.clippingRatio * 100).toFixed(1)}%, mains_hum=${analysis.quality.mainsHumDetected ? `${analysis.quality.mainsHumHz} Hz` : "none"}, bee_coverage=${beeCoveragePct}%
+- Spectral & Pitch Biomarkers: fundamental f0=${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz, HNR=${analysis.aggregate.hnrDb} dB, centroid=${analysis.aggregate.spectralCentroid} Hz, flatness=${analysis.aggregate.spectralFlatness}, OSBH 500/250 Hz ratio=${analysis.osbh.ratio} (threshold 0.60)
+- Sound Events: queen_piping=${analysis.piping.detected ? `${analysis.piping.tootingEvents} tooting / ${analysis.piping.quackingEvents} quacking` : "none"}, defensive_hissing=${analysis.hissing.detected ? `detected (${analysis.hissing.events} bursts)` : "none"}
 - Longitudinal Diurnal Baseline: status=${drift.status}, drift_score=${drift.driftScore}σ (${drift.severity}), summary="${drift.summary}"
 - Apiary Cross-Hive Differential: pattern=${crossHive.pattern}, summary="${crossHive.summary}"
 
@@ -285,12 +288,15 @@ export function buildDeterministicCebaAcousticBriefing(
   const { analysis, drift, conditioning, crossHive, recentInspections } = packet;
   const confPct = Math.round(analysis.health.confidence * 100);
 
+  const totalWindows = Math.max(1, analysis.health.windowsAnalyzed + analysis.health.windowsRejected);
+  const beeCoveragePct = Math.round((analysis.health.windowsAnalyzed / totalWindows) * 100);
+
   if (analysis.health.inconclusive) {
     return `### Ceba AI Acoustic Triage — Recording Inconclusive
 
 #### 1. Signal Quality Assessment
 * **Reason:** ${analysis.health.inconclusiveReason || "Insufficient bee-to-noise ratio for reliable classification."}
-* **Measured Quality:** SNR **${analysis.quality.snrDb} dB** · Clipping **${(analysis.quality.clippingRatio * 100).toFixed(1)}%** · Bee-gate coverage **${Math.round(analysis.quality.beeWindowCoverage * 100)}%**${analysis.quality.mainsHumDetected ? ` · **${analysis.quality.mainsHumHz} Hz mains hum detected**` : ""}.
+* **Measured Quality:** SNR **${analysis.quality.snrDb} dB** · Clipping **${(analysis.quality.clippingRatio * 100).toFixed(1)}%** · Bee-gate coverage **${beeCoveragePct}%**${analysis.quality.mainsHumDetected ? ` · **${analysis.quality.mainsHumHz} Hz mains hum detected**` : ""}.
 
 #### 2. Recommended Re-Capture Protocol
 1. Hold the microphone **~10 cm from the hive entrance** angled slightly downward to shield against wind.
@@ -343,8 +349,8 @@ export function buildDeterministicCebaAcousticBriefing(
 
 #### 1. Scientific Acoustic Biomarkers
 * **Fundamental Wingbeat ($f_0$):** **${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz** (HNR **${analysis.aggregate.hnrDb} dB**, Centroid **${analysis.aggregate.spectralCentroid} Hz**).
-* **OSBH Queen-Missing Ratio (500/250 Hz):** **${analysis.osbhRatio}** (validated alert threshold ≥ 0.60).
-* **Acoustic Events:** ${analysis.piping.detected ? `**Queen piping detected** (${analysis.piping.tootingCount} tooting, ${analysis.piping.quackingCount} quacking)` : "No queen piping pulses"} · ${analysis.hissing.detected ? `**Defensive hissing detected** (${analysis.hissing.burstCount} bursts)` : "No defensive hissing"}.
+* **OSBH Queen-Missing Ratio (500/250 Hz):** **${analysis.osbh.ratio}** (validated alert threshold ≥ 0.60).
+* **Acoustic Events:** ${analysis.piping.detected ? `**Queen piping detected** (${analysis.piping.tootingEvents} tooting, ${analysis.piping.quackingEvents} quacking)` : "No queen piping pulses"} · ${analysis.hissing.detected ? `**Defensive hissing detected** (${analysis.hissing.events} bursts)` : "No defensive hissing"}.
 * **Domain Context:** ${conditioning.hiveType || "Langstroth"} · ${conditioning.subspecies || "apis_mellifera_scutellata"} · Mic: ${conditioning.micPlacement || "entrance"}.
 
 #### 2. Longitudinal Drift & Cross-Hive Correlation
