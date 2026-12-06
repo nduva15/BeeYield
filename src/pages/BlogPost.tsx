@@ -1,7 +1,9 @@
 
 import { useParams, Link, useNavigate } from "react-router-dom";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getBlogPost, BlogPost as BlogPostType } from "@/services/cmsService";
+import SEO from "@/components/SEO";
+import { buildBlogPostSchema } from "@/lib/blogSchema";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import { Loader2, ArrowLeft, Calendar, User, Clock, Share2, Tag } from "lucide-react";
@@ -35,6 +37,22 @@ const BlogPost = () => {
         fetchPost();
     }, [slug, navigate]);
 
+    const articleSchema = useMemo(() => {
+        if (!post) return undefined;
+        return buildBlogPostSchema({
+            slug: post.slug,
+            title: post.title,
+            excerpt: post.excerpt,
+            content: post.content,
+            category: post.category,
+            tags: post.tags,
+            image: post.featured_image,
+            datePublished: post.published_at || post.date,
+            authorName: post.author_name,
+            authorRole: (post as any).author_role,
+        });
+    }, [post]);
+
     if (loading) {
         return (
             <BeeYieldPageShell className="min-h-screen flex items-center justify-center pt-20">
@@ -47,6 +65,16 @@ const BlogPost = () => {
 
     return (
         <BeeYieldPageShell className="min-h-screen pt-24 pb-20 p-0">
+            <SEO
+                title={post.title}
+                description={post.excerpt}
+                keywords={post.tags?.join(", ")}
+                image={post.featured_image || "/logo.png"}
+                url={`/blogs/${post.slug}`}
+                canonical={`https://www.beeyield.com/blogs/${post.slug}`}
+                type="article"
+                schema={articleSchema}
+            />
             <article>
             {/* Hero Header */}
             <div className="relative h-[60vh] min-h-[400px] w-full mb-12">

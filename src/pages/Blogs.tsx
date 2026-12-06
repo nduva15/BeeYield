@@ -29,6 +29,7 @@ import beeyieldLogo from "@/assets/beeyield-logo.png";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { BLOG_POSTS, type BlogPost } from "@/data/blogPosts";
 import SEO from "@/components/SEO";
+import { buildBlogIndexSchema, buildBlogPostSchema } from "@/lib/blogSchema";
 import { ApiaryGallerySection } from "@/components/beeyield/ApiaryGallerySection";
 
 export default function BlogsPage() {
@@ -83,6 +84,24 @@ export default function BlogsPage() {
     return BLOG_POSTS.find((p) => p.slug === selectedSlug) || null;
   }, [selectedSlug]);
 
+  const blogSchema = useMemo(() => {
+    if (activePost) {
+      return buildBlogPostSchema({
+        slug: activePost.slug,
+        title: activePost.title,
+        excerpt: activePost.excerpt,
+        content: activePost.content,
+        category: activePost.category,
+        tags: activePost.tags,
+        image: activePost.coverImage,
+        datePublished: activePost.date,
+        authorName: activePost.author?.name,
+        authorRole: activePost.author?.role,
+      });
+    }
+    return buildBlogIndexSchema(BLOG_POSTS);
+  }, [activePost]);
+
   const allTags = useMemo(() => {
     const set = new Set<string>();
     BLOG_POSTS.forEach((p) => p.tags.forEach((t) => set.add(t)));
@@ -113,10 +132,22 @@ export default function BlogsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground selection:bg-emerald-500/20 selection:text-emerald-300">
       <SEO
-        title="Field Agronomy & Pollination Blog | Protecting Bees"
-        description="Scientific insights, hives per acre research, in-hive pollination monitoring, and apiary conservation practices protecting bees across East African crops."
-        keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, pollination research, bee agronomy blog"
-        url="/blogs"
+        title={activePost ? activePost.title : "Field Agronomy & Pollination Blog | Protecting Bees"}
+        description={
+          activePost
+            ? activePost.excerpt
+            : "Scientific insights, frames-per-acre research, in-hive pollination monitoring, and apiary conservation practices protecting bees across East African crops."
+        }
+        keywords={
+          activePost
+            ? activePost.tags.join(", ")
+            : "precision pollination, frames per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, pollination research, bee agronomy blog"
+        }
+        image={activePost?.coverImage || "/logo.png"}
+        url={activePost ? `/blogs/${activePost.slug}` : "/blogs"}
+        canonical={activePost ? `https://www.beeyield.com/blogs/${activePost.slug}` : "https://www.beeyield.com/blogs"}
+        type={activePost ? "article" : "website"}
+        schema={blogSchema}
       />
       {/* Top Navbar */}
       <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">

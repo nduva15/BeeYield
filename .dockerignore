@@ -86,11 +86,15 @@ supabase
 # Scripts and maintenance
 scripts/*
 !scripts/prerender.mjs
+!scripts/generate-geo-seo.mjs
 *.py
 !backend/**/*.py
 
 # Misc
 *.txt
+!public/llms.txt
+!public/llms-full.txt
+!public/robots.txt
 !requirements.txt
 !**/requirements.txt
 *.json.backup

@@ -44,6 +44,7 @@ Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:
 
 ## Agent & Machine-Readable Resources
 
+- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Full verified 2026 facts, FAQs, and complete BeeYield agronomy and pollination articles in Markdown for AI crawlers.
 - [Homepage (Markdown)](https://www.beeyield.com/index.md): Markdown representation of the BeeYield homepage.
 - [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata and capabilities (SEP-1649).
 - [Sitemap](https://www.beeyield.com/sitemap.xml): XML sitemap of public BeeYield pages.
