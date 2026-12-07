@@ -15,6 +15,7 @@ export type HistoricalAcousticScan = {
   hive_label: string;
   recorded_at: string;
   health_state?: string;
+  mic_placement?: string | null;
   features?: {
     aggregate?: {
       spectralCentroid?: number;
@@ -44,6 +45,8 @@ export type HiveBaselineDriftReport = {
   driftScore: number;
   severity: "normal" | "watch" | "significant";
   summary: string;
+  /** Optional warning when current mic_placement differs from the hive's historical baseline placement. */
+  placementMismatchWarning?: string | null;
   metrics: BaselineMetricDrift[];
 };
 
@@ -73,6 +76,7 @@ export function computeHiveBaselineDrift(
   hiveLabel: string,
   history: HistoricalAcousticScan[],
   recordedAt: Date = new Date(),
+  currentMicPlacement?: string | null,
 ): HiveBaselineDriftReport {
   const normHive = hiveLabel.trim().toLowerCase();
   const candidates = history.filter((h) => {
@@ -106,6 +110,28 @@ export function computeHiveBaselineDrift(
 
   const diurnalMatched = diurnal.length >= MIN_BASELINE_SCANS;
   const pool = (diurnalMatched ? diurnal : candidates).slice(0, 20);
+
+  // Detect if farmer switched mic placement compared to the hive's dominant baseline placement
+  let placementMismatchWarning: string | null = null;
+  if (currentMicPlacement) {
+    const placementCounts = new Map<string, number>();
+    for (const h of pool) {
+      if (h.mic_placement) {
+        placementCounts.set(h.mic_placement, (placementCounts.get(h.mic_placement) || 0) + 1);
+      }
+    }
+    let dominantPlacement: string | null = null;
+    let dominantCount = 0;
+    placementCounts.forEach((cnt, pl) => {
+      if (cnt > dominantCount) {
+        dominantCount = cnt;
+        dominantPlacement = pl;
+      }
+    });
+    if (dominantPlacement && dominantPlacement !== currentMicPlacement && dominantCount >= 2) {
+      placementMismatchWarning = `Mic placement changed from "${dominantPlacement}" to "${currentMicPlacement}" — acoustic drift may partly reflect mic position rather than colony change.`;
+    }
+  }
 
   const extractLow = (be?: Record<string, number>) =>
     be ? (be["100-200"] ?? 0) + (be["200-300"] ?? 0) : null;
@@ -204,6 +230,7 @@ export function computeHiveBaselineDrift(
     driftScore,
     severity,
     summary,
+    placementMismatchWarning,
     metrics,
   };
 }

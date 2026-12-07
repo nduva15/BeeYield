@@ -11,6 +11,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabaseBeeYield, supabaseShop } from '@/lib/supabase';
+import { enqueueGroundTruthLabel } from '@/lib/bee-sound-offline-queue';
 import type { AnalysisResult, HealthState } from '@/lib/bee-sound';
 import type { LiveQualityMetrics } from '@/lib/bee-sound-live-coach';
 import type {
@@ -141,6 +142,7 @@ export const LiveQualityCoachStrip: React.FC<{ metrics: LiveQualityMetrics | nul
                 </span>
                 <span className="font-mono text-[11px] uppercase">
                     SNR {metrics.snrDb} dB · Bee {Math.round(metrics.beeBandLock * 100)}% · Clip {(metrics.clippingRatio * 100).toFixed(1)}%
+                    {metrics.windWarning ? ` · Wind ${metrics.windRatio}x` : ''}
                 </span>
             </div>
         </div>
@@ -300,8 +302,12 @@ export const GroundTruthVerificationCard: React.FC<{
             if (ok) {
                 setSaved(true);
                 toast.success('Verified physical finding saved for LOHO model retraining!');
+            } else if (userId) {
+                await enqueueGroundTruthLabel(userId, soundAnalysisId || `local_${Date.now()}`, payload);
+                setSaved(true);
+                toast.info('Offline: verification label queued locally and will auto-sync when online.');
             } else {
-                toast.error('Could not save verification label. Sign in and verify migrations.');
+                toast.error('Sign in to save verification labels.');
             }
         } finally {
             setSaving(false);

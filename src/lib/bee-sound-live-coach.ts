@@ -17,6 +17,10 @@ export type LiveQualityMetrics = {
   beeBandLock: number;
   /** True when 50/60 Hz mains electrical hum dominates low spectrum */
   mainsHumWarning: boolean;
+  /** Ratio of sub-120 Hz wind rumble to 140–600 Hz bee buzz energy */
+  windRatio: number;
+  /** True when wind gusts (<120 Hz) are overwhelming the microphone */
+  windWarning: boolean;
   /** Overall live capture readiness */
   status: "good" | "fair" | "poor";
   /** Real-time field coaching instruction for the beekeeper */
@@ -82,14 +86,16 @@ export class LiveAcousticCoach {
         Math.min(40, Math.round(10 * Math.log10(Math.max(rmsPow, 1e-7) / Math.max(this.noiseFloorPower, 1e-7)) * 10) / 10),
       );
 
-      // 2. Band energy lock (140-600 Hz bee buzz vs 100-4000 Hz total) + 50/60 Hz hum
+      // 2. Band energy lock (140-600 Hz bee buzz vs 100-4000 Hz total) + 50/60 Hz hum + <120 Hz wind rumble
       let beeEnergy = 0;
       let totalEnergy = 1e-6;
       let humEnergy = 0;
+      let windEnergy = 0;
       for (let b = 1; b < freqData.length; b++) {
         const hz = b * binHz;
         const p = (freqData[b] / 255) ** 2;
         if (hz >= 45 && hz <= 68) humEnergy += p;
+        if (hz >= 20 && hz < 120) windEnergy += p;
         if (hz >= 100 && hz <= 4000) {
           totalEnergy += p;
           if (hz >= 140 && hz <= 600) beeEnergy += p;
@@ -97,6 +103,8 @@ export class LiveAcousticCoach {
       }
       const beeBandLock = Math.max(0, Math.min(1, beeEnergy / totalEnergy));
       const mainsHumWarning = humEnergy > beeEnergy * 0.65 && humEnergy > 0.08;
+      const windRatio = Number((windEnergy / Math.max(beeEnergy, 1e-5)).toFixed(2));
+      const windWarning = windRatio > 1.35 && windEnergy > 0.12 && !mainsHumWarning;
 
       // 3. 24-bar logarithmic spectrum from 100 Hz to 4000 Hz
       const bars: number[] = [];
@@ -126,6 +134,9 @@ export class LiveAcousticCoach {
       } else if (mainsHumWarning) {
         status = "poor";
         coachTip = "50/60 Hz electrical hum detected — step away from inverters or power lines.";
+      } else if (windWarning) {
+        status = "poor";
+        coachTip = "Wind gust noise (<120 Hz) detected — cup hand around mic or stand on the downwind side.";
       } else if (beeBandLock < 0.28 || snrDb < 5.0) {
         status = "fair";
         coachTip = "Background noise detected — shield mic from wind and hold closer to brood/entrance.";
@@ -137,6 +148,8 @@ export class LiveAcousticCoach {
         clippingRatio,
         beeBandLock,
         mainsHumWarning,
+        windRatio,
+        windWarning,
         status,
         coachTip,
       });

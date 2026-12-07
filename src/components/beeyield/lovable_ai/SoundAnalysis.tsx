@@ -7,7 +7,14 @@ import {
 import { supabase } from "@/integrations/supabase/client";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
 import { useDeviceId } from "@/hooks/use-device-id";
-import { analyzeBlob, type AnalysisResult, type DiseaseRisk } from "@/lib/bee-sound";
+import { type AnalysisResult, type DiseaseRisk } from "@/lib/bee-sound";
+import { analyzeBlobOffThread } from "@/lib/bee-sound-worker-client";
+import {
+  enqueueAcousticScan,
+  flushAcousticOfflineQueue,
+  listQueuedAcousticItems,
+} from "@/lib/bee-sound-offline-queue";
+import { supabaseBeeYield } from "@/lib/supabase";
 import { computeHiveBaselineDrift, type HistoricalAcousticScan } from "@/lib/bee-sound-baseline";
 import { MODEL_META } from "@/lib/bee-sound-model";
 import { downloadReportPdf, safeName, type ReportSection } from "@/lib/report-pdf";
@@ -378,10 +385,14 @@ export default function SoundAnalysis({
     return () => { cancelled = true; };
   }, [activeHiveObj?.id, user?.id]);
 
+  const activeSb = (supabaseBeeYield || supabase) as any;
+  const [pendingOfflineCount, setPendingOfflineCount] = useState(0);
+  const [syncingOffline, setSyncingOffline] = useState(false);
+
   const loadHistory = useCallback(async () => {
-    let query = supabase
+    let query = activeSb
       .from("sound_analyses")
-      .select("id,hive_label,recorded_at,duration_sec,health_state,health_confidence,piping_detected,piping_confidence,segments,features,disease_predictions,ai_insights,notes")
+      .select("id,hive_label,recorded_at,duration_sec,health_state,health_confidence,piping_detected,piping_confidence,mic_placement,segments,features,disease_predictions,ai_insights,notes")
       .order("recorded_at", { ascending: false })
       .limit(40);
     if (user?.id) {
@@ -391,11 +402,35 @@ export default function SoundAnalysis({
     }
     const { data } = await query;
     setHistory((data as SavedAnalysis[]) ?? []);
-  }, [deviceId, user?.id]);
+  }, [activeSb, deviceId, user?.id]);
+
+  // Auto-flush offline IndexedDB acoustic queue whenever connectivity returns
+  useEffect(() => {
+    if (!user?.id) {
+      setPendingOfflineCount(0);
+      return;
+    }
+    const refreshQueue = async () => {
+      const queued = await listQueuedAcousticItems(user.id);
+      setPendingOfflineCount(queued.length);
+      if (queued.length > 0 && typeof navigator !== "undefined" && navigator.onLine) {
+        const res = await flushAcousticOfflineQueue(activeSb, user.id);
+        setPendingOfflineCount(res.remaining);
+        if (res.synced > 0) {
+          toast.success(`Synced ${res.synced} offline acoustic record(s) to cloud`);
+          void loadHistory();
+        }
+      }
+    };
+    void refreshQueue();
+    const onOnline = () => { void refreshQueue(); };
+    window.addEventListener("online", onOnline);
+    return () => window.removeEventListener("online", onOnline);
+  }, [activeSb, loadHistory, user?.id]);
 
   const baselineDrift = useMemo(
-    () => (result ? computeHiveBaselineDrift(result, hiveLabel, history) : null),
-    [result, hiveLabel, history],
+    () => (result ? computeHiveBaselineDrift(result, hiveLabel, history, new Date(), micPlacement) : null),
+    [result, hiveLabel, history, micPlacement],
   );
 
   const crossHiveDiff = useMemo(
@@ -485,7 +520,7 @@ export default function SoundAnalysis({
     setSavedScanId(null);
     setTriageAnswers({});
     try {
-      const res = await analyzeBlob(blob, conditioning);
+      const res = await analyzeBlobOffThread(blob, conditioning);
       setResult(res);
       setRuntimeStatus(getEdgeRuntimeStatus());
       toast.success(
@@ -546,7 +581,7 @@ export default function SoundAnalysis({
     if (!result) return;
     setAiLoading(true);
     setAiText("");
-    const drift = baselineDrift ?? computeHiveBaselineDrift(result, hiveLabel, history);
+    const drift = baselineDrift ?? computeHiveBaselineDrift(result, hiveLabel, history, new Date(), micPlacement);
     const crossHive =
       crossHiveDiff ??
       computeApiaryCrossHiveDifferential(
@@ -600,7 +635,7 @@ export default function SoundAnalysis({
   const save = async () => {
     if (!result) return;
     setSaving(true);
-    const { data: saved, error } = await (supabase as any).from("sound_analyses").insert({
+    const payload = {
       ...(user?.id ? { user_id: user.id } : {}),
       ...(activeHiveObj?.id && /^[0-9a-f-]{36}$/i.test(activeHiveObj.id) ? { hive_id: activeHiveObj.id } : {}),
       device_id: deviceId,
@@ -637,9 +672,28 @@ export default function SoundAnalysis({
       disease_predictions: result.diseases,
       ai_insights: aiText || null,
       notes: notes || null,
-    }).select("id").single();
+    };
+
+    if (typeof navigator !== "undefined" && !navigator.onLine && user?.id) {
+      await enqueueAcousticScan(user.id, payload);
+      setPendingOfflineCount((c) => c + 1);
+      setSaving(false);
+      toast.info("Offline: scan saved locally and queued for automatic cloud sync");
+      return;
+    }
+
+    const { data: saved, error } = await activeSb.from("sound_analyses").insert(payload).select("id").single();
     setSaving(false);
-    if (error) { toast.error(error.message); return; }
+    if (error) {
+      if (user?.id) {
+        await enqueueAcousticScan(user.id, payload);
+        setPendingOfflineCount((c) => c + 1);
+        toast.info("Network unavailable — scan queued offline and will auto-sync");
+      } else {
+        toast.error(error.message);
+      }
+      return;
+    }
     if (saved?.id) setSavedScanId(saved.id);
     toast.success("Scan archived");
     void autoSyncRecord({
@@ -748,8 +802,29 @@ export default function SoundAnalysis({
             </div>
             <div className="ml-auto flex items-center gap-2">
               <span className={`px-2.5 py-1 rounded-full text-[11px] border ${recording ? "text-red-400 border-red-500/40 bg-red-500/10" : analyzing ? "text-honey border-honey/40 bg-honey/10" : "text-muted-foreground border-border"}`}>
-                {recording ? `Recording ${elapsed}s` : analyzing ? "Analysing…" : result ? "Scan complete" : "Scanner standby"}
+                {recording ? `Recording ${elapsed}s` : analyzing ? "Analysing off-thread…" : result ? "Scan complete" : "Scanner standby"}
               </span>
+              {pendingOfflineCount > 0 && user?.id && (
+                <button
+                  type="button"
+                  disabled={syncingOffline}
+                  onClick={async () => {
+                    setSyncingOffline(true);
+                    const res = await flushAcousticOfflineQueue(activeSb, user.id);
+                    setPendingOfflineCount(res.remaining);
+                    setSyncingOffline(false);
+                    if (res.synced > 0) {
+                      toast.success(`Synced ${res.synced} offline acoustic record(s)`);
+                      void loadHistory();
+                    } else {
+                      toast.info("Still offline — queued items will sync automatically");
+                    }
+                  }}
+                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
+                >
+                  {syncingOffline ? "Syncing…" : `${pendingOfflineCount} offline queued · Sync`}
+                </button>
+              )}
             </div>
           </div>
 
@@ -900,6 +975,11 @@ export default function SoundAnalysis({
                   </div>
                 </div>
                 <p className="text-[11px] text-muted-foreground">{baselineDrift.summary}</p>
+                {baselineDrift.placementMismatchWarning && (
+                  <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                    {baselineDrift.placementMismatchWarning}
+                  </p>
+                )}
                 {baselineDrift.metrics.length > 0 && (
                   <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
                     {baselineDrift.metrics.map((m) => (
