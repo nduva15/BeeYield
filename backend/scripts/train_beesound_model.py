@@ -24,12 +24,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
-import math
 import os
-import sys
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
+from urllib.parse import urlparse
+
+import httpx
 
 import numpy as np
 from scipy.optimize import minimize_scalar
@@ -124,8 +125,6 @@ def load_from_csv(csv_path: Path) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def load_from_supabase() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    import urllib.request
-
     url = (
         os.environ.get("SUPABASE_URL_BEEYIELD")
         or os.environ.get("VITE_SUPABASE_URL_BEEYIELD")
@@ -140,12 +139,22 @@ def load_from_supabase() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
     if not url or not key:
         raise RuntimeError("SUPABASE_URL_BEEYIELD and SUPABASE_SERVICE_ROLE_KEY_BEEYIELD are required for --from-supabase")
 
-    req = urllib.request.Request(
-        f"{url}/rest/v1/acoustic_ground_truth_labels?select=hive_code,verified_label,feature_vector&consent_for_training=eq.true&limit=10000",
+    parsed = urlparse(url)
+    if parsed.scheme not in ("https", "http") or not parsed.netloc:
+        raise ValueError(f"Unsupported Supabase URL scheme: {parsed.scheme!r}")
+
+    resp = httpx.get(
+        f"{url}/rest/v1/acoustic_ground_truth_labels",
+        params={
+            "select": "hive_code,verified_label,feature_vector",
+            "consent_for_training": "eq.true",
+            "limit": "10000",
+        },
         headers={"apikey": key, "Authorization": f"Bearer {key}"},
+        timeout=20.0,
     )
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.loads(resp.read().decode("utf-8"))
+    resp.raise_for_status()
+    data = resp.json()
 
     rows_x, rows_y, rows_g = [], [], []
     for item in data:
