@@ -88,7 +88,7 @@ const PollinationServices = () => {
                 }}
             />
             {/* Hero Section */}
-            <section className="relative min-h-[90vh] flex items-center overflow-hidden py-24 sm:py-32">
+            <section className="relative min-h-0 sm:min-h-[85vh] flex items-center overflow-hidden py-8 sm:py-24 lg:py-32">
                 <StoryHeroBackground />
                 <div className="absolute inset-0 pointer-events-none">
                     {/* Vertical Text Accent */}
@@ -183,7 +183,7 @@ const PollinationServices = () => {
                             <motion.div
                                 animate={{ y: [0, -10, 0] }}
                                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                                className="absolute -top-10 -right-10 bg-[#FFF9F0]/95 backdrop-blur-md p-6 rounded-[2.5rem] shadow-2xl border border-amber-100/50 flex flex-col items-center justify-center gap-2"
+                                className="absolute top-3 right-3 sm:-top-10 sm:-right-10 bg-[#FFF9F0]/95 backdrop-blur-md p-3 sm:p-6 rounded-2xl sm:rounded-[2.5rem] shadow-2xl border border-amber-100/50 flex flex-col items-center justify-center gap-1.5 sm:gap-2"
                             >
                                 <div className="relative w-12 h-12 bg-[#1B9157] rounded-2xl flex items-center justify-center shadow-lg">
                                     <Shield className="w-6 h-6 text-white" />
@@ -1024,7 +1024,7 @@ const PollinationServices = () => {
                 </script>
             </section>
 
-            <section className="py-32 relative overflow-hidden bg-[#F0F7F0] text-neutral-900 rounded-[5rem] mx-4 mb-8 border border-green-100">
+            <section className="py-12 sm:py-24 lg:py-32 relative overflow-hidden bg-[#F0F7F0] text-neutral-900 rounded-3xl sm:rounded-[5rem] mx-2 sm:mx-4 mb-8 border border-green-100">
                 <div className="absolute inset-0 opacity-10">
                     <div className="absolute top-0 right-0 w-[500px] h-[500px] bg-green-200 rounded-full blur-[120px] -mr-32 -mt-32" />
                     <div className="absolute bottom-0 left-0 w-[500px] h-[500px] bg-[#F4D03F] rounded-full blur-[120px] -ml-24 -mb-24" />

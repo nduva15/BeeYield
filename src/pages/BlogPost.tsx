@@ -64,7 +64,7 @@ const BlogPost = () => {
     if (!post) return null;
 
     return (
-        <BeeYieldPageShell className="min-h-screen pt-24 pb-20 p-0">
+        <BeeYieldPageShell className="min-h-screen pt-2 sm:pt-6 pb-16 sm:pb-20 p-0">
             <SEO
                 title={post.title}
                 description={post.excerpt}
@@ -77,34 +77,34 @@ const BlogPost = () => {
             />
             <article>
             {/* Hero Header */}
-            <div className="relative h-[60vh] min-h-[400px] w-full mb-12">
+            <div className="relative min-h-[300px] sm:min-h-[400px] sm:h-[55vh] w-full mb-8 sm:mb-12">
                 <div className="absolute inset-0">
                     <img
                         src={post.featured_image || "https://images.unsplash.com/photo-1587049352846-4a222e784d38?w=1600"}
                         alt={post.title}
                         className="w-full h-full object-cover"
                     />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/40 to-transparent" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/45 to-black/15" />
                 </div>
 
-                <div className="relative h-full container mx-auto px-4 flex flex-col justify-end pb-12 text-[#1A1A1A]">
+                <div className="relative h-full container mx-auto px-4 flex flex-col justify-end pt-12 pb-8 sm:pb-12 text-white">
                     <Button
                         variant="ghost"
-                        className="text-[#1A1A1A] hover:text-[#1A1A1A] hover:bg-[#F4D03F]/10 w-fit mb-6 pl-0"
+                        className="text-white hover:text-white hover:bg-white/15 w-fit mb-4 sm:mb-6 pl-0"
                         onClick={() => navigate("/blogs")}
                     >
                         <ArrowLeft className="mr-2 h-4 w-4" /> Back to Blog
                     </Button>
 
-                    <div className="space-y-4 max-w-4xl">
-                        <Badge className="bg-primary hover:bg-primary/90 text-[#1A1A1A] border-none text-sm py-1 px-4">
+                    <div className="space-y-3 sm:space-y-4 max-w-4xl">
+                        <Badge className="bg-primary hover:bg-primary/90 text-[#1A1A1A] border-none text-xs sm:text-sm py-1 px-3.5 font-bold">
                             {post.category}
                         </Badge>
-                        <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight leading-tight">
+                        <h1 className="text-2xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight text-white">
                             {post.title}
                         </h1>
 
-                        <div className="flex flex-wrap items-center gap-6 text-sm md:text-base text-[#1A1A1A] pt-4">
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs sm:text-sm md:text-base text-white/90 pt-2">
                             <div className="flex items-center gap-2">
                                 <User className="h-4 w-4" />
                                 <span>{post.author_name}</span>

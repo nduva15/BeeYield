@@ -59,7 +59,7 @@ const HeroSection = () => {
   }, []);
 
   return (
-    <section className="relative min-h-[90vh] flex items-center pt-20 overflow-hidden bg-[#FFF9F0]">
+    <section className="relative min-h-0 sm:min-h-[85vh] flex items-center pt-6 sm:pt-20 pb-12 sm:pb-16 overflow-hidden bg-[#FFF9F0]">
       <SEO 
         title="Premium Pure Raw Honey | Traceable & Sustainable Origin"
         description="Experience the purest raw honey from Kenya. Every jar is 100% traceable via BeeYield. Support our 50/50 promise to keep bees thriving in Makueni and Kibwezi."

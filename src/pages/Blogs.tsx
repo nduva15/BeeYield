@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
+import { QuickLink as Link } from "@/components/QuickLink";
 import {
   BookOpen,
   Calendar,
@@ -149,39 +149,9 @@ export default function BlogsPage() {
         type={activePost ? "article" : "website"}
         schema={blogSchema}
       />
-      {/* Top Navbar */}
-      <header className="sticky top-0 z-40 w-full border-b border-border/40 bg-background/80 backdrop-blur-md">
-        <div className="container mx-auto px-4 h-16 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-3 group">
-            <img src={beeyieldLogo} alt="BeeYield" className="h-8 w-auto transition-transform group-hover:scale-105" />
-            <div className="flex flex-col">
-              <span className="font-display font-black text-lg text-foreground tracking-tight flex items-center gap-1.5">
-                BeeYield <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 border border-emerald-500/20">Blogs</span>
-              </span>
-              <span className="text-[10px] text-muted-foreground hidden sm:block">Field Agronomy & Pollination Journal</span>
-            </div>
-          </Link>
-
-          <div className="flex items-center gap-3">
-            <Link
-              to="/about"
-              className="text-xs font-semibold text-muted-foreground hover:text-foreground transition-colors px-3 py-1.5 rounded-lg hover:bg-muted"
-            >
-              Our Story
-            </Link>
-            <Link
-              to="/"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:text-emerald-500 px-3.5 py-1.5 rounded-full bg-emerald-500/10 hover:bg-emerald-500/20 border border-emerald-500/30 transition-all"
-            >
-              Launch AI Platform <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
-          </div>
-        </div>
-      </header>
-
       {/* ARTICLE READER VIEW */}
       {activePost ? (
-        <main className="container mx-auto px-4 py-10 max-w-4xl animate-in fade-in-50 duration-300">
+        <main className="container mx-auto px-4 py-5 sm:py-10 max-w-4xl animate-in fade-in-50 duration-300">
           {/* Breadcrumb and Back button */}
           <div className="flex flex-wrap items-center justify-between gap-4 mb-6">
             <button
@@ -428,17 +398,17 @@ export default function BlogsPage() {
         </main>
       ) : (
         /* BLOG INDEX LIST VIEW */
-        <main className="container mx-auto px-4 py-12 max-w-6xl space-y-12">
+        <main className="container mx-auto px-4 py-5 sm:py-10 max-w-6xl space-y-6 sm:space-y-10">
           {/* Hero Header */}
-          <section className="relative overflow-hidden rounded-3xl border border-neutral-100 py-14 px-6">
+          <section className="relative overflow-hidden rounded-2xl sm:rounded-3xl border border-neutral-200/70 py-8 sm:py-14 px-4 sm:px-6">
             <StoryHeroBackground />
-            <div className="relative z-10 text-center space-y-4 max-w-3xl mx-auto">
-            <Badge className="bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20 px-3.5 py-1 rounded-full text-xs font-bold">
-              🌿 BeeYield Field Agronomy & Pollination Journal
+            <div className="relative z-10 text-center space-y-3 sm:space-y-4 max-w-3xl mx-auto">
+            <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-normal text-center leading-snug">
+              🌿 BeeYield Field Agronomy &amp; Pollination Journal
             </Badge>
-            <h1 className="text-4xl sm:text-5xl font-black text-foreground tracking-tight leading-tight">
-              The Science of Precision <br />
-              <span className="text-emerald-600 dark:text-emerald-400">Crop Pollination in Kenya</span>
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-foreground tracking-tight leading-tight">
+              The Science of Precision{" "}
+              <span className="text-emerald-600">Crop Pollination in Kenya</span>
             </h1>
             </div>
           </section>
@@ -479,8 +449,8 @@ export default function BlogsPage() {
               onClick={() => handleSelectPost(filteredPosts[0].slug)}
               className="overflow-hidden border-border/60 hover:border-emerald-500/40 bg-card/60 backdrop-blur-sm cursor-pointer shadow-lg hover:shadow-2xl transition-all duration-300 group rounded-3xl"
             >
-              <div className="grid md:grid-cols-12 gap-6 items-center p-6 sm:p-8">
-                <div className="md:col-span-7 relative h-72 sm:h-96 rounded-2xl overflow-hidden shadow-inner">
+              <div className="grid md:grid-cols-12 gap-4 sm:gap-6 items-center p-4 sm:p-8">
+                <div className="md:col-span-7 relative h-52 sm:h-96 rounded-2xl overflow-hidden shadow-inner">
                   <img
                     src={filteredPosts[0].coverImage}
                     alt={filteredPosts[0].title}
@@ -540,9 +510,9 @@ export default function BlogsPage() {
 
           {/* ALL POSTS GRID */}
           <div className="space-y-6">
-            <div className="flex items-center justify-between border-b border-border/40 pb-3">
-              <h3 className="text-xl font-bold text-foreground flex items-center gap-2">
-                <BookOpen className="w-5 h-5 text-emerald-500" /> All Agronomy Articles ({filteredPosts.length})
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/40 pb-3">
+              <h3 className="text-lg sm:text-xl font-bold text-foreground flex items-center gap-2">
+                <BookOpen className="w-5 h-5 text-emerald-500 shrink-0" /> All Agronomy Articles ({filteredPosts.length})
               </h3>
               <span className="text-xs text-muted-foreground">Showing verified field notes</span>
             </div>
