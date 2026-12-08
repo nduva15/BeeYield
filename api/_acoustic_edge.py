@@ -66,10 +66,11 @@ def _load_deployed_ensemble_meta() -> Dict[str, Any]:
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 return {
-                    "engine": "onnx-web" if data.get("onnxModelUrl") else "trained-ensemble-json",
+                    "engine": "cnn2d-edge" if data.get("cnn2d") else ("onnx-web" if data.get("onnxModelUrl") else "trained-ensemble-json"),
                     "version": data.get("version", "3.0.0"),
                     "checkpoint_loaded": True,
                     "loho_benchmark": data.get("lohoBenchmark"),
+                    "bee_gate_benchmark": data.get("beeGate"),
                     "onnx_model_url": data.get("onnxModelUrl"),
                 }
             except Exception as exc:

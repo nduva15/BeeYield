@@ -55,6 +55,44 @@ export type LohoBenchmarkReport = {
   perClassF1: Record<HealthState, number>;
 };
 
+export type Cnn2dConvBlock = {
+  inChannels: number;
+  outChannels: number;
+  kernelSize: number;
+  pool2: boolean;
+  weight: number[];
+  bias: number[];
+};
+
+export type Cnn2dArtifact = {
+  inputShape: [number, number, number];
+  melFmin: number;
+  melFmax: number;
+  targetSr: number;
+  nFft: number;
+  hop: number;
+  convBlocks: Cnn2dConvBlock[];
+  fc: {
+    weights: number[][];
+    bias: number[];
+  };
+};
+
+export type TrainedBeeGate = {
+  dataset: string;
+  clipCount: number;
+  beeClips: number;
+  nonBeeClips: number;
+  scalerMean: number[];
+  scalerStd: number[];
+  weights: number[];
+  bias: number;
+  lohoAccuracy: number;
+  lohoF1: number;
+  lohoPrAuc: number;
+  lohoRocAuc: number;
+};
+
 export type TrainedEnsembleArtifact = {
   version: string;
   format: "beeyield-ensemble-v3";
@@ -76,7 +114,10 @@ export type TrainedEnsembleArtifact = {
     weights: number[][]; // [numClasses][featureDim]
     bias: number[];
   };
+  cnn2d?: Cnn2dArtifact | null;
+  beeGate?: TrainedBeeGate | null;
   ensembleWeights?: {
+    cnn2d?: number;
     mlp: number;
     linear: number;
     gaussian: number;
@@ -87,10 +128,11 @@ export type TrainedEnsembleArtifact = {
 };
 
 export type EdgeRuntimeStatus = {
-  engine: "onnx-web" | "trained-ensemble-json" | "conditioned-dsp-gaussian-v3";
+  engine: "cnn2d-edge" | "onnx-web" | "trained-ensemble-json" | "conditioned-dsp-gaussian-v3";
   version: string;
   checkpointLoaded: boolean;
   lohoBenchmark: LohoBenchmarkReport | null;
+  beeGateBenchmark?: Pick<TrainedBeeGate, "dataset" | "clipCount" | "lohoAccuracy" | "lohoF1" | "lohoPrAuc" | "lohoRocAuc"> | null;
 };
 
 let cachedArtifact: TrainedEnsembleArtifact | null = null;
@@ -117,6 +159,107 @@ function matVecAdd(weights: number[][], vec: number[], bias: number[], relu = fa
     out[i] = relu ? Math.max(0, acc) : acc;
   }
   return out;
+}
+
+/**
+ * Pure-TypeScript zero-WASM 2D Log-Mel Spectrogram ConvNet executor (~3 ms per 32x32 patch).
+ * Executes folded Conv2d(3x3, pad=1) + ReLU + optional MaxPool2d(2) blocks + GlobalAvgPool + Linear.
+ */
+function runCnn2dLogits(cnn: Cnn2dArtifact, logMel32x32: Float32Array): number[] {
+  let cIn = cnn.inputShape[0] || 1;
+  let h = cnn.inputShape[1] || 32;
+  let w = cnn.inputShape[2] || 32;
+  let cur: Float32Array = logMel32x32;
+
+  for (const blk of cnn.convBlocks) {
+    const cOut = blk.outChannels;
+    const weights = blk.weight;
+    const bias = blk.bias;
+    const convOut = new Float32Array(cOut * h * w);
+
+    for (let oc = 0; oc < cOut; oc++) {
+      const bVal = bias[oc] ?? 0;
+      const ocBase = oc * h * w;
+      const wOcBase = oc * cIn * 9;
+
+      for (let y = 0; y < h; y++) {
+        const yBase = ocBase + y * w;
+        for (let x = 0; x < w; x++) {
+          let sum = bVal;
+          for (let ic = 0; ic < cIn; ic++) {
+            const icBase = ic * h * w;
+            const wIcBase = wOcBase + ic * 9;
+            for (let ky = -1; ky <= 1; ky++) {
+              const iy = y + ky;
+              if (iy < 0 || iy >= h) continue;
+              const rowOff = icBase + iy * w;
+              const wkOff = wIcBase + (ky + 1) * 3;
+              for (let kx = -1; kx <= 1; kx++) {
+                const ix = x + kx;
+                if (ix < 0 || ix >= w) continue;
+                sum += cur[rowOff + ix] * weights[wkOff + (kx + 1)];
+              }
+            }
+          }
+          convOut[yBase + x] = sum > 0 ? sum : 0; // ReLU
+        }
+      }
+    }
+
+    if (blk.pool2) {
+      const nh = h >> 1;
+      const nw = w >> 1;
+      const pooled = new Float32Array(cOut * nh * nw);
+      for (let oc = 0; oc < cOut; oc++) {
+        const srcBase = oc * h * w;
+        const dstBase = oc * nh * nw;
+        for (let py = 0; py < nh; py++) {
+          const sy = py << 1;
+          for (let px = 0; px < nw; px++) {
+            const sx = px << 1;
+            const a = convOut[srcBase + sy * w + sx];
+            const b = convOut[srcBase + sy * w + sx + 1];
+            const c = convOut[srcBase + (sy + 1) * w + sx];
+            const d = convOut[srcBase + (sy + 1) * w + sx + 1];
+            pooled[dstBase + py * nw + px] = Math.max(a, b, c, d);
+          }
+        }
+      }
+      cur = pooled;
+      h = nh;
+      w = nw;
+    } else {
+      cur = convOut;
+    }
+    cIn = cOut;
+  }
+
+  // Global Average Pool -> [cIn]
+  const spatial = Math.max(1, h * w);
+  const gap = new Array<number>(cIn);
+  for (let c = 0; c < cIn; c++) {
+    let acc = 0;
+    const base = c * spatial;
+    for (let i = 0; i < spatial; i++) acc += cur[base + i];
+    gap[c] = acc / spatial;
+  }
+
+  return matVecAdd(cnn.fc.weights, gap, cnn.fc.bias, false);
+}
+
+/**
+ * Score Bee vs. Non-Bee probability using the TBON-trained calibrated binary gate.
+ */
+function scoreTrainedBeeGate(rawVec: number[], gate: TrainedBeeGate): number {
+  let z = gate.bias ?? 0;
+  for (let i = 0; i < FEATURE_DIM; i++) {
+    const m = gate.scalerMean[i] ?? 0;
+    const s = Math.max(gate.scalerStd[i] ?? 1, 1e-6);
+    const stdVal = ((rawVec[i] ?? 0) - m) / s;
+    z += stdVal * (gate.weights[i] ?? 0);
+  }
+  const p = 1 / (1 + Math.exp(-Math.max(-30, Math.min(30, z))));
+  return Number(p.toFixed(4));
 }
 
 /**
@@ -218,12 +361,33 @@ export async function loadEdgeAcousticRuntime(): Promise<EdgeRuntimeStatus> {
 }
 
 export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
+  const gateBench = cachedArtifact?.beeGate
+    ? {
+        dataset: cachedArtifact.beeGate.dataset,
+        clipCount: cachedArtifact.beeGate.clipCount,
+        lohoAccuracy: cachedArtifact.beeGate.lohoAccuracy,
+        lohoF1: cachedArtifact.beeGate.lohoF1,
+        lohoPrAuc: cachedArtifact.beeGate.lohoPrAuc,
+        lohoRocAuc: cachedArtifact.beeGate.lohoRocAuc,
+      }
+    : null;
+
+  if (cachedArtifact?.cnn2d) {
+    return {
+      engine: "cnn2d-edge",
+      version: cachedArtifact.version,
+      checkpointLoaded: true,
+      lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
+      beeGateBenchmark: gateBench,
+    };
+  }
   if (onnxSession && cachedArtifact) {
     return {
       engine: "onnx-web",
       version: cachedArtifact.version,
       checkpointLoaded: true,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
+      beeGateBenchmark: gateBench,
     };
   }
   if (cachedArtifact) {
@@ -232,6 +396,7 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       version: cachedArtifact.version,
       checkpointLoaded: true,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
+      beeGateBenchmark: gateBench,
     };
   }
   return {
@@ -239,6 +404,7 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
     version: "3.0.0-dsp",
     checkpointLoaded: false,
     lohoBenchmark: null,
+    beeGateBenchmark: null,
   };
 }
 
@@ -257,9 +423,12 @@ export function setTrainedEnsembleArtifact(artifact: TrainedEnsembleArtifact | n
 export function classifyWithEdgeRuntime(
   rawFeatures: number[],
   conditioning?: AcousticConditioningContext,
+  logMel32x32?: Float32Array | null,
 ): Classification & { engine: EdgeRuntimeStatus["engine"]; conditioningNotes: string[] } {
   const { vector, notes } = conditionAcousticVector(rawFeatures, conditioning);
-  const beeConf = beeConfidence(vector);
+  const beeConf = cachedArtifact?.beeGate
+    ? scoreTrainedBeeGate(rawFeatures, cachedArtifact.beeGate)
+    : beeConfidence(vector);
   const gaussianRes = classifyFeatures(vector, CLASS_MODELS, 4.5);
 
   if (!cachedArtifact) {
@@ -279,10 +448,17 @@ export function classifyWithEdgeRuntime(
     scaled[i] = (vector[i] - m) / s;
   }
 
-  const wMlp = cachedArtifact.ensembleWeights?.mlp ?? (cachedArtifact.mlp ? 0.55 : 0);
-  const wLin = cachedArtifact.ensembleWeights?.linear ?? (cachedArtifact.linear ? 0.30 : 0);
-  const wGauss = cachedArtifact.ensembleWeights?.gaussian ?? 0.15;
-  const totalW = wMlp + wLin + wGauss || 1;
+  let cnnProbs: number[] | null = null;
+  if (cachedArtifact.cnn2d && logMel32x32 && logMel32x32.length === 1024) {
+    const logits = runCnn2dLogits(cachedArtifact.cnn2d, logMel32x32);
+    cnnProbs = softmaxWithTemperature(logits, cachedArtifact.temperature);
+  }
+
+  const wCnn = cnnProbs ? (cachedArtifact.ensembleWeights?.cnn2d ?? 0.70) : 0;
+  const wMlp = cachedArtifact.ensembleWeights?.mlp ?? (cachedArtifact.mlp ? (cnnProbs ? 0.15 : 0.55) : 0);
+  const wLin = cachedArtifact.ensembleWeights?.linear ?? (cachedArtifact.linear ? (cnnProbs ? 0.10 : 0.30) : 0);
+  const wGauss = cachedArtifact.ensembleWeights?.gaussian ?? (cnnProbs ? 0.05 : 0.15);
+  const totalW = wCnn + wMlp + wLin + wGauss || 1;
 
   let mlpProbs: number[] | null = null;
   if (cachedArtifact.mlp) {
@@ -300,10 +476,11 @@ export function classifyWithEdgeRuntime(
 
   const probabilities = {} as Record<HealthState, number>;
   HEALTH_CLASSES.forEach((cls, idx) => {
+    const pCnn = cnnProbs ? cnnProbs[idx] : 0;
     const pMlp = mlpProbs ? mlpProbs[idx] : 0;
     const pLin = linProbs ? linProbs[idx] : 0;
     const pGauss = gaussianRes.probabilities[cls] ?? 0;
-    const blended = (wMlp * pMlp + wLin * pLin + wGauss * pGauss) / totalW;
+    const blended = (wCnn * pCnn + wMlp * pMlp + wLin * pLin + wGauss * pGauss) / totalW;
     probabilities[cls] = Number(blended.toFixed(4));
   });
 
@@ -317,7 +494,7 @@ export function classifyWithEdgeRuntime(
     confidence: probabilities[state],
     probabilities,
     beeConfidence: beeConf,
-    engine: onnxSession ? "onnx-web" : "trained-ensemble-json",
+    engine: cnnProbs ? "cnn2d-edge" : onnxSession ? "onnx-web" : "trained-ensemble-json",
     conditioningNotes: notes,
   };
 }

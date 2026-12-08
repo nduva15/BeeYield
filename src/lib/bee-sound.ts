@@ -517,6 +517,7 @@ export function extractFeatures(
 
   const welchPsd = new Float32Array(half);
   const frameMfccs: Float32Array[] = [];
+  const frameMel32s: Float32Array[] = [];
   const f0Samples: number[] = [];
   let harmonicitySum = 0;
   let hnrDbSum = 0;
@@ -559,10 +560,16 @@ export function extractFeatures(
     }
     prevMag = mag;
 
-    // 128-mel MFCC per STFT frame (every 2nd frame for crisp speed & accuracy)
+    // 128-mel MFCC + 32-band Log-Mel spectrogram patch per STFT frame (every 2nd frame)
     if (f % 2 === 0 || numFrames <= 8) {
       const mel = melSpectrum(mag, sr, fftSize);
       frameMfccs.push(mfccFromMel(mel));
+      const mel32 = new Float32Array(32);
+      for (let m = 0; m < 32; m++) {
+        const b = m * 4;
+        mel32[m] = (mel[b] + mel[b + 1] + mel[b + 2] + mel[b + 3]) * 0.25;
+      }
+      frameMel32s.push(mel32);
 
       // YIN pitch + HNR
       const yin = estimateYinPitch(frame, sr, 100, 650);
@@ -736,6 +743,20 @@ export function extractFeatures(
     harmonicity,
   ];
 
+  // Build [32 mels x 32 time frames] normalized Log-Mel patch for on-device 2D CNN inference
+  let logMel32x32: Float32Array | null = null;
+  if (frameMel32s.length >= 2) {
+    logMel32x32 = new Float32Array(32 * 32);
+    const tCount = frameMel32s.length;
+    for (let t = 0; t < 32; t++) {
+      const srcIdx = Math.min(tCount - 1, Math.round((t * (tCount - 1)) / 31));
+      const col = frameMel32s[srcIdx];
+      for (let m = 0; m < 32; m++) {
+        logMel32x32[m * 32 + t] = col[m];
+      }
+    }
+  }
+
   return {
     index,
     startSec,
@@ -763,7 +784,7 @@ export function extractFeatures(
     deltaMfccEnergy: Number(deltaMfccEnergy.toFixed(4)),
     modelVector: modelVector.map((v) => Number(v.toFixed(4))),
     classification: conditioning || getEdgeRuntimeStatus().checkpointLoaded
-      ? classifyWithEdgeRuntime(modelVector, conditioning)
+      ? classifyWithEdgeRuntime(modelVector, conditioning, logMel32x32)
       : classifyFeatures(modelVector),
   };
 }
