@@ -14,6 +14,7 @@ import {
   flushAcousticOfflineQueue,
   listQueuedAcousticItems,
 } from "@/lib/bee-sound-offline-queue";
+import { pushCebaAcousticNotification } from "@/services/cebaDailyBriefingService";
 import { supabaseBeeYield } from "@/lib/supabase";
 import { computeHiveBaselineDrift, type HistoricalAcousticScan } from "@/lib/bee-sound-baseline";
 import { MODEL_META } from "@/lib/bee-sound-model";
@@ -695,6 +696,16 @@ export default function SoundAnalysis({
       return;
     }
     if (saved?.id) setSavedScanId(saved.id);
+    if (user?.id) {
+      pushCebaAcousticNotification(user.id, {
+        hiveLabel,
+        healthState: result.health.inconclusive ? "Inconclusive" : result.health.state,
+        confidence: result.health.confidence,
+        pipingDetected: result.piping.detected,
+        driftScore: baselineDrift?.status === "ready" ? baselineDrift.driftScore : null,
+        driftSeverity: baselineDrift?.severity,
+      });
+    }
     toast.success("Scan archived");
     void autoSyncRecord({
       deviceId,
@@ -718,7 +729,7 @@ export default function SoundAnalysis({
   };
 
   const remove = async (id: string) => {
-    await supabase.from("sound_analyses").delete().eq("id", id);
+    await activeSb.from("sound_analyses").delete().eq("id", id);
     void loadHistory();
   };
 

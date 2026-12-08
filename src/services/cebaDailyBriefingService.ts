@@ -124,6 +124,52 @@ export function markAllCebaNotificationsRead(userId: string): CebaNotification[]
   return updated;
 }
 
+/**
+ * Publishes an Edge Sound Analysis hive alert into the user's personal Notifications bell
+ * whenever a scan flags Queenless, Swarming, Stressed, piping, or significant baseline drift.
+ */
+export function pushCebaAcousticNotification(
+  userId: string,
+  params: {
+    hiveLabel: string;
+    healthState: string;
+    confidence: number;
+    pipingDetected?: boolean;
+    driftScore?: number | null;
+    driftSeverity?: "normal" | "watch" | "significant";
+  },
+): CebaNotification | null {
+  if (!userId || typeof window === "undefined") return null;
+  const state = params.healthState || "Unknown";
+  const isCritical = state === "Queenless" || state === "Swarming" || params.driftSeverity === "significant";
+  const isWarning = state === "Stressed" || Boolean(params.pipingDetected) || params.driftSeverity === "watch";
+  if (!isCritical && !isWarning) return null;
+
+  const today = localDateKey();
+  const pct = Math.round((params.confidence || 0) * 100);
+  const driftTxt = params.driftScore != null ? ` · Drift ${params.driftScore.toFixed(1)}σ` : "";
+  const pipingTxt = params.pipingDetected ? " · Queen piping detected" : "";
+
+  const noti: CebaNotification = {
+    id: `ceba-acoustic-${Date.now()}`,
+    userId,
+    title: `Acoustic Alert · ${params.hiveLabel || "Hive"} (${state})`,
+    summary: `${state} (${pct}% conf)${pipingTxt}${driftTxt} — Inspect colony and verify finding in Sound Analysis.`,
+    markdownReport: `### CEBA AI Acoustic Alert — ${params.hiveLabel}\n- **Verdict:** ${state} (${pct}% confidence)\n- **Action:** Inspect brood frames when ambient temperature is ≥12°C and submit a 1-tap verification label.`,
+    severity: isCritical ? "critical" : "warning",
+    category: "hive-alert",
+    apiaryCount: 0,
+    hiveCount: 1,
+    created_at: new Date().toISOString(),
+    dateKey: today,
+    read: false,
+  };
+
+  const existing = getCebaNotifications(userId);
+  saveCebaNotifications(userId, [noti, ...existing]);
+  return noti;
+}
+
 async function fetchApiaryWeatherAndWind(lat: number, lon: number) {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +

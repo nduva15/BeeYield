@@ -20,31 +20,31 @@ const LinkedinIcon = ({ className }: { className?: string }) => (
 const Footer = () => {
   return (
     <footer className="border-t border-border/40 bg-muted/30">
-      <div className="container mx-auto px-4 sm:px-6 py-8 sm:py-10 lg:py-12">
-        <div className="grid gap-8 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="container mx-auto px-4 sm:px-6 py-5 sm:py-10 lg:py-12">
+        <div className="grid gap-5 sm:gap-10 grid-cols-1 sm:grid-cols-2 lg:grid-cols-4">
           {/* Logo & Tagline */}
-          <div className="space-y-4 text-center sm:text-left">
+          <div className="space-y-2 sm:space-y-4 text-center sm:text-left">
             <div className="flex items-center space-x-2 justify-center sm:justify-start">
               <img
                 src={Logo}
                 alt="BeeYield logo"
-                className="h-8 w-8 object-contain"
+                className="h-7 w-7 sm:h-8 sm:w-8 object-contain"
               />
-              <span className="text-xl font-bold text-foreground">BeeYield</span>
+              <span className="text-lg sm:text-xl font-bold text-foreground">BeeYield</span>
             </div>
-            <p className="text-sm text-muted-foreground max-w-xs mx-auto sm:mx-0">
+            <p className="text-xs sm:text-sm text-muted-foreground max-w-xs mx-auto sm:mx-0">
               Your partner in pollination.
             </p>
-            <div className="flex space-x-4 justify-center sm:justify-start pt-4">
+            <div className="flex space-x-4 justify-center sm:justify-start pt-1 sm:pt-4">
               <a
                 href="https://www.facebook.com/share/1LghmZd2Jb/"
                 target="_blank"
                 rel="noopener noreferrer"
                 title="Facebook"
                 aria-label="Visit BeeYield on Facebook"
-                className="text-muted-foreground hover:text-primary transition-colors p-2 -m-2"
+                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
               >
-                <FacebookIcon className="h-5 w-5" />
+                <FacebookIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
               <a
                 href="https://www.instagram.com/beeyield_?igsi=MWF3azdqNWxoOGswOQ%3D%3D"
@@ -52,9 +52,9 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Instagram (@beeyield_)"
                 aria-label="Visit BeeYield on Instagram"
-                className="text-muted-foreground hover:text-primary transition-colors p-2 -m-2"
+                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
               >
-                <InstagramIcon className="h-5 w-5" />
+                <InstagramIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
               <a
                 href="https://www.threads.com/@beeyield_"
@@ -62,9 +62,9 @@ const Footer = () => {
                 rel="noopener noreferrer"
                 title="Twitter / Threads (@beeyield_)"
                 aria-label="Visit BeeYield on Threads and Twitter"
-                className="text-muted-foreground hover:text-primary transition-colors p-2 -m-2"
+                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
               >
-                <TwitterIcon className="h-5 w-5" />
+                <TwitterIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
               <a
                 href="https://www.linkedin.com/company/beeyield/"
@@ -72,17 +72,17 @@ const Footer = () => {
                 target="_blank"
                 rel="noopener noreferrer"
                 aria-label="Visit BeeYield on LinkedIn"
-                className="text-muted-foreground hover:text-primary transition-colors p-2 -m-2"
+                className="text-muted-foreground hover:text-primary transition-colors p-1.5 -m-1.5 sm:p-2 sm:-m-2"
               >
-                <LinkedinIcon className="h-5 w-5" />
+                <LinkedinIcon className="h-4 w-4 sm:h-5 sm:w-5" />
               </a>
             </div>
           </div>
 
           {/* Quick Links */}
           <div className="text-center sm:text-left">
-            <h3 className="mb-4 text-sm font-semibold text-foreground uppercase tracking-wider">Solutions</h3>
-            <ul className="space-y-2 text-sm">
+            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Solutions</h3>
+            <ul className="grid grid-cols-3 sm:grid-cols-1 gap-x-2 gap-y-1.5 sm:gap-y-2 text-xs sm:text-sm">
               <li>
                 <Link to="/honey" className="text-muted-foreground hover:text-primary transition-colors">
                   Honey
@@ -118,18 +118,18 @@ const Footer = () => {
 
           {/* Contact & Location */}
           <div className="text-center sm:text-left">
-            <h3 className="mb-4 text-sm font-semibold text-foreground uppercase tracking-wider">Contact & Location</h3>
-            <ul className="space-y-3 text-sm">
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
-                <MessageSquare className="h-4 w-4 shrink-0 text-primary" />
+            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Contact & Location</h3>
+            <ul className="flex flex-wrap justify-center sm:flex-col sm:items-start gap-x-4 gap-y-1.5 sm:gap-y-3 text-xs sm:text-sm">
+              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
+                <MessageSquare className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
                 <a href="mailto:info@beeyield.com" className="hover:text-primary transition-colors">info@beeyield.com</a>
               </li>
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
-                <Phone className="h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
+                <Phone className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
                 <a href="tel:+254742004187" className="hover:text-primary transition-colors">+254 742 004 187</a>
               </li>
-              <li className="flex items-center justify-center sm:justify-start gap-2 text-muted-foreground">
-                <MapPin className="h-4 w-4 shrink-0 text-primary" />
+              <li className="flex items-center justify-center sm:justify-start gap-1.5 sm:gap-2 text-muted-foreground">
+                <MapPin className="h-3.5 w-3.5 sm:h-4 sm:w-4 shrink-0 text-primary" />
                 <span>Kibwezi, Makueni County, Kenya</span>
               </li>
             </ul>
@@ -137,13 +137,13 @@ const Footer = () => {
 
           {/* Stay Connected / Newsletter */}
           <div className="text-center sm:text-left">
-            <h3 className="mb-4 text-sm font-semibold text-foreground uppercase tracking-wider">Stay Updated</h3>
+            <h3 className="mb-2 sm:mb-4 text-xs sm:text-sm font-semibold text-foreground uppercase tracking-wider">Stay Updated</h3>
             <Newsletter />
           </div>
         </div>
 
 
-        <div className="mt-6 border-t border-border/40 pt-6 flex flex-col sm:flex-row justify-between items-center gap-4 text-sm text-muted-foreground">
+        <div className="mt-5 sm:mt-6 border-t border-border/40 pt-4 sm:pt-6 flex flex-col sm:flex-row justify-between items-center gap-2 sm:gap-4 text-xs sm:text-sm text-muted-foreground">
           <p>&copy; {new Date().getFullYear()} BeeYield. All rights reserved.</p>
           <div className="flex gap-6">
             <Link to="/privacy" className="hover:text-primary transition-colors">Privacy Policy</Link>

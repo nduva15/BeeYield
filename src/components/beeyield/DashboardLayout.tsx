@@ -178,8 +178,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                         activeTab={activeTab}
                         onQuickAction={() => setIsQuickActionOpen(true)}
                         navItems={navItems}
-                        onToggleMobileSidebar={() => setMobileSidebarOpen(prev => !prev)}
-                        onToggleToolsDrawer={() => setToolsDrawerOpen(prev => !prev)}
+                        onToggleMobileSidebar={hideSidebar ? toggleToolsDrawer : () => setMobileSidebarOpen(prev => !prev)}
+                        onToggleToolsDrawer={toggleToolsDrawer}
                     />
                 )}
 

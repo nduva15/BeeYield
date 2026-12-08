@@ -375,50 +375,45 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   return (
     <header
       className={cn(
-        "h-16 sticky top-0 z-40 flex items-center justify-between px-3 sm:px-4 md:px-6 transition-all duration-300",
+        "h-14 sm:h-16 sticky top-0 z-40 w-full max-w-full flex items-center justify-between gap-1.5 sm:gap-2.5 px-2 sm:px-4 md:px-6 transition-all duration-300",
         "bg-white/95 dark:bg-[#100e0b]/95 backdrop-blur-md border-b border-stone-200/90 dark:border-stone-800 shadow-xs",
       )}
     >
       {/* Left: Mobile Sidebar Trigger & View Directory Dropdown */}
-      <div className="flex items-center gap-2 sm:gap-2.5 touch-manipulation">
-        {/* Mobile Menu Button - Harmonious glassmorphic styling */}
+      <div className="flex items-center gap-1.5 sm:gap-2.5 min-w-0 flex-1 sm:flex-initial touch-manipulation">
+        {/* Mobile Menu Button - Opens ToolSidebar / Mobile Drawer */}
         {(onToggleMobileSidebar || onToggleToolsDrawer) && (
           <button
             type="button"
-            onClick={(e) => {
-              e.preventDefault();
-              requestAnimationFrame(() => {
-                React.startTransition(() => {
-                  if (onToggleMobileSidebar) {
-                    onToggleMobileSidebar();
-                  } else if (onToggleToolsDrawer) {
-                    onToggleToolsDrawer();
-                  }
-                });
-              });
+            onClick={() => {
+              if (onToggleMobileSidebar) {
+                onToggleMobileSidebar();
+              } else if (onToggleToolsDrawer) {
+                onToggleToolsDrawer();
+              }
             }}
-            className="lg:hidden h-10 w-10 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-2xl flex items-center justify-center transition-transform duration-150 group shadow-xs shrink-0 active:scale-95 touch-manipulation transform-gpu will-change-transform cursor-pointer"
+            className="lg:hidden h-9 w-9 sm:h-10 sm:w-10 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl flex items-center justify-center transition-transform duration-150 group shadow-xs shrink-0 active:scale-95 touch-manipulation cursor-pointer"
             aria-label="Open BeeYield Dashboard Menu"
             title="Open BeeYield Dashboard Menu"
           >
-            <Menu className="w-5 h-5 text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform pointer-events-none select-none" />
+            <Menu className="w-4 h-4 sm:w-5 sm:h-5 text-amber-600 dark:text-amber-400 group-hover:scale-105 transition-transform pointer-events-none select-none" />
           </button>
         )}
 
-        {/* Directory Views Dropdown - Perfectly matching pill trigger */}
+        {/* Directory Views Dropdown - Compact on phone so all right icons stay visible */}
         <DropdownMenu open={dropdownOpen} onOpenChange={setDropdownOpen}>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 sm:gap-2.5 h-10 px-3 sm:px-3.5 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-2xl transition-all group outline-none shrink-0 shadow-xs text-stone-900 dark:text-white active:scale-95 touch-manipulation cursor-pointer"
+              className="flex items-center gap-1.5 sm:gap-2.5 h-9 sm:h-10 px-2 sm:px-3.5 min-w-0 max-w-full bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl transition-all group outline-none shadow-xs text-stone-900 dark:text-white active:scale-95 touch-manipulation cursor-pointer"
               title="Ceba AI Tools & Views Directory"
               aria-label="Ceba AI Tools & Views Directory"
             >
               <div className="w-6 h-6 rounded-lg bg-amber-500/10 dark:bg-amber-500/20 border border-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
                 <CurrentIcon className="w-3.5 h-3.5" />
               </div>
-              <span className="text-xs sm:text-sm font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-1.5 leading-none">
-                <span className="truncate max-w-[110px] sm:max-w-[180px] pointer-events-none select-none">
+              <span className="text-xs sm:text-sm font-bold tracking-tight text-stone-900 dark:text-white flex items-center gap-1 sm:gap-1.5 leading-none min-w-0">
+                <span className="truncate max-w-[90px] xs:max-w-[120px] sm:max-w-[180px] pointer-events-none select-none">
                   {currentLabel}
                 </span>
                 <ChevronDown className="w-3.5 h-3.5 text-stone-400 group-hover:text-amber-500 group-data-[state=open]:rotate-180 transition-transform duration-200 shrink-0" />
@@ -428,7 +423,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <DropdownMenuContent
             align="start"
             sideOffset={8}
-            className="w-[min(calc(100vw-24px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-2xl text-stone-900 dark:text-stone-100 z-50 custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 touch-pan-y"
+            collisionPadding={8}
+            className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-2xl text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 touch-pan-y"
           >
             {/* Search tools input */}
             <div className="p-1 mb-2.5 border-b border-stone-100 dark:border-stone-800/80">
@@ -496,7 +492,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       </div>
 
       {/* Right: Search, Quick Action, Alerts, Profile */}
-      <div className="flex items-center gap-2 sm:gap-2.5">
+      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
         {/* Search Bar (Desktop) */}
         <div className="relative hidden xl:flex items-center gap-2 px-3 py-1.5 bg-stone-100/80 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 rounded-2xl w-48 group-focus-within/search:w-64 transition-all group/search">
           <Search className="w-4 h-4 text-stone-400 group-focus-within/search:text-amber-500 transition-colors" />
@@ -519,8 +515,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
         <button
           type="button"
-          onClick={(e) => {
-            e.preventDefault();
+          onClick={() => {
             setNewRecordInitialTab("hive");
             if (onQuickAction) {
               onQuickAction();
@@ -528,20 +523,20 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               setIsNewRecordModalOpen(true);
             }
           }}
-          className="inline-flex items-center gap-1.5 h-10 px-4 rounded-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold shadow-xs hover:shadow-md transition-all duration-150 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/30 touch-manipulation transform-gpu will-change-transform shrink-0"
+          className="inline-flex items-center justify-center gap-1.5 h-9 w-9 sm:w-auto sm:h-10 sm:px-4 rounded-xl sm:rounded-full bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white text-xs font-bold shadow-xs hover:shadow-md transition-all duration-150 active:scale-95 cursor-pointer focus:outline-none focus:ring-2 focus:ring-emerald-500/30 touch-manipulation shrink-0"
           aria-label="Create new record"
           title="Create new record (Add Hive Colony or Add Apiary Site)"
         >
           <Plus className="w-4 h-4 pointer-events-none stroke-[2.5]" />
-          <span className="pointer-events-none select-none">New Record</span>
+          <span className="hidden sm:inline pointer-events-none select-none">New Record</span>
         </button>
 
         {/* Notifications Dropdown */}
-        <DropdownMenu modal={false}>
+        <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="relative h-10 w-10 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-2xl flex items-center justify-center transition-colors group shadow-xs shrink-0 touch-manipulation transform-gpu"
+              className="relative h-9 w-9 sm:h-10 sm:w-10 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors group shadow-xs shrink-0 touch-manipulation cursor-pointer"
               aria-label="View Alerts & Notifications"
               title="View Alerts & Notifications"
             >
@@ -556,7 +551,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-80 sm:w-[400px] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-50 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
+            collisionPadding={8}
+            className="w-[min(calc(100vw-16px),400px)] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
           >
             <div className="px-4 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/10 rounded-2xl mb-2.5 border border-amber-500/25 flex items-center justify-between gap-2">
               <div className="flex items-center gap-3">
@@ -618,7 +614,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     if (effectiveUserId) {
                       setCebaNotis(markCebaNotificationRead(effectiveUserId, n.id));
                     }
-                    onTabChange("assistant");
+                    onTabChange(n.category === "hive-alert" ? "sound-analysis" : "assistant");
                   }}
                   className={cn(
                     "flex items-start gap-3 px-3.5 py-3 rounded-2xl transition-colors cursor-pointer border",
@@ -697,11 +693,11 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </DropdownMenu>
 
         {/* Profile Avatar Dropdown (Ultra-Polished Premium UI/UX) */}
-        <DropdownMenu modal={false}>
+        <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex items-center gap-2 sm:gap-2.5 h-10 pl-1.5 pr-2.5 sm:pr-3 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-2xl transition-colors group shadow-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-amber-500/30 touch-manipulation transform-gpu"
+              className="flex items-center gap-1 sm:gap-2.5 h-9 sm:h-10 pl-1 pr-1.5 sm:pl-1.5 sm:pr-3 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl transition-colors group shadow-xs shrink-0 focus:outline-none focus:ring-2 focus:ring-amber-500/30 touch-manipulation cursor-pointer"
               aria-label="User profile and account settings"
             >
               <div className="relative">
@@ -730,7 +726,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <DropdownMenuContent
             align="end"
             sideOffset={8}
-            className="w-72 sm:w-80 rounded-3xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-50 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
+            collisionPadding={8}
+            className="w-[min(calc(100vw-16px),320px)] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
           >
             {/* User Identity Header Card */}
             <div className="p-3 mb-2 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 dark:border-amber-500/15">
