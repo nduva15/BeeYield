@@ -1,0 +1,1016 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  Activity,
+  AlertTriangle,
+  Bug,
+  Camera,
+  CheckCircle2,
+  Cpu,
+  Eye,
+  EyeOff,
+  FileVideo,
+  Layers,
+  Loader2,
+  Play,
+  RefreshCw,
+  ScanEye,
+  ShieldAlert,
+  Sparkles,
+  Upload,
+  Video,
+} from 'lucide-react';
+import {
+  imageAnalysisService,
+  type BeeDetection,
+  type CropClassificationResponse,
+  type CropExplanationResponse,
+  type EntranceTrackResponse,
+  type ImageAnalysisResponse,
+  type VisionModelStatus,
+} from '@/services/imageAnalysisService';
+
+type LabTab = 'scanner' | 'classifier' | 'tracker' | 'models';
+
+const DETECTION_TARGETS = [
+  { name: 'Varroa destructor mites', scope: 'On bees & brood frames', mode: 'YOLOv8/11 + Classifier' },
+  { name: 'Deformed wings (DWV)', scope: 'Linked to DWV + high Varroa load', mode: 'YOLOv8/11 + Classifier' },
+  { name: 'Pollen-carrying bees', scope: 'Foraging & brood-rearing vitality', mode: 'Entrance Tracker' },
+  { name: 'Wasps & hive invaders', scope: 'Predator & robbing defense', mode: 'YOLOv8/11 + Tracker' },
+  { name: 'Brood pattern / Chalkbrood / Foulbrood', scope: 'Comb & frame inspection photos', mode: 'Frame Scanner' },
+  { name: 'BeeImage 6-Class Hive Health', scope: 'Healthy, Varroa/SHB, Ants, Robbing, Missing Queen', mode: 'EfficientNetV2 / Swin + TTA' },
+];
+
+const LABEL_COLORS: Record<string, string> = {
+  healthy: '#22c55e',
+  'healthy (pollen)': '#10b981',
+  varroa: '#ef4444',
+  'varroa mite': '#dc2626',
+  'varroa / shb': '#ef4444',
+  'varroa / shb (early)': '#f59e0b',
+  'deformed wing (dwv)': '#f97316',
+  'wasp / hornet invader': '#ef4444',
+  'ant intrusion': '#eab308',
+  'robbing behavior': '#ef4444',
+  'missing queen indicator': '#a855f7',
+};
+
+function colorForLabel(label?: string | null): string {
+  if (!label) return '#f59e0b';
+  const key = label.toLowerCase();
+  if (LABEL_COLORS[key]) return LABEL_COLORS[key];
+  if (key.includes('healthy') || key.includes('pollen')) return '#22c55e';
+  if (key.includes('varroa') || key.includes('foulbrood') || key.includes('wasp')) return '#ef4444';
+  if (key.includes('dwv') || key.includes('deformed') || key.includes('robbing')) return '#f97316';
+  return '#f59e0b';
+}
+
+function severityClasses(severity: string): string {
+  switch (severity.toLowerCase()) {
+    case 'critical':
+      return 'bg-red-500/15 text-red-600 dark:text-red-400 border-red-500/30';
+    case 'high':
+      return 'bg-orange-500/15 text-orange-600 dark:text-orange-400 border-orange-500/30';
+    case 'medium':
+      return 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+    default:
+      return 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30';
+  }
+}
+
+export interface BeeVisionCVLabProps {
+  embedded?: boolean;
+  onClose?: () => void;
+}
+
+export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps) {
+  const [activeTab, setActiveTab] = useState<LabTab>('scanner');
+  const [modelStatus, setModelStatus] = useState<VisionModelStatus | null>(null);
+  const [statusLoading, setStatusLoading] = useState(false);
+
+  // Tab 1: Frame & Hive Scanner state
+  const [scanFile, setScanFile] = useState<File | null>(null);
+  const [scanPreviewUrl, setScanPreviewUrl] = useState<string | null>(null);
+  const [confidence, setConfidence] = useState(0.35);
+  const [overlap, setOverlap] = useState(0.45);
+  const [analysisType, setAnalysisType] = useState<'full' | 'detection_only' | 'health_only'>('full');
+  const [enableTta, setEnableTta] = useState(true);
+  const [showBoxes, setShowBoxes] = useState(true);
+  const [scanLoading, setScanLoading] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const [scanResult, setScanResult] = useState<ImageAnalysisResponse | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  // Tab 2: Single-Bee Crop Classifier state
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropPreviewUrl, setCropPreviewUrl] = useState<string | null>(null);
+  const [cropTta, setCropTta] = useState(true);
+  const [cropGradCam, setCropGradCam] = useState(true);
+  const [cropLoading, setCropLoading] = useState(false);
+  const [cropError, setCropError] = useState<string | null>(null);
+  const [cropResult, setCropResult] = useState<(CropClassificationResponse & Partial<CropExplanationResponse>) | null>(null);
+
+  // Tab 3: Entrance Video / Camera Tracker state
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [sampleCount, setSampleCount] = useState(8);
+  const [trackLoading, setTrackLoading] = useState(false);
+  const [trackError, setTrackError] = useState<string | null>(null);
+  const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
+  const [cameraActive, setCameraActive] = useState(false);
+  const videoElRef = useRef<HTMLVideoElement | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+
+  const refreshModelStatus = useCallback(async () => {
+    setStatusLoading(true);
+    try {
+      const status = await imageAnalysisService.getModelStatus();
+      setModelStatus(status);
+    } finally {
+      setStatusLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    refreshModelStatus();
+  }, [refreshModelStatus]);
+
+  // Cleanup preview object URLs & camera stream
+  useEffect(() => {
+    return () => {
+      if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+      if (cropPreviewUrl) URL.revokeObjectURL(cropPreviewUrl);
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((t) => t.stop());
+      }
+    };
+  }, [scanPreviewUrl, cropPreviewUrl]);
+
+  // Draw annotated bounding boxes on canvas whenever image, detections, or toggle changes
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !scanPreviewUrl) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.naturalWidth;
+      canvas.height = img.naturalHeight;
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(img, 0, 0);
+
+      if (!showBoxes || !scanResult?.results?.detections?.length) return;
+
+      const lineW = Math.max(2, Math.round(Math.min(canvas.width, canvas.height) / 220));
+      const fontSize = Math.max(13, Math.round(Math.min(canvas.width, canvas.height) / 36));
+      ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
+
+      scanResult.results.detections.forEach((det: BeeDetection) => {
+        const { x, y, width, height } = det.bbox;
+        const label = det.health || det.label || 'Bee';
+        const confPct = Math.round(((det.health_confidence ?? det.confidence) || 0) * 100);
+        const color = colorForLabel(label);
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.strokeRect(x, y, width, height);
+
+        const caption = `#${det.id} ${label} ${confPct}%`;
+        const textW = ctx.measureText(caption).width + 10;
+        const textH = fontSize + 8;
+        const tagY = Math.max(0, y - textH);
+
+        ctx.fillStyle = color;
+        ctx.fillRect(x, tagY, textW, textH);
+        ctx.fillStyle = '#0b0f19';
+        ctx.fillText(caption, x + 5, tagY + fontSize + 1);
+      });
+    };
+    img.src = scanPreviewUrl;
+  }, [scanPreviewUrl, scanResult, showBoxes]);
+
+  const handleSelectScanFile = (file: File | null) => {
+    if (!file) return;
+    if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
+    setScanFile(file);
+    setScanPreviewUrl(URL.createObjectURL(file));
+    setScanResult(null);
+    setScanError(null);
+  };
+
+  const handleRunScan = async () => {
+    if (!scanFile) return;
+    setScanLoading(true);
+    setScanError(null);
+    try {
+      const formData = new FormData();
+      formData.append('image', scanFile);
+      formData.append('enable_tta', String(enableTta));
+      const res = await imageAnalysisService.analyzeImage(formData, {
+        confidence,
+        overlap,
+        analysis_type: analysisType,
+      });
+      setScanResult(res);
+    } catch (err: any) {
+      setScanError(err?.message || 'Failed to analyze image. Ensure the BeeYield backend or ML API is running.');
+    } finally {
+      setScanLoading(false);
+    }
+  };
+
+  const handleSelectCropFile = (file: File | null) => {
+    if (!file) return;
+    if (cropPreviewUrl) URL.revokeObjectURL(cropPreviewUrl);
+    setCropFile(file);
+    setCropPreviewUrl(URL.createObjectURL(file));
+    setCropResult(null);
+    setCropError(null);
+  };
+
+  const handleRunCropClassifier = async () => {
+    if (!cropFile) return;
+    setCropLoading(true);
+    setCropError(null);
+    try {
+      const res = cropGradCam
+        ? await imageAnalysisService.explainCrop(cropFile, {
+            enable_tta: cropTta,
+            filename: cropFile.name,
+          })
+        : await imageAnalysisService.classifyCrop(cropFile, {
+            enable_tta: cropTta,
+            filename: cropFile.name,
+          });
+      setCropResult(res);
+    } catch (err: any) {
+      setCropError(err?.message || 'Crop classification failed. Check that services/ml-api is reachable.');
+    } finally {
+      setCropLoading(false);
+    }
+  };
+
+  const sampleFramesFromVideoFile = async (file: File, count: number): Promise<Blob[]> => {
+    const url = URL.createObjectURL(file);
+    try {
+      const video = document.createElement('video');
+      video.src = url;
+      video.muted = true;
+      video.playsInline = true;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('Could not decode video file.'));
+      });
+
+      const duration = Math.max(0.2, video.duration || 1);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(960, video.videoWidth || 640);
+      canvas.height = Math.round(canvas.width * ((video.videoHeight || 360) / (video.videoWidth || 640)));
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas 2D context unavailable.');
+
+      const blobs: Blob[] = [];
+      for (let i = 0; i < count; i++) {
+        const targetTime = Math.min(duration - 0.05, (duration * i) / Math.max(1, count));
+        video.currentTime = Math.max(0, targetTime);
+        await new Promise<void>((resolve) => {
+          video.onseeked = () => resolve();
+        });
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        if (blob) blobs.push(blob);
+      }
+      return blobs;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
+  const handleRunVideoTracking = async () => {
+    if (!videoFile) return;
+    setTrackLoading(true);
+    setTrackError(null);
+    try {
+      const frames = await sampleFramesFromVideoFile(videoFile, sampleCount);
+      if (frames.length === 0) throw new Error('No frames could be extracted from video.');
+      const res = await imageAnalysisService.trackEntranceSequence(frames, {
+        confidence,
+        overlap,
+        enable_tta: false,
+      });
+      setTrackResult(res);
+    } catch (err: any) {
+      setTrackError(err?.message || 'Entrance tracking failed.');
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  const toggleCamera = async () => {
+    if (cameraActive) {
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+      setCameraActive(false);
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } });
+      mediaStreamRef.current = stream;
+      setCameraActive(true);
+      setTimeout(() => {
+        if (videoElRef.current) {
+          videoElRef.current.srcObject = stream;
+          videoElRef.current.play().catch(() => {});
+        }
+      }, 50);
+    } catch {
+      setTrackError('Camera permission denied or no camera available.');
+    }
+  };
+
+  const handleCaptureCameraBurst = async () => {
+    const videoEl = videoElRef.current;
+    if (!videoEl || !cameraActive) return;
+    setTrackLoading(true);
+    setTrackError(null);
+    try {
+      const canvas = document.createElement('canvas');
+      canvas.width = videoEl.videoWidth || 640;
+      canvas.height = videoEl.videoHeight || 480;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) throw new Error('Canvas unavailable.');
+
+      const frames: Blob[] = [];
+      const burstCount = Math.min(10, Math.max(3, sampleCount));
+      for (let i = 0; i < burstCount; i++) {
+        ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        if (blob) frames.push(blob);
+        await new Promise((r) => setTimeout(r, 250));
+      }
+      const res = await imageAnalysisService.trackEntranceSequence(frames, {
+        confidence,
+        overlap,
+        enable_tta: false,
+      });
+      setTrackResult(res);
+    } catch (err: any) {
+      setTrackError(err?.message || 'Live burst tracking failed.');
+    } finally {
+      setTrackLoading(false);
+    }
+  };
+
+  return (
+    <div className={`w-full ${embedded ? '' : 'max-w-7xl mx-auto p-4 sm:p-6'} space-y-6`}>
+      {/* Header */}
+      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="space-y-1">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-amber-500/15 text-amber-500">
+              <ScanEye className="w-6 h-6" />
+            </div>
+            <div>
+              <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+                BeeVision CV Lab
+              </h1>
+              <p className="text-xs sm:text-sm text-muted-foreground">
+                Varroa mites, Deformed Wing Virus (DWV), pollen foragers, wasps, brood health &amp; hive-entrance tracking
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <span
+            className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-medium border ${
+              modelStatus
+                ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                : 'bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30'
+            }`}
+          >
+            <Cpu className="w-3.5 h-3.5" />
+            {modelStatus
+              ? `${modelStatus.detector_mode} + ${modelStatus.classifier_mode} (${modelStatus.device})`
+              : 'ML API Offline / Local Fallback'}
+          </span>
+          <button
+            type="button"
+            onClick={refreshModelStatus}
+            disabled={statusLoading}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${statusLoading ? 'animate-spin' : ''}`} />
+            Refresh
+          </button>
+        </div>
+      </div>
+
+      {/* Mode Tabs */}
+      <div className="flex flex-wrap gap-2 border-b border-border pb-3">
+        {[
+          { id: 'scanner' as LabTab, label: 'Frame & Hive Scanner', icon: Camera },
+          { id: 'classifier' as LabTab, label: 'BeeImage Crop Classifier', icon: Sparkles },
+          { id: 'tracker' as LabTab, label: 'Entrance Video Tracker', icon: Video },
+          { id: 'models' as LabTab, label: 'Models & Datasets', icon: Layers },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-medium transition-all ${
+                active
+                  ? 'bg-amber-500 text-slate-950 shadow-sm'
+                  : 'bg-card border border-border text-muted-foreground hover:text-foreground hover:bg-muted'
+              }`}
+            >
+              <Icon className="w-4 h-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* TAB 1: FRAME & HIVE SCANNER */}
+      {activeTab === 'scanner' && (
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
+          {/* Upload & Controls */}
+          <div className="xl:col-span-5 space-y-4">
+            <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+              <div className="flex items-center justify-between">
+                <h2 className="font-semibold text-foreground flex items-center gap-2">
+                  <Upload className="w-4 h-4 text-amber-500" />
+                  Upload Bee or Brood Frame Photo
+                </h2>
+                {scanPreviewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => setShowBoxes((v) => !v)}
+                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+                  >
+                    {showBoxes ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
+                    {showBoxes ? 'Hide boxes' : 'Show boxes'}
+                  </button>
+                )}
+              </div>
+
+              <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-6 text-center cursor-pointer transition-colors bg-muted/20">
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  className="hidden"
+                  onChange={(e) => handleSelectScanFile(e.target.files?.[0] || null)}
+                />
+                <Camera className="w-8 h-8 mx-auto mb-2 text-amber-500/80" />
+                <p className="text-sm font-medium text-foreground">
+                  {scanFile ? scanFile.name : 'Click to choose a bee, entrance, or brood frame photo'}
+                </p>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Supports JPG, PNG, WebP up to 15 MB
+                </p>
+              </label>
+
+              {/* Inference Controls */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                    <span>Confidence Threshold</span>
+                    <span className="text-foreground font-mono">{confidence.toFixed(2)}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={0.9}
+                    step={0.05}
+                    value={confidence}
+                    onChange={(e) => setConfidence(parseFloat(e.target.value))}
+                    className="w-full accent-amber-500"
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                    <span>IoU Overlap</span>
+                    <span className="text-foreground font-mono">{overlap.toFixed(2)}</span>
+                  </label>
+                  <input
+                    type="range"
+                    min={0.1}
+                    max={0.9}
+                    step={0.05}
+                    value={overlap}
+                    onChange={(e) => setOverlap(parseFloat(e.target.value))}
+                    className="w-full accent-amber-500"
+                  />
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+                <select
+                  value={analysisType}
+                  onChange={(e) => setAnalysisType(e.target.value as any)}
+                  className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
+                >
+                  <option value="full">Full Pipeline (YOLO + Health Classifier)</option>
+                  <option value="detection_only">Detection Only (YOLO)</option>
+                  <option value="health_only">Whole-Image Health Only</option>
+                </select>
+
+                <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={enableTta}
+                    onChange={(e) => setEnableTta(e.target.checked)}
+                    className="rounded accent-amber-500"
+                  />
+                  4-View TTA (Higher Accuracy)
+                </label>
+              </div>
+
+              <button
+                type="button"
+                disabled={!scanFile || scanLoading}
+                onClick={handleRunScan}
+                className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors"
+              >
+                {scanLoading ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    Running CV Pipeline...
+                  </>
+                ) : (
+                  <>
+                    <ScanEye className="w-4 h-4" />
+                    Analyze Hive Photo
+                  </>
+                )}
+              </button>
+
+              {scanError && (
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                  <span>{scanError}</span>
+                </div>
+              )}
+            </div>
+
+            {/* Recommendations Card */}
+            {scanResult && (
+              <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+                <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  Actionable Beekeeping Recommendations
+                </h3>
+                <ul className="space-y-2 text-xs text-muted-foreground">
+                  {scanResult.results.recommendations.map((rec, i) => (
+                    <li key={i} className="p-2.5 rounded-lg bg-muted/40 border border-border/60 text-foreground">
+                      {rec}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </div>
+
+          {/* Annotated Canvas + Results */}
+          <div className="xl:col-span-7 space-y-4">
+            <div className="rounded-2xl border border-border bg-card p-4">
+              {scanPreviewUrl ? (
+                <div className="relative overflow-hidden rounded-xl bg-slate-950 flex items-center justify-center max-h-[460px]">
+                  <canvas ref={canvasRef} className="max-w-full max-h-[460px] object-contain" />
+                </div>
+              ) : (
+                <div className="h-64 rounded-xl bg-muted/30 border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-sm gap-2">
+                  <ScanEye className="w-8 h-8 opacity-40" />
+                  <span>Annotated detections will appear here</span>
+                </div>
+              )}
+            </div>
+
+            {scanResult && (
+              <>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div className="rounded-xl border border-border bg-card p-3.5">
+                    <p className="text-[11px] text-muted-foreground uppercase">Health Score</p>
+                    <p className="text-2xl font-bold text-foreground mt-0.5">
+                      {scanResult.results.health_score}/100
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card p-3.5">
+                    <p className="text-[11px] text-muted-foreground uppercase">Status</p>
+                    <p className="text-lg font-bold text-amber-500 mt-1">
+                      {scanResult.results.health_status}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card p-3.5">
+                    <p className="text-[11px] text-muted-foreground uppercase">Detections</p>
+                    <p className="text-2xl font-bold text-foreground mt-0.5">
+                      {scanResult.results.bee_count}
+                    </p>
+                  </div>
+                  <div className="rounded-xl border border-border bg-card p-3.5">
+                    <p className="text-[11px] text-muted-foreground uppercase">Latency</p>
+                    <p className="text-2xl font-bold text-foreground mt-0.5">
+                      {scanResult.processing_time_ms}ms
+                    </p>
+                  </div>
+                </div>
+
+                {/* Disease Indicators */}
+                <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+                  <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                    <ShieldAlert className="w-4 h-4 text-amber-500" />
+                    Disease &amp; Pest Indicators
+                  </h3>
+                  {scanResult.results.disease_indicators.length === 0 ? (
+                    <p className="text-xs text-emerald-600 dark:text-emerald-400">
+                      No Varroa, DWV, wasp, or brood disease indicators triggered above threshold.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {scanResult.results.disease_indicators.map((ind, idx) => (
+                        <div
+                          key={idx}
+                          className="flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border border-border bg-muted/20"
+                        >
+                          <div>
+                            <p className="text-sm font-semibold text-foreground">{ind.disease}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Affected detections: {ind.affected_bees.map((id) => `#${id}`).join(', ')}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-mono font-semibold text-foreground">
+                              {Math.round(ind.probability * 100)}%
+                            </span>
+                            <span className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${severityClasses(ind.severity)}`}>
+                              {ind.severity}
+                            </span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 2: BEEIMAGE CROP CLASSIFIER */}
+      {activeTab === 'classifier' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h2 className="font-semibold text-foreground flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              Single-Bee Health Classifier (BeeImage)
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Best for close-up single-bee photos. Uses EfficientNetV2 / Swin / MobileNetV3 trained with class weighting and 4-view Test-Time Augmentation.
+            </p>
+            <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-6 text-center cursor-pointer bg-muted/20">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                className="hidden"
+                onChange={(e) => handleSelectCropFile(e.target.files?.[0] || null)}
+              />
+              {cropPreviewUrl ? (
+                <img src={cropPreviewUrl} alt="Bee crop preview" className="max-h-48 mx-auto rounded-lg object-contain" />
+              ) : (
+                <>
+                  <Bug className="w-8 h-8 mx-auto mb-2 text-amber-500/80" />
+                  <p className="text-sm font-medium text-foreground">Upload single-bee crop</p>
+                </>
+              )}
+            </label>
+
+            <div className="flex flex-col gap-2">
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cropTta}
+                  onChange={(e) => setCropTta(e.target.checked)}
+                  className="rounded accent-amber-500"
+                />
+                Enable 4-View Test-Time Augmentation (TTA)
+              </label>
+              <label className="inline-flex items-center gap-2 text-xs font-medium text-foreground cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={cropGradCam}
+                  onChange={(e) => setCropGradCam(e.target.checked)}
+                  className="rounded accent-amber-500"
+                />
+                Generate Grad-CAM Visual Explanation Heatmap
+              </label>
+            </div>
+
+            <button
+              type="button"
+              disabled={!cropFile || cropLoading}
+              onClick={handleRunCropClassifier}
+              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-sm"
+            >
+              {cropLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {cropLoading ? 'Classifying...' : 'Classify Bee Health'}
+            </button>
+
+            {cropError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+                {cropError}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h3 className="font-semibold text-foreground">Class Confidence Breakdown</h3>
+            {cropResult ? (
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-muted/30 border border-border flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Top Prediction</p>
+                    <p className="text-xl font-bold text-foreground">{cropResult.display_label}</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-2xl font-mono font-bold text-amber-500">
+                      {(cropResult.confidence * 100).toFixed(1)}%
+                    </p>
+                    <p className="text-[11px] text-muted-foreground">
+                      {cropResult.classifier_mode} • TTA {cropResult.tta_enabled ? 'ON' : 'OFF'} • {cropResult.processing_time_ms}ms
+                    </p>
+                  </div>
+                </div>
+
+                {cropResult.heatmap_data_url && (
+                  <div className="p-3 rounded-xl border border-border bg-muted/20 space-y-2">
+                    <div className="flex items-center justify-between text-xs">
+                      <span className="font-semibold text-foreground">Grad-CAM Attention Overlay</span>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {cropResult.explanation_method}
+                      </span>
+                    </div>
+                    <img
+                      src={cropResult.heatmap_data_url}
+                      alt="Grad-CAM explanation heatmap"
+                      className="max-h-56 mx-auto rounded-lg object-contain border border-border"
+                    />
+                  </div>
+                )}
+
+                <div className="space-y-2.5">
+                  {Object.entries(cropResult.probabilities)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([cls, prob]) => (
+                      <div key={cls} className="space-y-1">
+                        <div className="flex justify-between text-xs">
+                          <span className="capitalize text-foreground font-medium">{cls}</span>
+                          <span className="font-mono text-muted-foreground">{(prob * 100).toFixed(1)}%</span>
+                        </div>
+                        <div className="h-2 rounded-full bg-muted overflow-hidden">
+                          <div
+                            className="h-full rounded-full bg-amber-500 transition-all"
+                            style={{ width: `${Math.max(1, prob * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground py-12 text-center">
+                Upload a bee image and run classification to inspect per-class probabilities.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 3: ENTRANCE VIDEO / CAMERA TRACKER */}
+      {activeTab === 'tracker' && (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h2 className="font-semibold text-foreground flex items-center gap-2">
+              <Video className="w-4 h-4 text-amber-500" />
+              BeeAlarmed-Style Entrance Tracker
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Samples frames from a hive-entrance video or live camera feed and runs Kalman/IoU multi-object tracking to tally unique bees, pollen carriers, Varroa mites, and wasp invaders.
+            </p>
+
+            <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-5 text-center cursor-pointer bg-muted/20">
+              <input
+                type="file"
+                accept="video/mp4,video/webm,video/quicktime"
+                className="hidden"
+                onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+              />
+              <FileVideo className="w-7 h-7 mx-auto mb-1.5 text-amber-500/80" />
+              <p className="text-sm font-medium text-foreground">
+                {videoFile ? videoFile.name : 'Upload hive-entrance clip (.mp4 / .webm)'}
+              </p>
+            </label>
+
+            <div className="space-y-1">
+              <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                <span>Frames to Sample</span>
+                <span className="font-mono text-foreground">{sampleCount} frames</span>
+              </label>
+              <input
+                type="range"
+                min={3}
+                max={24}
+                step={1}
+                value={sampleCount}
+                onChange={(e) => setSampleCount(parseInt(e.target.value, 10))}
+                className="w-full accent-amber-500"
+              />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={!videoFile || trackLoading}
+                onClick={handleRunVideoTracking}
+                className="flex-1 inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs"
+              >
+                {trackLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Play className="w-4 h-4" />}
+                Track Video Clip
+              </button>
+              <button
+                type="button"
+                onClick={toggleCamera}
+                className="inline-flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-xl border border-border text-xs font-medium hover:bg-muted"
+              >
+                <Camera className="w-4 h-4" />
+                {cameraActive ? 'Stop Cam' : 'Live Cam'}
+              </button>
+            </div>
+
+            {cameraActive && (
+              <div className="space-y-2">
+                <video ref={videoElRef} className="w-full rounded-xl bg-black max-h-56 object-cover" muted playsInline />
+                <button
+                  type="button"
+                  disabled={trackLoading}
+                  onClick={handleCaptureCameraBurst}
+                  className="w-full py-2 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold text-xs"
+                >
+                  Capture &amp; Track Live Entrance Burst
+                </button>
+              </div>
+            )}
+
+            {trackError && (
+              <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400">
+                {trackError}
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h3 className="font-semibold text-foreground flex items-center gap-2">
+              <Activity className="w-4 h-4 text-amber-500" />
+              Entrance Tracking Telemetry
+            </h3>
+            {trackResult ? (
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-[11px] text-muted-foreground">Unique Tracks</p>
+                    <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-emerald-500/10">
+                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Pollen Carriers</p>
+                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{trackResult.pollen_carriers}</p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-red-500/10">
+                    <p className="text-[11px] text-red-600 dark:text-red-400">Varroa Alerts</p>
+                    <p className="text-2xl font-bold text-red-600 dark:text-red-400">{trackResult.varroa_alerts}</p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-orange-500/10">
+                    <p className="text-[11px] text-orange-600 dark:text-orange-400">DWV Alerts</p>
+                    <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{trackResult.dwv_alerts}</p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-amber-500/10">
+                    <p className="text-[11px] text-amber-600 dark:text-amber-400">Wasp Invaders</p>
+                    <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{trackResult.wasp_invaders}</p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-[11px] text-muted-foreground">Avg Health Score</p>
+                    <p className="text-2xl font-bold text-foreground">{trackResult.average_health_score}/100</p>
+                  </div>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 pr-3">Frame</th>
+                        <th className="py-2 pr-3">Detections</th>
+                        <th className="py-2 pr-3">Health Score</th>
+                        <th className="py-2">Status</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {trackResult.frame_summaries.map((f) => (
+                        <tr key={f.frame_index} className="border-b border-border/50">
+                          <td className="py-2 pr-3 font-mono">#{f.frame_index + 1}</td>
+                          <td className="py-2 pr-3">{f.bee_count}</td>
+                          <td className="py-2 pr-3 font-mono">{f.health_score}</td>
+                          <td className="py-2">{f.health_status}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground py-12 text-center">
+                Upload a hive-entrance video or capture a live camera burst to track bee activity and pest alerts.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* TAB 4: MODELS & DATASETS */}
+      {activeTab === 'models' && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h2 className="font-semibold text-foreground">Supported Computer Vision Targets</h2>
+            <div className="space-y-2.5">
+              {DETECTION_TARGETS.map((target) => (
+                <div key={target.name} className="p-3 rounded-xl border border-border bg-muted/20 flex items-start justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-foreground">{target.name}</p>
+                    <p className="text-xs text-muted-foreground">{target.scope}</p>
+                  </div>
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-medium shrink-0">
+                    {target.mode}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+            <h2 className="font-semibold text-foreground">Training &amp; Deployment Pipeline</h2>
+            <p className="text-xs text-muted-foreground">
+              Train custom weights in <code className="px-1 py-0.5 rounded bg-muted">services/ml-api</code> using Jenny Yang&apos;s BeeImage dataset and YOLO Varroa datasets, then point <code className="px-1 py-0.5 rounded bg-muted">ML_API_URL</code> (or <code className="px-1 py-0.5 rounded bg-muted">VITE_ML_API_URL</code>) to port 8001.
+            </p>
+            <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 text-[11px] overflow-x-auto leading-relaxed">
+{`cd services/ml-api
+pip install -r requirements.txt
+
+# 1) Download BeeImage (jenny18) or cleaned BeeDiseases (emirsecer)
+python training/download_datasets.py --dataset beeimage --output-dir data/beeimage
+
+# 2) Train Swin-Small (98.74% published) or EfficientNetV2-S with 5-fold CV + TTA + ONNX
+python training/train_classifier.py --splits-dir data/beeimage/splits --arch swin --folds 5 --epochs 20
+
+# 3) Train YOLOv11/YOLOv8 detector for Varroa / DWV / wasps / pollen bees
+python training/train_detector.py --data data/varroa_yolo/dataset.yaml --model yolo11s.pt --epochs 60
+
+# 4) Start FastAPI inference server & optional Streamlit prototype (with Grad-CAM)
+uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
+streamlit run streamlit_app.py`}
+            </pre>
+            <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-2">
+              <p className="text-xs font-semibold text-foreground">Peer-Reviewed Benchmark Reference (BeeImage &amp; Varroa)</p>
+              <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
+                <div><span className="text-foreground font-medium">Swin-Small:</span> 98.74% Acc / 98.75% F1</div>
+                <div><span className="text-foreground font-medium">VGG-19:</span> 98.65% Acc</div>
+                <div><span className="text-foreground font-medium">EfficientNetV2-S:</span> ~98.55% Acc / F1</div>
+                <div><span className="text-foreground font-medium">YOLOv8/11 Varroa:</span> F1 ≈ 92.5% / mAP@0.5 ≈ 92.1%</div>
+              </div>
+              <p className="text-[11px] text-amber-600 dark:text-amber-400">
+                Field validation note: always evaluate weighted F1 &amp; confusion matrix on held-out local photos (Kenyan lighting, East African subspecies) before clinical decisions.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 text-xs">
+              <a
+                href="https://www.kaggle.com/datasets/jenny18/honey-bee-annotated-images"
+                target="_blank"
+                rel="noreferrer"
+                className="text-amber-500 hover:underline font-medium"
+              >
+                BeeImage Dataset (Kaggle) →
+              </a>
+              <a
+                href="https://github.com/BeeAlarmed/BeeAlarmed"
+                target="_blank"
+                rel="noreferrer"
+                className="text-amber-500 hover:underline font-medium"
+              >
+                BeeAlarmed Reference (GitHub) →
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

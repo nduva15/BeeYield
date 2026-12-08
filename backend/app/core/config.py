@@ -114,6 +114,8 @@ class Settings(BaseSettings):
     APP_URL: str = "http://localhost:5173"
     API_URL: str = "http://localhost:8000"
     DB_GATEWAY_URL: str = "http://localhost:9090"
+    ML_API_URL: Optional[str] = Field(default=None)
+    ML_API_TIMEOUT_SECONDS: float = Field(default=30.0)
     DEBUG: bool = True
 
     # Checkouts

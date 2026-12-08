@@ -14,7 +14,7 @@ import {
     Hand, Map, TrendingUp, Volume2, Camera, BookOpen, Droplet, Flame, Zap, Building2, Home, PieChart,
     ArrowRightLeft, FileInput, Bot, Activity, Gauge, List, Layers, BarChart3, Upload, LayoutList, Hexagon, Puzzle,
     LogIn, UserPlus, Loader2, ArrowLeft, Shield, Lock as LockIcon, Bell, Banknote, Globe, Tag, ShieldCheck, Server,
-    Navigation, FileBarChart, Brain, Crosshair, Scale, FileCheck, Bug, Calendar, Heart, Award, Sparkles
+    Navigation, FileBarChart, Brain, Crosshair, Scale, FileCheck, Bug, Calendar, Heart, Award, Sparkles, ScanEye
 } from "lucide-react";
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -109,6 +109,8 @@ import InspectionsPage from '@/components/beeyield/lovable_ai/InspectionsPage';
 import TasksPage from '@/components/beeyield/lovable_ai/TasksPage';
 import HarvestsPage from '@/components/beeyield/lovable_ai/HarvestsPage';
 import IntegrationsPage from '@/components/beeyield/lovable_ai/IntegrationsPage';
+
+const BeeVisionCVLab = React.lazy(() => import('@/components/beeyield/BeeVisionCVLab'));
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
@@ -317,9 +319,11 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'varroa', label: 'Varroa', icon: TrendingUp },
                 { id: 'sound', label: 'Sound', icon: Volume2 },
                 { id: 'image-analysis', label: 'Photo Triage (CEBA Vision)', icon: Camera },
+                { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
                 { id: 'health-guide', label: 'Health Guide', icon: BookOpen },
             ]
         },
+        { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
         { id: 'reports-exports', label: 'Reports & Exports', icon: FileBarChart },
         { id: 'label-generator', label: 'Label Generator & QR Codes', icon: Tag },
         { id: 'measurement-tools', label: 'Measurement Data Tools', icon: Activity },
@@ -431,6 +435,12 @@ const BeeYieldDashboard: React.FC = () => {
             case 'sound-analysis': return renderEmbedded(<SoundAnalysis isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'photo-triage':
             case 'photo-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'beevision-lab':
+                return renderEmbedded(
+                    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading BeeVision CV Lab...</div>}>
+                        <BeeVisionCVLab embedded={true} onClose={() => handleTabChange('home')} />
+                    </React.Suspense>
+                );
             case 'about-beeyield-ai':
             case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" />);
             case 'about': navigate('/about'); return null;

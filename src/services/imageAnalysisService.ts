@@ -74,6 +74,67 @@ export interface HealthTrendsResponse {
     total_analyses?: number;
 }
 
+export interface VisionModelStatus {
+    status: string;
+    model_version: string;
+    device: string;
+    detector_mode: string;
+    detector_weights_found: boolean;
+    classifier_mode: string;
+    classifier_weights_found: boolean;
+    tta_enabled: boolean;
+    classifier_classes: string[];
+}
+
+export interface CropClassificationResponse {
+    predicted_class: string;
+    display_label: string;
+    confidence: number;
+    probabilities: Record<string, number>;
+    tta_enabled: boolean;
+    classifier_mode: string;
+    processing_time_ms: number;
+}
+
+export interface CropExplanationResponse extends CropClassificationResponse {
+    heatmap_data_url: string;
+    explanation_method: string;
+}
+
+export interface EntranceTrackFrameSummary {
+    frame_index: number;
+    bee_count: number;
+    health_score: number;
+    health_status: string;
+    detections: BeeDetection[];
+}
+
+export interface EntranceTrackResponse {
+    success: boolean;
+    frames_processed: number;
+    unique_tracks: number;
+    pollen_carriers: number;
+    varroa_alerts: number;
+    dwv_alerts: number;
+    wasp_invaders: number;
+    ant_or_shb_alerts: number;
+    average_health_score: number;
+    processing_time_ms: number;
+    detector_mode: string;
+    classifier_mode: string;
+    frame_summaries: EntranceTrackFrameSummary[];
+}
+
+async function resolveVisionBaseUrl(): Promise<string> {
+    const mlOverride = (import.meta as any).env?.VITE_ML_API_URL as string | undefined;
+    if (mlOverride && mlOverride.trim().length > 0) {
+        const clean = mlOverride.replace(/\/+$/, '');
+        return clean.endsWith('/api/v1') ? clean : `${clean}/api/v1`;
+    }
+    const { API_V1_URL } = await import('./api');
+    return API_V1_URL;
+}
+
 export const imageAnalysisService = {
     // Analyze Bee Image
     async analyzeImage(
@@ -166,5 +227,91 @@ export const imageAnalysisService = {
             console.error('Error fetching health trends:', error);
             return null;
         }
+    },
+
+    // Check ML Vision service model & TTA readiness
+    async getModelStatus(): Promise<VisionModelStatus | null> {
+        try {
+            const baseUrl = await resolveVisionBaseUrl();
+            const response = await fetch(`${baseUrl}/image/models/status`);
+            if (!response.ok) return null;
+            return await response.json();
+        } catch {
+            return null;
+        }
+    },
+
+    // Direct single-bee crop classification (BeeImage classes + TTA)
+    async classifyCrop(
+        file: Blob,
+        options?: { enable_tta?: boolean; filename?: string }
+    ): Promise<CropClassificationResponse> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const formData = new FormData();
+        formData.append('image', file, options?.filename || 'bee_crop.jpg');
+        if (options?.enable_tta !== undefined) {
+            formData.append('enable_tta', String(options.enable_tta));
+        }
+        const response = await fetch(`${baseUrl}/image/classify-crop`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Crop classification failed');
+        }
+        return await response.json();
+    },
+
+    // Single-bee classification with Grad-CAM visual explanation heatmap
+    async explainCrop(
+        file: Blob,
+        options?: { enable_tta?: boolean; filename?: string }
+    ): Promise<CropExplanationResponse> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const formData = new FormData();
+        formData.append('image', file, options?.filename || 'bee_crop.jpg');
+        if (options?.enable_tta !== undefined) {
+            formData.append('enable_tta', String(options.enable_tta));
+        }
+        const response = await fetch(`${baseUrl}/image/explain-crop`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Grad-CAM explanation failed');
+        }
+        return await response.json();
+    },
+
+    // BeeAlarmed-style entrance frame sequence tracking (Kalman/IoU tracker)
+    async trackEntranceSequence(
+        frames: Blob[],
+        options?: { confidence?: number; overlap?: number; enable_tta?: boolean }
+    ): Promise<EntranceTrackResponse> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const formData = new FormData();
+        frames.forEach((blob, idx) => {
+            formData.append('frames', blob, `frame_${idx}.jpg`);
+        });
+        if (options?.confidence !== undefined) {
+            formData.append('confidence_threshold', String(options.confidence));
+        }
+        if (options?.overlap !== undefined) {
+            formData.append('overlap_threshold', String(options.overlap));
+        }
+        if (options?.enable_tta !== undefined) {
+            formData.append('enable_tta', String(options.enable_tta));
+        }
+        const response = await fetch(`${baseUrl}/image/track-sequence`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Entrance sequence tracking failed');
+        }
+        return await response.json();
     }
 };

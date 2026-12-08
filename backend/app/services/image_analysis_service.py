@@ -1,17 +1,30 @@
 """
-BeeYield Image Analysis Service — Rust-Accelerated
-All compute (detection simulation, health classification, disease aggregation, recommendations) now flows through the Rust ImageEngine.
-Python remains for I/O glue (image decoding, optional YOLO path).
+BeeYield Image Analysis Service
+===============================
+Priority order:
+1. Dedicated FastAPI CV microservice (`settings.ML_API_URL`) running YOLOv8/YOLOv11 +
+   EfficientNetV2/Swin health classifier with Test-Time Augmentation (TTA).
+2. Local custom YOLO weights (`BEE_DETECTOR_WEIGHTS`) if installed in-process.
+3. Rust ImageEngine simulation fallback when ML services are not yet deployed.
 """
 from typing import Dict, Any, List, Optional
 import io
+import os
 import time
+import httpx
 import numpy as np
 from PIL import Image, ImageDraw
 
-from beeyield_core import ImageEngine as _RustEngine  # type: ignore
+from app.core.config import settings
 
-# Optional ML imports (used if available; otherwise we fall back to Rust simulation)
+try:
+    from beeyield_core import ImageEngine as _RustEngine  # type: ignore
+    RUST_ENGINE_AVAILABLE = True
+except ImportError:
+    _RustEngine = None
+    RUST_ENGINE_AVAILABLE = False
+
+# Optional ML imports (used if available; otherwise we fall back to ML API or Rust simulation)
 try:
     import cv2  # noqa: F401
     CV2_AVAILABLE = True
@@ -26,22 +39,75 @@ except ImportError:
 
 
 class ImageAnalysisService:
-    MODEL_VERSION = "v1.1-rust"
+    MODEL_VERSION = "v2.0-cv-hybrid"
     MAX_BEES_TO_CLASSIFY = 40
     
     _detector_model = None
-    _engine = _RustEngine()
+    _engine = _RustEngine() if RUST_ENGINE_AVAILABLE else None
     
     @classmethod
     def _get_detector(cls):
         if not YOLO_AVAILABLE:
             return None
         if cls._detector_model is None:
+            weights_path = os.getenv("BEE_DETECTOR_WEIGHTS", "yolov8n.pt")
             try:
-                cls._detector_model = YOLO("yolov8n.pt")
+                cls._detector_model = YOLO(weights_path)
             except Exception:
                 return None
         return cls._detector_model
+
+    @staticmethod
+    async def _analyze_via_ml_api(
+        image_bytes: bytes,
+        hive_id: Optional[str],
+        apiary_id: Optional[str],
+        confidence_threshold: float,
+        overlap_threshold: float,
+        analysis_type: str,
+        width: int,
+        height: int,
+    ) -> Optional[Dict[str, Any]]:
+        if not settings.ML_API_URL:
+            return None
+
+        endpoint = f"{settings.ML_API_URL.rstrip('/')}/api/v1/image/analyze"
+        data = {
+            "confidence_threshold": str(confidence_threshold),
+            "overlap_threshold": str(overlap_threshold),
+            "analysis_type": str(analysis_type.value if hasattr(analysis_type, "value") else analysis_type),
+        }
+        if hive_id:
+            data["hive_id"] = hive_id
+        if apiary_id:
+            data["apiary_id"] = apiary_id
+
+        try:
+            async with httpx.AsyncClient(timeout=settings.ML_API_TIMEOUT_SECONDS) as client:
+                response = await client.post(
+                    endpoint,
+                    files={"image": ("upload.jpg", image_bytes, "image/jpeg")},
+                    data=data,
+                )
+                response.raise_for_status()
+                payload = response.json()
+                results = payload.get("results", {})
+                return {
+                    "bee_count": results.get("bee_count", 0),
+                    "health_score": results.get("health_score", 0),
+                    "health_status": results.get("health_status", "Unknown"),
+                    "overall_confidence": results.get("confidence", 0.0),
+                    "detections": results.get("detections", []),
+                    "disease_indicators": results.get("disease_indicators", []),
+                    "recommendations": results.get("recommendations", []),
+                    "image_width": width,
+                    "image_height": height,
+                    "processing_time_ms": payload.get("processing_time_ms", 0),
+                    "model_version": payload.get("model_version", ImageAnalysisService.MODEL_VERSION),
+                }
+        except Exception as exc:
+            print(f"[ImageAnalysisService] ML_API_URL call failed ({exc}); falling back locally.")
+            return None
     
     @staticmethod
     async def analyze_image(
@@ -61,23 +127,45 @@ class ImageAnalysisService:
             width, height = image.size
         except Exception as e:
             return {"error": f"Invalid image: {str(e)}", "bee_count": 0, "processing_time_ms": 0}
+
+        # 0) Delegate to dedicated ML Vision FastAPI service when configured
+        ml_result = await ImageAnalysisService._analyze_via_ml_api(
+            image_bytes=image_bytes,
+            hive_id=hive_id,
+            apiary_id=apiary_id,
+            confidence_threshold=confidence_threshold,
+            overlap_threshold=overlap_threshold,
+            analysis_type=analysis_type,
+            width=width,
+            height=height,
+        )
+        if ml_result is not None:
+            return ml_result
         
         # 1) Detection (YOLO if present, otherwise Rust simulation)
         detections = await ImageAnalysisService._detect_bees(image_rgb, confidence_threshold, overlap_threshold)
         
-        # 2) Health classification (Rust)
-        if analysis_type in ["full", "health_only"] and detections:
-            detections = ImageAnalysisService._engine.classify_health(detections)
-        
-        # 3) Aggregate diseases (Rust)
-        disease_indicators = ImageAnalysisService._engine.aggregate_diseases(detections)
-        disease_indicators.sort(key=lambda x: x["probability"], reverse=True)
-        
-        # 4) Health score (Rust)
-        health_score, health_status = ImageAnalysisService._engine.calculate_health_score(len(detections), disease_indicators)
-        
-        # 5) Recommendations (Rust)
-        recommendations = ImageAnalysisService._engine.generate_recommendations(health_status, disease_indicators, len(detections))
+        if ImageAnalysisService._engine is not None:
+            # 2) Health classification (Rust)
+            if analysis_type in ["full", "health_only"] and detections:
+                detections = ImageAnalysisService._engine.classify_health(detections)
+            
+            # 3) Aggregate diseases (Rust)
+            disease_indicators = ImageAnalysisService._engine.aggregate_diseases(detections)
+            disease_indicators.sort(key=lambda x: x["probability"], reverse=True)
+            
+            # 4) Health score (Rust)
+            health_score, health_status = ImageAnalysisService._engine.calculate_health_score(len(detections), disease_indicators)
+            
+            # 5) Recommendations (Rust)
+            recommendations = ImageAnalysisService._engine.generate_recommendations(health_status, disease_indicators, len(detections))
+        else:
+            disease_indicators = []
+            health_score = 100 if detections else 0
+            health_status = "Healthy" if detections else "Unknown"
+            recommendations = [
+                "Configure ML_API_URL to connect BeeYield's YOLOv8 + EfficientNetV2 vision service."
+            ]
         
         processing_time = int((time.time() - start_time) * 1000)
         overall_confidence = round(sum(d.get("confidence", 0) for d in detections) / len(detections), 2) if detections else 0.0
@@ -122,6 +210,9 @@ class ImageAnalysisService:
                 except Exception:
                     pass
         
+        if ImageAnalysisService._engine is None:
+            return []
+
         # Rust simulation path
         img_array = np.array(image)
         brightness = np.mean(img_array)
