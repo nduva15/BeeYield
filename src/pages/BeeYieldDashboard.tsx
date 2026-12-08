@@ -316,7 +316,7 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'flight-map', label: 'Flight Map', icon: Map },
                 { id: 'varroa', label: 'Varroa', icon: TrendingUp },
                 { id: 'sound', label: 'Sound', icon: Volume2 },
-                { id: 'image-analysis', label: 'Image Analysis', icon: Camera },
+                { id: 'image-analysis', label: 'Photo Triage (CEBA Vision)', icon: Camera },
                 { id: 'health-guide', label: 'Health Guide', icon: BookOpen },
             ]
         },
