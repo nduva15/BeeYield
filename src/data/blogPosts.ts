@@ -48,137 +48,271 @@ export const TIMOTHY_AUTHOR: BlogAuthor = {
 
 export const BLOG_POSTS: BlogPost[] = [
   {
-    id: "precision-pollination-improves-fruit-crops-bioacoustics-yield-quality",
-    slug: "precision-pollination-improves-fruit-crops-bioacoustics-yield-quality",
-    title: "Precision Pollination Improves Fruit Crops: Connecting Bioacoustic Pollinator Activity Directly to Fruit Set and Marketable Yield",
-    subtitle: "Fruit growers no longer have to manage pollination by assumption. By linking bioacoustic pollinator sensing, microclimate telemetry, and floral bloom data directly to fruit set, BeeYield turns pollination into a daily production lever for orchard and soft-fruit crops.",
-    excerpt: "Successful pollination drives fruit set, size uniformity, and marketable pack-out yield—yet growers still rely on rough visual checks and generic hive recommendations. Here is how BeeYield connects bioacoustic pollinator monitoring, environmental sensors, and floral attractiveness directly to measurable fruit-crop performance.",
+    id: "connecting-pollinator-activity-to-fruit-crop-performance-ndvi-ai",
+    slug: "connecting-pollinator-activity-to-fruit-crop-performance-ndvi-ai",
+    title: "Pollinator Sensors & NDVI for Fruit Crop Yields",
+    subtitle: "Combining bioacoustic pollinator telemetry, microclimate data, and aerial NDVI mapping to link flower visitation directly to block-level fruit set and marketable yield.",
+    excerpt: "Connect pollinator activity to fruit set and yield with BeeYield IoT hive sensors, bioacoustic AI, and NDVI field mapping for commercial orchards.",
     date: "2026-12-08",
     displayDate: "December 2026",
     readTime: "7 min read",
-    category: "Fruit Crops & Bioacoustics",
+    category: "Orchard Analytics & IoT",
     tags: [
-      "Fruit Crop Pollination",
-      "Bioacoustic Monitoring",
-      "Fruit Set & Quality",
-      "Precision Pollination",
-      "Orchard Analytics",
-      "Pollinator-Friendly Breeding",
-      "CEBA AI",
+      "precision pollination",
+      "pollinator activity",
+      "fruit crop performance",
+      "NDVI field mapping",
+      "IoT hive sensors",
+      "bioacoustic AI",
+      "fruit set",
+      "smart agriculture",
       "BeeYield"
     ],
     featured: true,
-    coverImage: "/images/pollination/citrus-bloom-buds-closeup.jpg",
-    coverAlt: "Close-up of fruit blossom buds opening for precision honeybee and wild pollinator visitation",
+    coverImage: "/images/story/2025-iot-pivot.jpg",
+    coverAlt: "BeeYield IoT pollination sensor hub deployed in commercial agricultural field",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Primary Outcome", value: "Fruit Set", sub: "Direct link from flower visitation to marketable yield" },
-      { label: "Acoustic Pipeline", value: "128-Mel DSP", sub: "On-device bioacoustic pollinator & colony monitoring" },
-      { label: "Pollinator Scope", value: "Multi-Species", sub: "Managed honeybees alongside wild & solitary pollinators" },
-      { label: "Decision Speed", value: "Same-Day", sub: "Identify pollination gaps while flowers are still open" },
+      { label: "Data Fusion", value: "IoT + NDVI", sub: "Pollinator sensors paired with canopy vigor maps" },
+      { label: "Resolution", value: "Block-Level", sub: "Pinpoint under-pollinated rows during bloom" },
+      { label: "Traceability", value: "Multi-Season", sub: "Log pollination ROI across every harvest cycle" },
+      { label: "Diagnostic Split", value: "Root Cause", sub: "Separate pollination gaps from water or nutrient stress" },
     ],
     mediaGallery: [
       {
-        src: "/images/pollination/citrus-tree-canopy-closeup.jpg",
-        alt: "Dense fruit tree canopy flowering across commercial orchard rows",
-        caption: "Monitoring pollinator activity across the canopy exposes under-visited orchard zones before bloom ends.",
+        src: "/images/products/beeyield_hub_sensor.jpg",
+        alt: "BeeYield Hub IoT sensor unit for real-time hive and field pollination telemetry",
+        caption: "The BeeYield Hub aggregates live colony bioacoustics, weight, and entrance foraging telemetry directly from the orchard edge.",
       },
       {
-        src: "/images/pollination/citrus-papaya-intercrop.jpg",
-        alt: "Diversified citrus and papaya fruit intercrop rows supporting continuous pollinator forage",
-        caption: "Multi-crop fruit blocks sustain diverse pollinator populations and stabilize fruit set across weather swings.",
+        src: "/images/products/beehub_temp_humidity_co2.png",
+        alt: "BeeYield temperature, humidity, and CO2 hive telemetry sensor",
+        caption: "In-hive microclimate and CO2 sensors verify brood vigor and flight readiness alongside ambient orchard weather.",
       },
       {
-        src: "/images/pollination/hive-comb-inspection-7.png",
-        alt: "Close-up brood comb inspection verifying strong foraging colony readiness",
-        caption: "Combining physical brood verification with bioacoustic monitoring connects colony strength directly to fruit grade.",
+        src: "/images/pollination/gateway-solar-node.png",
+        alt: "Solar-powered BeeYield LoRaWAN and GSM field gateway node",
+        caption: "Solar field gateways stream continuous block-level telemetry across off-grid fruit farms and dryland orchards.",
+      },
+      {
+        src: "/images/beehub/screenshot-devices.png",
+        alt: "BeeYield Dashboard live IoT device fleet and sensor status view",
+        caption: "Growers track every deployed hive sensor, battery level, and foraging index inside the BeeYield Dashboard.",
       },
     ],
-    content: `## Replacing Pollination Assumptions with Daily Orchard Intelligence
+    content: `## Moving Commercial Fruit Production Beyond Pollination Assumptions
 
-Successful pollination is essential for **fruit set, uniform sizing, sweetness, and marketable pack-out yield**. Yet across commercial fruit farms—from mangoes, citrus, avocados, and papaya to strawberries, blueberries, raspberries, blackberries, and cherries—growers still rely on brief visual walk-throughs and generic hive-per-acre rules of thumb.
+Effective pollination drives **fruit set, uniform berry and orchard sizing, and marketable yield**, yet most commercial fruit decisions still rest on brief visual field checks and static hive-per-acre formulas. As weather swings intensify and wild pollinator populations shift from block to block, guesswork leaves silent pollination gaps unaddressed until harvest—when it is already too late to act.
 
-Greater weather variability, shifting pollinator populations, and microclimate differences across orchard blocks make manual guesswork unreliable. **Precision pollination turns pollination from an assumption into a measurable, day-to-day production tool.**
+At **BeeYield**, our precision pollination stack replaces assumptions with continuous, block-level measurement. By combining **in-field IoT hive and bioacoustic sensors**, **microclimate telemetry**, and **spatial field mapping**, growers connect real-time pollinator activity directly to fruit crop performance.
 
-![Opening fruit blossom buds ready for peak pollinator visitation](/images/pollination/citrus-bloom-buds-closeup.jpg)
-
----
-
-## Bioacoustic Pollinator Monitoring Across Fruit Crops
-
-Every active pollinator produces a distinct acoustic footprint. Modern **bioacoustic sensing paired with AI**—including BeeYield's on-device **128-Mel spectral analysis** and **Apisense** field telemetry—tracks pollinator activity continuously across flowering blocks without disturbing blossoms or colonies.
-
-By monitoring **managed honeybees alongside wild bumblebees, solitary bees, and hoverflies**, growers see:
-
-- **Where pollinators are actively working** across early, peak, and late bloom.
-- **Which rows or blocks have pollination gaps** caused by wind exposure, shade, or distance from hive stands.
-- **When to intervene immediately**—by repositioning hives, adjusting irrigation or spray timing, or reinforcing weak colonies while flowers are still receptive.
-
-![Flowering fruit tree canopy monitored for even pollinator visitation](/images/pollination/citrus-tree-canopy-closeup.jpg)
+![BeeYield Hub IoT pollination sensor unit](/images/products/beeyield_hub_sensor.jpg)
 
 ---
 
-## Connecting Pollinator Activity Directly to Fruit Performance
+## Real-Time Sensing and AI for Multi-Species Pollinator Tracking
 
-Data-driven fruit production links four measurable streams into one clear operational picture:
+Rather than guessing whether flowers are receiving enough visits based on a midday stroll or a weather forecast, acoustic and entrance-counter sensors measure pollination continuously across the entire bloom window.
 
-| Data Layer | What It Measures | Decision It Unlocks for Fruit Growers |
+AI sound-classification models separate distinct acoustic signatures—tracking managed **honeybees** alongside wild pollinators such as **bumblebees, solitary bees, and hoverflies** across high-value fruit crops including **mangoes, avocados, citrus, strawberries, blueberries, raspberries, blackberries, and cherries**.
+
+Continuous sensing delivers three immediate operational advantages:
+- **True temporal visibility:** See exact hour-by-hour foraging peaks, midday heat pauses, and wind-induced slowdowns rather than single-point snapshots.
+- **Species-level insight:** Understand when wild pollinators carry early-morning or cool-weather bloom while managed hives dominate warm peak hours.
+- **Verified colony readiness:** Pair entrance traffic with internal brood-nest temperature, humidity, and CO2 readings to confirm every deployed hive is actively foraging.
+
+![BeeYield temperature, humidity, and CO2 sensor](/images/products/beehub_temp_humidity_co2.png)
+
+---
+
+## Fusing Pollinator Telemetry with NDVI and Aerial Field Mapping
+
+The real breakthrough for commercial agronomy happens when **pollinator activity data is layered onto existing precision agriculture workflows**—including **drone imagery, satellite NDVI canopy maps, and field-level microclimate stations**.
+
+When a grower sees a low-yield patch at harvest, traditional scouting struggles to separate **pollination shortfalls** from **irrigation stress, soil nutrient deficiency, or pest pressure**. Layering pollinator telemetry with NDVI and microclimate data solves that attribution problem cleanly:
+
+| Field Signal Pattern | Pollinator Activity (IoT / Bioacoustic) | Canopy Vigor (NDVI / Drone) | Agronomic Diagnosis & Action |
+| :--- | :--- | :--- | :--- |
+| **Pollination Bottleneck** | Low visits in sheltered or distant rows | Strong, uniform canopy & heavy bloom | Reposition hives closer to the block, add windbreaks, or deploy attractant strips immediately |
+| **Abiotic / Microclimate Dip** | Sharp drop during high wind or cold mornings | Healthy canopy, open flowers | Adjust tunnel ventilation, time hive placement for sheltered zones, and protect morning flight corridors |
+| **Water or Nutrient Stress** | Strong, consistent bee visitation | Weak or patchy NDVI vigor | Rule out pollination failure; target fertigation, irrigation uniformity, or root-health scouting |
+| **Peak Pollination Match** | High multi-species visitation across bloom | High, even canopy vigor | Lock in harvest grade forecasts and benchmark hive density for next season |
+
+---
+
+## Smarter Scouting, Targeted Interventions, and Multi-Season Traceability
+
+Connecting pollinator telemetry to fruit-set outcomes turns pollination from a blind seasonal expense into a managed agronomic input:
+
+1. **Faster, targeted field scouting:** Agronomists walk straight to under-pollinated blocks flagged by live sensor alerts instead of sampling acres at random.
+2. **In-season intervention while flowers are open:** Growers relocate hives, adjust spray timing to protect active flight hours, or modify protected-tunnel airflow before bloom closes.
+3. **Verifiable ROI and compliance:** Multi-season pollination logs tie hive rental spend directly to fruit set, pack-out grade, and buyer traceability records.
+4. **Pollinator-smart varietal selection:** Linking block-level visitation to specific fruit cultivars reveals which varieties attract stronger pollinator traffic through nectar chemistry, floral scent, and bloom timing—guiding both grower replanting and plant-breeding programs.
+
+---
+
+## Bring Data-Driven Pollination to Your Orchard
+
+Whether you manage export orchards, berry blocks, or smallholder fruit cooperatives, **BeeYield** delivers the field hardware, bioacoustic intelligence, and live analytics required to turn pollinator activity into predictable harvest performance.
+
+- Explore our [Precision Pollination](/precision-pollination) architecture and [IoT Hardware Suite](/in-land).
+- Inspect live colony telemetry and foraging analytics inside the [BeeYield Dashboard](/beeyield-dashboard).
+- See real field deployments in the [BeeYield Media Gallery](/media) or [Contact Our Agronomy Team](/contact) to schedule a bloom-season rollout.`,
+  },
+  {
+    id: "precision-pollination-improves-fruit-crops-bioacoustics-yield-quality",
+    slug: "precision-pollination-improves-fruit-crops-bioacoustics-yield-quality",
+    title: "Precision Pollination Improves Fruit Crop Yields",
+    subtitle: "How BeeYield unites In-Hive IoT sensors, PLIP smart hive scales, early bee disease detection, and healthy colony management to boost fruit set and marketable yield.",
+    excerpt: "How BeeYield boosts fruit yields with In-Hive IoT sensors, PLIP smart hive scales, early bee disease detection, and healthy honeybee colony monitoring.",
+    date: "2026-12-08",
+    displayDate: "December 2026",
+    readTime: "8 min read",
+    category: "Fruit Crops, IoT & Colony Health",
+    tags: [
+      "precision pollination",
+      "In-Hive IoT sensors",
+      "PLIP smart hive scale",
+      "bee disease detection",
+      "healthy honeybee colonies",
+      "fruit crop pollination",
+      "bioacoustic bee monitoring",
+      "BeeYield"
+    ],
+    featured: true,
+    coverImage: "/images/story/deployed-hive-antenna-2.png",
+    coverAlt: "Solar-powered BeeYield Apisense In-Hive IoT antenna deployed for fruit-crop precision pollination",
+    author: TIMOTHY_AUTHOR,
+    stats: [
+      { label: "In-Hive IoT", value: "20 Live Units", sub: "Apisense VitalSensors verifying brood & frames-per-acre" },
+      { label: "PLIP Scale", value: "0.1 kg", sub: "IP66 cellular hive scale, microclimate & 3 kHz acoustics" },
+      { label: "Disease Defense", value: "25+ Threats", sub: "Early screening for Varroa, AFB/EFB, Nosema & Chalkbrood" },
+      { label: "Acoustic DSP", value: "128-Mel AI", sub: "On-device healthy, queenless, swarm & stress detection" },
+    ],
+    mediaGallery: [
+      {
+        src: "/images/pollination/apisense-internal-sensor-probe.png",
+        alt: "BeeYield In-Hive Apisense VitalSensor probe mounted between Langstroth brood frames",
+        caption: "In-Hive VitalSensors measure brood temperature (34.5–35.5°C), humidity, VOCs, and acoustics without disturbing the colony.",
+      },
+      {
+        src: "/images/pollination/hive-scale-loadcell.png",
+        alt: "BeeYield PLIP under-hive electronic scale load cell measuring nectar flow to 0.1 kg",
+        caption: "The BeeYield PLIP under-hive scale tracks real-time nectar intake, bloom surges, and swarm departures over cellular LTE.",
+      },
+      {
+        src: "/images/products/beehub_sound_sensor.png",
+        alt: "BeeYield bioacoustic sound sensor hardware for colony health and disease screening",
+        caption: "Bioacoustic monitoring flags distress hum (>=270 Hz), queen piping, and early disease stress weeks before collapse.",
+      },
+      {
+        src: "/images/pollination/apisense-colony-monitoring.png",
+        alt: "Healthy BeeYield honeybee colony monitored with IoT sensors during orchard pollination",
+        caption: "Healthy, disease-free colonies deliver up to 30% stronger foraging force across high-value fruit orchards.",
+      },
+    ],
+    content: `## Replacing Pollination Assumptions with BeeYield's Full-Stack Architecture
+
+Successful pollination drives **fruit set, uniform sizing, sweetness, and marketable pack-out yield**. Yet across commercial fruit farms—from mangoes, citrus, avocados, and papaya to strawberries, blueberries, raspberries, blackberries, and cherries—growers still rely on visual field checks and generic hive-per-acre rules.
+
+Greater weather variability, shifting pollinator populations, and hidden colony sickness make manual guesswork unreliable. **BeeYield turns precision pollination into a daily production tool** by uniting three field-proven pillars: **In-Hive IoT Intelligence**, **PLIP (Pollination Landscape Intelligence Platform)**, and **Proactive Bee Disease Surveillance for Healthy Colonies**.
+
+---
+
+## 1. In-Hive Intelligence: Verifying Colony Strength Inside the Brood Nest
+
+Growers often pay for wooden boxes without knowing whether the colonies inside are strong enough to pollinate an orchard. Through our official partnership with **Apisense**, BeeYield deploys biocompatible **In-Hive VitalSensor** probes vertically between brood frames in both Langstroth and Kenyan log hives, linked to off-grid **Solar LTE Gateways** (**20 live IoT devices** active in the field).
+
+![BeeYield In-Hive Apisense VitalSensor probe verifying brood readiness](/images/pollination/apisense-internal-sensor-probe.png)
+
+Inside every monitored hive, BeeYield continuously tracks:
+- **Brood-nest thermoregulation:** Verifies the **34.5–35.5°C** biological target and fires immediate alerts on heat stress (**>=37°C**), brood chill (**<=32°C**), or pre-swarm thermal spikes (**+1.5–3.4°C**).
+- **Frames-per-acre foraging power:** Proves true colony strength before bloom—because one strong **16-frame colony** delivers roughly **30% more foraging force** than two weak 8-frame hives.
+- **Humidity, VOC/pheromones & internal acoustics:** Confirms queen presence and brood vigor non-invasively while fruit blossoms are open.
+
+---
+
+## 2. PLIP (Pollination Landscape Intelligence Platform): Real-Time Weight, Bloom & Microclimate
+
+While In-Hive sensors verify biological health inside the brood nest, **BeeYield PLIP** captures external landscape and nectar-flow performance at the orchard edge. Built as an **IP66 weatherproof smart under-hive electronic scale** (aluminium frame + industrial ABS housing, **150 kg** capacity at **0.1 kg** resolution), PLIP connects directly over **LTE Cat-M1 / NB-IoT / 2G** with **GPS/GLONASS anti-theft** and solar battery autonomy—requiring zero farm Wi-Fi.
+
+![BeeYield PLIP under-hive electronic scale measuring orchard nectar flow](/images/pollination/hive-scale-loadcell.png)
+
+PLIP links pollinator activity directly to fruit-crop bloom windows:
+- **Continuous nectar & pollen intake curves:** Confirms when flowers are actively secreting nectar and when foraging stalls due to wind or heat.
+- **Instant swarm-departure alerts:** Sudden hive-weight drops paired with acoustic spikes notify apiarists before foraging force leaves the orchard.
+- **Ambient microclimate & 3 kHz bioacoustics:** Combines orchard temperature, humidity, and flight sound to pinpoint under-pollinated blocks and calculate daily **Bee Flight Hours**.
+
+---
+
+## 3. Bee Diseases & Healthy Colonies: Why Pollination Starts with Biosecurity
+
+Precision pollination only works when colonies are **healthy, resilient, and disease-free**. Sick or parasitized hives drastically reduce foraging flights, abandon brood, and collapse mid-bloom—leaving fruit growers with misshapen produce and low pack-out yields.
+
+BeeYield protects colony health through a dedicated **Bee Diseases & Colony Health Surveillance** layer ([Explore BeeYield Diseases](/diseases)):
+
+- **Early Pathogen Screening (25-Disease Library):** Detects early thermal and acoustic anomalies across **7 priority risks**—*Varroa destructor*, **American & European Foulbrood (AFB/EFB)**, ***Nosema***, **Chalkbrood** (triggered near **30°C** brood chill), **queen loss**, **swarming**, and **robbing/pests**—weeks before visible comb collapse.
+- **On-Device Edge Sound Analysis:** Runs BeeYield's **128-Mel MFCC** bioacoustic pipeline directly on a farmer's phone or browser (zero cloud audio upload), classifying colonies into **Healthy, Queenless, Swarming, or Stressed** states and flagging distress hum (**>=270 Hz**) and queen piping (**300–500 Hz**) in seconds.
+- **Zero-Chemical Physical Biosecurity & Ceba AI Guardrails:** Galvanized honey-badger trunk guards (**0% honey-badger loss over 5+ years**), anti-termite stands, indigenous shade trees, and **Ceba AI** biosecurity rules (which block miticide use during honey flow and auto-escalate serious disease alerts) keep colonies thriving naturally.
+
+![BeeYield bioacoustic sound sensor screening colonies for stress and disease](/images/products/beehub_sound_sensor.png)
+
+---
+
+## How BeeYield Connects Pollinator Health to Fruit Crop Performance
+
+| BeeYield Layer | What It Monitors | Direct Impact on Fruit Set & Quality |
 |---|---|---|
-| **Bioacoustic Monitoring** | Pollinator flight intensity & hive acoustic health | Flags under-pollinated blocks & colony stress in real time |
-| **Environmental Telemetry** | Ambient temp, wind speed (km/h), humidity & rain | Calculates daily **Bee Flight Hours** & safe spray windows |
-| **Colony Verification** | Brood-nest homeostasis (**34.5–35.5°C**) & weight flow | Proves delivered hives have active foraging strength |
-| **Fruit-Set & Pack-Out Logs** | Flower-to-fruit conversion, size grade & uniformity | Quantifies ROI per orchard block and informs next season's density |
+| **In-Hive IoT ([Precision Pollination](/precision-pollination))** | Brood temp (**34.5–35.5°C**), humidity, VOCs & frames-per-acre | Guarantees active, verified foraging strength during short bloom windows |
+| **PLIP Smart Scale ([In-Land](/in-land-pollination))** | **0.1 kg** hive weight curves, microclimate, GPS & 3 kHz acoustics | Maps bloom surges, detects swarm loss, and flags under-pollinated rows |
+| **Diseases & Edge Sound ([Diseases](/diseases))** | **25-disease** library, 7 acoustic risk targets & distress hum | Keeps colonies healthy and prevents silent mid-bloom colony collapse |
+| **Ceba AI & Fruit-Set Logs ([Dashboard](/beeyield-dashboard))** | Live weather/wind flight windows, pack-out grade & floral traits | Guides same-day interventions and pollinator-friendly varietal selection |
 
-![Diversified citrus and papaya fruit rows supporting pollinator forage continuity](/images/pollination/citrus-papaya-intercrop.jpg)
+![Healthy BeeYield honeybee colony powering commercial fruit-crop pollination](/images/pollination/apisense-colony-monitoring.png)
 
 ---
 
 ## Supporting Pollinator-Friendly Fruit Breeding and Resilient Orchards
 
-Pollination performance is a two-way partnership between **insects and plant genetics**. Flower morphology, nectar sugar profile, pollen accessibility, and bloom synchrony all influence how strongly pollinators are attracted to a fruit variety.
+Pollination is a biological partnership between **healthy pollinators and plant genetics**. Flower structure, nectar sugar composition, pollen accessibility, and bloom synchrony all determine how strongly bees visit a fruit variety.
 
-By pairing field acoustic activity with orchard yield and fruit-quality logs, growers and breeders gain hard evidence to:
-
-1. **Select and breed pollinator-attractive fruit varieties** that combine high commercial pack-out traits with strong nectar and floral cues.
-2. **Design multi-crop and floral-corridor orchards** that keep managed and wild pollinators well-fed before, during, and after main crop bloom.
-3. **Build climate-resilient fruit production systems** that deliver consistent harvests even when spring or seasonal weather fluctuates.
-
-![Brood comb verification confirming strong honeybee colonies prior to fruit bloom](/images/pollination/hive-comb-inspection-7.png)
+By pairing **In-Hive colony health**, **PLIP bloom telemetry**, and **harvest pack-out records**, growers and plant breeders gain hard field evidence to:
+1. **Select and breed pollinator-attractive fruit cultivars** that pair high commercial quality with strong floral appeal.
+2. **Design floral-corridor orchards** that nourish managed honeybees alongside wild bumblebees, solitary bees, and hoverflies before, during, and after main crop bloom.
+3. **Sustain year-round colony vitality** so farms enter every harvest cycle with verified, disease-free pollinators.
 
 ---
 
-## Bring Precision Pollination to Your Fruit Farm with BeeYield
+## Deploy BeeYield Across Your Fruit Orchards
 
-Pollination is mission-critical to fruit production—and it belongs in your daily management dashboard alongside irrigation, nutrition, and harvest tracking.
-
-- Plan calibrated hive density and bloom overlap on the [BeeYield Precision Pollination Platform](https://www.beeyield.com/precision-pollination) and [In-Land Pollination Services](https://www.beeyield.com/in-land).
-- Run on-device acoustic audits and receive daily **CEBA AI** weather, wind, and hive updates in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
-- View real orchard deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our agronomy team at [Contact Us](https://www.beeyield.com/contact).
+- Explore our [In-Hive Precision Pollination](/precision-pollination) and [PLIP In-Land Pollination](/in-land-pollination) systems.
+- Protect your apiaries with our [Bee Diseases & Biosecurity Hub](/diseases) and run instant **Edge Sound Analysis** inside the [BeeYield Dashboard](/beeyield-dashboard).
+- See live field hardware in the [BeeYield Media Gallery](/media) or connect with our team via [Contact Us](/contact).
 `,
   },
   {
     id: "from-drip-irrigation-to-precision-pollination-future-of-crop-yields",
     slug: "from-drip-irrigation-to-precision-pollination-future-of-crop-yields",
-    title: "From Drip Irrigation to Precision Pollination: How Technology Meets Nature to Increase Crop Yields",
-    subtitle: "Just as drip irrigation revolutionized 20th-century farming by cutting water waste by up to 60%, precision pollination uses IoT sensors, AI, and real-time flight analytics to ensure every bloom reaches its full yield potential.",
-    excerpt: "Agricultural breakthroughs have always paired biology with precision engineering. Drip irrigation turned semi-arid land into productive orchards by delivering water right to the root zone. Today, BeeYield brings that same precision to pollination—combining in-hive Apisense IoT, CEBA AI, and local microclimate tracking to boost fruit uniformity, protect colonies, and strengthen food security.",
+    title: "Precision Pollination",
+    subtitle: "Just as drip irrigation cut farm water waste by up to 60%, precision pollination uses IoT hive sensors, AI, and live flight analytics to maximize crop yields.",
+    excerpt: "Discover how precision pollination uses IoT hive sensors, AI analytics, and honeybee monitoring to increase crop yields, fruit quality, and farm resilience.",
     date: "2026-12-08",
     displayDate: "December 2026",
     readTime: "8 min read",
     category: "Precision Pollination & Food Security",
     tags: [
-      "Precision Pollination",
-      "Drip Irrigation & AgriTech",
-      "IoT Hive Monitoring",
-      "Crop Quality",
-      "Food Security",
-      "Orchard Management",
-      "CEBA AI",
-      "Sustainable Farming"
+      "precision pollination",
+      "increase crop yields",
+      "IoT beehive sensors",
+      "smart agriculture",
+      "honeybee monitoring",
+      "AI pollination",
+      "crop quality",
+      "BeeYield"
     ],
     featured: true,
-    coverImage: "/images/pollination/citrus-grove-drip-irrigation.jpg",
-    coverAlt: "Drip-irrigated commercial citrus orchard paired with precision pollination management",
+    coverImage: "/images/blog/apisense-iot-telemetry.jpg",
+    coverAlt: "BeeYield Apisense IoT telemetry hardware monitoring honeybee hives in commercial orchards",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Drip Irrigation Precedent", value: "Up to 60%", sub: "Water savings that transformed dryland orchards" },
@@ -188,19 +322,19 @@ Pollination is mission-critical to fruit production—and it belongs in your dai
     ],
     mediaGallery: [
       {
-        src: "/images/pollination/citrus-bloom-branch-detail.jpg",
-        alt: "Close-up of blooming orchard blossoms during active honeybee pollination",
-        caption: "Targeted pollination during peak flower receptivity drives consistent fruit set and uniform market grade.",
+        src: "/images/pollination/beeyield-apisense-gateway-field.png",
+        alt: "Off-grid BeeYield Apisense field gateway transmitting real-time orchard telemetry",
+        caption: "Solar-powered field gateways stream live hive and microclimate telemetry directly to the BeeYield Dashboard.",
       },
       {
         src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "Beekeeper inspecting brood comb alongside BeeYield Apisense telemetry hardware",
-        caption: "In-hive sensors and acoustic audits give growers and apiarists real-time proof of colony strength.",
+        alt: "Beekeeper inspecting brood comb alongside BeeYield Apisense IoT sensor hardware",
+        caption: "In-hive IoT sensors give growers and apiarists continuous proof of colony strength during bloom.",
       },
       {
-        src: "/images/pollination/citrus-orchard-structured-rows.jpg",
-        alt: "Structured commercial orchard rows mapped for optimal hive placement",
-        caption: "Aligning hive placement and regional coordination with orchard geometry removes under-pollinated dead zones.",
+        src: "/images/products/beehub_weather_station.png",
+        alt: "BeeYield solar orchard weather station tracking temperature, wind speed, and flight hours",
+        caption: "On-site weather stations pair ambient temperature and wind speed with hive telemetry to compute Bee Flight Hours.",
       },
     ],
     content: `## The Drip Irrigation Parallel: Why Pollination Is Agriculture's Next Leap
@@ -226,7 +360,7 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 5. **Weather & Climate Resilience:** Pairing live local weather and wind feeds with colony telemetry helps farmers adapt placement and timing when cold snaps, heatwaves, or high winds compress the bloom window.
 6. **Lower Manual Labor Costs:** Automating pollination monitoring and optimizing live colony deployment reduces expensive manual hand-pollination in high-value orchards and greenhouses.
 
-![Close-up of blooming orchard flowers ready for honeybee visitation](/images/pollination/citrus-bloom-branch-detail.jpg)
+![BeeYield solar weather station measuring orchard temperature, wind, and Bee Flight Hours](/images/products/beehub_weather_station.png)
 
 ---
 
@@ -250,118 +384,7 @@ Precision pollination applies **IoT sensors, artificial intelligence, acoustic d
 - **Nut & Oilseed Crops (Almonds, Macadamia, Sunflower):** Matching active brood frames to short, high-stakes bloom windows ensures dense flower visitation across every row.
 - **Greenhouse & Specialty Crops:** Combining controlled microclimate data with targeted pollinator management stabilizes yields while lowering manual labor costs.
 
-![Structured commercial orchard rows planned for uniform pollinator flight coverage](/images/pollination/citrus-orchard-structured-rows.jpg)
-
----
-
-## Honest Challenges—and How BeeYield Solves Them
-
-Scaling precision pollination is not without hurdles: hardware cost, rural connectivity, data overload, and keeping bees genuinely healthy remain real challenges for small and mid-sized farms.
-
-That is why **BeeYield** is built **offline-first, solar-ready, and mobile-accessible**:
-- Farmers can start immediately with **zero hardware** using phone-based **Edge Sound Analysis**, **Open-Meteo weather & wind briefings**, and private hive/harvest ledgers in the [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard).
-- Commercial orchards can layer on **Apisense IoT sensors** and **Precision Pollination** planning via [In-Land Pollination](https://www.beeyield.com/in-land) and [Precision Pollination](https://www.beeyield.com/precision-pollination).
-
-> *Precision pollination is where technology meets nature—ensuring every flower blooms with full potential while keeping the bees that power our food system healthy and protected.*
-
-Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyield.com/media) or connect with our team on [Contact Us](https://www.beeyield.com/contact).
-`,
-  },
-  {
-    id: "from-drip-irrigation-to-precision-pollination-future-of-crop-yields",
-    slug: "from-drip-irrigation-to-precision-pollination-future-of-crop-yields",
-    title: "From Drip Irrigation to Precision Pollination: How Technology Meets Nature to Increase Crop Yields",
-    subtitle: "Just as drip irrigation revolutionized 20th-century farming by cutting water waste by up to 60%, precision pollination uses IoT sensors, AI, and real-time flight analytics to ensure every bloom reaches its full yield potential.",
-    excerpt: "Agricultural breakthroughs have always paired biology with precision engineering. Drip irrigation turned semi-arid land into productive orchards by delivering water right to the root zone. Today, BeeYield brings that same precision to pollination—combining in-hive Apisense IoT, CEBA AI, and local microclimate tracking to boost fruit uniformity, protect colonies, and strengthen food security.",
-    date: "2026-12-08",
-    displayDate: "December 2026",
-    readTime: "8 min read",
-    category: "Precision Pollination & Food Security",
-    tags: [
-      "Precision Pollination",
-      "Drip Irrigation & AgriTech",
-      "IoT Hive Monitoring",
-      "Crop Quality",
-      "Food Security",
-      "Orchard Management",
-      "CEBA AI",
-      "Sustainable Farming"
-    ],
-    featured: true,
-    coverImage: "/images/pollination/citrus-grove-drip-irrigation.jpg",
-    coverAlt: "Drip-irrigated commercial citrus orchard paired with precision pollination management",
-    author: TIMOTHY_AUTHOR,
-    stats: [
-      { label: "Drip Irrigation Precedent", value: "Up to 60%", sub: "Water savings that transformed dryland orchards" },
-      { label: "Pollinator-Reliant Crops", value: "~75%", sub: "Of global food crop types rely on animal pollination" },
-      { label: "Core Advantage", value: "Uniformity", sub: "Even fruit size, shape, ripeness & higher pack-out grade" },
-      { label: "BeeYield Stack", value: "IoT + AI", sub: "Apisense telemetry, acoustic DSP & CEBA AI briefings" },
-    ],
-    mediaGallery: [
-      {
-        src: "/images/pollination/citrus-bloom-branch-detail.jpg",
-        alt: "Close-up of blooming orchard blossoms during active honeybee pollination",
-        caption: "Targeted pollination during peak flower receptivity drives consistent fruit set and uniform market grade.",
-      },
-      {
-        src: "/images/pollination/apisense-sensor-comb-inspection.png",
-        alt: "Beekeeper inspecting brood comb alongside BeeYield Apisense telemetry hardware",
-        caption: "In-hive sensors and acoustic audits give growers and apiarists real-time proof of colony strength.",
-      },
-      {
-        src: "/images/pollination/citrus-orchard-structured-rows.jpg",
-        alt: "Structured commercial orchard rows mapped for optimal hive placement",
-        caption: "Aligning hive placement and regional coordination with orchard geometry removes under-pollinated dead zones.",
-      },
-    ],
-    content: `## The Drip Irrigation Parallel: Why Pollination Is Agriculture's Next Leap
-
-Agricultural progress has always advanced when precision technology reinforces biology. In the 20th century, **drip irrigation** reshaped global farming by delivering water directly to crop roots—cutting farm water use by **up to 60%** and turning semi-arid landscapes into thriving commercial orchards.
-
-In the 21st century, **precision pollination** is delivering that same leap for flowering crops. Roughly **75% of global food crop types** rely on animal pollination—primarily by bees—yet traditional pollination still suffers from declining wild pollinator populations, erratic weather windows, and unmeasured hive quality.
-
-![Drip-irrigated orchard rows combining precision water and precision pollination](/images/pollination/citrus-grove-drip-irrigation.jpg)
-
----
-
-## What Is Precision Pollination—and Why Does It Matter?
-
-Precision pollination applies **IoT sensors, artificial intelligence, acoustic diagnostics, and field coordination platforms** to ensure crops receive the right pollination intensity at the exact moment flowers are receptive.
-
-### 6 Core Benefits for Growers and Beekeepers
-
-1. **Real-Time Colony Monitoring:** In-hive sensors track brood temperature (**34.5–35.5°C**), humidity, weight curves, and colony acoustics so stress or queen loss is caught *before* bloom peaks.
-2. **Better Regional Coordination:** Digital platforms align hive placement, bloom phenology, and orchard spray windows across farms so colonies stay safe and productive.
-3. **Higher Predictability:** Quantified flight hours and verified colony strength replace guesswork with reliable harvest forecasting.
-4. **Improved Crop Quality & Uniformity:** Even, thorough flower visitation produces fruits and vegetables with more uniform size, shape, and ripeness—directly improving market pack-out grade.
-5. **Weather & Climate Resilience:** Pairing live local weather and wind feeds with colony telemetry helps farmers adapt placement and timing when cold snaps, heatwaves, or high winds compress the bloom window.
-6. **Lower Manual Labor Costs:** Automating pollination monitoring and optimizing live colony deployment reduces expensive manual hand-pollination in high-value orchards and greenhouses.
-
-![Close-up of blooming orchard flowers ready for honeybee visitation](/images/pollination/citrus-bloom-branch-detail.jpg)
-
----
-
-## Technologies Driving Precision Pollination
-
-| Technology | Role in the Field | How BeeYield Applies It |
-|---|---|---|
-| **In-Hive IoT & Load Cells** | Continuous brood temp, humidity, and weight-gain tracking | **Apisense** solar-powered hive telemetry & scale curves |
-| **AI & Machine Learning** | Analyzes weather, bloom stage, and colony signals for timing | **CEBA AI** daily weather/wind briefings & IPM triage |
-| **Edge Bioacoustics** | Detects swarming intent, queenlessness, and stress by sound | On-device **128-Mel** browser acoustic DSP & baseline drift |
-| **Coordination Platforms** | Matches verified hives per acre to crop bloom windows | **BeeYield In-Land & HPA Optimizer** + flight-range maps |
-| **Supplemental Robotics & Pollen Systems** | Drones and automated dispensers tested for greenhouse/specialty gaps | Complements—rather than replaces—healthy managed honeybee fleets |
-
-![Beekeeper checking brood comb with BeeYield Apisense sensor hardware](/images/pollination/apisense-sensor-comb-inspection.png)
-
----
-
-## Real-World Crop Applications
-
-- **Fruit Orchards (Citrus, Mango, Apple, Avocado):** Calibrated hive density and verified colony strength improve fruit set, reduce misshapen fruit, and raise marketable pack-out yields.
-- **Nut & Oilseed Crops (Almonds, Macadamia, Sunflower):** Matching active brood frames to short, high-stakes bloom windows ensures dense flower visitation across every row.
-- **Greenhouse & Specialty Crops:** Combining controlled microclimate data with targeted pollinator management stabilizes yields while lowering manual labor costs.
-
-![Structured commercial orchard rows planned for uniform pollinator flight coverage](/images/pollination/citrus-orchard-structured-rows.jpg)
+![BeeYield off-grid Apisense telemetry gateway deployed alongside commercial crop rows](/images/pollination/beeyield-apisense-gateway-field.png)
 
 ---
 
@@ -381,22 +404,22 @@ Explore our field deployments in the [BeeYield Media Gallery](https://www.beeyie
   {
     id: "precision-pollination-technology-6-facts-changing-agriculture-2026",
     slug: "precision-pollination-technology-6-facts-changing-agriculture-2026",
-    title: "Precision Pollination Technology: 6 Evidence-Backed Facts Reshaping Agriculture in 2026",
-    subtitle: "Separating field-level pollination science from hype: what peer-reviewed 2026 botany data, FAO/IPBES records, and real-world hive telemetry prove about crop yields, colony survival, and data-driven orchard management.",
-    excerpt: "Precision pollination has grown from a niche experiment into a global agritech discipline. Yet 2026 marks a genuine scientific turning point: while wild pollinator diversity is declining and field-level pollen limitation affects up to 61% of studied crop systems, the strongest ROI comes from farm-specific colony telemetry, frames-per-acre deployment, and weather-normalized flight analytics—not alarmist slogans.",
+    title: "Precision Pollination Technology: 6 Facts for 2026",
+    subtitle: "What 2026 botany research, FAO/IPBES records, and real-world hive telemetry prove about crop yields, colony survival, and data-driven orchard management.",
+    excerpt: "Explore 6 evidence-backed precision pollination facts for 2026: IoT hive monitoring, frames-per-acre deployment, bee flight hours, and orchard yield gains.",
     date: "2026-12-08",
     displayDate: "December 2026",
     readTime: "10 min read",
     category: "Precision Pollination & Research",
     tags: [
-      "Precision Pollination",
-      "Pollination Science 2026",
-      "Apisense IoT",
-      "Frames Per Acre",
-      "Colony Health",
-      "FAO & IPBES",
-      "CEBA AI",
-      "AgriTech"
+      "precision pollination technology",
+      "IoT hive monitoring",
+      "frames per acre",
+      "bee flight hours",
+      "colony health",
+      "pollination science 2026",
+      "smart beekeeping",
+      "BeeYield"
     ],
     featured: true,
     coverImage: "/images/pollination/beeyield-apisense-deployment.png",
@@ -480,7 +503,7 @@ Sensors, load cells, and AI diagnostics do not replace ethical beekeeping. They 
 3. **Inspect colony strength, not just box count:** Verify brood health, queen presence, and active flight hours during peak bloom.
 4. **Protect spray windows:** Coordinate orchard inputs with live flight-hour forecasts so pollinators are never exposed during active foraging.
 
-![Blooming citrus and mango orchard rows supported by BeeYield pollination](/images/pollination/citrus-mango-intercrop.jpg)
+![BeeYield IoT hive monitoring device installed on an active honeybee colony](/images/story/bee-colony-device-wide.jpg)
 
 ---
 
@@ -502,26 +525,26 @@ Through our [Precision Pollination Platform](https://www.beeyield.com/precision-
   {
     id: "how-precision-pollination-increases-crop-yields-data-driven-agriculture",
     slug: "how-precision-pollination-increases-crop-yields-data-driven-agriculture",
-    title: "How Precision Pollination Increases Crop Yields: Turning the Field's Biggest Black Box into Measurable Harvest Gains",
-    subtitle: "Roughly 75% of leading food crops depend on pollinators, yet commercial pollination has historically operated blind. Here is how in-hive sensors, flight-hour analytics, and real-time field data unlock stronger fruit set, healthier colonies, and transparent grower-beekeeper partnerships.",
-    excerpt: "Pollination is the foundation of fruit, nut, oilseed, and vegetable yields—yet most growers still drop off hives and hope for the best. Combining in-hive brood telemetry, weather-normalized Bee Flight Hours, and real-time field visitation insights turns pollination from a black box into a measurable yield lever for commercial farms and beekeepers alike.",
+    title: "How Precision Pollination Increases Crop Yields",
+    subtitle: "Turning commercial pollination from a black box into measurable fruit set, healthier honeybee colonies, and transparent grower-beekeeper partnerships.",
+    excerpt: "Learn how precision pollination increases crop yields up to 30% using in-hive telemetry, Bee Flight Hours, and real-time colony health insights on BeeYield.",
     date: "2026-12-08",
     displayDate: "December 2026",
     readTime: "8 min read",
     category: "Precision Pollination & AgriTech",
     tags: [
-      "Precision Pollination",
-      "Crop Yields",
-      "IoT Hive Sensors",
-      "Bee Flight Hours",
-      "Orchard Pollination",
-      "Colony Health",
-      "CEBA AI",
-      "Sustainable Agriculture"
+      "how precision pollination increases crop yields",
+      "precision pollination",
+      "crop yield increase",
+      "in-hive sensors",
+      "bee flight hours",
+      "commercial pollination",
+      "colony health",
+      "BeeYield"
     ],
     featured: true,
-    coverImage: "/images/pollination/mango-bloom-canopy-wide.jpg",
-    coverAlt: "Blooming orchard canopy supported by precision honeybee pollination",
+    coverImage: "/images/story/deployed-hive-antenna-1.png",
+    coverAlt: "BeeYield solar IoT telemetry antenna deployed on a commercial honeybee hive for precision pollination",
     author: TIMOTHY_AUTHOR,
     stats: [
       { label: "Pollinator-Dependent Crops", value: "~75%", sub: "Of major global food crops rely on insect pollination" },
@@ -531,19 +554,19 @@ Through our [Precision Pollination Platform](https://www.beeyield.com/precision-
     ],
     mediaGallery: [
       {
-        src: "/images/pollination/mango-orange-farm-wide.jpg",
-        alt: "Commercial fruit orchard benefiting from calibrated hive placement",
-        caption: "Calibrating hive density and placement to bloom timing ensures even flower visitation across every orchard block.",
-      },
-      {
         src: "/images/pollination/apisense-colony-monitoring.png",
-        alt: "BeeYield Apisense colony monitoring hardware deployed on active Langstroth hives",
+        alt: "BeeYield Apisense colony monitoring IoT hardware deployed on active Langstroth hives",
         caption: "In-hive telemetry turns hidden colony dynamics—brood temperature, weight flow, and acoustic health—into live alerts.",
       },
       {
         src: "/images/pollination/hive-scale-loadcell.png",
         alt: "Precision load-cell hive scale tracking daily nectar flow and colony weight",
         caption: "Load-cell hive scales verify active nectar flow and harvest readiness without opening the brood chamber.",
+      },
+      {
+        src: "/images/products/solar_hive_monitor.png",
+        alt: "Off-grid BeeYield solar hive monitor streaming continuous colony diagnostics",
+        caption: "Off-grid solar hive monitors keep remote commercial orchards connected 24/7 with zero grid power.",
       },
     ],
     content: `## Why Commercial Pollination Has Historically Been a Black Box
@@ -598,7 +621,7 @@ When growers and apiarists share objective data—colony strength, flight hours,
 - **Beekeepers** protect their colonies from pesticide exposure, heat stress, and starvation while proving the true value of strong, healthy hives.
 - **Consumers & Ecosystems** benefit from bee-friendly food production that preserves pollinator biodiversity alongside higher harvests.
 
-![Commercial fruit orchard rows receiving calibrated BeeYield pollination coverage](/images/pollination/mango-orange-farm-wide.jpg)
+![Off-grid BeeYield solar hive monitor delivering continuous colony telemetry](/images/products/solar_hive_monitor.png)
 
 ---
 
