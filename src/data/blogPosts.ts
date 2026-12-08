@@ -702,7 +702,7 @@ At [BeeYield](/blogs/what-is-beeyield), we live inside this exact transition acr
 
 Across Africa, apiculture already carries quiet macroeconomic weight—especially in arid and semi-arid lands (ASALs) where rain-fed row crops frequently fail:
 
-- **Ethiopia** leads the continent in total output, where beekeeping contributes **1.3% of agricultural GDP** and honeybees generate an estimated **\$815 million annually in pollination value across 62.2% of crops**.
+- **Ethiopia** leads the continent in total output, where beekeeping contributes **1.3% of agricultural GDP** and honeybees generate an estimated **$815 million annually in pollination value across 62.2% of crops**.
 - **Kenya** blends deep indigenous knowledge with rapidly growing commercial apiaries in Makueni, Baringo, Kitui, and Meru, turning drought-tolerant bushland into steady household cash flow (see our deep dive on [the importance of pollination in Kenyan agriculture](/blogs/importance-of-pollination-in-kenyan-agriculture)).
 - **Tanzania** sits on vast Miombo forest reserves capable of certified organic honey, while field trials there recorded **3.5× higher seed yields** in honeybee-pollinated plots compared to pollinator-excluded plots.
 - **Cameroon, Uganda, Nigeria, and Morocco** hold distinctive regional honeys—from Cameroon’s Geographical Indication (GI) **Oku White Honey** to Morocco’s high-value desert and thyme honeys—yet face recurring colony repopulation, processing, and market-access bottlenecks.
@@ -758,7 +758,7 @@ When colonies are monitored continuously for **brood temperature (34.5°C–35.5
 - Read how our live 20-device East African sensor rollout works in [BeeYield × Apisense Partnership: 20 Live In-Hive Devices Working in the Field](/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field).
 - Learn how thermal signatures reveal brood health in [What Hive Temperature Tells You About a Honey Bee Colony](/blogs/what-hive-temperature-tells-you-about-a-honey-bee-colony).
 
-Just as critical is **Integrated Pest Management (IPM)**. Regional economic analyses show East African IPM programs deliver a **\$500 million net present value with an 8:1 benefit–cost ratio**, strengthening food security for over **641,000 people** while cutting pesticide exposure and controlling *Varroa destructor* and *Nosema*. For step-by-step timing and non-chemical protocols, read our [Varroa Treatment Timeline](/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost) and [Varroa Treatment & IPM Guide](/blogs/varroa-treatment-guide-methods-timing-and-best-practices).
+Just as critical is **Integrated Pest Management (IPM)**. Regional economic analyses show East African IPM programs deliver a **$500 million net present value with an 8:1 benefit–cost ratio**, strengthening food security for over **641,000 people** while cutting pesticide exposure and controlling *Varroa destructor* and *Nosema*. For step-by-step timing and non-chemical protocols, read our [Varroa Treatment Timeline](/blogs/varroa-treatment-timeline-when-beekeepers-treat-and-what-delays-cost) and [Varroa Treatment & IPM Guide](/blogs/varroa-treatment-guide-methods-timing-and-best-practices).
 
 ---
 
@@ -821,7 +821,7 @@ Peer-reviewed East African studies synthesized in the 2025 *Frontiers in Bee Sci
 In-hive temperature, humidity, weight, and acoustic sensors detect brood chilling, queenlessness, swarming preparation, and robbing early—allowing beekeepers to intervene before a colony absconds. Paired with mobile tools like BeeYield’s Ceba AI and edge sound analysis, farmers gain continuous extension guidance even in remote rural apiaries.
 
 ### Why is pollination services an important income stream alongside honey production?
-Honeybees multiply seed and fruit set—delivering up to 3.5× higher seed yields in Tanzanian trials and an estimated \$815 million per year in crop pollination value in Ethiopia. Offering verified pollination contracts to mango, avocado, berry, citrus, and sunflower growers creates a second, drought-resilient revenue stream for beekeepers.
+Honeybees multiply seed and fruit set—delivering up to 3.5× higher seed yields in Tanzanian trials and an estimated $815 million per year in crop pollination value in Ethiopia. Offering verified pollination contracts to mango, avocado, berry, citrus, and sunflower growers creates a second, drought-resilient revenue stream for beekeepers.
 
 ### How can African honey producers access premium local and export markets?
 Combining hygienic stainless-steel extraction (keeping moisture below 18%–20%), cooperative aggregation, value-added hive products (beeswax, propolis, royal jelly), Geographical Indication or organic certification, and QR batch traceability builds buyer trust and unlocks higher-margin retail and export channels.
