@@ -237,8 +237,8 @@ const ESG = () => {
               Verified 2026 ESG Framework
             </Badge>
             <h1 className="text-4xl md:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
-              Environmental, Social &amp; Governance{" "}
-              <span className="text-beeyield-green">Backed by Real Data</span>
+              Environmental, Social &amp;{" "}
+              <span className="text-beeyield-green">Governance</span>
             </h1>
             <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto leading-relaxed mb-10">
               Every Environmental, Social, and Governance commitment at BeeYield
