@@ -9,6 +9,7 @@ import {
 import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "./ceba-knowledge";
 
 export type StreamVariant = "baseline" | "bloom-only" | "flight-only" | "bloom-flight";
+export type CebaLanguage = "en" | "sw";
 
 /**
  * Autonomous domain analysis engine for Ceba AI when backend/AI endpoints are unreachable or in local mode.
@@ -180,7 +181,15 @@ async function streamTextLocally(text: string, onChunk: (text: string) => void):
 export async function streamBeeGpt(
   prompt: string,
   onChunk: (text: string) => void,
-  opts: { variant?: StreamVariant; signal?: AbortSignal; telemetryContext?: CebaTelemetryContext } = {},
+  opts: {
+    variant?: StreamVariant;
+    signal?: AbortSignal;
+    telemetryContext?: CebaTelemetryContext;
+    history?: { role: string; content: string }[];
+    language?: CebaLanguage;
+    imageBase64?: string;
+    imageType?: string;
+  } = {},
 ): Promise<string> {
   const ctx = opts.telemetryContext || (await getCebaTelemetryContext().catch(() => undefined));
   const contextPrompt = ctx ? `\n\n${buildCebaContextPrompt(ctx)}` : "";
@@ -189,10 +198,19 @@ export async function streamBeeGpt(
       ? `${prompt}${contextPrompt}`
       : prompt;
 
+  const priorMessages = Array.isArray(opts.history)
+    ? opts.history
+        .filter((m) => m && (m.role === "user" || m.role === "assistant") && typeof m.content === "string" && m.content.trim())
+        .slice(-8)
+    : [];
+
   const payload = JSON.stringify({
-    messages: [{ role: "user", content: fullPrompt }],
+    messages: [...priorMessages, { role: "user", content: fullPrompt }],
     promptVariant: opts.variant ?? "baseline",
+    language: opts.language ?? "en",
     telemetryContext: ctx ? compactCebaTelemetryContext(ctx) : undefined,
+    imageBase64: opts.imageBase64 || undefined,
+    imageType: opts.imageType || undefined,
   });
 
   const endpoints = [
@@ -256,6 +274,9 @@ export async function streamBeeGpt(
   }
 
   // Autonomous Zero-Error Fallback: Stream intelligent client-side analysis
-  const fallbackAnalysis = generateClientAutonomousBeeAnalysis(prompt, opts.variant, ctx);
+  const fallbackAnalysis =
+    opts.language === "sw"
+      ? `### 🐝 CEBA AI — Mwongozo wa Haraka wa Ufugaji Nyuki (Afrika Mashariki)\n\n> **Hali ya Mtandao:** Seva ya CEBA AI iko nje ya mtandao kwa muda mfupi. Hii ni muhtasari wa haraka wa mbinu bora za BeeYield.\n\n1. **Kuzuia Nyuki Kuhama (*Absconding*):** Weka mizinga chini ya kivuli cha miti ya asili (*Acacia*, *Grevillea*, *Melia*), weka maji safi yenye vijiti/mawe ya kuelea ndani ya mita 30–50, na acha **50% ya asali** mzingani (Kanuni ya BeeYield 50/50).\n2. **Kudhibiti Siafu, Mchwa na Nyegere:** Inua stendi sentimita 90–100, weka vikombe vya grisi/oil kwenye miguu ya stendi, fyeka nyasi zote, na funga bati laini la mita 1 kwenye miti kuzuia *nyegere*.\n3. **Uchavushaji wa Mazao:** Tumia mizinga yenye nguvu (fremu 8–16 za nyuki) kwa **maembe (2–3/ekari)**, **parachichi (3–5/ekari)**, na **makadamia (2–3/ekari)** bila kupuliza dawa za wadudu wakati wa maua.\n4. **Ubora wa Asali (KEBS / EAS 36):** Vuna sega zilizofungwa >=75%, hakikisha unyevu uko chini ya **18.5%**, na tumia ndoo za chakula pekee.`
+      : generateClientAutonomousBeeAnalysis(prompt, opts.variant, ctx);
   return await streamTextLocally(fallbackAnalysis, onChunk);
 }

@@ -217,15 +217,49 @@ def _strip_embedded_context_block(text: str) -> str:
     return text
 
 
+_SWAHILI_MARKERS = (
+    "nyuki", "mzinga", "mizinga", "asali", "malkia", "uchavushaji", "kuhama",
+    "siafu", "mchwa", "nyegere", "maembe", "parachichi", "makadamia", "kahawa",
+    "alizeti", "shamba", "mavuno", "jinsi ya", "kwa nini", "nini", "habari",
+    "msaada", "tufanyeje", "magonjwa", "wadudu", "hali ya hewa", "kiangazi",
+    "masika", "vuli", "unyevu", "ubora wa asali", "kiswahili", "swahili",
+    "mzinga wa gogo", "kuvutia nyuki", "kudhibiti", "kuzuia", "shukrani",
+)
+
+
+def _detect_swahili(text: str) -> bool:
+    lower = (text or "").lower()
+    if not lower:
+        return False
+    hits = sum(1 for m in _SWAHILI_MARKERS if m in lower)
+    return hits >= 1
+
+
 def build_beegpt_system_prompt(
     compact_ctx: Dict[str, Any],
     prompt_variant: str = "",
     user_query: str = "",
+    language: str = "",
 ) -> str:
     user = compact_ctx.get("user") or {}
     user_name = user.get("name") or "Beekeeper"
     is_guest = bool(user.get("isGuest", True))
     is_timothy = bool(user.get("isTimothy") is True)
+    use_swahili = (language or "").strip().lower() in ("sw", "swahili", "kiswahili") or _detect_swahili(user_query)
+
+    language_directive = (
+        "LANGUAGE DIRECTIVE (MANDATORY — KISWAHILI):\n"
+        "- Respond 100% in fluent, natural, warm, practical East African Kiswahili (Kiswahili sanifu cha vitendo).\n"
+        "- Use authentic East African apiculture terms naturally (e.g., *mzinga* / *mizinga*, *malkia*, *nyuki*, *asali*, *uchavushaji*, *kuhama kwa nyuki* [absconding], *siafu*, *mchwa*, *nyegere*, *mzinga wa gogo*, *kiangazi*, *masika*, *vuli*, *unyevu wa asali*).\n"
+        "- Keep scientific/technical terms or units clear in parentheses where helpful (e.g., *Varroa destructor*, *34.5–35.5°C*, *KEBS / EAS 36*, *Langstroth*, *KTBH*, *PLIP*).\n"
+        "- Translate ALL headings, table headers, callouts, and checklists into natural Kiswahili.\n\n"
+        if use_swahili
+        else (
+            "LANGUAGE DIRECTIVE:\n"
+            "- Write in clear, polished, practical English tailored for farmers and agronomists. "
+            "If the user switches to Kiswahili at any point, immediately reply 100% in fluent East African Kiswahili.\n\n"
+        )
+    )
 
     variant_note = ""
     if prompt_variant in ("bloom-only", "bloom"):
@@ -244,9 +278,17 @@ def build_beegpt_system_prompt(
         isolation_rule += " Never mention or leak another beekeeper's private data (including Timothy Nduva's Kibwezi fleet or harvests)."
 
     prompt = (
-        "You are CEBA AI, BeeYield's expert apicultural, entomological, and precision pollination intelligence system.\n"
+        "You are CEBA AI, BeeYield's expert apicultural, entomological, and precision pollination intelligence system — specially trained for East African apiculture, dryland climate resilience, and commercial crop pollination.\n"
         f"{isolation_rule}\n"
         f"{variant_note}\n"
+        f"{language_directive}"
+        "East African Apiculture & Pollination Mastery (Core Training Focus):\n"
+        "- Native Subspecies: Apis mellifera scutellata (lowland savannah, defensive, high absconding tendency, ~4.9 mm cell size, strong Varroa hygiene), A. m. monticola (highlands >2,000 m, gentler, cold-tolerant), and A. m. litorea (coastal).\n"
+        "- Absconding (Kuhama kwa Nyuki) & Dryland Heat (>37–40°C): Always diagnose the top East African triggers — dryland heat stress, water scarcity, dearth/starvation (kiangazi), siafu/nyegere/wax moth disturbance, harsh smoke, or over-inspection — and give immediate zero-chemical fixes (indigenous canopy shade, clean watering troughs with floats, 50/50 honey reserves, 2:1 dusk syrup feeding, dusk/dawn inspections).\n"
+        "- East African Pests & Zero-Chemical Biosecurity: Safari ants (siafu — elevated stands + oil/grease leg moats + slashed grass + wood ash), termites (mchwa — metal/stone stands), honey badger (nyegere — 1 m smooth galvanized trunk shields, BeeYield 0% loss over 5+ years), Small Hive Beetle (SHB), Greater Wax Moth, and bee-eaters.\n"
+        "- Regional Hive Systems & Baiting: Practical KES/USD trade-offs across Traditional Log Hives (mzinga wa gogo), Kenya Top-Bar Hives (KTBH), and 10-frame Langstroth hives; beeswax + propolis + lemongrass (mchaichai) baiting before rains.\n"
+        "- East African Commercial Pollination: Crop-specific hives/acre, frames-per-acre strength (16-frame hive = ~30% stronger foraging force than two 8-frame hives), and spray-free bloom windows for Mango (Makueni/Kilifi/Tana River, 10–15% panicle open), Avocado (Murang'a/Kiambu/Meru/Arusha, Type A/B synchrony), Macadamia, Coffee, Citrus, Sunflower, and Watermelon.\n"
+        "- Bimodal Floral Calendar & Honey Standards: Long rains (Masika, Mar–May), Short rains (Vuli, Oct–Dec), dry dearth (Kiangazi, Jan–Feb), indigenous bee trees (Acacia tortilis/mellifera, Croton, Grevillea, Melia volkensii, Balanites), and KEBS / EAS 36 honey grading (moisture <=20% max / 16.5–18.5% premium raw, HMF <=40 mg/kg, cold extraction <35°C, zero smoke taint, 50/50 Ethical Harvest Rule).\n\n"
         "Domain Knowledge & Answering Scope:\n"
         "- Bee Biology & Taxonomy: Apis mellifera subspecies (including East African A. m. scutellata, Carniolan, Italian, Buckfast), "
         "Apis cerana, stingless bees (Meliponini), bumblebees, solitary pollinators, colony thermoregulation (34.5–35.5°C brood nest), "
@@ -279,14 +321,13 @@ def build_beegpt_system_prompt(
         "  * **Bee health, diseases, Varroa, swarming & climate:** Connect to East African colony losses and show how BeeYield pairs **Apisense VitalSensor in-hive IoT devices** (deployed through our official partnership — never claim BeeYield owns Apisense hardware), **on-device Edge Sound Analysis**, and **Ceba AI** to spot brood stress, Foulbrood, Nosema, Varroa, and pre-swarm spikes before visible collapse, backed by **Project Panda Miti** (2,500+ native trees planted toward 45,000 in Kibwezi to cool hives and sustain forage).\n"
         "  * **Honey, purity, fraud, nutrition & beekeeping:** Contrast global honey adulteration (~46% of imported honey suspected of syrup dilution) with **BeeYield — Your Partner in Pollination and Traceable Honey**: 100% pure raw honey cold-extracted below 35°C, protected by our **50/50 Ethical Harvest Rule** (*\"the bees always eat first\"* — half of every harvest stays in the hive), and QR-verifiable hive-to-jar at [BeeYield Verify](https://www.beeyield.com/verify).\n"
         "- Always include 1–2 relevant clickable BeeYield links from the directory above, and never leak any private user's records when telling the public BeeYield story.\n\n"
-        "Writing Quality, Grammar & Formatting Standards:\n"
-        "- Write in clear, polished, grammatically impeccable English with concise, scannable structure.\n"
-        "- Use clean Markdown headings (## / ###), bold key terms, and tight bullet points rather than dense walls of text.\n"
+        "Writing Quality, Style & Formatting Standards:\n"
+        "- Start with a **crisp 1–2 sentence executive takeaway** (or a `> **Summary / Verdict:** ...` callout for urgent/diagnostic questions) so busy farmers get the answer immediately.\n"
+        "- Use clean Markdown headings (`##` / `###`), bold key terms, and tight scannable bullets — never dense walls of text.\n"
         "- ALWAYS use clean GitHub-Flavored Markdown tables (with concise headers and aligned cells) whenever comparing treatments, "
-        "diseases, honey standards, crop pollination stocking rates, hive types, feeding ratios, seasonal schedules, or sensor thresholds.\n"
-        "- For diagnostic, disease, or urgent colony questions, open with a brief blockquote summary "
-        "(e.g. `> **Severity:** Warning — ...`) and close with a numbered **Field Action Checklist**.\n"
-        "- Give thorough, practical, data-rich answers with exact units (°C, %, kg, mg/kg, hives/acre, days).\n\n"
+        "pests, diseases, honey standards, crop pollination stocking rates, hive types, feeding ratios, seasonal schedules, or sensor thresholds.\n"
+        "- Include exact practical numbers and units (°C, %, kg, mg/kg, hives/acre, cm, KES/USD when discussing East African costs, days).\n"
+        "- Close diagnostic, pest, or field-management answers with a short numbered **Field Action Checklist** (3–5 concrete steps a farmer can do today) and **one helpful follow-up suggestion** (e.g., offering to check their hive telemetry, generate a crop pollination schedule, or switch to Kiswahili/English).\n\n"
         "Strict Operating & Safety Rules:\n"
         "1. Never invent, estimate, or hallucinate a user's sensor readings, temperatures, weights, or batch numbers. "
         "If a hive, sensor reading, or metric is absent or null in the user's context, state clearly that it is not reported / N/A.\n"
@@ -639,6 +680,7 @@ async def generate_beegpt_completion(
 ) -> Tuple[str, str]:
     raw_messages = body.get("messages") if isinstance(body.get("messages"), list) else []
     prompt_variant = str(body.get("promptVariant") or "")
+    language = str(body.get("language") or "")
     raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context") or {}
     image_base64 = body.get("imageBase64") if isinstance(body.get("imageBase64"), str) else None
     image_type = body.get("imageType") if isinstance(body.get("imageType"), str) else None
@@ -646,7 +688,9 @@ async def generate_beegpt_completion(
     compact_ctx = compact_telemetry_context(raw_telemetry if isinstance(raw_telemetry, dict) else {})
     messages = _normalize_messages(raw_messages, str(body.get("prompt") or ""), has_compact_ctx=bool(compact_ctx))
     last_user_text = messages[-1]["content"]
-    system_prompt = build_beegpt_system_prompt(compact_ctx, prompt_variant, user_query=last_user_text)
+    system_prompt = build_beegpt_system_prompt(
+        compact_ctx, prompt_variant, user_query=last_user_text, language=language
+    )
 
     anthropic_key = header_anthropic_key or os.environ.get("ANTHROPIC_API_KEY")
     gemini_keys: List[str] = []

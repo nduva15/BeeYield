@@ -38,6 +38,7 @@ import {
   Trees,
   CheckSquare,
   Compass,
+  Camera,
 } from "lucide-react";
 import {
   DropdownMenu,
@@ -100,6 +101,7 @@ import TasksPage from "./TasksPage";
 import ForageZonesPage from "./ForageZonesPage";
 import HarvestsPage from "./HarvestsPage";
 import SoundAnalysis from "./SoundAnalysis";
+import PhotoTriageView from "./PhotoTriageView";
 import IntegrationsPage from "./IntegrationsPage";
 import SettingsPage from "./SettingsPage";
 import HiveHealthDashboard from "./HiveHealthDashboard";
@@ -284,6 +286,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   const [forageZonesOpen, setForageZonesOpen] = useState(false);
   const [harvestsOpen, setHarvestsOpen] = useState(false);
   const [soundAnalysisOpen, setSoundAnalysisOpen] = useState(false);
+  const [photoTriageOpen, setPhotoTriageOpen] = useState(false);
   const [integrationsOpen, setIntegrationsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [healthDashOpen, setHealthDashOpen] = useState(false);
@@ -558,6 +561,11 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           label: "Acoustic Audit (Sound Analysis)",
           icon: AudioLines,
           onClick: () => setSoundAnalysisOpen(true),
+        },
+        {
+          label: "Photo Triage (CEBA Vision)",
+          icon: Camera,
+          onClick: () => setPhotoTriageOpen(true),
         },
         { label: "Alerts", icon: Bug, onClick: () => setAlertsOpen(true) },
         { label: "Hive Placement Map", icon: MapPin, onClick: () => setSiteMapOpen(true) },
@@ -1108,6 +1116,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {forageZonesOpen && <ForageZonesPage isOpen={forageZonesOpen} onClose={() => setForageZonesOpen(false)} />}
       {harvestsOpen && <HarvestsPage isOpen={harvestsOpen} onClose={() => setHarvestsOpen(false)} />}
       {soundAnalysisOpen && <SoundAnalysis isOpen={soundAnalysisOpen} onClose={() => setSoundAnalysisOpen(false)} />}
+      {photoTriageOpen && <PhotoTriageView isOpen={photoTriageOpen} onClose={() => setPhotoTriageOpen(false)} />}
       {integrationsOpen && <IntegrationsPage isOpen={integrationsOpen} onClose={() => setIntegrationsOpen(false)} />}
       {settingsOpen && <SettingsPage isOpen={settingsOpen} onClose={() => setSettingsOpen(false)} />}
       {healthDashOpen && <HiveHealthDashboard isOpen={healthDashOpen} onClose={() => setHealthDashOpen(false)} />}

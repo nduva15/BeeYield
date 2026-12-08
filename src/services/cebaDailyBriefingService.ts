@@ -1,4 +1,5 @@
 import { beeyieldService } from "@/services/beeyieldService";
+import { resolveEastAfricaCountyBloomAlert } from "@/lib/eastAfricaBloomAlerts";
 
 export interface CebaBriefingPreference {
   enabled: boolean;
@@ -13,7 +14,7 @@ export interface CebaNotification {
   summary: string;
   markdownReport: string;
   severity: "info" | "warning" | "critical";
-  category: "daily-briefing" | "weather-wind" | "hive-alert";
+  category: "daily-briefing" | "weather-wind" | "hive-alert" | "bloom-spray";
   apiaryName?: string;
   apiaryCount: number;
   hiveCount: number;
@@ -288,11 +289,41 @@ export async function runCebaDailyBriefing(
   }
 
   const apiaryLabel = coordApiary?.name || userApiaries[0]?.name || "Your Apiary";
+  const locationLookupText = [
+    coordApiary?.location_name,
+    coordApiary?.name,
+    userApiaries[0]?.location_name,
+    userApiaries[0]?.name,
+  ]
+    .filter(Boolean)
+    .join(" ");
+  const countyBloomAlert = resolveEastAfricaCountyBloomAlert(locationLookupText);
+  if (countyBloomAlert) {
+    if (countyBloomAlert.isPeakBloom && severity === "info") {
+      severity = "warning";
+    }
+    directives.push(
+      `County Bloom & Spray Safety (${countyBloomAlert.county} · ${countyBloomAlert.seasonLabel}): ${countyBloomAlert.sprayDirectiveEn}`
+    );
+  }
   const weatherLine = weather
     ? `${weather.tempC ?? "—"}°C · Wind ${weather.windKmh ?? "—"} km/h · RH ${weather.humidityPct ?? "—"}% · Flight: ${weather.flightStatus}`
     : `${userApiaries.length} apiaries · ${userHives.length} hives · Add coordinates for live wind & weather`;
 
   const greetingName = options.farmerName || "Beekeeper";
+  const bloomSection = countyBloomAlert
+    ? [
+        "",
+        `### East African County Bloom & Spray-Safety Alert (${countyBloomAlert.county}, ${countyBloomAlert.country})`,
+        `- **Season:** ${countyBloomAlert.seasonLabel}`,
+        `- **Key Crops in Focus:** ${countyBloomAlert.cropsInFocus.join(", ")}`,
+        `- **Indigenous Forage Trees:** ${countyBloomAlert.nativeTrees.join(", ")}`,
+        `- **Stocking Rate Tip:** ${countyBloomAlert.hivesPerAcreTip}`,
+        `- **Spray Safety (EN):** ${countyBloomAlert.sprayDirectiveEn}`,
+        `- **Tahadhari ya Dawa (SW):** ${countyBloomAlert.sprayDirectiveSw}`,
+      ]
+    : [];
+
   const markdownReport = [
     `## CEBA AI Daily Apiary Brief — ${today}`,
     `> **Severity:** ${severity.toUpperCase()} — ${apiaryLabel} (${userHives.length} hives, ${activeHives} active)`,
@@ -306,6 +337,7 @@ export async function runCebaDailyBriefing(
     `| Wind Speed | ${weather?.windKmh != null ? `${weather.windKmh} km/h (Peak ${weather.maxWindKmh ?? "—"} km/h)` : "Not configured"} |`,
     `| Humidity / Rain | ${weather?.humidityPct != null ? `${weather.humidityPct}% RH · ${weather.rainMm ?? 0} mm rain` : "Not configured"} |`,
     `| Flight Window | ${weather?.flightStatus || "Awaiting coordinates"} |`,
+    ...bloomSection,
     "",
     `### Today's Field Directives for ${greetingName}`,
     ...directives.map((d, i) => `${i + 1}. ${d}`),
@@ -331,10 +363,46 @@ export async function runCebaDailyBriefing(
   };
 
   const existing = getCebaNotifications(userId);
+  const newItems: CebaNotification[] = [notification];
+
+  // Also publish a dedicated weekly County Bloom & Spray-Safety Alert notification when matched
+  if (countyBloomAlert) {
+    const weekKey = `${today.slice(0, 7)}-W${Math.ceil(new Date().getDate() / 7)}`;
+    const alreadyHasWeekly = existing.some(
+      (n) => n.category === "bloom-spray" && n.dateKey === weekKey && n.apiaryName === countyBloomAlert.county
+    );
+    if (options.force || !alreadyHasWeekly) {
+      newItems.push({
+        id: `ceba-bloom-${weekKey}-${Date.now()}`,
+        userId,
+        title: countyBloomAlert.titleEn,
+        summary: `${countyBloomAlert.summaryEn} | SW: ${countyBloomAlert.summarySw}`,
+        markdownReport: [
+          `## ${countyBloomAlert.titleEn}`,
+          `> **Season:** ${countyBloomAlert.seasonLabel}`,
+          "",
+          `- **Crops:** ${countyBloomAlert.cropsInFocus.join(", ")}`,
+          `- **Native Forage:** ${countyBloomAlert.nativeTrees.join(", ")}`,
+          `- **Stocking Rate:** ${countyBloomAlert.hivesPerAcreTip}`,
+          `- **Spray Safety (EN):** ${countyBloomAlert.sprayDirectiveEn}`,
+          `- **Tahadhari ya Dawa (SW):** ${countyBloomAlert.sprayDirectiveSw}`,
+        ].join("\n"),
+        severity: countyBloomAlert.severity,
+        category: "bloom-spray",
+        apiaryName: countyBloomAlert.county,
+        apiaryCount: userApiaries.length,
+        hiveCount: userHives.length,
+        created_at: new Date().toISOString(),
+        dateKey: weekKey,
+        read: false,
+      });
+    }
+  }
+
   // Replace an earlier auto-brief from the exact same day if non-forced, otherwise prepend
   const nextList = options.force
-    ? [notification, ...existing]
-    : [notification, ...existing.filter((n) => n.dateKey !== today || n.category !== notification.category)];
+    ? [...newItems, ...existing]
+    : [...newItems, ...existing.filter((n) => n.dateKey !== today || n.category !== notification.category)];
 
   saveCebaNotifications(userId, nextList);
   try {

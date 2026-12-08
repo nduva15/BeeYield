@@ -75,6 +75,7 @@ import SettingsView from '@/components/beeyield/SettingsView';
 import ImageAnalysisView from '@/components/beeyield/ImageAnalysisView';
 import SoundAnalysisView from '@/components/beeyield/SoundAnalysisView';
 import SoundAnalysis from '@/components/beeyield/lovable_ai/SoundAnalysis';
+import PhotoTriageView from '@/components/beeyield/lovable_ai/PhotoTriageView';
 import AcousticSpectralView from '@/components/beeyield/AcousticSpectralView';
 import HealthGuideView from '@/components/beeyield/HealthGuideView';
 import ReportsExportsView from '@/components/beeyield/ReportsExportsView';
@@ -428,6 +429,8 @@ const BeeYieldDashboard: React.FC = () => {
             case 'forage-zones-page': return renderEmbedded(<ForageZonesPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'sound-audit':
             case 'sound-analysis': return renderEmbedded(<SoundAnalysis isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'photo-triage':
+            case 'photo-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'about-beeyield-ai':
             case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" />);
             case 'about': navigate('/about'); return null;
@@ -469,7 +472,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'varroa': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'acoustic-spectral': return <AcousticSpectralView onTabChange={handleTabChange} embedded={true} />;
             case 'sound': return <SoundAnalysisView onTabChange={handleTabChange} embedded={true} />;
-            case 'image-analysis': return <ImageAnalysisView onTabChange={handleTabChange} />;
+            case 'image-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'health-guide': return <HealthGuideView onTabChange={handleTabChange} initialParams={viewParams} />;
             case 'reports-exports': return <ReportsExportsView onTabChange={handleTabChange} />;
             case 'label-generator':
