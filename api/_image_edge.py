@@ -763,3 +763,161 @@ def register_image_edge_routes(app: FastAPI) -> None:
             },
             headers=IMAGE_EDGE_CORS_HEADERS,
         )
+
+    @app.post("/api/v1/image/framesense")
+    @app.post("/api/v1/image/framesense/")
+    @app.post("/api/image/framesense")
+    async def analyze_framesense_endpoint(request: Request):
+        """
+        BeeYield FrameSense 4-Layer AI Endpoint:
+        Detects comb presence, queen cells vs. queen cups, and worker/drone/queen bee
+        bounding boxes (normalized 0..1) via Gemini Vision to fuse with on-device
+        hexagonal comb-cell dot classification.
+        """
+        started = time.perf_counter()
+        raw_body = await request.body()
+        content_type = request.headers.get("content-type") or ""
+        fields, files = _parse_multipart_without_deps(content_type, raw_body)
+
+        image_file = next((f for f in files if f[0] in ("image", "file")), files[0] if files else None)
+        if image_file is None or not image_file[3]:
+            return JSONResponse(
+                status_code=400,
+                content={"detail": "No image file provided in multipart field 'image'."},
+                headers=IMAGE_EDGE_CORS_HEADERS,
+            )
+
+        _, _, mime_type, image_bytes = image_file
+        safe_mime = mime_type if mime_type in ("image/jpeg", "image/png", "image/webp") else "image/jpeg"
+        gemini_keys = _get_gemini_keys()
+        if not gemini_keys:
+            return JSONResponse(
+                content={
+                    "ai_enhanced": False,
+                    "comb_found": None,
+                    "queen_cells": [],
+                    "bee_boxes": [],
+                    "ai_summary": "On-device FrameSense active (set GEMINI_API_KEY in Vercel to enable cloud queen-cell & bee-caste fusion).",
+                    "processing_time_ms": int((time.perf_counter() - started) * 1000),
+                },
+                headers=IMAGE_EDGE_CORS_HEADERS,
+            )
+
+        fs_prompt = (
+            "You are BeeYield FrameSense, an apicultural computer-vision detector following Liebefeld & COLOSS BEEBOOK standards.\n"
+            "Analyze this beehive frame photo and return ONLY valid JSON with normalized coordinates in [0.0, 1.0]:\n"
+            "{\n"
+            '  "comb_found": <bool, true only if actual beeswax honeycomb is clearly visible; false for hive lids/grass/gloves>,\n'
+            '  "queen_cells": [{"x1": <float>, "y1": <float>, "x2": <float>, "y2": <float>, "kind": <"queen_cell"|"queen_cup">, "confidence": <float 0..1>}],\n'
+            '  "bee_boxes": [{"x1": <float>, "y1": <float>, "x2": <float>, "y2": <float>, "caste": <"worker"|"drone"|"queen">, "confidence": <float 0..1>}],\n'
+            '  "ai_summary": <1-2 sentence scientific summary of brood coverage, honey/pollen reserves, queen-cell swarm risk, and bee population>\n'
+            "}\n"
+            "Rules: Return up to 80 clearly visible bees in `bee_boxes` (tight bounding boxes around each bee). "
+            "Only include `queen_cells` if real protruding peanut-shaped queen cells or empty queen cups are visible. "
+            "All coordinates must satisfy 0.0 <= x1 < x2 <= 1.0 and 0.0 <= y1 < y2 <= 1.0."
+        )
+
+        img_b64 = base64.b64encode(image_bytes).decode("ascii")
+        models = _get_gemini_vision_models()
+        parsed: Optional[Dict[str, Any]] = None
+        used_model = "gemini-2.5-flash"
+
+        async with httpx.AsyncClient(timeout=25.0) as client:
+            for gkey in gemini_keys:
+                for gmodel in models:
+                    try:
+                        gen_cfg: Dict[str, Any] = {
+                            "temperature": 0.15,
+                            "maxOutputTokens": 4096,
+                            "responseMimeType": "application/json",
+                        }
+                        if gmodel.startswith("gemini-2.5-flash"):
+                            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+                        resp = await client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent",
+                            params={"key": gkey},
+                            json={
+                                "contents": [
+                                    {
+                                        "parts": [
+                                            {"text": fs_prompt},
+                                            {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
+                                        ]
+                                    }
+                                ],
+                                "generationConfig": gen_cfg,
+                            },
+                        )
+                        if resp.status_code != 200:
+                            continue
+                        data = resp.json()
+                        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                        text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
+                        cand = _extract_json_object(text)
+                        if isinstance(cand, dict):
+                            parsed = cand
+                            used_model = gmodel
+                            break
+                    except Exception as exc:
+                        logger.warning("FrameSense Gemini (%s) failed: %s", gmodel, exc)
+                if parsed is not None:
+                    break
+
+        def _clean_boxes(raw_list: Any, kind_key: str, allowed_vals: Tuple[str, ...]) -> List[Dict[str, Any]]:
+            cleaned: List[Dict[str, Any]] = []
+            if not isinstance(raw_list, list):
+                return cleaned
+            for item in raw_list[:90]:
+                if not isinstance(item, dict):
+                    continue
+                try:
+                    x1 = max(0.0, min(1.0, float(item.get("x1", 0.0))))
+                    y1 = max(0.0, min(1.0, float(item.get("y1", 0.0))))
+                    x2 = max(0.0, min(1.0, float(item.get("x2", 0.0))))
+                    y2 = max(0.0, min(1.0, float(item.get("y2", 0.0))))
+                    conf = max(0.0, min(1.0, float(item.get("confidence", 0.8))))
+                    val = str(item.get(kind_key, allowed_vals[0])).lower()
+                    if val not in allowed_vals:
+                        val = allowed_vals[0]
+                    if x2 > x1 and y2 > y1:
+                        cleaned.append(
+                            {
+                                "x1": round(x1, 4),
+                                "y1": round(y1, 4),
+                                "x2": round(x2, 4),
+                                "y2": round(y2, 4),
+                                kind_key: val,
+                                "confidence": round(conf, 2),
+                            }
+                        )
+                except Exception as exc:
+                    logger.debug("Skipping malformed FrameSense box: %s", exc)
+                    continue
+            return cleaned
+
+        elapsed_ms = int((time.perf_counter() - started) * 1000)
+        if parsed is None:
+            return JSONResponse(
+                content={
+                    "ai_enhanced": False,
+                    "comb_found": None,
+                    "queen_cells": [],
+                    "bee_boxes": [],
+                    "ai_summary": "Cloud AI unavailable — displaying instant on-device FrameSense 4-layer analysis.",
+                    "processing_time_ms": elapsed_ms,
+                },
+                headers=IMAGE_EDGE_CORS_HEADERS,
+            )
+
+        return JSONResponse(
+            content={
+                "ai_enhanced": True,
+                "model": used_model,
+                "comb_found": bool(parsed.get("comb_found", True)),
+                "queen_cells": _clean_boxes(parsed.get("queen_cells"), "kind", ("queen_cell", "queen_cup")),
+                "bee_boxes": _clean_boxes(parsed.get("bee_boxes"), "caste", ("worker", "drone", "queen")),
+                "ai_summary": str(parsed.get("ai_summary") or ""),
+                "processing_time_ms": elapsed_ms,
+            },
+            headers=IMAGE_EDGE_CORS_HEADERS,
+        )
