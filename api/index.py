@@ -1761,7 +1761,9 @@ async def vercel_generate_label_pack(request: Request):
     # 1. Gemini Primary (REST API — lightweight, no heavy SDK required)
     gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
     if gemini_key:
-        gemini_model = (os.getenv("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+        gemini_model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash").strip()
+        if gemini_model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
+            gemini_model = "gemini-3.5-flash"
         try:
             async with httpx.AsyncClient(timeout=20.0) as client:
                 resp = await client.post(

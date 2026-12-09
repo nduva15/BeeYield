@@ -449,18 +449,18 @@ async def _call_anthropic(
 
 
 DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-flash-latest",
+    "gemini-3.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.1-flash-lite",
     "gemini-flash-lite-latest",
-    "gemini-2.5-pro",
+    "gemini-flash-latest",
 )
 
 
 def _get_gemini_model_candidates() -> List[str]:
     env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
     models: List[str] = []
-    if env_model:
+    if env_model and not env_model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
         models.append(env_model)
     for m in DEFAULT_GEMINI_MODELS:
         if m not in models:

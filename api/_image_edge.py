@@ -274,14 +274,20 @@ def _get_gemini_vision_models() -> List[str]:
     candidates: List[str] = []
     for var in ("GEMINI_VISION_MODEL", "GEMINI_MODEL"):
         val = (os.environ.get(var) or "").strip()
-        if val and not val.startswith("gemini-2.0") and not val.startswith("gemini-1.5") and val not in candidates:
+        if (
+            val
+            and not val.startswith("gemini-2.5")
+            and not val.startswith("gemini-2.0")
+            and not val.startswith("gemini-1.5")
+            and val not in candidates
+        ):
             candidates.append(val)
     for fallback in (
-        "gemini-2.5-flash",
-        "gemini-2.5-flash-lite",
-        "gemini-flash-latest",
+        "gemini-3.5-flash",
+        "gemini-3.5-flash-lite",
+        "gemini-3.1-flash-lite",
         "gemini-flash-lite-latest",
-        "gemini-2.5-pro",
+        "gemini-flash-latest",
     ):
         if fallback not in candidates:
             candidates.append(fallback)

@@ -123,7 +123,9 @@ async def _call_gemini_acoustic_triage(prompt: str) -> Optional[str]:
     api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         return None
-    model = (os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    model = (os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash").strip()
+    if model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
+        model = "gemini-3.5-flash"
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={quote(api_key, safe='')}"
     try:
         async with httpx.AsyncClient(timeout=24.0) as client:

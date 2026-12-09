@@ -139,3 +139,5 @@ scratch/
 
 output/
 *.tsbuildinfo
+.vercel
+.env*
