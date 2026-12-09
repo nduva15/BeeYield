@@ -2,10 +2,11 @@
 FastAPI Router for PRD-07 BeeYield Software AI & Assisted Analysis Platform.
 
 Endpoints:
-- POST /api/v1/edge/telemetry-bundle   (Pi / Jetson / ApiSense / PLIP batch ingest)
-- POST /api/v1/ai/triage/comb-photo    (SAHI tiled comb inspection + 128px mite crops)
-- POST /api/v1/ai/copilot/analyze      (Grounded bilingual EN/SW CEBA analysis copilot)
-- POST /api/v1/active-learning/verify  (Offline-synced 1-tap farmer ground-truth)
+- POST /api/v1/edge/telemetry-bundle              (Pi / Jetson / ApiSense / PLIP batch ingest)
+- POST /api/v1/ai/triage/comb-photo               (SAHI tiled comb inspection + 128px mite crops)
+- POST /api/v1/ai/copilot/analyze                 (Grounded bilingual EN/SW CEBA analysis copilot)
+- POST /api/v1/active-learning/verify             (Offline-synced 1-tap farmer ground-truth)
+- GET  /api/v1/hives/{hive_id}/analysis-timeline  (Downsampled 4-track synchronized phenology)
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import time
 from typing import List, Optional
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 import numpy as np
 
 _BACKEND_DIR = str(Path(__file__).resolve().parents[2])
@@ -45,10 +46,13 @@ try:
         EdgeTelemetryBatchRequest,
         EdgeTelemetryBatchResponse,
         FusionDecisionResultSchema,
+        HiveAnalysisTimelineResponseSchema,
         HiveType,
         LightingBucket,
         MiteCropEvidenceSchema,
         OpticalGateTier,
+        PhenologyDataPointSchema,
+        PhenologyWindowLiteral,
     )
     from app.services.beeyield_ai_state import (
         BeeYieldAIService,
@@ -67,10 +71,13 @@ except ImportError:  # pragma: no cover
         EdgeTelemetryBatchRequest,
         EdgeTelemetryBatchResponse,
         FusionDecisionResultSchema,
+        HiveAnalysisTimelineResponseSchema,
         HiveType,
         LightingBucket,
         MiteCropEvidenceSchema,
         OpticalGateTier,
+        PhenologyDataPointSchema,
+        PhenologyWindowLiteral,
     )
     from backend.app.services.beeyield_ai_state import (
         BeeYieldAIService,
@@ -189,6 +196,11 @@ def ingest_edge_telemetry_bundle(
         propolis_flagged = False
         duty_cycle_min: Optional[int] = None
         is_day = 6.5 <= item.local_hour <= 18.5
+        sound_aci: Optional[float] = None
+        sound_adi: Optional[float] = None
+        sound_drift_z: Optional[float] = None
+        sound_rejected = False
+        sound_rejection_reason: Optional[str] = None
 
         if item.audio_pcm16_b64:
             waveform = _decode_pcm16_b64(item.audio_pcm16_b64)
@@ -203,11 +215,19 @@ def ingest_edge_telemetry_bundle(
             )
             propolis_flagged = sound_res.propolis_occlusion_suspected
             duty_cycle_min = sound_res.drift.recommended_duty_cycle_min
+            sound_aci = sound_res.ecoacoustics.aci
+            sound_adi = sound_res.ecoacoustics.adi
+            sound_drift_z = sound_res.drift.max_abs_z_score
+            sound_rejected = not sound_res.quality.accepted
+            sound_rejection_reason = (
+                sound_res.quality.rejection_reason if sound_rejected else None
+            )
             sound_obs = SoundObservation(
                 **sound_res.to_fusion_observation_kwargs(is_daytime=is_day)
             )
         elif item.sound is not None:
             sound_obs = SoundObservation(**item.sound.model_dump())
+            sound_drift_z = item.sound.robbing_z_score if item.sound.available else None
         else:
             sound_obs = SoundObservation(available=False, is_daytime=is_day)
 
@@ -293,6 +313,70 @@ def ingest_edge_telemetry_bundle(
             clinical_disclosure=decision.clinical_disclosure,
         )
         svc.cache_bundle_result(result)
+
+        # Persist synchronized 4-track phenology point (preserving sensor-off nulls)
+        cam_awake = vision_obs.available and item.thermal_mode != "night_sleep"
+        svc.record_timeline_point(
+            item.hive_id,
+            PhenologyDataPointSchema(
+                timestampMs=int(item.timestamp_s * 1000),
+                rawWeightKg=(
+                    weight_phen.current_weight_kg
+                    if weight_phen.available
+                    else (item.hourly_weights_kg[-1] if item.hourly_weights_kg else None)
+                ),
+                runningAvg25hKg=weight_phen.running_avg_25h_kg if weight_phen.available else None,
+                wcrawGPerDay=weight_phen.wcraw_g_per_day if weight_phen.available else None,
+                waAmplitudeKg=weight_phen.wa_amplitude_kg if weight_phen.available else None,
+                suddenExodusEvent=weight_phen.sudden_exodus_detected if weight_phen.available else False,
+                exodusDropKg=(
+                    weight_phen.delta_60m_kg
+                    if (weight_phen.available and weight_phen.sudden_exodus_detected)
+                    else None
+                ),
+                broodTempC=(
+                    thermal_phen.current_brood_temp_c
+                    if thermal_phen.available
+                    else (item.hourly_internal_c[-1] if item.hourly_internal_c else None)
+                ),
+                externalTempC=item.ambient_temp_c,
+                thermoregulationIndex=(
+                    thermal_phen.thermoregulation_index if thermal_phen.available else None
+                ),
+                ferrariThermalDropEvent=(
+                    thermal_phen.ferrari_swarm_signature if thermal_phen.available else False
+                ),
+                audioDriftZ=sound_drift_z if sound_obs.available else None,
+                aci=sound_aci if sound_obs.available else None,
+                adi=sound_adi if sound_obs.available else None,
+                audioRejected=sound_rejected,
+                audioRejectionReason=sound_rejection_reason,
+                ferrariSwarm500HzEvent=(
+                    sound_obs.available and sound_obs.prime_swarm_500_600hz_prob >= 0.65
+                ),
+                michelsenPipingEvent=(
+                    sound_obs.available
+                    and (
+                        sound_obs.queen_tooting_prob >= 0.65
+                        or sound_obs.queen_quacking_prob >= 0.65
+                    )
+                ),
+                ileMitesPer100Bees=(
+                    vision_obs.mites_per_100_bees_ile if cam_awake else None
+                ),
+                foragerFluxPerMin=(
+                    vision_obs.forager_flux_ratio if cam_awake else None
+                ),
+                pollenReturnPct=(
+                    round(vision_obs.pollen_return_ratio * 100.0, 1)
+                    if (cam_awake and vision_obs.pollen_return_ratio is not None)
+                    else None
+                ),
+                broodSolidityPct=(
+                    vision_obs.brood_solidity_pct if vision_obs.available else None
+                ),
+            ),
+        )
         results.append(result)
 
     return EdgeTelemetryBatchResponse(
@@ -480,4 +564,30 @@ def submit_active_learning_verification(
         coloss_wash_infestation_pct=wash_pct,
         coloss_risk_band=risk_band,  # type: ignore[arg-type]
         stored_for_hive_disjoint_export=True,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Endpoint 5: Synchronized 4-Track Hive Phenology Timeline
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/hives/{hive_id}/analysis-timeline",
+    response_model=HiveAnalysisTimelineResponseSchema,
+    response_model_by_alias=True,
+    summary="Fetch downsampled synchronized 4-track hive phenology timeline",
+)
+def get_hive_analysis_timeline(
+    hive_id: str,
+    window: PhenologyWindowLiteral = Query(default="7d"),
+    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    _actor: str = Depends(require_authenticated_actor),
+) -> HiveAnalysisTimelineResponseSchema:
+    bucket_min, points = svc.get_analysis_timeline(hive_id=hive_id, window=window)
+    return HiveAnalysisTimelineResponseSchema(
+        hiveId=hive_id,
+        window=window,
+        bucketMinutes=bucket_min,
+        points=points,
     )

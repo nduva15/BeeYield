@@ -268,3 +268,48 @@ class ActiveLearningVerifyResponse(BaseModel):
     coloss_wash_infestation_pct: Optional[float] = None
     coloss_risk_band: Optional[Literal["acceptable", "caution", "treatment_urgent"]] = None
     stored_for_hive_disjoint_export: bool = True
+
+
+# ---------------------------------------------------------------------------
+# 5. Synchronized 4-Track Phenology Timeline
+#    (GET /api/v1/hives/{hive_id}/analysis-timeline?window=24h|7d|30d)
+# ---------------------------------------------------------------------------
+
+
+PhenologyWindowLiteral = Literal["24h", "7d", "30d"]
+
+
+class PhenologyDataPointSchema(CamelModel):
+    timestamp_ms: int = Field(..., alias="timestampMs")
+    # Track 1: PLIP Scale Weight Phenology
+    raw_weight_kg: Optional[float] = Field(default=None, alias="rawWeightKg")
+    running_avg_25h_kg: Optional[float] = Field(default=None, alias="runningAvg25hKg")
+    wcraw_g_per_day: Optional[float] = Field(default=None, alias="wcrawGPerDay")
+    wa_amplitude_kg: Optional[float] = Field(default=None, alias="waAmplitudeKg")
+    sudden_exodus_event: bool = Field(default=False, alias="suddenExodusEvent")
+    exodus_drop_kg: Optional[float] = Field(default=None, alias="exodusDropKg")
+    # Track 2: ApiSense Brood Thermoregulation
+    brood_temp_c: Optional[float] = Field(default=None, alias="broodTempC")
+    external_temp_c: Optional[float] = Field(default=None, alias="externalTempC")
+    thermoregulation_index: Optional[float] = Field(default=None, alias="thermoregulationIndex")
+    ferrari_thermal_drop_event: bool = Field(default=False, alias="ferrariThermalDropEvent")
+    # Track 3: Edge Sound v5.0 Bioacoustics
+    audio_drift_z: Optional[float] = Field(default=None, alias="audioDriftZ")
+    aci: Optional[float] = None
+    adi: Optional[float] = None
+    audio_rejected: bool = Field(default=False, alias="audioRejected")
+    audio_rejection_reason: Optional[str] = Field(default=None, alias="audioRejectionReason")
+    ferrari_swarm_500hz_event: bool = Field(default=False, alias="ferrariSwarm500HzEvent")
+    michelsen_piping_event: bool = Field(default=False, alias="michelsenPipingEvent")
+    # Track 4: BeeVision v3.0 Entrance & Comb Visual Biometrics
+    ile_mites_per_100_bees: Optional[float] = Field(default=None, alias="ileMitesPer100Bees")
+    forager_flux_per_min: Optional[float] = Field(default=None, alias="foragerFluxPerMin")
+    pollen_return_pct: Optional[float] = Field(default=None, alias="pollenReturnPct")
+    brood_solidity_pct: Optional[float] = Field(default=None, alias="broodSolidityPct")
+
+
+class HiveAnalysisTimelineResponseSchema(CamelModel):
+    hive_id: str = Field(..., alias="hiveId")
+    window: PhenologyWindowLiteral
+    bucket_minutes: int = Field(..., alias="bucketMinutes")
+    points: List[PhenologyDataPointSchema]

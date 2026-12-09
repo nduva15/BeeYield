@@ -5,6 +5,7 @@ PRD-07 Stateful Orchestration Service:
 - Idempotent telemetry bundle replay cache.
 - 6-hour SMS cooldown governance (zero SMS for watch_list / active_learning;
   bypass cooldown only on swarm_urgent -> swarm_departed escalation).
+- Synchronized 4-track phenology timeline downsampling (10m / 1h / 3h buckets).
 - Grounded bilingual (EN/SW) copilot responder with automated numerical
   faithfulness verification against the FusionDecision JSON.
 """
@@ -34,6 +35,8 @@ try:
         CopilotCitationSchema,
         FusionDecisionResultSchema,
         HiveFusionSnapshotSchema,
+        PhenologyDataPointSchema,
+        PhenologyWindowLiteral,
     )
 except ImportError:  # pragma: no cover
     from backend.app.schemas.beeyield_ai import (
@@ -43,6 +46,8 @@ except ImportError:  # pragma: no cover
         CopilotCitationSchema,
         FusionDecisionResultSchema,
         HiveFusionSnapshotSchema,
+        PhenologyDataPointSchema,
+        PhenologyWindowLiteral,
     )
 
 from ml.beehealth_ai.beehealth.iot_edge_runner import (  # noqa: E402
@@ -112,6 +117,7 @@ class BeeYieldAIService:
         self._sms_history: Dict[Tuple[str, str], _LastSmsRecord] = {}
         self._last_swarm_sms_time: Dict[str, float] = {}
         self._verifications: List[Dict[str, Any]] = []
+        self._timeline_points: Dict[str, List[PhenologyDataPointSchema]] = {}
 
     def get_hive_fusion_state(self, hive_id: str) -> HivePersistenceState:
         return self._fusion_states.setdefault(hive_id, HivePersistenceState())
@@ -191,6 +197,97 @@ class BeeYieldAIService:
             }
         )
         return verification_id, stratum_key, wash_pct, risk_band
+
+    # ------------------------------------------------------------------
+    # Synchronized 4-Track Phenology Timeline Store & Downsampling
+    # ------------------------------------------------------------------
+
+    def record_timeline_point(
+        self, hive_id: str, point: PhenologyDataPointSchema
+    ) -> None:
+        series = self._timeline_points.setdefault(hive_id, [])
+        series.append(point)
+        # Retain up to ~35 days of telemetry per hive in memory
+        if len(series) > 6000:
+            del series[: len(series) - 6000]
+
+    @staticmethod
+    def _avg_opt(vals: List[Optional[float]]) -> Optional[float]:
+        present = [v for v in vals if v is not None]
+        if not present:
+            return None
+        return round(sum(present) / len(present), 3)
+
+    def get_analysis_timeline(
+        self,
+        hive_id: str,
+        window: PhenologyWindowLiteral = "7d",
+        now_ms: Optional[int] = None,
+    ) -> Tuple[int, List[PhenologyDataPointSchema]]:
+        window_cfg = {
+            "24h": (24 * 3600 * 1000, 10),
+            "7d": (7 * 24 * 3600 * 1000, 60),
+            "30d": (30 * 24 * 3600 * 1000, 180),
+        }
+        span_ms, bucket_min = window_cfg[window]
+        bucket_ms = bucket_min * 60 * 1000
+        ref_now = now_ms if now_ms is not None else int(time.time() * 1000)
+        cutoff = ref_now - span_ms
+
+        raw = [
+            pt
+            for pt in self._timeline_points.get(hive_id, [])
+            if pt.timestamp_ms >= cutoff
+        ]
+        if not raw:
+            return bucket_min, []
+
+        buckets: Dict[int, List[PhenologyDataPointSchema]] = {}
+        for pt in raw:
+            bkey = (pt.timestamp_ms // bucket_ms) * bucket_ms
+            buckets.setdefault(bkey, []).append(pt)
+
+        downsampled: List[PhenologyDataPointSchema] = []
+        for bkey in sorted(buckets.keys()):
+            grp = buckets[bkey]
+            reasons = [p.audio_rejection_reason for p in grp if p.audio_rejection_reason]
+            downsampled.append(
+                PhenologyDataPointSchema(
+                    timestampMs=bkey,
+                    rawWeightKg=self._avg_opt([p.raw_weight_kg for p in grp]),
+                    runningAvg25hKg=self._avg_opt([p.running_avg_25h_kg for p in grp]),
+                    wcrawGPerDay=self._avg_opt([p.wcraw_g_per_day for p in grp]),
+                    waAmplitudeKg=self._avg_opt([p.wa_amplitude_kg for p in grp]),
+                    suddenExodusEvent=any(p.sudden_exodus_event for p in grp),
+                    exodusDropKg=self._avg_opt([p.exodus_drop_kg for p in grp]),
+                    broodTempC=self._avg_opt([p.brood_temp_c for p in grp]),
+                    externalTempC=self._avg_opt([p.external_temp_c for p in grp]),
+                    thermoregulationIndex=self._avg_opt(
+                        [p.thermoregulation_index for p in grp]
+                    ),
+                    ferrariThermalDropEvent=any(
+                        p.ferrari_thermal_drop_event for p in grp
+                    ),
+                    audioDriftZ=self._avg_opt([p.audio_drift_z for p in grp]),
+                    aci=self._avg_opt([p.aci for p in grp]),
+                    adi=self._avg_opt([p.adi for p in grp]),
+                    audioRejected=any(p.audio_rejected for p in grp),
+                    audioRejectionReason=reasons[-1] if reasons else None,
+                    ferrariSwarm500HzEvent=any(
+                        p.ferrari_swarm_500hz_event for p in grp
+                    ),
+                    michelsenPipingEvent=any(p.michelsen_piping_event for p in grp),
+                    ileMitesPer100Bees=self._avg_opt(
+                        [p.ile_mites_per_100_bees for p in grp]
+                    ),
+                    foragerFluxPerMin=self._avg_opt(
+                        [p.forager_flux_per_min for p in grp]
+                    ),
+                    pollenReturnPct=self._avg_opt([p.pollen_return_pct for p in grp]),
+                    broodSolidityPct=self._avg_opt([p.brood_solidity_pct for p in grp]),
+                )
+            )
+        return bucket_min, downsampled
 
     # ------------------------------------------------------------------
     # Grounded Copilot + Automated Numerical Faithfulness Verification
