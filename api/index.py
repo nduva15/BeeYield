@@ -1386,20 +1386,95 @@ async def mcp_rpc(request: Request):
     return JSONResponse(content={"jsonrpc": "2.0", "id": req_id, "result": result})
 
 
+_PAYMENT_ALLOWED_HOSTS = {"www.beeyield.com", "beeyield.com", "localhost", "127.0.0.1"}
+_PROCESSED_WEBHOOK_EVENTS: set[str] = set()
+_WEBHOOK_MAX_AGE_SECONDS = 300
+
+
+def _sanitize_checkout_return_url(raw_url: str | None, fallback_origin: str) -> str:
+    """Restrict checkout return_url to trusted BeeYield / Vercel / localhost origins."""
+    from urllib.parse import urlparse
+
+    default_url = "https://www.beeyield.com/checkout?session_id={CHECKOUT_SESSION_ID}"
+    candidates = [raw_url, f"{fallback_origin.rstrip('/')}/checkout?session_id={{CHECKOUT_SESSION_ID}}"]
+    for candidate in candidates:
+        if not candidate or not isinstance(candidate, str):
+            continue
+        parsed = urlparse(candidate.strip())
+        host = (parsed.hostname or "").lower()
+        if parsed.scheme in ("https", "http") and (
+            host in _PAYMENT_ALLOWED_HOSTS or host.endswith(".vercel.app")
+        ):
+            if parsed.scheme == "http" and host not in ("localhost", "127.0.0.1"):
+                continue
+            return candidate.strip()
+    return default_url
+
+
+def _verify_stripe_webhook_signature(
+    payload: bytes,
+    sig_header: str,
+    webhook_secret: str,
+    tolerance_seconds: int = _WEBHOOK_MAX_AGE_SECONDS,
+    now_ts: int | None = None,
+) -> tuple[bool, str]:
+    """Verify Stripe-Signature header (HMAC-SHA256 + timestamp replay protection)."""
+    import hashlib
+    import hmac
+    import time
+
+    if not webhook_secret:
+        return False, "webhook_not_configured"
+    if not sig_header:
+        return False, "missing_signature"
+
+    timestamp_str = ""
+    v1_sigs: list[str] = []
+    for part in sig_header.split(","):
+        if "=" not in part:
+            continue
+        k, v = part.split("=", 1)
+        k = k.strip()
+        v = v.strip()
+        if k == "t":
+            timestamp_str = v
+        elif k == "v1":
+            v1_sigs.append(v)
+
+    if not timestamp_str.isdigit() or not v1_sigs:
+        return False, "malformed_signature"
+
+    ts = int(timestamp_str)
+    current = int(time.time()) if now_ts is None else int(now_ts)
+    if abs(current - ts) > tolerance_seconds:
+        return False, "timestamp_out_of_tolerance"
+
+    signed_payload = f"{timestamp_str}.".encode("utf-8") + payload
+    expected = hmac.new(webhook_secret.encode("utf-8"), signed_payload, hashlib.sha256).hexdigest()
+    if any(hmac.compare_digest(expected, candidate) for candidate in v1_sigs):
+        return True, "ok"
+    return False, "signature_mismatch"
+
+
 @app.post("/api/create-checkout-session")
 @app.post("/api/v1/payments/stripe/create-checkout-session")
 async def vercel_create_checkout_session(request: Request):
     """
-    Create a Stripe Checkout Session for the Embedded Checkout Form SDK (ui_mode='form').
-    Works natively on Vercel via httpx against https://api.stripe.com/v1/checkout/sessions.
+    Create a PCI-compliant Embedded Checkout Session (ui_mode='form').
+    Enforces trusted return_url allowlist, Idempotency-Key forwarding,
+    and generic client errors (full details logged server-side only).
     """
+    import hashlib
     import httpx
+    import logging
 
+    logger = logging.getLogger("beeyield.payments")
     secret_key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
     if not secret_key:
+        logger.error("[Payments] Payment gateway secret key is not configured.")
         return JSONResponse(
             status_code=503,
-            content={"configured": False, "detail": "STRIPE_SECRET_KEY is not configured on the server."},
+            content={"configured": False, "detail": "Card checkout is currently unavailable."},
         )
 
     try:
@@ -1407,9 +1482,12 @@ async def vercel_create_checkout_session(request: Request):
     except Exception:
         body = {}
 
-    currency = str(body.get("currency") or "kes").lower()
+    currency = str(body.get("currency") or "kes").lower().strip()
+    if not currency.isalpha() or len(currency) != 3:
+        return JSONResponse(status_code=400, content={"detail": "Invalid currency code."})
+
     origin = request.headers.get("origin") or "https://www.beeyield.com"
-    return_url = body.get("return_url") or f"{origin}/checkout?session_id={{CHECKOUT_SESSION_ID}}"
+    return_url = _sanitize_checkout_return_url(body.get("return_url"), origin)
     ui_mode = str(body.get("ui_mode") or "form")
 
     form_data = {
@@ -1419,11 +1497,11 @@ async def vercel_create_checkout_session(request: Request):
         "metadata[platform]": "BeeYield Web",
     }
     if body.get("customer_email"):
-        form_data["customer_email"] = str(body["customer_email"])
+        form_data["customer_email"] = str(body["customer_email"]).strip()
     if body.get("order_id"):
-        form_data["metadata[order_id]"] = str(body["order_id"])
+        form_data["metadata[order_id]"] = str(body["order_id"]).strip()
     if body.get("order_number"):
-        form_data["metadata[order_number]"] = str(body["order_number"])
+        form_data["metadata[order_number]"] = str(body["order_number"]).strip()
 
     items = body.get("items") or []
     if isinstance(items, list) and len(items) > 0:
@@ -1443,34 +1521,59 @@ async def vercel_create_checkout_session(request: Request):
         form_data["line_items[0][price_data][unit_amount]"] = str(max(50, int(round(amount * 100))))
         form_data["line_items[0][quantity]"] = "1"
 
+    # Forward or derive an Idempotency-Key to prevent duplicate checkout sessions on retries
+    idempotency_key = (
+        request.headers.get("Idempotency-Key")
+        or request.headers.get("idempotency-key")
+        or str(body.get("idempotency_key") or "").strip()
+    )
+    if not idempotency_key:
+        order_ref = form_data.get("metadata[order_id]") or form_data.get("metadata[order_number]")
+        if order_ref:
+            digest = hashlib.sha256(f"{order_ref}:{currency}:{len(items)}".encode("utf-8")).hexdigest()[:24]
+            idempotency_key = f"by_chk_{digest}"
+        else:
+            idempotency_key = f"by_chk_{uuid.uuid4().hex}"
+
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             resp = await client.post(
                 "https://api.stripe.com/v1/checkout/sessions",
                 data=form_data,
+                headers={"Idempotency-Key": idempotency_key},
                 auth=(secret_key, ""),
             )
         data = resp.json()
         if resp.status_code >= 400:
-            err_msg = (data.get("error") or {}).get("message") or "Stripe checkout session failed."
-            return JSONResponse(status_code=resp.status_code, content={"detail": err_msg})
+            upstream_err = (data.get("error") or {}).get("message") or resp.text[:300]
+            logger.error("[Payments] Checkout session creation failed (%s): %s", resp.status_code, upstream_err)
+            return JSONResponse(
+                status_code=400 if 400 <= resp.status_code < 500 else 502,
+                content={"detail": "Unable to initialize payment session. Please try again."},
+            )
         return {
             "client_secret": data.get("client_secret"),
             "session_id": data.get("id"),
         }
     except Exception as exc:
-        return JSONResponse(status_code=500, content={"detail": f"Stripe session error: {exc}"})
+        logger.exception("[Payments] Unexpected checkout session error: %s", exc)
+        return JSONResponse(status_code=500, content={"detail": "Unable to initialize payment session."})
 
 
 @app.get("/api/checkout-session/{session_id}")
 @app.get("/api/v1/payments/stripe/checkout-session/{session_id}")
 async def vercel_get_checkout_session(session_id: str):
-    """Verify a Stripe Checkout Session status after return_url redirect."""
+    """Verify a Checkout Session status after return_url redirect (never leaks internal details)."""
     import httpx
+    import logging
 
+    logger = logging.getLogger("beeyield.payments")
     secret_key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
     if not secret_key:
-        return JSONResponse(status_code=503, content={"detail": "Stripe is not configured on the server."})
+        return JSONResponse(status_code=503, content={"detail": "Card checkout is currently unavailable."})
+
+    if not re.fullmatch(r"cs_(test|live)_[A-Za-z0-9_]+", session_id or ""):
+        return JSONResponse(status_code=400, content={"detail": "Invalid payment session identifier."})
 
     try:
         async with httpx.AsyncClient(timeout=15.0) as client:
@@ -1480,7 +1583,8 @@ async def vercel_get_checkout_session(session_id: str):
             )
         data = resp.json()
         if resp.status_code >= 400:
-            return JSONResponse(status_code=resp.status_code, content={"detail": "Unable to retrieve checkout session."})
+            logger.warning("[Payments] Session lookup returned %s for %s", resp.status_code, session_id)
+            return JSONResponse(status_code=404 if resp.status_code == 404 else 400, content={"detail": "Unable to retrieve payment session."})
         metadata = data.get("metadata") or {}
         customer_details = data.get("customer_details") or {}
         return {
@@ -1494,7 +1598,60 @@ async def vercel_get_checkout_session(session_id: str):
             "order_number": metadata.get("order_number"),
         }
     except Exception as exc:
-        return JSONResponse(status_code=500, content={"detail": f"Session lookup failed: {exc}"})
+        logger.exception("[Payments] Session lookup failed: %s", exc)
+        return JSONResponse(status_code=500, content={"detail": "Unable to verify payment session."})
+
+
+@app.post("/api/webhooks/stripe")
+@app.post("/api/v1/payments/stripe/webhook")
+async def vercel_payment_webhook(request: Request):
+    """
+    Signature-verified, idempotent payment webhook handler.
+    Verifies HMAC-SHA256 signature + 5-minute replay window and deduplicates retries.
+    """
+    import logging
+
+    logger = logging.getLogger("beeyield.payments")
+    webhook_secret = (os.getenv("STRIPE_WEBHOOK_SECRET") or "").strip()
+    raw_body = await request.body()
+    sig_header = request.headers.get("Stripe-Signature") or request.headers.get("stripe-signature") or ""
+
+    ok, reason = _verify_stripe_webhook_signature(raw_body, sig_header, webhook_secret)
+    if not ok:
+        status_code = 503 if reason == "webhook_not_configured" else 400
+        logger.warning("[Payments] Webhook verification failed: %s", reason)
+        return JSONResponse(status_code=status_code, content={"detail": "Invalid webhook signature."})
+
+    try:
+        event = json.loads(raw_body.decode("utf-8"))
+    except Exception:
+        return JSONResponse(status_code=400, content={"detail": "Invalid webhook payload."})
+
+    event_id = str(event.get("id") or "").strip()
+    event_type = str(event.get("type") or "").strip()
+
+    if event_id and event_id in _PROCESSED_WEBHOOK_EVENTS:
+        return {"received": True, "duplicate": True, "event_id": event_id}
+
+    if event_id:
+        if len(_PROCESSED_WEBHOOK_EVENTS) >= 5000:
+            _PROCESSED_WEBHOOK_EVENTS.clear()
+        _PROCESSED_WEBHOOK_EVENTS.add(event_id)
+
+    obj = (event.get("data") or {}).get("object") or {}
+    metadata = obj.get("metadata") or {}
+    logger.info(
+        "[Payments] Processed verified webhook event_id=%s type=%s order_id=%s",
+        event_id,
+        event_type,
+        metadata.get("order_id"),
+    )
+    return {
+        "received": True,
+        "duplicate": False,
+        "event_id": event_id,
+        "event_type": event_type,
+    }
 
 
 def _build_heuristic_label_pack(

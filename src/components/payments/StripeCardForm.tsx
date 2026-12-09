@@ -194,7 +194,7 @@ const DirectSecureCardForm: React.FC<StripeCardFormProps> = ({
                         </svg>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="font-sans font-black tracking-tight text-white text-xs lowercase px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20">stripe</span>
+                        <span className="font-sans font-black tracking-tight text-white text-xs lowercase px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20">card</span>
                         <span className="font-mono font-bold text-[9px] px-1.5 py-0.5 rounded bg-black/40 text-white/90 uppercase border border-white/10">{brand}</span>
                     </div>
                 </div>

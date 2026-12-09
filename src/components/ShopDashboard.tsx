@@ -2033,7 +2033,7 @@ function ShopDashboardInner({
                           Single-Page Progressive Checkout
                         </h2>
                         <p className="text-[11px] text-emerald-100">
-                          Direct Settlement via M-Pesa Daraja or Stripe Card
+                          Direct Settlement via M-Pesa or Card
                         </p>
                       </div>
                     </div>
@@ -2175,7 +2175,7 @@ function ShopDashboardInner({
                           }`}
                         >
                           <span>Credit / Debit Card</span>
-                          <span className="text-[10px]">Stripe</span>
+                          <span className="text-[10px]">Card</span>
                         </button>
                       </div>
 

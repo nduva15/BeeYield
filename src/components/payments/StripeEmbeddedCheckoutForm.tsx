@@ -65,7 +65,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
       try {
         const publishableKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').trim();
         if (!publishableKey || !publishableKey.startsWith('pk_')) {
-          const msg = 'Stripe publishable key is not configured.';
+          const msg = 'Card checkout is currently unavailable.';
           onUnavailable?.(msg);
           setErrorMsg(msg);
           setLoading(false);
@@ -76,7 +76,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
         if (!active) return;
 
         if (!stripe || typeof stripe.initCheckoutFormSdk !== 'function') {
-          const msg = 'Stripe Checkout Form SDK is unavailable in this environment.';
+          const msg = 'Card checkout is unavailable in this environment.';
           onUnavailable?.(msg);
           setErrorMsg(msg);
           setLoading(false);
@@ -84,10 +84,18 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
         }
 
         let createdSessionId: string | undefined;
+        const idempotencyKey = orderId
+          ? `by_chk_${orderId}`
+          : orderNumber
+            ? `by_chk_${orderNumber}`
+            : `by_chk_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
 
         const clientSecretPromise = fetch('/api/create-checkout-session', {
           method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+          headers: {
+            'Content-Type': 'application/json',
+            'Idempotency-Key': idempotencyKey,
+          },
           body: JSON.stringify({
             items: items.length > 0 ? items : undefined,
             amount: totalAmountMajor,
@@ -101,7 +109,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
         }).then(async (response) => {
           const json = await response.json().catch(() => ({}));
           if (!response.ok || !json.client_secret) {
-            throw new Error(json.detail || 'Could not create Stripe checkout session.');
+            throw new Error(json.detail || 'Could not initialize payment session.');
           }
           createdSessionId = json.session_id;
           return json.client_secret as string;
@@ -141,13 +149,13 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
             }
           });
         } else {
-          const msg = loadActionsResult.error?.message || 'Unable to load Stripe Checkout actions.';
+          const msg = loadActionsResult.error?.message || 'Unable to load payment form.';
           onUnavailable?.(msg);
           setErrorMsg(msg);
         }
       } catch (err: any) {
         if (!active) return;
-        const msg = err?.message || 'Failed to initialize Stripe Checkout Form.';
+        const msg = err?.message || 'Unable to initialize card payment form.';
         onUnavailable?.(msg);
         setErrorMsg(msg);
       } finally {
@@ -172,7 +180,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
       <div className="flex items-center justify-between pb-2 border-b border-border/60">
         <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
           <Lock className="w-3.5 h-3.5 text-[#1B9157]" />
-          Stripe Embedded Checkout
+          Secure Card Checkout
         </span>
         <span className="text-[11px] font-semibold text-emerald-700 bg-emerald-500/10 px-2.5 py-0.5 rounded-full">
           PCI-DSS Level 1
@@ -182,7 +190,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
       {loading && (
         <div className="flex items-center justify-center gap-2 py-8 text-sm text-muted-foreground">
           <Loader2 className="w-5 h-5 animate-spin text-primary" />
-          <span>Loading secure Stripe checkout form...</span>
+          <span>Loading secure card checkout form...</span>
         </div>
       )}
 

@@ -138,7 +138,7 @@ const Checkout = () => {
                     setPaymentMethod('card');
                     clearCart();
                     setCurrentStep('receipt');
-                    toast.success('Stripe payment confirmed! Your receipt is ready.');
+                    toast.success('Card payment confirmed! Your receipt is ready.');
                     window.history.replaceState(null, '', window.location.pathname);
                 }
             })
@@ -1013,7 +1013,7 @@ const Checkout = () => {
                                                     <div className="p-4 bg-emerald-50/70 rounded-xl border border-emerald-200 flex items-center gap-3 text-sm text-emerald-900">
                                                         <CreditCard className="w-5 h-5 text-[#1B9157] shrink-0" />
                                                         <span>
-                                                            Stripe Embedded Checkout will load on the final payment step with your full delivery total.
+                                                            Secure card checkout will load on the final payment step with your full delivery total.
                                                         </span>
                                                     </div>
                                                 )}
@@ -1238,7 +1238,7 @@ const Checkout = () => {
                                                 orderId={orderId || undefined}
                                                 orderNumber={orderNumber || undefined}
                                                 onSuccess={() => {
-                                                    toast.success('Stripe payment completed!');
+                                                    toast.success('Card payment completed!');
                                                     handlePlaceOrder();
                                                 }}
                                                 onUnavailable={() => setEmbeddedStripeUnavailable(true)}

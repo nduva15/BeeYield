@@ -85,7 +85,7 @@ const CheckoutForm: React.FC<StripeCheckoutFormProps> = ({
             <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
                 <Shield className="w-4 h-4 text-green-600 flex-shrink-0" />
                 <p className="text-xs text-green-700">
-                    Your payment is secured with bank-grade encryption by Stripe
+                    Your payment is secured with bank-grade encryption
                 </p>
             </div>
 
@@ -135,7 +135,7 @@ export const StripeCheckout: React.FC<StripeCheckoutProps> = ({
                     <CreditCard className="w-16 h-16 mx-auto text-muted-foreground/30 mb-4" />
                     <h3 className="font-bold text-lg mb-2">Card Payments Unavailable</h3>
                     <p className="text-muted-foreground">
-                        Stripe is not configured. Please use M-Pesa or contact support.
+                        Card payment is currently unavailable. Please use M-Pesa or contact support.
                     </p>
                 </CardContent>
             </Card>

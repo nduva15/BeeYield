@@ -145,7 +145,7 @@ const SubscriptionPlans: React.FC<{ currentTier: string; onUpgrade?: (tier: stri
                     }
                 } else if (subRes.status !== 503) {
                     const errBody = await subRes.json().catch(() => ({}));
-                    toast.error(errBody?.error || 'Could not start Stripe subscription');
+                    toast.error(errBody?.error || 'Could not start card subscription');
                     return;
                 }
             }

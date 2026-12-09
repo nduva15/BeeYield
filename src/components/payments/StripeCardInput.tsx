@@ -297,7 +297,7 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
                     <div className="space-y-1">
                         <p className="text-sm font-semibold text-emerald-800">Vault verified</p>
                         <p className="text-xs text-emerald-700">
-                            Stripe confirmed your card and BeeYield is syncing the saved method now.
+                            Your card was verified and BeeYield is syncing the saved method now.
                         </p>
                     </div>
                 </div>
@@ -335,7 +335,7 @@ export const StripeCardInput: React.FC<StripeCardInputProps> = ({
             <div className="flex items-center gap-2 p-3 bg-green-50 rounded-lg border border-green-200">
                 <Shield className="w-4 h-4 text-green-600" />
                 <p className="text-xs text-green-700">
-                    Your card information is encrypted and securely processed by Stripe
+                    Your card information is encrypted and securely processed
                 </p>
             </div>
 
