@@ -1711,6 +1711,22 @@ except ImportError:
 
 register_image_edge_routes(app)
 
+# Register BeeYield Secure Stripe Checkout Sessions & Webhook Endpoints
+try:
+    from _stripe_checkout import register_stripe_checkout_routes  # type: ignore
+except ImportError:
+    from api._stripe_checkout import register_stripe_checkout_routes  # type: ignore
+
+register_stripe_checkout_routes(app)
+
+# Register BeeYield Stripe Subscription Billing (Pattern 2: create, cancel, reactivate, status)
+try:
+    from _stripe_subscriptions import register_stripe_subscription_routes  # type: ignore
+except ImportError:
+    from api._stripe_subscriptions import register_stripe_subscription_routes  # type: ignore
+
+register_stripe_subscription_routes(app)
+
 
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")

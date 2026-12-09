@@ -361,12 +361,252 @@ async def confirm_payment(
         )
 
 
+class CustomerPortalRequest(BaseModel):
+    model_config = ConfigDict(extra="allow")
+    customer_id: Optional[str] = None
+    return_url: Optional[str] = None
+
+
+async def _db_safe_upsert(table: str, record: dict) -> None:
+    """Best-effort Supabase persistence for Stripe webhook audit/subscription tables."""
+    try:
+        from app.db.supabase_db import get_supabase
+
+        sb = get_supabase()
+        if sb:
+            sb.table(table).upsert(record).execute()
+    except Exception as exc:
+        logger.warning(f"Supabase write skipped for {table}: {exc}")
+
+
+async def _handle_payment_intent_succeeded(event: dict) -> None:
+    intent = event["data"]["object"]
+    metadata = intent.get("metadata") or {}
+    order_id = metadata.get("order_id") or metadata.get("orderId")
+    user_id = metadata.get("user_id") or metadata.get("userId")
+    if order_id:
+        await set_order_paid(str(order_id))
+    await _db_safe_upsert(
+        "stripe_webhook_events",
+        {
+            "event_id": event.get("id"),
+            "event_type": "payment_intent.succeeded",
+            "user_id": user_id,
+            "reference_id": intent.get("id"),
+            "amount": intent.get("amount"),
+            "currency": intent.get("currency"),
+            "status": "completed",
+        },
+    )
+
+
+async def _handle_payment_intent_failed(event: dict) -> None:
+    intent = event["data"]["object"]
+    metadata = intent.get("metadata") or {}
+    err_msg = (intent.get("last_payment_error") or {}).get("message", "Payment failed")
+    logger.warning(f"Stripe PaymentIntent failed: {intent.get('id')} reason={err_msg}")
+    await _db_safe_upsert(
+        "stripe_webhook_events",
+        {
+            "event_id": event.get("id"),
+            "event_type": "payment_intent.payment_failed",
+            "user_id": metadata.get("user_id") or metadata.get("userId"),
+            "reference_id": intent.get("id"),
+            "status": "failed",
+            "error": err_msg,
+        },
+    )
+
+
+async def _handle_charge_refunded(event: dict) -> None:
+    charge = event["data"]["object"]
+    await _db_safe_upsert(
+        "stripe_webhook_events",
+        {
+            "event_id": event.get("id"),
+            "event_type": "charge.refunded",
+            "reference_id": charge.get("id"),
+            "amount": charge.get("amount_refunded"),
+            "currency": charge.get("currency"),
+            "status": "refunded",
+        },
+    )
+
+
+async def _handle_subscription_upsert(event: dict) -> None:
+    sub = event["data"]["object"]
+    metadata = sub.get("metadata") or {}
+    items = (sub.get("items") or {}).get("data") or []
+    price_id = (items[0].get("price") or {}).get("id") if items else None
+    await _db_safe_upsert(
+        "stripe_subscriptions",
+        {
+            "stripe_subscription_id": sub.get("id"),
+            "stripe_customer_id": sub.get("customer"),
+            "user_id": metadata.get("user_id") or metadata.get("userId"),
+            "stripe_price_id": price_id,
+            "status": sub.get("status"),
+        },
+    )
+
+
+async def _handle_subscription_deleted(event: dict) -> None:
+    sub = event["data"]["object"]
+    metadata = sub.get("metadata") or {}
+    await _db_safe_upsert(
+        "stripe_subscriptions",
+        {
+            "stripe_subscription_id": sub.get("id"),
+            "stripe_customer_id": sub.get("customer"),
+            "user_id": metadata.get("user_id") or metadata.get("userId"),
+            "status": "cancelled",
+        },
+    )
+
+
+async def _handle_invoice_payment_succeeded(event: dict) -> None:
+    invoice = event["data"]["object"]
+    if invoice.get("subscription"):
+        await _db_safe_upsert(
+            "stripe_subscriptions",
+            {
+                "stripe_subscription_id": invoice.get("subscription"),
+                "stripe_customer_id": invoice.get("customer"),
+                "status": "active",
+            },
+        )
+
+
+async def _handle_invoice_payment_failed(event: dict) -> None:
+    invoice = event["data"]["object"]
+    logger.warning(
+        f"Stripe invoice renewal failed: invoice={invoice.get('id')} "
+        f"customer={invoice.get('customer_email')}"
+    )
+    await _db_safe_upsert(
+        "stripe_webhook_events",
+        {
+            "event_id": event.get("id"),
+            "event_type": "invoice.payment_failed",
+            "reference_id": invoice.get("id"),
+            "status": "renewal_failed",
+        },
+    )
+
+
+STRIPE_EVENT_HANDLERS = {
+    "payment_intent.succeeded": _handle_payment_intent_succeeded,
+    "payment_intent.payment_failed": _handle_payment_intent_failed,
+    "charge.refunded": _handle_charge_refunded,
+    "customer.subscription.created": _handle_subscription_upsert,
+    "customer.subscription.updated": _handle_subscription_upsert,
+    "customer.subscription.deleted": _handle_subscription_deleted,
+    "invoice.payment_succeeded": _handle_invoice_payment_succeeded,
+    "invoice.payment_failed": _handle_invoice_payment_failed,
+}
+
+
 @router.post("/webhook")
-async def stripe_webhook(request_body: bytes = Depends(lambda r: r.body())):
+async def stripe_webhook(request: Request):
     """
-    Handle Stripe webhooks for async payment events.
+    Verified Stripe webhook handler registry (Pattern 3) with signature
+    verification and dead-letter error logging.
     """
-    return {"received": True}
+    payload = await request.body()
+    sig_header = request.headers.get("stripe-signature")
+    endpoint_secret = getattr(settings, "STRIPE_WEBHOOK_SECRET", None)
+
+    if not endpoint_secret:
+        raise HTTPException(
+            status_code=503,
+            detail="STRIPE_WEBHOOK_SECRET is not configured.",
+        )
+    if not sig_header:
+        raise HTTPException(status_code=400, detail="Missing stripe-signature header")
+
+    try:
+        event = stripe.Webhook.construct_event(payload, sig_header, endpoint_secret)
+    except (ValueError, stripe.error.SignatureVerificationError) as exc:
+        logger.error(f"Stripe webhook signature verification failed: {exc}")
+        raise HTTPException(status_code=400, detail="Invalid signature")
+
+    event_type = event.get("type")
+    handler = STRIPE_EVENT_HANDLERS.get(event_type)
+    if not handler:
+        logger.info(f"Unhandled Stripe event type: {event_type}")
+        return {"received": True, "handled": False, "event_type": event_type}
+
+    try:
+        await handler(event)
+        return {"received": True, "handled": True, "event_type": event_type}
+    except Exception as exc:
+        logger.error(f"Error processing Stripe event {event_type}: {exc}")
+        await _db_safe_upsert(
+            "stripe_webhook_events",
+            {
+                "event_id": event.get("id"),
+                "event_type": event_type,
+                "status": "dead_letter",
+                "error": str(exc),
+            },
+        )
+        return {"received": True, "handled": False, "dead_letter": True}
+
+
+@router.post("/customer-portal")
+async def create_customer_portal_session(
+    body: CustomerPortalRequest,
+    current_user: Optional[dict] = Depends(security.get_optional_current_user),
+):
+    """
+    Create a Stripe Billing Customer Portal session (Pattern 4) so users can
+    manage subscriptions, payment methods, and invoices without custom UI.
+    """
+    if not getattr(settings, "STRIPE_SECRET_KEY", None):
+        raise HTTPException(status_code=503, detail="Stripe is not configured.")
+
+    customer_id = body.customer_id
+    if not customer_id and current_user:
+        user_id = current_user.get("sub")
+        user_email = current_user.get("email")
+        try:
+            from app.db.supabase_db import get_supabase
+
+            sb = get_supabase()
+            if sb and user_id:
+                res = (
+                    sb.table("stripe_subscriptions")
+                    .select("stripe_customer_id")
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
+                if res.data:
+                    customer_id = res.data[0].get("stripe_customer_id")
+        except Exception:
+            pass
+
+        if not customer_id and user_email:
+            try:
+                found = stripe.Customer.list(email=user_email, limit=1)
+                if found.data:
+                    customer_id = found.data[0].id
+            except stripe.error.StripeError:
+                pass
+
+    if not customer_id:
+        raise HTTPException(status_code=404, detail="No Stripe customer/subscription found")
+
+    return_url = body.return_url or f"{settings.APP_URL.rstrip('/')}/beeyield-dashboard?tab=settings"
+    try:
+        portal_session = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=return_url,
+        )
+        return {"url": portal_session.url}
+    except stripe.error.StripeError as exc:
+        logger.error(f"Stripe portal session error: {exc}")
+        raise HTTPException(status_code=500, detail="Failed to create portal session")
 
 
 @router.post("/invoice/send")
