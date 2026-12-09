@@ -33,6 +33,10 @@ import {
   stopCebaSpeech,
   type CompressedPhoto,
 } from "@/lib/ceba-image-utils";
+import {
+  runLocalBeeVisionInsectInference,
+  type BeeVisionLocalInferenceResult,
+} from "@/lib/beevision-insect-runtime";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 export type PhotoTriageMode = "brood" | "pests" | "farm_insects" | "queen" | "comb" | "bloom" | "pollen";
@@ -339,6 +343,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
   const [speaking, setSpeaking] = useState(false);
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<SavedPhotoScan[]>([]);
+  const [localInsectResult, setLocalInsectResult] = useState<BeeVisionLocalInferenceResult | null>(null);
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
@@ -347,6 +352,20 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
     setHistory(loadScans(userId));
     return () => stopCebaSpeech();
   }, [userId]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!photo || mode !== "farm_insects") {
+      setLocalInsectResult(null);
+      return;
+    }
+    void runLocalBeeVisionInsectInference(photo.dataUrl).then((res) => {
+      if (!cancelled) setLocalInsectResult(res);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [photo, mode]);
 
   if (!isOpen && !embedded) return null;
 
@@ -387,6 +406,12 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
       `Optical Quality Gate: ${photo.optical.verdict} (Sharpness ${photo.optical.sharpnessScore}/100, Luminance ${photo.optical.brightnessScore}/100, ${photo.width}x${photo.height}px)`,
       varroaPct !== null
         ? `Confirmed 300-Bee Varroa Wash: ${parsedMites} mites / 300 bees (${varroaPct}% — ${varroaVerdict?.label})`
+        : null,
+      localInsectResult && localInsectResult.topPredictions.length > 0
+        ? `On-Device 15-Class Classifier Top-3 (${localInsectResult.version}): ` +
+          localInsectResult.topPredictions
+            .map((p) => `${p.label} (${Math.round(p.probability * 100)}%)`)
+            .join(", ")
         : null,
     ]
       .filter(Boolean)
@@ -676,6 +701,53 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                       {lang === "sw" ? photo.optical.guidanceSw : photo.optical.guidanceEn}
                     </p>
                   </div>
+
+                  {/* On-Device 15-Class Farm Insect Classifier Result */}
+                  {localInsectResult && localInsectResult.topPredictions.length > 0 && (
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3 space-y-2">
+                      <div className="flex items-center justify-between text-[11px] font-bold">
+                        <span className="text-emerald-700 dark:text-emerald-300">
+                          {lang === "sw"
+                            ? "Utambuzi wa Papo Hapo (Aina 15 · Kifaa Chako)"
+                            : "On-Device 15-Class Insect Screening"}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground">
+                          {localInsectResult.inferenceMs} ms · Top-3 CV {Math.round(localInsectResult.benchmark.top3Accuracy * 100)}%
+                        </span>
+                      </div>
+                      <div className="space-y-1.5">
+                        {localInsectResult.topPredictions.map((pred, idx) => (
+                          <div key={pred.label} className="space-y-0.5">
+                            <div className="flex items-center justify-between text-[11px]">
+                              <span className="font-semibold text-foreground truncate">
+                                {idx + 1}. {pred.label}
+                                {pred.isPollinator && (
+                                  <span className="ml-1.5 px-1.5 py-0.5 rounded bg-emerald-600 text-white text-[9px] font-bold">
+                                    {lang === "sw" ? "LINDA NYUKI" : "POLLINATOR"}
+                                  </span>
+                                )}
+                              </span>
+                              <span className="font-bold text-amber-600 dark:text-amber-400">
+                                {Math.round(pred.probability * 100)}%
+                              </span>
+                            </div>
+                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                              <div
+                                className={`h-full rounded-full ${pred.isPollinator ? "bg-emerald-500" : "bg-amber-500"}`}
+                                style={{ width: `${Math.max(4, Math.round(pred.probability * 100))}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-muted-foreground leading-snug pt-1 border-t border-border/50">
+                        <strong className="text-foreground">
+                          {lang === "sw" ? localInsectResult.topPredictions[0].roleSw : localInsectResult.topPredictions[0].role}:
+                        </strong>{" "}
+                        {lang === "sw" ? localInsectResult.topPredictions[0].ipmSw : localInsectResult.topPredictions[0].ipmEn}
+                      </p>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
