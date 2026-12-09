@@ -719,6 +719,13 @@ class CombInspectionResult:
             "brood_solidity_pct": (
                 self.brood_report.brood_solidity_pct if self.brood_report else None
             ),
+            "queen_status": self.queen_report.status if self.queen_report else None,
+            "queen_confirmed_prob": (
+                self.queen_report.best_candidate.calibrated_prob
+                if (self.queen_report and self.queen_report.best_candidate)
+                else None
+            ),
+            "queen_cell_count": self.queen_report.queen_cell_count if self.queen_report else 0,
         }
 
 

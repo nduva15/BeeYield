@@ -38,6 +38,11 @@ class EdgeVisionPayload(BaseModel):
     pollen_return_ratio: Optional[float] = Field(default=None, ge=0.0)
     forager_flux_ratio: Optional[float] = Field(default=None, ge=0.0)
     brood_solidity_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+    queen_status: Optional[
+        Literal["queen_confirmed_visual", "queen_cells_spotted", "not_visible_in_frame"]
+    ] = None
+    queen_confirmed_prob: Optional[float] = Field(default=None, ge=0.0, le=1.0)
+    queen_cell_count: int = Field(default=0, ge=0, le=50)
 
 
 class EdgeSoundPayload(BaseModel):

@@ -1878,6 +1878,14 @@ except ImportError:
 
 register_stripe_checkout_routes(app)
 
+# Register BeeYield Africa's Talking EN/SW SMS Alert & 1-Reply Ground-Truth Endpoints
+try:
+    from _sms_alerts import register_sms_alert_routes  # type: ignore
+except ImportError:
+    from api._sms_alerts import register_sms_alert_routes  # type: ignore
+
+register_sms_alert_routes(app)
+
 # Register BeeYield Stripe Subscription Billing (Pattern 2: create, cancel, reactivate, status)
 try:
     from _stripe_subscriptions import register_stripe_subscription_routes  # type: ignore

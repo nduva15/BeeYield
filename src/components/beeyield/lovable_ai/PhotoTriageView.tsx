@@ -894,6 +894,8 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         <FrameSensePanel
           imageUrl={previewUrl}
           analysis={frameSenseResult}
+          hiveId={hiveId}
+          hiveType={hiveType}
           locale={locale}
           isEnhancingAi={isEnhancingFrameSense}
           onEnhanceWithAi={isOnline ? () => void handleEnhanceFrameSenseWithAi() : undefined}

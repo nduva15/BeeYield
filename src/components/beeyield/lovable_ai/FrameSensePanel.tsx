@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
+  Award,
   CheckCircle2,
   Crown,
   Grid2x2,
@@ -8,6 +9,7 @@ import {
   Maximize2,
   Plus,
   RefreshCw,
+  Save,
   Sparkles,
   Trash2,
 } from "lucide-react";
@@ -17,10 +19,18 @@ import {
   type FrameSenseAnalysis,
   type FrameSenseCellClass,
 } from "@/lib/framesense-engine";
+import { openPrintablePollinationCertificate } from "@/lib/pollinationCertificate";
+import {
+  computeColonyTrend,
+  listHiveFrameSenseHistory,
+  saveFrameSenseInspection,
+} from "@/services/frameSensePersistenceService";
 
 export interface FrameSensePanelProps {
   imageUrl: string;
   analysis: FrameSenseAnalysis;
+  hiveId?: string;
+  hiveType?: "langstroth" | "ktbh" | "log";
   locale?: "en" | "sw";
   isEnhancingAi?: boolean;
   onEnhanceWithAi?: () => void;
@@ -32,6 +42,8 @@ type LayerFocus = "grid" | "comb" | "cells" | "queen" | "bees";
 export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   imageUrl,
   analysis,
+  hiveId = "KIB-001",
+  hiveType = "ktbh",
   locale = "en",
   isEnhancingAi = false,
   onEnhanceWithAi,
@@ -41,6 +53,36 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   const [hiddenClasses, setHiddenClasses] = useState<Set<FrameSenseCellClass>>(new Set());
   const [inspectionMode, setInspectionMode] = useState<"quick" | "complete">("quick");
   const [sessionFrames, setSessionFrames] = useState<FrameSenseAnalysis[]>([]);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [isSavingTimeline, setIsSavingTimeline] = useState<boolean>(false);
+
+  const handleSaveToTimeline = async () => {
+    setIsSavingTimeline(true);
+    try {
+      const saved = await saveFrameSenseInspection(hiveId, analysis, {
+        hiveType,
+        inspectionMode,
+      });
+      const history = await listHiveFrameSenseHistory(hiveId);
+      const trend = computeColonyTrend(history);
+      setSaveFeedback(
+        `${saved.syncedToCloud ? "Saved to Supabase" : "Saved offline"} • ${trend.trendNarrative}`,
+      );
+    } finally {
+      setIsSavingTimeline(false);
+    }
+  };
+
+  const handlePrintCertificate = () => {
+    openPrintablePollinationCertificate({
+      orchardName: "BeeYield Partner Orchard",
+      cropType: "Mango / Avocado / Citrus",
+      county: "Makueni County, Kenya",
+      hiveId,
+      hiveType,
+      analysis,
+    });
+  };
 
   const isSw = locale === "sw";
 
@@ -525,6 +567,23 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
             <Plus className="h-3.5 w-3.5" />
             {isSw ? "Ongeza kwenye Ukaguzi" : "Add Side to Inspection"}
           </button>
+          <button
+            type="button"
+            onClick={() => void handleSaveToTimeline()}
+            disabled={isSavingTimeline}
+            className="inline-flex items-center gap-1 rounded-lg border border-emerald-300 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-900 hover:bg-emerald-100 disabled:opacity-60"
+          >
+            <Save className="h-3.5 w-3.5" />
+            {isSw ? "Hifadhi Historia" : "Save to Hive Timeline"}
+          </button>
+          <button
+            type="button"
+            onClick={handlePrintCertificate}
+            className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1 text-xs font-semibold text-amber-950 hover:bg-amber-100"
+          >
+            <Award className="h-3.5 w-3.5" />
+            {isSw ? "Cheti cha Uchavushaji (PDF)" : "Pollination Certificate (PDF)"}
+          </button>
           {sessionFrames.length > 0 && (
             <button
               type="button"
@@ -544,6 +603,12 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
           </div>
         )}
       </div>
+
+      {saveFeedback && (
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-medium text-emerald-900">
+          {saveFeedback}
+        </div>
+      )}
     </div>
   );
 };
