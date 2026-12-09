@@ -201,7 +201,7 @@ BEGIN
 END $$;
 
 -- L. Conversations (Conditional fix for legacy/missing table)
-DO $$$
+DO $$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'conversations') THEN
         EXECUTE 'DROP POLICY IF EXISTS "Anyone can manage conversations" ON public.conversations';
@@ -259,7 +259,7 @@ END $$;
 -- R. PostGIS System Tables (RLS Security Fix)
 -- The spatial_ref_sys table is public and needs RLS enabled to satisfy the linter.
 -- Note: In some environments, the postgres role may not be the owner. We wrap this in a DO block.
-DO $$$
+DO $$
 BEGIN
     ALTER TABLE IF EXISTS public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;
     DROP POLICY IF EXISTS "Allow public read access for spatial_ref_sys" ON public.spatial_ref_sys;
