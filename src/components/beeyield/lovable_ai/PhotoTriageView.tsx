@@ -14,6 +14,11 @@ import {
   XCircle,
 } from "lucide-react";
 import {
+  type FrameSenseAnalysis,
+  runOnDeviceFrameSense,
+} from "../../../lib/framesense-engine";
+import { FrameSensePanel } from "./FrameSensePanel";
+import {
   type AppLocale,
   CLINICAL_DISCLOSURE,
   type CombTriageApiResponse,
@@ -380,6 +385,8 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
   const [washCountInput, setWashCountInput] = useState<string>("");
   const [queenSeen, setQueenSeen] = useState<boolean | null>(null);
   const [verificationStatus, setVerificationStatus] = useState<string | null>(null);
+  const [frameSenseResult, setFrameSenseResult] = useState<FrameSenseAnalysis | null>(null);
+  const [isEnhancingFrameSense, setIsEnhancingFrameSense] = useState<boolean>(false);
 
   const refreshPendingQueue = useCallback(async () => {
     try {
@@ -455,6 +462,14 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
     const gate = await evaluateClientOpticalGate(img, runOodGate);
     setOpticalReport(gate);
 
+    // Run instant on-device 4-layer FrameSense (Comb, Colored Cell Dots, Queen Cells, Bee Census)
+    try {
+      const localFs = runOnDeviceFrameSense(img);
+      setFrameSenseResult(localFs);
+    } catch {
+      setFrameSenseResult(null);
+    }
+
     if (runPollinatorRuntime) {
       try {
         const safety = await runPollinatorRuntime(img);
@@ -464,6 +479,31 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
       }
     } else {
       setSpraySafety(null);
+    }
+  };
+
+  const handleEnhanceFrameSenseWithAi = async () => {
+    if (!selectedFile || !loadedImageRef.current) return;
+    setIsEnhancingFrameSense(true);
+    try {
+      const form = new FormData();
+      form.append("image", selectedFile);
+      form.append("hive_id", hiveId);
+      const base = apiBaseUrl ? apiBaseUrl.replace(/\/+$/, "") : "";
+      const resp = await fetch(`${base}/api/v1/image/framesense`, {
+        method: "POST",
+        headers: authToken ? { Authorization: `Bearer ${authToken}` } : undefined,
+        body: form,
+      });
+      if (resp.ok) {
+        const aiData = await resp.json();
+        const fused = runOnDeviceFrameSense(loadedImageRef.current, aiData);
+        setFrameSenseResult(fused);
+      }
+    } catch {
+      // Keep instant on-device FrameSense result gracefully
+    } finally {
+      setIsEnhancingFrameSense(false);
     }
   };
 
@@ -840,6 +880,17 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
             )}
           </div>
         </div>
+      )}
+
+      {previewUrl && frameSenseResult && (
+        <FrameSensePanel
+          imageUrl={previewUrl}
+          analysis={frameSenseResult}
+          locale={locale}
+          isEnhancingAi={isEnhancingFrameSense}
+          onEnhanceWithAi={isOnline ? () => void handleEnhanceFrameSenseWithAi() : undefined}
+          onRetake={() => fileInputRef.current?.click()}
+        />
       )}
 
       {triageResult && triageResult.miteCrops.length > 0 && (
