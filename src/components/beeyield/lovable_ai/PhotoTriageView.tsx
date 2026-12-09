@@ -15,15 +15,26 @@ import {
   Trash2,
   Clock,
   CheckCircle2,
+  Crown,
+  Microscope,
+  Copy,
+  Check,
+  AlertTriangle,
+  ScanEye,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { useAuth } from "@/contexts/AuthContext";
 import { streamBeeGpt, type CebaLanguage } from "@/lib/beegpt-stream";
-import { compressPhotoForCeba, speakCebaText, stopCebaSpeech } from "@/lib/ceba-image-utils";
+import {
+  compressPhotoForCeba,
+  speakCebaText,
+  stopCebaSpeech,
+  type CompressedPhoto,
+} from "@/lib/ceba-image-utils";
 import MarkdownRenderer from "./MarkdownRenderer";
 
-export type PhotoTriageMode = "brood" | "pests" | "comb" | "bloom";
+export type PhotoTriageMode = "brood" | "pests" | "queen" | "comb" | "bloom" | "pollen";
 
 interface PhotoTriageViewProps {
   isOpen?: boolean;
@@ -41,74 +52,214 @@ interface SavedPhotoScan {
   createdAt: string;
 }
 
+interface ModeCopy {
+  label: string;
+  shortTag: string;
+  desc: string;
+  prompt: string;
+  suggestions: string[];
+}
+
+const SCIENTIFIC_REPORT_SCHEMA_EN =
+  "Structure your scientific report strictly with:\n" +
+  "1. `> **Clinical Verdict & Visual Confidence:**` (High / Moderate / Low — explicitly state any diagnostic limits that require physical or lab confirmation).\n" +
+  "2. **Visual Evidence Matrix** (Markdown table: `Observable Structure | Visual Finding | Scientific Interpretation | Confidence`).\n" +
+  "3. **Differential Diagnosis & Biological Mechanism** (use exact Latin binomials, biological thresholds in °C / % / mm / days).\n" +
+  "4. **Mandatory Field Confirmatory Tests** (e.g., alcohol wash >=2–3% Varroa threshold, matchstick ropiness test for AFB, refractometer <18.5% moisture).\n" +
+  "5. **Prioritized IPM & Zero-Chemical Action Plan** (`Immediate 24h`, `7-Day Follow-Up`, `Prevention`, respecting honey-flow miticide bans and >=12°C brood rules).";
+
+const SCIENTIFIC_REPORT_SCHEMA_SW =
+  "Panga ripoti yako ya kisayansi kwa Kiswahili sanifu kama ifuatavyo:\n" +
+  "1. `> **Uamuzi wa Kitaalamu & Kiwango cha Uhakika:**` (Juu / Wastani / Chini — taja wazi vipimo vya shambani vinavyohitajika kuthibitisha).\n" +
+  "2. **Jedwali la Ushahidi wa Picha** (`Sehemu Inayoonekana | Dalili Kwenye Picha | Tafsiri ya Kisayansi | Uhakika`).\n" +
+  "3. **Uchunguzi Tofautishi & Mekanismu ya Kibiolojia** (tumia majina ya kisayansi na vipimo sahihi vya °C, %, mm, siku).\n" +
+  "4. **Vipimo vya Kuthibitisha Shambani** (mf. kipimo cha pombe cha Varroa >=2–3%, kipimo cha kijiti cha AFB, refractometer <18.5%).\n" +
+  "5. **Mpango wa Hatua za Haraka (Bila Kemikali / IPM)** (`Ndani ya Saa 24`, `Baada ya Siku 7`, `Kinga ya Kudumu`).";
+
 const MODES: {
   id: PhotoTriageMode;
   icon: React.ComponentType<{ className?: string }>;
-  en: { label: string; desc: string; prompt: string };
-  sw: { label: string; desc: string; prompt: string };
+  en: ModeCopy;
+  sw: ModeCopy;
 }[] = [
   {
     id: "brood",
     icon: ShieldAlert,
     en: {
-      label: "Brood & Disease Triage",
-      desc: "Varroa, AFB/EFB Foulbrood, Chalkbrood, Sacbrood, queen cells & brood pattern",
+      label: "Brood Pathology (WOAH)",
+      shortTag: "AFB / EFB / Varroa",
+      desc: "Paenibacillus larvae, Melissococcus plutonius, Chalkbrood, Sacbrood, Varroa & DWV",
       prompt:
-        "Perform a clinical East African apiculture brood & disease photo triage on this image. Inspect for Varroa destructor mites, Deformed Wing Virus, American/European Foulbrood (AFB/EFB), Chalkbrood, Sacbrood, spotty brood pattern, or swarm/supersedure queen cells. Provide: (1) Severity callout, (2) Visual Findings table, (3) Likely Diagnosis & differential causes, and (4) a 4-step Zero-Chemical / IPM Field Action Checklist (respecting honey-flow miticide rules and >=12°C brood rules).",
+        "Conduct a scientific WOAH-aligned honeybee brood pathology triage on this image. Evaluate capped brood uniformity (% solidity vs target >=85%), sunken/greasy/perforated cappings, larval posture/color, chalkbrood mummies (Ascosphaera apis), sacbrood fluid sacs, phoretic Varroa destructor mites, and Deformed Wing Virus (DWV).",
+      suggestions: [
+        "Differentiate AFB (Paenibacillus larvae) vs EFB vs Sacbrood from these cappings",
+        "Estimate brood pattern solidity (%) and diagnose shotgun/spotty brood causes",
+        "Screen adult workers & uncapped cells for phoretic Varroa destructor & DWV",
+        "Check for chilled brood / Chalkbrood (Ascosphaera apis) after cool rains",
+      ],
     },
     sw: {
-      label: "Magonjwa ya Mzinga & Mayai",
-      desc: "Varroa, Foulbrood (AFB/EFB), Chalkbrood, malkia, na mpangilio wa mayai",
+      label: "Magonjwa ya Mayai (WOAH)",
+      shortTag: "AFB / EFB / Varroa",
+      desc: "Foulbrood (AFB/EFB), Chalkbrood, Sacbrood, Varroa na mabawa yaliyoharibika",
       prompt:
-        "Fanya uchunguzi wa kitaalamu wa picha hii ya sega na mayai ya nyuki kwa mazingira ya Afrika Mashariki. Kagua dalili za Varroa, mabawa yaliyoharibika (DWV), Foulbrood (AFB/EFB), Chalkbrood, Sacbrood, mpangilio hafifu wa mayai, au seli za malkia. Toa kwa Kiswahili sanifu: (1) Muhtasari wa Hali/Hatari, (2) Jedwali la Dalili Zinazoonekana, (3) Uchunguzi na Sababu Zinazoweza Kuwa, na (4) Orodha ya Hatua 4 za Kuchukua Shambani (ukizingatia kuzuia dawa za kemikali wakati wa msimu wa asali).",
+        "Fanya uchunguzi wa kisayansi wa magonjwa ya mayai na mabuu ya nyuki (kwa viwango vya WOAH) kwenye picha hii. Tathmini ushikamani wa mayai (% lengo >=85%), vifuniko vilivyodidimia au kutobolewa, rangi ya mabuu, Chalkbrood (Ascosphaera apis), Sacbrood, kupe wa Varroa destructor, na virusi vya mabawa (DWV).",
+      suggestions: [
+        "Tofautisha AFB (American Foulbrood), EFB na Sacbrood kutokana na vifuniko hivi",
+        "Kadiria ushikamani wa mayai (%) na sababu za mayai kuwa na matundu mengi",
+        "Kagua nyuki na seli wazi kuona dalili za Varroa destructor na DWV",
+        "Angalia dalili za baridi ya mayai / Chalkbrood baada ya mvua za baridi",
+      ],
     },
   },
   {
     id: "pests",
     icon: Bug,
     en: {
-      label: "Pests & Predators",
-      desc: "Wax moth webbing, Small Hive Beetle (SHB), siafu ants, termites & honey badger",
+      label: "Entomology & Pests",
+      shortTag: "SHB / Wax Moth / Siafu",
+      desc: "Aethina tumida, Galleria mellonella, Dorylus siafu, termites, Braula & honey badger",
       prompt:
-        "Analyze this apiary/comb photo for East African hive pests and predators: Greater/Lesser Wax Moth (Galleria mellonella webbing/larvae), Small Hive Beetle (Aethina tumida larvae/slime), safari ants (siafu), termites (mchwa), or honey-badger (nyegere) damage. Give a severity verdict, visual evidence table, and a zero-chemical mechanical biosecurity action plan (grease leg moats, galvanized shields, comb hygiene).",
+        "Perform an East African entomological pest & predator triage on this image. Screen for Small Hive Beetle (Aethina tumida adults, larvae, fermented slime), Greater/Lesser Wax Moth (Galleria mellonella silk galleries & dark frass), safari ants (Dorylus spp. / siafu), termites (Macrotermes), Braula coeca, or honey-badger (Mellivora capensis) structural damage.",
+      suggestions: [
+        "Identify whether this comb damage is Wax Moth (Galleria) or Small Hive Beetle (SHB)",
+        "Assess risk of honey fermentation/slime from Aethina tumida larvae",
+        "Recommend zero-chemical mechanical defenses for siafu, termites & honey badger",
+        "Determine if this comb can be salvaged or must be rendered/frozen immediately",
+      ],
     },
     sw: {
-      label: "Wadudu & Maadui (Siafu/Nondo)",
-      desc: "Nondo wa nta, mende wa mzinga (SHB), siafu, mchwa na nyegere",
+      label: "Wadudu & Maadui",
+      shortTag: "SHB / Nondo / Siafu",
+      desc: "Mende wa mzinga (SHB), nondo wa nta, siafu, mchwa na nyegere",
       prompt:
-        "Chambua picha hii kutambua wadudu na maadui wa mizinga Afrika Mashariki: Nondo wa nta (wax moth), Mende wa mzinga (SHB), siafu, mchwa, au uharibifu wa nyegere. Toa kwa Kiswahili: muhtasari wa hatari, jedwali la ushahidi kwenye picha, na hatua za asili bila kemikali za kuwadhibiti mara moja (vikombe vya grisi/oil, bati laini la nyegere, usafi wa sega).",
+        "Fanya uchunguzi wa kisayansi wa wadudu na maadui wa mizinga Afrika Mashariki kwenye picha hii: Mende wa mzinga (Aethina tumida), Nondo wa nta (Galleria mellonella), siafu (Dorylus), mchwa, au uharibifu wa nyegere (Mellivora capensis).",
+      suggestions: [
+        "Tambua kama uharibifu huu ni wa Nondo wa nta (Wax Moth) au Mende wa mzinga (SHB)",
+        "Tathmini hatari ya asali kuchacha kutokana na mabuu ya SHB",
+        "Pendekeza ulinzi wa asili bila kemikali dhidi ya siafu, mchwa na nyegere",
+        "Je, sega hili linaweza kuokolewa au linapaswa kuyeyushwa/kugandishwa mara moja?",
+      ],
+    },
+  },
+  {
+    id: "queen",
+    icon: Crown,
+    en: {
+      label: "Queen & Colony Biology",
+      shortTag: "Queen Cells / Subspecies",
+      desc: "Queen spotting, swarm vs supersedure cells, laying workers & A. m. scutellata cues",
+      prompt:
+        "Analyze this frame/colony photo for queen biology and reproductive state. Check for queen presence/retinue, differentiate swarm cells (bottom-bar peanut cups) vs emergency/supersedure cells (mid-comb), detect laying worker signs (multiple eggs per cell or domed bullet drone brood in worker cells), and note East African subspecies morphological cues (A. m. scutellata vs monticola/litorea).",
+      suggestions: [
+        "Differentiate swarm queen cells vs supersedure/emergency cells on this frame",
+        "Check for laying-worker signs (multiple eggs / bullet drone brood) vs fertile queen",
+        "Help locate the queen and evaluate colony population & frames-per-acre strength",
+        "Assess whether this colony is preparing to swarm or abscond in East African heat",
+      ],
+    },
+    sw: {
+      label: "Biolojia ya Malkia & Kundi",
+      shortTag: "Seli za Malkia",
+      desc: "Kumtambua malkia, seli za kuhama vs kubadilisha malkia, na nguvu ya kundi",
+      prompt:
+        "Chambua picha hii ya fremu/nyuki kuangalia hali ya malkia na uzazi wa kundi. Tofautisha seli za malkia za kugawanyika (swarm cells) na za dharura (supersedure/emergency), kagua dalili za nyuki wafanyakazi kutaga mayai (laying workers), na kadiria nguvu ya kundi (fremu za nyuki).",
+      suggestions: [
+        "Tofautisha seli za malkia za kugawanyika (swarm) na seli za dharura (supersedure)",
+        "Kagua dalili za laying workers (mayai mengi kwenye seli moja / seli za dume)",
+        "Nisaidie kumtambua malkia na kukadiria nguvu ya kundi kwa uchavushaji",
+        "Je, kundi hili lina dalili za kutaka kugawanyika au kuhama (absconding)?",
+      ],
     },
   },
   {
     id: "comb",
     icon: Droplets,
     en: {
-      label: "Comb & Harvest Readiness",
-      desc: "Capped honey %, moisture/fermentation risk & 50/50 ethical harvest check",
+      label: "Comb & EAS 36 Honey",
+      shortTag: "Capping % / Moisture",
+      desc: "Capped-cell ratio (>=75%), fermentation risk, comb age & 50/50 ethical harvest",
       prompt:
-        "Evaluate this honeycomb photo for harvest readiness under KEBS / EAS 36 and BeeYield's 50/50 Ethical Harvest Rule. Estimate the percentage of capped honey cells (target >=75% capped before harvesting), flag any unripe/high-moisture risk (>18.5–20%), check for brood mixed in honey comb or smoke discoloration, and provide a clear Harvest / Wait verdict with step-by-step cold-extraction (<35°C) instructions.",
+        "Perform a quantitative honeycomb & harvest-readiness assessment under East African Standard EAS 36 / KEBS and BeeYield's 50/50 Ethical Harvest Rule. Estimate % capped honey cells (target >=75–80%), evaluate moisture/fermentation risk (target 16.5–18.5%, max <=20%), assess comb age/darkening for wax rotation, check for brood contamination, and verify cold-extraction (<35°C) readiness.",
+      suggestions: [
+        "Estimate % capped honey cells and give a Harvest vs Wait verdict (EAS 36)",
+        "Check if comb darkness/cocoon buildup means it is time to rotate out old brood comb",
+        "Evaluate honey + beebread reserves for surviving Kiangazi dry dearth (50/50 rule)",
+        "Check for smoke discoloration, wax defects, or unripe high-moisture nectar cells",
+      ],
     },
     sw: {
-      label: "Sega & Utayari wa Mavuno",
-      desc: "Asilimia ya sega zilizofungwa (>=75%), unyevu wa asali na kanuni ya 50/50",
+      label: "Sega & Ubora wa Asali (EAS 36)",
+      shortTag: "% Kufungwa / Unyevu",
+      desc: "Asilimia ya vyumba vilivyofungwa (>=75%), unyevu, umri wa sega na kanuni ya 50/50",
       prompt:
-        "Tathmini picha hii ya sega la asali kuona kama iko tayari kuvunwa kulingana na viwango vya KEBS / EAS 36 na Kanuni ya BeeYield 50/50. Kadiria asilimia ya vyumba vilivyofungwa kwa nta (lengo >=75%), onya kama kuna hatari ya unyevu mwingi (>18.5–20%) au kuchanganya mayai na asali, kisha toa uamuzi wa Vuna / Subiri pamoja na hatua za kukamua kwa baridi (<35°C).",
+        "Fanya tathmini ya kisayansi ya sega la asali kwa viwango vya KEBS / EAS 36 na Kanuni ya BeeYield 50/50. Kadiria asilimia ya vyumba vilivyofungwa kwa nta (lengo >=75–80%), hatari ya unyevu/kuchacha (>18.5–20%), umri wa sega kwa kubadilisha nta, na utayari wa kukamua kwa baridi (<35°C).",
+      suggestions: [
+        "Kadiria asilimia (%) ya sega lililofungwa na toa uamuzi wa Vuna au Subiri (EAS 36)",
+        "Angalia kama rangi nyeusi ya sega inaonyesha muda wa kubadilisha sega kuukuu",
+        "Tathmini akiba ya asali na chavua (beebread) kuhimili kiangazi (kanuni ya 50/50)",
+        "Kagua dalili za moshi mwingi au nekta mbichi yenye unyevu mwingi",
+      ],
     },
   },
   {
     id: "bloom",
     icon: Flower2,
     en: {
-      label: "Bloom & Pollination Stage",
-      desc: "Mango panicles (10–15% open), avocado, citrus, macadamia & spray timing",
+      label: "Floral Phenology & Crops",
+      shortTag: "Anthesis % / Hives/Acre",
+      desc: "Mango panicles, avocado Type A/B, macadamia, coffee, citrus & 48h spray safety",
       prompt:
-        "Inspect this East African crop blossom/orchard photo (e.g., mango panicles, avocado, citrus, macadamia, coffee, sunflower, or cucurbits) for precision pollination timing. Identify the crop if visible, estimate bloom opening percentage (e.g., 10–15% ideal hive placement trigger), recommend calibrated strong hives/acre (frames-per-acre), and provide mandatory 48-hour bloom spray-safety guidance.",
+        "Conduct a precision pollination & floral phenology assessment on this crop blossom photo. Identify the crop species if visible (e.g., Mangifera indica, Persea americana, Macadamia, Coffea arabica, Citrus, Helianthus annuus, Cucurbitaceae), estimate anthesis opening % (10–15% ideal hive placement trigger), calculate recommended strong hives/acre (frames-per-acre), and state the mandatory 48-hour bloom spray-safety protocol.",
+      suggestions: [
+        "Estimate mango panicle anthesis (%) and confirm exact hive placement day",
+        "Assess avocado bloom stage (Type A/B synchrony) and hives/acre stocking rate",
+        "Evaluate flower health, heat/drought abortion risk & competing orchard weeds",
+        "Generate a 48-hour bloom spray-safety & Bee Flight Hours coordination plan",
+      ],
     },
     sw: {
-      label: "Maua & Muda wa Uchavushaji",
-      desc: "Maua ya maembe (10–15%), parachichi, machungwa, makadamia na usalama wa dawa",
+      label: "Maua & Sayansi ya Uchavushaji",
+      shortTag: "% Maua / Mizinga/Ekari",
+      desc: "Maua ya maembe, parachichi, makadamia, kahawa, machungwa na tahadhari ya dawa",
       prompt:
-        "Kagua picha hii ya maua ya mazao ya Afrika Mashariki (maembe, parachichi, machungwa, makadamia, kahawa, alizeti au matikiti) kwa ajili ya uchavushaji sahihi. Tambua zao ikiwa linaonekana, kadiria asilimia ya maua yaliyofunguka (lengo 10–15% kuweka mizinga), pendekeza idadi ya mizinga yenye nguvu kwa ekari, na toa tahadhari ya kutopuliza dawa za wadudu wakati wa maua.",
+        "Fanya tathmini ya kisayansi ya hatua ya maua (floral phenology) kwa uchavushaji sahihi. Tambua zao ikiwa linaonekana (maembe, parachichi, makadamia, kahawa, machungwa, alizeti au matikiti), kadiria asilimia ya maua yaliyofunguka (lengo 10–15% kuweka mizinga), pendekeza mizinga yenye nguvu kwa ekari, na eleza kanuni ya masaa 48 ya kutopuliza dawa.",
+      suggestions: [
+        "Kadiria asilimia (%) ya maua ya maembe yaliyofunguka na siku sahihi ya kuweka mizinga",
+        "Tathmini maua ya parachichi (Type A/B) na idadi ya mizinga kwa ekari",
+        "Angalia afya ya maua, hatari ya joto/ukame, na magugu yanayoshindana na zao",
+        "Andaa mpango wa masaa 48 ya usalama wa dawa na saa bora za nyuki kuruka",
+      ],
+    },
+  },
+  {
+    id: "pollen",
+    icon: Microscope,
+    en: {
+      label: "Pollen & Forage Palynology",
+      shortTag: "Botanical Source / Protein",
+      desc: "Corbicular pollen color spectrum, East African flora families & colony nutrition",
+      prompt:
+        "Perform an East African palynological visual screening of the pollen pellets (corbicular loads) or stored beebread cells in this image. Classify observed pollen color bands, map them to plausible East African botanical families (e.g., Acacia/Fabaceae pale yellow-cream, Croton olive-yellow, Asteraceae/Sunflower bright orange-gold, Eucalyptus cream-grey, Zea mays pale yellow), score polyfloral protein diversity, and advise on dearth nutrition or Panda Miti forage planting.",
+      suggestions: [
+        "Map these pollen/beebread colors to likely East African botanical families",
+        "Score polyfloral protein diversity (monoculture stress vs balanced diet)",
+        "Check if stored beebread is sufficient for brood rearing or needs supplementation",
+        "Recommend native East African bee trees (Acacia, Croton, Grevillea, Melia) to fill forage gaps",
+      ],
+    },
+    sw: {
+      label: "Chavua & Lishe ya Nyuki",
+      shortTag: "Chanzo cha Mimea",
+      desc: "Rangi za chavua (beebread), familia za mimea Afrika Mashariki na lishe ya kundi",
+      prompt:
+        "Fanya uchunguzi wa kisayansi wa rangi za chavua (pollen / beebread) kwenye picha hii kwa mazingira ya Afrika Mashariki. Oanisha rangi za chavua na mimea inayowezekana (Acacia, Croton, Alizeti, Eucalyptus, Mahindi), kadiria utofauti wa protini kwa kundi, na pendekeza lishe au upandaji wa miti ya asili (Panda Miti).",
+      suggestions: [
+        "Oanisha rangi hizi za chavua/beebread na mimea ya Afrika Mashariki inayowezekana",
+        "Tathmini utofauti wa protini (lishe ya mmea mmoja vs mchanganyiko bora)",
+        "Je, akiba hii ya chavua inatosha kulea mayai au nyuki wanahitaji msaada?",
+        "Pendekeza miti ya asili ya nyuki (Acacia, Croton, Grevillea, Melia) kujaza pengo la malisho",
+      ],
     },
   },
 ];
@@ -132,7 +283,7 @@ function loadScans(userId: string): SavedPhotoScan[] {
 function saveScans(userId: string, list: SavedPhotoScan[]) {
   if (typeof window === "undefined") return;
   try {
-    localStorage.setItem(scansKey(userId), JSON.stringify(list.slice(0, 12)));
+    localStorage.setItem(scansKey(userId), JSON.stringify(list.slice(0, 15)));
   } catch {
     // ignore quota errors
   }
@@ -144,11 +295,15 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
 
   const [lang, setLang] = useState<CebaLanguage>("en");
   const [mode, setMode] = useState<PhotoTriageMode>("brood");
-  const [photo, setPhoto] = useState<{ dataUrl: string; mimeType: string; sizeKb: number } | null>(null);
+  const [photo, setPhoto] = useState<CompressedPhoto | null>(null);
   const [note, setNote] = useState("");
+  const [hiveType, setHiveType] = useState<"Langstroth" | "KTBH" | "Kenyan Log" | "Orchard / Crop">("Langstroth");
+  const [ambientTemp, setAmbientTemp] = useState("");
+  const [county, setCounty] = useState("");
   const [report, setReport] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
+  const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<SavedPhotoScan[]>([]);
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
@@ -162,6 +317,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
   if (!isOpen && !embedded) return null;
 
   const activeMode = MODES.find((m) => m.id === mode) || MODES[0];
+  const activeCopy = activeMode[lang];
 
   const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -172,25 +328,40 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
       return;
     }
     try {
-      const compressed = await compressPhotoForCeba(file, 1024, 0.82);
-      setPhoto({ dataUrl: compressed.dataUrl, mimeType: compressed.mimeType, sizeKb: compressed.sizeKb });
+      const compressed = await compressPhotoForCeba(file, 1024, 0.84);
+      setPhoto(compressed);
       setReport("");
     } catch {
       toast.error(lang === "sw" ? "Imeshindikana kusoma picha." : "Failed to process image.");
     }
   };
 
-  const runAnalysis = async () => {
+  const runAnalysis = async (customFocus?: string) => {
     if (!photo || analyzing) return;
     setAnalyzing(true);
     setReport("");
     stopCebaSpeech();
     setSpeaking(false);
 
-    const basePrompt = activeMode[lang].prompt;
-    const fullPrompt = note.trim()
-      ? `${basePrompt}\n\nFarmer Field Note: ${note.trim()}`
-      : basePrompt;
+    const schema = lang === "sw" ? SCIENTIFIC_REPORT_SCHEMA_SW : SCIENTIFIC_REPORT_SCHEMA_EN;
+    const focusText = (customFocus || note).trim();
+    const fieldMeta = [
+      `System/Subject: ${hiveType}`,
+      ambientTemp.trim() ? `Ambient Temp: ${ambientTemp.trim()}°C` : null,
+      county.trim() ? `East African County/Region: ${county.trim()}` : null,
+      `Optical Quality Gate: ${photo.optical.verdict} (Sharpness ${photo.optical.sharpnessScore}/100, Luminance ${photo.optical.brightnessScore}/100, ${photo.width}x${photo.height}px)`,
+    ]
+      .filter(Boolean)
+      .join(" | ");
+
+    const fullPrompt = [
+      activeCopy.prompt,
+      focusText ? `\nSpecific Clinical Question / Field Note: ${focusText}` : "",
+      `\nField Metadata: ${fieldMeta}`,
+      `\n${schema}`,
+    ]
+      .filter(Boolean)
+      .join("\n");
 
     let finalReport = "";
     try {
@@ -212,18 +383,18 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
           id: `photo_${Date.now()}`,
           mode,
           lang,
-          note: note.trim(),
+          note: focusText,
           preview: photo.dataUrl,
           report: finalReport,
           createdAt: new Date().toISOString(),
         };
-        const nextHistory = [entry, ...history].slice(0, 12);
+        const nextHistory = [entry, ...history].slice(0, 15);
         setHistory(nextHistory);
         saveScans(userId, nextHistory);
-        toast.success(lang === "sw" ? "Uchambuzi wa picha umekamilika!" : "Photo triage complete!");
+        toast.success(lang === "sw" ? "Uchambuzi wa BeeVision umekamilika!" : "BeeVision scientific analysis complete!");
       }
     } catch (err: any) {
-      toast.error(err?.message || (lang === "sw" ? "Uchambuzi umeshindikana." : "Photo analysis failed."));
+      toast.error(err?.message || (lang === "sw" ? "Uchambuzi umeshindikana." : "BeeVision analysis failed."));
     } finally {
       setAnalyzing(false);
     }
@@ -240,28 +411,52 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
     if (ok) setSpeaking(true);
   };
 
+  const copyReport = async () => {
+    if (!report.trim()) return;
+    try {
+      await navigator.clipboard.writeText(report);
+      setCopied(true);
+      toast.success(lang === "sw" ? "Ripoti imenakiliwa" : "Scientific report copied");
+      setTimeout(() => setCopied(false), 1800);
+    } catch {
+      toast.error(lang === "sw" ? "Imeshindikana kunakili" : "Could not copy report");
+    }
+  };
+
   const deleteScan = (id: string) => {
     const next = history.filter((h) => h.id !== id);
     setHistory(next);
     saveScans(userId, next);
   };
 
+  const opticalBadgeTone =
+    photo?.optical.verdict === "Optimal"
+      ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+      : photo?.optical.verdict === "Fair"
+        ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+        : "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30";
+
   const body = (
     <div className="flex flex-col h-full bg-background text-foreground overflow-hidden">
       {/* Header */}
-      <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-border bg-card/80 backdrop-blur-sm">
+      <div className="flex items-center justify-between gap-2 px-4 sm:px-6 py-3.5 border-b border-border bg-card/85 backdrop-blur-sm">
         <div className="flex items-center gap-2.5 min-w-0">
           <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-amber-500 to-emerald-600 text-white flex items-center justify-center shadow-sm shrink-0">
-            <Camera className="w-4 h-4" />
+            <ScanEye className="w-4 h-4" />
           </div>
           <div className="min-w-0">
-            <h2 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
-              {lang === "sw" ? "Uchambuzi wa Picha za Mzinga (CEBA Vision)" : "CEBA AI Photo Triage & Comb Vision"}
-            </h2>
+            <div className="flex items-center gap-2">
+              <h2 className="text-sm sm:text-base font-extrabold tracking-tight truncate">
+                {lang === "sw" ? "BeeVision — Uchambuzi wa Kisayansi wa Picha" : "BeeVision — Scientific Apiculture Vision"}
+              </h2>
+              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                WOAH + EAS 36
+              </span>
+            </div>
             <p className="text-[11px] text-muted-foreground truncate">
               {lang === "sw"
-                ? "Tambua magonjwa, wadudu (siafu/nondo), utayari wa asali, na hatua ya maua papo hapo"
-                : "Instant East African brood disease, pest, comb harvest & crop bloom diagnosis"}
+                ? "Kipimo cha ubora wa picha, uchunguzi wa magonjwa, wadudu, malkia, asali, maua na chavua"
+                : "On-device optical quality gate + differential pathology, entomology, queen, honey & floral analysis"}
             </p>
           </div>
         </div>
@@ -289,7 +484,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
               type="button"
               onClick={onClose}
               className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground"
-              aria-label="Close photo triage"
+              aria-label="Close BeeVision"
             >
               <X className="w-4 h-4" />
             </button>
@@ -299,13 +494,13 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
 
       {/* Main Scrollable Content */}
       <div className="flex-1 overflow-y-auto p-4 sm:p-6">
-        <div className="max-w-5xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
-          {/* Left Column: Capture + Mode Selector */}
+        <div className="max-w-6xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-5">
+          {/* Left Column: 6 Scientific Modes + Capture + Optical Gate */}
           <div className="lg:col-span-5 space-y-4">
-            {/* Diagnostic Mode Grid */}
+            {/* 6 Scientific Diagnostic Modes */}
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                {lang === "sw" ? "1. Chagua Aina ya Uchunguzi" : "1. Select Diagnostic Mode"}
+                {lang === "sw" ? "1. Chagua Moduli ya Kisayansi (6)" : "1. Select Scientific Diagnostic Module (6)"}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {MODES.map((m) => {
@@ -316,54 +511,81 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                       key={m.id}
                       type="button"
                       onClick={() => setMode(m.id)}
-                      className={`text-left p-3 rounded-xl border transition-all ${
+                      className={`text-left p-2.5 rounded-xl border transition-all ${
                         active
                           ? "border-amber-500 bg-amber-500/10 shadow-xs"
                           : "border-border bg-card hover:border-amber-500/40"
                       }`}
                     >
-                      <Icon className={`w-4 h-4 mb-1.5 ${active ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
+                      <div className="flex items-center justify-between gap-1 mb-1">
+                        <Icon className={`w-4 h-4 ${active ? "text-amber-600 dark:text-amber-400" : "text-muted-foreground"}`} />
+                        <span className="text-[9px] font-bold uppercase tracking-wide text-muted-foreground truncate">
+                          {m[lang].shortTag}
+                        </span>
+                      </div>
                       <p className="text-xs font-bold text-foreground leading-tight">{m[lang].label}</p>
-                      <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{m[lang].desc}</p>
+                      <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-2">{m[lang].desc}</p>
                     </button>
                   );
                 })}
               </div>
             </div>
 
-            {/* Camera / Upload Box */}
+            {/* Camera / Upload + On-Device Optical Quality Gate */}
             <div className="rounded-2xl border border-dashed border-border bg-card/60 p-4 space-y-3">
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                {lang === "sw" ? "2. Piga au Pakia Picha" : "2. Snap or Upload Field Photo"}
+                {lang === "sw" ? "2. Piga au Pakia Picha + Kipimo cha Ubora" : "2. Capture / Upload + Optical Quality Gate"}
               </p>
 
               <input ref={cameraInputRef} type="file" accept="image/*" capture="environment" onChange={handleFile} className="hidden" />
               <input ref={galleryInputRef} type="file" accept="image/*" onChange={handleFile} className="hidden" />
 
               {photo ? (
-                <div className="relative rounded-xl overflow-hidden border border-border bg-black/5">
-                  <img src={photo.dataUrl} alt="Field scan preview" className="w-full max-h-60 object-cover" />
-                  <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/70 text-white text-[10px] font-semibold">
-                    {photo.sizeKb} KB · JPEG
+                <div className="space-y-2.5">
+                  <div className="relative rounded-xl overflow-hidden border border-border bg-black/5">
+                    <img src={photo.dataUrl} alt="BeeVision field scan" className="w-full max-h-56 object-cover" />
+                    <div className="absolute bottom-2 left-2 px-2 py-0.5 rounded-md bg-black/75 text-white text-[10px] font-semibold">
+                      {photo.width}×{photo.height}px · {photo.sizeKb} KB
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setPhoto(null);
+                        setReport("");
+                      }}
+                      className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/75 text-white hover:bg-red-600 transition-colors"
+                      aria-label="Remove image"
+                    >
+                      <X className="w-3.5 h-3.5" />
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setPhoto(null);
-                      setReport("");
-                    }}
-                    className="absolute top-2 right-2 p-1.5 rounded-lg bg-black/70 text-white hover:bg-red-600 transition-colors"
-                    aria-label="Remove image"
-                  >
-                    <X className="w-3.5 h-3.5" />
-                  </button>
+
+                  {/* On-device Laplacian Sharpness & Luminance Telemetry Strip */}
+                  <div className={`rounded-xl border p-2.5 text-[11px] space-y-1.5 ${opticalBadgeTone}`}>
+                    <div className="flex items-center justify-between font-bold">
+                      <span className="inline-flex items-center gap-1">
+                        {photo.optical.verdict === "Blurry / Low-Light" ? (
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                        ) : (
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                        )}
+                        Optical Gate: {photo.optical.verdict}
+                      </span>
+                      <span>
+                        Sharp {photo.optical.sharpnessScore} · Light {photo.optical.brightnessScore} · Contrast {photo.optical.contrastScore}
+                      </span>
+                    </div>
+                    <p className="text-[10px] opacity-90">
+                      {lang === "sw" ? photo.optical.guidanceSw : photo.optical.guidanceEn}
+                    </p>
+                  </div>
                 </div>
               ) : (
                 <div className="grid grid-cols-2 gap-2.5">
                   <button
                     type="button"
                     onClick={() => cameraInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center gap-1.5 py-6 px-3 rounded-xl border border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 text-foreground transition-colors"
+                    className="flex flex-col items-center justify-center gap-1.5 py-5 px-3 rounded-xl border border-amber-500/30 bg-amber-500/5 hover:bg-amber-500/10 text-foreground transition-colors"
                   >
                     <Camera className="w-6 h-6 text-amber-600 dark:text-amber-400" />
                     <span className="text-xs font-bold">{lang === "sw" ? "Piga Picha" : "Open Camera"}</span>
@@ -371,7 +593,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                   <button
                     type="button"
                     onClick={() => galleryInputRef.current?.click()}
-                    className="flex flex-col items-center justify-center gap-1.5 py-6 px-3 rounded-xl border border-border bg-background hover:bg-muted/60 text-foreground transition-colors"
+                    className="flex flex-col items-center justify-center gap-1.5 py-5 px-3 rounded-xl border border-border bg-background hover:bg-muted/60 text-foreground transition-colors"
                   >
                     <Upload className="w-6 h-6 text-emerald-600 dark:text-emerald-400" />
                     <span className="text-xs font-bold">{lang === "sw" ? "Chagua Picha" : "Upload Photo"}</span>
@@ -379,16 +601,67 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                 </div>
               )}
 
+              {/* Scientific Field Metadata Row */}
+              <div className="grid grid-cols-3 gap-1.5">
+                <select
+                  value={hiveType}
+                  onChange={(e) => setHiveType(e.target.value as any)}
+                  className="rounded-lg border border-border bg-background px-2 py-1.5 text-[11px] outline-none focus:border-amber-500"
+                  aria-label="Hive or subject type"
+                >
+                  <option value="Langstroth">Langstroth</option>
+                  <option value="KTBH">KTBH</option>
+                  <option value="Kenyan Log">Kenyan Log</option>
+                  <option value="Orchard / Crop">Orchard / Crop</option>
+                </select>
+                <input
+                  value={ambientTemp}
+                  onChange={(e) => setAmbientTemp(e.target.value)}
+                  placeholder={lang === "sw" ? "Joto °C" : "Temp °C"}
+                  className="rounded-lg border border-border bg-background px-2 py-1.5 text-[11px] outline-none focus:border-amber-500"
+                />
+                <input
+                  value={county}
+                  onChange={(e) => setCounty(e.target.value)}
+                  placeholder={lang === "sw" ? "Kaunti (Makueni)" : "County (Makueni)"}
+                  className="rounded-lg border border-border bg-background px-2 py-1.5 text-[11px] outline-none focus:border-amber-500"
+                />
+              </div>
+
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
                 placeholder={
                   lang === "sw"
-                    ? "Maelezo ya ziada (mf. Mzinga KIB-04, joto kali, maembe Makueni)..."
-                    : "Optional note (e.g. Hive KIB-04, dryland heat, Makueni mango block)..."
+                    ? "Swali la ziada au dalili za shambani (mf. harufu mbaya, nyuki wakali)..."
+                    : "Optional clinical note (e.g., sour odor, bearding at entrance, 15% mango bloom)..."
                 }
                 className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs outline-none focus:border-amber-500"
               />
+
+              {/* Clickable Scientific Suggestions for Current Mode */}
+              <div className="space-y-1.5">
+                <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                  {lang === "sw" ? "Mapendekezo ya Kisayansi (Bofya Kuchambua):" : "Scientific Diagnostic Suggestions (Tap to Apply):"}
+                </p>
+                <div className="flex flex-wrap gap-1.5">
+                  {activeCopy.suggestions.map((sug) => (
+                    <button
+                      key={sug}
+                      type="button"
+                      onClick={() => {
+                        setNote(sug);
+                        if (photo && !analyzing) {
+                          void runAnalysis(sug);
+                        }
+                      }}
+                      className="text-left text-[10px] leading-snug px-2.5 py-1.5 rounded-lg border border-border bg-background hover:border-amber-500/60 hover:bg-amber-500/5 text-foreground/90 transition-colors"
+                    >
+                      {sug}
+                    </button>
+                  ))}
+                </div>
+              </div>
 
               <Button
                 type="button"
@@ -399,12 +672,12 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                 {analyzing ? (
                   <>
                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                    {lang === "sw" ? "CEBA AI inachambua picha..." : "CEBA AI analyzing photo..."}
+                    {lang === "sw" ? "BeeVision inachambua kisayansi..." : "BeeVision running scientific analysis..."}
                   </>
                 ) : (
                   <>
-                    <Sparkles className="w-4 h-4 mr-2" />
-                    {lang === "sw" ? "Chambua Picha na CEBA AI" : "Run CEBA AI Photo Analysis"}
+                    <Microscope className="w-4 h-4 mr-2" />
+                    {lang === "sw" ? "Fanya Uchambuzi wa Kisayansi" : "Run BeeVision Scientific Analysis"}
                   </>
                 )}
               </Button>
@@ -415,16 +688,30 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
               <div className="rounded-2xl border border-border bg-card p-3.5 space-y-2">
                 <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                   <Clock className="w-3.5 h-3.5 text-amber-500" />
-                  {lang === "sw" ? `Uchambuzi wa Hivi Karibuni (${history.length})` : `Recent Scans (${history.length})`}
+                  {lang === "sw" ? `Historia ya Uchambuzi (${history.length})` : `Recent Scientific Scans (${history.length})`}
                 </p>
-                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                <div className="space-y-1.5 max-h-44 overflow-y-auto">
                   {history.map((item) => (
                     <div
                       key={item.id}
                       onClick={() => {
                         setMode(item.mode);
                         setLang(item.lang);
-                        setPhoto({ dataUrl: item.preview, mimeType: "image/jpeg", sizeKb: Math.round((item.preview.length * 0.75) / 1024) });
+                        setPhoto({
+                          dataUrl: item.preview,
+                          mimeType: "image/jpeg",
+                          width: 1024,
+                          height: 768,
+                          sizeKb: Math.round((item.preview.length * 0.75) / 1024),
+                          optical: {
+                            sharpnessScore: 72,
+                            brightnessScore: 55,
+                            contrastScore: 60,
+                            verdict: "Optimal",
+                            guidanceEn: "Loaded from saved scan history.",
+                            guidanceSw: "Imepakiwa kutoka historia ya uchambuzi.",
+                          },
+                        });
                         setNote(item.note);
                         setReport(item.report);
                       }}
@@ -457,51 +744,95 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
             )}
           </div>
 
-          {/* Right Column: Diagnosis Output */}
+          {/* Right Column: Scientific Report Output */}
           <div className="lg:col-span-7">
-            <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 min-h-[380px] flex flex-col">
-              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-border/70">
+            <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 min-h-[440px] flex flex-col">
+              <div className="flex items-center justify-between gap-2 pb-3 mb-3 border-b border-border/70 flex-wrap">
                 <div className="flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                  <Microscope className="w-4 h-4 text-emerald-500" />
                   <h3 className="text-sm font-bold">
-                    {lang === "sw" ? "Ripoti ya Uchambuzi wa CEBA AI" : "CEBA AI Visual Triage Report"}
+                    {lang === "sw" ? "Ripoti ya Kisayansi ya BeeVision" : "BeeVision Scientific Triage Report"}
                   </h3>
                 </div>
                 {report && (
-                  <button
-                    type="button"
-                    onClick={toggleSpeak}
-                    className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-border hover:bg-muted transition-colors"
-                  >
-                    {speaking ? <VolumeX className="w-3.5 h-3.5 text-amber-500" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-600" />}
-                    {speaking
-                      ? lang === "sw"
-                        ? "Simamisha"
-                        : "Stop"
-                      : lang === "sw"
-                        ? "Sikiliza kwa Kiswahili"
-                        : "Read Aloud"}
-                  </button>
+                  <div className="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void copyReport()}
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border border-border hover:bg-muted transition-colors"
+                    >
+                      {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
+                      {copied ? (lang === "sw" ? "Imenakiliwa" : "Copied") : lang === "sw" ? "Nakili" : "Copy"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={toggleSpeak}
+                      className="inline-flex items-center gap-1.5 text-xs font-semibold px-2.5 py-1 rounded-lg border border-border hover:bg-muted transition-colors"
+                    >
+                      {speaking ? <VolumeX className="w-3.5 h-3.5 text-amber-500" /> : <Volume2 className="w-3.5 h-3.5 text-emerald-600" />}
+                      {speaking
+                        ? lang === "sw"
+                          ? "Simamisha"
+                          : "Stop"
+                        : lang === "sw"
+                          ? "Sikiliza"
+                          : "Read Aloud"}
+                    </button>
+                  </div>
                 )}
               </div>
 
               {report ? (
-                <div className="flex-1 text-sm">
+                <div className="flex-1 text-sm space-y-4">
                   <MarkdownRenderer content={report} />
+                  {/* Follow-up deep-dive suggestions after report */}
+                  <div className="pt-3 border-t border-border/60">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
+                      {lang === "sw" ? "Maswali ya Ziada ya Kisayansi:" : "Run a Scientific Follow-Up on This Photo:"}
+                    </p>
+                    <div className="flex flex-wrap gap-1.5">
+                      {activeCopy.suggestions.map((sug) => (
+                        <button
+                          key={`fu_${sug}`}
+                          type="button"
+                          disabled={analyzing}
+                          onClick={() => {
+                            setNote(sug);
+                            void runAnalysis(sug);
+                          }}
+                          className="text-[11px] px-2.5 py-1 rounded-full border border-border bg-background hover:border-amber-500/60 hover:bg-amber-500/5 text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {sug}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </div>
               ) : (
-                <div className="flex-1 flex flex-col items-center justify-center text-center py-12 px-4 text-muted-foreground">
+                <div className="flex-1 flex flex-col items-center justify-center text-center py-10 px-4 text-muted-foreground">
                   <div className="w-14 h-14 rounded-2xl bg-amber-500/10 text-amber-600 dark:text-amber-400 flex items-center justify-center mb-3">
                     <Sparkles className="w-7 h-7" />
                   </div>
                   <p className="text-sm font-bold text-foreground mb-1">
-                    {lang === "sw" ? "Tayari Kuchambua Picha Yako" : "Ready for Multimodal Field Diagnosis"}
+                    {lang === "sw" ? "BeeVision Iko Tayari kwa Uchunguzi wa Kisayansi" : "BeeVision Scientific Engine Ready"}
                   </p>
-                  <p className="text-xs max-w-md leading-relaxed">
+                  <p className="text-xs max-w-md leading-relaxed mb-4">
                     {lang === "sw"
-                      ? "Chagua aina ya uchunguzi upande wa kushoto, piga picha ya sega, wadudu, au maua ya shamba, kisha bonyeza 'Chambua Picha' kupata mwongozo wa hatua kwa hatua."
-                      : "Pick a diagnostic mode on the left, snap or upload a clear photo of brood comb, pests, capped honey, or orchard blossoms, and tap 'Run CEBA AI Photo Analysis'."}
+                      ? "Chagua moduli mojawapo kati ya 6 za kisayansi, piga picha iliyo wazi (sm 15–25), kisha bofya mojawapo ya mapendekezo au 'Fanya Uchambuzi wa Kisayansi'."
+                      : "Select one of the 6 scientific modules, capture a sharp macro photo (15–25 cm), check the on-device Optical Quality Gate, and tap any diagnostic suggestion or Run Analysis."}
                   </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 w-full max-w-lg text-left">
+                    {activeCopy.suggestions.map((sug) => (
+                      <div
+                        key={`empty_${sug}`}
+                        onClick={() => setNote(sug)}
+                        className="p-2.5 rounded-xl border border-border/70 bg-background/60 hover:border-amber-500/50 cursor-pointer text-[11px] text-foreground/85 transition-colors"
+                      >
+                        <span className="font-bold text-amber-600 dark:text-amber-400 mr-1">•</span>
+                        {sug}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

@@ -249,21 +249,24 @@ export function buildCebaAcousticPrompt(
   const totalWindows = Math.max(1, analysis.health.windowsAnalyzed + analysis.health.windowsRejected);
   const beeCoveragePct = Math.round((analysis.health.windowsAnalyzed / totalWindows) * 100);
 
-  return `You are Ceba AI, BeeYield's scientific apicultural specialist. Perform a rigorous, evidence-tiered interpretation of this Edge Acoustic Scan.
+  return `You are Ceba AI, BeeYield's peer-reviewed apicultural bioacoustics specialist. Produce a rigorous, evidence-graded scientific interpretation of this Edge Acoustic Scan.
 
-STRICT SCIENTIFIC RULES:
-- Respect the acoustic engine's evidence tiers: queenlessness (OSBH 500/250 Hz ratio >= 0.60), queen piping (tooting/quacking overtone SED), defensive hissing, and per-hive longitudinal drift are peer-reviewed acoustic markers.
-- NEVER claim to diagnose AFB, EFB, Nosemosis, Chalkbrood, or Varroa counts from sound alone — always specify physical brood inspection or 300-bee alcohol/sugar wash when stress is nonspecific.
-- If the recording is Inconclusive or Poor quality, prioritize re-recording instructions over speculation.
+STRICT SCIENTIFIC & EPISTEMIC RULES:
+1. Evidence Tiers — explicitly distinguish:
+   - **Tier A (Validated Acoustic Biomarkers)**: Queenlessness roar (OSBH 500/250 Hz ratio >= 0.60; Terenzi et al. 2020; Nolasco et al. 2019), Queen Piping (tooting 320–550 Hz & quacking 200–355 Hz overtone SED; Michelsen et al. 1986; Ferrari et al. 2008), Defensive Hissing (broadband 1.5–8 kHz low-HNR bursts), and Per-Hive Longitudinal Diurnal Drift (>=2.0σ z-score).
+   - **Tier B (Physiological & Environmental Confounders)**: Midday thermoregulation fanning (>=31°C ambient), *Apis mellifera scutellata* natural +25–35 Hz wingbeat shift vs. European corpora (Hepburn & Radloff 1998), Kenyan Top-Bar / Log Hive cavity damping, wind rumble (<100 Hz), and 50/60 Hz inverter hum.
+   - **Tier C (Requires Physical Confirmation)**: NEVER claim to diagnose AFB, EFB, Varroa load, Nosemosis, or Chalkbrood from sound alone — always prescribe the exact physical brood check or COLOSS BEEBOOK 300-bee alcohol/sugar wash (>=2–3% phoretic threshold).
+2. If the recording is Inconclusive or Poor quality, abstain from colony diagnosis and provide exact acoustic re-capture steps.
+3. Respect East African / Kenyan honey-flow safety: NEVER recommend synthetic acaricides while honey supers are on.
 
 ACOUSTIC TELEMETRY PACKET:
 - Hive: ${packet.hiveLabel}${packet.apiaryName ? ` (Apiary: ${packet.apiaryName})` : ""}
-- Engine: ${runtime.engine} (${runtime.version})${runtime.lohoBenchmark ? ` | Verified LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}% (ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)})` : ""}
+- Engine: ${runtime.engine} (${runtime.version})${runtime.lohoBenchmark ? ` | Verified Hive-Disjoint LOHO Macro-F1: ${(runtime.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC: ${(runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, Calibration ECE: ${runtime.lohoBenchmark.ece10Bin.toFixed(3)} (${runtime.lohoBenchmark.windowCount.toLocaleString()} clips across ${runtime.lohoBenchmark.hiveCount} hives)` : ""}${runtime.beeGateBenchmark ? ` | TBON Bee Gate PR-AUC: ${(runtime.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}%` : ""}
 - Hive Context: type=${conditioning.hiveType || "Langstroth"}, subspecies=${conditioning.subspecies || "apis_mellifera_scutellata"}, mic=${conditioning.micPlacement || "entrance"}${typeof conditioning.ambientTempC === "number" ? `, ambient_temp=${conditioning.ambientTempC}°C` : ""}
-- Predicted State: ${analysis.health.inconclusive ? "Inconclusive" : analysis.health.state} (${Math.round(analysis.health.confidence * 100)}% confidence)
+- Predicted State: ${analysis.health.inconclusive ? "Inconclusive" : analysis.health.state} (${Math.round(analysis.health.confidence * 100)}% calibrated confidence)
 - Class Probabilities: ${probs}
 - Signal Quality: grade=${analysis.quality.qualityGrade}, SNR=${analysis.quality.snrDb} dB, clipping=${(analysis.quality.clippingRatio * 100).toFixed(1)}%, mains_hum=${analysis.quality.mainsHumDetected ? `${analysis.quality.mainsHumHz} Hz` : "none"}, bee_coverage=${beeCoveragePct}%
-- Spectral & Pitch Biomarkers: fundamental f0=${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz, HNR=${analysis.aggregate.hnrDb} dB, centroid=${analysis.aggregate.spectralCentroid} Hz, flatness=${analysis.aggregate.spectralFlatness}, OSBH 500/250 Hz ratio=${analysis.osbh.ratio} (threshold 0.60)
+- Spectral & Pitch Biomarkers: fundamental f0=${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz, HNR=${analysis.aggregate.hnrDb} dB, centroid=${analysis.aggregate.spectralCentroid} Hz, flatness=${analysis.aggregate.spectralFlatness}, OSBH 500/250 Hz ratio=${analysis.osbh.ratio} (threshold >= 0.60)
 - Sound Events: queen_piping=${analysis.piping.detected ? `${analysis.piping.tootingEvents} tooting / ${analysis.piping.quackingEvents} quacking` : "none"}, defensive_hissing=${analysis.hissing.detected ? `detected (${analysis.hissing.events} bursts)` : "none"}
 - Longitudinal Diurnal Baseline: status=${drift.status}, drift_score=${drift.driftScore}σ (${drift.severity}), summary="${drift.summary}"
 - Apiary Cross-Hive Differential: pattern=${crossHive.pattern}, summary="${crossHive.summary}"
@@ -271,11 +274,13 @@ ACOUSTIC TELEMETRY PACKET:
 RECENT PHYSICAL INSPECTIONS:
 ${inspectionLines}${triageSection}
 
-Provide a concise, actionable Markdown response with these exact sections:
-1. **Scientific Acoustic Verdict & Confidence Interpretation** (explain what the frequencies/OSBH/piping/drift actually mean in context of hive type, subspecies, and weather)
-2. **Cross-Hive & Historical Correlation** (connect with recent inspections and sibling hives)
-3. **Prioritized Field Actions (Next 24–48 Hours)** (numbered, practical steps for an East African / modern apiarist)
-4. **Physical Verification Target** (what exact frame check confirms or refutes this acoustic reading)`;
+Provide a structured, publication-grade Markdown field report with these EXACT sections:
+1. **Scientific Verdict & Calibrated Confidence** (state Primary Hypothesis, Evidence Tier A/B/C, and any plausible confounders like heat fanning or hive acoustics)
+2. **Quantitative Acoustic Biomarker Table** (Markdown table: Biomarker | Measured Value | Reference Range / Threshold | Clinical Meaning)
+3. **Differential Diagnosis & Cross-Hive Correlation** (compare top 2–3 biological explanations against inspection history and sibling hives)
+4. **Prioritized Field Intervention Protocol (Immediate → 24h → 72h)** (concrete, honey-flow-safe IPM steps tailored to East African beekeeping)
+5. **Physical Verification Checklist** (exact comb/brood/mite observations that confirm or rule out this acoustic reading)
+6. **Peer-Reviewed Scientific Basis** (cite 2–4 relevant studies: e.g., Michelsen et al. 1986; Ferrari et al. 2008; Nolasco et al. 2019; Terenzi et al. 2020; Hepburn & Radloff 1998; COLOSS BEEBOOK 2013)`;
 }
 
 /**
@@ -345,21 +350,85 @@ export function buildDeterministicCebaAcousticBriefing(
               "Continue standard 7–14 day supering and nectar-flow monitoring.",
             ];
 
-  return `### Ceba AI Acoustic Briefing — ${stateHeadline}
+  const osbhStatus = analysis.osbh.ratio >= 0.6 ? "Elevated (≥ 0.60 alert)" : "Normal (< 0.60)";
+  const f0Status =
+    analysis.aggregate.fundamentalHz >= 180 && analysis.aggregate.fundamentalHz <= 285
+      ? "Normal A. mellifera brood buzz"
+      : analysis.aggregate.fundamentalHz > 285
+        ? "Elevated wingbeat / piping shift"
+        : "Low-frequency fanning / resonance";
+  const hnrStatus =
+    analysis.aggregate.hnrDb >= 6
+      ? "Clear harmonic colony hum"
+      : "Broadband / noisy spectrum";
+  const engineProvenance = packet.runtime.lohoBenchmark
+    ? `${packet.runtime.engine} \`${packet.runtime.version}\` (Hive-disjoint LOHO ECE **${packet.runtime.lohoBenchmark.ece10Bin.toFixed(3)}**, PR-AUC **${(packet.runtime.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%**)`
+    : `${packet.runtime.engine} \`${packet.runtime.version}\``;
 
-#### 1. Scientific Acoustic Biomarkers
-* **Fundamental Wingbeat ($f_0$):** **${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz** (HNR **${analysis.aggregate.hnrDb} dB**, Centroid **${analysis.aggregate.spectralCentroid} Hz**).
-* **OSBH Queen-Missing Ratio (500/250 Hz):** **${analysis.osbh.ratio}** (validated alert threshold ≥ 0.60).
-* **Acoustic Events:** ${analysis.piping.detected ? `**Queen piping detected** (${analysis.piping.tootingEvents} tooting, ${analysis.piping.quackingEvents} quacking)` : "No queen piping pulses"} · ${analysis.hissing.detected ? `**Defensive hissing detected** (${analysis.hissing.events} bursts)` : "No defensive hissing"}.
-* **Domain Context:** ${conditioning.hiveType || "Langstroth"} · ${conditioning.subspecies || "apis_mellifera_scutellata"} · Mic: ${conditioning.micPlacement || "entrance"}.
+  const differential =
+    analysis.health.state === "Swarming" || analysis.piping.detected
+      ? [
+          "**Primary (Tier A):** Pre-swarming / virgin-queen emergence preparation (elevated 300–550 Hz band energy and/or piping overtones).",
+          "**Differential (Tier B):** Supersedure requeening transition or peak midday brood-nest congestion.",
+        ]
+      : analysis.health.state === "Queenless"
+        ? [
+            "**Primary (Tier A):** Queen absence / failing queen acoustic shift (elevated OSBH 500/250 Hz warble ratio).",
+            "**Differential (Tier B):** Temporary post-inspection disturbance or young virgin queen not yet laying.",
+          ]
+        : analysis.health.state === "Stressed"
+          ? [
+              "**Primary (Tier A/B):** Acute colony agitation (predator/ant raid, robbing, or hive-box disturbance).",
+              typeof conditioning.ambientTempC === "number" && conditioning.ambientTempC >= 31
+                ? `**Confounder (Tier B):** Midday heatwave thermoregulation fanning (${conditioning.ambientTempC}°C ambient).`
+                : "**Differential (Tier C — physical check required):** High *Varroa destructor* load (≥2–3%) or brood pathogen stress.",
+            ]
+          : [
+              "**Primary (Tier A):** Stable queenright brood-rearing homeostasis with normal harmonic buzz.",
+              "**Note (Tier C):** Healthy acoustics do not exclude sub-clinical Varroa or early brood disease — maintain routine 14-day comb checks.",
+            ];
 
-#### 2. Longitudinal Drift & Cross-Hive Correlation
+  const verifyChecklist =
+    analysis.health.state === "Swarming" || analysis.piping.detected
+      ? "Inspect bottom bars of central brood frames for **capped peanut-shaped swarm cells** and check whether >80% of brood comb is backfilled with nectar."
+      : analysis.health.state === "Queenless"
+        ? "Check central brood frames for **single upright day-old eggs** (presence rules out queenlessness within 72h) and look for **emergency queen cells** drawn on worker comb face."
+        : analysis.health.state === "Stressed"
+          ? "Check stand legs/entrance for **safari ants (siafu), robbing, or SHB**, then run a **COLOSS BEEBOOK 300-bee alcohol/sugar-roll mite wash** (action threshold ≥2–3% phoretic mites)."
+          : "Verify steady pollen intake at entrance and archive this scan to tighten this hive's **diurnal baseline z-score**.";
+
+  return `### Ceba AI Scientific Acoustic Report — ${stateHeadline}
+
+* **Engine & Calibration Provenance:** ${engineProvenance}
+* **Domain Context:** ${conditioning.hiveType || "Langstroth"} · *${conditioning.subspecies || "apis_mellifera_scutellata"}* · Mic: ${conditioning.micPlacement || "entrance"}${typeof conditioning.ambientTempC === "number" ? ` · Ambient: ${conditioning.ambientTempC}°C` : ""}
+
+#### 1. Quantitative Acoustic Biomarker Table
+| Biomarker | Measured | Reference / Threshold | Interpretation |
+|---|---|---|---|
+| Fundamental Wingbeat ($f_0$) | **${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz** | 180–285 Hz (*A. m. scutellata*) | ${f0Status} |
+| Harmonic-to-Noise Ratio (HNR) | **${analysis.aggregate.hnrDb} dB** | ≥ 6.0 dB | ${hnrStatus} |
+| OSBH 500/250 Hz Ratio | **${analysis.osbh.ratio}** | < 0.60 normal / ≥ 0.60 alert | ${osbhStatus} |
+| Queen Piping (Toot / Quack) | **${analysis.piping.detected ? `${analysis.piping.tootingEvents}T / ${analysis.piping.quackingEvents}Q` : "None"}** | 320–550 Hz / 200–355 Hz | ${analysis.piping.detected ? "Active piping pulse" : "Absent"} |
+| Defensive Hissing | **${analysis.hissing.detected ? `${analysis.hissing.events} bursts` : "None"}** | 1.5–8 kHz broadband | ${analysis.hissing.detected ? "Acute disturbance" : "Calm"} |
+| Signal Quality / Bee Gate | **${analysis.quality.qualityGrade}** (SNR ${analysis.quality.snrDb} dB) | SNR ≥ 4 dB · Bee ≥ 45% | ${beeCoveragePct}% bee-gated windows |
+
+#### 2. Differential Diagnosis & Cross-Hive Correlation
+${differential.map((d) => `* ${d}`).join("\n")}
 * **Per-Hive Diurnal Baseline:** ${drift.summary}
 * **Apiary Cross-Hive Differential:** ${crossHive.summary}
 * **Inspection History:** ${inspText}
 
-#### 3. Prioritized Field Actions (Next 24–48 Hours)
+#### 3. Prioritized Field Intervention Protocol (24–72 Hours)
 ${actions.map((a, i) => `${i + 1}. ${a}`).join("\n")}
 
-> *Evidence Boundary:* Validated acoustic markers screen queenlessness, piping, hissing, and longitudinal drift. Pathogen or Varroa confirmation always requires physical brood and mite inspection.`;
+#### 4. Physical Verification Target
+* ${verifyChecklist}
+
+#### 5. Peer-Reviewed Scientific Basis
+* *Michelsen et al. (1986)* — Queen piping harmonic structure (tooting/quacking) in *Apis mellifera*.
+* *Ferrari et al. (2008, Comput. Electron. Agric.)* — Acoustic frequency shifts preceding swarming.
+* *Nolasco et al. (2019, IEEE/ACM TASLP — NU-Hive)* & *Terenzi et al. (2020, Ecol. Inform. — OSBH)* — Queen-absence spectral ratio validation.
+* *Hepburn & Radloff (1998)* — *Apis mellifera scutellata* wingbeat & swarming ecology; *Dietemann et al. (2013, COLOSS BEEBOOK)* — Physical brood & Varroa verification standards.
+
+> *Evidence Boundary:* Validated acoustics screen queenlessness, piping, hissing, and longitudinal drift. Pathogen or Varroa confirmation always requires physical brood and mite inspection.`;
 }

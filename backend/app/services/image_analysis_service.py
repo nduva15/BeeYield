@@ -157,14 +157,16 @@ class ImageAnalysisService:
             # 4) Health score (Rust)
             health_score, health_status = ImageAnalysisService._engine.calculate_health_score(len(detections), disease_indicators)
             
-            # 5) Recommendations (Rust)
+            # 5) Recommendations (Rust + evidence-graded COLOSS BEEBOOK / IPM enrichment)
             recommendations = ImageAnalysisService._engine.generate_recommendations(health_status, disease_indicators, len(detections))
+            recommendations = ImageAnalysisService._enrich_scientific_recommendations(health_status, disease_indicators, recommendations)
         else:
             disease_indicators = []
             health_score = 100 if detections else 0
             health_status = "Healthy" if detections else "Unknown"
             recommendations = [
-                "Configure ML_API_URL to connect BeeYield's YOLOv8 + EfficientNetV2 vision service."
+                "Use Photo Triage (Ceba Vision) for COLOSS BEEBOOK clinical brood/pest assessment, or configure ML_API_URL for YOLOv8 + EfficientNetV2 detection.",
+                "Always confirm visual Varroa or brood alerts with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; Rosenkranz et al. 2010).",
             ]
         
         processing_time = int((time.time() - start_time) * 1000)
@@ -224,6 +226,44 @@ class ImageAnalysisService:
             width, height, brightness, contrast, yellow_ratio, confidence_threshold
         )
     
+    @staticmethod
+    def _enrich_scientific_recommendations(
+        health_status: str,
+        disease_indicators: List[Dict[str, Any]],
+        base_recommendations: List[str],
+    ) -> List[str]:
+        """Append peer-reviewed COLOSS BEEBOOK / WOAH confirmatory protocols & quantitative thresholds."""
+        out: List[str] = list(base_recommendations or [])
+        names = " ".join(str(d.get("disease") or "").lower() for d in (disease_indicators or []))
+
+        if "varroa" in names or "mite" in names:
+            out.append(
+                "Confirmatory test (COLOSS BEEBOOK): Run a 300-bee alcohol or powdered-sugar roll wash; "
+                "intervene if phoretic load >= 2-3% (Rosenkranz et al. 2010). Use honey-flow-safe organic IPM "
+                "(oxalic/formic acid or thymol outside active supering; never synthetic acaricides during nectar flow)."
+            )
+        if "dwv" in names or "wing" in names:
+            out.append(
+                "Deformed Wing Virus (DWV) is tightly vectored by Varroa destructor — immediately quantify mite load "
+                "on central brood frames and inspect emerging pupae for capped-cell mite reproduction."
+            )
+        if "foulbrood" in names or "afb" in names or "efb" in names:
+            out.append(
+                "Foulbrood screening (Genersch 2010; WOAH Terrestrial Manual): Perform the matchstick ropiness test "
+                "(>2 cm brown ropy thread indicates AFB). Quarantine hive tools immediately and isolate suspected frames "
+                "to prevent robbing-driven spore spread across the apiary."
+            )
+        if "nosema" in names:
+            out.append(
+                "Nosema screening: Visual signs alone cannot confirm Nosema apis/ceranae — verify via midgut spore "
+                "microscopy (COLOSS BEEBOOK), ensure dry sunny hive placement, clean water, and fresh comb rotation."
+            )
+        if not out:
+            out.append(
+                "No acute visual pathology flagged. Maintain routine 14-day COLOSS BEEBOOK brood pattern and entrance checks."
+            )
+        return out
+
     @staticmethod
     async def generate_annotated_image(image_bytes: bytes, detections: List[Dict[str, Any]]) -> Optional[bytes]:
         try:
