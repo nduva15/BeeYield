@@ -31,6 +31,7 @@ export interface CebaNotification {
   created_at: string;
   dateKey: string;
   read: boolean;
+  directives?: string[];
 }
 
 export const CEBA_NOTIS_EVENT = "beeyield-ceba-notifications-updated";
@@ -121,6 +122,12 @@ export function markCebaNotificationRead(userId: string, id: string): CebaNotifi
 
 export function markAllCebaNotificationsRead(userId: string): CebaNotification[] {
   const updated = getCebaNotifications(userId).map((n) => ({ ...n, read: true }));
+  saveCebaNotifications(userId, updated);
+  return updated;
+}
+
+export function dismissCebaNotification(userId: string, id: string): CebaNotification[] {
+  const updated = getCebaNotifications(userId).filter((n) => n.id !== id);
   saveCebaNotifications(userId, updated);
   return updated;
 }
@@ -306,9 +313,11 @@ export async function runCebaDailyBriefing(
       `County Bloom & Spray Safety (${countyBloomAlert.county} · ${countyBloomAlert.seasonLabel}): ${countyBloomAlert.sprayDirectiveEn}`
     );
   }
+  const apiaryCountLabel = `${userApiaries.length} ${userApiaries.length === 1 ? "Apiary" : "Apiaries"}`;
+  const hiveCountLabel = `${userHives.length} ${userHives.length === 1 ? "Hive" : "Hives"}`;
   const weatherLine = weather
     ? `${weather.tempC ?? "—"}°C · Wind ${weather.windKmh ?? "—"} km/h · RH ${weather.humidityPct ?? "—"}% · Flight: ${weather.flightStatus}`
-    : `${userApiaries.length} apiaries · ${userHives.length} hives · Add coordinates for live wind & weather`;
+    : `${apiaryCountLabel} · ${hiveCountLabel} · Add GPS coordinates for live wind & weather`;
 
   const greetingName = options.farmerName || "Beekeeper";
   const bloomSection = countyBloomAlert
@@ -348,9 +357,10 @@ export async function runCebaDailyBriefing(
     userId,
     title: weather
       ? `Daily Brief · ${apiaryLabel} (${weather.tempC ?? "—"}°C, ${weather.windKmh ?? "—"} km/h)`
-      : `Daily Apiary Brief · ${userApiaries.length} Apiaries, ${userHives.length} Hives`,
+      : `Daily Apiary Brief · ${apiaryCountLabel}, ${hiveCountLabel}`,
     summary: weatherLine,
     markdownReport,
+    directives,
     severity,
     category: weather ? "weather-wind" : "daily-briefing",
     apiaryName: apiaryLabel,

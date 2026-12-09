@@ -87,12 +87,9 @@ import {
   type CebaNotification,
   getCebaBriefingPreference,
   getCebaNotifications,
-  markAllCebaNotificationsRead,
-  markCebaNotificationRead,
   runCebaDailyBriefing,
-  setCebaBriefingPreference,
 } from "@/services/cebaDailyBriefingService";
-import { buildNotificationCebaPrompt } from "@/lib/cebaNotificationPrompt";
+import { NotificationsPopover } from "./NotificationsPopover";
 
 
 interface DashboardHeaderProps {
@@ -217,11 +214,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     }
   };
 
-  const unreadCebaCount = React.useMemo(
-    () => cebaNotis.filter((n) => !n.read).length,
-    [cebaNotis]
-  );
-  const totalBadgeCount = unreadCebaCount + alerts.length;
 
   const [avatarUrl, setAvatarUrl] = React.useState<string | null>(() => {
     return (
@@ -532,185 +524,18 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <span className="hidden sm:inline pointer-events-none select-none">New Record</span>
         </button>
 
-        {/* Notifications Dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <button
-              type="button"
-              className="relative h-9 w-9 sm:h-10 sm:w-10 bg-white/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 hover:bg-amber-50/50 dark:hover:bg-stone-800/80 rounded-xl sm:rounded-2xl flex items-center justify-center transition-colors group shadow-xs shrink-0 touch-manipulation cursor-pointer"
-              aria-label="View Alerts & Notifications"
-              title="View Alerts & Notifications"
-            >
-              <Bell className="w-4 h-4 text-stone-600 dark:text-stone-300 group-hover:text-amber-600 dark:group-hover:text-amber-400 transition-colors" />
-              {totalBadgeCount > 0 && (
-                <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-amber-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
-                  {totalBadgeCount > 9 ? "9+" : totalBadgeCount}
-                </span>
-              )}
-            </button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            align="end"
-            sideOffset={8}
-            collisionPadding={8}
-            className="w-[min(calc(100vw-16px),400px)] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
-          >
-            <div className="px-4 py-3 bg-gradient-to-r from-amber-500/15 via-amber-500/10 to-orange-500/10 rounded-2xl mb-2.5 border border-amber-500/25 flex items-center justify-between gap-2">
-              <div className="flex items-center gap-3">
-                <div className="w-9 h-9 rounded-xl bg-amber-500/20 flex items-center justify-center text-amber-600 dark:text-amber-400 shadow-xs">
-                  <Sparkles className="w-5 h-5" />
-                </div>
-                <div>
-                  <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white">
-                    CEBA AI Updates &amp; Alerts
-                  </p>
-                  <p className="text-[11px] text-amber-700 dark:text-amber-300 font-medium">
-                    {totalBadgeCount} unread · Daily at {briefingPref.time}
-                  </p>
-                </div>
-              </div>
-              {unreadCebaCount > 0 && effectiveUserId && (
-                <button
-                  type="button"
-                  onClick={() => setCebaNotis(markAllCebaNotificationsRead(effectiveUserId))}
-                  className="text-[10px] font-bold text-amber-700 dark:text-amber-300 hover:underline shrink-0"
-                >
-                  Mark read
-                </button>
-              )}
-            </div>
-
-            {/* Daily Briefing Time & Manual Trigger Bar */}
-            {effectiveUserId && (
-              <div className="mb-2.5 px-3 py-2 rounded-2xl bg-stone-50 dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 flex items-center justify-between gap-2 text-[11px]">
-                <label className="flex items-center gap-1.5 text-stone-600 dark:text-stone-300 font-medium">
-                  <span>Daily weather/hive brief:</span>
-                  <input
-                    type="time"
-                    value={briefingPref.time}
-                    onChange={(e) => {
-                      const next = setCebaBriefingPreference(effectiveUserId, { time: e.target.value, enabled: true });
-                      setBriefingPref(next);
-                      toast.success(`Daily CEBA AI briefing set for ${next.time}`);
-                    }}
-                    className="bg-white dark:bg-stone-800 border border-stone-200 dark:border-stone-700 rounded-lg px-1.5 py-0.5 text-[11px] font-mono font-semibold text-stone-900 dark:text-stone-100"
-                  />
-                </label>
-                <button
-                  type="button"
-                  onClick={() => void handleRunBriefingNow()}
-                  disabled={runningBriefing}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[10px] disabled:opacity-50 transition-colors shrink-0"
-                >
-                  {runningBriefing ? "Running..." : "Run Now"}
-                </button>
-              </div>
-            )}
-
-            <div className="space-y-1.5 max-h-80 overflow-y-auto custom-scrollbar">
-              {cebaNotis.map((n) => (
-                <DropdownMenuItem
-                  key={n.id}
-                  onSelect={() => {
-                    if (effectiveUserId) {
-                      setCebaNotis(markCebaNotificationRead(effectiveUserId, n.id));
-                    }
-                    const prompt = buildNotificationCebaPrompt({
-                      title: n.title,
-                      message: n.summary,
-                      details: (n as any).full_briefing || (n as any).body || n.summary,
-                      severity: n.severity,
-                      category: n.category,
-                      createdAt: n.created_at,
-                    });
-                    onTabChange("assistant", prompt, "notification-assist");
-                  }}
-                  className={cn(
-                    "flex items-start gap-3 px-3.5 py-3 rounded-2xl transition-colors cursor-pointer border",
-                    n.read
-                      ? "border-transparent hover:bg-stone-50 dark:hover:bg-stone-800/60"
-                      : "bg-amber-50/60 dark:bg-amber-950/20 border-amber-200/70 dark:border-amber-800/40 hover:bg-amber-50 dark:hover:bg-stone-800/80"
-                  )}
-                >
-                  <div
-                    className={cn(
-                      "w-2 h-2 rounded-full mt-1.5 flex-shrink-0",
-                      n.severity === "critical"
-                        ? "bg-red-500"
-                        : n.severity === "warning"
-                        ? "bg-amber-500"
-                        : "bg-emerald-500"
-                    )}
-                  />
-                  <div className="flex-1 min-w-0 space-y-0.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate">
-                        {n.title}
-                      </p>
-                      {!n.read && (
-                        <span className="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
-                          New
-                        </span>
-                      )}
-                    </div>
-                    <p className="text-[11px] text-stone-600 dark:text-stone-300 line-clamp-2">
-                      {n.summary}
-                    </p>
-                    <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Run in CEBA AI for help →
-                    </span>
-                  </div>
-                </DropdownMenuItem>
-              ))}
-
-              {alerts.map((n) => (
-                <DropdownMenuItem
-                  key={n.id}
-                  onSelect={() => {
-                    const prompt = buildNotificationCebaPrompt({
-                      title: n.severity === "critical" ? "Critical Sensor Alert" : "Hive Sensor Alert",
-                      message: n.message,
-                      severity: n.severity,
-                      category: "sensor-alert",
-                      hiveLabel: (n as any).hive_label || (n as any).hive_id,
-                      metric: (n as any).alert_type || (n as any).metric,
-                      createdAt: n.created_at,
-                    });
-                    onTabChange("assistant", prompt, "notification-assist");
-                  }}
-                  className="flex items-start gap-3 px-3.5 py-3 rounded-2xl hover:bg-amber-50/80 dark:hover:bg-stone-800/80 transition-colors cursor-pointer border border-transparent hover:border-amber-200/60 dark:hover:border-stone-700/60"
-                >
-                  <div
-                    className={cn(
-                      "w-2 h-2 rounded-full mt-1.5 flex-shrink-0",
-                      n.severity === "critical" ? "bg-red-500" : "bg-amber-500",
-                    )}
-                  />
-                  <div className="flex-1 min-w-0 space-y-0.5">
-                    <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
-                      {n.message}
-                    </p>
-                    <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Run in CEBA AI for help →
-                    </span>
-                  </div>
-                </DropdownMenuItem>
-              ))}
-
-              {cebaNotis.length === 0 && alerts.length === 0 && (
-                <div className="py-8 text-center space-y-1.5">
-                  <Activity className="w-8 h-8 text-stone-400/60 mx-auto mb-1" />
-                  <p className="text-xs font-medium text-stone-600 dark:text-stone-300">
-                    All Systems Optimal
-                  </p>
-                  <p className="text-[10px] text-stone-400">
-                    Click &ldquo;Run Now&rdquo; for an instant CEBA AI weather &amp; hive update.
-                  </p>
-                </div>
-              )}
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        {/* Notifications Center */}
+        <NotificationsPopover
+          cebaNotis={cebaNotis}
+          setCebaNotis={setCebaNotis}
+          alerts={alerts}
+          effectiveUserId={effectiveUserId}
+          briefingPref={briefingPref}
+          setBriefingPref={setBriefingPref}
+          runningBriefing={runningBriefing}
+          onRunBriefingNow={handleRunBriefingNow}
+          onTabChange={onTabChange}
+        />
 
         {/* Profile Avatar Dropdown (Ultra-Polished Premium UI/UX) */}
         <DropdownMenu>
