@@ -253,12 +253,70 @@ def _get_gemini_vision_models() -> List[str]:
     candidates: List[str] = []
     for var in ("GEMINI_VISION_MODEL", "GEMINI_MODEL"):
         val = (os.environ.get(var) or "").strip()
-        if val and val not in candidates:
+        if val and not val.startswith("gemini-2.0") and not val.startswith("gemini-1.5") and val not in candidates:
             candidates.append(val)
-    for fallback in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"):
+    for fallback in (
+        "gemini-2.5-flash",
+        "gemini-2.5-flash-lite",
+        "gemini-flash-latest",
+        "gemini-flash-lite-latest",
+        "gemini-2.5-pro",
+    ):
         if fallback not in candidates:
             candidates.append(fallback)
     return candidates
+
+
+async def _analyze_with_anthropic_vision(
+    image_bytes: bytes,
+    safe_mime: str,
+    prompt: str,
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    api_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    if not api_key or "REPLACE" in api_key.upper():
+        return None, None, None
+    img_b64 = base64.b64encode(image_bytes).decode("ascii")
+    env_model = (os.environ.get("ANTHROPIC_MODEL") or "").strip()
+    models = [m for m in (env_model, "claude-sonnet-4-20250514", "claude-3-5-sonnet-latest") if m]
+    last_err: Optional[str] = None
+    async with httpx.AsyncClient(timeout=25.0) as client:
+        for model in models:
+            try:
+                resp = await client.post(
+                    "https://api.anthropic.com/v1/messages",
+                    headers={
+                        "x-api-key": api_key,
+                        "anthropic-version": "2023-06-01",
+                        "content-type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "max_tokens": 1400,
+                        "messages": [
+                            {
+                                "role": "user",
+                                "content": [
+                                    {"type": "image", "source": {"type": "base64", "media_type": safe_mime, "data": img_b64}},
+                                    {"type": "text", "text": prompt},
+                                ],
+                            }
+                        ],
+                    },
+                )
+                if resp.status_code != 200:
+                    last_err = f"Anthropic Vision ({model}) HTTP {resp.status_code}"
+                    logger.warning("%s: %s", last_err, resp.text[:240])
+                    continue
+                blocks = resp.json().get("content") or []
+                text = "".join(str(b.get("text", "")) for b in blocks if isinstance(b, dict) and b.get("type") == "text")
+                parsed = _extract_json_object(text)
+                if isinstance(parsed, dict):
+                    return parsed, model, None
+                last_err = f"Anthropic Vision ({model}) returned unparseable JSON"
+            except Exception as exc:
+                last_err = f"Anthropic Vision ({model}) error: {exc}"
+                logger.warning("%s", last_err)
+    return None, None, last_err
 
 
 async def _analyze_with_gemini_vision(
@@ -296,11 +354,18 @@ async def _analyze_with_gemini_vision(
         "and explain clearly in recommendations."
     )
 
-    last_error: Optional[str] = None
-    async with httpx.AsyncClient(timeout=20.0) as client:
+    errors: List[str] = []
+    async with httpx.AsyncClient(timeout=25.0) as client:
         for gemini_key in gemini_keys:
             for gemini_model in models:
                 try:
+                    gen_cfg: Dict[str, Any] = {
+                        "temperature": 0.2,
+                        "maxOutputTokens": 2048,
+                        "responseMimeType": "application/json",
+                    }
+                    if gemini_model.startswith("gemini-2.5-flash"):
+                        gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
                     resp = await client.post(
                         f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
                         params={"key": gemini_key},
@@ -313,34 +378,37 @@ async def _analyze_with_gemini_vision(
                                     ]
                                 }
                             ],
-                            "generationConfig": {
-                                "temperature": 0.2,
-                                "maxOutputTokens": 900,
-                                "responseMimeType": "application/json",
-                            },
+                            "generationConfig": gen_cfg,
                         },
                     )
                     if resp.status_code != 200:
-                        last_error = f"Gemini Vision ({gemini_model}) returned HTTP {resp.status_code}"
-                        logger.warning("%s: %s", last_error, resp.text[:300])
+                        err = f"Gemini Vision ({gemini_model}) HTTP {resp.status_code}"
+                        errors.append(err)
+                        logger.warning("%s: %s", err, resp.text[:300])
                         continue
 
                     data = resp.json()
-                    text = (
-                        ((data.get("candidates") or [{}])[0].get("content") or {})
-                        .get("parts", [{}])[0]
-                        .get("text", "")
-                    )
+                    parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                    text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
                     parsed = _extract_json_object(text)
                     if isinstance(parsed, dict):
                         return parsed, gemini_model, None
-                    last_error = f"Gemini Vision ({gemini_model}) returned unparseable JSON"
-                    logger.warning("%s: %s", last_error, text[:200])
+                    err = f"Gemini Vision ({gemini_model}) unparseable JSON"
+                    errors.append(err)
+                    logger.warning("%s: %s", err, text[:200])
                 except Exception as exc:
-                    last_error = f"Gemini Vision ({gemini_model}) request error: {exc}"
-                    logger.warning("%s", last_error)
+                    err = f"Gemini Vision ({gemini_model}) error: {exc}"
+                    errors.append(err)
+                    logger.warning("%s", err)
 
-    return None, None, last_error
+    # Automatic fallback to Anthropic Claude Vision if configured in Vercel
+    ant_parsed, ant_model, ant_err = await _analyze_with_anthropic_vision(image_bytes, safe_mime, prompt)
+    if isinstance(ant_parsed, dict):
+        return ant_parsed, ant_model, None
+    if ant_err:
+        errors.append(ant_err)
+
+    return None, None, "; ".join(errors[:3]) if errors else None
 
 
 def _build_analysis_response(

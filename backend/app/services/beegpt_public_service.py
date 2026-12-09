@@ -431,9 +431,9 @@ async def _call_gemini(
     default_models = (
         "gemini-2.5-flash",
         "gemini-2.5-flash-lite",
-        "gemini-2.0-flash",
         "gemini-flash-latest",
         "gemini-flash-lite-latest",
+        "gemini-2.5-pro",
     )
     env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
     candidates: List[str] = [env_model] if env_model else []
