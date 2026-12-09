@@ -1,0 +1,58 @@
+# BeeHealthAI v2.0 — Reproducible Training & Evaluation Configuration
+seed: 42
+
+data:
+  # Supported formats: "beeimage_csv" (bee_data.csv + bee_imgs/) or "imagefolder"
+  format: beeimage_csv
+  csv_filename: bee_data.csv
+  images_subdir: bee_imgs
+  image_col: file
+  label_col: health
+  num_classes: 6
+  n_folds: 5
+  image_size: 224
+  num_workers: 4
+  pin_memory: true
+
+model:
+  # Supported baselines:
+  #   - tf_efficientnetv2_s.in21k_ft_in1k  (Primary recommended — fast + >98.5% published)
+  #   - swin_small_patch4_window7_224    (Transformer SOTA — 98.74% published)
+  #   - vgg19_bn                         (Classical CNN baseline — 98.65% published)
+  backbone: tf_efficientnetv2_s.in21k_ft_in1k
+  pretrained: true
+  drop_rate: 0.25
+
+training:
+  epochs: 25
+  batch_size: 32
+  lr: 0.0003
+  weight_decay: 0.01
+  label_smoothing: 0.05
+  use_class_weights: true
+  scheduler: onecycle  # onecycle | cosine
+  grad_clip_norm: 1.0
+  mixed_precision: true
+  early_stopping_patience: 7
+  augment_policy: strong  # standard | strong (Albumentations)
+
+evaluation:
+  use_tta: true
+  tta_views: 4  # original, hflip, vflip, rot90
+  target_weighted_f1: 0.97
+  target_accuracy: 0.98
+  target_min_class_f1: 0.85
+
+export:
+  onnx_opset: 17
+  onnx_filename: beehealth_v2.onnx
+
+detection:
+  # Optional YOLO Varroa / Deformed Wing detection branch
+  model: yolov8n.pt  # or yolo11n.pt
+  imgsz: 640
+  epochs: 60
+  batch: 16
+  conf_threshold: 0.25
+  iou_threshold: 0.45
+  target_map50: 0.90

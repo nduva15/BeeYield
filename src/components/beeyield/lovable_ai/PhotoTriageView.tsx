@@ -34,7 +34,7 @@ import {
 } from "@/lib/ceba-image-utils";
 import MarkdownRenderer from "./MarkdownRenderer";
 
-export type PhotoTriageMode = "brood" | "pests" | "queen" | "comb" | "bloom" | "pollen";
+export type PhotoTriageMode = "brood" | "pests" | "farm_insects" | "queen" | "comb" | "bloom" | "pollen";
 
 interface PhotoTriageViewProps {
   isOpen?: boolean;
@@ -139,6 +139,36 @@ const MODES: {
         "Tathmini hatari ya asali kuchacha kutokana na mabuu ya SHB",
         "Pendekeza ulinzi wa asili bila kemikali dhidi ya siafu, mchwa na nyegere",
         "Je, sega hili linaweza kuokolewa au linapaswa kuyeyushwa/kugandishwa mara moja?",
+      ],
+    },
+  },
+  {
+    id: "farm_insects",
+    icon: Bug,
+    en: {
+      label: "Farm & Orchard Insects (15-Class)",
+      shortTag: "Crop Pests vs Bees",
+      desc: "Fruit Flies, Fall Armyworm, Aphids, Thrips, Spider Mites, Stink Bugs & Pollinator-Safe IPM",
+      prompt:
+        "Perform a 15-class agricultural insect & orchard pest visual classification aligned with the Farm Insect Detection transfer-learning taxonomy (tarundalal/dangerous-insects-dataset): Africanized/Honey Bees (BENEFICIAL POLLINATOR — PROTECT), Aphids, Armyworms, Brown Marmorated Stink Bugs, Cabbage Loopers, Citrus Canker, Colorado Potato Beetles, Corn Borers, Corn Earworms, Fall Armyworms (Spodoptera frugiperda), Fruit Flies (including East African Mango Fruit Fly Bactrocera dorsalis), Spider Mites, Thrips, Tomato Hornworms, and Western Corn Rootworms. Clearly state whether the insect is a HARMFUL CROP PEST or a BENEFICIAL POLLINATOR, and provide pollinator-safe East African IPM controls (pheromone traps, Bt, neem after 18:30) that NEVER harm honeybees during bloom.",
+      suggestions: [
+        "Classify this farm insect (15-class taxonomy) and confirm if it is a pest or beneficial pollinator",
+        "Check for Mango Fruit Fly (Bactrocera dorsalis) & recommend bee-safe pheromone trap IPM",
+        "Diagnose Fall Armyworm / Aphids / Thrips / Spider Mites with zero-bee-harm spray timing",
+        "Verify if this is an East African honeybee (A. m. scutellata) vs wasp/pest before spraying",
+      ],
+    },
+    sw: {
+      label: "Wadudu wa Shamba (Aina 15)",
+      shortTag: "Wadudu vs Nyuki",
+      desc: "Nzi wa maembe, viwavi jeshi, vidukari, thrips, utitiri na udhibiti salama kwa nyuki",
+      prompt:
+        "Fanya utambuzi wa kisayansi wa mdudu huyu wa shamba kulingana na aina 15 za Farm Insect Detection (Nyuki wa asali [MCHAVUSHAJI — LINDA], Vidukari/Aphids, Viwavi jeshi/Fall Armyworms, Nzi wa matunda/Maembe [Bactrocera dorsalis], Thrips, Utitiri/Spider Mites, Stink Bugs, Cabbage Loopers, Corn Borers, Corn Earworms, Tomato Hornworms, Citrus Canker, Colorado Potato Beetles, Western Corn Rootworms). Eleza wazi kama ni MDUDU MHARIBIFU au MCHAVUSHAJI MUHIMU, kisha toa mbinu za IPM zilizo salama kwa nyuki (mitego ya pheromone, Bt, mwarobaini baada ya saa 12:30 jioni) bila kupuliza sumu mchana.",
+      suggestions: [
+        "Tambua mdudu huyu wa shamba (aina 15) na thibitisha kama ni mharibifu au mchavushaji",
+        "Kagua Nzi wa Maembe (Fruit Fly) na pendekeza mitego ya pheromone salama kwa nyuki",
+        "Tambua Viwavi Jeshi / Vidukari / Thrips / Utitiri na muda salama wa kudhibiti bila kuua nyuki",
+        "Thibitisha kama huyu ni nyuki wa asali (A. m. scutellata) au nyigu/mdudu kabla ya kupuliza dawa",
       ],
     },
   },
@@ -500,7 +530,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
             {/* 6 Scientific Diagnostic Modes */}
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground mb-2">
-                {lang === "sw" ? "1. Chagua Moduli ya Kisayansi (6)" : "1. Select Scientific Diagnostic Module (6)"}
+                {lang === "sw" ? "1. Chagua Moduli ya Kisayansi (7)" : "1. Select Scientific Diagnostic Module (7)"}
               </p>
               <div className="grid grid-cols-2 gap-2">
                 {MODES.map((m) => {

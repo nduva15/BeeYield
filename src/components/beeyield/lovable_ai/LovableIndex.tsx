@@ -568,7 +568,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           onClick: () => setSoundAnalysisOpen(true),
         },
         {
-          label: "Photo Triage (CEBA Vision)",
+          label: "BeeVision (Scientific Photo AI)",
           icon: Camera,
           onClick: () => setPhotoTriageOpen(true),
         },
