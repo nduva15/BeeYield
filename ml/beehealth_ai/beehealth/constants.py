@@ -65,6 +65,73 @@ LIMITATIONS_DISCLOSURE = (
     "replace physical brood inspection, mite washes, or veterinary apicultural diagnosis."
 )
 
+# PRD-06 (BV-VAL-AL-v3.0) Mandatory Clinical Governance Disclosure
+CLINICAL_GOVERNANCE_DISCLOSURE = (
+    "Clinical Governance Disclosure: BeeVision (BV-DET-v3.0) and Edge Sound (BS-ACOUSTIC-v5.0) are "
+    "non-invasive early screening systems and do not replace confirmatory physical diagnostics: "
+    "perform a 300-bee alcohol/soap wash for Varroa treatment thresholds (<2% acceptable, 2-3% caution, "
+    ">3% colony loss risk), matchstick ropiness / microscopy for AFB/EFB, and refractometer (<18.5% "
+    "moisture) testing prior to harvest."
+)
+
+# PRD-02 (BV-DET-v3.0) 8-Class Multi-Label Sigmoid Pathology Taxonomy
+# Explicitly removes standalone `missing_queen` from single-photo vision output.
+MULTILABEL_PATHOLOGY_CLASSES: List[str] = [
+    "varroa_visible",
+    "dwv_visible",
+    "small_hive_beetle",
+    "ant_intrusion",
+    "wax_moth",
+    "robbing_behavior",
+    "brood_anomaly",
+    "heat_bearding",
+]
+
+MULTILABEL_DISPLAY_NAMES: Dict[str, str] = {
+    "varroa_visible": "Phoretic Varroa Visible",
+    "dwv_visible": "Deformed Wing Virus (DWV)",
+    "small_hive_beetle": "Small Hive Beetle (SHB)",
+    "ant_intrusion": "Ant Intrusion",
+    "wax_moth": "Wax Moth / Larvae",
+    "robbing_behavior": "Robbing Behavior",
+    "brood_anomaly": "Brood Pattern Anomaly",
+    "heat_bearding": "Heat Bearding / Thermal Stress",
+}
+
+MULTILABEL_FIELD_ACTIONS: Dict[str, str] = {
+    "varroa_visible": "Confirm Varroa load with a 300-bee alcohol/soap wash before applying organic IPM treatment.",
+    "dwv_visible": "DWV strongly correlates with elevated Varroa; run a 300-bee alcohol/soap wash immediately.",
+    "small_hive_beetle": "Inspect bottom board and corner frames for SHB adults/larvae; reduce excess comb space.",
+    "ant_intrusion": "Refresh hive stand oil/grease barriers and clear grass or branch bridges immediately.",
+    "wax_moth": "Remove heavily webbed/unoccupied combs and consolidate colony onto frames bees can defend.",
+    "robbing_behavior": "Reduce hive entrance immediately and eliminate any exposed syrup or burr comb.",
+    "brood_anomaly": "Review Colony & Comb Stress Advisory hypotheses (hygienic Varroa uncapping, chilled/starved brood, chalkbrood/EFB, comb wax age) before blaming the queen.",
+    "heat_bearding": "Add overhead shade, verify nearby clean water floaters, and improve upper hive ventilation.",
+}
+
+# PRD-02 Mode A: Entrance Cascade + Micro-Classifier + Mode B Brood Segmentation classes
+ENTRANCE_DETECTOR_CLASSES: List[str] = [
+    "bee_body",
+    "corbicular_pollen",
+    "small_hive_beetle",
+    "ant",
+    "wasp_predator",
+]
+
+MICRO_CLASSIFIER_CLASSES: List[str] = [
+    "phoretic_varroa",
+    "deformed_wing",
+    "chalkbrood_debris",
+]
+
+BROOD_SEGMENTATION_CLASSES: Dict[int, str] = {
+    0: "background",
+    1: "capped_worker_brood",
+    2: "empty_cells_within_brood_arc",
+    3: "capped_honey",
+    4: "pollen_cells",
+}
+
 IMAGENET_MEAN = (0.485, 0.456, 0.406)
 IMAGENET_STD = (0.229, 0.224, 0.225)
 

@@ -10,9 +10,10 @@ from typing import Any, Dict
 
 import numpy as np
 
-from .constants import BEEIMAGE_CLASSES, LIMITATIONS_DISCLOSURE, MODEL_PACKAGE_VERSION
-from .iot_edge_runner import quantize_onnx_dynamic_int8
+from .constants import BEEIMAGE_CLASSES, CLINICAL_GOVERNANCE_DISCLOSURE, LIMITATIONS_DISCLOSURE, MODEL_PACKAGE_VERSION
+from .iot_edge_runner import quantize_onnx_dynamic_int8, quantize_onnx_static_int8_qdq
 from .models import build_classifier
+from .ota_manager import build_atomic_manifest
 
 
 def export_checkpoint_to_onnx(
@@ -21,6 +22,9 @@ def export_checkpoint_to_onnx(
     opset: int = 17,
     benchmark_runs: int = 20,
     quantize_int8: bool = False,
+    quantize_static_qdq: bool = False,
+    calibration_dir: Path | None = None,
+    emit_ota_manifest: bool = True,
 ) -> Dict[str, Any]:
     import onnxruntime as ort
     import torch
@@ -81,8 +85,33 @@ def export_checkpoint_to_onnx(
         "best_fold_weighted_f1": ckpt.get("best_weighted_f1"),
         "source_checkpoint": str(checkpoint_path),
         "limitations_disclosure": LIMITATIONS_DISCLOSURE,
+        "clinical_governance_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
     }
-    if quantize_int8:
+    if quantize_static_qdq and calibration_dir is not None and Path(calibration_dir).is_dir():
+        cal_imgs = sorted(
+            p for p in Path(calibration_dir).rglob("*")
+            if p.is_file() and p.suffix.lower() in (".jpg", ".jpeg", ".png", ".webp")
+        )[:500]
+        if cal_imgs:
+            qdq_path = onnx_out_path.with_name(f"{onnx_out_path.stem}_static_int8_qdq.onnx")
+            quantize_onnx_static_int8_qdq(
+                onnx_out_path,
+                qdq_path,
+                calibration_images=cal_imgs,
+                image_size=image_size,
+                input_name="image",
+            )
+            q_sess = ort.InferenceSession(str(qdq_path), providers=["CPUExecutionProvider"])
+            q_lat = []
+            for _ in range(max(1, benchmark_runs)):
+                t0 = time.perf_counter()
+                q_sess.run(["logits"], {"image": dummy.numpy()})
+                q_lat.append((time.perf_counter() - t0) * 1000.0)
+            meta["static_int8_qdq_path"] = str(qdq_path)
+            meta["static_int8_calibration_count"] = len(cal_imgs)
+            meta["static_int8_cpu_latency_ms_p95"] = round(float(np.percentile(q_lat, 95)), 2)
+            qdq_path.with_suffix(".meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    elif quantize_int8:
         int8_path = onnx_out_path.with_name(f"{onnx_out_path.stem}_int8.onnx")
         quantize_onnx_dynamic_int8(onnx_out_path, int8_path)
         q_sess = ort.InferenceSession(str(int8_path), providers=["CPUExecutionProvider"])
@@ -97,6 +126,17 @@ def export_checkpoint_to_onnx(
 
     meta_path = onnx_out_path.with_suffix(".meta.json")
     meta_path.write_text(json.dumps(meta, indent=2), encoding="utf-8")
+    if emit_ota_manifest:
+        primary_weights = Path(meta.get("static_int8_qdq_path") or onnx_out_path)
+        manifest = build_atomic_manifest(
+            model_version=f"{MODEL_PACKAGE_VERSION}-{backbone}",
+            weights_path=primary_weights,
+            temperature_t=meta["temperature"],
+            optical_thresholds={"min_tenengrad": 60.0, "max_glare_pct": 8.0, "min_ood_score": 0.65},
+            runtime_config={"image_size": image_size, "edge_gating": edge_gating_cfg},
+            manifest_out_path=onnx_out_path.parent / "model_manifest.json",
+        )
+        meta["manifest_sha256"] = manifest["manifest_sha256"]
     return meta
 
 
@@ -105,7 +145,9 @@ def main() -> int:
     parser.add_argument("--checkpoint", type=str, required=True)
     parser.add_argument("--out", type=str, default="artifacts/beehealth_v2.onnx")
     parser.add_argument("--opset", type=int, default=17)
-    parser.add_argument("--quantize-int8", action="store_true", help="Also export dynamic INT8 ONNX for Pi 4/5")
+    parser.add_argument("--quantize-int8", action="store_true", help="Legacy dynamic INT8 ONNX")
+    parser.add_argument("--quantize-static-qdq", action="store_true", help="PRD-03 Static INT8 QDQ ONNX for CNNs")
+    parser.add_argument("--calibration-dir", type=str, default=None, help="Stratified Kenyan hive calibration images dir")
     args = parser.parse_args()
 
     meta = export_checkpoint_to_onnx(
@@ -113,6 +155,8 @@ def main() -> int:
         Path(args.out),
         opset=args.opset,
         quantize_int8=bool(args.quantize_int8),
+        quantize_static_qdq=bool(args.quantize_static_qdq),
+        calibration_dir=Path(args.calibration_dir) if args.calibration_dir else None,
     )
     print(json.dumps(meta, indent=2))
     return 0
