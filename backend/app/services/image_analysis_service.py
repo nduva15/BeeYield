@@ -384,19 +384,8 @@ class ImageAnalysisService:
                 except Exception:
                     pass
         
-        if ImageAnalysisService._engine is None:
-            return []
-
-        # Rust simulation path
-        img_array = np.array(image)
-        brightness = np.mean(img_array)
-        contrast = np.std(img_array)
-        yellow_mask = (img_array[:, :, 0] > 150) & (img_array[:, :, 1] > 100) & (img_array[:, :, 2] < 100)
-        yellow_ratio = np.sum(yellow_mask) / (width * height)
-        
-        return ImageAnalysisService._engine.simulate_detections(
-            width, height, brightness, contrast, yellow_ratio, confidence_threshold
-        )
+        # Zero guesswork: never fabricate simulated bee detections when YOLO is unavailable
+        return []
     
     @staticmethod
     def _enrich_scientific_recommendations(

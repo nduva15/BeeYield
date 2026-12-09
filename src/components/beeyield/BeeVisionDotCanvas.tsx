@@ -5,7 +5,6 @@ import {
   COMB_CELL_ORDER,
   drawCombCellDots,
   summarizeCombCellDots,
-  type CombCellClass,
   type CombCellDot,
 } from '@/lib/comb-cell-dot-overlay';
 
@@ -19,47 +18,36 @@ export interface DotCategoryStyle {
 }
 
 export const DOT_LEGEND_CATEGORIES: DotCategoryStyle[] = [
-  { key: 'capped_honey', label: 'Capped Honey / Nectar', color: '#eab308', halo: 'rgba(234, 179, 8, 0.35)' },
-  { key: 'capped_brood', label: 'Capped Worker Brood', color: '#ec4899', halo: 'rgba(236, 72, 153, 0.35)' },
-  { key: 'open_larvae', label: 'Open Larvae', color: '#a855f7', halo: 'rgba(168, 85, 247, 0.35)' },
-  { key: 'eggs', label: 'Eggs / Young Brood', color: '#3b82f6', halo: 'rgba(59, 130, 246, 0.35)' },
-  { key: 'pollen', label: 'Pollen / Bee Bread', color: '#14b8a6', halo: 'rgba(20, 184, 166, 0.35)' },
-  { key: 'empty_cell', label: 'Empty Cell / Healthy', color: '#22c55e', halo: 'rgba(34, 197, 94, 0.32)' },
-  { key: 'anomaly', label: 'Varroa / Suspect Cell', color: '#ef4444', halo: 'rgba(239, 68, 68, 0.35)' },
+  { key: 'healthy', label: 'Healthy / Pollen Bee', color: '#22c55e', halo: 'rgba(34, 197, 94, 0.32)' },
+  { key: 'critical', label: 'Varroa / Foulbrood / Robbing', color: '#ef4444', halo: 'rgba(239, 68, 68, 0.35)' },
+  { key: 'warning', label: 'Deformed Wing (DWV) / SHB', color: '#f97316', halo: 'rgba(249, 115, 22, 0.35)' },
+  { key: 'stress', label: 'Ants / Colony Stress', color: '#eab308', halo: 'rgba(234, 179, 8, 0.35)' },
+  { key: 'queen', label: 'Queenless / Brood Issue', color: '#a855f7', halo: 'rgba(168, 85, 247, 0.35)' },
+  { key: 'target', label: 'Detected Bee / Target', color: '#3b82f6', halo: 'rgba(59, 130, 246, 0.32)' },
 ];
 
-function labelToCombCellClass(label?: string | null): CombCellClass {
+export function classifyDotCategory(label?: string | null): DotCategoryStyle {
   const key = (label || '').toLowerCase();
-  if (key.includes('honey') || key.includes('nectar')) return 'capped_honey';
-  if (key.includes('capped') || key.includes('brood')) return 'capped_brood';
-  if (key.includes('larva') || key.includes('queen')) return 'open_larvae';
-  if (key.includes('egg')) return 'eggs';
-  if (key.includes('pollen')) return 'pollen';
+  if (key.includes('healthy') || key.includes('pollen')) return DOT_LEGEND_CATEGORIES[0];
   if (
     key.includes('varroa') ||
     key.includes('foulbrood') ||
     key.includes('robbing') ||
     key.includes('wasp') ||
-    key.includes('hornet') ||
-    key.includes('dwv') ||
-    key.includes('deformed') ||
-    key.includes('beetle') ||
-    key.includes('shb') ||
-    key.includes('ant') ||
-    key.includes('chalkbrood') ||
-    key.includes('anomaly') ||
-    key.includes('suspect')
+    key.includes('hornet')
   ) {
-    return 'anomaly';
+    return DOT_LEGEND_CATEGORIES[1];
   }
-  if (key.includes('empty') || key.includes('healthy')) return 'empty_cell';
-  return 'eggs';
-}
-
-export function classifyDotCategory(label?: string | null): DotCategoryStyle {
-  const cls = labelToCombCellClass(label);
-  const idx = COMB_CELL_ORDER.indexOf(cls);
-  return DOT_LEGEND_CATEGORIES[idx >= 0 ? idx : 3];
+  if (key.includes('dwv') || key.includes('deformed') || key.includes('beetle') || key.includes('shb')) {
+    return DOT_LEGEND_CATEGORIES[2];
+  }
+  if (key.includes('ant') || key.includes('chalkbrood') || key.includes('warning')) {
+    return DOT_LEGEND_CATEGORIES[3];
+  }
+  if (key.includes('queen') || key.includes('brood')) {
+    return DOT_LEGEND_CATEGORIES[4];
+  }
+  return DOT_LEGEND_CATEGORIES[5];
 }
 
 export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
@@ -80,13 +68,13 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
   const dotSummary =
     Object.entries(dotCounts)
       .map(([lbl, cnt]) => `${cnt}× ${lbl}`)
-      .join(', ') || '0 markers';
+      .join(', ') || '0 localized object boxes';
 
   const sci = r.scientific_metrics;
   const lines = [
     `[BeeVision Scientific CV Report]`,
     `Colony Health Score: ${r.health_score}/100 (${r.health_status})`,
-    `Spatial Markers: ${r.bee_count} (${dotSummary})`,
+    `Localized Detections: ${r.bee_count} (${dotSummary})`,
     `Disease / Colony Indicators: ${diseaseLine}`,
   ];
   if (sci) {
@@ -105,6 +93,7 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
 interface BeeVisionDotCanvasProps {
   imageUrl: string;
   detections: BeeDetection[];
+  /** Strictly from a real comb-cell segmentation model — never synthesized from bee boxes */
   cellAnnotations?: CombCellDot[];
   scientificMetrics?: ScientificMetrics | null;
   overlayMode?: VisionOverlayMode;
@@ -123,28 +112,10 @@ export default function BeeVisionDotCanvas({
 }: BeeVisionDotCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
-  // Convert real AI/CV detections or cell_annotations into dots — NEVER guess synthetic grids
-  const aiDots = useMemo<CombCellDot[]>(() => {
-    if (cellAnnotations && cellAnnotations.length > 0) {
-      return cellAnnotations;
-    }
-    if (!detections?.length) return [];
-    return detections.map((det) => {
-      const { x, y, width, height } = det.bbox;
-      return {
-        x: x + width / 2,
-        y: y + height / 2,
-        radius: Math.max(4, Math.min(width, height) * 0.36),
-        cellClass: labelToCombCellClass(det.health || det.label),
-        confidence: (det.health_confidence ?? det.confidence) || 0,
-        normalized: false,
-      };
-    });
-  }, [cellAnnotations, detections]);
-
-  const cellSummary = useMemo(
-    () => (aiDots.length > 0 ? summarizeCombCellDots(aiDots) : null),
-    [aiDots]
+  // Only compute comb cell summary when REAL comb-cell segmentation annotations are provided
+  const realCellSummary = useMemo(
+    () => (cellAnnotations && cellAnnotations.length > 0 ? summarizeCombCellDots(cellAnnotations) : null),
+    [cellAnnotations]
   );
 
   useEffect(() => {
@@ -165,41 +136,78 @@ export default function BeeVisionDotCanvas({
 
       if (overlayMode === 'none') return;
 
-      // 1. Render crisp white-ringed circular dots strictly from AI/CV model outputs
-      if ((overlayMode === 'dots' || overlayMode === 'dots_and_boxes') && aiDots.length > 0) {
-        drawCombCellDots(ctx, aiDots, canvas.width, canvas.height, 0.94);
+      // 1. Render real comb-cell segmentation dots ONLY if explicitly provided by a segmentation model
+      if ((overlayMode === 'dots' || overlayMode === 'dots_and_boxes') && cellAnnotations && cellAnnotations.length > 0) {
+        drawCombCellDots(ctx, cellAnnotations, canvas.width, canvas.height, 0.94);
       }
 
-      // 2. Optional bounding boxes & compact labels when boxes mode is active
-      if (!detections?.length || (overlayMode !== 'boxes' && overlayMode !== 'dots_and_boxes')) {
-        return;
-      }
+      // 2. Render real object-detector detections (never fabricated or remapped to comb cells)
+      if (!detections?.length) return;
 
       const minDim = Math.min(canvas.width, canvas.height);
       const lineW = Math.max(2, Math.round(minDim / 240));
+      const dotRadius = Math.max(7, Math.round(minDim / 42));
+      const haloRadius = Math.round(dotRadius * 1.6);
       const fontSize = Math.max(11, Math.round(minDim / 42));
       ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
 
       detections.forEach((det) => {
         const { x, y, width, height } = det.bbox;
         const label = det.health || det.label || 'Bee';
-        const confPct = Math.round(((det.health_confidence ?? det.confidence) || 0) * 100);
+        const detConf = (det.health_confidence ?? det.confidence) || 0;
+        const confPct = Math.round(detConf * 100);
         const style = classifyDotCategory(label);
 
-        ctx.strokeStyle = style.color;
-        ctx.lineWidth = lineW;
-        ctx.strokeRect(x, y, width, height);
+        if (overlayMode === 'boxes' || overlayMode === 'dots_and_boxes') {
+          ctx.strokeStyle = style.color;
+          ctx.lineWidth = lineW;
+          ctx.strokeRect(x, y, width, height);
+        }
 
-        const caption = `#${det.id} ${label} ${confPct}%`;
-        const textW = ctx.measureText(caption).width + 10;
-        const textH = fontSize + 7;
-        const tagX = Math.max(4, Math.min(canvas.width - textW - 4, x));
-        const tagY = Math.max(4, y - textH - 2);
+        if (overlayMode === 'dots' || overlayMode === 'dots_and_boxes') {
+          const cx = Math.round(x + width / 2);
+          const cy = Math.round(y + height / 2);
 
-        ctx.fillStyle = style.color;
-        ctx.fillRect(tagX, tagY, textW, textH);
-        ctx.fillStyle = '#090d16';
-        ctx.fillText(caption, tagX + 5, tagY + fontSize + 1);
+          ctx.beginPath();
+          ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
+          ctx.fillStyle = style.halo;
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
+          ctx.fillStyle = style.color;
+          ctx.fill();
+          ctx.lineWidth = Math.max(2, Math.round(dotRadius * 0.22));
+          if (detConf < 0.75) {
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = '#fde047';
+          } else {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#ffffff';
+          }
+          ctx.stroke();
+          ctx.setLineDash([]);
+
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(String(det.id), cx, cy + 1);
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'alphabetic';
+        }
+
+        if (overlayMode === 'boxes' || overlayMode === 'dots_and_boxes') {
+          const caption = `#${det.id} ${label} ${confPct}%`;
+          const textW = ctx.measureText(caption).width + 10;
+          const textH = fontSize + 7;
+          const tagX = Math.max(4, Math.min(canvas.width - textW - 4, x));
+          const tagY = Math.max(4, y - textH - 2);
+
+          ctx.fillStyle = style.color;
+          ctx.fillRect(tagX, tagY, textW, textH);
+          ctx.fillStyle = '#090d16';
+          ctx.fillText(caption, tagX + 5, tagY + fontSize + 1);
+        }
       });
     };
     img.src = imageUrl;
@@ -207,7 +215,7 @@ export default function BeeVisionDotCanvas({
     return () => {
       cancelled = true;
     };
-  }, [imageUrl, detections, aiDots, overlayMode]);
+  }, [imageUrl, detections, cellAnnotations, overlayMode]);
 
   return (
     <div className="space-y-2.5">
@@ -215,29 +223,28 @@ export default function BeeVisionDotCanvas({
         <canvas ref={canvasRef} className={`max-w-full ${maxHeightClass} object-contain`} />
       </div>
 
-      {showLegend && cellSummary && cellSummary.totalCells > 0 && (
+      {/* Only show Comb Cell Map when real comb-segmentation annotations exist */}
+      {showLegend && realCellSummary && realCellSummary.totalCells > 0 && (
         <div className="rounded-xl border border-border/70 bg-muted/25 p-2.5 space-y-2">
           <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-semibold text-foreground">
-              AI Cell &amp; Target Markers ({cellSummary.totalCells})
+              Verified Comb Cell Segmentation ({realCellSummary.totalCells} cells)
             </span>
-            {cellSummary.broodSolidityPct !== null && (
+            {realCellSummary.broodSolidityPct !== null && (
               <span
                 className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
-                  cellSummary.broodSolidityPct >= 75
+                  realCellSummary.broodSolidityPct >= 75
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
                     : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
                 }`}
               >
-                Brood Solidity: {cellSummary.broodSolidityPct.toFixed(1)}%
-                {cellSummary.broodSolidityPct < 75 ? ' • Colony & Comb Stress Advisory' : ''}
+                Brood Solidity: {realCellSummary.broodSolidityPct.toFixed(1)}%
               </span>
             )}
           </div>
           <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
-            {COMB_CELL_ORDER.filter((cls) => cellSummary.counts[cls] > 0).map((cls) => {
+            {COMB_CELL_ORDER.filter((cls) => realCellSummary.counts[cls] > 0).map((cls) => {
               const meta = COMB_CELL_META[cls];
-              const count = cellSummary.counts[cls];
               return (
                 <span
                   key={cls}
@@ -248,7 +255,7 @@ export default function BeeVisionDotCanvas({
                     style={{ backgroundColor: meta.color }}
                   />
                   <span>{meta.shortLabel}</span>
-                  <span className="font-mono text-muted-foreground">{count}</span>
+                  <span className="font-mono text-muted-foreground">{realCellSummary.counts[cls]}</span>
                 </span>
               );
             })}
@@ -256,7 +263,8 @@ export default function BeeVisionDotCanvas({
         </div>
       )}
 
-      {showLegend && (!cellSummary || cellSummary.totalCells === 0) && (
+      {/* Detection Legend (when object detections exist) */}
+      {showLegend && !realCellSummary && detections.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-[11px] text-muted-foreground">
           {DOT_LEGEND_CATEGORIES.map((cat) => (
             <span key={cat.key} className="inline-flex items-center gap-1.5">
@@ -267,7 +275,17 @@ export default function BeeVisionDotCanvas({
               <span>{cat.label}</span>
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5 text-amber-500">
+            <span className="w-2.5 h-2.5 rounded-full inline-block border border-dashed border-amber-400 shrink-0" />
+            <span>Uncertain (&lt;75% conf)</span>
+          </span>
         </div>
+      )}
+
+      {showLegend && !realCellSummary && detections.length === 0 && scientificMetrics && (
+        <p className="text-[11px] text-muted-foreground px-1">
+          No localized object boxes returned (custom YOLO detector weights not mounted or no targets above threshold) — zero simulated dots drawn.
+        </p>
       )}
 
       {scientificMetrics && (

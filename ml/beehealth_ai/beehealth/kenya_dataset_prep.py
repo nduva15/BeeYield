@@ -20,7 +20,7 @@ import csv
 import hashlib
 import json
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 from PIL import Image
 
@@ -109,7 +109,8 @@ def curate_kenyan_dataset(
                         "tenengrad": gate.tenengrad_score,
                         "glare_pct": gate.glare_pct,
                         "shadow_pct": gate.shadow_pct,
-                        "reason": gate.coaching_en,
+                        "reason": getattr(gate, "guidance_en", None)
+                        or getattr(gate, "reason", "rejected_by_optical_gate"),
                     }
                 )
                 continue
