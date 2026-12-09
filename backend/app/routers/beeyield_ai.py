@@ -35,8 +35,8 @@ try:
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore
 
-from ..repositories.timeline_query import fetch_hive_analysis_timeline
-from ..schemas.beeyield_ai import (
+from ..repositories.timeline_query import fetch_hive_analysis_timeline  # noqa: E402
+from ..schemas.beeyield_ai import (  # noqa: E402
     ActiveLearningVerifyRequest,
     ActiveLearningVerifyResponse,
     BeeCountSchema,
@@ -59,7 +59,7 @@ from ..schemas.beeyield_ai import (
     PhenologyWindow,
     QueenAnalysisSchema,
 )
-from ..services.beeyield_ai_state import (
+from ..services.beeyield_ai_state import (  # noqa: E402
     BeeYieldAIService,
     get_beeyield_ai_service,
 )
@@ -487,9 +487,15 @@ async def triage_comb_photo(
 
     # Optional Layer-2 hexagonal cell-grid classifier hook (eggs, larvae, brood, lesions)
     cell_predictor = getattr(svc.edge_runner, "cell_predictor", None)
-    cell_predictions: List[CellPrediction] = (
-        list(cell_predictor(comb_rgb)) if callable(cell_predictor) else []
-    )
+    if callable(cell_predictor):
+        try:
+            cell_predictions: List[CellPrediction] = list(
+                cell_predictor(comb_rgb, bee_boxes=comb_result.detections)
+            )
+        except TypeError:
+            cell_predictions = list(cell_predictor(comb_rgb))
+    else:
+        cell_predictions = []
 
     framesense_payload = build_framesense_dots(
         image_hw=(img_h, img_w),
