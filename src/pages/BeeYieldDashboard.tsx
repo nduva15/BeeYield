@@ -49,7 +49,7 @@ const MyNotesView = React.lazy(() => import('@/components/beeyield/MyNotesView')
 const MyRequestsView = React.lazy(() => import('@/components/beeyield/MyRequestsView'));
 const BuyBeeYieldHubView = React.lazy(() => import('@/components/beeyield/BuyBeeYieldHubView'));
 const MetersView = React.lazy(() => import('@/components/beeyield/MetersView'));
-const SoundAnalysisView = React.lazy(() => import('@/components/beeyield/SoundAnalysisView'));
+const SoundAnalysis = React.lazy(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
 const HealthGuideView = React.lazy(() => import('@/components/beeyield/HealthGuideView'));
 const ReportsExportsView = React.lazy(() => import('@/components/beeyield/ReportsExportsView'));
 const LabelGeneratorView = React.lazy(() => import('@/components/beeyield/LabelGeneratorView'));
@@ -416,7 +416,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'sound':
             case 'sound-audit':
             case 'sound-analysis':
-            case 'acoustic-spectral': return <SoundAnalysisView onTabChange={handleTabChange} embedded={true} />;
+            case 'acoustic-spectral': return renderEmbedded(<SoundAnalysis isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'varroa':
             case 'varroa-simulator': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'hive-health':
