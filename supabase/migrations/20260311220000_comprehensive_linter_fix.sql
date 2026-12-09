@@ -166,7 +166,7 @@ WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
 -- Dropping specific "Users can view own ..." for tables that are already public read.
 -- This resolves the multiple permissive policy warning.
 
-DO $
+DO $$
 DECLARE
     t text;
     tables text[] := ARRAY['products', 'product_variants', 'blog_posts', 'learning_lessons', 'learning_modules', 'faqs', 'partners', 'impact_stories', 'flower_sources', 'job_listings', 'job_positions'];
@@ -180,10 +180,10 @@ BEGIN
             EXECUTE format('CREATE POLICY "public_read_access" ON public.%I FOR SELECT TO public USING (true)', t);
         END IF;
     END LOOP;
-END $;
+END $$;
 
 -- K. Form tables (Public Insert Consolidation)
-DO $
+DO $$
 DECLARE
     t text;
     tables text[] := ARRAY['contact_submissions', 'contact_messages', 'pollination_requests', 'newsletter_subscribers', 'newsletter_subscriptions', 'job_applications', 'donations'];
@@ -198,10 +198,10 @@ BEGIN
             EXECUTE format('CREATE POLICY "public_insert_access" ON public.%I FOR INSERT TO public WITH CHECK (true)', t);
         END IF;
     END LOOP;
-END $;
+END $$;
 
 -- L. Conversations (Conditional fix for legacy/missing table)
-DO $$
+DO $$$
 BEGIN
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'conversations') THEN
         EXECUTE 'DROP POLICY IF EXISTS "Anyone can manage conversations" ON public.conversations';
@@ -221,7 +221,7 @@ BEGIN
 END $$;
 
 -- M. Tasks (Multiple permissive policies fix)
-DO $
+DO $$
 BEGIN
     IF to_regclass('public.tasks') IS NOT NULL THEN
         DROP POLICY IF EXISTS "Users can view own tasks" ON public.tasks;
@@ -236,10 +236,10 @@ BEGIN
         USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
         WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
     END IF;
-END $;
+END $$;
 
 -- N. Farmers (Multiple permissive policies fix)
-DO $
+DO $$
 BEGIN
     IF to_regclass('public.farmers') IS NOT NULL THEN
         DROP POLICY IF EXISTS "Users can view own farmers" ON public.farmers;
@@ -254,12 +254,12 @@ BEGIN
         USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
         WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
     END IF;
-END $;
+END $$;
 
 -- R. PostGIS System Tables (RLS Security Fix)
 -- The spatial_ref_sys table is public and needs RLS enabled to satisfy the linter.
 -- Note: In some environments, the postgres role may not be the owner. We wrap this in a DO block.
-DO $$
+DO $$$
 BEGIN
     ALTER TABLE IF EXISTS public.spatial_ref_sys ENABLE ROW LEVEL SECURITY;
     DROP POLICY IF EXISTS "Allow public read access for spatial_ref_sys" ON public.spatial_ref_sys;
