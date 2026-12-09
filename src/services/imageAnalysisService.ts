@@ -532,5 +532,35 @@ export const imageAnalysisService = {
             throw new Error((err as any).detail || 'Export failed');
         }
         return await response.json();
+    },
+
+    // PRD-04 Edge Sound Analysis v5.0 (PCEN + Dual-STFT + Circadian EWMA)
+    async analyzeHiveSoundV5(
+        audioBlob: Blob,
+        options?: {
+            hiveId?: string;
+            localHour?: number;
+            ambientTempC?: number;
+            isDaytime?: boolean;
+            filename?: string;
+        }
+    ): Promise<Record<string, any>> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const formData = new FormData();
+        formData.append('audio', audioBlob, options?.filename || 'hive_recording.wav');
+        if (options?.hiveId) formData.append('hive_id', options.hiveId);
+        if (options?.localHour !== undefined) formData.append('local_hour', String(options.localHour));
+        if (options?.ambientTempC !== undefined) formData.append('ambient_temp_c', String(options.ambientTempC));
+        if (options?.isDaytime !== undefined) formData.append('is_daytime', String(options.isDaytime));
+
+        const response = await fetch(`${baseUrl}/sound/analyze`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Edge Sound v5.0 analysis failed');
+        }
+        return await response.json();
     }
 };

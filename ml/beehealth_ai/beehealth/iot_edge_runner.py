@@ -17,16 +17,24 @@ Implements:
 
 from __future__ import annotations
 
+from collections import deque
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from enum import Enum
 import json
 import logging
-import time
-from dataclasses import dataclass
-from datetime import datetime, timezone
+import math
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence
+import time
+from typing import Any, Callable, Deque, Dict, List, Optional, Sequence, Tuple, Union
 
 import numpy as np
 from PIL import Image, ImageEnhance, ImageFilter
+
+try:
+    import onnxruntime as ort
+except ImportError:  # pragma: no cover
+    ort = None  # type: ignore
 
 from .constants import BEEIMAGE_CLASSES, CLASS_DISPLAY_NAMES, CLASS_FIELD_ACTIONS
 from .data import preprocess_pil_to_numpy
@@ -211,31 +219,57 @@ def quantize_onnx_static_int8_qdq(
 
 
 def generate_sahi_tiles(
-    image: Image.Image,
+    image_or_h: Union[Image.Image, int],
+    img_w: Optional[int] = None,
     tile_size: int = 640,
     overlap_ratio: float = 0.20,
-) -> List[Dict[str, Any]]:
+) -> List[Any]:
     """
-    PRD v3.0 Mode B SAHI Tiling (640x640, 20% overlap): preserves native pixel
-    resolution so 1.5 mm Varroa mites do not collapse into 3-5 pixels on brood frames.
-    """
-    rgb = image.convert("RGB")
-    w, h = rgb.size
-    step = max(1, int(round(tile_size * (1.0 - overlap_ratio))))
-    xs = list(range(0, max(1, w - tile_size + 1), step))
-    ys = list(range(0, max(1, h - tile_size + 1), step))
-    if w > tile_size and xs[-1] != w - tile_size:
-        xs.append(w - tile_size)
-    if h > tile_size and ys[-1] != h - tile_size:
-        ys.append(h - tile_size)
+    PRD v3.0 / PRD-02 Mode B SAHI Tiling (640x640, 20% overlap): preserves native
+    pixel resolution so 1.5 mm Varroa mites do not collapse into 3-5 pixels.
 
-    tiles: List[Dict[str, Any]] = []
-    for y in ys:
-        for x in xs:
-            x2 = min(w, x + tile_size)
-            y2 = min(h, y + tile_size)
-            tiles.append({"x1": x, "y1": y, "x2": x2, "y2": y2, "tile": rgb.crop((x, y, x2, y2))})
-    return tiles
+    Accepts either:
+      - `(image: PIL.Image.Image, tile_size=640, overlap_ratio=0.20)` -> `List[Dict]` with cropped PIL tiles
+      - `(img_h: int, img_w: int, tile_size=640, overlap_ratio=0.20)` -> `List[Tuple[int, int, int, int]]`
+    """
+    if isinstance(image_or_h, Image.Image):
+        rgb = image_or_h.convert("RGB")
+        w, h = rgb.size
+        step = max(1, int(round(tile_size * (1.0 - overlap_ratio))))
+        xs = list(range(0, max(1, w - tile_size + 1), step))
+        ys = list(range(0, max(1, h - tile_size + 1), step))
+        if w > tile_size and xs[-1] != w - tile_size:
+            xs.append(w - tile_size)
+        if h > tile_size and ys[-1] != h - tile_size:
+            ys.append(h - tile_size)
+
+        tiles: List[Dict[str, Any]] = []
+        for y in ys:
+            for x in xs:
+                x2 = min(w, x + tile_size)
+                y2 = min(h, y + tile_size)
+                tiles.append({"x1": x, "y1": y, "x2": x2, "y2": y2, "tile": rgb.crop((x, y, x2, y2))})
+        return tiles
+
+    h = int(image_or_h)
+    w = int(img_w if img_w is not None else h)
+    if h <= tile_size and w <= tile_size:
+        return [(0, 0, w, h)]
+    stride = max(1, int(round(tile_size * (1.0 - overlap_ratio))))
+    xs = list(range(0, max(1, w - tile_size + 1), stride))
+    ys = list(range(0, max(1, h - tile_size + 1), stride))
+    if not xs or xs[-1] + tile_size < w:
+        xs.append(max(0, w - tile_size))
+    if not ys or ys[-1] + tile_size < h:
+        ys.append(max(0, h - tile_size))
+
+    coord_tiles: List[Tuple[int, int, int, int]] = []
+    for y1 in ys:
+        y2 = min(h, y1 + tile_size)
+        for x1 in xs:
+            x2 = min(w, x1 + tile_size)
+            coord_tiles.append((x1, y1, x2, y2))
+    return coord_tiles
 
 
 def evaluate_k_of_n_consensus(
@@ -366,3 +400,1259 @@ class IoTEdgeBeeNode:
             self._log_uncertain(image, decision, hive_id)
 
         return decision
+
+
+# ===========================================================================
+# PRD-02 & PRD-03: Dual-Mode IoT Edge Runner, Two-Stage Varroa ILE,
+# ByteTrack-Lite, Brood Solidity & 3-Stage Dryland Thermal/Power Governor
+# ===========================================================================
+
+EPSILON = 1e-7
+
+ENTRANCE_CLASSES: Tuple[str, ...] = (
+    "bee_body",
+    "corbicular_pollen",
+    "small_hive_beetle",
+    "ant",
+    "wasp_predator",
+)
+
+MICRO_CLASSES: Tuple[str, ...] = (
+    "phoretic_varroa",
+    "deformed_wing",
+    "chalkbrood_debris",
+)
+
+PATHOLOGY_CLASSES: Tuple[str, ...] = (
+    "varroa_visible",
+    "dwv_visible",
+    "small_hive_beetle",
+    "ant_intrusion",
+    "wax_moth",
+    "robbing_behavior",
+    "brood_anomaly",
+    "heat_bearding",
+)
+
+SEG_BG = 0
+SEG_CAPPED_BROOD = 1
+SEG_EMPTY_BROOD_CELL = 2
+SEG_CAPPED_HONEY = 3
+SEG_POLLEN = 4
+
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32).reshape(3, 1, 1)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32).reshape(3, 1, 1)
+
+
+class ThermalMode(str, Enum):
+    NOMINAL = "nominal"
+    THROTTLED = "throttled"
+    SUSPENDED = "suspended"
+    NIGHT_SLEEP = "night_sleep"
+
+
+@dataclass(frozen=True)
+class EdgeRunnerConfig:
+    # Mode A: Entrance Cascade
+    detector_input_hw: Tuple[int, int] = (640, 640)
+    micro_crop_size: int = 128
+    top_k_bees_per_frame: int = 12
+    min_bee_box_px: int = 24
+    max_occlusion_iou: float = 0.35
+    detector_conf_low: float = 0.15
+    detector_conf_high: float = 0.50
+    nms_iou_threshold: float = 0.45
+    entrance_line_y_norm: float = 0.55
+
+    # Mode B: SAHI Comb Inspection
+    sahi_tile_size: int = 640
+    sahi_overlap_ratio: float = 0.20
+    sahi_conf_threshold: float = 0.45
+    sahi_nms_iou: float = 0.45
+    pathology_input_hw: Tuple[int, int] = (384, 384)
+
+    # PRD-03 Thermal & Solar Governor Thresholds
+    throttle_temp_c: float = 72.0
+    suspend_temp_c: float = 80.0
+    resume_temp_c: float = 68.0
+    suspend_battery_pct: float = 20.0
+    resume_battery_pct: float = 30.0
+    nominal_fps: float = 10.0
+    throttled_fps: float = 2.0
+    daylight_start_hour: float = 6.5
+    daylight_end_hour: float = 18.5
+
+    # Active Learning Queue Bounds (PRD-06)
+    borderline_low: float = 0.55
+    borderline_high: float = 0.85
+    active_learning_log_path: Optional[str] = "uncertain_queue.jsonl"
+    intra_op_threads: int = 4
+
+
+@dataclass(frozen=True)
+class GovernorDecision:
+    mode: ThermalMode
+    allow_vision: bool
+    allow_sahi: bool
+    target_fps: float
+    soc_temp_c: Optional[float]
+    battery_pct: Optional[float]
+    reason: str
+
+
+@dataclass(frozen=True)
+class DetectionBox:
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+    score: float
+    class_id: int
+    class_name: str
+
+    @property
+    def width(self) -> float:
+        return max(0.0, self.x2 - self.x1)
+
+    @property
+    def height(self) -> float:
+        return max(0.0, self.y2 - self.y1)
+
+    @property
+    def area(self) -> float:
+        return self.width * self.height
+
+    @property
+    def centroid(self) -> Tuple[float, float]:
+        return (0.5 * (self.x1 + self.x2), 0.5 * (self.y1 + self.y2))
+
+
+@dataclass(frozen=True)
+class MicroCropScore:
+    phoretic_varroa: float
+    deformed_wing: float
+    chalkbrood_debris: float
+
+
+@dataclass
+class BeeTrack:
+    """Single tracked bee across a 5-second entrance burst."""
+
+    track_id: int
+    bbox: DetectionBox
+    frames_seen: int = 1
+    frames_missed: int = 0
+    centroids: List[Tuple[float, float]] = field(default_factory=list)
+    varroa_scores: List[float] = field(default_factory=list)
+    dwv_scores: List[float] = field(default_factory=list)
+    chalkbrood_scores: List[float] = field(default_factory=list)
+    pollen_detected_frames: int = 0
+    crossed_direction: Optional[str] = None  # "in" | "out" | None
+
+    @property
+    def has_varroa_consensus(self) -> bool:
+        if not self.varroa_scores:
+            return False
+        positives = sum(1 for s in self.varroa_scores if s >= 0.65)
+        mean_score = float(np.mean(self.varroa_scores))
+        if len(self.varroa_scores) == 1:
+            return self.varroa_scores[0] >= 0.85
+        return (positives / len(self.varroa_scores)) >= 0.50 and mean_score >= 0.60
+
+    @property
+    def has_dwv_consensus(self) -> bool:
+        if not self.dwv_scores:
+            return False
+        positives = sum(1 for s in self.dwv_scores if s >= 0.65)
+        mean_score = float(np.mean(self.dwv_scores))
+        if len(self.dwv_scores) == 1:
+            return self.dwv_scores[0] >= 0.85
+        return (positives / len(self.dwv_scores)) >= 0.50 and mean_score >= 0.60
+
+    @property
+    def has_pollen_load(self) -> bool:
+        return self.pollen_detected_frames >= 2 or (
+            self.frames_seen <= 2 and self.pollen_detected_frames >= 1
+        )
+
+
+@dataclass(frozen=True)
+class EntranceBurstResult:
+    hive_id: str
+    timestamp_s: float
+    governor: GovernorDecision
+    frames_processed: int
+    tracked_unique_bees: int
+    positive_varroa_bees: int
+    positive_dwv_bees: int
+    mites_per_100_bees_ile: float
+    varroa_confirmed_bursts: int
+    varroa_prob: float
+    dwv_prob: float
+    entries_per_min: float
+    exits_per_min: float
+    forager_flux_ratio: Optional[float]
+    pollen_return_ratio: Optional[float]
+    entrance_turbulence_index: float
+    bearding_turbulence_prob: float
+    robbing_fighting_prob: float
+    ant_intrusion_prob: float
+    shb_prob: float
+    predator_wasp_prob: float
+    quality_score: float
+
+    def to_fusion_observation_kwargs(
+        self, brood_solidity_pct: Optional[float] = None
+    ) -> Dict[str, Any]:
+        """Returns kwargs ready for ml.fusion.multimodal_fusion Vision adapters."""
+        return {
+            "available": self.governor.allow_vision and self.frames_processed > 0,
+            "quality_score": self.quality_score,
+            "varroa_prob": self.varroa_prob,
+            "dwv_prob": self.dwv_prob,
+            "mites_per_100_bees_ile": self.mites_per_100_bees_ile,
+            "varroa_confirmed_bursts": self.varroa_confirmed_bursts,
+            "ant_intrusion_prob": self.ant_intrusion_prob,
+            "shb_prob": self.shb_prob,
+            "predator_wasp_prob": self.predator_wasp_prob,
+            "robbing_fighting_prob": self.robbing_fighting_prob,
+            "bearding_turbulence_prob": self.bearding_turbulence_prob,
+            "pollen_return_ratio": self.pollen_return_ratio,
+            "forager_flux_ratio": self.forager_flux_ratio,
+            "brood_solidity_pct": brood_solidity_pct,
+        }
+
+
+@dataclass(frozen=True)
+class BroodSolidityReport:
+    brood_solidity_pct: float
+    capped_brood_pixels: int
+    empty_cell_pixels: int
+    honey_pixels: int
+    pollen_pixels: int
+    status: str
+    ranked_hypotheses: Tuple[str, ...]
+    advisory_message: str
+
+
+@dataclass(frozen=True)
+class CombInspectionResult:
+    hive_id: str
+    timestamp_s: float
+    governor: GovernorDecision
+    tile_count: int
+    detections: Tuple[DetectionBox, ...]
+    pathology_probs: Dict[str, float]
+    brood_report: Optional[BroodSolidityReport]
+    quality_score: float
+    queued_for_active_learning: bool
+
+    def to_fusion_observation_kwargs(self) -> Dict[str, Any]:
+        return {
+            "available": self.governor.allow_vision,
+            "quality_score": self.quality_score,
+            "varroa_prob": self.pathology_probs.get("varroa_visible", 0.0),
+            "dwv_prob": self.pathology_probs.get("dwv_visible", 0.0),
+            "mites_per_100_bees_ile": 0.0,
+            "varroa_confirmed_bursts": 0,
+            "ant_intrusion_prob": self.pathology_probs.get("ant_intrusion", 0.0),
+            "shb_prob": self.pathology_probs.get("small_hive_beetle", 0.0),
+            "predator_wasp_prob": 0.0,
+            "robbing_fighting_prob": self.pathology_probs.get("robbing_behavior", 0.0),
+            "bearding_turbulence_prob": self.pathology_probs.get("heat_bearding", 0.0),
+            "pollen_return_ratio": None,
+            "forager_flux_ratio": None,
+            "brood_solidity_pct": (
+                self.brood_report.brood_solidity_pct if self.brood_report else None
+            ),
+        }
+
+
+def read_linux_soc_temp_c() -> Optional[float]:
+    """Reads Raspberry Pi / Jetson SoC temperature from Linux sysfs."""
+    path = Path("/sys/class/thermal/thermal_zone0/temp")
+    if not path.exists():
+        return None
+    try:
+        raw = float(path.read_text(encoding="utf-8").strip())
+        return raw / 1000.0 if raw > 200.0 else raw
+    except OSError:
+        return None
+
+
+class ThermalPowerGovernor:
+    """Enforces PRD-03 dryland thermal & solar autonomy guardrails with hysteresis."""
+
+    def __init__(self, cfg: EdgeRunnerConfig) -> None:
+        self.cfg = cfg
+        self._suspended: bool = False
+
+    def evaluate(
+        self,
+        local_hour: Optional[float] = None,
+        soc_temp_c: Optional[float] = None,
+        battery_pct: Optional[float] = None,
+        ignore_night_sleep: bool = False,
+    ) -> GovernorDecision:
+        temp = soc_temp_c if soc_temp_c is not None else read_linux_soc_temp_c()
+
+        if (
+            not ignore_night_sleep
+            and local_hour is not None
+            and not (self.cfg.daylight_start_hour <= (local_hour % 24.0) <= self.cfg.daylight_end_hour)
+        ):
+            return GovernorDecision(
+                mode=ThermalMode.NIGHT_SLEEP,
+                allow_vision=False,
+                allow_sahi=False,
+                target_fps=0.0,
+                soc_temp_c=temp,
+                battery_pct=battery_pct,
+                reason="Nighttime duty-cycle sleep (audio and brood temp continue 24/7).",
+            )
+
+        temp_critical = temp is not None and temp >= self.cfg.suspend_temp_c
+        batt_critical = battery_pct is not None and battery_pct < self.cfg.suspend_battery_pct
+        if temp_critical or batt_critical:
+            self._suspended = True
+
+        if self._suspended:
+            temp_recovered = temp is None or temp <= self.cfg.resume_temp_c
+            batt_recovered = battery_pct is None or battery_pct >= self.cfg.resume_battery_pct
+            if temp_recovered and batt_recovered:
+                self._suspended = False
+            else:
+                return GovernorDecision(
+                    mode=ThermalMode.SUSPENDED,
+                    allow_vision=False,
+                    allow_sahi=False,
+                    target_fps=0.0,
+                    soc_temp_c=temp,
+                    battery_pct=battery_pct,
+                    reason=(
+                        f"Vision suspended (hysteresis active: temp={temp}C, "
+                        f"battery={battery_pct}%). Preserving <0.4W audio/temp logging."
+                    ),
+                )
+
+        if temp is not None and temp >= self.cfg.throttle_temp_c:
+            return GovernorDecision(
+                mode=ThermalMode.THROTTLED,
+                allow_vision=True,
+                allow_sahi=False,
+                target_fps=self.cfg.throttled_fps,
+                soc_temp_c=temp,
+                battery_pct=battery_pct,
+                reason=f"SoC temp {temp:.1f}C >= {self.cfg.throttle_temp_c:.0f}C; throttled to 2 FPS, SAHI deferred.",
+            )
+
+        return GovernorDecision(
+            mode=ThermalMode.NOMINAL,
+            allow_vision=True,
+            allow_sahi=True,
+            target_fps=self.cfg.nominal_fps,
+            soc_temp_c=temp,
+            battery_pct=battery_pct,
+            reason="Nominal dryland thermal and battery envelope.",
+        )
+
+
+def _sigmoid(x: np.ndarray) -> np.ndarray:
+    return 1.0 / (1.0 + np.exp(-np.clip(x, -40.0, 40.0)))
+
+
+def _resize_bilinear_rgb(img: np.ndarray, target_h: int, target_w: int) -> np.ndarray:
+    src_h, src_w = img.shape[:2]
+    if src_h == target_h and src_w == target_w:
+        return img.copy()
+
+    y_coords = np.linspace(0.0, src_h - 1, target_h, dtype=np.float32)
+    x_coords = np.linspace(0.0, src_w - 1, target_w, dtype=np.float32)
+
+    y0 = np.floor(y_coords).astype(np.int32)
+    x0 = np.floor(x_coords).astype(np.int32)
+    y1 = np.minimum(y0 + 1, src_h - 1)
+    x1 = np.minimum(x0 + 1, src_w - 1)
+
+    wy = (y_coords - y0)[:, None, None]
+    wx = (x_coords - x0)[None, :, None]
+
+    top_left = img[y0[:, None], x0[None, :]].astype(np.float32)
+    top_right = img[y0[:, None], x1[None, :]].astype(np.float32)
+    bot_left = img[y1[:, None], x0[None, :]].astype(np.float32)
+    bot_right = img[y1[:, None], x1[None, :]].astype(np.float32)
+
+    top = top_left * (1.0 - wx) + top_right * wx
+    bot = bot_left * (1.0 - wx) + bot_right * wx
+    out = top * (1.0 - wy) + bot * wy
+    return np.clip(np.round(out), 0, 255).astype(np.uint8)
+
+
+def letterbox_image(
+    img_rgb: np.ndarray, target_hw: Tuple[int, int]
+) -> Tuple[np.ndarray, float, int, int]:
+    src_h, src_w = img_rgb.shape[:2]
+    tgt_h, tgt_w = target_hw
+    scale = min(tgt_w / max(src_w, 1), tgt_h / max(src_h, 1))
+    new_w = max(1, int(round(src_w * scale)))
+    new_h = max(1, int(round(src_h * scale)))
+
+    resized = _resize_bilinear_rgb(img_rgb, new_h, new_w)
+    canvas = np.full((tgt_h, tgt_w, 3), 114, dtype=np.uint8)
+    pad_x = (tgt_w - new_w) // 2
+    pad_y = (tgt_h - new_h) // 2
+    canvas[pad_y : pad_y + new_h, pad_x : pad_x + new_w] = resized
+    return canvas, scale, pad_x, pad_y
+
+
+def compute_iou_matrix(
+    boxes_a: Sequence[DetectionBox], boxes_b: Sequence[DetectionBox]
+) -> np.ndarray:
+    if not boxes_a or not boxes_b:
+        return np.zeros((len(boxes_a), len(boxes_b)), dtype=np.float32)
+
+    a = np.array([[b.x1, b.y1, b.x2, b.y2] for b in boxes_a], dtype=np.float32)
+    b = np.array([[b.x1, b.y1, b.x2, b.y2] for b in boxes_b], dtype=np.float32)
+
+    ix1 = np.maximum(a[:, None, 0], b[None, :, 0])
+    iy1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    ix2 = np.minimum(a[:, None, 2], b[None, :, 2])
+    iy2 = np.minimum(a[:, None, 3], b[None, :, 3])
+
+    inter = np.maximum(0.0, ix2 - ix1) * np.maximum(0.0, iy2 - iy1)
+    area_a = np.maximum(0.0, a[:, 2] - a[:, 0]) * np.maximum(0.0, a[:, 3] - a[:, 1])
+    area_b = np.maximum(0.0, b[:, 2] - b[:, 0]) * np.maximum(0.0, b[:, 3] - b[:, 1])
+    union = area_a[:, None] + area_b[None, :] - inter
+    return np.where(union > EPSILON, inter / np.maximum(union, EPSILON), 0.0)
+
+
+def class_aware_nms(
+    boxes: Sequence[DetectionBox], iou_threshold: float = 0.45
+) -> List[DetectionBox]:
+    if not boxes:
+        return []
+
+    kept: List[DetectionBox] = []
+    by_class: Dict[int, List[DetectionBox]] = {}
+    for box in boxes:
+        by_class.setdefault(box.class_id, []).append(box)
+
+    for cls_boxes in by_class.values():
+        ordered = sorted(cls_boxes, key=lambda b: b.score, reverse=True)
+        while ordered:
+            best = ordered.pop(0)
+            kept.append(best)
+            if not ordered:
+                break
+            ious = compute_iou_matrix([best], ordered)[0]
+            ordered = [b for b, iou in zip(ordered, ious) if iou < iou_threshold]
+
+    kept.sort(key=lambda b: b.score, reverse=True)
+    return kept
+
+
+def crop_tenengrad_sharpness(crop_rgb: np.ndarray) -> float:
+    if crop_rgb.shape[0] < 3 or crop_rgb.shape[1] < 3:
+        return 0.0
+    gray = (
+        0.299 * crop_rgb[:, :, 0]
+        + 0.587 * crop_rgb[:, :, 1]
+        + 0.114 * crop_rgb[:, :, 2]
+    ).astype(np.float32)
+    gx = (
+        -gray[:-2, :-2] + gray[:-2, 2:]
+        - 2.0 * gray[1:-1, :-2] + 2.0 * gray[1:-1, 2:]
+        - gray[2:, :-2] + gray[2:, 2:]
+    )
+    gy = (
+        -gray[:-2, :-2] - 2.0 * gray[:-2, 1:-1] - gray[:-2, 2:]
+        + gray[2:, :-2] + 2.0 * gray[2:, 1:-1] + gray[2:, 2:]
+    )
+    return float(np.mean(gx * gx + gy * gy) / 100.0)
+
+
+def extract_native_bee_crop(
+    frame_rgb: np.ndarray,
+    box: DetectionBox,
+    out_size: int = 128,
+    margin_ratio: float = 0.12,
+) -> np.ndarray:
+    h, w = frame_rgb.shape[:2]
+    cx, cy = box.centroid
+    side = max(box.width, box.height) * (1.0 + 2.0 * margin_ratio)
+    half = max(side * 0.5, 16.0)
+
+    x1 = max(0, int(math.floor(cx - half)))
+    y1 = max(0, int(math.floor(cy - half)))
+    x2 = min(w, int(math.ceil(cx + half)))
+    y2 = min(h, int(math.ceil(cy + half)))
+
+    crop = frame_rgb[y1:y2, x1:x2]
+    if crop.size == 0:
+        return np.zeros((out_size, out_size, 3), dtype=np.uint8)
+
+    ch, cw = crop.shape[:2]
+    sq = max(ch, cw)
+    padded = np.full((sq, sq, 3), 114, dtype=np.uint8)
+    py = (sq - ch) // 2
+    px = (sq - cw) // 2
+    padded[py : py + ch, px : px + cw] = crop
+    return _resize_bilinear_rgb(padded, out_size, out_size)
+
+
+class ByteTrackLiteILE:
+    """Two-stage IoU tracker computing unique-bee ILE, flux, pollen ratio, and turbulence."""
+
+    def __init__(
+        self,
+        frame_height: int,
+        entrance_line_y_norm: float = 0.55,
+        high_thresh: float = 0.50,
+        low_thresh: float = 0.15,
+        match_iou_thresh: float = 0.25,
+        max_lost_frames: int = 4,
+    ) -> None:
+        self.frame_height = max(frame_height, 1)
+        self.entrance_line_y = self.frame_height * entrance_line_y_norm
+        self.high_thresh = high_thresh
+        self.low_thresh = low_thresh
+        self.match_iou_thresh = match_iou_thresh
+        self.max_lost_frames = max_lost_frames
+
+        self._next_id = 1
+        self.active_tracks: List[BeeTrack] = []
+        self.completed_tracks: List[BeeTrack] = []
+        self._fighting_pair_frames: int = 0
+        self._total_frames: int = 0
+
+    @staticmethod
+    def _greedy_associate(
+        tracks: Sequence[BeeTrack],
+        dets: Sequence[DetectionBox],
+        iou_thresh: float,
+    ) -> Tuple[List[Tuple[int, int]], List[int], List[int]]:
+        if not tracks or not dets:
+            return [], list(range(len(tracks))), list(range(len(dets)))
+
+        iou_mat = compute_iou_matrix([t.bbox for t in tracks], dets)
+        pairs: List[Tuple[float, int, int]] = []
+        for ti in range(len(tracks)):
+            for di in range(len(dets)):
+                if iou_mat[ti, di] >= iou_thresh:
+                    pairs.append((float(iou_mat[ti, di]), ti, di))
+        pairs.sort(key=lambda item: item[0], reverse=True)
+
+        matched: List[Tuple[int, int]] = []
+        used_t = set()
+        used_d = set()
+        for _, ti, di in pairs:
+            if ti not in used_t and di not in used_d:
+                matched.append((ti, di))
+                used_t.add(ti)
+                used_d.add(di)
+
+        unmatched_t = [i for i in range(len(tracks)) if i not in used_t]
+        unmatched_d = [i for i in range(len(dets)) if i not in used_d]
+        return matched, unmatched_t, unmatched_d
+
+    def _update_track(
+        self,
+        track: BeeTrack,
+        det: DetectionBox,
+        pollen_boxes: Sequence[DetectionBox],
+    ) -> None:
+        prev_y = track.centroids[-1][1] if track.centroids else det.centroid[1]
+        cur_cx, cur_cy = det.centroid
+        track.bbox = det
+        track.frames_seen += 1
+        track.frames_missed = 0
+        track.centroids.append((cur_cx, cur_cy))
+
+        if track.crossed_direction is None:
+            if prev_y >= self.entrance_line_y > cur_cy:
+                track.crossed_direction = "in"
+            elif prev_y <= self.entrance_line_y < cur_cy:
+                track.crossed_direction = "out"
+
+        if pollen_boxes:
+            ious = compute_iou_matrix([det], pollen_boxes)[0]
+            if float(np.max(ious)) >= 0.05:
+                track.pollen_detected_frames += 1
+
+    def update(
+        self,
+        bee_detections: Sequence[DetectionBox],
+        pollen_detections: Sequence[DetectionBox] = (),
+    ) -> List[BeeTrack]:
+        self._total_frames += 1
+
+        if len(bee_detections) >= 2:
+            self_iou = compute_iou_matrix(bee_detections, bee_detections)
+            np.fill_diagonal(self_iou, 0.0)
+            fighting_pairs = int(np.sum(self_iou >= 0.35)) // 2
+            if fighting_pairs >= 2:
+                self._fighting_pair_frames += 1
+
+        high_dets = [d for d in bee_detections if d.score >= self.high_thresh]
+        low_dets = [
+            d for d in bee_detections if self.low_thresh <= d.score < self.high_thresh
+        ]
+
+        matched_hi, unm_tracks_1, unm_hi_dets = self._greedy_associate(
+            self.active_tracks, high_dets, self.match_iou_thresh
+        )
+        updated_tracks: List[BeeTrack] = []
+        for ti, di in matched_hi:
+            trk = self.active_tracks[ti]
+            self._update_track(trk, high_dets[di], pollen_detections)
+            updated_tracks.append(trk)
+
+        rem_tracks = [self.active_tracks[i] for i in unm_tracks_1]
+        matched_lo, unm_tracks_2, _ = self._greedy_associate(
+            rem_tracks, low_dets, iou_thresh=0.20
+        )
+        for ti, di in matched_lo:
+            trk = rem_tracks[ti]
+            self._update_track(trk, low_dets[di], pollen_detections)
+            updated_tracks.append(trk)
+
+        still_alive: List[BeeTrack] = []
+        for ti in unm_tracks_2:
+            trk = rem_tracks[ti]
+            trk.frames_missed += 1
+            if trk.frames_missed <= self.max_lost_frames:
+                still_alive.append(trk)
+            else:
+                self.completed_tracks.append(trk)
+
+        for di in unm_hi_dets:
+            det = high_dets[di]
+            new_trk = BeeTrack(
+                track_id=self._next_id,
+                bbox=det,
+                centroids=[det.centroid],
+            )
+            self._next_id += 1
+            if pollen_detections:
+                ious = compute_iou_matrix([det], pollen_detections)[0]
+                if float(np.max(ious)) >= 0.05:
+                    new_trk.pollen_detected_frames = 1
+            updated_tracks.append(new_trk)
+
+        self.active_tracks = updated_tracks + still_alive
+        return updated_tracks
+
+    def summarize(self, burst_duration_s: float) -> Dict[str, Any]:
+        all_tracks = [
+            t
+            for t in (self.completed_tracks + self.active_tracks)
+            if t.frames_seen >= 2
+        ]
+        n_unique = len(all_tracks)
+        pos_varroa = sum(1 for t in all_tracks if t.has_varroa_consensus)
+        pos_dwv = sum(1 for t in all_tracks if t.has_dwv_consensus)
+        ile_per_100 = (100.0 * pos_varroa / n_unique) if n_unique > 0 else 0.0
+
+        entries = sum(1 for t in all_tracks if t.crossed_direction == "in")
+        exits = sum(1 for t in all_tracks if t.crossed_direction == "out")
+        dur_min = max(burst_duration_s / 60.0, 1e-3)
+        entries_per_min = entries / dur_min
+        exits_per_min = exits / dur_min
+
+        returning_tracks = [t for t in all_tracks if t.crossed_direction == "in"]
+        if returning_tracks:
+            pollen_ratio = sum(
+                1 for t in returning_tracks if t.has_pollen_load
+            ) / len(returning_tracks)
+        elif n_unique > 0:
+            pollen_ratio = sum(1 for t in all_tracks if t.has_pollen_load) / n_unique
+        else:
+            pollen_ratio = None
+
+        tortuosities: List[float] = []
+        for trk in all_tracks:
+            if len(trk.centroids) >= 3:
+                pts = np.asarray(trk.centroids, dtype=np.float32)
+                steps = np.linalg.norm(np.diff(pts, axis=0), axis=1)
+                path_len = float(np.sum(steps))
+                net_disp = float(np.linalg.norm(pts[-1] - pts[0]))
+                if path_len > 10.0:
+                    tortuosities.append(1.0 - min(net_disp / path_len, 1.0))
+
+        mean_tortuosity = float(np.mean(tortuosities)) if tortuosities else 0.0
+        fight_frac = self._fighting_pair_frames / max(self._total_frames, 1)
+        turbulence = float(np.clip(0.55 * mean_tortuosity + 0.45 * fight_frac, 0.0, 1.0))
+
+        return {
+            "tracked_unique_bees": n_unique,
+            "positive_varroa_bees": pos_varroa,
+            "positive_dwv_bees": pos_dwv,
+            "mites_per_100_bees_ile": ile_per_100,
+            "entries_per_min": entries_per_min,
+            "exits_per_min": exits_per_min,
+            "pollen_return_ratio": pollen_ratio,
+            "entrance_turbulence_index": turbulence,
+            "fighting_fraction": fight_frac,
+            "max_track_varroa_prob": max(
+                (float(np.mean(t.varroa_scores)) for t in all_tracks if t.varroa_scores),
+                default=0.0,
+            ),
+            "max_track_dwv_prob": max(
+                (float(np.mean(t.dwv_scores)) for t in all_tracks if t.dwv_scores),
+                default=0.0,
+            ),
+        }
+
+
+def compute_brood_solidity_report(seg_mask: np.ndarray) -> BroodSolidityReport:
+    """Computes Capped-Brood Solidity (%) per Lee et al. (2019) & A. m. scutellata biology."""
+    capped = int(np.sum(seg_mask == SEG_CAPPED_BROOD))
+    empty = int(np.sum(seg_mask == SEG_EMPTY_BROOD_CELL))
+    honey = int(np.sum(seg_mask == SEG_CAPPED_HONEY))
+    pollen = int(np.sum(seg_mask == SEG_POLLEN))
+
+    brood_total = capped + empty
+    solidity_pct = (100.0 * capped / brood_total) if brood_total > 0 else 100.0
+
+    if solidity_pct >= 85.0:
+        return BroodSolidityReport(
+            brood_solidity_pct=solidity_pct,
+            capped_brood_pixels=capped,
+            empty_cell_pixels=empty,
+            honey_pixels=honey,
+            pollen_pixels=pollen,
+            status="healthy_solid",
+            ranked_hypotheses=(),
+            advisory_message=f"Solid capped brood pattern ({solidity_pct:.1f}%).",
+        )
+
+    if solidity_pct >= 75.0:
+        return BroodSolidityReport(
+            brood_solidity_pct=solidity_pct,
+            capped_brood_pixels=capped,
+            empty_cell_pixels=empty,
+            honey_pixels=honey,
+            pollen_pixels=pollen,
+            status="monitor",
+            ranked_hypotheses=(
+                "Normal brood emergence cycle or minor hygienic uncapping",
+                "Early pollen/nectar dearth",
+            ),
+            advisory_message=(
+                f"Moderate brood solidity ({solidity_pct:.1f}%): log longitudinal "
+                "trend and re-check at next scheduled inspection."
+            ),
+        )
+
+    return BroodSolidityReport(
+        brood_solidity_pct=solidity_pct,
+        capped_brood_pixels=capped,
+        empty_cell_pixels=empty,
+        honey_pixels=honey,
+        pollen_pixels=pollen,
+        status="colony_comb_stress_advisory",
+        ranked_hypotheses=(
+            "Hygienic uncapping of Varroa-parasitized pupae (common in A. m. scutellata)",
+            "Chilled or nutritionally stressed brood during dryland dearth",
+            "Brood disease (chalkbrood, EFB, or AFB — verify physically)",
+            "Aged dark comb wax accumulation",
+            "Queen mating/laying decline (confirm with Edge Sound + ApiSense TI before requeening)",
+        ),
+        advisory_message=(
+            f"Spotty brood detected ({solidity_pct:.1f}% solidity). Do NOT requeen "
+            "from a single comb photo alone: inspect uncapped cells for mites/larval "
+            "disease and corroborate with Edge Sound v5.0 and ApiSense thermal TI."
+        ),
+    )
+
+
+def build_edge_ort_session(model_path: str, intra_op_threads: int = 4) -> Any:
+    if ort is None:
+        raise RuntimeError("onnxruntime is required to load ONNX models.")
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = intra_op_threads
+    opts.inter_op_num_threads = 1
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    avail = set(ort.get_available_providers())
+    providers = (
+        ["XNNPACKExecutionProvider", "CPUExecutionProvider"]
+        if "XNNPACKExecutionProvider" in avail
+        else ["CPUExecutionProvider"]
+    )
+    return ort.InferenceSession(model_path, sess_options=opts, providers=providers)
+
+
+def decode_yolo11_output(
+    raw_output: np.ndarray,
+    class_names: Sequence[str],
+    scale: float,
+    pad_x: int,
+    pad_y: int,
+    orig_hw: Tuple[int, int],
+    conf_thresh: float,
+    nms_iou: float,
+) -> List[DetectionBox]:
+    arr = np.asarray(raw_output, dtype=np.float32)
+    if arr.ndim == 3:
+        arr = arr[0]
+    n_classes = len(class_names)
+    if arr.shape[0] == 4 + n_classes and arr.shape[1] != 4 + n_classes:
+        arr = arr.T
+
+    if arr.shape[0] == 0:
+        return []
+
+    boxes_xywh = arr[:, :4]
+    cls_scores = arr[:, 4 : 4 + n_classes]
+    cls_ids = np.argmax(cls_scores, axis=1)
+    best_scores = cls_scores[np.arange(arr.shape[0]), cls_ids]
+
+    keep = best_scores >= conf_thresh
+    if not np.any(keep):
+        return []
+
+    boxes_xywh = boxes_xywh[keep]
+    cls_ids = cls_ids[keep]
+    best_scores = best_scores[keep]
+
+    orig_h, orig_w = orig_hw
+    dets: List[DetectionBox] = []
+    for (cx, cy, bw, bh), cid, score in zip(boxes_xywh, cls_ids, best_scores):
+        x1 = float(np.clip((cx - 0.5 * bw - pad_x) / max(scale, EPSILON), 0.0, orig_w))
+        y1 = float(np.clip((cy - 0.5 * bh - pad_y) / max(scale, EPSILON), 0.0, orig_h))
+        x2 = float(np.clip((cx + 0.5 * bw - pad_x) / max(scale, EPSILON), 0.0, orig_w))
+        y2 = float(np.clip((cy + 0.5 * bh - pad_y) / max(scale, EPSILON), 0.0, orig_h))
+        if x2 > x1 and y2 > y1:
+            dets.append(
+                DetectionBox(
+                    x1=x1,
+                    y1=y1,
+                    x2=x2,
+                    y2=y2,
+                    score=float(score),
+                    class_id=int(cid),
+                    class_name=class_names[int(cid)],
+                )
+            )
+    return class_aware_nms(dets, iou_threshold=nms_iou)
+
+
+DetectorFn = Callable[[np.ndarray], List[DetectionBox]]
+MicroClassifierFn = Callable[[np.ndarray], MicroCropScore]
+PathologyClassifierFn = Callable[[np.ndarray], Dict[str, float]]
+BroodSegmenterFn = Callable[[np.ndarray], np.ndarray]
+
+
+def wrap_onnx_yolo_detector(
+    session: Any,
+    input_hw: Tuple[int, int] = (640, 640),
+    class_names: Sequence[str] = ENTRANCE_CLASSES,
+    conf_thresh: float = 0.15,
+    nms_iou: float = 0.45,
+) -> DetectorFn:
+    input_name = session.get_inputs()[0].name
+
+    def _infer(img_rgb: np.ndarray) -> List[DetectionBox]:
+        lb, scale, pad_x, pad_y = letterbox_image(img_rgb, input_hw)
+        tensor = (lb.astype(np.float32) / 255.0).transpose(2, 0, 1)[None, ...]
+        raw = session.run(None, {input_name: np.ascontiguousarray(tensor)})[0]
+        return decode_yolo11_output(
+            raw,
+            class_names=class_names,
+            scale=scale,
+            pad_x=pad_x,
+            pad_y=pad_y,
+            orig_hw=img_rgb.shape[:2],
+            conf_thresh=conf_thresh,
+            nms_iou=nms_iou,
+        )
+
+    return _infer
+
+
+def wrap_onnx_micro_classifier(
+    session: Any,
+    temperature_scale: float = 1.0,
+) -> MicroClassifierFn:
+    input_name = session.get_inputs()[0].name
+    temp = max(temperature_scale, 0.05)
+
+    def _infer(crop_rgb: np.ndarray) -> MicroCropScore:
+        chw = (crop_rgb.astype(np.float32) / 255.0).transpose(2, 0, 1)
+        tensor = ((chw - IMAGENET_MEAN) / IMAGENET_STD)[None, ...]
+        logits = np.asarray(
+            session.run(None, {input_name: np.ascontiguousarray(tensor)})[0],
+            dtype=np.float32,
+        ).reshape(-1)
+        probs = _sigmoid(logits / temp)
+        return MicroCropScore(
+            phoretic_varroa=float(probs[0]) if probs.size > 0 else 0.0,
+            deformed_wing=float(probs[1]) if probs.size > 1 else 0.0,
+            chalkbrood_debris=float(probs[2]) if probs.size > 2 else 0.0,
+        )
+
+    return _infer
+
+
+def wrap_onnx_pathology_classifier(
+    session: Any,
+    input_hw: Tuple[int, int] = (384, 384),
+    temperature_scale: float = 1.0,
+) -> PathologyClassifierFn:
+    input_name = session.get_inputs()[0].name
+    temp = max(temperature_scale, 0.05)
+
+    def _infer(img_rgb: np.ndarray) -> Dict[str, float]:
+        resized = _resize_bilinear_rgb(img_rgb, input_hw[0], input_hw[1])
+        chw = (resized.astype(np.float32) / 255.0).transpose(2, 0, 1)
+        tensor = ((chw - IMAGENET_MEAN) / IMAGENET_STD)[None, ...]
+        logits = np.asarray(
+            session.run(None, {input_name: np.ascontiguousarray(tensor)})[0],
+            dtype=np.float32,
+        ).reshape(-1)
+        probs = _sigmoid(logits / temp)
+        return {
+            name: float(probs[i]) if i < probs.size else 0.0
+            for i, name in enumerate(PATHOLOGY_CLASSES)
+        }
+
+    return _infer
+
+
+class IoTEdgeRunner:
+    """Dual-mode BeeVision v3.0 runner: Mode A Entrance ILE + Mode B SAHI Comb Inspection."""
+
+    def __init__(
+        self,
+        cfg: Optional[EdgeRunnerConfig] = None,
+        entrance_detector: Optional[DetectorFn] = None,
+        micro_classifier: Optional[MicroClassifierFn] = None,
+        pathology_classifier: Optional[PathologyClassifierFn] = None,
+        brood_segmenter: Optional[BroodSegmenterFn] = None,
+    ) -> None:
+        self.cfg = cfg or EdgeRunnerConfig()
+        self.governor = ThermalPowerGovernor(self.cfg)
+        self.entrance_detector = entrance_detector
+        self.micro_classifier = micro_classifier
+        self.pathology_classifier = pathology_classifier
+        self.brood_segmenter = brood_segmenter
+        self._varroa_burst_history: Dict[str, Deque[bool]] = {}
+
+    def _log_uncertain_sample(self, record: Dict[str, Any]) -> None:
+        if not self.cfg.active_learning_log_path:
+            return
+        log_path = Path(self.cfg.active_learning_log_path)
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record) + "\n")
+
+    def _select_sharp_unoccluded_tracks(
+        self,
+        frame_rgb: np.ndarray,
+        tracks: Sequence[BeeTrack],
+    ) -> List[Tuple[BeeTrack, np.ndarray]]:
+        if not tracks:
+            return []
+
+        boxes = [t.bbox for t in tracks]
+        iou_mat = compute_iou_matrix(boxes, boxes)
+        np.fill_diagonal(iou_mat, 0.0)
+
+        scored: List[Tuple[float, BeeTrack, np.ndarray]] = []
+        for idx, trk in enumerate(tracks):
+            if (
+                trk.bbox.width < self.cfg.min_bee_box_px
+                or trk.bbox.height < self.cfg.min_bee_box_px
+            ):
+                continue
+            max_overlap = float(np.max(iou_mat[idx])) if len(tracks) > 1 else 0.0
+            if max_overlap > self.cfg.max_occlusion_iou:
+                continue
+
+            crop = extract_native_bee_crop(
+                frame_rgb, trk.bbox, out_size=self.cfg.micro_crop_size
+            )
+            sharpness = crop_tenengrad_sharpness(crop)
+            scored.append((sharpness, trk, crop))
+
+        scored.sort(key=lambda item: item[0], reverse=True)
+        return [(trk, crop) for _, trk, crop in scored[: self.cfg.top_k_bees_per_frame]]
+
+    def run_entrance_burst(
+        self,
+        hive_id: str,
+        frames_rgb: Sequence[np.ndarray],
+        timestamp_s: float,
+        burst_duration_s: float = 5.0,
+        local_hour: Optional[float] = 10.0,
+        soc_temp_c: Optional[float] = None,
+        battery_pct: Optional[float] = None,
+        optical_quality_score: float = 1.0,
+        baseline_flux_per_min: Optional[float] = None,
+        baseline_pollen_ratio: Optional[float] = None,
+    ) -> EntranceBurstResult:
+        gov = self.governor.evaluate(
+            local_hour=local_hour,
+            soc_temp_c=soc_temp_c,
+            battery_pct=battery_pct,
+        )
+        history = self._varroa_burst_history.setdefault(hive_id, deque(maxlen=5))
+
+        if not gov.allow_vision or not frames_rgb or self.entrance_detector is None:
+            return EntranceBurstResult(
+                hive_id=hive_id,
+                timestamp_s=timestamp_s,
+                governor=gov,
+                frames_processed=0,
+                tracked_unique_bees=0,
+                positive_varroa_bees=0,
+                positive_dwv_bees=0,
+                mites_per_100_bees_ile=0.0,
+                varroa_confirmed_bursts=sum(1 for x in history if x),
+                varroa_prob=0.0,
+                dwv_prob=0.0,
+                entries_per_min=0.0,
+                exits_per_min=0.0,
+                forager_flux_ratio=None,
+                pollen_return_ratio=None,
+                entrance_turbulence_index=0.0,
+                bearding_turbulence_prob=0.0,
+                robbing_fighting_prob=0.0,
+                ant_intrusion_prob=0.0,
+                shb_prob=0.0,
+                predator_wasp_prob=0.0,
+                quality_score=0.0,
+            )
+
+        step = (
+            max(1, int(round(self.cfg.nominal_fps / max(gov.target_fps, 1.0))))
+            if gov.mode == ThermalMode.THROTTLED
+            else 1
+        )
+        sampled_frames = frames_rgb[::step]
+
+        tracker = ByteTrackLiteILE(
+            frame_height=sampled_frames[0].shape[0],
+            entrance_line_y_norm=self.cfg.entrance_line_y_norm,
+            high_thresh=self.cfg.detector_conf_high,
+            low_thresh=self.cfg.detector_conf_low,
+        )
+
+        max_ant = 0.0
+        max_shb = 0.0
+        max_wasp = 0.0
+        bee_counts: List[int] = []
+
+        for frame in sampled_frames:
+            dets = self.entrance_detector(frame)
+            bees = [d for d in dets if d.class_name == "bee_body"]
+            pollen = [d for d in dets if d.class_name == "corbicular_pollen"]
+            bee_counts.append(len(bees))
+
+            for d in dets:
+                if d.class_name == "ant":
+                    max_ant = max(max_ant, d.score)
+                elif d.class_name == "small_hive_beetle":
+                    max_shb = max(max_shb, d.score)
+                elif d.class_name == "wasp_predator":
+                    max_wasp = max(max_wasp, d.score)
+
+            active_tracks = tracker.update(bees, pollen)
+
+            if self.micro_classifier is not None and active_tracks:
+                candidates = self._select_sharp_unoccluded_tracks(frame, active_tracks)
+                for trk, crop in candidates:
+                    micro = self.micro_classifier(crop)
+                    trk.varroa_scores.append(micro.phoretic_varroa)
+                    trk.dwv_scores.append(micro.deformed_wing)
+                    trk.chalkbrood_scores.append(micro.chalkbrood_debris)
+
+        stats = tracker.summarize(burst_duration_s=burst_duration_s)
+        ile = float(stats["mites_per_100_bees_ile"])
+        varroa_prob = float(stats["max_track_varroa_prob"])
+        dwv_prob = float(stats["max_track_dwv_prob"])
+
+        burst_varroa_positive = (ile >= 2.0) and (max(varroa_prob, dwv_prob) >= 0.75)
+        history.append(burst_varroa_positive)
+        confirmed_bursts = sum(1 for flag in history if flag)
+
+        total_flux = float(stats["entries_per_min"] + stats["exits_per_min"])
+        flux_ratio = (
+            total_flux / max(baseline_flux_per_min, EPSILON)
+            if baseline_flux_per_min and baseline_flux_per_min > 0.0
+            else None
+        )
+
+        raw_pollen = stats["pollen_return_ratio"]
+        if raw_pollen is not None and baseline_pollen_ratio and baseline_pollen_ratio > 0.0:
+            pollen_ratio_norm = float(raw_pollen / baseline_pollen_ratio)
+        else:
+            pollen_ratio_norm = raw_pollen
+
+        turbulence = float(stats["entrance_turbulence_index"])
+        mean_bees = float(np.mean(bee_counts)) if bee_counts else 0.0
+        bearding_prob = float(
+            np.clip(0.5 * turbulence + 0.5 * min(mean_bees / 40.0, 1.0), 0.0, 1.0)
+        )
+        robbing_fighting_prob = float(
+            np.clip(0.6 * float(stats["fighting_fraction"]) + 0.4 * turbulence, 0.0, 1.0)
+        )
+
+        peak_disease = max(varroa_prob, dwv_prob, max_ant, max_shb, robbing_fighting_prob)
+        if self.cfg.borderline_low <= peak_disease < self.cfg.borderline_high:
+            self._log_uncertain_sample(
+                {
+                    "mode": "entrance_burst",
+                    "hive_id": hive_id,
+                    "timestamp_s": timestamp_s,
+                    "peak_prob": round(peak_disease, 4),
+                    "ile_mites_per_100": round(ile, 2),
+                }
+            )
+
+        return EntranceBurstResult(
+            hive_id=hive_id,
+            timestamp_s=timestamp_s,
+            governor=gov,
+            frames_processed=len(sampled_frames),
+            tracked_unique_bees=int(stats["tracked_unique_bees"]),
+            positive_varroa_bees=int(stats["positive_varroa_bees"]),
+            positive_dwv_bees=int(stats["positive_dwv_bees"]),
+            mites_per_100_bees_ile=ile,
+            varroa_confirmed_bursts=confirmed_bursts,
+            varroa_prob=varroa_prob,
+            dwv_prob=dwv_prob,
+            entries_per_min=float(stats["entries_per_min"]),
+            exits_per_min=float(stats["exits_per_min"]),
+            forager_flux_ratio=flux_ratio,
+            pollen_return_ratio=pollen_ratio_norm,
+            entrance_turbulence_index=turbulence,
+            bearding_turbulence_prob=bearding_prob,
+            robbing_fighting_prob=robbing_fighting_prob,
+            ant_intrusion_prob=max_ant,
+            shb_prob=max_shb,
+            predator_wasp_prob=max_wasp,
+            quality_score=float(np.clip(optical_quality_score, 0.0, 1.0)),
+        )
+
+    def run_comb_inspection(
+        self,
+        hive_id: str,
+        comb_rgb: np.ndarray,
+        timestamp_s: float,
+        soc_temp_c: Optional[float] = None,
+        battery_pct: Optional[float] = None,
+        optical_quality_score: float = 1.0,
+    ) -> CombInspectionResult:
+        gov = self.governor.evaluate(
+            soc_temp_c=soc_temp_c,
+            battery_pct=battery_pct,
+            ignore_night_sleep=True,
+        )
+        if not gov.allow_vision:
+            return CombInspectionResult(
+                hive_id=hive_id,
+                timestamp_s=timestamp_s,
+                governor=gov,
+                tile_count=0,
+                detections=(),
+                pathology_probs={},
+                brood_report=None,
+                quality_score=0.0,
+                queued_for_active_learning=False,
+            )
+
+        merged_dets: List[DetectionBox] = []
+        tile_count = 0
+
+        if self.entrance_detector is not None:
+            h, w = comb_rgb.shape[:2]
+            if gov.allow_sahi:
+                tiles = generate_sahi_tiles(
+                    h,
+                    w,
+                    tile_size=self.cfg.sahi_tile_size,
+                    overlap_ratio=self.cfg.sahi_overlap_ratio,
+                )
+            else:
+                tiles = [(0, 0, w, h)]
+
+            tile_count = len(tiles)
+            raw_global_dets: List[DetectionBox] = []
+            for x1, y1, x2, y2 in tiles:
+                tile_img = comb_rgb[y1:y2, x1:x2]
+                tile_dets = self.entrance_detector(tile_img)
+                for d in tile_dets:
+                    if d.score < self.cfg.sahi_conf_threshold:
+                        continue
+                    raw_global_dets.append(
+                        DetectionBox(
+                            x1=d.x1 + x1,
+                            y1=d.y1 + y1,
+                            x2=d.x2 + x1,
+                            y2=d.y2 + y1,
+                            score=d.score,
+                            class_id=d.class_id,
+                            class_name=d.class_name,
+                        )
+                    )
+            merged_dets = class_aware_nms(
+                raw_global_dets, iou_threshold=self.cfg.sahi_nms_iou
+            )
+
+        pathology_probs = (
+            self.pathology_classifier(comb_rgb)
+            if self.pathology_classifier is not None
+            else {name: 0.0 for name in PATHOLOGY_CLASSES}
+        )
+
+        for d in merged_dets:
+            if d.class_name == "small_hive_beetle":
+                pathology_probs["small_hive_beetle"] = max(
+                    pathology_probs.get("small_hive_beetle", 0.0), d.score
+                )
+            elif d.class_name == "ant":
+                pathology_probs["ant_intrusion"] = max(
+                    pathology_probs.get("ant_intrusion", 0.0), d.score
+                )
+
+        brood_report: Optional[BroodSolidityReport] = None
+        if self.brood_segmenter is not None:
+            seg_mask = self.brood_segmenter(comb_rgb)
+            brood_report = compute_brood_solidity_report(seg_mask)
+            if brood_report.brood_solidity_pct < 75.0:
+                pathology_probs["brood_anomaly"] = max(
+                    pathology_probs.get("brood_anomaly", 0.0), 0.78
+                )
+
+        peak_prob = max(pathology_probs.values(), default=0.0)
+        queued = self.cfg.borderline_low <= peak_prob < self.cfg.borderline_high
+        if queued:
+            self._log_uncertain_sample(
+                {
+                    "mode": "comb_inspection",
+                    "hive_id": hive_id,
+                    "timestamp_s": timestamp_s,
+                    "peak_prob": round(peak_prob, 4),
+                    "pathology_probs": {
+                        k: round(v, 4) for k, v in pathology_probs.items()
+                    },
+                    "brood_solidity_pct": (
+                        round(brood_report.brood_solidity_pct, 1)
+                        if brood_report
+                        else None
+                    ),
+                }
+            )
+
+        return CombInspectionResult(
+            hive_id=hive_id,
+            timestamp_s=timestamp_s,
+            governor=gov,
+            tile_count=tile_count,
+            detections=tuple(merged_dets),
+            pathology_probs=pathology_probs,
+            brood_report=brood_report,
+            quality_score=float(np.clip(optical_quality_score, 0.0, 1.0)),
+            queued_for_active_learning=queued,
+        )
