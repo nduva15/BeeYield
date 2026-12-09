@@ -106,12 +106,15 @@ import IntegrationsPage from "./IntegrationsPage";
 import SettingsPage from "./SettingsPage";
 import HiveHealthDashboard from "./HiveHealthDashboard";
 import SupportPage from "./SupportPage";
+import { imageAnalysisService, type ImageAnalysisResponse } from "@/services/imageAnalysisService";
+import BeeVisionDotCanvas, { buildCebaVisionSummary } from "@/components/beeyield/BeeVisionDotCanvas";
 
 type Message = {
   id: string;
   role: "user" | "assistant";
   content: string;
   imagePreview?: string;
+  beeVisionResult?: ImageAnalysisResponse;
   audioName?: string;
 };
 
@@ -406,10 +409,21 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     let imgType: string | null = null;
     let audioBase64: string | null = null;
     let audioType: string | null = null;
+    let beeVisionResult: ImageAnalysisResponse | undefined;
 
     if (attachedImage) {
       imgBase64 = await fileToBase64(attachedImage);
       imgType = attachedImage.type;
+      try {
+        const visionForm = new FormData();
+        visionForm.append("image", attachedImage);
+        visionForm.append("enable_tta", "true");
+        beeVisionResult = await imageAnalysisService.analyzeImage(visionForm, {
+          analysis_type: "full",
+        });
+      } catch (visionErr) {
+        console.warn("BeeVision photo scan unavailable; continuing with Ceba AI:", visionErr);
+      }
     }
     if (attachedAudio) {
       audioBase64 = await fileToBase64(attachedAudio);
@@ -421,6 +435,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       role: "user",
       content: text,
       imagePreview: imagePreviewUrl || undefined,
+      beeVisionResult,
       audioName: attachedAudio?.name,
     };
 
@@ -452,6 +467,9 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext)}`;
     } catch (e) {
       console.warn("Failed to get Ceba telemetry context:", e);
+    }
+    if (beeVisionResult) {
+      telemetryPrompt += `\n\n${buildCebaVisionSummary(beeVisionResult)}`;
     }
 
     const history = newMessages.map((m, idx) => {
@@ -848,13 +866,31 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                 </div>
               )}
               <div className="flex flex-col gap-1 max-w-[80%]">
-                {msg.imagePreview && (
+                {msg.imagePreview && msg.beeVisionResult ? (
+                  <div className="rounded-xl border border-amber-500/30 bg-card p-2.5 space-y-2 self-end w-full max-w-md">
+                    <div className="flex items-center justify-between text-[11px]">
+                      <span className="font-semibold text-amber-500">
+                        BeeVision Colored-Dot Analysis
+                      </span>
+                      <span className="font-mono text-muted-foreground">
+                        Health {msg.beeVisionResult.results.health_score}/100 • {msg.beeVisionResult.results.bee_count} markers
+                      </span>
+                    </div>
+                    <BeeVisionDotCanvas
+                      imageUrl={msg.imagePreview}
+                      detections={msg.beeVisionResult.results.detections || []}
+                      overlayMode="dots_and_boxes"
+                      maxHeightClass="max-h-64"
+                      showLegend={true}
+                    />
+                  </div>
+                ) : msg.imagePreview ? (
                   <img
                     src={msg.imagePreview}
                     alt="Attached"
                     className="rounded-lg max-h-48 object-contain border border-border self-end"
                   />
-                )}
+                ) : null}
                 {msg.audioName && (
                   <div className="text-xs text-muted-foreground bg-muted border border-border rounded-lg px-3 py-1.5 self-end flex items-center gap-2">
                     <Mic className="w-3 h-3" />

@@ -410,6 +410,7 @@ const BeeYieldDashboard: React.FC = () => {
                         embedded={true}
                         hives={hives}
                         apiaries={apiaries}
+                        onTabChange={handleTabChange}
                         onClose={() => handleTabChange('home')}
                     />
                 );

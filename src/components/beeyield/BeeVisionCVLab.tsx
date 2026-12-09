@@ -11,9 +11,11 @@ import {
   FileVideo,
   Layers,
   Loader2,
+  MessageSquare,
   Play,
   RefreshCw,
   ScanEye,
+  Send,
   ShieldAlert,
   Sparkles,
   Upload,
@@ -30,6 +32,10 @@ import {
   type VisionModelStatus,
 } from '@/services/imageAnalysisService';
 import SystemDiagnosticsPanel from '@/components/beeyield/SystemDiagnosticsPanel';
+import BeeVisionDotCanvas, {
+  buildCebaVisionSummary,
+  type VisionOverlayMode,
+} from '@/components/beeyield/BeeVisionDotCanvas';
 
 type LabTab = 'scanner' | 'classifier' | 'tracker' | 'models';
 
@@ -82,6 +88,7 @@ function severityClasses(severity: string): string {
 export interface BeeVisionCVLabProps {
   embedded?: boolean;
   onClose?: () => void;
+  onTabChange?: (tab: string, message?: string) => void;
   hives?: Array<{ id: string; name?: string | null; hive_number?: string | null; apiary_id?: string | null }>;
   apiaries?: Array<{ id: string; name?: string | null }>;
 }
@@ -97,7 +104,7 @@ interface QueuedScan {
   dataUrl: string;
 }
 
-export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries = [] }: BeeVisionCVLabProps) {
+export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = [], apiaries = [] }: BeeVisionCVLabProps) {
   const [activeTab, setActiveTab] = useState<LabTab>('scanner');
   const [modelStatus, setModelStatus] = useState<VisionModelStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
@@ -122,11 +129,11 @@ export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries 
   const [overlap, setOverlap] = useState(0.45);
   const [analysisType, setAnalysisType] = useState<'full' | 'detection_only' | 'health_only'>('full');
   const [enableTta, setEnableTta] = useState(true);
-  const [showBoxes, setShowBoxes] = useState(true);
+  const [overlayMode, setOverlayMode] = useState<VisionOverlayMode>('dots_and_boxes');
+  const [cebaFollowup, setCebaFollowup] = useState('');
   const [scanLoading, setScanLoading] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [scanResult, setScanResult] = useState<ImageAnalysisResponse | null>(null);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   // Tab 2: Single-Bee Crop Classifier state
   const [cropFile, setCropFile] = useState<File | null>(null);
@@ -201,50 +208,6 @@ export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries 
       }
     };
   }, [scanPreviewUrl, cropPreviewUrl]);
-
-  // Draw annotated bounding boxes on canvas whenever image, detections, or toggle changes
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas || !scanPreviewUrl) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const img = new Image();
-    img.onload = () => {
-      canvas.width = img.naturalWidth;
-      canvas.height = img.naturalHeight;
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(img, 0, 0);
-
-      if (!showBoxes || !scanResult?.results?.detections?.length) return;
-
-      const lineW = Math.max(2, Math.round(Math.min(canvas.width, canvas.height) / 220));
-      const fontSize = Math.max(13, Math.round(Math.min(canvas.width, canvas.height) / 36));
-      ctx.font = `600 ${fontSize}px Inter, system-ui, sans-serif`;
-
-      scanResult.results.detections.forEach((det: BeeDetection) => {
-        const { x, y, width, height } = det.bbox;
-        const label = det.health || det.label || 'Bee';
-        const confPct = Math.round(((det.health_confidence ?? det.confidence) || 0) * 100);
-        const color = colorForLabel(label);
-
-        ctx.strokeStyle = color;
-        ctx.lineWidth = lineW;
-        ctx.strokeRect(x, y, width, height);
-
-        const caption = `#${det.id} ${label} ${confPct}%`;
-        const textW = ctx.measureText(caption).width + 10;
-        const textH = fontSize + 8;
-        const tagY = Math.max(0, y - textH);
-
-        ctx.fillStyle = color;
-        ctx.fillRect(x, tagY, textW, textH);
-        ctx.fillStyle = '#0b0f19';
-        ctx.fillText(caption, x + 5, tagY + fontSize + 1);
-      });
-    };
-    img.src = scanPreviewUrl;
-  }, [scanPreviewUrl, scanResult, showBoxes]);
 
   const handleSelectScanFile = (file: File | null) => {
     if (!file) return;
@@ -561,14 +524,26 @@ export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries 
                   Upload Bee or Brood Frame Photo
                 </h2>
                 {scanPreviewUrl && (
-                  <button
-                    type="button"
-                    onClick={() => setShowBoxes((v) => !v)}
-                    className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
-                  >
-                    {showBoxes ? <Eye className="w-3.5 h-3.5" /> : <EyeOff className="w-3.5 h-3.5" />}
-                    {showBoxes ? 'Hide boxes' : 'Show boxes'}
-                  </button>
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background p-0.5 text-[11px]">
+                    {([
+                      { id: 'dots_and_boxes', label: 'Dots + Boxes' },
+                      { id: 'dots', label: 'Dots Only' },
+                      { id: 'none', label: 'Hide' },
+                    ] as Array<{ id: VisionOverlayMode; label: string }>).map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setOverlayMode(opt.id)}
+                        className={`px-2 py-0.5 rounded-md font-medium transition-colors ${
+                          overlayMode === opt.id
+                            ? 'bg-amber-500 text-slate-950'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
                 )}
               </div>
 
@@ -773,20 +748,87 @@ export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries 
             )}
           </div>
 
-          {/* Annotated Canvas + Results */}
+          {/* Annotated Colored-Dot Canvas + Results */}
           <div className="xl:col-span-7 space-y-4">
             <div className="rounded-2xl border border-border bg-card p-4">
               {scanPreviewUrl ? (
-                <div className="relative overflow-hidden rounded-xl bg-slate-950 flex items-center justify-center max-h-[460px]">
-                  <canvas ref={canvasRef} className="max-w-full max-h-[460px] object-contain" />
-                </div>
+                <BeeVisionDotCanvas
+                  imageUrl={scanPreviewUrl}
+                  detections={scanResult?.results?.detections || []}
+                  overlayMode={overlayMode}
+                  showLegend={true}
+                />
               ) : (
                 <div className="h-64 rounded-xl bg-muted/30 border border-dashed border-border flex flex-col items-center justify-center text-muted-foreground text-sm gap-2">
                   <ScanEye className="w-8 h-8 opacity-40" />
-                  <span>Annotated detections will appear here</span>
+                  <span>Color-coded dot markers for bees, hive &amp; diseases will appear here</span>
                 </div>
               )}
             </div>
+
+            {/* Embedded Ceba AI Vision Copilot */}
+            {scanResult && (
+              <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-sm text-foreground flex items-center gap-2">
+                    <MessageSquare className="w-4 h-4 text-amber-500" />
+                    Ceba AI Vision Copilot
+                  </h3>
+                  {onTabChange && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onTabChange(
+                          'assistant',
+                          `${buildCebaVisionSummary(scanResult)}\n\nPlease explain these colored-dot findings and recommend next field steps.`
+                        )
+                      }
+                      className="text-xs font-semibold text-amber-600 dark:text-amber-400 hover:underline"
+                    >
+                      Open Full Ceba AI Chat →
+                    </button>
+                  )}
+                </div>
+                <pre className="whitespace-pre-wrap font-sans text-xs text-foreground/90 bg-card/80 border border-border rounded-xl p-3 leading-relaxed">
+                  {buildCebaVisionSummary(scanResult)}
+                </pre>
+                {onTabChange && (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={cebaFollowup}
+                      onChange={(e) => setCebaFollowup(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && cebaFollowup.trim()) {
+                          onTabChange(
+                            'assistant',
+                            `${buildCebaVisionSummary(scanResult)}\n\nFarmer question: ${cebaFollowup.trim()}`
+                          );
+                          setCebaFollowup('');
+                        }
+                      }}
+                      placeholder="Ask Ceba AI about these colored dots, Varroa treatment, or colony state..."
+                      className="flex-1 bg-background border border-border rounded-xl px-3 py-2 text-xs text-foreground outline-none focus:border-amber-500"
+                    />
+                    <button
+                      type="button"
+                      disabled={!cebaFollowup.trim()}
+                      onClick={() => {
+                        onTabChange(
+                          'assistant',
+                          `${buildCebaVisionSummary(scanResult)}\n\nFarmer question: ${cebaFollowup.trim()}`
+                        );
+                        setCebaFollowup('');
+                      }}
+                      className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-xs"
+                    >
+                      <Send className="w-3.5 h-3.5" />
+                      Ask Ceba
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
 
             {scanResult && (
               <>
