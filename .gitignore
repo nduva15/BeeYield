@@ -76,6 +76,7 @@ site-packages/
 
 # Build / Output
 dist/
+scratch/
 .output/
 .vinxi/
 .vercel/
