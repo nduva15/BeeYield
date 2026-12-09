@@ -10,6 +10,7 @@ from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import settings
 from app.api.api_v1.api import api_router
+from app.routers.beeyield_ai import router as beeyield_ai_router
 from app.db.supabase_db import close_db_client, init_db_client
 from app.services.beegpt_public_service import handle_beegpt_options, handle_beegpt_request
 
@@ -39,6 +40,7 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(beeyield_ai_router)
 
 # Public CEBA AI / BeeGPT streaming endpoints (matches Vercel api/index.py)
 @app.options("/api/public/beegpt")

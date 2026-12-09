@@ -1,0 +1,270 @@
+"""Pydantic v2 schemas for PRD-07 BeeYield Software AI & Analysis API."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Dict, List, Literal, Optional, Tuple
+from pydantic import BaseModel, ConfigDict, Field
+
+
+AppLocale = Literal["en", "sw"]
+HiveType = Literal["langstroth", "ktbh", "log"]
+LightingBucket = Literal["dawn", "noon_glare", "shade", "dusk"]
+OpticalGateTier = Literal["optimal", "fair", "rejected"]
+VerificationVerdict = Literal["confirmed", "false_alarm", "unsure"]
+ThermalModeLiteral = Literal["nominal", "throttled", "suspended", "night_sleep"]
+CopilotWorkflow = Literal[
+    "triage_briefing", "root_cause_trend", "ipm_playbook", "custom"
+]
+
+
+# ---------------------------------------------------------------------------
+# 1. Edge Telemetry Bundle (/api/v1/edge/telemetry-bundle)
+# ---------------------------------------------------------------------------
+
+
+class EdgeVisionPayload(BaseModel):
+    available: bool = False
+    quality_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    varroa_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    dwv_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    mites_per_100_bees_ile: float = Field(default=0.0, ge=0.0)
+    varroa_confirmed_bursts: int = Field(default=0, ge=0, le=5)
+    ant_intrusion_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    shb_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    predator_wasp_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    robbing_fighting_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    bearding_turbulence_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    pollen_return_ratio: Optional[float] = Field(default=None, ge=0.0)
+    forager_flux_ratio: Optional[float] = Field(default=None, ge=0.0)
+    brood_solidity_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+
+
+class EdgeSoundPayload(BaseModel):
+    available: bool = False
+    quality_score: float = Field(default=0.0, ge=0.0, le=1.0)
+    prime_swarm_500_600hz_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    queen_tooting_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    queen_quacking_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    queenless_roaring_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    robbing_agitation_600_2000hz_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    robbing_z_score: float = 0.0
+    absconding_agitation_prob: float = Field(default=0.0, ge=0.0, le=1.0)
+    is_daytime: bool = True
+
+
+class EdgeTelemetryBundleItem(BaseModel):
+    bundle_id: str = Field(..., min_length=4, max_length=128)
+    device_id: str = Field(..., min_length=2, max_length=64)
+    hive_id: str = Field(..., min_length=2, max_length=64)
+    timestamp_s: float = Field(..., gt=0)
+    local_hour: float = Field(default=12.0, ge=0.0, lt=24.0)
+    ambient_temp_c: float = Field(default=28.0, ge=-10.0, le=65.0)
+    thermal_mode: ThermalModeLiteral = "nominal"
+    soc_temp_c: Optional[float] = None
+    battery_pct: Optional[float] = Field(default=None, ge=0.0, le=100.0)
+
+    # Pre-scored edge modalities OR raw streams for gateway/cloud processing
+    vision: Optional[EdgeVisionPayload] = None
+    sound: Optional[EdgeSoundPayload] = None
+    audio_pcm16_b64: Optional[str] = Field(
+        default=None,
+        description="Optional base64 16 kHz mono signed PCM16 clip run via EdgeSoundPipelineV5.",
+    )
+
+    # PLIP Scale & ApiSense time-series windows
+    hourly_weights_kg: List[float] = Field(default_factory=list)
+    recent_subhourly_kg: List[Tuple[float, float]] = Field(default_factory=list)
+    weight_sensor_quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+    hourly_internal_c: List[float] = Field(default_factory=list)
+    hourly_external_c: List[float] = Field(default_factory=list)
+    recent_internal_5min_c: List[float] = Field(default_factory=list)
+    thermal_sensor_quality: float = Field(default=1.0, ge=0.0, le=1.0)
+
+
+class EdgeTelemetryBatchRequest(BaseModel):
+    bundles: List[EdgeTelemetryBundleItem] = Field(..., min_length=1, max_length=50)
+
+
+class FusionDecisionResultSchema(BaseModel):
+    bundle_id: str
+    decision_id: str
+    hive_id: str
+    timestamp_s: float
+    idempotent_replay: bool = False
+    status: str
+    severity: str
+    fused_probability: float
+    active_modalities: List[str]
+    disagreement_score: float
+    corroborated: bool
+    route_to_active_learning: bool
+    recommended_action: str
+    sms_dispatched: bool
+    sms_suppression_reason: Optional[str] = None
+    propolis_maintenance_flagged: bool = False
+    recommended_audio_duty_cycle_min: Optional[int] = None
+    evidence: Dict[str, Any] = Field(default_factory=dict)
+    clinical_disclosure: Optional[str] = None
+
+
+class EdgeTelemetryBatchResponse(BaseModel):
+    processed_count: int
+    results: List[FusionDecisionResultSchema]
+
+
+# ---------------------------------------------------------------------------
+# 2. Comb Photo Triage (/api/v1/ai/triage/comb-photo)
+#    CamelCase aliases match CombTriageApiResponse in beevision-offline-db.ts
+# ---------------------------------------------------------------------------
+
+
+class CamelModel(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+
+class BoxCoordsSchema(CamelModel):
+    x1: float
+    y1: float
+    x2: float
+    y2: float
+
+
+class DetectionBoxSchema(BoxCoordsSchema):
+    score: float
+    class_name: str = Field(..., alias="className")
+
+
+class MiteCropEvidenceSchema(CamelModel):
+    id: str
+    image_data_url: str = Field(..., alias="imageDataUrl")
+    phoretic_varroa_prob: float = Field(..., alias="phoreticVarroaProb")
+    deformed_wing_prob: float = Field(..., alias="deformedWingProb")
+    chalkbrood_prob: float = Field(..., alias="chalkbroodProb")
+    source_box: BoxCoordsSchema = Field(..., alias="sourceBox")
+
+
+class BroodSoliditySchema(CamelModel):
+    brood_solidity_pct: float = Field(..., alias="broodSolidityPct")
+    status: Literal["healthy_solid", "monitor", "colony_comb_stress_advisory"]
+    ranked_hypotheses: List[str] = Field(..., alias="rankedHypotheses")
+    advisory_message: str = Field(..., alias="advisoryMessage")
+
+
+class CombTriageApiResponseSchema(CamelModel):
+    sample_id: str = Field(..., alias="sampleId")
+    hive_id: str = Field(..., alias="hiveId")
+    tile_count: int = Field(..., alias="tileCount")
+    image_width: int = Field(..., alias="imageWidth")
+    image_height: int = Field(..., alias="imageHeight")
+    detections: List[DetectionBoxSchema]
+    mite_crops: List[MiteCropEvidenceSchema] = Field(..., alias="miteCrops")
+    pathology_probs: Dict[str, float] = Field(..., alias="pathologyProbs")
+    brood_report: Optional[BroodSoliditySchema] = Field(
+        default=None, alias="broodReport"
+    )
+    queued_for_active_learning: bool = Field(..., alias="queuedForActiveLearning")
+    requires_clinical_disclosure: bool = Field(..., alias="requiresClinicalDisclosure")
+
+
+# ---------------------------------------------------------------------------
+# 3. Grounded AI Copilot (/api/v1/ai/copilot/analyze)
+# ---------------------------------------------------------------------------
+
+
+class HiveSnapshotMetricsSchema(CamelModel):
+    wcraw_g_per_day: Optional[float] = Field(default=None, alias="wcrawGPerDay")
+    negative_wcraw_days: Optional[int] = Field(default=None, alias="negativeWcrawDays")
+    wa_amplitude_kg: Optional[float] = Field(default=None, alias="waAmplitudeKg")
+    thermoregulation_index: Optional[float] = Field(
+        default=None, alias="thermoregulationIndex"
+    )
+    brood_temp_c: Optional[float] = Field(default=None, alias="broodTempC")
+    ferrari_temp_drop_c: Optional[float] = Field(
+        default=None, alias="ferrariTempDropC"
+    )
+    roaring_hours: Optional[float] = Field(default=None, alias="roaringHours")
+    ile_mites_per_100_bees: Optional[float] = Field(
+        default=None, alias="ileMitesPer100Bees"
+    )
+    confirmed_varroa_bursts: Optional[int] = Field(
+        default=None, alias="confirmedVarroaBursts"
+    )
+    brood_solidity_pct: Optional[float] = Field(default=None, alias="broodSolidityPct")
+    pollen_return_ratio: Optional[float] = Field(
+        default=None, alias="pollenReturnRatio"
+    )
+    forager_flux_ratio: Optional[float] = Field(default=None, alias="foragerFluxRatio")
+
+
+class HiveFusionSnapshotSchema(CamelModel):
+    decision_id: str = Field(..., alias="decisionId")
+    hive_id: str = Field(..., alias="hiveId")
+    hive_name: str = Field(..., alias="hiveName")
+    hive_type: HiveType = Field(..., alias="hiveType")
+    timestamp_iso: str = Field(..., alias="timestampIso")
+    status: str
+    severity: str
+    fused_probability: float = Field(..., alias="fusedProbability", ge=0.0, le=1.0)
+    active_modalities: List[str] = Field(..., alias="activeModalities")
+    disagreement_score: float = Field(default=0.0, alias="disagreementScore")
+    corroborated: bool
+    recommended_action: str = Field(..., alias="recommendedAction")
+    thermal_mode: ThermalModeLiteral = Field(default="nominal", alias="thermalMode")
+    metrics: HiveSnapshotMetricsSchema = Field(
+        default_factory=HiveSnapshotMetricsSchema
+    )
+
+
+class CopilotAnalyzeRequest(BaseModel):
+    hive_id: str
+    decision_id: str
+    locale: AppLocale = "en"
+    workflow: CopilotWorkflow = "triage_briefing"
+    question: str = Field(..., min_length=1, max_length=1000)
+    grounded_snapshot: HiveFusionSnapshotSchema
+
+
+class CopilotCitationSchema(BaseModel):
+    metric: str
+    value: str
+
+
+class CopilotAnalyzeResponse(BaseModel):
+    hive_id: str
+    decision_id: str
+    locale: AppLocale
+    answer: str
+    citations: List[CopilotCitationSchema]
+    requires_clinical_disclosure: bool
+    clinical_disclosure: Optional[str] = None
+    faithfulness_verified: bool
+    policy_override_blocked: bool = True
+
+
+# ---------------------------------------------------------------------------
+# 4. Offline 1-Tap Ground-Truth Verification (/api/v1/active-learning/verify)
+# ---------------------------------------------------------------------------
+
+
+class ActiveLearningVerifyRequest(BaseModel):
+    sample_id: str = Field(..., min_length=3, max_length=128)
+    hive_id: str = Field(..., min_length=2, max_length=64)
+    hive_type: HiveType
+    lighting_bucket: LightingBucket
+    verdict: VerificationVerdict
+    wash_mites_per_300_bees: Optional[int] = Field(default=None, ge=0, le=300)
+    queen_or_eggs_seen: Optional[bool] = None
+    notes: str = Field(default="", max_length=500)
+    captured_at: datetime
+
+
+class ActiveLearningVerifyResponse(BaseModel):
+    verification_id: str
+    sample_id: str
+    hive_id: str
+    stratum_key: str
+    coloss_wash_infestation_pct: Optional[float] = None
+    coloss_risk_band: Optional[Literal["acceptable", "caution", "treatment_urgent"]] = None
+    stored_for_hive_disjoint_export: bool = True

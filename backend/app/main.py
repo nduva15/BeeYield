@@ -6,6 +6,7 @@ from contextlib import asynccontextmanager
 
 from app.core.config import settings
 from app.api.api_v1.api import api_router
+from app.routers.beeyield_ai import router as beeyield_ai_router
 from app.db.supabase_db import init_db_client, close_db_client
 from app.services.acoustic_analyzer import initialize_analyzer
 
@@ -85,6 +86,7 @@ if settings.BACKEND_CORS_ORIGINS:
     )
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
+app.include_router(beeyield_ai_router)
 
 @app.get("/")
 def root():
