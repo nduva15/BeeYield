@@ -31,6 +31,39 @@ export interface AnalysisResults {
     detections: BeeDetection[];
     disease_indicators: DiseaseIndicator[];
     recommendations: string[];
+    predicted_health_class?: string | null;
+    predicted_health_display_name?: string | null;
+    health_probabilities?: Record<string, number> | null;
+    model_version?: string | null;
+    limitations_disclosure?: string | null;
+}
+
+export interface BeeHealthTaxonomyItem {
+    key: string;
+    display_name: string;
+    field_action: string;
+}
+
+export interface BeeHealthModelStatus {
+    system: string;
+    package_version: string;
+    dataset_foundation: string;
+    onnx_deployed: boolean;
+    onnx_filename?: string | null;
+    backbone?: string | null;
+    tta_views: number;
+    ml_api_configured: boolean;
+    verified_cv_metrics?: Record<string, number | string> | null;
+    prd_targets: {
+        weighted_f1: number;
+        accuracy: number;
+        min_class_f1: number;
+        yolo_varroa_map50: number;
+        gpu_latency_ms: number;
+        cpu_latency_ms: number;
+    };
+    taxonomy: BeeHealthTaxonomyItem[];
+    limitations_disclosure: string;
 }
 
 export interface ImageAnalysisResponse {
@@ -313,5 +346,19 @@ export const imageAnalysisService = {
             throw new Error((err as any).detail || 'Entrance sequence tracking failed');
         }
         return await response.json();
+    },
+
+    // Fetch BeeHealthAI v2.0 provenance, deployed ONNX checkpoint status, and 6-class taxonomy
+    async getBeeHealthModelStatus(): Promise<BeeHealthModelStatus | null> {
+        try {
+            const { API_V1_URL } = await import('./api');
+            const response = await fetch(`${API_V1_URL}/image/model-status`, {
+                method: 'GET',
+            });
+            if (!response.ok) return null;
+            return await response.json();
+        } catch {
+            return null;
+        }
     }
 };

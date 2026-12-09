@@ -1,0 +1,83 @@
+"""Standalone Evaluation & External Field Validation CLI for BeeHealthAI v2.0."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import time
+from pathlib import Path
+from typing import Any, Dict
+
+import numpy as np
+from PIL import Image
+
+from .data import load_beeimage_records
+from .infer import BeeHealthPredictor
+from .metrics import evaluate_predictions, render_markdown_report
+
+
+def evaluate_dataset(
+    model_path: Path,
+    data_dir: Path,
+    fmt: str = "imagefolder",
+    use_tta: bool = True,
+    tta_views: int = 4,
+    out_json: Path | None = None,
+    out_md: Path | None = None,
+) -> Dict[str, Any]:
+    predictor = BeeHealthPredictor(model_path=model_path)
+    records = load_beeimage_records(data_dir=data_dir, fmt=fmt)
+
+    y_true = np.array([r.label_idx for r in records], dtype=np.int64)
+    probs = np.zeros((len(records), len(predictor.classes)), dtype=np.float64)
+    latencies = []
+
+    for i, rec in enumerate(records):
+        img = Image.open(rec.image_path).convert("RGB")
+        t0 = time.perf_counter()
+        res = predictor.predict_pil(img, use_tta=use_tta, tta_views=tta_views)
+        latencies.append((time.perf_counter() - t0) * 1000.0)
+        for cls_idx, cls_name in enumerate(predictor.classes):
+            probs[i, cls_idx] = res["probabilities"][cls_name]
+
+    report = evaluate_predictions(y_true, probs, latency_ms=float(np.mean(latencies)) if latencies else None)
+    report["model_path"] = str(model_path)
+    report["data_dir"] = str(data_dir)
+    report["use_tta"] = use_tta
+
+    if out_json:
+        out_json.parent.mkdir(parents=True, exist_ok=True)
+        out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
+    if out_md:
+        out_md.parent.mkdir(parents=True, exist_ok=True)
+        out_md.write_text(render_markdown_report(report, title="BeeHealthAI v2.0 — External Evaluation"), encoding="utf-8")
+
+    return report
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Evaluate a BeeHealthAI checkpoint or ONNX model on held-out/external data")
+    parser.add_argument("--checkpoint", type=str, required=True, help="Path to .pt or .onnx model")
+    parser.add_argument("--data-dir", type=str, required=True, help="Evaluation dataset directory")
+    parser.add_argument("--format", type=str, default="imagefolder", choices=["beeimage_csv", "imagefolder"])
+    parser.add_argument("--tta", action="store_true", help="Enable 4-view Test-Time Augmentation")
+    parser.add_argument("--tta-views", type=int, default=4)
+    parser.add_argument("--out-json", type=str, default=None)
+    parser.add_argument("--out-md", type=str, default=None)
+    args = parser.parse_args()
+
+    report = evaluate_dataset(
+        model_path=Path(args.checkpoint),
+        data_dir=Path(args.data_dir),
+        fmt=args.format,
+        use_tta=args.tta,
+        tta_views=args.tta_views,
+        out_json=Path(args.out_json) if args.out_json else None,
+        out_md=Path(args.out_md) if args.out_md else None,
+    )
+    print(json.dumps(report, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

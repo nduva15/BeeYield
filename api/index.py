@@ -1703,6 +1703,14 @@ except ImportError:
 
 register_acoustic_edge_routes(app)
 
+# Register BeeHealthAI v2.0 Image Model Status & Taxonomy Endpoints
+try:
+    from _image_edge import register_image_edge_routes  # type: ignore
+except ImportError:
+    from api._image_edge import register_image_edge_routes  # type: ignore
+
+register_image_edge_routes(app)
+
 
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")

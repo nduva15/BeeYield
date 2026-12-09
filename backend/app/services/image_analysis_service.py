@@ -9,13 +9,53 @@ Priority order:
 """
 from typing import Dict, Any, List, Optional
 import io
+import json
 import os
+from pathlib import Path
 import time
 import httpx
 import numpy as np
 from PIL import Image, ImageDraw
 
 from app.core.config import settings
+
+BEEHEALTH_CLASSES: List[str] = [
+    "healthy",
+    "varroa_small_hive_beetles",
+    "ant_problems",
+    "few_varroa_hive_beetles",
+    "hive_being_robbed",
+    "missing_queen",
+]
+
+BEEHEALTH_DISPLAY_NAMES: Dict[str, str] = {
+    "healthy": "Healthy",
+    "varroa_small_hive_beetles": "Varroa / Small Hive Beetles",
+    "ant_problems": "Ant Problems",
+    "few_varroa_hive_beetles": "Few Varroa / Hive Beetles",
+    "hive_being_robbed": "Hive Being Robbed",
+    "missing_queen": "Missing Queen",
+}
+
+BEEHEALTH_FIELD_ACTIONS: Dict[str, str] = {
+    "healthy": "Colony sample appears morphologically healthy. Continue standard 7-14 day frame checks.",
+    "varroa_small_hive_beetles": "Perform an immediate 300-bee alcohol/sugar wash to quantify Varroa load and inspect bottom board for small hive beetles.",
+    "ant_problems": "Inspect hive stand legs, grease/oil barriers, and clear vegetation bridges allowing ant intrusion.",
+    "few_varroa_hive_beetles": "Conduct a quantitative mite wash and inspect brood cappings early before mite populations expand.",
+    "hive_being_robbed": "Reduce the hive entrance immediately, eliminate exposed syrup/comb, and check colony strength.",
+    "missing_queen": "Inspect central brood frames for day-old upright eggs and emergency queen cells to confirm queen status.",
+}
+
+BEEHEALTH_LIMITATIONS_DISCLOSURE = (
+    "Scientific Limitations Disclosure: High stratified cross-validation accuracy on the public "
+    "BeeImage dataset (controlled photography) does NOT guarantee equivalent field performance "
+    "across East African Apis mellifera scutellata colonies, varied lighting, or mobile motion blur "
+    "without local external validation and fine-tuning. Outputs are screening advisories and do not "
+    "replace physical brood inspection, mite washes, or veterinary apicultural diagnosis."
+)
+
+_IMAGENET_MEAN = np.asarray((0.485, 0.456, 0.406), dtype=np.float32).reshape(1, 1, 3)
+_IMAGENET_STD = np.asarray((0.229, 0.224, 0.225), dtype=np.float32).reshape(1, 1, 3)
 
 try:
     from beeyield_core import ImageEngine as _RustEngine  # type: ignore
@@ -43,7 +83,89 @@ class ImageAnalysisService:
     MAX_BEES_TO_CLASSIFY = 40
     
     _detector_model = None
+    _onnx_session = None
+    _onnx_meta: Dict[str, Any] = {}
+    _onnx_checked = False
     _engine = _RustEngine() if RUST_ENGINE_AVAILABLE else None
+
+    @classmethod
+    def _get_beehealth_onnx_session(cls):
+        """Load optional in-process BeeHealthAI v2.0 ONNX classifier if weights and onnxruntime exist."""
+        if cls._onnx_checked:
+            return cls._onnx_session
+        cls._onnx_checked = True
+        try:
+            import onnxruntime as ort
+        except ImportError:
+            return None
+
+        repo_root = Path(__file__).resolve().parents[3]
+        env_path = (os.getenv("BEEHEALTH_ONNX_PATH") or "").strip()
+        candidates: List[Path] = []
+        if env_path:
+            candidates.append(Path(env_path))
+        candidates.extend([
+            repo_root / "backend" / "brain" / "beehealth_v2.onnx",
+            repo_root / "ml" / "beehealth_ai" / "artifacts" / "beehealth_v2.onnx",
+        ])
+        model_path = next((p for p in candidates if p.exists() and p.is_file()), None)
+        if model_path is None:
+            return None
+
+        try:
+            cls._onnx_session = ort.InferenceSession(str(model_path), providers=["CPUExecutionProvider"])
+            meta_path = model_path.with_suffix(".meta.json")
+            if meta_path.exists():
+                cls._onnx_meta = json.loads(meta_path.read_text(encoding="utf-8"))
+        except Exception:
+            cls._onnx_session = None
+        return cls._onnx_session
+
+    @classmethod
+    def _classify_beehealth_onnx(cls, image_rgb: Image.Image) -> Optional[Dict[str, Any]]:
+        """Run deterministic 4-view TTA inference with BeeHealthAI v2.0 ONNX classifier."""
+        session = cls._get_beehealth_onnx_session()
+        if session is None:
+            return None
+
+        image_size = int(cls._onnx_meta.get("image_size", 224))
+        classes = list(cls._onnx_meta.get("classes", BEEHEALTH_CLASSES))
+        base = image_rgb.resize((image_size, image_size), Image.Resampling.BILINEAR)
+        views = [
+            base,
+            base.transpose(Image.Transpose.FLIP_LEFT_RIGHT),
+            base.transpose(Image.Transpose.FLIP_TOP_BOTTOM),
+            base.transpose(Image.Transpose.ROTATE_90),
+        ]
+        tensors = []
+        for view in views:
+            arr = np.asarray(view, dtype=np.float32) / 255.0
+            norm = (arr - _IMAGENET_MEAN) / _IMAGENET_STD
+            tensors.append(np.transpose(norm, (2, 0, 1)).astype(np.float32))
+        batch = np.stack(tensors, axis=0)
+
+        try:
+            input_name = session.get_inputs()[0].name
+            logits = session.run(None, {input_name: batch})[0]
+            shifted = logits - np.max(logits, axis=1, keepdims=True)
+            exps = np.exp(shifted)
+            probs = (exps / np.maximum(np.sum(exps, axis=1, keepdims=True), 1e-12)).mean(axis=0)
+            best_idx = int(np.argmax(probs))
+            best_cls = classes[best_idx] if best_idx < len(classes) else "healthy"
+            prob_map = {
+                cls_name: round(float(probs[i]), 4)
+                for i, cls_name in enumerate(classes)
+                if i < len(probs)
+            }
+            return {
+                "predicted_health_class": best_cls,
+                "predicted_health_display_name": BEEHEALTH_DISPLAY_NAMES.get(best_cls, best_cls),
+                "confidence": round(float(probs[best_idx]), 4),
+                "health_probabilities": prob_map,
+                "recommended_action": BEEHEALTH_FIELD_ACTIONS.get(best_cls, "Inspect colony frames physically."),
+            }
+        except Exception:
+            return None
     
     @classmethod
     def _get_detector(cls):
@@ -104,6 +226,10 @@ class ImageAnalysisService:
                     "image_height": height,
                     "processing_time_ms": payload.get("processing_time_ms", 0),
                     "model_version": payload.get("model_version", ImageAnalysisService.MODEL_VERSION),
+                    "predicted_health_class": results.get("predicted_health_class"),
+                    "predicted_health_display_name": results.get("predicted_health_display_name"),
+                    "health_probabilities": results.get("health_probabilities"),
+                    "limitations_disclosure": results.get("limitations_disclosure", BEEHEALTH_LIMITATIONS_DISCLOSURE),
                 }
         except Exception as exc:
             print(f"[ImageAnalysisService] ML_API_URL call failed ({exc}); falling back locally.")
@@ -144,6 +270,9 @@ class ImageAnalysisService:
         
         # 1) Detection (YOLO if present, otherwise Rust simulation)
         detections = await ImageAnalysisService._detect_bees(image_rgb, confidence_threshold, overlap_threshold)
+
+        # 1b) Optional in-process BeeHealthAI v2.0 6-class ONNX classifier (4-view TTA)
+        onnx_pred = ImageAnalysisService._classify_beehealth_onnx(image_rgb)
         
         if ImageAnalysisService._engine is not None:
             # 2) Health classification (Rust)
@@ -165,12 +294,51 @@ class ImageAnalysisService:
             health_score = 100 if detections else 0
             health_status = "Healthy" if detections else "Unknown"
             recommendations = [
-                "Use Photo Triage (Ceba Vision) for COLOSS BEEBOOK clinical brood/pest assessment, or configure ML_API_URL for YOLOv8 + EfficientNetV2 detection.",
+                "Use Photo Triage (Ceba Vision) for COLOSS BEEBOOK clinical brood/pest assessment, or configure ML_API_URL / deploy beehealth_v2.onnx for EfficientNetV2 6-class screening.",
                 "Always confirm visual Varroa or brood alerts with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; Rosenkranz et al. 2010).",
             ]
+
+        predicted_health_class: Optional[str] = None
+        predicted_health_display_name: Optional[str] = None
+        health_probabilities: Optional[Dict[str, float]] = None
+        model_version = ImageAnalysisService.MODEL_VERSION
+
+        if onnx_pred is not None:
+            predicted_health_class = onnx_pred["predicted_health_class"]
+            predicted_health_display_name = onnx_pred["predicted_health_display_name"]
+            health_probabilities = onnx_pred["health_probabilities"]
+            model_version = "beehealth-v2.0-onnx"
+            healthy_prob = float(health_probabilities.get("healthy", 0.0))
+            health_score = int(round(max(0.0, min(100.0, healthy_prob * 100.0))))
+            if predicted_health_class == "healthy":
+                health_status = "Healthy"
+            elif predicted_health_class in ("varroa_small_hive_beetles", "hive_being_robbed", "missing_queen"):
+                health_status = "Critical"
+            else:
+                health_status = "Warning"
+            if predicted_health_class != "healthy":
+                disease_indicators = [
+                    {
+                        "disease": predicted_health_display_name or predicted_health_class,
+                        "probability": float(onnx_pred["confidence"]),
+                        "affected_bees": [],
+                        "severity": "Critical" if health_status == "Critical" else "Medium",
+                    }
+                ] + [
+                    d for d in disease_indicators
+                    if str(d.get("disease", "")).lower() != str(predicted_health_display_name or "").lower()
+                ]
+            recommendations = ImageAnalysisService._enrich_scientific_recommendations(
+                health_status,
+                disease_indicators,
+                [onnx_pred["recommended_action"]],
+            )
         
         processing_time = int((time.time() - start_time) * 1000)
-        overall_confidence = round(sum(d.get("confidence", 0) for d in detections) / len(detections), 2) if detections else 0.0
+        if onnx_pred is not None:
+            overall_confidence = round(float(onnx_pred["confidence"]), 2)
+        else:
+            overall_confidence = round(sum(d.get("confidence", 0) for d in detections) / len(detections), 2) if detections else 0.0
         
         return {
             "bee_count": len(detections),
@@ -180,10 +348,14 @@ class ImageAnalysisService:
             "detections": detections,
             "disease_indicators": disease_indicators,
             "recommendations": recommendations,
+            "predicted_health_class": predicted_health_class,
+            "predicted_health_display_name": predicted_health_display_name,
+            "health_probabilities": health_probabilities,
+            "limitations_disclosure": BEEHEALTH_LIMITATIONS_DISCLOSURE,
             "image_width": width,
             "image_height": height,
             "processing_time_ms": processing_time,
-            "model_version": ImageAnalysisService.MODEL_VERSION,
+            "model_version": model_version,
         }
     
     @staticmethod

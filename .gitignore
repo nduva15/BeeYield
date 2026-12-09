@@ -100,6 +100,7 @@ release/
 !backend/app/**/*.py
 !backend/scripts/**/*.py
 !backend/tests/**/*.py
+!ml/beehealth_ai/**/*.py
 !backend/tests/test_traceability_batch_service.py
 !supabase/migrations/20260406183000_resilient_auth_profile_sync.sql
 !*.config.*

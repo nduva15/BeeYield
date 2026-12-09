@@ -165,7 +165,12 @@ async def analyze_image(
                 "confidence": analysis_result.get("overall_confidence", 0),
                 "detections": analysis_result.get("detections", []),
                 "disease_indicators": analysis_result.get("disease_indicators", []),
-                "recommendations": analysis_result.get("recommendations", [])
+                "recommendations": analysis_result.get("recommendations", []),
+                "predicted_health_class": analysis_result.get("predicted_health_class"),
+                "predicted_health_display_name": analysis_result.get("predicted_health_display_name"),
+                "health_probabilities": analysis_result.get("health_probabilities"),
+                "model_version": analysis_result.get("model_version", "v2.0-cv-hybrid"),
+                "limitations_disclosure": analysis_result.get("limitations_disclosure"),
             },
             "image_url": image_url,
             "annotated_image_url": annotated_image_url,

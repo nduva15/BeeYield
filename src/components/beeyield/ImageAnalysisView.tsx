@@ -3,7 +3,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import {
     Camera, Info, Trash2, Activity, Bot,
-    Search, Clock, ChevronRight
+    Search, Clock, ChevronRight, ShieldAlert, CheckCircle2, ClipboardList
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -17,7 +17,7 @@ import {
     SelectTrigger,
     SelectValue
 } from "@/components/ui/select";
-import { imageAnalysisService } from '@/services/imageAnalysisService';
+import { imageAnalysisService, type BeeHealthModelStatus } from '@/services/imageAnalysisService';
 import { glass } from './GlassTheme';
 import { RefreshCw } from 'lucide-react';
 import { BeeYieldCard, BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
@@ -51,10 +51,12 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
     const [error, setError] = React.useState<string | null>(null);
     const [realtimeCount, setRealtimeCount] = React.useState(0);
     const [recentDetections, setRecentDetections] = React.useState<any[]>([]);
+    const [beeHealthStatus, setBeeHealthStatus] = React.useState<BeeHealthModelStatus | null>(null);
     const fileInputRef = React.useRef<HTMLInputElement>(null);
 
     React.useEffect(() => {
         loadHistory();
+        imageAnalysisService.getBeeHealthModelStatus().then(setBeeHealthStatus);
     }, []);
 
     const loadHistory = async () => {
@@ -156,7 +158,9 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                 subtitle="Upload a photo and we’ll help spot pests or stress signals."
                 actions={
                     <div className={cn(glass.badge, "px-3 py-1.5 border-border/ bg-[#F4D03F]/5 text-[#F4D03F]")}>
-                        Model: CV v4
+                        {beeHealthStatus?.onnx_deployed
+                            ? `BeeHealthAI v${beeHealthStatus.package_version} ONNX`
+                            : 'BeeHealthAI v2.0 Screening'}
                     </div>
                 }
             />
@@ -183,6 +187,63 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                 <p className={cn(glass.microLabel, "text-muted-foreground/70")}>{item.description}</p>
                             </div>
                         ))}
+                    </div>
+
+                    {/* BeeHealthAI v2.0 Scientific Provenance & Lab-vs-Field Limitations */}
+                    <div className="mt-4 pt-4 border-t border-border/ space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+                                {beeHealthStatus?.onnx_deployed ? (
+                                    <CheckCircle2 className="w-4 h-4 text-emerald-500" />
+                                ) : (
+                                    <ShieldAlert className="w-4 h-4 text-amber-500" />
+                                )}
+                                <span>
+                                    BeeHealthAI v{beeHealthStatus?.package_version || '2.0.0'} — 6-Class BeeImage Taxonomy
+                                </span>
+                            </div>
+                            <span className={cn(glass.microLabel, "text-muted-foreground")}>
+                                {beeHealthStatus?.onnx_deployed
+                                    ? `ONNX Active (${beeHealthStatus.onnx_filename || 'beehealth_v2.onnx'} · ${beeHealthStatus.tta_views}-view TTA)`
+                                    : beeHealthStatus?.ml_api_configured
+                                        ? 'Remote ML Vision API Configured'
+                                        : 'Awaiting Trained ONNX Checkpoint (ml/beehealth_ai)'}
+                            </span>
+                        </div>
+
+                        <div className="flex flex-wrap gap-1.5">
+                            {(beeHealthStatus?.taxonomy || [
+                                { key: 'healthy', display_name: 'Healthy' },
+                                { key: 'varroa_small_hive_beetles', display_name: 'Varroa / Small Hive Beetles' },
+                                { key: 'ant_problems', display_name: 'Ant Problems' },
+                                { key: 'few_varroa_hive_beetles', display_name: 'Few Varroa / Hive Beetles' },
+                                { key: 'hive_being_robbed', display_name: 'Hive Being Robbed' },
+                                { key: 'missing_queen', display_name: 'Missing Queen' },
+                            ]).map((cls) => (
+                                <span
+                                    key={cls.key}
+                                    className="px-2 py-0.5 rounded-md text-[11px] font-medium bg-muted/60 text-foreground border border-border/60"
+                                >
+                                    {cls.display_name}
+                                </span>
+                            ))}
+                        </div>
+
+                        {beeHealthStatus?.verified_cv_metrics && Object.keys(beeHealthStatus.verified_cv_metrics).length > 0 && (
+                            <div className="flex flex-wrap gap-3 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 rounded-lg px-3 py-2">
+                                <span className="font-semibold">Verified 5-Fold CV Artifact:</span>
+                                {Object.entries(beeHealthStatus.verified_cv_metrics).map(([k, v]) => (
+                                    <span key={k} className="font-mono">
+                                        {k}: {typeof v === 'number' ? v.toFixed(4) : String(v)}
+                                    </span>
+                                ))}
+                            </div>
+                        )}
+
+                        <p className="text-[11px] leading-relaxed text-amber-700 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-lg px-3 py-2">
+                            {beeHealthStatus?.limitations_disclosure ||
+                                'Scientific Limitations Disclosure: High cross-validation accuracy on the public BeeImage dataset (controlled photography) does not guarantee equivalent field accuracy across East African Apis mellifera scutellata colonies or varied mobile lighting without local validation. Confirm alerts with physical brood inspection and a 300-bee mite wash.'}
+                        </p>
                     </div>
                 </div>
             </BeeYieldCard>
@@ -254,6 +315,79 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                             <div className="h-full bg-gradient-to-r from-[#F4D03F] to-[#1B9157]" style={{ width: `${results.overallConfidence}%` }} />
                                         </div>
                                         <span className="text-[10px] font-black text-foreground">{results.overallConfidence}%</span>
+                                    </div>
+
+                                    {results.health_probabilities && Object.keys(results.health_probabilities).length > 0 && (
+                                        <div className="pt-4 border-t border-border/ space-y-2.5">
+                                            <div className="flex items-center justify-between">
+                                                <span className="text-xs font-semibold text-foreground">
+                                                    BeeHealthAI 6-Class Distribution
+                                                </span>
+                                                {results.predicted_health_display_name && (
+                                                    <span className="px-2 py-0.5 rounded-md text-[11px] font-semibold bg-[#F4D03F]/15 text-[#F4D03F] border border-[#F4D03F]/30">
+                                                        {results.predicted_health_display_name}
+                                                    </span>
+                                                )}
+                                            </div>
+                                            {Object.entries(results.health_probabilities as Record<string, number>)
+                                                .sort(([, a], [, b]) => Number(b) - Number(a))
+                                                .map(([clsKey, prob]) => {
+                                                    const pct = Math.round(Math.max(0, Math.min(1, Number(prob))) * 1000) / 10;
+                                                    const display =
+                                                        beeHealthStatus?.taxonomy?.find((t) => t.key === clsKey)?.display_name ||
+                                                        clsKey.replace(/_/g, ' ');
+                                                    const isTop = clsKey === results.predicted_health_class;
+                                                    return (
+                                                        <div key={clsKey} className="space-y-1">
+                                                            <div className="flex items-center justify-between text-[11px]">
+                                                                <span className={cn("font-medium", isTop ? "text-foreground font-semibold" : "text-muted-foreground")}>
+                                                                    {display}
+                                                                </span>
+                                                                <span className="font-mono tabular-nums text-foreground">{pct.toFixed(1)}%</span>
+                                                            </div>
+                                                            <div className="h-1.5 rounded-full bg-muted overflow-hidden">
+                                                                <div
+                                                                    className={cn(
+                                                                        "h-full rounded-full transition-all",
+                                                                        clsKey === 'healthy' ? "bg-emerald-500" : isTop ? "bg-amber-500" : "bg-muted-foreground/40"
+                                                                    )}
+                                                                    style={{ width: `${Math.min(100, pct)}%` }}
+                                                                />
+                                                            </div>
+                                                        </div>
+                                                    );
+                                                })}
+                                        </div>
+                                    )}
+
+                                    {Array.isArray(results.recommendations) && results.recommendations.length > 0 && (
+                                        <div className="pt-4 border-t border-border/ space-y-2">
+                                            <span className="text-xs font-semibold text-foreground">Recommended Field Actions</span>
+                                            <ul className="space-y-1.5 text-xs text-muted-foreground list-disc pl-4">
+                                                {results.recommendations.slice(0, 4).map((rec: string, idx: number) => (
+                                                    <li key={idx}>{rec}</li>
+                                                ))}
+                                            </ul>
+                                        </div>
+                                    )}
+
+                                    <div className="pt-3 border-t border-border/ flex flex-wrap gap-2">
+                                        <button
+                                            type="button"
+                                            onClick={() => onTabChange('assistant')}
+                                            className={cn(glass.btnPrimary, "h-8 px-3 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5")}
+                                        >
+                                            <Bot className="w-3.5 h-3.5" />
+                                            Triage with Ceba AI
+                                        </button>
+                                        <button
+                                            type="button"
+                                            onClick={() => onTabChange('inspection')}
+                                            className={cn(glass.btnSecondary, "h-8 px-3 text-xs font-semibold rounded-lg inline-flex items-center gap-1.5")}
+                                        >
+                                            <ClipboardList className="w-3.5 h-3.5" />
+                                            Log Physical Inspection
+                                        </button>
                                     </div>
                                 </div>
                             </BeeYieldCard>

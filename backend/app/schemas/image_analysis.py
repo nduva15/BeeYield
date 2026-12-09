@@ -6,7 +6,7 @@ Pydantic models for request/response validation.
 
 from pydantic import BaseModel, Field
 from enum import Enum
-from typing import List, Optional
+from typing import Dict, List, Optional
 
 
 class AnalysisType(str, Enum):
@@ -51,6 +51,11 @@ class AnalysisResults(BaseModel):
     detections: List[BeeDetection] = Field(default_factory=list, description="Individual detections")
     disease_indicators: List[DiseaseIndicator] = Field(default_factory=list, description="Disease indicators")
     recommendations: List[str] = Field(default_factory=list, description="Actionable recommendations")
+    predicted_health_class: Optional[str] = Field(None, description="BeeHealthAI v2.0 canonical predicted class")
+    predicted_health_display_name: Optional[str] = Field(None, description="BeeHealthAI v2.0 display class name")
+    health_probabilities: Optional[Dict[str, float]] = Field(None, description="BeeHealthAI v2.0 6-class probability distribution")
+    model_version: Optional[str] = Field(None, description="Inference model version")
+    limitations_disclosure: Optional[str] = Field(None, description="Scientific lab-vs-field limitations disclosure")
 
 
 class ImageAnalysisResponse(BaseModel):
