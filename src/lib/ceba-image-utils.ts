@@ -4,12 +4,15 @@
  */
 
 export interface OpticalQualityMetrics {
-  sharpnessScore: number; // 0..100 resolution-normalized Tenengrad score
+  sharpnessScore: number; // 0..100 central-70% ROI Tenengrad score at 512px short edge
   brightnessScore: number; // 0..100 mean luminance
   contrastScore: number; // 0..100 luminance stddev proxy
   glarePct: number; // % pixels > 248 (wet nectar glare)
   shadowPct: number; // % pixels < 10 (deep comb shadow)
   clippedPct: number; // glarePct + shadowPct
+  tileMichelsonContrast?: number; // 0..1 local 64x64 tile Michelson contrast
+  partialShadeDetected?: boolean;
+  oodScore?: number; // 0..1 Bee/Comb OOD probability
   verdict: "Optimal" | "Fair" | "Blurry / Low-Light";
   guidanceEn: string;
   guidanceSw: string;
@@ -29,7 +32,7 @@ function computeOpticalQuality(
   width: number,
   height: number
 ): OpticalQualityMetrics {
-  // PRD v3.0: normalize short edge to 512px (capped at 512) for resolution-invariant Tenengrad + glare/shadow clipping
+  // PRD-01 (BV-OPT-v3.0): normalize short edge to 512px, evaluate central-70% ROI Tenengrad + 64x64 tile Michelson + OOD prior
   const shortEdge = Math.min(width, height);
   const scale = shortEdge > 0 ? Math.min(1, 512 / shortEdge) : 1;
   const sw = Math.max(8, Math.round(width * scale));
@@ -46,6 +49,9 @@ function computeOpticalQuality(
       glarePct: 0,
       shadowPct: 0,
       clippedPct: 0,
+      tileMichelsonContrast: 0.5,
+      partialShadeDetected: false,
+      oodScore: 0.8,
       verdict: "Fair",
       guidanceEn: "Optical quality check unavailable; ensure comb or blossom is in sharp macro focus.",
       guidanceSw: "Kipimo cha ubora wa picha hakipatikani; hakikisha picha iko wazi bila ukungu.",
@@ -57,12 +63,19 @@ function computeOpticalQuality(
   let sum = 0;
   let glareCount = 0;
   let shadowCount = 0;
+  let blueDomCount = 0;
+  let greenDomCount = 0;
   for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
-    const g = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    const r = data[p];
+    const gCh = data[p + 1];
+    const b = data[p + 2];
+    const g = 0.299 * r + 0.587 * gCh + 0.114 * b;
     gray[i] = g;
     sum += g;
     if (g > 248) glareCount++;
     else if (g < 10) shadowCount++;
+    if (b > r + 25 && b > gCh + 15) blueDomCount++;
+    if (gCh > r + 22 && gCh > b + 22) greenDomCount++;
   }
   const totalPx = Math.max(gray.length, 1);
   const mean = sum / totalPx;
@@ -77,11 +90,15 @@ function computeOpticalQuality(
   }
   const std = Math.sqrt(varSum / totalPx);
 
-  // Sobel Tenengrad gradient energy (gx^2 + gy^2)
+  // Central 70% ROI Sobel Tenengrad gradient energy (15% margin on each edge)
+  const yStart = Math.max(1, Math.floor(sh * 0.15));
+  const yEnd = Math.min(sh - 1, Math.ceil(sh * 0.85));
+  const xStart = Math.max(1, Math.floor(sw * 0.15));
+  const xEnd = Math.min(sw - 1, Math.ceil(sw * 0.85));
   let tenSum = 0;
   let tenCount = 0;
-  for (let y = 1; y < sh - 1; y++) {
-    for (let x = 1; x < sw - 1; x++) {
+  for (let y = yStart; y < yEnd; y++) {
+    for (let x = xStart; x < xEnd; x++) {
       const tl = gray[(y - 1) * sw + (x - 1)];
       const tc = gray[(y - 1) * sw + x];
       const tr = gray[(y - 1) * sw + (x + 1)];
@@ -101,31 +118,89 @@ function computeOpticalQuality(
   const brightnessScore = Math.min(100, Math.round((mean / 255) * 100));
   const contrastScore = Math.min(100, Math.round((std / 80) * 100));
 
-  let verdict: OpticalQualityMetrics["verdict"] = "Optimal";
-  let guidanceEn = "Optimal Tenengrad macro sharpness & low glare — cleared for brood-cell, mite, and floral analysis.";
-  let guidanceSw = "Picha iko wazi kabisa bila mwanga uliopitiliza — tayari kwa uchunguzi wa mayai, Varroa, na maua.";
+  // Local 64x64 tile Michelson contrast + harsh partial-shade check
+  const tileMeans: number[] = [];
+  let michelsonSum = 0;
+  for (let ty = 0; ty <= sh - 64; ty += 64) {
+    for (let tx = 0; tx <= sw - 64; tx += 64) {
+      let tMin = 255;
+      let tMax = 0;
+      let tSum = 0;
+      for (let yy = ty; yy < ty + 64; yy++) {
+        const rowOff = yy * sw;
+        for (let xx = tx; xx < tx + 64; xx++) {
+          const val = gray[rowOff + xx];
+          if (val < tMin) tMin = val;
+          if (val > tMax) tMax = val;
+          tSum += val;
+        }
+      }
+      michelsonSum += (tMax - tMin) / Math.max(tMax + tMin, 1e-6);
+      tileMeans.push(tSum / (64 * 64));
+    }
+  }
+  const tileMichelsonContrast = tileMeans.length ? Math.round((michelsonSum / tileMeans.length) * 100) / 100 : 0.5;
+  tileMeans.sort((a, b) => a - b);
+  const lumSpread =
+    tileMeans.length >= 4
+      ? tileMeans[Math.floor(tileMeans.length * 0.9)] - tileMeans[Math.floor(tileMeans.length * 0.1)]
+      : 0;
+  const partialShadeDetected = lumSpread >= 115;
 
-  if (sharpnessScore < 38 || clippedPct > 12) {
+  // Lightweight chromatic/texture OOD Bee/Comb prior
+  const oodScore =
+    blueDomCount / totalPx > 0.45 || greenDomCount / totalPx > 0.5
+      ? 0.25
+      : sharpnessScore < 12
+        ? 0.4
+        : 0.85;
+
+  let verdict: OpticalQualityMetrics["verdict"] = "Optimal";
+  let guidanceEn = "Tier 1 (Optimal) — sharp central-70% ROI & low glare; cleared for Varroa, brood & floral analysis.";
+  let guidanceSw = "Daraja la 1 (Bora Kabisa) — picha iko wazi na mwanga mzuri; tayari kwa uchunguzi wa Varroa na mayai.";
+
+  if (sharpnessScore < 38 || clippedPct > 12 || oodScore < 0.65) {
     verdict = "Blurry / Low-Light";
     guidanceEn =
-      glarePct > 8
-        ? `Too much glare on wet comb (${glarePct}% clipped) — angle 30° off direct sun and re-shoot.`
-        : shadowPct > 8
-          ? `Deep comb shadow (${shadowPct}% dark) — tilt comb into indirect daylight so cells are visible.`
-          : "Low Tenengrad sharpness (motion blur) — hold steady 15–25 cm from comb and tap to focus.";
+      oodScore < 0.65
+        ? "No hive entrance, bees, or comb detected (OOD) — frame the brood comb or entrance closely."
+        : glarePct > 8
+          ? `Too much glare on wet nectar (${glarePct}%) — angle frame 30° away from sun.`
+          : shadowPct > 8
+            ? `Deep comb shadow (${shadowPct}% dark) — tilt comb into indirect daylight so cells are visible.`
+            : "Low central-ROI Tenengrad sharpness (blur) — hold steady 15–20 cm from comb and tap to focus.";
     guidanceSw =
-      glarePct > 8
-        ? `Mwanga mkali umezidi kwenye sega (${glarePct}%) — geuza pembe ya digrii 30 mbali na jua kali.`
-        : shadowPct > 8
-          ? `Kivuli kizito kimeziba seli (${shadowPct}%) — elekeza sega kwenye mwanga wa asili wa mchana.`
-          : "Picha ina ukungu — shikilia simu kwa utulivu sm 15–25 kutoka sega kisha gusa kulenga.";
-  } else if (sharpnessScore < 60 || clippedPct > 8 || contrastScore < 35) {
+      oodScore < 0.65
+        ? "Hakuna nyuki au sega lililoonekana (OOD) — piga picha ya sega au mlango wa mzinga kwa karibu."
+        : glarePct > 8
+          ? `Mwanga mkali kwenye asali (${glarePct}%) — geuza fremu kidogo mbali na jua.`
+          : shadowPct > 8
+            ? `Kivuli kizito kimeziba seli (${shadowPct}%) — elekeza sega kwenye mwanga wa asili wa mchana.`
+            : "Picha ina ukungu — shikilia simu kwa utulivu sm 15–20 kutoka sega kisha gusa kulenga.";
+  } else if (sharpnessScore < 60 || clippedPct > 8 || partialShadeDetected || contrastScore < 35) {
     verdict = "Fair";
-    guidanceEn = "Fair optical quality — advisory only; a sharper indirect-light shot improves fine mite/capping precision.";
-    guidanceSw = "Ubora wa wastani — inafaa kwa ushauri; picha iliyo wazi zaidi itaongeza usahihi wa uchunguzi.";
+    guidanceEn = partialShadeDetected
+      ? "Harsh partial shade across comb — move frame fully into indirect shade for Tier-1 accuracy."
+      : "Tier 2 (Fair) — advisory only; a sharper indirect-light shot improves fine mite/capping precision.";
+    guidanceSw = partialShadeDetected
+      ? "Kivuli nusu kwenye sega — hamisha fremu yote kwenye kivuli cha kawaida."
+      : "Daraja la 2 (Wastani) — inafaa kwa ushauri; picha iliyo wazi zaidi itaongeza usahihi.";
   }
 
-  return { sharpnessScore, brightnessScore, contrastScore, glarePct, shadowPct, clippedPct, verdict, guidanceEn, guidanceSw };
+  return {
+    sharpnessScore,
+    brightnessScore,
+    contrastScore,
+    glarePct,
+    shadowPct,
+    clippedPct,
+    tileMichelsonContrast,
+    partialShadeDetected,
+    oodScore,
+    verdict,
+    guidanceEn,
+    guidanceSw,
+  };
 }
 
 /**
