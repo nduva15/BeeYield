@@ -22,8 +22,10 @@ from .data import IMAGE_EXTENSIONS, build_tta_numpy_batch, preprocess_pil_to_num
 from .models import build_classifier, generate_gradcam_overlay
 
 
-def _softmax(logits: np.ndarray) -> np.ndarray:
-    shifted = logits - np.max(logits, axis=1, keepdims=True)
+def _softmax(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+    t = max(0.25, float(temperature))
+    scaled = logits / t
+    shifted = scaled - np.max(scaled, axis=1, keepdims=True)
     exps = np.exp(shifted)
     return exps / np.maximum(np.sum(exps, axis=1, keepdims=True), 1e-12)
 
@@ -36,6 +38,7 @@ class BeeHealthPredictor:
         self.classes: List[str] = list(BEEIMAGE_CLASSES)
         self.image_size: int = 224
         self.backbone: str = "unknown"
+        self.temperature: float = 1.0
         self.backend: str = "onnx" if self.model_path.suffix.lower() == ".onnx" else "pytorch"
         self.metadata: Dict[str, Any] = {}
         self._ort_session = None
@@ -55,6 +58,7 @@ class BeeHealthPredictor:
                 self.classes = list(self.metadata.get("classes", self.classes))
                 self.image_size = int(self.metadata.get("image_size", self.image_size))
                 self.backbone = str(self.metadata.get("backbone", self.backbone))
+                self.temperature = float(self.metadata.get("temperature", 1.0))
         else:
             import torch
 
@@ -63,6 +67,7 @@ class BeeHealthPredictor:
             self.backbone = str(ckpt.get("backbone", "tf_efficientnetv2_s.in21k_ft_in1k"))
             self.image_size = int(ckpt.get("image_size", 224))
             self.classes = list(ckpt.get("classes", self.classes))
+            self.temperature = float(ckpt.get("temperature", 1.0))
             self.metadata = {
                 "backbone": self.backbone,
                 "best_fold_weighted_f1": ckpt.get("best_weighted_f1"),
@@ -91,7 +96,7 @@ class BeeHealthPredictor:
         if self.backend == "onnx":
             input_name = self._ort_session.get_inputs()[0].name
             logits = self._ort_session.run(None, {input_name: batch_np})[0]
-            probs = _softmax(logits).mean(axis=0)
+            probs = _softmax(logits, self.temperature).mean(axis=0)
             gradcam_img = None
         else:
             import torch
@@ -99,7 +104,7 @@ class BeeHealthPredictor:
             tensor = torch.from_numpy(batch_np).to(self._device)
             with torch.no_grad():
                 logits = self._pt_model(tensor)
-                probs = torch.softmax(logits, dim=1).mean(dim=0).cpu().numpy()
+                probs = torch.softmax(logits / max(0.25, self.temperature), dim=1).mean(dim=0).cpu().numpy()
             gradcam_img = None
             if return_gradcam:
                 single = torch.from_numpy(preprocess_pil_to_numpy(image, image_size=self.image_size)[None, ...]).to(self._device)

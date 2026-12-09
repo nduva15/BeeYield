@@ -178,6 +178,42 @@ export function pushCebaAcousticNotification(
   return noti;
 }
 
+/**
+ * Publishes a high-precision BeeVision visual alert into the user's personal
+ * Notifications bell (exact parity with Edge Sound Analysis acoustic alerts).
+ */
+export function pushCebaVisionNotification(
+  userId: string,
+  params: {
+    hiveLabel: string;
+    modeLabel: string;
+    headline: string;
+    confidencePct?: number | null;
+    severity?: "warning" | "critical";
+  },
+): CebaNotification | null {
+  if (!userId || typeof window === "undefined") return null;
+  const today = localDateKey();
+  const confTxt = params.confidencePct != null ? ` (${Math.round(params.confidencePct)}% conf)` : "";
+  const noti: CebaNotification = {
+    id: `ceba-vision-${Date.now()}`,
+    userId,
+    title: `BeeVision Alert · ${params.hiveLabel || "Hive"} — ${params.modeLabel}`,
+    summary: `${params.headline}${confTxt} — Confirmed via BeeVision IoT Edge Triage.`,
+    markdownReport: `### BeeVision Field Alert — ${params.hiveLabel}\n- **Module:** ${params.modeLabel}\n- **Finding:** ${params.headline}${confTxt}\n- **Action:** Verify physically when ambient temperature >= 12°C and log ground-truth feedback in BeeVision.`,
+    severity: params.severity || "warning",
+    category: "hive-alert",
+    apiaryCount: 0,
+    hiveCount: 1,
+    created_at: new Date().toISOString(),
+    dateKey: today,
+    read: false,
+  };
+  const existing = getCebaNotifications(userId);
+  saveCebaNotifications(userId, [noti, ...existing]);
+  return noti;
+}
+
 async function fetchApiaryWeatherAndWind(lat: number, lon: number) {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +

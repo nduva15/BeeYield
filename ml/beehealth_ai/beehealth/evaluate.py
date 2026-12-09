@@ -13,7 +13,16 @@ from PIL import Image
 
 from .data import load_beeimage_records
 from .infer import BeeHealthPredictor
+from .iot_edge_runner import apply_iot_domain_shift
 from .metrics import evaluate_predictions, render_markdown_report
+
+
+DOMAIN_SHIFT_PROFILES = {
+    "motion_blur": {"blur_radius": 1.5, "brightness_factor": 1.0, "noise_std": 0.0},
+    "low_light": {"blur_radius": 0.0, "brightness_factor": 0.65, "noise_std": 0.02},
+    "sun_glare": {"blur_radius": 0.0, "brightness_factor": 1.35, "noise_std": 0.0},
+    "cmos_noise_blur": {"blur_radius": 1.0, "brightness_factor": 0.85, "noise_std": 0.04},
+}
 
 
 def evaluate_dataset(
@@ -22,6 +31,7 @@ def evaluate_dataset(
     fmt: str = "imagefolder",
     use_tta: bool = True,
     tta_views: int = 4,
+    run_domain_shift: bool = False,
     out_json: Path | None = None,
     out_md: Path | None = None,
 ) -> Dict[str, Any]:
@@ -45,6 +55,27 @@ def evaluate_dataset(
     report["data_dir"] = str(data_dir)
     report["use_tta"] = use_tta
 
+    if run_domain_shift and len(records) > 0:
+        shift_results: Dict[str, Any] = {}
+        clean_wf1 = float(report["weighted_f1"])
+        for profile_name, params in DOMAIN_SHIFT_PROFILES.items():
+            s_probs = np.zeros((len(records), len(predictor.classes)), dtype=np.float64)
+            for i, rec in enumerate(records):
+                raw_img = Image.open(rec.image_path).convert("RGB")
+                corrupted = apply_iot_domain_shift(raw_img, seed=42 + i, **params)
+                res = predictor.predict_pil(corrupted, use_tta=use_tta, tta_views=tta_views)
+                for cls_idx, cls_name in enumerate(predictor.classes):
+                    s_probs[i, cls_idx] = res["probabilities"][cls_name]
+            s_rep = evaluate_predictions(y_true, s_probs)
+            shift_results[profile_name] = {
+                "weighted_f1": s_rep["weighted_f1"],
+                "wf1_drop_vs_clean": round(clean_wf1 - float(s_rep["weighted_f1"]), 4),
+                "ece_10bin": s_rep["ece_10bin"],
+                "brier_score": s_rep["brier_score"],
+                "iot_precision_gate": s_rep["iot_precision_gate"],
+            }
+        report["domain_shift_stress"] = shift_results
+
     if out_json:
         out_json.parent.mkdir(parents=True, exist_ok=True)
         out_json.write_text(json.dumps(report, indent=2), encoding="utf-8")
@@ -62,6 +93,7 @@ def main() -> int:
     parser.add_argument("--format", type=str, default="imagefolder", choices=["beeimage_csv", "imagefolder"])
     parser.add_argument("--tta", action="store_true", help="Enable 4-view Test-Time Augmentation")
     parser.add_argument("--tta-views", type=int, default=4)
+    parser.add_argument("--domain-shift", action="store_true", help="Run IoT camera blur/noise/brightness stress suite")
     parser.add_argument("--out-json", type=str, default=None)
     parser.add_argument("--out-md", type=str, default=None)
     args = parser.parse_args()
@@ -72,6 +104,7 @@ def main() -> int:
         fmt=args.format,
         use_tta=args.tta,
         tta_views=args.tta_views,
+        run_domain_shift=bool(args.domain_shift),
         out_json=Path(args.out_json) if args.out_json else None,
         out_md=Path(args.out_md) if args.out_md else None,
     )

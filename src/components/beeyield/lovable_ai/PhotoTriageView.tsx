@@ -37,6 +37,14 @@ import {
   runLocalBeeVisionInsectInference,
   type BeeVisionLocalInferenceResult,
 } from "@/lib/beevision-insect-runtime";
+import {
+  computeHiveVisualBaseline,
+  exportVisionGroundTruthJsonl,
+  loadVisionGroundTruthQueue,
+  saveVisionGroundTruthEntry,
+  type VisionVerificationVerdict,
+} from "@/lib/beevision-ground-truth";
+import { pushCebaVisionNotification } from "@/services/cebaDailyBriefingService";
 import MarkdownRenderer from "./MarkdownRenderer";
 
 export type PhotoTriageMode = "brood" | "pests" | "farm_insects" | "queen" | "comb" | "bloom" | "pollen";
@@ -344,12 +352,16 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
   const [copied, setCopied] = useState(false);
   const [history, setHistory] = useState<SavedPhotoScan[]>([]);
   const [localInsectResult, setLocalInsectResult] = useState<BeeVisionLocalInferenceResult | null>(null);
+  const [activeScanId, setActiveScanId] = useState<string>("");
+  const [verifiedVerdict, setVerifiedVerdict] = useState<VisionVerificationVerdict | null>(null);
+  const [gtQueueCount, setGtQueueCount] = useState<number>(0);
 
   const cameraInputRef = useRef<HTMLInputElement>(null);
   const galleryInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     setHistory(loadScans(userId));
+    setGtQueueCount(loadVisionGroundTruthQueue(userId).length);
     return () => stopCebaSpeech();
   }, [userId]);
 
@@ -442,8 +454,9 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
       );
 
       if (finalReport.trim()) {
+        const scanId = `photo_${Date.now()}`;
         const entry: SavedPhotoScan = {
-          id: `photo_${Date.now()}`,
+          id: scanId,
           mode,
           lang,
           note: focusText,
@@ -451,9 +464,23 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
           report: finalReport,
           createdAt: new Date().toISOString(),
         };
+        setActiveScanId(scanId);
+        setVerifiedVerdict(null);
         const nextHistory = [entry, ...history].slice(0, 15);
         setHistory(nextHistory);
         saveScans(userId, nextHistory);
+
+        // High-precision alert gate (>=87%): push notification if local classifier flags high-conf pest
+        const topPred = localInsectResult?.topPredictions?.[0];
+        if (userId && topPred && !topPred.isPollinator && topPred.probability >= 0.87) {
+          pushCebaVisionNotification(userId, {
+            hiveLabel: county.trim() || hiveType,
+            modeLabel: activeCopy.label,
+            headline: `High-precision detection: ${topPred.label}`,
+            confidencePct: topPred.probability * 100,
+            severity: "warning",
+          });
+        }
         toast.success(lang === "sw" ? "Uchambuzi wa BeeVision umekamilika!" : "BeeVision scientific analysis complete!");
       }
     } catch (err: any) {
@@ -544,6 +571,66 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
       .join("\n");
     onTabChange("assistant", followUpPrompt, "beevision-followup");
   };
+
+  const handleVerifyScan = (verdict: VisionVerificationVerdict) => {
+    if (!photo) return;
+    const scanId = activeScanId || `photo_${Date.now()}`;
+    const hiveLbl = county.trim() ? `${hiveType} (${county.trim()})` : hiveType;
+    const headline =
+      localInsectResult?.topPredictions?.[0]?.label ||
+      report.split("\n").find((l) => l.trim().length > 10)?.slice(0, 110) ||
+      activeCopy.label;
+    const updated = saveVisionGroundTruthEntry(userId, {
+      scanId,
+      hiveLabel: hiveLbl,
+      hiveType,
+      county: county.trim() || "Unspecified",
+      mode,
+      opticalVerdict: photo.optical.verdict,
+      sharpnessScore: photo.optical.sharpnessScore,
+      aiHeadline: headline,
+      verdict,
+    });
+    setVerifiedVerdict(verdict);
+    setGtQueueCount(updated.length);
+
+    if (userId && verdict === "confirmed" && (mode === "brood" || mode === "pests" || mode === "farm_insects")) {
+      pushCebaVisionNotification(userId, {
+        hiveLabel: hiveLbl,
+        modeLabel: activeCopy.label,
+        headline: `Verified field finding: ${headline}`,
+        severity: mode === "brood" ? "critical" : "warning",
+      });
+    }
+    toast.success(
+      lang === "sw"
+        ? "Uthibitisho umehifadhiwa kwa mafunzo ya AI ya mizinga ya ndani."
+        : "Ground-truth verification saved to active-learning queue."
+    );
+  };
+
+  const handleExportGroundTruth = () => {
+    const jsonl = exportVisionGroundTruthJsonl(userId);
+    if (!jsonl.trim()) {
+      toast.error(lang === "sw" ? "Hakuna rekodi za uthibitisho bado." : "No verified ground-truth scans yet.");
+      return;
+    }
+    const blob = new Blob([jsonl], { type: "application/x-ndjson;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `beevision_ground_truth_${new Date().toISOString().slice(0, 10)}.jsonl`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast.success(lang === "sw" ? "Faili ya JSONL imepakuliwa." : "Exported JSONL active-learning dataset.");
+  };
+
+  const hiveBaseline = computeHiveVisualBaseline(
+    userId,
+    county.trim() ? `${hiveType} (${county.trim()})` : hiveType
+  );
 
   const deleteScan = (id: string) => {
     const next = history.filter((h) => h.id !== id);
@@ -1029,6 +1116,60 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
               {report ? (
                 <div className="flex-1 text-sm space-y-4">
                   <MarkdownRenderer content={report} />
+
+                  {/* 1-Tap Physical Verification & Active-Learning Queue (PRD Parity with Sound Analysis) */}
+                  <div className="rounded-xl border border-border bg-muted/30 p-3 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <div className="flex items-center gap-2">
+                        <span className="text-[11px] font-bold text-foreground">
+                          {lang === "sw"
+                            ? "Uthibitisho wa Shambani (Active Learning)"
+                            : "1-Tap Physical Verification (Active Learning)"}
+                        </span>
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${
+                            hiveBaseline.trendStatus === "Alert Escalation"
+                              ? "bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30"
+                              : hiveBaseline.trendStatus === "Watch"
+                                ? "bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                                : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                          }`}
+                        >
+                          {lang === "sw" ? "Mwenendo" : "Hive Trend"}: {hiveBaseline.trendStatus} ({hiveBaseline.totalScans})
+                        </span>
+                      </div>
+                      {gtQueueCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleExportGroundTruth}
+                          className="text-[10px] font-semibold px-2 py-0.5 rounded-md border border-border bg-background hover:bg-muted text-muted-foreground hover:text-foreground transition-colors"
+                        >
+                          {lang === "sw" ? `Pakua JSONL (${gtQueueCount})` : `Export Fine-Tune JSONL (${gtQueueCount})`}
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(
+                        [
+                          { id: "confirmed", en: "Confirmed Physically", sw: "Imethibitishwa Shambani", cls: "border-emerald-500/40 hover:bg-emerald-500/10" },
+                          { id: "false_alarm", en: "False Alarm", sw: "Taarifa Si Sahihi", cls: "border-red-500/40 hover:bg-red-500/10" },
+                          { id: "uncertain", en: "Uncertain — Review Later", sw: "Bado Sina Uhakika", cls: "border-amber-500/40 hover:bg-amber-500/10" },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleVerifyScan(opt.id)}
+                          className={`text-[11px] font-semibold px-2.5 py-1 rounded-lg border transition-colors ${opt.cls} ${
+                            verifiedVerdict === opt.id ? "bg-amber-500 text-white border-amber-500" : "bg-background text-foreground"
+                          }`}
+                        >
+                          {lang === "sw" ? opt.sw : opt.en}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
                   {/* Follow-up deep-dive suggestions after report */}
                   <div className="pt-3 border-t border-border/60">
                     <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground mb-2">

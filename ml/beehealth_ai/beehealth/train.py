@@ -30,7 +30,13 @@ from .data import (
     create_torch_dataset,
     load_beeimage_records,
 )
-from .metrics import PrdGateThresholds, evaluate_predictions, render_markdown_report
+from .metrics import (
+    PrdGateThresholds,
+    evaluate_predictions,
+    fit_temperature_scaling,
+    render_markdown_report,
+    softmax_with_temperature,
+)
 from .models import build_classifier
 from .seed import seed_everything
 
@@ -273,7 +279,7 @@ def train_cv(
                     print(f"[Fold {fold_idx}] Early stopping at epoch {epoch} (best wF1={best_wf1:.4f})")
                     break
 
-        # Reload best checkpoint and evaluate with configured TTA
+        # Reload best checkpoint, evaluate with configured TTA, and fit post-hoc Temperature Scaling
         ckpt = torch.load(fold_dir / "best.pt", map_location=device, weights_only=False)
         model.load_state_dict(ckpt["model_state_dict"])
         final_val_probs = _predict_validation(
@@ -286,13 +292,26 @@ def train_cv(
             use_tta=bool(eval_cfg.get("use_tta", True)),
             tta_views=int(eval_cfg.get("tta_views", 4)),
         )
-        fold_summary = evaluate_predictions(val_labels, final_val_probs, thresholds=thresholds)
+        cal_cfg = config.get("calibration", {}) or {}
+        if cal_cfg.get("enabled", True):
+            log_probs = np.log(np.clip(final_val_probs, 1e-9, 1.0))
+            fold_temp = fit_temperature_scaling(log_probs, val_labels)
+            calibrated_val_probs = softmax_with_temperature(log_probs, fold_temp)
+        else:
+            fold_temp = 1.0
+            calibrated_val_probs = final_val_probs
+
+        ckpt["temperature"] = fold_temp
+        torch.save(ckpt, fold_dir / "best.pt")
+
+        fold_summary = evaluate_predictions(val_labels, calibrated_val_probs, thresholds=thresholds)
         fold_summary["fold"] = fold_idx
+        fold_summary["temperature"] = fold_temp
         fold_summary["history"] = history
         (fold_dir / "metrics.json").write_text(json.dumps(fold_summary, indent=2), encoding="utf-8")
         fold_reports.append(fold_summary)
 
-        oof_probs[val_idx] = final_val_probs
+        oof_probs[val_idx] = calibrated_val_probs
         oof_mask[val_idx] = True
 
     all_y = np.array([r.label_idx for r in records], dtype=np.int64)
@@ -305,6 +324,26 @@ def train_cv(
         "n_folds": n_folds,
         "use_tta": bool(eval_cfg.get("use_tta", True)),
         "oof_metrics": oof_report,
+        "fold_mean_std": {
+            "weighted_f1": {
+                "mean": round(float(np.mean([r["weighted_f1"] for r in fold_reports])), 4),
+                "std": round(float(np.std([r["weighted_f1"] for r in fold_reports])), 4),
+            },
+            "accuracy": {
+                "mean": round(float(np.mean([r["accuracy"] for r in fold_reports])), 4),
+                "std": round(float(np.std([r["accuracy"] for r in fold_reports])), 4),
+            },
+            "ece_10bin": {
+                "mean": round(float(np.mean([r["ece_10bin"] for r in fold_reports])), 4),
+                "std": round(float(np.std([r["ece_10bin"] for r in fold_reports])), 4),
+            },
+            "brier_score": {
+                "mean": round(float(np.mean([r["brier_score"] for r in fold_reports])), 4),
+                "std": round(float(np.std([r["brier_score"] for r in fold_reports])), 4),
+            },
+        }
+        if fold_reports
+        else {},
         "fold_metrics": [
             {
                 "fold": r["fold"],
@@ -313,6 +352,8 @@ def train_cv(
                 "macro_f1": r["macro_f1"],
                 "min_class_f1": r["min_class_f1"],
                 "ece_10bin": r["ece_10bin"],
+                "brier_score": r["brier_score"],
+                "temperature": r.get("temperature", 1.0),
             }
             for r in fold_reports
         ],
