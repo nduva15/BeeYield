@@ -152,6 +152,36 @@ class BroodSoliditySchema(CamelModel):
     advisory_message: str = Field(..., alias="advisoryMessage")
 
 
+class QueenAnalysisSchema(CamelModel):
+    queen_detected: bool = Field(..., alias="queenDetected")
+    queen_prob: Optional[float] = Field(default=None, alias="queenProb")
+    retinue_worker_count: int = Field(default=0, alias="retinueWorkerCount")
+    queen_crop_data_url: Optional[str] = Field(default=None, alias="queenCropDataUrl")
+    queen_box: Optional[BoxCoordsSchema] = Field(default=None, alias="queenBox")
+    queen_cell_count: int = Field(default=0, alias="queenCellCount")
+    status: Literal[
+        "queen_confirmed_visual", "queen_cells_spotted", "not_visible_in_frame"
+    ]
+    advisory_message: str = Field(..., alias="advisoryMessage")
+
+
+class BeeCountSchema(CamelModel):
+    total_visible_bees: int = Field(..., alias="totalVisibleBees")
+    worker_count: int = Field(..., alias="workerCount")
+    drone_count: int = Field(..., alias="droneCount")
+    queen_count: int = Field(..., alias="queenCount")
+    comb_coverage_pct: float = Field(..., alias="combCoveragePct")
+    crowding_level: Literal["sparse", "moderate", "crowded_occluded"] = Field(
+        ..., alias="crowdingLevel"
+    )
+    liebefeld_estimated_min: int = Field(..., alias="liebefeldEstimatedMin")
+    liebefeld_estimated_max: int = Field(..., alias="liebefeldEstimatedMax")
+    drone_ratio_pct: float = Field(..., alias="droneRatioPct")
+    varroa_per_100_visible_bees: Optional[float] = Field(
+        default=None, alias="varroaPer100VisibleBees"
+    )
+
+
 class CombTriageApiResponseSchema(CamelModel):
     sample_id: str = Field(..., alias="sampleId")
     hive_id: str = Field(..., alias="hiveId")
@@ -164,6 +194,8 @@ class CombTriageApiResponseSchema(CamelModel):
     brood_report: Optional[BroodSoliditySchema] = Field(
         default=None, alias="broodReport"
     )
+    queen_analysis: QueenAnalysisSchema = Field(..., alias="queenAnalysis")
+    bee_count: BeeCountSchema = Field(..., alias="beeCount")
     queued_for_active_learning: bool = Field(..., alias="queuedForActiveLearning")
     requires_clinical_disclosure: bool = Field(..., alias="requiresClinicalDisclosure")
 

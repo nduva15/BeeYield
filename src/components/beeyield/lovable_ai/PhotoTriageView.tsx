@@ -771,8 +771,16 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                 preserveAspectRatio="xMidYMid meet"
               >
                 {triageResult.detections.map((box, idx) => {
-                  const isPest = box.className !== "bee_body";
-                  const stroke = isPest ? "#ef4444" : "#f59e0b";
+                  const stroke =
+                    box.className === "queen_bee"
+                      ? "#9333ea"
+                      : box.className === "queen_cell"
+                        ? "#0891b2"
+                        : box.className === "drone_bee"
+                          ? "#2563eb"
+                          : box.className !== "bee_body"
+                            ? "#ef4444"
+                            : "#f59e0b";
                   return (
                     <g key={`${box.className}-${idx}`}>
                       <rect
@@ -891,6 +899,127 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
           onEnhanceWithAi={isOnline ? () => void handleEnhanceFrameSenseWithAi() : undefined}
           onRetake={() => fileInputRef.current?.click()}
         />
+      )}
+
+      {triageResult && triageResult.queenAnalysis && triageResult.beeCount && (
+        <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+          {/* Queen Spotter Card (Asymmetric Scientific Framing) */}
+          <div
+            className={`md:col-span-6 rounded-xl border p-4 space-y-3 ${
+              triageResult.queenAnalysis.queenDetected
+                ? "border-purple-300 bg-purple-50/70"
+                : triageResult.queenAnalysis.queenCellCount > 0
+                  ? "border-cyan-300 bg-cyan-50/60"
+                  : "border-slate-200 bg-slate-50"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {locale === "sw"
+                  ? "Uchunguzi wa Malkia na Seli za Malkia"
+                  : "Queen Spotter & Queen Cells"}
+              </h3>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-xs font-bold ${
+                  triageResult.queenAnalysis.queenDetected
+                    ? "bg-purple-600 text-white"
+                    : "bg-slate-200 text-slate-700"
+                }`}
+              >
+                {triageResult.queenAnalysis.queenDetected
+                  ? locale === "sw"
+                    ? `Malkia Ameonekana (${Math.round((triageResult.queenAnalysis.queenProb ?? 0) * 100)}%)`
+                    : `Queen Spotted (${Math.round((triageResult.queenAnalysis.queenProb ?? 0) * 100)}%)`
+                  : locale === "sw"
+                    ? "Hajaonekana Kwenye Picha Hii"
+                    : "Not Visible in Frame"}
+              </span>
+            </div>
+
+            <div className="flex items-start gap-3">
+              {triageResult.queenAnalysis.queenCropDataUrl && (
+                <img
+                  src={triageResult.queenAnalysis.queenCropDataUrl}
+                  alt="Zoomed 128px detected queen bee"
+                  className="h-24 w-24 shrink-0 rounded-lg border-2 border-purple-500 object-cover shadow-xs"
+                />
+              )}
+              <div className="space-y-1.5 text-xs text-slate-700">
+                <p>{triageResult.queenAnalysis.advisoryMessage}</p>
+                <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
+                  {triageResult.queenAnalysis.queenDetected && (
+                    <span className="rounded bg-white px-2 py-0.5 border border-purple-200 text-purple-900">
+                      Retinue: {triageResult.queenAnalysis.retinueWorkerCount} workers
+                    </span>
+                  )}
+                  <span className="rounded bg-white px-2 py-0.5 border border-slate-200 text-slate-700">
+                    {locale === "sw" ? "Seli za Malkia" : "Queen Cells"}:{" "}
+                    {triageResult.queenAnalysis.queenCellCount}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Frame Bee Count & COLOSS Liebefeld Density Card */}
+          <div className="md:col-span-6 rounded-xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-semibold text-slate-900">
+                {locale === "sw"
+                  ? "Idadi ya Nyuki Kwenye Fremu"
+                  : "Frame Bee Count & Density"}
+              </h3>
+              <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-bold text-amber-950">
+                {triageResult.beeCount.totalVisibleBees}{" "}
+                {locale === "sw" ? "nyuki wanaoonekana" : "visible bees"}
+              </span>
+            </div>
+
+            <dl className="grid grid-cols-3 gap-2 text-center text-xs">
+              <div className="rounded-lg bg-slate-50 p-2">
+                <dt className="text-[11px] text-slate-500">
+                  {locale === "sw" ? "Wafanyakazi" : "Workers"}
+                </dt>
+                <dd className="text-sm font-bold text-slate-900">
+                  {triageResult.beeCount.workerCount}
+                </dd>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2">
+                <dt className="text-[11px] text-slate-500">
+                  {locale === "sw" ? "Madume (Drones)" : "Drones"}
+                </dt>
+                <dd className="text-sm font-bold text-blue-700">
+                  {triageResult.beeCount.droneCount} ({triageResult.beeCount.droneRatioPct}%)
+                </dd>
+              </div>
+              <div className="rounded-lg bg-slate-50 p-2">
+                <dt className="text-[11px] text-slate-500">
+                  {locale === "sw" ? "Ufunikaji" : "Comb Coverage"}
+                </dt>
+                <dd className="text-sm font-bold text-emerald-800">
+                  {triageResult.beeCount.combCoveragePct}%
+                </dd>
+              </div>
+            </dl>
+
+            <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
+              <span>
+                {locale === "sw"
+                  ? `Kadirio la Liebefeld (${hiveType.toUpperCase()}):`
+                  : `Liebefeld Frame Estimate (${hiveType.toUpperCase()}):`}{" "}
+                <strong className="font-mono text-slate-900">
+                  {triageResult.beeCount.liebefeldEstimatedMin}–
+                  {triageResult.beeCount.liebefeldEstimatedMax} bees
+                </strong>
+              </span>
+              {triageResult.beeCount.varroaPer100VisibleBees != null && (
+                <span className="font-mono font-semibold text-rose-700">
+                  Varroa: {triageResult.beeCount.varroaPer100VisibleBees}/100 bees
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
       )}
 
       {triageResult && triageResult.miteCrops.length > 0 && (

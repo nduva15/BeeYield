@@ -37,6 +37,7 @@ try:
     from app.schemas.beeyield_ai import (
         ActiveLearningVerifyRequest,
         ActiveLearningVerifyResponse,
+        BeeCountSchema,
         BoxCoordsSchema,
         BroodSoliditySchema,
         CombTriageApiResponseSchema,
@@ -53,6 +54,7 @@ try:
         OpticalGateTier,
         PhenologyDataPointSchema,
         PhenologyWindowLiteral,
+        QueenAnalysisSchema,
     )
     from app.services.beeyield_ai_state import (
         BeeYieldAIService,
@@ -62,6 +64,7 @@ except ImportError:  # pragma: no cover
     from backend.app.schemas.beeyield_ai import (
         ActiveLearningVerifyRequest,
         ActiveLearningVerifyResponse,
+        BeeCountSchema,
         BoxCoordsSchema,
         BroodSoliditySchema,
         CombTriageApiResponseSchema,
@@ -78,6 +81,7 @@ except ImportError:  # pragma: no cover
         OpticalGateTier,
         PhenologyDataPointSchema,
         PhenologyWindowLiteral,
+        QueenAnalysisSchema,
     )
     from backend.app.services.beeyield_ai_state import (
         BeeYieldAIService,
@@ -435,6 +439,7 @@ async def triage_comb_photo(
         comb_rgb=comb_rgb,
         timestamp_s=time.time(),
         optical_quality_score=optical_quality,
+        hive_type=hive_type,
     )
 
     # Extract up to 6 native 128x128 px bee crops for visual Varroa verification
@@ -487,6 +492,53 @@ async def triage_comb_photo(
         )
     )
 
+    # Extract dedicated 128x128 native Queen Verification Crop when queen spotted
+    q_rep = comb_result.queen_report
+    queen_crop_url: Optional[str] = None
+    queen_box_schema: Optional[BoxCoordsSchema] = None
+    if q_rep and q_rep.queen_detected and q_rep.best_candidate is not None:
+        qb = q_rep.best_candidate.box
+        q_crop = extract_native_bee_crop(comb_rgb, qb, out_size=128, margin_ratio=0.22)
+        queen_crop_url = _encode_rgb_data_url(q_crop)
+        queen_box_schema = BoxCoordsSchema(x1=qb.x1, y1=qb.y1, x2=qb.x2, y2=qb.y2)
+
+    queen_schema = QueenAnalysisSchema(
+        queenDetected=bool(q_rep and q_rep.queen_detected),
+        queenProb=(
+            round(q_rep.best_candidate.calibrated_prob, 4)
+            if (q_rep and q_rep.best_candidate)
+            else None
+        ),
+        retinueWorkerCount=(
+            q_rep.best_candidate.retinue_worker_count
+            if (q_rep and q_rep.best_candidate)
+            else 0
+        ),
+        queenCropDataUrl=queen_crop_url,
+        queenBox=queen_box_schema,
+        queenCellCount=q_rep.queen_cell_count if q_rep else 0,
+        status=q_rep.status if q_rep else "not_visible_in_frame",  # type: ignore[arg-type]
+        advisoryMessage=(
+            q_rep.advisory_message
+            if q_rep
+            else "Queen not visible in this frame — normal on a single photo."
+        ),
+    )
+
+    bc = comb_result.bee_count_report
+    bee_count_schema = BeeCountSchema(
+        totalVisibleBees=bc.total_visible_bees if bc else 0,
+        workerCount=bc.worker_count if bc else 0,
+        droneCount=bc.drone_count if bc else 0,
+        queenCount=bc.queen_count if bc else 0,
+        combCoveragePct=bc.comb_coverage_pct if bc else 0.0,
+        crowdingLevel=bc.crowding_level if bc else "sparse",  # type: ignore[arg-type]
+        liebefeldEstimatedMin=bc.liebefeld_estimated_min if bc else 0,
+        liebefeldEstimatedMax=bc.liebefeld_estimated_max if bc else 0,
+        droneRatioPct=bc.drone_ratio_pct if bc else 0.0,
+        varroaPer100VisibleBees=bc.varroa_per_100_visible_bees if bc else None,
+    )
+
     sample_id = f"smp-{hive_id}-{hive_type}-{lighting_bucket}-{uuid.uuid4().hex[:8]}"
 
     return CombTriageApiResponseSchema(
@@ -511,6 +563,8 @@ async def triage_comb_photo(
             k: round(v, 4) for k, v in comb_result.pathology_probs.items()
         },
         broodReport=brood_schema,
+        queenAnalysis=queen_schema,
+        beeCount=bee_count_schema,
         queuedForActiveLearning=comb_result.queued_for_active_learning,
         requiresClinicalDisclosure=requires_disclosure,
     )

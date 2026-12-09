@@ -419,6 +419,24 @@ ENTRANCE_CLASSES: Tuple[str, ...] = (
     "wasp_predator",
 )
 
+UNIFIED_DETECTOR_CLASSES: Tuple[str, ...] = (
+    "bee_body",
+    "queen_bee",
+    "drone_bee",
+    "queen_cell",
+    "corbicular_pollen",
+    "small_hive_beetle",
+    "ant",
+    "wasp_predator",
+)
+
+# COLOSS BEEBOOK Liebefeld approximate adult bees at 100% single-side coverage
+LIEBEFELD_FULL_SIDE_BEES: Dict[str, int] = {
+    "langstroth": 1250,
+    "ktbh": 780,
+    "log": 650,
+}
+
 MICRO_CLASSES: Tuple[str, ...] = (
     "phoretic_varroa",
     "deformed_wing",
@@ -638,6 +656,38 @@ class BroodSolidityReport:
 
 
 @dataclass(frozen=True)
+class QueenCandidate:
+    box: DetectionBox
+    calibrated_prob: float
+    retinue_worker_count: int
+    aspect_ratio: float
+
+
+@dataclass(frozen=True)
+class QueenAnalysisReport:
+    queen_detected: bool
+    best_candidate: Optional[QueenCandidate]
+    queen_cell_count: int
+    queen_cell_boxes: Tuple[DetectionBox, ...]
+    status: str  # "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame"
+    advisory_message: str
+
+
+@dataclass(frozen=True)
+class BeeCountReport:
+    total_visible_bees: int
+    worker_count: int
+    drone_count: int
+    queen_count: int
+    comb_coverage_pct: float
+    crowding_level: str  # "sparse" | "moderate" | "crowded_occluded"
+    liebefeld_estimated_min: int
+    liebefeld_estimated_max: int
+    drone_ratio_pct: float
+    varroa_per_100_visible_bees: Optional[float]
+
+
+@dataclass(frozen=True)
 class CombInspectionResult:
     hive_id: str
     timestamp_s: float
@@ -648,6 +698,8 @@ class CombInspectionResult:
     brood_report: Optional[BroodSolidityReport]
     quality_score: float
     queued_for_active_learning: bool
+    queen_report: Optional[QueenAnalysisReport] = None
+    bee_count_report: Optional[BeeCountReport] = None
 
     def to_fusion_observation_kwargs(self) -> Dict[str, Any]:
         return {
@@ -1106,6 +1158,174 @@ class ByteTrackLiteILE:
         }
 
 
+def analyze_queen_presence(
+    detections: Sequence[DetectionBox],
+    queen_conf_threshold: float = 0.78,
+) -> QueenAnalysisReport:
+    """
+    Evaluates visual queen presence and queen cells with strict asymmetric
+    evidence rules:
+      - Positive detection scores surrounding worker retinue + body elongation.
+      - Absence NEVER implies queenlessness on a single comb frame.
+    """
+    workers = [d for d in detections if d.class_name == "bee_body"]
+    queens = [
+        d
+        for d in detections
+        if d.class_name == "queen_bee" and d.score >= queen_conf_threshold
+    ]
+    queen_cells = tuple(
+        d for d in detections if d.class_name == "queen_cell" and d.score >= 0.55
+    )
+
+    candidates: List[QueenCandidate] = []
+    for q in queens:
+        q_cx, q_cy = q.centroid
+        body_len = max(q.width, q.height, 1.0)
+        body_w = max(min(q.width, q.height), 1.0)
+        aspect_ratio = body_len / body_w
+        retinue_radius = 1.8 * body_len
+
+        retinue = 0
+        for w in workers:
+            wx, wy = w.centroid
+            if math.hypot(wx - q_cx, wy - q_cy) <= retinue_radius:
+                retinue += 1
+
+        candidates.append(
+            QueenCandidate(
+                box=q,
+                calibrated_prob=q.score,
+                retinue_worker_count=retinue,
+                aspect_ratio=aspect_ratio,
+            )
+        )
+
+    if candidates:
+        best = max(
+            candidates,
+            key=lambda c: (c.calibrated_prob, c.retinue_worker_count),
+        )
+        msg = (
+            f"Queen visually spotted ({best.calibrated_prob * 100:.0f}% confidence, "
+            f"{best.retinue_worker_count} nearby retinue workers). Verify using the "
+            "zoomed 128x128 crop."
+        )
+        if queen_cells:
+            msg += (
+                f" Also detected {len(queen_cells)} queen cell(s) — check for "
+                "swarming or supersedure preparation."
+            )
+        return QueenAnalysisReport(
+            queen_detected=True,
+            best_candidate=best,
+            queen_cell_count=len(queen_cells),
+            queen_cell_boxes=queen_cells,
+            status="queen_confirmed_visual",
+            advisory_message=msg,
+        )
+
+    if queen_cells:
+        return QueenAnalysisReport(
+            queen_detected=False,
+            best_candidate=None,
+            queen_cell_count=len(queen_cells),
+            queen_cell_boxes=queen_cells,
+            status="queen_cells_spotted",
+            advisory_message=(
+                f"Queen not visible in this frame (normal), but {len(queen_cells)} "
+                "queen cell(s) detected. Inspect comb margins for swarm cells vs. "
+                "central emergency/supersedure cells."
+            ),
+        )
+
+    return QueenAnalysisReport(
+        queen_detected=False,
+        best_candidate=None,
+        queen_cell_count=0,
+        queen_cell_boxes=(),
+        status="not_visible_in_frame",
+        advisory_message=(
+            "Queen not visible in this frame — this is normal on a single photo. "
+            "Check fresh single eggs or corroborate with Edge Sound v5.0 & ApiSense TI."
+        ),
+    )
+
+
+def compute_bee_count_report(
+    detections: Sequence[DetectionBox],
+    image_hw: Tuple[int, int],
+    hive_type: str = "ktbh",
+    confirmed_varroa_mites: int = 0,
+) -> BeeCountReport:
+    """
+    Computes exact SAHI localized bee counts (workers, drones, queen) plus
+    COLOSS Liebefeld coverage-adjusted estimates for crowded multi-layer frames.
+    """
+    img_h, img_w = max(image_hw[0], 1), max(image_hw[1], 1)
+    frame_area = float(img_h * img_w)
+
+    workers = [d for d in detections if d.class_name == "bee_body"]
+    drones = [d for d in detections if d.class_name == "drone_bee"]
+    queens = [d for d in detections if d.class_name == "queen_bee"]
+    all_bees = workers + drones + queens
+
+    total_visible = len(all_bees)
+    worker_count = len(workers)
+    drone_count = len(drones)
+    queen_count = 1 if queens else 0
+
+    grid_h, grid_w = 160, 160
+    occ_grid = np.zeros((grid_h, grid_w), dtype=np.bool_)
+    sx = grid_w / float(img_w)
+    sy = grid_h / float(img_h)
+    for b in all_bees:
+        gx1 = max(0, min(grid_w - 1, int(math.floor(b.x1 * sx))))
+        gy1 = max(0, min(grid_h - 1, int(math.floor(b.y1 * sy))))
+        gx2 = max(gx1 + 1, min(grid_w, int(math.ceil(b.x2 * sx))))
+        gy2 = max(gy1 + 1, min(grid_h, int(math.ceil(b.y2 * sy))))
+        occ_grid[gy1:gy2, gx1:gx2] = True
+
+    coverage_pct = float(np.mean(occ_grid) * 100.0) if frame_area > 0 else 0.0
+
+    full_cap = LIEBEFELD_FULL_SIDE_BEES.get(hive_type.lower(), 780)
+    liebefeld_mid = int(round((coverage_pct / 100.0) * full_cap))
+
+    if coverage_pct < 20.0:
+        crowding = "sparse"
+        est_min = total_visible
+        est_max = int(round(total_visible * 1.08))
+    elif coverage_pct < 45.0:
+        crowding = "moderate"
+        est_min = total_visible
+        est_max = max(int(round(total_visible * 1.22)), liebefeld_mid)
+    else:
+        crowding = "crowded_occluded"
+        anchor = max(total_visible, liebefeld_mid)
+        est_min = max(total_visible, int(round(anchor * 0.88)))
+        est_max = int(round(anchor * 1.35))
+
+    drone_ratio = (100.0 * drone_count / total_visible) if total_visible > 0 else 0.0
+    varroa_per_100 = (
+        round(100.0 * confirmed_varroa_mites / total_visible, 2)
+        if total_visible >= 20
+        else None
+    )
+
+    return BeeCountReport(
+        total_visible_bees=total_visible,
+        worker_count=worker_count,
+        drone_count=drone_count,
+        queen_count=queen_count,
+        comb_coverage_pct=round(coverage_pct, 1),
+        crowding_level=crowding,
+        liebefeld_estimated_min=est_min,
+        liebefeld_estimated_max=est_max,
+        drone_ratio_pct=round(drone_ratio, 1),
+        varroa_per_100_visible_bees=varroa_per_100,
+    )
+
+
 def compute_brood_solidity_report(seg_mask: np.ndarray) -> BroodSolidityReport:
     """Computes Capped-Brood Solidity (%) per Lee et al. (2019) & A. m. scutellata biology."""
     capped = int(np.sum(seg_mask == SEG_CAPPED_BROOD))
@@ -1545,6 +1765,7 @@ class IoTEdgeRunner:
         soc_temp_c: Optional[float] = None,
         battery_pct: Optional[float] = None,
         optical_quality_score: float = 1.0,
+        hive_type: str = "ktbh",
     ) -> CombInspectionResult:
         gov = self.governor.evaluate(
             soc_temp_c=soc_temp_c,
@@ -1647,6 +1868,13 @@ class IoTEdgeRunner:
                 }
             )
 
+        queen_report = analyze_queen_presence(merged_dets)
+        bee_count_report = compute_bee_count_report(
+            merged_dets,
+            comb_rgb.shape[:2],
+            hive_type=hive_type,
+        )
+
         return CombInspectionResult(
             hive_id=hive_id,
             timestamp_s=timestamp_s,
@@ -1657,4 +1885,6 @@ class IoTEdgeRunner:
             brood_report=brood_report,
             quality_score=float(np.clip(optical_quality_score, 0.0, 1.0)),
             queued_for_active_learning=queued,
+            queen_report=queen_report,
+            bee_count_report=bee_count_report,
         )

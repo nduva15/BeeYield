@@ -1,0 +1,57 @@
+# =============================================================================
+# BeeVision v3.0 — YOLO11n-P2 Architecture (Strides: 4, 8, 16, 32)
+# Adds a P2/4 extra-small detection head to standard YOLO11n for 1.5-4 mm
+# honeybee pests (ants, SHB), corbicular pollen, and Kenyan A. m. scutellata
+# queen spotting on crowded comb and entrance frames.
+# =============================================================================
+
+nc: 8 # bee_body, queen_bee, drone_bee, queen_cell, corbicular_pollen, shb, ant, wasp
+
+scales: # [depth, width, max_channels]
+  n: [0.50, 0.25, 1024]
+  s: [0.50, 0.50, 1024]
+
+# YOLO11 Backbone (Layers 0-10)
+backbone:
+  # [from, repeats, module, args]
+  - [-1, 1, Conv, [64, 3, 2]]           # 0-P1/2
+  - [-1, 1, Conv, [128, 3, 2]]          # 1-P2/4
+  - [-1, 2, C3k2, [256, False, 0.25]]   # 2-P2/4  (High-res feature tap for P2 head)
+  - [-1, 1, Conv, [256, 3, 2]]          # 3-P3/8
+  - [-1, 2, C3k2, [512, False, 0.25]]   # 4-P3/8
+  - [-1, 1, Conv, [512, 3, 2]]          # 5-P4/16
+  - [-1, 2, C3k2, [512, True]]          # 6-P4/16
+  - [-1, 1, Conv, [1024, 3, 2]]         # 7-P5/32
+  - [-1, 2, C3k2, [1024, True]]         # 8-P5/32
+  - [-1, 1, SPPF, [1024, 5]]            # 9-P5/32
+  - [-1, 2, C2PSA, [1024]]              # 10-P5/32
+
+# YOLO11-P2 PAN-FPN Neck & 4-Scale Detect Head (Layers 11-29)
+head:
+  # Top-down FPN: P5 -> P4 -> P3 -> P2
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]  # 11
+  - [[-1, 6], 1, Concat, [1]]                   # 12 cat backbone P4
+  - [-1, 2, C3k2, [512, False]]                 # 13 (P4 top-down)
+
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]  # 14
+  - [[-1, 4], 1, Concat, [1]]                   # 15 cat backbone P3
+  - [-1, 2, C3k2, [256, False]]                 # 16 (P3 top-down)
+
+  - [-1, 1, nn.Upsample, [None, 2, "nearest"]]  # 17
+  - [[-1, 2], 1, Concat, [1]]                   # 18 cat backbone P2/4
+  - [-1, 2, C3k2, [128, False]]                 # 19 (P2/4-xsmall: ants, pollen, SHB)
+
+  # Bottom-up PAN: P2 -> P3 -> P4 -> P5
+  - [-1, 1, Conv, [128, 3, 2]]                  # 20
+  - [[-1, 16], 1, Concat, [1]]                  # 21 cat head P3
+  - [-1, 2, C3k2, [256, False]]                 # 22 (P3/8-small: workers, SHB)
+
+  - [-1, 1, Conv, [256, 3, 2]]                  # 23
+  - [[-1, 13], 1, Concat, [1]]                  # 24 cat head P4
+  - [-1, 2, C3k2, [512, False]]                 # 25 (P4/16-medium: queens, drones, queen_cells)
+
+  - [-1, 1, Conv, [512, 3, 2]]                  # 26
+  - [[-1, 10], 1, Concat, [1]]                  # 27 cat head P5
+  - [-1, 2, C3k2, [1024, True]]                 # 28 (P5/32-large: wasps, close-up macro queens)
+
+  - [[19, 22, 25, 28], 1, Detect, [nc]]         # 29 Detect(P2, P3, P4, P5)

@@ -49,7 +49,15 @@ export interface DetectionBox {
   x2: number;
   y2: number;
   score: number;
-  className: "bee_body" | "varroa" | "small_hive_beetle" | "ant" | "wasp_predator";
+  className:
+    | "bee_body"
+    | "queen_bee"
+    | "drone_bee"
+    | "queen_cell"
+    | "varroa"
+    | "small_hive_beetle"
+    | "ant"
+    | "wasp_predator";
 }
 
 export interface MiteCropEvidence {
@@ -74,6 +82,30 @@ export interface PollinatorSafetyResult {
   calibratedProb: number;
 }
 
+export interface QueenAnalysisReport {
+  queenDetected: boolean;
+  queenProb: number | null;
+  retinueWorkerCount: number;
+  queenCropDataUrl: string | null;
+  queenBox: { x1: number; y1: number; x2: number; y2: number } | null;
+  queenCellCount: number;
+  status: "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame";
+  advisoryMessage: string;
+}
+
+export interface BeeCountReport {
+  totalVisibleBees: number;
+  workerCount: number;
+  droneCount: number;
+  queenCount: number;
+  combCoveragePct: number;
+  crowdingLevel: "sparse" | "moderate" | "crowded_occluded";
+  liebefeldEstimatedMin: number;
+  liebefeldEstimatedMax: number;
+  droneRatioPct: number;
+  varroaPer100VisibleBees: number | null;
+}
+
 export interface CombTriageApiResponse {
   sampleId: string;
   hiveId: string;
@@ -84,6 +116,8 @@ export interface CombTriageApiResponse {
   miteCrops: MiteCropEvidence[];
   pathologyProbs: Record<string, number>;
   broodReport: BroodSolidityReport | null;
+  queenAnalysis?: QueenAnalysisReport;
+  beeCount?: BeeCountReport;
   queuedForActiveLearning: boolean;
   requiresClinicalDisclosure: boolean;
 }
