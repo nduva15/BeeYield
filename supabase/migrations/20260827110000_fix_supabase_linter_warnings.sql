@@ -180,7 +180,7 @@ DECLARE
     form_tables text[] := ARRAY['contact_messages', 'contact_submissions', 'newsletter_subscribers', 'pollination_requests'];
 BEGIN
     FOREACH t IN ARRAY form_tables LOOP
-        IF EXISTS (SELECT 1 FROM pg_tables WHERE tablename = t) THEN
+        IF EXISTS (SELECT 1 FROM pg_tables WHERE schemaname = 'public' AND tablename = t) THEN
             EXECUTE format('DROP POLICY IF EXISTS "Allow public insert %I" ON public.%I', t, t);
             EXECUTE format('DROP POLICY IF EXISTS "Public insert only" ON public.%I', t);
             EXECUTE format('DROP POLICY IF EXISTS "allow_anon_insert_contact_messages" ON public.%I', t);
