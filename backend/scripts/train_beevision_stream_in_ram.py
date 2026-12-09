@@ -77,6 +77,15 @@ IPM_GUIDANCE: Dict[str, Dict[str, str]] = {
 }
 
 
+def _kaggle_https_get(url: str, timeout: int) -> bytes:
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or parsed.netloc != "www.kaggle.com":
+        raise ValueError(f"Blocked non-Kaggle HTTPS URL: {url}")
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        return resp.read()
+
+
 def list_all_dataset_files() -> Dict[str, List[str]]:
     by_class: Dict[str, List[str]] = defaultdict(list)
     page_token = ""
@@ -85,9 +94,7 @@ def list_all_dataset_files() -> Dict[str, List[str]]:
         url = f"https://www.kaggle.com/api/v1/datasets/list/{DATASET_SLUG}?pageSize=200"
         if page_token:
             url += f"&pageToken={urllib.parse.quote(page_token)}"
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=20) as r:
-            d = json.loads(r.read().decode("utf-8"))
+        d = json.loads(_kaggle_https_get(url, timeout=20).decode("utf-8"))
         for f in d.get("datasetFiles") or []:
             name = f.get("name") or ""
             parts = name.split("/")
@@ -175,9 +182,7 @@ def stream_and_extract_one(args: Tuple[str, str]) -> Optional[Tuple[str, np.ndar
     cls, fname = args
     url = f"https://www.kaggle.com/api/v1/datasets/download/{DATASET_SLUG}?fileName={urllib.parse.quote(fname)}"
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            raw = resp.read()
+        raw = _kaggle_https_get(url, timeout=8)
         img = Image.open(io.BytesIO(raw)).convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BILINEAR)
         arr = np.asarray(img, dtype=np.float32) / 255.0
         vec = extract_48d_features(arr)

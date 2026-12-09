@@ -266,7 +266,8 @@ def extract_kaggle_dataset(dataset_dir: Path, max_windows_per_file: int = 5) -> 
                     )
                     raw_hive = (row.get("hive number") or row.get("hive_id") or row.get("hive") or "").strip()
                     meta_by_file[Path(fname).name.lower()] = (str(raw_lbl), raw_hive)
-        except Exception:
+        except Exception as exc:
+            print(f"[BeeYield] Skipping unreadable metadata CSV {csv_file.name}: {exc}")
             continue
 
     rows: List[Dict[str, Any]] = []

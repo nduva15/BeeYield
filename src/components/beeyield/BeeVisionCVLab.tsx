@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import {
   imageAnalysisService,
+  type AnalysisHistoryItem,
   type BeeDetection,
   type CropClassificationResponse,
   type CropExplanationResponse,
@@ -28,6 +29,7 @@ import {
   type ImageAnalysisResponse,
   type VisionModelStatus,
 } from '@/services/imageAnalysisService';
+import SystemDiagnosticsPanel from '@/components/beeyield/SystemDiagnosticsPanel';
 
 type LabTab = 'scanner' | 'classifier' | 'tracker' | 'models';
 
@@ -80,12 +82,38 @@ function severityClasses(severity: string): string {
 export interface BeeVisionCVLabProps {
   embedded?: boolean;
   onClose?: () => void;
+  hives?: Array<{ id: string; name?: string | null; hive_number?: string | null; apiary_id?: string | null }>;
+  apiaries?: Array<{ id: string; name?: string | null }>;
 }
 
-export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps) {
+const OFFLINE_SCAN_QUEUE_KEY = 'beeyield_beevision_offline_queue_v1';
+
+interface QueuedScan {
+  id: string;
+  filename: string;
+  hiveId: string;
+  apiaryId: string;
+  queuedAt: string;
+  dataUrl: string;
+}
+
+export default function BeeVisionCVLab({ embedded = false, hives = [], apiaries = [] }: BeeVisionCVLabProps) {
   const [activeTab, setActiveTab] = useState<LabTab>('scanner');
   const [modelStatus, setModelStatus] = useState<VisionModelStatus | null>(null);
   const [statusLoading, setStatusLoading] = useState(false);
+
+  // Hive & Apiary context + Scan history + Offline queue
+  const [selectedApiaryId, setSelectedApiaryId] = useState<string>('');
+  const [selectedHiveId, setSelectedHiveId] = useState<string>('');
+  const [scanHistory, setScanHistory] = useState<AnalysisHistoryItem[]>([]);
+  const [offlineQueue, setOfflineQueue] = useState<QueuedScan[]>(() => {
+    try {
+      const raw = localStorage.getItem(OFFLINE_SCAN_QUEUE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  });
 
   // Tab 1: Frame & Hive Scanner state
   const [scanFile, setScanFile] = useState<File | null>(null);
@@ -132,6 +160,36 @@ export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps
   useEffect(() => {
     refreshModelStatus();
   }, [refreshModelStatus]);
+
+  useEffect(() => {
+    let active = true;
+    imageAnalysisService
+      .listAnalyses({
+        hive_id: selectedHiveId || undefined,
+        apiary_id: selectedApiaryId || undefined,
+        limit: 8,
+      })
+      .then((res) => {
+        if (active && res?.items) setScanHistory(res.items);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [selectedHiveId, selectedApiaryId]);
+
+  const persistQueue = useCallback((next: QueuedScan[]) => {
+    setOfflineQueue(next);
+    try {
+      localStorage.setItem(OFFLINE_SCAN_QUEUE_KEY, JSON.stringify(next.slice(0, 10)));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, []);
+
+  const filteredHives = selectedApiaryId
+    ? hives.filter((h) => !h.apiary_id || h.apiary_id === selectedApiaryId)
+    : hives;
 
   // Cleanup preview object URLs & camera stream
   useEffect(() => {
@@ -205,17 +263,75 @@ export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps
       const formData = new FormData();
       formData.append('image', scanFile);
       formData.append('enable_tta', String(enableTta));
+      if (selectedHiveId) formData.append('hive_id', selectedHiveId);
+      if (selectedApiaryId) formData.append('apiary_id', selectedApiaryId);
       const res = await imageAnalysisService.analyzeImage(formData, {
         confidence,
         overlap,
         analysis_type: analysisType,
       });
       setScanResult(res);
+      setScanHistory((prev) => [
+        {
+          id: res.analysis_id,
+          bee_count: res.results.bee_count,
+          health_score: res.results.health_score,
+          health_status: res.results.health_status,
+          created_at: res.created_at,
+          hive_id: selectedHiveId || null,
+          apiary_id: selectedApiaryId || null,
+        },
+        ...prev.filter((item) => item.id !== res.analysis_id),
+      ].slice(0, 8));
     } catch (err: any) {
-      setScanError(err?.message || 'Failed to analyze image. Ensure the BeeYield backend or ML API is running.');
+      setScanError(err?.message || 'Failed to analyze image. You can queue this photo offline and retry later.');
     } finally {
       setScanLoading(false);
     }
+  };
+
+  const handleQueueOffline = async () => {
+    if (!scanFile) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const item: QueuedScan = {
+        id: `q-${Date.now()}`,
+        filename: scanFile.name,
+        hiveId: selectedHiveId,
+        apiaryId: selectedApiaryId,
+        queuedAt: new Date().toISOString(),
+        dataUrl: String(reader.result || ''),
+      };
+      persistQueue([item, ...offlineQueue]);
+    };
+    reader.readAsDataURL(scanFile);
+  };
+
+  const handleSyncOfflineQueue = async () => {
+    if (!offlineQueue.length) return;
+    setScanLoading(true);
+    setScanError(null);
+    const remaining: QueuedScan[] = [];
+    for (const item of offlineQueue) {
+      try {
+        const blob = await (await fetch(item.dataUrl)).blob();
+        const formData = new FormData();
+        formData.append('image', blob, item.filename);
+        formData.append('enable_tta', String(enableTta));
+        if (item.hiveId) formData.append('hive_id', item.hiveId);
+        if (item.apiaryId) formData.append('apiary_id', item.apiaryId);
+        const res = await imageAnalysisService.analyzeImage(formData, {
+          confidence,
+          overlap,
+          analysis_type: analysisType,
+        });
+        setScanResult(res);
+      } catch {
+        remaining.push(item);
+      }
+    }
+    persistQueue(remaining);
+    setScanLoading(false);
   };
 
   const handleSelectCropFile = (file: File | null) => {
@@ -472,6 +588,39 @@ export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps
                 </p>
               </label>
 
+              {/* Apiary & Hive Context Selector */}
+              {(apiaries.length > 0 || hives.length > 0) && (
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <select
+                    value={selectedApiaryId}
+                    onChange={(e) => {
+                      setSelectedApiaryId(e.target.value);
+                      setSelectedHiveId('');
+                    }}
+                    className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
+                  >
+                    <option value="">All Apiaries (Optional)</option>
+                    {apiaries.map((a) => (
+                      <option key={a.id} value={a.id}>
+                        {a.name || a.id}
+                      </option>
+                    ))}
+                  </select>
+                  <select
+                    value={selectedHiveId}
+                    onChange={(e) => setSelectedHiveId(e.target.value)}
+                    className="bg-background border border-border rounded-lg px-3 py-1.5 text-xs text-foreground"
+                  >
+                    <option value="">Link to Hive (Optional)</option>
+                    {filteredHives.map((h) => (
+                      <option key={h.id} value={h.id}>
+                        {h.name || h.hive_number || h.id}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
               {/* Inference Controls */}
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
                 <div className="space-y-1">
@@ -548,12 +697,63 @@ export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps
               </button>
 
               {scanError && (
-                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 flex items-start gap-2">
-                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
-                  <span>{scanError}</span>
+                <div className="p-3 rounded-xl bg-red-500/10 border border-red-500/30 text-xs text-red-600 dark:text-red-400 space-y-2">
+                  <div className="flex items-start gap-2">
+                    <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                    <span>{scanError}</span>
+                  </div>
+                  {scanFile && (
+                    <button
+                      type="button"
+                      onClick={handleQueueOffline}
+                      className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 font-medium hover:bg-amber-500/30"
+                    >
+                      Save Photo to Offline Queue
+                    </button>
+                  )}
+                </div>
+              )}
+
+              {offlineQueue.length > 0 && (
+                <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs flex items-center justify-between gap-2">
+                  <span className="text-amber-700 dark:text-amber-300 font-medium">
+                    {offlineQueue.length} photo(s) queued offline
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleSyncOfflineQueue}
+                    disabled={scanLoading}
+                    className="px-2.5 py-1 rounded-lg bg-amber-500 text-slate-950 font-semibold hover:bg-amber-400"
+                  >
+                    Sync Now
+                  </button>
                 </div>
               )}
             </div>
+
+            {scanHistory.length > 0 && (
+              <div className="rounded-2xl border border-border bg-card p-5 space-y-2.5">
+                <h3 className="font-semibold text-sm text-foreground">Recent Hive Scan History</h3>
+                <div className="space-y-1.5 max-h-48 overflow-y-auto">
+                  {scanHistory.map((item) => (
+                    <div
+                      key={item.id}
+                      className="flex items-center justify-between text-xs p-2 rounded-lg bg-muted/30 border border-border/50"
+                    >
+                      <div>
+                        <span className="font-semibold text-foreground">{item.health_status}</span>
+                        <span className="text-muted-foreground ml-2">
+                          Score {item.health_score}/100 • {item.bee_count} det.
+                        </span>
+                      </div>
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {item.created_at ? new Date(item.created_at).toLocaleTimeString() : 'Just now'}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Recommendations Card */}
             {scanResult && (
@@ -938,7 +1138,9 @@ export default function BeeVisionCVLab({ embedded = false }: BeeVisionCVLabProps
 
       {/* TAB 4: MODELS & DATASETS */}
       {activeTab === 'models' && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="space-y-6">
+          <SystemDiagnosticsPanel embedded={true} />
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
             <h2 className="font-semibold text-foreground">Supported Computer Vision Targets</h2>
             <div className="space-y-2.5">
@@ -1009,6 +1211,7 @@ streamlit run streamlit_app.py`}
               </a>
             </div>
           </div>
+        </div>
         </div>
       )}
     </div>

@@ -32,85 +32,65 @@ import {
     isBeeYieldNewSignup,
 } from '@/lib/beeyieldOnboarding';
 
-// View Imports
-import BeeYieldOnboardingWizard from '@/components/beeyield/BeeYieldOnboardingWizard';
+// View Imports (All heavy dashboard tools lazy-loaded for fast initial load & smaller Vite chunks)
 import { BeeYieldOnboardingStep } from '@/lib/beeyieldOnboarding';
-import DashboardHomeView from '@/components/beeyield/DashboardHomeView';
-import ApiariesPage from '@/components/beeyield/lovable_ai/ApiariesPage';
-import MOACompare from '@/components/beeyield/lovable_ai/MOACompare';
-import KnowledgeSearch from '@/components/beeyield/lovable_ai/KnowledgeSearch';
-import ForageZonesPage from '@/components/beeyield/lovable_ai/ForageZonesPage';
-import AboutModal from '@/components/beeyield/lovable_ai/AboutModal';
-import LovableBeeYieldAI from '@/components/beeyield/lovable_ai/LovableIndex';
-import PollinationEngine from '@/components/beeyield/PollinationEngine';
-import PrecisionPollinationView from '@/components/beeyield/PrecisionPollinationView';
-import HpaOptimizer from '@/components/beeyield/HpaOptimizer';
-import ForageZonesView from '@/components/beeyield/ForageZonesView';
-import HiveLogisticsSecurity from '@/components/beeyield/HiveLogisticsSecurity';
-import FlightMapping from '@/pages/pollination/FlightMapping';
-import PollinationReports from '@/pages/pollination/PollinationReports';
-import PollinationCalcs from '@/components/beeyield/lovable_ai/PollinationCalcs';
-import SensorAlertsView from '@/components/beeyield/SensorAlertsView';
-import BloomPhenology from '@/pages/BloomPhenology';
-import BeeCalculatorSuite from '@/pages/BeeCalculatorSuite';
-import VpmAutoCounter from '@/components/beeyield/VpmAutoCounter';
-import BeeFlightHoursForecast from '@/components/beeyield/BeeFlightHoursForecast';
-import PredictiveSuccessEngine from '@/components/beeyield/PredictiveSuccessEngine';
-import SensorHealthView from '@/components/beeyield/SensorHealthView';
-import MyPlacesView from '@/components/beeyield/MyPlacesView';
-import BeeYieldHivesView from '@/components/beeyield/BeeYieldHivesView';
-import InspectionsView from '@/components/beeyield/InspectionsView';
-import HarvestsView from '@/components/beeyield/HarvestsView';
-import FlightMapView from '@/components/beeyield/FlightMapView';
-
-import DeviceDetailView from '@/components/beeyield/DeviceDetailView';
-import MyNotesView from '@/components/beeyield/MyNotesView';
-import MyRequestsView from '@/components/beeyield/MyRequestsView';
-import MyTaskView from '@/components/beeyield/MyTaskView';
-import BuyBeeYieldHubView from '@/components/beeyield/BuyBeeYieldHubView';
-import MetersView from '@/components/beeyield/MetersView';
-import IntegrationsView from '@/components/beeyield/IntegrationsView';
-import SupportCenterView from '@/components/beeyield/SupportCenterView';
-import SettingsView from '@/components/beeyield/SettingsView';
-import ImageAnalysisView from '@/components/beeyield/ImageAnalysisView';
-import SoundAnalysisView from '@/components/beeyield/SoundAnalysisView';
-import SoundAnalysis from '@/components/beeyield/lovable_ai/SoundAnalysis';
-import PhotoTriageView from '@/components/beeyield/lovable_ai/PhotoTriageView';
-import AcousticSpectralView from '@/components/beeyield/AcousticSpectralView';
-import HealthGuideView from '@/components/beeyield/HealthGuideView';
-import ReportsExportsView from '@/components/beeyield/ReportsExportsView';
-import LabelGeneratorView from '@/components/beeyield/LabelGeneratorView';
-import PollinationPlanning from '@/components/beeyield/lovable_ai/PollinationPlanning';
-import PollinationLookup from '@/components/beeyield/lovable_ai/PollinationLookup';
-import PollinationCharts from '@/components/beeyield/lovable_ai/PollinationCharts';
-import BeeDiseasesPage from '@/components/beeyield/lovable_ai/BeeDiseasesPage';
-import BloomPhenologyEmbed from '@/components/beeyield/lovable_ai/BloomPhenology';
-import FlightTrackerEmbed from '@/components/beeyield/lovable_ai/BeeFlightTracker';
-import AlertsPage from '@/components/beeyield/lovable_ai/AlertsPage';
-import HarvestCalculator from '@/components/beeyield/lovable_ai/HarvestCalculator';
-import ActivityCounter from '@/components/beeyield/lovable_ai/ActivityCounter';
-import ActivityForecaster from '@/components/beeyield/lovable_ai/ActivityForecaster';
-import HivePlacementMap from '@/components/beeyield/lovable_ai/HivePlacementMap';
-import PrecisionDrilldown from '@/components/beeyield/lovable_ai/PrecisionDrilldown';
-import MOAView from '@/components/beeyield/lovable_ai/MOAView';
-import FloragePage from '@/components/beeyield/lovable_ai/FloragePage';
-import BeeyieldCalculators from '@/components/beeyield/lovable_ai/BeeyieldCalculators';
-import VarroaSimulator from '@/components/beeyield/lovable_ai/VarroaSimulator';
-import DatasetImport from '@/components/beeyield/lovable_ai/DatasetImport';
-import FeedingSchedule from '@/components/beeyield/lovable_ai/FeedingSchedule';
-import ApiarySizing from '@/components/beeyield/lovable_ai/ApiarySizing';
-import YieldProjection from '@/components/beeyield/lovable_ai/YieldProjection';
-import MeasurementDataTools from '@/components/beeyield/lovable_ai/MeasurementDataTools';
-import HiveHealthDashboard from '@/components/beeyield/lovable_ai/HiveHealthDashboard';
-import SupportPageModal from '@/components/beeyield/lovable_ai/SupportPageModal';
-import SupportPage from '@/components/beeyield/lovable_ai/SupportPage';
-import SettingsPage from '@/components/beeyield/lovable_ai/SettingsPage';
-import InspectionsPage from '@/components/beeyield/lovable_ai/InspectionsPage';
-import TasksPage from '@/components/beeyield/lovable_ai/TasksPage';
-import HarvestsPage from '@/components/beeyield/lovable_ai/HarvestsPage';
-import IntegrationsPage from '@/components/beeyield/lovable_ai/IntegrationsPage';
-
+const BeeYieldOnboardingWizard = React.lazy(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
+const DashboardHomeView = React.lazy(() => import('@/components/beeyield/DashboardHomeView'));
+const ApiariesPage = React.lazy(() => import('@/components/beeyield/lovable_ai/ApiariesPage'));
+const MOACompare = React.lazy(() => import('@/components/beeyield/lovable_ai/MOACompare'));
+const KnowledgeSearch = React.lazy(() => import('@/components/beeyield/lovable_ai/KnowledgeSearch'));
+const ForageZonesPage = React.lazy(() => import('@/components/beeyield/lovable_ai/ForageZonesPage'));
+const LovableBeeYieldAI = React.lazy(() => import('@/components/beeyield/lovable_ai/LovableIndex'));
+const PollinationEngine = React.lazy(() => import('@/components/beeyield/PollinationEngine'));
+const PrecisionPollinationView = React.lazy(() => import('@/components/beeyield/PrecisionPollinationView'));
+const HpaOptimizer = React.lazy(() => import('@/components/beeyield/HpaOptimizer'));
+const PollinationReports = React.lazy(() => import('@/pages/pollination/PollinationReports'));
+const PollinationCalcs = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationCalcs'));
+const SensorHealthView = React.lazy(() => import('@/components/beeyield/SensorHealthView'));
+const MyPlacesView = React.lazy(() => import('@/components/beeyield/MyPlacesView'));
+const BeeYieldHivesView = React.lazy(() => import('@/components/beeyield/BeeYieldHivesView'));
+const FlightMapView = React.lazy(() => import('@/components/beeyield/FlightMapView'));
+const MyNotesView = React.lazy(() => import('@/components/beeyield/MyNotesView'));
+const MyRequestsView = React.lazy(() => import('@/components/beeyield/MyRequestsView'));
+const BuyBeeYieldHubView = React.lazy(() => import('@/components/beeyield/BuyBeeYieldHubView'));
+const MetersView = React.lazy(() => import('@/components/beeyield/MetersView'));
+const SoundAnalysisView = React.lazy(() => import('@/components/beeyield/SoundAnalysisView'));
+const SoundAnalysis = React.lazy(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
+const PhotoTriageView = React.lazy(() => import('@/components/beeyield/lovable_ai/PhotoTriageView'));
+const AcousticSpectralView = React.lazy(() => import('@/components/beeyield/AcousticSpectralView'));
+const HealthGuideView = React.lazy(() => import('@/components/beeyield/HealthGuideView'));
+const ReportsExportsView = React.lazy(() => import('@/components/beeyield/ReportsExportsView'));
+const LabelGeneratorView = React.lazy(() => import('@/components/beeyield/LabelGeneratorView'));
+const PollinationPlanning = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationPlanning'));
+const PollinationLookup = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationLookup'));
+const PollinationCharts = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationCharts'));
+const BeeDiseasesPage = React.lazy(() => import('@/components/beeyield/lovable_ai/BeeDiseasesPage'));
+const BloomPhenologyEmbed = React.lazy(() => import('@/components/beeyield/lovable_ai/BloomPhenology'));
+const FlightTrackerEmbed = React.lazy(() => import('@/components/beeyield/lovable_ai/BeeFlightTracker'));
+const AlertsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/AlertsPage'));
+const HarvestCalculator = React.lazy(() => import('@/components/beeyield/lovable_ai/HarvestCalculator'));
+const ActivityCounter = React.lazy(() => import('@/components/beeyield/lovable_ai/ActivityCounter'));
+const ActivityForecaster = React.lazy(() => import('@/components/beeyield/lovable_ai/ActivityForecaster'));
+const HivePlacementMap = React.lazy(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
+const PrecisionDrilldown = React.lazy(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
+const MOAView = React.lazy(() => import('@/components/beeyield/lovable_ai/MOAView'));
+const FloragePage = React.lazy(() => import('@/components/beeyield/lovable_ai/FloragePage'));
+const BeeyieldCalculators = React.lazy(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
+const VarroaSimulator = React.lazy(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
+const DatasetImport = React.lazy(() => import('@/components/beeyield/lovable_ai/DatasetImport'));
+const FeedingSchedule = React.lazy(() => import('@/components/beeyield/lovable_ai/FeedingSchedule'));
+const ApiarySizing = React.lazy(() => import('@/components/beeyield/lovable_ai/ApiarySizing'));
+const YieldProjection = React.lazy(() => import('@/components/beeyield/lovable_ai/YieldProjection'));
+const MeasurementDataTools = React.lazy(() => import('@/components/beeyield/lovable_ai/MeasurementDataTools'));
+const HiveHealthDashboard = React.lazy(() => import('@/components/beeyield/lovable_ai/HiveHealthDashboard'));
+const SupportPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SupportPage'));
+const SettingsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SettingsPage'));
+const InspectionsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/InspectionsPage'));
+const TasksPage = React.lazy(() => import('@/components/beeyield/lovable_ai/TasksPage'));
+const HarvestsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/HarvestsPage'));
+const IntegrationsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/IntegrationsPage'));
 const BeeVisionCVLab = React.lazy(() => import('@/components/beeyield/BeeVisionCVLab'));
+const SystemDiagnosticsPanel = React.lazy(() => import('@/components/beeyield/SystemDiagnosticsPanel'));
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
@@ -245,91 +225,79 @@ const BeeYieldDashboard: React.FC = () => {
         { id: 'home', label: 'Home', icon: Home },
         { id: 'assistant', label: 'Ceba AI', icon: Hexagon },
         {
+            id: 'beeyield',
+            label: 'Apiaries & Hives',
+            icon: Hexagon,
+            submenuItems: [
+                { id: 'places', label: 'Apiaries', icon: MapPin },
+                { id: 'hives', label: 'My Hives', icon: Hexagon },
+                { id: 'inspections', label: 'Inspections', icon: Search },
+                { id: 'harvests', label: 'Harvests', icon: Hand },
+                { id: 'feeding-schedule', label: 'Feeding Schedule', icon: Calendar },
+                { id: 'apiary-sizing', label: 'Apiary & Equipment Sizing', icon: Layers },
+                { id: 'task', label: 'My Tasks', icon: ClipboardList },
+                { id: 'notes', label: 'My Notes', icon: FileText },
+            ]
+        },
+        {
+            id: 'beevision-lab',
+            label: 'Diagnostics AI',
+            icon: ScanEye,
+            submenuItems: [
+                { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
+                { id: 'image-analysis', label: 'Photo Triage', icon: Camera },
+                { id: 'sound', label: 'Acoustic Monitor', icon: Volume2 },
+                { id: 'varroa', label: 'Varroa Tracker & Sim', icon: TrendingUp },
+                { id: 'hive-health', label: 'Hive Health Scorecard', icon: Heart },
+                { id: 'sensor-alerts', label: 'Sensor Alerts', icon: Bell },
+                { id: 'bee-diseases', label: 'Pathogen Database', icon: AlertTriangle },
+                { id: 'health-guide', label: 'Health Guide', icon: BookOpen },
+            ]
+        },
+        {
             id: 'precision-pollination-folder',
-            label: 'Pollination',
+            label: 'Pollination & Yield',
             icon: Calculator,
             submenuItems: [
                 {
-                    title: 'Strategy & Ops',
+                    title: 'Planning & Optimization',
                     items: [
-                                                { id: 'pollination-grid', label: 'Precision Pollination', icon: LayoutGrid },
-                        { id: 'pollination-calcs', label: 'Pollination Calcs', icon: Calculator },
+                        { id: 'pollination-grid', label: 'Precision Pollination', icon: LayoutGrid },
                         { id: 'pollination-planning-ai', label: 'AI Pollination Plan', icon: Sparkles },
+                        { id: 'pollination-engine', label: 'Pollination Planner', icon: Cpu },
+                        { id: 'hpa-optimizer', label: 'Performance Optimizer', icon: Zap },
                         { id: 'beeyield-calculators', label: 'Calculator Hub', icon: Calculator },
-                        { id: 'varroa-simulator', label: 'Varroa Simulator', icon: TrendingUp },
-                        { id: 'pollination-engine', label: 'Pollination planning', icon: Cpu },
-                        { id: 'hpa-optimizer', label: 'Performance planning', icon: Cpu },
-                    ]
-                },
-                {
-                    title: 'Field Logistics',
-                    items: [
-                        { id: 'forage-zones', label: 'Forage zones', icon: MapPin },
-                        { id: 'flight-mapping-tactical', label: 'Flight Mapping', icon: Navigation },
-                        { id: 'site-reports-tactical', label: 'Pollination Site Reports', icon: FileBarChart },
-                    ]
-                },
-                {
-                    title: 'Alerts & Phenology',
-                    items: [
-                        { id: 'sensor-alerts', label: 'Sensor Alerts', icon: Bell },
-                        { id: 'bloom-tracking', label: 'Bloom Phenology', icon: Zap },
-                    ]
-                },
-                {
-                    title: 'Analysis & Yield',
-                    items: [
-                        { id: 'pollination-lookup', label: 'PSI Lookup', icon: Search },
-                        { id: 'pollination-analytics', label: 'Pollination Data', icon: BarChart3 },
-                        { id: 'vpm-counter', label: 'Activity counter', icon: Camera },
-                        { id: 'bfh-forecast', label: 'Activity forecast', icon: Zap },
-                        { id: 'yield-predict', label: 'Production estimate', icon: BarChart3 },
-                        { id: 'moa-view', label: 'MOA View', icon: Layers },
-                        { id: 'florage-page', label: 'Florage Database', icon: Crosshair },
-                        { id: 'site-map', label: 'Hive Placement Map', icon: MapPin },
-                    ]
-                },
-                {
-                    title: 'Knowledge & Planning',
-                    items: [
-                        { id: 'dataset-import', label: 'Dataset Import & Re-index', icon: FileInput },
-                        { id: 'feeding-schedule', label: 'Feeding Schedule Timeline', icon: Calendar },
-                        { id: 'apiary-sizing', label: 'Apiary & Equipment Sizing', icon: Layers },
                         { id: 'yield-projection', label: 'Honey Yield Projection', icon: BarChart3 },
                     ]
                 },
                 {
-                    title: 'System View',
+                    title: 'Maps, Forage & Phenology',
                     items: [
-                        { id: 'sensor-vitals', label: 'Hive Health', icon: Heart },
-                        { id: 'bee-diseases', label: 'Pathogen Database', icon: AlertTriangle },
+                        { id: 'site-map', label: 'Hive Placement Map', icon: MapPin },
+                        { id: 'forage-zones', label: 'Forage Zones', icon: Crosshair },
+                        { id: 'flight-map', label: 'Flight Map', icon: Navigation },
+                        { id: 'bloom-tracking', label: 'Bloom Phenology', icon: Zap },
+                        { id: 'florage-page', label: 'Forage Plant Library', icon: BookOpen },
+                    ]
+                },
+                {
+                    title: 'Analytics & Reports',
+                    items: [
+                        { id: 'pollination-analytics', label: 'Pollination Data', icon: BarChart3 },
+                        { id: 'pollination-lookup', label: 'PSI Lookup', icon: Search },
+                        { id: 'vpm-counter', label: 'Activity Counter', icon: Camera },
+                        { id: 'bfh-forecast', label: 'Activity Forecast', icon: Zap },
+                        { id: 'moa-view', label: 'MOA View', icon: Layers },
+                        { id: 'site-reports-tactical', label: 'Pollination Reports', icon: FileBarChart },
                     ]
                 },
             ]
         },
-        { id: 'places', label: 'Apiaries', icon: MapPin },
-        {
-            id: 'beeyield',
-            label: 'Hives',
-            icon: Hexagon,
-            submenuItems: [
-                { id: 'inspections', label: 'Inspections', icon: Search },
-                { id: 'harvests', label: 'Harvests', icon: Hand },
-                { id: 'flight-map', label: 'Flight Map', icon: Map },
-                { id: 'varroa', label: 'Varroa', icon: TrendingUp },
-                { id: 'sound', label: 'Sound', icon: Volume2 },
-                { id: 'image-analysis', label: 'BeeVision (Scientific AI)', icon: Camera },
-                { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
-                { id: 'health-guide', label: 'Health Guide', icon: BookOpen },
-            ]
-        },
-        { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
         { id: 'reports-exports', label: 'Reports & Exports', icon: FileBarChart },
-        { id: 'label-generator', label: 'Label Generator & QR Codes', icon: Tag },
-        { id: 'measurement-tools', label: 'Measurement Data Tools', icon: Activity },
-        { id: 'notes', label: 'My Notes', icon: FileText },
+        { id: 'label-generator', label: 'Labels & QR Codes', icon: Tag },
+        { id: 'measurement-tools', label: 'Measurement Tools', icon: Activity },
+        { id: 'dataset-import', label: 'Dataset Import', icon: FileInput },
         { id: 'requests', label: 'My Requests', icon: HelpCircle },
-        { id: 'task', label: 'My Tasks', icon: ClipboardList },
         { id: 'buy', label: 'Buy BeeYield Hub', icon: Cpu },
         {
             id: 'meters',
@@ -345,16 +313,25 @@ const BeeYieldDashboard: React.FC = () => {
             ]
         },
         { id: 'integrations', label: 'Integrations', icon: Puzzle },
+        { id: 'system-diagnostics', label: 'System Diagnostics', icon: Server },
         { id: 'support', label: 'Support', icon: LifeBuoy },
         { id: 'preferences', label: 'Language & Units', icon: Globe },
         { id: 'settings', label: 'Settings', icon: Settings },
     ], []);
 
-        const renderContent = () => {
+    const renderToolFallback = (
+        <div className="w-full min-h-[320px] rounded-2xl border border-border bg-card/60 p-8 flex flex-col items-center justify-center gap-3 text-muted-foreground">
+            <Loader2 className="w-6 h-6 animate-spin text-amber-500" />
+            <p className="text-xs font-medium">Loading tool workspace...</p>
+        </div>
+    );
+
+    const renderContent = () => {
         if (onboardingStep) {
             return (
                 <ErrorBoundary>
-                    <BeeYieldOnboardingWizard
+                    <React.Suspense fallback={renderToolFallback}>
+                        <BeeYieldOnboardingWizard
                         step={onboardingStep}
                         apiaries={apiaries}
                         hives={hives}
@@ -380,12 +357,15 @@ const BeeYieldDashboard: React.FC = () => {
                             ]);
                         }}
                     />
+                    </React.Suspense>
                 </ErrorBoundary>
             );
         }
         return (
             <ErrorBoundary>
-                {renderBaseContent()}
+                <React.Suspense fallback={renderToolFallback}>
+                    {renderBaseContent()}
+                </React.Suspense>
             </ErrorBoundary>
         );
     };
@@ -437,10 +417,15 @@ const BeeYieldDashboard: React.FC = () => {
             case 'photo-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'beevision-lab':
                 return renderEmbedded(
-                    <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading BeeVision CV Lab...</div>}>
-                        <BeeVisionCVLab embedded={true} onClose={() => handleTabChange('home')} />
-                    </React.Suspense>
+                    <BeeVisionCVLab
+                        embedded={true}
+                        hives={hives}
+                        apiaries={apiaries}
+                        onClose={() => handleTabChange('home')}
+                    />
                 );
+            case 'system-diagnostics':
+                return renderEmbedded(<SystemDiagnosticsPanel embedded={true} />);
             case 'about-beeyield-ai':
             case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" />);
             case 'about': navigate('/about'); return null;
@@ -528,13 +513,13 @@ const BeeYieldDashboard: React.FC = () => {
                 <div className="max-w-lg w-full text-center space-y-8">
                     <div className="w-20 h-20 rounded-3xl bg-card border border-border/40 flex items-center justify-center mx-auto shadow-sm">
                         <div className="flex flex-col text-center">
-                            <span className="text-2xl font-bold text-foreground tracking-tighter leading-none">Beeeyield <span className="text-primary">Dashboard</span></span>
+                            <span className="text-2xl font-bold text-foreground tracking-tighter leading-none">BeeYield <span className="text-primary">Dashboard</span></span>
                             <span className="text-[9px] font-bold text-primary mt-1 uppercase tracking-widest">Operational OS</span>
                         </div>
                     </div>
                     <div className="space-y-3">
                         <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight text-foreground">Sign in to continue</h1>
-                        <p className="text-sm text-muted-foreground font-medium leading-relaxed">You need an account to access the Beeeyield Dashboard.</p>
+                        <p className="text-sm text-muted-foreground font-medium leading-relaxed">You need an account to access the BeeYield Dashboard.</p>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
                         <button onClick={() => navigate('/beeyield-login')} className="h-12 px-8 rounded-xl bg-beeyield-green text-foreground font-black text-sm tracking-tight hover:bg-beeyield-green/90 transition-colors flex items-center justify-center gap-2"><LockIcon className="w-4 h-4" />Sign in</button>
