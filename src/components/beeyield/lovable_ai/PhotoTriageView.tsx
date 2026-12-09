@@ -18,10 +18,16 @@ import {
   runOnDeviceFrameSense,
 } from "../../../lib/framesense-engine";
 import { FrameSensePanel } from "./FrameSensePanel";
+import { FrameSenseDotOverlay } from "./FrameSenseDotOverlay";
 import {
   type AppLocale,
   CLINICAL_DISCLOSURE,
   type CombTriageApiResponse,
+  type DetectionBox,
+  type FrameSenseDot,
+  type FrameSenseDotCategory,
+  type FrameSenseDotLayer,
+  type FrameSenseDotPayload,
   type HiveType,
   type LightingBucket,
   type MiteCropEvidence,
@@ -321,6 +327,148 @@ async function evaluateClientOpticalGate(
   };
 }
 
+function buildClientFallbackDots(
+  detections: DetectionBox[],
+  imgW: number,
+  imgH: number
+): FrameSenseDotPayload {
+  const safeW = Math.max(imgW, 1);
+  const safeH = Math.max(imgH, 1);
+  const workerLens = detections
+    .filter((d) => d.className === "bee_body")
+    .map((d) => Math.max(d.x2 - d.x1, d.y2 - d.y1))
+    .filter((len) => len >= 16)
+    .sort((a, b) => a - b);
+
+  const pxPerMm =
+    workerLens.length >= 3
+      ? Number((workerLens[Math.floor(workerLens.length / 2)] / 11.5).toFixed(2))
+      : null;
+
+  const minPxPerMm: Record<string, number> = {
+    worker_bee: 1.8,
+    drone_bee: 1.8,
+    queen_bee: 1.8,
+    queen_cell: 2.0,
+    hive_pest: 3.5,
+    varroa_mite: 4.5,
+  };
+  const confThresholds: Record<string, number> = {
+    worker_bee: 0.45,
+    drone_bee: 0.5,
+    queen_bee: 0.78,
+    queen_cell: 0.55,
+    hive_pest: 0.5,
+    varroa_mite: 0.75,
+  };
+  const labels: Record<string, [string, string, FrameSenseDotLayer]> = {
+    worker_bee: ["Worker Bee", "Nyuki Mfanyakazi", "organisms"],
+    drone_bee: ["Drone Bee", "Nyuki Dume", "organisms"],
+    queen_bee: ["Queen Bee", "Malkia", "organisms"],
+    queen_cell: ["Queen Cell", "Seli ya Malkia", "brood_health"],
+    hive_pest: ["Hive Pest (SHB/Ant/Wasp)", "Mdudu Mharibifu (SHB/Siafu/Nyigu)", "threats"],
+    varroa_mite: ["Varroa Mite (Verify Crop)", "Kupe wa Varroa (Kagua Picha)", "threats"],
+  };
+  const detMap: Record<string, FrameSenseDotCategory> = {
+    bee_body: "worker_bee",
+    drone_bee: "drone_bee",
+    queen_bee: "queen_bee",
+    queen_cell: "queen_cell",
+    small_hive_beetle: "hive_pest",
+    ant: "hive_pest",
+    wasp_predator: "hive_pest",
+    varroa: "varroa_mite",
+  };
+
+  const suppressed = new Set<string>();
+  const rawDots: Array<FrameSenseDot & { xPx: number; yPx: number }> = [];
+  let seq = 0;
+
+  for (const det of detections) {
+    const cat = detMap[det.className];
+    if (!cat) continue;
+    if (det.score < (confThresholds[cat] ?? 0.5)) continue;
+    if (pxPerMm !== null && pxPerMm < (minPxPerMm[cat] ?? 1.8)) {
+      suppressed.add(cat);
+      continue;
+    }
+    seq += 1;
+    const cx = 0.5 * (det.x1 + det.x2);
+    const cy = 0.5 * (det.y1 + det.y2);
+    const [labelEn, labelSw, layer] = labels[cat];
+    rawDots.push({
+      id: `dot-${cat}-${seq}`,
+      layer,
+      category: cat,
+      xPx: cx,
+      yPx: cy,
+      xNorm: Math.min(1, Math.max(0, cx / safeW)),
+      yNorm: Math.min(1, Math.max(0, cy / safeH)),
+      calibratedProb: det.score,
+      labelEn,
+      labelSw,
+      requiresPhysicalConfirmation: cat === "varroa_mite",
+      sourceBox: { x1: det.x1, y1: det.y1, x2: det.x2, y2: det.y2 },
+      subLabel: cat === "hive_pest" ? det.className : null,
+    });
+  }
+
+  const minDedupPx = pxPerMm !== null ? Math.max(6, 0.35 * 4.9 * pxPerMm) : 10;
+  rawDots.sort((a, b) => b.calibratedProb - a.calibratedProb);
+  const kept: Array<FrameSenseDot & { xPx: number; yPx: number }> = [];
+  for (const cand of rawDots) {
+    const tooClose = kept.some(
+      (prev) =>
+        prev.category === cand.category &&
+        Math.hypot(prev.xPx - cand.xPx, prev.yPx - cand.yPx) < minDedupPx
+    );
+    if (!tooClose) kept.push(cand);
+  }
+
+  const dots: FrameSenseDot[] = kept.map(({ xPx: _x, yPx: _y, ...rest }) => rest);
+  const countsByCategory: Record<string, number> = {};
+  for (const d of dots) {
+    countsByCategory[d.category] = (countsByCategory[d.category] ?? 0) + 1;
+  }
+
+  const canDetectEggs = pxPerMm !== null && pxPerMm >= 8.0;
+  const visibleBees =
+    (countsByCategory.worker_bee ?? 0) +
+    (countsByCategory.drone_bee ?? 0) +
+    (countsByCategory.queen_bee ?? 0);
+
+  return {
+    imageWidth: safeW,
+    imageHeight: safeH,
+    scale: {
+      pxPerMm,
+      method: pxPerMm !== null ? "scutellata_bee_length" : "uncalibrated",
+      canDetectBees: pxPerMm === null || pxPerMm >= 1.8,
+      canDetectMitesAndLesions: pxPerMm !== null && pxPerMm >= 4.5,
+      canDetectEggs,
+      eggParallaxZoneRadiusNorm: 0.3,
+      guidance: canDetectEggs
+        ? { en: null, sw: null }
+        : {
+            en: "Egg dots disabled at full-frame distance (cell-wall parallax hides eggs). Take a macro close-up at 8-14 cm straight above uncapped cells to detect eggs.",
+            sw: "Alama za mayai zimezimwa kwa picha ya fremu nzima. Piga picha ya karibu (sm 8-14) moja kwa moja juu ya seli wazi ili kuona mayai mapya.",
+          },
+    },
+    countsByCategory,
+    colonyHealthIndicators: {
+      visibleBees,
+      queenSpotted: (countsByCategory.queen_bee ?? 0) > 0,
+      eggsConfirmed: canDetectEggs ? false : "move_closer_macro_required",
+      healthyBroodCells: 0,
+      suspectedDiseaseCells: 0,
+      verifiedMiteDots: countsByCategory.varroa_mite ?? 0,
+      broodCellHealthRatio: null,
+    },
+    suppressedCategories: Array.from(suppressed).sort(),
+    dots,
+  };
+}
+
 function cropNative128(
   img: HTMLImageElement,
   box: { x1: number; y1: number; x2: number; y2: number }
@@ -570,16 +718,26 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
             : ""),
       }));
 
+      const imgW = raw.imageWidth || loadedImageRef.current?.naturalWidth || 640;
+      const imgH = raw.imageHeight || loadedImageRef.current?.naturalHeight || 480;
+      const framesenseDots: FrameSenseDotPayload =
+        raw.framesenseDots ??
+        raw.frameSenseDots ??
+        buildClientFallbackDots(detections, imgW, imgH);
+
       const finalResult: CombTriageApiResponse = {
         sampleId: raw.sampleId || raw.analysis_id || `sample-${Date.now()}`,
         hiveId: raw.hiveId || hiveId,
         tileCount: raw.tileCount || detections.length || 1,
-        imageWidth: raw.imageWidth || loadedImageRef.current?.naturalWidth || 640,
-        imageHeight: raw.imageHeight || loadedImageRef.current?.naturalHeight || 480,
+        imageWidth: imgW,
+        imageHeight: imgH,
         detections,
         miteCrops: hydratedCrops,
         pathologyProbs: raw.pathologyProbs || {},
         broodReport: raw.broodReport || null,
+        queenAnalysis: raw.queenAnalysis,
+        beeCount: raw.beeCount,
+        framesenseDots,
         queuedForActiveLearning: Boolean(raw.queuedForActiveLearning),
         requiresClinicalDisclosure: raw.requiresClinicalDisclosure ?? true,
       };
@@ -596,11 +754,19 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
     }
   };
 
-  const handleOneTapVerify = async (verdict: VerificationVerdict) => {
+  const handleOneTapVerify = async (
+    verdict: VerificationVerdict,
+    extraNote?: string
+  ) => {
     const sampleId =
       triageResult?.sampleId ?? `local-${hiveId}-${Date.now().toString(36)}`;
     const parsedWash =
       washCountInput.trim() === "" ? null : Math.max(0, Number(washCountInput));
+
+    const noteParts = [
+      opticalReport ? `optical=${opticalReport.tier}` : "",
+      extraNote ?? "",
+    ].filter(Boolean);
 
     const record = {
       id: `${sampleId}-${Date.now()}`,
@@ -611,7 +777,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
       verdict,
       washMitesPer300Bees: Number.isFinite(parsedWash) ? parsedWash : null,
       queenOrEggsSeen: queenSeen,
-      notes: opticalReport ? `optical=${opticalReport.tier}` : "",
+      notes: noteParts.join("; "),
       createdAtIso: new Date().toISOString(),
       synced: false,
     };
@@ -758,74 +924,117 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
         </button>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-          <div className="lg:col-span-7 relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
-            <img
-              src={previewUrl}
-              alt="Hive comb capture"
-              className="w-full max-h-[420px] object-contain mx-auto"
-            />
-            {triageResult && showSahiBoxes && triageResult.detections.length > 0 && (
-              <svg
-                viewBox={`0 0 ${triageResult.imageWidth} ${triageResult.imageHeight}`}
-                className="pointer-events-none absolute inset-0 h-full w-full"
-                preserveAspectRatio="xMidYMid meet"
-              >
-                {triageResult.detections.map((box, idx) => {
-                  const stroke =
-                    box.className === "queen_bee"
-                      ? "#9333ea"
-                      : box.className === "queen_cell"
-                        ? "#0891b2"
-                        : box.className === "drone_bee"
-                          ? "#2563eb"
-                          : box.className !== "bee_body"
-                            ? "#ef4444"
-                            : "#f59e0b";
-                  return (
-                    <g key={`${box.className}-${idx}`}>
-                      <rect
-                        x={box.x1}
-                        y={box.y1}
-                        width={Math.max(1, box.x2 - box.x1)}
-                        height={Math.max(1, box.y2 - box.y1)}
-                        fill="none"
-                        stroke={stroke}
-                        strokeWidth={Math.max(2, triageResult.imageWidth / 320)}
-                      />
-                      <text
-                        x={box.x1}
-                        y={Math.max(16, box.y1 - 6)}
-                        fill={stroke}
-                        fontSize={Math.max(14, triageResult.imageWidth / 45)}
-                        fontWeight="bold"
-                      >
-                        {box.className} {Math.round(box.score * 100)}%
-                      </text>
-                    </g>
-                  );
-                })}
-              </svg>
-            )}
+          <div className="lg:col-span-7 space-y-2">
+            {triageResult?.framesenseDots ? (
+              <>
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-slate-900 shadow-xs hover:bg-slate-50"
+                  >
+                    {t.reshootCta}
+                  </button>
+                </div>
+                <FrameSenseDotOverlay
+                  imageSrc={previewUrl}
+                  payload={triageResult.framesenseDots}
+                  locale={locale}
+                  onDotVerify={async (fb) => {
+                    await saveOfflineVerification({
+                      id: `${triageResult.sampleId}-${fb.dotId}`,
+                      sampleId: `${triageResult.sampleId}:${fb.dotId}`,
+                      hiveId,
+                      hiveType,
+                      lightingBucket: inferLightingBucket(),
+                      verdict: fb.verdict === "correct" ? "confirmed" : "false_alarm",
+                      washMitesPer300Bees: null,
+                      queenOrEggsSeen:
+                        fb.category === "queen_bee" || fb.category === "egg"
+                          ? fb.verdict === "correct"
+                          : null,
+                      notes: `framesense_dot=${fb.category}@${Math.round(fb.calibratedProb * 100)}%`,
+                      createdAtIso: new Date().toISOString(),
+                      synced: false,
+                    });
+                    await refreshPendingQueue();
+                    if (isOnline) {
+                      void handleManualSync();
+                    }
+                  }}
+                />
+              </>
+            ) : (
+              <div className="relative overflow-hidden rounded-xl border border-slate-200 bg-slate-950">
+                <img
+                  src={previewUrl}
+                  alt="Hive comb capture"
+                  className="w-full max-h-[420px] object-contain mx-auto"
+                />
+                {triageResult && showSahiBoxes && triageResult.detections.length > 0 && (
+                  <svg
+                    viewBox={`0 0 ${triageResult.imageWidth} ${triageResult.imageHeight}`}
+                    className="pointer-events-none absolute inset-0 h-full w-full"
+                    preserveAspectRatio="xMidYMid meet"
+                  >
+                    {triageResult.detections.map((box, idx) => {
+                      const stroke =
+                        box.className === "queen_bee"
+                          ? "#9333ea"
+                          : box.className === "queen_cell"
+                            ? "#0891b2"
+                            : box.className === "drone_bee"
+                              ? "#2563eb"
+                              : box.className !== "bee_body"
+                                ? "#ef4444"
+                                : "#f59e0b";
+                      return (
+                        <g key={`${box.className}-${idx}`}>
+                          <rect
+                            x={box.x1}
+                            y={box.y1}
+                            width={Math.max(1, box.x2 - box.x1)}
+                            height={Math.max(1, box.y2 - box.y1)}
+                            fill="none"
+                            stroke={stroke}
+                            strokeWidth={Math.max(2, triageResult.imageWidth / 320)}
+                          />
+                          <text
+                            x={box.x1}
+                            y={Math.max(16, box.y1 - 6)}
+                            fill={stroke}
+                            fontSize={Math.max(14, triageResult.imageWidth / 45)}
+                            fontWeight="bold"
+                          >
+                            {box.className} {Math.round(box.score * 100)}%
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                )}
 
-            <div className="absolute top-3 right-3 flex items-center gap-2">
-              {triageResult && (
-                <button
-                  type="button"
-                  onClick={() => setShowSahiBoxes((v) => !v)}
-                  className="inline-flex items-center gap-1 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"
-                >
-                  <Eye className="h-3.5 w-3.5" />
-                  {t.overlayToggle} ({triageResult.detections.length})
-                </button>
-              )}
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-900 shadow"
-              >
-                {t.reshootCta}
-              </button>
-            </div>
+                <div className="absolute top-3 right-3 flex items-center gap-2">
+                  {triageResult && (
+                    <button
+                      type="button"
+                      onClick={() => setShowSahiBoxes((v) => !v)}
+                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900/80 px-2.5 py-1 text-xs font-medium text-white backdrop-blur"
+                    >
+                      <Eye className="h-3.5 w-3.5" />
+                      {t.overlayToggle} ({triageResult.detections.length})
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="rounded-lg bg-white/90 px-2.5 py-1 text-xs font-semibold text-slate-900 shadow"
+                  >
+                    {t.reshootCta}
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="lg:col-span-5 flex flex-col justify-between gap-3">

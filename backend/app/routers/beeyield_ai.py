@@ -49,6 +49,7 @@ try:
         DetectionBoxSchema,
         EdgeTelemetryBatchRequest,
         EdgeTelemetryBatchResponse,
+        FrameSenseDotPayloadSchema,
         FusionDecisionResultSchema,
         HiveAnalysisTimelineResponseSchema,
         HiveType,
@@ -77,6 +78,7 @@ except ImportError:  # pragma: no cover
         DetectionBoxSchema,
         EdgeTelemetryBatchRequest,
         EdgeTelemetryBatchResponse,
+        FrameSenseDotPayloadSchema,
         FusionDecisionResultSchema,
         HiveAnalysisTimelineResponseSchema,
         HiveType,
@@ -92,7 +94,14 @@ except ImportError:  # pragma: no cover
         get_beeyield_ai_service,
     )
 
-from ml.beehealth_ai.beehealth.iot_edge_runner import extract_native_bee_crop  # noqa: E402
+from ml.beehealth_ai.beehealth.framesense_dots import (  # noqa: E402
+    DOT_CONF_THRESHOLDS,
+    build_framesense_dots,
+)
+from ml.beehealth_ai.beehealth.iot_edge_runner import (  # noqa: E402
+    DetectionBox,
+    extract_native_bee_crop,
+)
 from ml.fusion.multimodal_fusion import (  # noqa: E402
     SoundObservation,
     ThermalPhenology,
@@ -455,6 +464,8 @@ async def triage_comb_photo(
 
     # Extract up to 6 native 128x128 px bee crops for visual Varroa verification
     mite_crops: List[MiteCropEvidenceSchema] = []
+    verified_mite_boxes: List[DetectionBox] = []
+    verified_dwv_boxes: List[DetectionBox] = []
     bee_boxes = [d for d in comb_result.detections if d.class_name == "bee_body"][:6]
     for idx, box in enumerate(bee_boxes):
         crop_arr = extract_native_bee_crop(comb_rgb, box, out_size=128)
@@ -465,6 +476,30 @@ async def triage_comb_photo(
                 micro.deformed_wing,
                 micro.chalkbrood_debris,
             )
+            if v_prob >= DOT_CONF_THRESHOLDS["varroa_mite"]:
+                verified_mite_boxes.append(
+                    DetectionBox(
+                        x1=box.x1,
+                        y1=box.y1,
+                        x2=box.x2,
+                        y2=box.y2,
+                        score=float(v_prob),
+                        class_id=box.class_id,
+                        class_name="varroa",
+                    )
+                )
+            if dwv_prob >= DOT_CONF_THRESHOLDS["dwv_bee"]:
+                verified_dwv_boxes.append(
+                    DetectionBox(
+                        x1=box.x1,
+                        y1=box.y1,
+                        x2=box.x2,
+                        y2=box.y2,
+                        score=float(dwv_prob),
+                        class_id=box.class_id,
+                        class_name="dwv_bee",
+                    )
+                )
         else:
             v_prob = comb_result.pathology_probs.get("varroa_visible", 0.0)
             dwv_prob = comb_result.pathology_probs.get("dwv_visible", 0.0)
@@ -550,6 +585,16 @@ async def triage_comb_photo(
         varroaPer100VisibleBees=bc.varroa_per_100_visible_bees if bc else None,
     )
 
+    framesense_dot_payload = build_framesense_dots(
+        image_hw=(img_h, img_w),
+        detections=comb_result.detections,
+        verified_mite_boxes=verified_mite_boxes,
+        verified_dwv_boxes=verified_dwv_boxes,
+    )
+    framesense_dots_schema = FrameSenseDotPayloadSchema.model_validate(
+        framesense_dot_payload.to_frontend_dict()
+    )
+
     sample_id = f"smp-{hive_id}-{hive_type}-{lighting_bucket}-{uuid.uuid4().hex[:8]}"
 
     return CombTriageApiResponseSchema(
@@ -576,6 +621,7 @@ async def triage_comb_photo(
         broodReport=brood_schema,
         queenAnalysis=queen_schema,
         beeCount=bee_count_schema,
+        framesenseDots=framesense_dots_schema,
         queuedForActiveLearning=comb_result.queued_for_active_learning,
         requiresClinicalDisclosure=requires_disclosure,
     )

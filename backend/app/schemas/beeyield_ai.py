@@ -187,6 +187,57 @@ class BeeCountSchema(CamelModel):
     )
 
 
+class FrameSenseScaleGuidanceSchema(CamelModel):
+    en: Optional[str] = None
+    sw: Optional[str] = None
+
+
+class FrameSenseScaleSchema(CamelModel):
+    px_per_mm: Optional[float] = Field(default=None, alias="pxPerMm")
+    method: str
+    can_detect_bees: bool = Field(..., alias="canDetectBees")
+    can_detect_mites_and_lesions: bool = Field(..., alias="canDetectMitesAndLesions")
+    can_detect_eggs: bool = Field(..., alias="canDetectEggs")
+    egg_parallax_zone_radius_norm: float = Field(
+        default=0.30, alias="eggParallaxZoneRadiusNorm"
+    )
+    guidance: FrameSenseScaleGuidanceSchema = Field(
+        default_factory=FrameSenseScaleGuidanceSchema
+    )
+
+
+class FrameSenseDotSchema(CamelModel):
+    id: str
+    layer: Literal["organisms", "threats", "brood_health", "stores"]
+    category: str
+    x_norm: float = Field(..., alias="xNorm")
+    y_norm: float = Field(..., alias="yNorm")
+    calibrated_prob: float = Field(..., alias="calibratedProb")
+    label_en: str = Field(..., alias="labelEn")
+    label_sw: str = Field(..., alias="labelSw")
+    requires_physical_confirmation: bool = Field(
+        default=False, alias="requiresPhysicalConfirmation"
+    )
+    source_box: Optional[BoxCoordsSchema] = Field(default=None, alias="sourceBox")
+    sub_label: Optional[str] = Field(default=None, alias="subLabel")
+
+
+class FrameSenseDotPayloadSchema(CamelModel):
+    image_width: int = Field(..., alias="imageWidth")
+    image_height: int = Field(..., alias="imageHeight")
+    scale: FrameSenseScaleSchema
+    counts_by_category: Dict[str, int] = Field(
+        default_factory=dict, alias="countsByCategory"
+    )
+    colony_health_indicators: Dict[str, Any] = Field(
+        default_factory=dict, alias="colonyHealthIndicators"
+    )
+    suppressed_categories: List[str] = Field(
+        default_factory=list, alias="suppressedCategories"
+    )
+    dots: List[FrameSenseDotSchema] = Field(default_factory=list)
+
+
 class CombTriageApiResponseSchema(CamelModel):
     sample_id: str = Field(..., alias="sampleId")
     hive_id: str = Field(..., alias="hiveId")
@@ -201,6 +252,9 @@ class CombTriageApiResponseSchema(CamelModel):
     )
     queen_analysis: QueenAnalysisSchema = Field(..., alias="queenAnalysis")
     bee_count: BeeCountSchema = Field(..., alias="beeCount")
+    framesense_dots: Optional[FrameSenseDotPayloadSchema] = Field(
+        default=None, alias="framesenseDots"
+    )
     queued_for_active_learning: bool = Field(..., alias="queuedForActiveLearning")
     requires_clinical_disclosure: bool = Field(..., alias="requiresClinicalDisclosure")
 

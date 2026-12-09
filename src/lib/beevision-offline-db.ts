@@ -106,6 +106,70 @@ export interface BeeCountReport {
   varroaPer100VisibleBees: number | null;
 }
 
+export type FrameSenseDotLayer = "organisms" | "threats" | "brood_health" | "stores";
+
+export type FrameSenseDotCategory =
+  | "worker_bee"
+  | "drone_bee"
+  | "queen_bee"
+  | "queen_cell"
+  | "varroa_mite"
+  | "dwv_bee"
+  | "hive_pest"
+  | "egg"
+  | "healthy_larva"
+  | "healthy_capped_brood"
+  | "pollen_cell"
+  | "nectar_honey_cell"
+  | "suspected_disease_cell";
+
+export interface FrameSenseScaleReport {
+  pxPerMm: number | null;
+  method: string;
+  canDetectBees: boolean;
+  canDetectMitesAndLesions: boolean;
+  canDetectEggs: boolean;
+  eggParallaxZoneRadiusNorm: number;
+  guidance: {
+    en: string | null;
+    sw: string | null;
+  };
+}
+
+export interface FrameSenseDot {
+  id: string;
+  layer: FrameSenseDotLayer;
+  category: FrameSenseDotCategory;
+  xNorm: number;
+  yNorm: number;
+  calibratedProb: number;
+  labelEn: string;
+  labelSw: string;
+  requiresPhysicalConfirmation: boolean;
+  sourceBox: { x1: number; y1: number; x2: number; y2: number } | null;
+  subLabel: string | null;
+}
+
+export interface FrameSenseColonyHealthIndicators {
+  visibleBees: number;
+  queenSpotted: boolean;
+  eggsConfirmed: boolean | "move_closer_macro_required";
+  healthyBroodCells: number;
+  suspectedDiseaseCells: number;
+  verifiedMiteDots: number;
+  broodCellHealthRatio: number | null;
+}
+
+export interface FrameSenseDotPayload {
+  imageWidth: number;
+  imageHeight: number;
+  scale: FrameSenseScaleReport;
+  countsByCategory: Record<string, number>;
+  colonyHealthIndicators: FrameSenseColonyHealthIndicators;
+  suppressedCategories: string[];
+  dots: FrameSenseDot[];
+}
+
 export interface CombTriageApiResponse {
   sampleId: string;
   hiveId: string;
@@ -118,6 +182,7 @@ export interface CombTriageApiResponse {
   broodReport: BroodSolidityReport | null;
   queenAnalysis?: QueenAnalysisReport;
   beeCount?: BeeCountReport;
+  framesenseDots?: FrameSenseDotPayload | null;
   queuedForActiveLearning: boolean;
   requiresClinicalDisclosure: boolean;
 }
