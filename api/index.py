@@ -1,4 +1,3 @@
-import urllib.request
 import uuid
 from datetime import datetime, timezone
 import sys

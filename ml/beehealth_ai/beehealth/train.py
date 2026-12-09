@@ -198,7 +198,6 @@ def train_cv(
         grad_clip = float(train_cfg.get("grad_clip_norm", 1.0))
 
         best_wf1 = -1.0
-        best_probs: Optional[np.ndarray] = None
         stale_epochs = 0
         history: List[Dict[str, Any]] = []
 

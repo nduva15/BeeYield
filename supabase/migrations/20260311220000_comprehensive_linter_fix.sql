@@ -166,35 +166,39 @@ WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
 -- Dropping specific "Users can view own ..." for tables that are already public read.
 -- This resolves the multiple permissive policy warning.
 
-DO $$
+DO $
 DECLARE
     t text;
     tables text[] := ARRAY['products', 'product_variants', 'blog_posts', 'learning_lessons', 'learning_modules', 'faqs', 'partners', 'impact_stories', 'flower_sources', 'job_listings', 'job_positions'];
 BEGIN
     FOREACH t IN ARRAY tables LOOP
-        EXECUTE format('DROP POLICY IF EXISTS "authenticated_access" ON public.%I', t);
-        EXECUTE format('DROP POLICY IF EXISTS "public_read_access" ON public.%I', t);
-        EXECUTE format('DROP POLICY IF EXISTS "public_read_flower_sources" ON public.%I', t); -- Specific fix for flower_sources
-        
-        EXECUTE format('CREATE POLICY "public_read_access" ON public.%I FOR SELECT TO public USING (true)', t);
+        IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+            EXECUTE format('DROP POLICY IF EXISTS "authenticated_access" ON public.%I', t);
+            EXECUTE format('DROP POLICY IF EXISTS "public_read_access" ON public.%I', t);
+            EXECUTE format('DROP POLICY IF EXISTS "public_read_flower_sources" ON public.%I', t); -- Specific fix for flower_sources
+            
+            EXECUTE format('CREATE POLICY "public_read_access" ON public.%I FOR SELECT TO public USING (true)', t);
+        END IF;
     END LOOP;
-END $$;
+END $;
 
 -- K. Form tables (Public Insert Consolidation)
-DO $$
+DO $
 DECLARE
     t text;
     tables text[] := ARRAY['contact_submissions', 'contact_messages', 'pollination_requests', 'newsletter_subscribers', 'newsletter_subscriptions', 'job_applications', 'donations'];
 BEGIN
     FOREACH t IN ARRAY tables LOOP
-        EXECUTE format('DROP POLICY IF EXISTS "authenticated_access" ON public.%I', t);
-        EXECUTE format('DROP POLICY IF EXISTS "public_insert_access" ON public.%I', t);
-        EXECUTE format('DROP POLICY IF EXISTS "Public can send messages" ON public.%I', t);
-        EXECUTE format('DROP POLICY IF EXISTS "Public can subscribe" ON public.%I', t);
-        
-        EXECUTE format('CREATE POLICY "public_insert_access" ON public.%I FOR INSERT TO public WITH CHECK (true)', t);
+        IF to_regclass(format('public.%I', t)) IS NOT NULL THEN
+            EXECUTE format('DROP POLICY IF EXISTS "authenticated_access" ON public.%I', t);
+            EXECUTE format('DROP POLICY IF EXISTS "public_insert_access" ON public.%I', t);
+            EXECUTE format('DROP POLICY IF EXISTS "Public can send messages" ON public.%I', t);
+            EXECUTE format('DROP POLICY IF EXISTS "Public can subscribe" ON public.%I', t);
+            
+            EXECUTE format('CREATE POLICY "public_insert_access" ON public.%I FOR INSERT TO public WITH CHECK (true)', t);
+        END IF;
     END LOOP;
-END $$;
+END $;
 
 -- L. Conversations (Conditional fix for legacy/missing table)
 DO $$
@@ -207,7 +211,7 @@ BEGIN
         EXECUTE 'DROP POLICY IF EXISTS "Users can delete own conversations" ON public.conversations';
         EXECUTE 'DROP POLICY IF EXISTS "conversations_owner_access" ON public.conversations';
 
-        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'conversations' AND column_name = 'user_id') THEN
+        IF EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'user_id') THEN
             EXECUTE 'CREATE POLICY "conversations_owner_access" ON public.conversations
                      FOR ALL TO authenticated
                      USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
@@ -217,30 +221,40 @@ BEGIN
 END $$;
 
 -- M. Tasks (Multiple permissive policies fix)
-DROP POLICY IF EXISTS "Users can view own tasks" ON public.tasks;
-DROP POLICY IF EXISTS "Users can insert own tasks" ON public.tasks;
-DROP POLICY IF EXISTS "Users can update own tasks" ON public.tasks;
-DROP POLICY IF EXISTS "Users can delete own tasks" ON public.tasks;
-DROP POLICY IF EXISTS "authenticated_access" ON public.tasks;
-DROP POLICY IF EXISTS "tasks_owner_access" ON public.tasks;
+DO $
+BEGIN
+    IF to_regclass('public.tasks') IS NOT NULL THEN
+        DROP POLICY IF EXISTS "Users can view own tasks" ON public.tasks;
+        DROP POLICY IF EXISTS "Users can insert own tasks" ON public.tasks;
+        DROP POLICY IF EXISTS "Users can update own tasks" ON public.tasks;
+        DROP POLICY IF EXISTS "Users can delete own tasks" ON public.tasks;
+        DROP POLICY IF EXISTS "authenticated_access" ON public.tasks;
+        DROP POLICY IF EXISTS "tasks_owner_access" ON public.tasks;
 
-CREATE POLICY "tasks_owner_access" ON public.tasks
-FOR ALL TO authenticated
-USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
-WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
+        CREATE POLICY "tasks_owner_access" ON public.tasks
+        FOR ALL TO authenticated
+        USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
+        WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
+    END IF;
+END $;
 
 -- N. Farmers (Multiple permissive policies fix)
-DROP POLICY IF EXISTS "Users can view own farmers" ON public.farmers;
-DROP POLICY IF EXISTS "Users can insert own farmers" ON public.farmers;
-DROP POLICY IF EXISTS "Users can update own farmers" ON public.farmers;
-DROP POLICY IF EXISTS "Users can delete own farmers" ON public.farmers;
-DROP POLICY IF EXISTS "authenticated_access" ON public.farmers;
-DROP POLICY IF EXISTS "farmers_owner_access" ON public.farmers;
+DO $
+BEGIN
+    IF to_regclass('public.farmers') IS NOT NULL THEN
+        DROP POLICY IF EXISTS "Users can view own farmers" ON public.farmers;
+        DROP POLICY IF EXISTS "Users can insert own farmers" ON public.farmers;
+        DROP POLICY IF EXISTS "Users can update own farmers" ON public.farmers;
+        DROP POLICY IF EXISTS "Users can delete own farmers" ON public.farmers;
+        DROP POLICY IF EXISTS "authenticated_access" ON public.farmers;
+        DROP POLICY IF EXISTS "farmers_owner_access" ON public.farmers;
 
-CREATE POLICY "farmers_owner_access" ON public.farmers
-FOR ALL TO authenticated
-USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
-WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
+        CREATE POLICY "farmers_owner_access" ON public.farmers
+        FOR ALL TO authenticated
+        USING ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()))
+        WITH CHECK ((SELECT auth.uid()) = user_id OR (SELECT public.is_admin()));
+    END IF;
+END $;
 
 -- R. PostGIS System Tables (RLS Security Fix)
 -- The spatial_ref_sys table is public and needs RLS enabled to satisfy the linter.

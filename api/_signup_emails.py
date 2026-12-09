@@ -18,8 +18,6 @@ import logging
 import os
 import re
 import smtplib
-import urllib.error
-import urllib.request
 from datetime import datetime, timezone
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
