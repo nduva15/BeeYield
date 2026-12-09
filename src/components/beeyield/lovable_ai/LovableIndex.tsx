@@ -381,17 +381,22 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     toast.success(`Audio attached: ${file.name}`);
   };
 
-  const initialConsumedRef = useRef(false);
+  const lastConsumedMessageRef = useRef<string | null>(null);
   const sendRef = useRef<(t: string) => void>(() => {});
   useEffect(() => {
     sendRef.current = send;
   });
   useEffect(() => {
-    if (initialMessage && initialMessage.trim() && !initialConsumedRef.current) {
-      initialConsumedRef.current = true;
-      sendRef.current(initialMessage);
-      onInitialMessageConsumed?.();
+    const trimmed = initialMessage?.trim() || "";
+    if (!trimmed) {
+      lastConsumedMessageRef.current = null;
+      return;
     }
+    if (lastConsumedMessageRef.current === trimmed) return;
+    lastConsumedMessageRef.current = trimmed;
+    // Start a fresh focused Ceba AI run for the clicked notification so it streams immediately
+    sendRef.current(trimmed);
+    onInitialMessageConsumed?.();
   }, [initialMessage, onInitialMessageConsumed]);
 
   const send = async (text: string) => {

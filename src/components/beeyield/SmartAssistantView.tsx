@@ -321,8 +321,23 @@ export default function SmartAssistantView({ onTabChange, initialMessage, onInit
         void loadConversations();
     };
 
-    // Note: We intentionally avoid auto-sending `initialMessage` from render/effects to keep
-    // the component pure per strict lint rules. The parent can pass it as the initial `input`.
+    const lastConsumedMessageRef = useRef<string | null>(null);
+    const sendRef = useRef<(t: string) => void>(() => {});
+    useEffect(() => {
+        sendRef.current = send;
+    });
+    useEffect(() => {
+        const trimmed = initialMessage?.trim() || "";
+        if (!trimmed) {
+            lastConsumedMessageRef.current = null;
+            return;
+        }
+        if (lastConsumedMessageRef.current === trimmed) return;
+        lastConsumedMessageRef.current = trimmed;
+        setInput("");
+        sendRef.current(trimmed);
+        onInitialMessageConsumed?.();
+    }, [initialMessage, onInitialMessageConsumed]);
 
     return (
         <BeeYieldPageShell className={cn("flex flex-col h-full w-full bg-[#FCFAF5] overflow-hidden relative p-0 md:p-0 -m-0 md:-m-0 space-y-0 pb-0 min-h-0")}>

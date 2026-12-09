@@ -1,10 +1,11 @@
 import { useState, useEffect, useCallback } from "react";
-import { X, Bell, Plus, Trash2, BellRing, BellOff, Check, AlertTriangle, ShieldAlert, Info } from "lucide-react";
+import { X, Bell, Plus, Trash2, BellRing, BellOff, Check, AlertTriangle, ShieldAlert, Info, Sparkles } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { toast } from "sonner";
 import { notifyFieldError } from "@/lib/fieldErrorTranslator";
 import { formatOrchardTime } from "@/lib/fieldTimezone";
+import { buildNotificationCebaPrompt } from "@/lib/cebaNotificationPrompt";
 
 type AlertRule = {
   id: string;
@@ -37,7 +38,17 @@ const METRICS = [
 
 const EMPTY_RULE = { hive_label: "Hive 1", metric: "predicted_bees_per_min", comparator: "lt", threshold: 30, window_hours: 48, enabled: true };
 
-export default function AlertsPage({ isOpen, onClose, embedded = false }: { isOpen: boolean; onClose: () => void; embedded?: boolean }) {
+export default function AlertsPage({
+  isOpen,
+  onClose,
+  embedded = false,
+  onTabChange,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  embedded?: boolean;
+  onTabChange?: (tab: string, message?: string, action?: string) => void;
+}) {
   const deviceId = useDeviceId();
   const [rules, setRules] = useState<AlertRule[]>([]);
   const [events, setEvents] = useState<AlertEvent[]>([]);
@@ -247,7 +258,39 @@ export default function AlertsPage({ isOpen, onClose, embedded = false }: { isOp
               return (
                 <div key={e.id} className={`p-3.5 rounded-xl border ${borderClass} transition-all`}>
                   <div className="flex items-start justify-between gap-3">
-                    <div className="flex items-start gap-2.5 flex-1 min-w-0">
+                    <div
+                      role="button"
+                      tabIndex={0}
+                      onClick={() => {
+                        if (!onTabChange) return;
+                        const prompt = buildNotificationCebaPrompt({
+                          title: `${tierLabel} Alert · ${e.hive_label}`,
+                          message: e.message,
+                          severity: isCritical ? "critical" : isWarning ? "warning" : "info",
+                          category: "threshold-alert",
+                          hiveLabel: e.hive_label,
+                          metric: e.metric,
+                          createdAt: e.created_at,
+                        });
+                        onTabChange("assistant", prompt, "notification-assist");
+                      }}
+                      onKeyDown={(ev) => {
+                        if ((ev.key === "Enter" || ev.key === " ") && onTabChange) {
+                          ev.preventDefault();
+                          const prompt = buildNotificationCebaPrompt({
+                            title: `${tierLabel} Alert · ${e.hive_label}`,
+                            message: e.message,
+                            severity: isCritical ? "critical" : isWarning ? "warning" : "info",
+                            category: "threshold-alert",
+                            hiveLabel: e.hive_label,
+                            metric: e.metric,
+                            createdAt: e.created_at,
+                          });
+                          onTabChange("assistant", prompt, "notification-assist");
+                        }
+                      }}
+                      className={`flex items-start gap-2.5 flex-1 min-w-0 ${onTabChange ? "cursor-pointer group" : ""}`}
+                    >
                       <div className={`p-1.5 rounded-lg shrink-0 mt-0.5 ${isCritical ? 'bg-red-500/10 text-red-600' : isWarning ? 'bg-amber-500/10 text-amber-600' : 'bg-stone-500/10 text-stone-500'}`}>
                         <Icon className="w-3.5 h-3.5" />
                       </div>
@@ -260,15 +303,21 @@ export default function AlertsPage({ isOpen, onClose, embedded = false }: { isOp
                           <span className="text-xs text-muted-foreground font-mono">· {e.metric}</span>
                         </div>
                         <div className="text-xs text-foreground/90 mt-1 font-medium">{e.message}</div>
-                        <div className="text-[10px] text-muted-foreground mt-1.5 flex items-center gap-1.5">
+                        <div className="text-[10px] text-muted-foreground mt-1.5 flex flex-wrap items-center gap-2">
                           <span>Field Time: <strong>{formatOrchardTime(e.created_at, 'full')}</strong></span>
+                          {onTabChange && (
+                            <span className="inline-flex items-center gap-1 text-emerald-700 font-bold group-hover:underline">
+                              <Sparkles className="w-3 h-3" /> Run in CEBA AI for step-by-step help →
+                            </span>
+                          )}
                         </div>
                       </div>
                     </div>
                     {!e.acknowledged && (
-                      <button 
-                        onClick={() => ackEvent(e.id)} 
-                        className="p-1.5 rounded-lg border border-border hover:bg-muted text-xs shrink-0 cursor-pointer active:scale-95 transition-all" 
+                      <button
+                        type="button"
+                        onClick={(ev) => { ev.stopPropagation(); ackEvent(e.id); }}
+                        className="p-1.5 rounded-lg border border-border hover:bg-muted text-xs shrink-0 cursor-pointer active:scale-95 transition-all"
                         title="Acknowledge & Clear"
                       >
                         <Check className="w-3.5 h-3.5 text-foreground" />

@@ -92,10 +92,11 @@ import {
   runCebaDailyBriefing,
   setCebaBriefingPreference,
 } from "@/services/cebaDailyBriefingService";
+import { buildNotificationCebaPrompt } from "@/lib/cebaNotificationPrompt";
 
 
 interface DashboardHeaderProps {
-  onTabChange: (tab: string) => void;
+  onTabChange: (tab: string, message?: string, action?: string) => void;
   onLogout: () => void;
   activeTab: string;
   onQuickAction?: () => void;
@@ -614,7 +615,15 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     if (effectiveUserId) {
                       setCebaNotis(markCebaNotificationRead(effectiveUserId, n.id));
                     }
-                    onTabChange(n.category === "hive-alert" ? "sound-analysis" : "assistant");
+                    const prompt = buildNotificationCebaPrompt({
+                      title: n.title,
+                      message: n.summary,
+                      details: (n as any).full_briefing || (n as any).body || n.summary,
+                      severity: n.severity,
+                      category: n.category,
+                      createdAt: n.created_at,
+                    });
+                    onTabChange("assistant", prompt, "notification-assist");
                   }}
                   className={cn(
                     "flex items-start gap-3 px-3.5 py-3 rounded-2xl transition-colors cursor-pointer border",
@@ -647,8 +656,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     <p className="text-[11px] text-stone-600 dark:text-stone-300 line-clamp-2">
                       {n.summary}
                     </p>
-                    <span className="block text-[10px] text-stone-400">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Open in CEBA AI →
+                    <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Run in CEBA AI for help →
                     </span>
                   </div>
                 </DropdownMenuItem>
@@ -657,7 +666,18 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               {alerts.map((n) => (
                 <DropdownMenuItem
                   key={n.id}
-                  onSelect={() => onTabChange("sensor-alerts")}
+                  onSelect={() => {
+                    const prompt = buildNotificationCebaPrompt({
+                      title: n.severity === "critical" ? "Critical Sensor Alert" : "Hive Sensor Alert",
+                      message: n.message,
+                      severity: n.severity,
+                      category: "sensor-alert",
+                      hiveLabel: (n as any).hive_label || (n as any).hive_id,
+                      metric: (n as any).alert_type || (n as any).metric,
+                      createdAt: n.created_at,
+                    });
+                    onTabChange("assistant", prompt, "notification-assist");
+                  }}
                   className="flex items-start gap-3 px-3.5 py-3 rounded-2xl hover:bg-amber-50/80 dark:hover:bg-stone-800/80 transition-colors cursor-pointer border border-transparent hover:border-amber-200/60 dark:hover:border-stone-700/60"
                 >
                   <div
@@ -666,12 +686,12 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       n.severity === "critical" ? "bg-red-500" : "bg-amber-500",
                     )}
                   />
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0 space-y-0.5">
                     <p className="text-xs font-semibold text-stone-900 dark:text-stone-100 truncate">
                       {n.message}
                     </p>
-                    <span className="text-[10px] text-stone-500 dark:text-stone-400">
-                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })}
+                    <span className="block text-[10px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                      {formatDistanceToNow(new Date(n.created_at), { addSuffix: true })} · Run in CEBA AI for help →
                     </span>
                   </div>
                 </DropdownMenuItem>
