@@ -382,7 +382,7 @@ export function runOnDeviceFrameSense(
   );
 
   // Layer 4: Bee Census — use cloud AI boxes if provided, otherwise local dark-cluster bee detector
-  let beeBoxes: FrameSenseBeeBox[] = aiOverlay?.bee_boxes ? [...aiOverlay.bee_boxes] : [];
+  const beeBoxes: FrameSenseBeeBox[] = aiOverlay?.bee_boxes ? [...aiOverlay.bee_boxes] : [];
   if (beeBoxes.length === 0) {
     const cellW = 24;
     const cellH = 22;

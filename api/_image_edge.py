@@ -374,8 +374,13 @@ async def _analyze_with_gemini_vision(
         '"ant_problems": <float>, "few_varroa_hive_beetles": <float>, "hive_being_robbed": <float>, "missing_queen": <float>},\n'
         '  "disease_indicators": [{"disease": <str>, "probability": <float 0..1>, "affected_bees": [], '
         '"severity": <"Low"|"Medium"|"High"|"Critical">}],\n'
+        '  "detections": [{"label": <e.g. "Healthy Bee"|"Pollen Bee"|"Varroa Mite"|"Small Hive Beetle"|"Deformed Wing"|"Ant"|"Queen Bee"|"Queen Cell"|"Brood Comb">, '
+        '"health": <matching category string>, "confidence": <float 0.5..0.99>, "box_2d": [<int ymin 0..1000>, <int xmin 0..1000>, <int ymax 0..1000>, <int xmax 0..1000>]}],\n'
         '  "recommendations": [<5 to 7 specific, photo-grounded, quantitative beekeeping recommendations>]\n'
         "}\n"
+        "STRICT RULES FOR `detections`:\n"
+        "- Localize 6 to 24 clearly visible real targets (individual bees, mites/beetles/ants, queen/queen cells, or notable comb regions) using accurate [ymin, xmin, ymax, xmax] coordinates normalized to 0..1000.\n"
+        "- Only return boxes for objects genuinely visible in this photo (empty list if not a bee/hive photo).\n"
         "STRICT RULES FOR `recommendations` (DO NOT VIOLATE):\n"
         "1. NEVER write generic filler like 'Monitor the colony regularly', 'Ensure adequate ventilation', or 'Maintain standard IPM practices'.\n"
         "2. Ground EVERY recommendation in what is specifically visible in THIS photo (e.g., wing integrity, thorax/abdomen mite check, "
@@ -452,11 +457,107 @@ async def _analyze_with_gemini_vision(
     return None, None, "; ".join(errors[:3]) if errors else None
 
 
+def _get_image_dimensions(image_bytes: bytes) -> Optional[Tuple[int, int]]:
+    """Pure-Python JPEG/PNG/WebP header parser returning real (width, height), or None if unreadable."""
+    if not image_bytes or len(image_bytes) < 24:
+        return None
+    try:
+        # PNG
+        if image_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+            w = int.from_bytes(image_bytes[16:20], "big")
+            h = int.from_bytes(image_bytes[20:24], "big")
+            if w > 0 and h > 0:
+                return w, h
+        # JPEG (scan SOF0..SOF3 markers)
+        if image_bytes[:2] == b"\xff\xd8":
+            i = 2
+            n = len(image_bytes)
+            while i < n - 9:
+                if image_bytes[i] != 0xFF:
+                    i += 1
+                    continue
+                marker = image_bytes[i + 1]
+                if marker in (0xC0, 0xC1, 0xC2, 0xC3):
+                    h = int.from_bytes(image_bytes[i + 5 : i + 7], "big")
+                    w = int.from_bytes(image_bytes[i + 7 : i + 9], "big")
+                    if w > 0 and h > 0:
+                        return w, h
+                    break
+                if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                    i += 2
+                    continue
+                seg_len = int.from_bytes(image_bytes[i + 2 : i + 4], "big")
+                if seg_len < 2:
+                    break
+                i += 2 + seg_len
+        # Pillow fallback (handles WebP, EXIF rotation, etc.)
+        from PIL import Image, ImageOps  # type: ignore
+        import io as _io
+
+        with Image.open(_io.BytesIO(image_bytes)) as im:
+            im = ImageOps.exif_transpose(im)
+            return int(im.width), int(im.height)
+    except Exception:
+        return None
+
+
+def _parse_localized_detections(
+    raw_detections: Any,
+    image_size: Optional[Tuple[int, int]],
+) -> List[Dict[str, Any]]:
+    if not isinstance(raw_detections, list) or image_size is None:
+        return []
+    img_w, img_h = image_size
+    if img_w <= 0 or img_h <= 0:
+        return []
+    out: List[Dict[str, Any]] = []
+    for item in raw_detections[:30]:
+        if not isinstance(item, dict):
+            continue
+        box = item.get("box_2d")
+        raw_conf = item.get("confidence")
+        if not isinstance(box, list) or len(box) != 4 or raw_conf is None:
+            continue
+        try:
+            ymin, xmin, ymax, xmax = [float(v) for v in box]
+            conf = round(max(0.0, min(1.0, float(raw_conf))), 3)
+        except Exception:
+            continue
+        if conf <= 0.0:
+            continue
+        # Support both 0..1000 (Gemini standard) and 0..1 normalized boxes
+        scale = 1000.0 if max(ymin, xmin, ymax, xmax) > 1.5 else 1.0
+        y1 = max(0.0, min(1.0, min(ymin, ymax) / scale))
+        y2 = max(0.0, min(1.0, max(ymin, ymax) / scale))
+        x1 = max(0.0, min(1.0, min(xmin, xmax) / scale))
+        x2 = max(0.0, min(1.0, max(xmin, xmax) / scale))
+        px = int(round(x1 * img_w))
+        py = int(round(y1 * img_h))
+        pw = int(round((x2 - x1) * img_w))
+        ph = int(round((y2 - y1) * img_h))
+        if pw <= 2 or ph <= 2:
+            continue
+        label = str(item.get("label") or "").strip()[:48]
+        if not label:
+            continue
+        health = str(item.get("health") or label).strip()[:48]
+        out.append({
+            "id": len(out) + 1,
+            "label": label,
+            "health": health,
+            "confidence": conf,
+            "health_confidence": conf,
+            "bbox": {"x": px, "y": py, "width": pw, "height": ph},
+        })
+    return out
+
+
 def _build_analysis_response(
     parsed: Optional[Dict[str, Any]],
     processing_ms: int,
     model_version: str,
     fallback_error: Optional[str] = None,
+    image_size: Optional[Tuple[int, int]] = None,
 ) -> Dict[str, Any]:
     analysis_id = f"ana_{uuid.uuid4().hex[:12]}"
     created_at = datetime.now(timezone.utc).isoformat()
@@ -481,7 +582,7 @@ def _build_analysis_response(
         else:
             probs = {k: (1.0 if k == pred_cls else 0.0) for k in TAXONOMY_BY_KEY}
 
-        confidence = float(parsed.get("confidence") or probs.get(pred_cls, 0.75))
+        confidence = float(parsed.get("confidence") or probs.get(pred_cls, 0.0))
         confidence = round(max(0.0, min(1.0, confidence)), 4)
 
         try:
@@ -499,22 +600,38 @@ def _build_analysis_response(
         if not isinstance(indicators, list):
             indicators = []
         recommendations = parsed.get("recommendations")
-        if not isinstance(recommendations, list) or not recommendations:
-            recommendations = [
-                tax["field_action"],
-                "Confirm any visual Varroa or brood screening alert with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites).",
-            ]
+        if not isinstance(recommendations, list):
+            recommendations = []
+
+        detections = _parse_localized_detections(parsed.get("detections"), image_size)
+
+        # Populate affected_bees IDs on disease indicators when matching localized detections exist
+        if detections and indicators:
+            for ind in indicators:
+                if isinstance(ind, dict) and not ind.get("affected_bees"):
+                    d_low = str(ind.get("disease") or "").lower()
+                    matched_ids = [
+                        d["id"]
+                        for d in detections
+                        if any(
+                            tok in f"{d['label']} {d['health']}".lower()
+                            for tok in ("varroa", "beetle", "shb", "ant", "dwv", "deformed", "robbing", "queen", "foulbrood", "chalkbrood")
+                            if tok in d_low or ("varroa" in d_low and tok in ("varroa", "beetle", "shb"))
+                        )
+                    ]
+                    if matched_ids:
+                        ind["affected_bees"] = matched_ids
 
         return {
             "success": True,
             "analysis_id": analysis_id,
             "status": "completed",
             "results": {
-                "bee_count": bee_count,
+                "bee_count": max(bee_count, len(detections)),
                 "health_status": health_status,
                 "health_score": health_score,
                 "confidence": confidence,
-                "detections": [],
+                "detections": detections,
                 "disease_indicators": indicators,
                 "recommendations": [str(r) for r in recommendations],
                 "predicted_health_class": pred_cls,
@@ -677,6 +794,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             processing_ms=elapsed_ms,
             model_version=f"beehealth-v2.0-{used_model}" if used_model else "beehealth-v2.0-gemini-vision",
             fallback_error=gemini_err,
+            image_size=_get_image_dimensions(image_bytes),
         )
         res = response_payload["results"]
         _RECENT_ANALYSES.insert(

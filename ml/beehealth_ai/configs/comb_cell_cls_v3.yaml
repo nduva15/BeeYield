@@ -1,158 +1,319 @@
 # =============================================================================
-# FrameSense Layer-2 (FS-CELL-v3.0) — 7-Class Kenyan Comb Cell Classifier
-# Architecture: MobileNetV3-Small-100 (width 0.75, ~0.9M params, 64x64 crops)
-# Target Subspecies: East African Apis mellifera scutellata (4.7-4.9 mm pitch)
+# FrameSense Layer-2 — 7-Class Kenyan Comb Cell Classifier (FS-CELL-v3.0)
+# Backbone: MobileNetV3-Small-100 (width_mult=0.75, ~0.9M params, 64x64 crops)
+# Target Deployments: Cloud/Jetson Orin Nano (128-crop batches), Pi 4 (INT8 QDQ)
 # =============================================================================
 
 experiment:
-  name: framesense_layer2_comb_cell_cls_v3_kenya
-  spec_ref: docs/FRAMESENSE_LAYER2_CELL_SPEC.md
+  name: framesense_v3_comb_cell_cls_kenya
   prd_refs:
-    - PRD-01 (optical_gate.py)
-    - PRD-02 (iot_edge_runner.py)
-    - PRD-03 (Static INT8 QDQ edge budget)
-    - PRD-06 (5-fold Apiary/Hive-Disjoint CV & Temperature Scaling)
+    - FS-CELL-v3.0
+    - PRD-02 (BV-DET-v3.0)
+    - PRD-03 (BV-EDGE-v3.0)
+    - PRD-06 (BV-VAL-AL-v3.0)
   seed: 42
   deterministic: true
 
 # -----------------------------------------------------------------------------
-# 1. Dataset, JSONL Schema & Leakage-Free Hive-Disjoint Splits
+# 1. Dataset, 7-Class Taxonomy & 5-Fold Apiary/Hive-Disjoint CV (PRD-06)
 # -----------------------------------------------------------------------------
 dataset:
-  jsonl_manifest: data/kenya_framesense_cells_v3/frames.jsonl
-  splits_dir: data/kenya_framesense_cells_v3/splits/fold0_hive_disjoint
-  split_strategy: apiary_and_hive_disjoint_5fold
+  root_dir: data/kenya_framesense_cells_v3
+  crops_manifest: manifests/cell_crops_64x64.jsonl
+  # Strictly matches CELL_CLASS_NAMES in ml/beehealth_ai/beehealth/cell_analyzer.py
+  num_classes: 7
+  class_names:
+    0: egg
+    1: healthy_larva
+    2: healthy_capped_brood
+    3: pollen_cell
+    4: nectar_honey_cell
+    5: suspected_disease_cell
+    6: empty
+
+  # Optional auxiliary head consumed by wrap_onnx_cell_batch_classifier()
+  auxiliary_sub_labels:
+    enabled: true
+    applied_to_classes: [0, 5] # egg & suspected_disease_cell only
+    names:
+      0: none
+      1: single_centered_egg
+      2: multiple_or_wall_eggs
+      3: perforated_or_sunken_capping
+      4: chalkbrood_mummy
+      5: discolored_or_melted_larva
+      6: sacbrood_pointed_head
+      7: bald_brood_wax_moth_gallery
+
+  # Mandatory QC tags excluded from training, validation, and calibration
+  discard_tags:
+    - occluded_by_bee_or_frame
+    - unreadable_parallax_or_shadow
+
+  # Crop geometry synced with extract_context_cell_crop() in cell_analyzer.py
+  crop_spec:
+    context_scale: 1.45 # Side = 1.45 * cell_diameter = 2.9 * radius_px
+    input_hw: [64, 64]
+    channels: 3
+    color_space: RGB
+    normalization:
+      mean: [0.485, 0.456, 0.406] # IMAGENET_MEAN
+      std: [0.229, 0.224, 0.225]  # IMAGENET_STD
+
+  # Physical annotation gates enforced during dataset build (cell_dataset_qa.py)
+  label_quality_filters:
+    egg_require_inside_parallax_cone: true
+    egg_min_px_per_mm: 8.0
+    larva_min_px_per_mm: 5.5
+    disease_min_px_per_mm: 4.5
+    min_cohen_kappa_overall: 0.85
+    min_cohen_kappa_egg_and_disease: 0.80
+
+split_governance:
+  cv_folds: 5
+  strategy: stratified_group_kfold
   group_keys:
     - apiary_id
     - hive_id
-  enforce_zero_calibration_overlap: true
-  required_strata:
-    hive_types: [langstroth, ktbh, log]
-    lighting_buckets: [dawn, noon_glare, shade, dusk]
-    capture_modes: [full_frame, macro]
-  qc_discard_labels:
-    - occluded_by_bee_or_frame
-    - unreadable_parallax_or_shadow
-  inter_annotator_qa:
-    blind_double_label_ratio: 0.10
-    min_cohens_kappa_overall: 0.85
-    min_cohens_kappa_critical: 0.80  # egg & suspected_disease_cell
-
-nc: 7
-names:
-  0: egg
-  1: healthy_larva
-  2: healthy_capped_brood
-  3: pollen_cell
-  4: nectar_honey_cell
-  5: suspected_disease_cell
-  6: empty
-
-mandatory_sub_labels:
-  suspected_disease_cell:
-    - perforated_or_sunken_capping
-    - chalkbrood_mummy
-    - discolored_or_melted_larva
-    - sacbrood_pointed_head
-    - bald_brood_wax_moth_gallery
-
-optional_sub_labels:
-  egg:
-    - single_centered_egg
-    - multiple_or_wall_eggs
+  # Held-out calibration hives for post-hoc Temperature Scaling (strictly disjoint)
+  calibration_hive_fraction: 0.15
+  enforce_zero_hive_leakage: true
+  enforce_zero_int8_calib_overlap: true
+  stratify_by:
+    - primary_label
+    - hive_type       # langstroth | ktbh | log
+    - lighting_bucket # dawn | noon_glare | shade | dusk
+  hard_negative_subsets:
+    wet_nectar_glint_as_nectar: manifests/hard_neg_wet_nectar.jsonl
+    propolis_specks_as_empty: manifests/hard_neg_propolis.jsonl
+    hygienic_uncapping_healthy: manifests/hard_neg_scutellata_hygienic.jsonl
 
 # -----------------------------------------------------------------------------
-# 2. Stage 2A Geometry & Stage 2B Context-Padded Crop Specification
+# 2. Model Architecture (Compact MobileNetV3-Small for Batched Edge Inference)
 # -----------------------------------------------------------------------------
-stage2a_cell_detector:
-  architecture: yolo11n-p2-single-class
-  class_name: comb_cell
-  tile_size: 640
-  tile_overlap: 0.20
-  max_det_per_tile: 2000
-  bee_occlusion_shrink_ratio: 0.10
-  center_nms_min_dist_diameter_ratio: 0.55
-  lattice_min_neighbors: 2
-  lattice_neighbor_pitch_bounds: [0.75, 1.35]
-  scutellata_cell_pitch_mm: 4.9
-
-stage2b_classifier:
+model:
   backbone: mobilenetv3_small_100
-  width_mult: 0.75
-  crop_context_radius_mult: 2.9  # 1.45x cell diameter (captures adjacent wax rims)
-  input_size: 64
-  edge_batch_size: 128
-  pi4_max_central_cells: 512
-  min_center_luminance_shadow_guard: 10.0
+  timm_kwargs:
+    pretrained: true
+    width_mult: 0.75 # ~0.9M params for <=50 ms / 1,000 cells batched throughput
+    drop_rate: 0.20
+    drop_path_rate: 0.10
+  # Keep stem stride=2; 64x64 -> 2x2 final feature map before global avg pool
+  global_pool: avg
+  heads:
+    primary_7class:
+      in_features: auto
+      out_features: 7
+    auxiliary_sub_label:
+      enabled: true
+      out_features: 8
 
 # -----------------------------------------------------------------------------
-# 3. Multi-Class Focal Loss & Temperature Calibration
+# 3. Class-Balanced Multi-Class Focal Loss (Fold-Isolated Effective Weights)
 # -----------------------------------------------------------------------------
 loss:
-  type: class_balanced_focal_ce
-  gamma: 2.0
-  effective_number_beta: 0.999
-  label_smoothing: 0.03
-  priority_classes:
-    - egg
-    - suspected_disease_cell
+  primary:
+    type: class_balanced_multiclass_focal
+    gamma: 2.0
+    label_smoothing: 0.03
+    # Compute Cui et al. (2019) effective-number weights strictly inside each
+    # training fold to prevent validation label-distribution leakage
+    effective_number_weighting:
+      enabled: true
+      beta: 0.999
+      fold_isolated: true
+    # Extra priority multipliers applied on top of effective-number weights
+    class_priority_multipliers:
+      0: 2.20 # egg (1.5 mm target; critical queenright confirmation)
+      1: 1.25 # healthy_larva
+      2: 1.00 # healthy_capped_brood (majority class)
+      3: 1.15 # pollen_cell
+      4: 1.00 # nectar_honey_cell
+      5: 2.50 # suspected_disease_cell (high recall priority)
+      6: 1.00 # empty
 
-training:
-  epochs: 80
-  batch_size: 128
-  workers: 8
-  optimizer: AdamW
-  lr0: 0.001
-  lrf: 0.01
-  weight_decay: 0.0005
-  cos_lr: true
-  warmup_epochs: 3
-  patience: 15
-  amp: true
+  auxiliary_sub_label:
+    enabled: true
+    type: cross_entropy
+    ignore_index: 0 # Ignore "none" on classes outside {egg, suspected_disease_cell}
+    weight: 0.25
 
-# Cell-safe augmentations: 360° rotation invariant; NO central random erasing
+# -----------------------------------------------------------------------------
+# 4. Balanced Mini-Batch & Hard-Negative Sampling
+# -----------------------------------------------------------------------------
+sampling:
+  weighted_random_sampler: true
+  target_min_fraction_per_epoch:
+    egg: 0.12
+    suspected_disease_cell: 0.12
+    healthy_larva: 0.12
+  hard_negative_upsample_factor: 2.5 # Oversample wet-nectar glints & propolis
+
+# -----------------------------------------------------------------------------
+# 5. Egg-Safe Rotation & Dryland Lighting Augmentations
+# -----------------------------------------------------------------------------
 augmentation:
-  random_rotation_deg: 360.0
-  horizontal_flip_prob: 0.50
-  vertical_flip_prob: 0.50
-  brightness_contrast_range: [0.75, 1.25]
-  jpeg_quality_range: [60, 95]
-  gaussian_noise_sigma: 0.03
-  central_random_erasing_forbidden_ratio: 0.40
+  train:
+    # Hexagonal comb cells are fully rotation-invariant
+    random_rotation_360:
+      enabled: true
+      degrees: 180.0 # Uniform [-180, +180]
+      interpolation: bilinear
+      border_mode: reflect_101
+    horizontal_flip_prob: 0.50
+    vertical_flip_prob: 0.50
 
+    # Mild affine jitter simulates Stage-2A cell-center error (<= 0.15 * radius)
+    random_shift_scale:
+      prob: 0.50
+      translate_limit: 0.06 # Keeps cell center & 1.5 mm egg inside crop
+      scale_limit: 0.08     # +/-8% radius jitter across KTBH natural comb
+
+    # Dryland lighting jitter without washing out subtle egg-floor shadows
+    color_jitter:
+      prob: 0.75
+      brightness: [0.75, 1.25]
+      contrast: [0.75, 1.25]
+      saturation: [0.85, 1.15]
+      hue: [-0.015, 0.015] # Tight hue preserves amber wax vs discolored larvae
+
+    # Field smartphone & CMOS degradation
+    jpeg_compression:
+      prob: 0.35
+      quality_range: [60, 95]
+    gaussian_noise:
+      prob: 0.25
+      sigma: 0.03
+    mild_defocus_blur:
+      prob: 0.15
+      kernel_size: 3
+      sigma_range: [0.2, 0.6]
+
+    # CRITICAL EGG-SAFE GUARDRAIL: never occlude the central 40% cell floor
+    # where a 1.5 mm egg or young larva rests
+    random_erasing:
+      enabled: true
+      prob: 0.15
+      scale: [0.02, 0.08]
+      protect_central_roi_fraction: 0.40 # Rim/neighboring cells only
+      disable_for_classes: [0, 1]        # Completely off for egg & healthy_larva
+
+  eval:
+    deterministic_resize_64x64: true
+
+# -----------------------------------------------------------------------------
+# 6. Training Schedule (5-Fold CV + Kenyan Active-Learning Fine-Tune)
+# -----------------------------------------------------------------------------
+training:
+  stage1_cv:
+    epochs: 60
+    batch_size: 128 # Matches batched ONNX inference chunk size in cell_analyzer.py
+    num_workers: 8
+    optimizer: AdamW
+    lr: 0.001
+    weight_decay: 0.01
+    scheduler: cosine_annealing
+    warmup_epochs: 4
+    min_lr: 0.00001
+    early_stopping_patience: 12
+    monitor_metric: val_macro_f1
+    amp: true
+    ema_decay: 0.999
+
+  stage2_kenya_active_learning:
+    epochs: 20
+    batch_size: 128
+    optimizer: AdamW
+    lr: 0.00003 # 3e-5 cosine decay per PRD-06 active-learning protocol
+    weight_decay: 0.01
+    scheduler: cosine_annealing
+    freeze_early_blocks: true
+    unfreeze_last_n_blocks: 2
+    early_stopping_patience: 6
+
+# -----------------------------------------------------------------------------
+# 7. Post-Hoc Calibration (Temperature Scaling, ECE & Brier Score)
+# -----------------------------------------------------------------------------
 calibration:
-  method: temperature_scaling_per_class
-  fit_on: held_out_calibration_hives
-  max_ece_10bin: 0.04
-  require_strict_brier_improvement: true
+  method: temperature_scaling
+  granularity: per_class_vector # 7-element T vector supported by cell_analyzer.py
+  fit_split: held_out_calibration_hives
+  optimizer: lbfgs
+  t_bounds: [0.25, 5.0]
+  metrics:
+    ece_num_bins: 10
+    verify_strictly_lower_brier_post_t: true
 
 # -----------------------------------------------------------------------------
-# 4. Resolution- & Parallax-Aware Masking Head + Static INT8 QDQ Export
+# 8. Runtime Resolution & Parallax Masking (Synced with cell_analyzer.py)
 # -----------------------------------------------------------------------------
-optical_gates:
-  egg_min_px_per_mm: 8.0
-  egg_parallax_zone_radius_norm: 0.30
-  healthy_larva_min_px_per_mm: 5.5
-  suspected_disease_cell_min_px_per_mm: 4.5
-  brood_and_stores_min_px_per_mm: 2.5
+inference:
+  batch_size: 128
+  pi4_max_central_cells: 512
+  egg_parallax_zone_radius_norm: 0.30 # Central 60% perpendicular viewing cone
+  min_px_per_mm:
+    egg: 8.0
+    healthy_larva: 5.5
+    suspected_disease_cell: 4.5
+    healthy_capped_brood: 2.5
+    pollen_cell: 2.5
+    nectar_honey_cell: 2.5
+    empty: 2.5
+  dot_confidence_thresholds:
+    egg: 0.80
+    healthy_larva: 0.70
+    healthy_capped_brood: 0.65
+    pollen_cell: 0.65
+    nectar_honey_cell: 0.65
+    suspected_disease_cell: 0.72
 
+# -----------------------------------------------------------------------------
+# 9. ONNX Export & Static INT8 QDQ Quantization (PRD-03)
+# -----------------------------------------------------------------------------
 export_and_quantization:
   onnx_opset: 17
   simplify: true
+  # Dynamic batch axis [N, 3, 64, 64] allows 128-crop chunks & tail remainders
+  dynamic_axes:
+    input_crops: { 0: batch_size }
+    primary_logits: { 0: batch_size }
+    sub_label_logits: { 0: batch_size }
   quantization_script: ml/beehealth_ai/scripts/quantize_static_int8.py
+  quant_format: QDQ
+  activation_type: QUInt8
+  weight_type: QInt8
+  per_channel_weights: true
   calibration_method: entropy
-  max_int8_macro_f1_drop: 0.01
+  calibration_samples: 2000 # Stratified 64x64 Kenyan cell crops (disjoint hives)
+  # Mixed-precision sensitivity guard preserves stem, SE blocks, and final heads
+  sensitive_fp32_substrings:
+    - conv_stem
+    - se
+    - squeeze
+    - excite
+    - classifier
+    - auxiliary_sub_label
+  qat_fallback:
+    trigger_macro_f1_drop_above: 0.010
+    trigger_ece_shift_above: 0.008
+    qat_epochs: 10
+    qat_lr: 0.00002
 
+# -----------------------------------------------------------------------------
+# 10. Hard Production Release Gates (FS-CELL-v3.0 / PRD-03 / PRD-06)
+# -----------------------------------------------------------------------------
 release_gates:
-  stage2a_recall_min: 0.94
-  stage2a_center_error_radius_max: 0.15
-  scale_calibration_mae_pct_max: 6.0
-  stage2b_macro_f1_min: 0.90
+  cv_macro_f1_min: 0.90
+  minority_class_f1_min: 0.85
   egg_precision_at_080_min: 0.92
   egg_recall_at_080_min: 0.82
+  wet_nectar_egg_false_positive_rate_max: 0.03
   suspected_disease_recall_min: 0.88
   suspected_disease_precision_min: 0.85
   ece_10bin_max: 0.04
-  int8_macro_f1_drop_max: 0.01
-  server_jetson_latency_ms_per_1000_cells_max: 50.0
-  pi4_latency_ms_per_512_cells_max: 180.0
+  require_brier_improvement_post_calibration: true
+  domain_shift_macro_f1_drop_max: 0.06
+  static_int8_macro_f1_drop_max: 0.010
+  static_int8_ece_shift_max: 0.008
+  server_or_jetson_1000cells_latency_ms_max: 50.0
+  pi4_512cells_latency_ms_max: 180.0
