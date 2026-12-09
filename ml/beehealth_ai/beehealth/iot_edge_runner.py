@@ -1548,6 +1548,9 @@ def wrap_onnx_pathology_classifier(
     return _infer
 
 
+CellPredictorFn = Callable[[np.ndarray, Sequence[DetectionBox]], Sequence[Any]]
+
+
 class IoTEdgeRunner:
     """Dual-mode BeeVision v3.0 runner: Mode A Entrance ILE + Mode B SAHI Comb Inspection."""
 
@@ -1559,6 +1562,7 @@ class IoTEdgeRunner:
         pathology_classifier: Optional[PathologyClassifierFn] = None,
         brood_segmenter: Optional[BroodSegmenterFn] = None,
         optical_gate: Optional[Any] = None,
+        cell_predictor: Optional[CellPredictorFn] = None,
     ) -> None:
         self.cfg = cfg or EdgeRunnerConfig()
         self.governor = ThermalPowerGovernor(self.cfg)
@@ -1567,6 +1571,7 @@ class IoTEdgeRunner:
         self.pathology_classifier = pathology_classifier
         self.brood_segmenter = brood_segmenter
         self.optical_gate = optical_gate
+        self.cell_predictor = cell_predictor
         self._varroa_burst_history: Dict[str, Deque[bool]] = {}
 
     def _log_uncertain_sample(self, record: Dict[str, Any]) -> None:
