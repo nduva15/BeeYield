@@ -50,6 +50,54 @@ class InHiveMetrics(BaseModel):
     acoustic_frequency_hz: Optional[float] = None
     pest_flag: str = "No pest data recorded"
     recorded_at: Optional[str] = None
+    # PRD-05 / PRD-06 / PRD-07 Multimodal Fusion & FrameSense Phenology
+    fusion_status: Optional[str] = None
+    fusion_severity: Optional[str] = None
+    wcraw_g_per_day: Optional[float] = None
+    wa_amplitude_kg: Optional[float] = None
+    thermoregulation_index: Optional[float] = None
+    brood_solidity_pct: Optional[float] = None
+    varroa_ile: Optional[float] = None
+    active_learning_pending: int = 0
+
+
+PRD06_CLINICAL_DISCLOSURE = (
+    "Screening alert only: BeeVision and Edge Sound do not replace confirmatory "
+    "physical diagnostics (COLOSS 300-bee alcohol/soap wash for Varroa "
+    "treatment thresholds, matchstick ropiness/microscopy for AFB/EFB, or "
+    "refractometer <18.5% honey moisture testing)."
+)
+
+
+def build_iot_fusion_ceba_brief(decision: Dict[str, Any], language: str = "en") -> str:
+    """
+    PRD-06 deterministic edge/cloud Ceba AI alert brief grounded strictly in
+    PRD-05 FusionDecision evidence (zero hallucinated telemetry, <=25ms latency).
+    """
+    hive_id = decision.get("hive_id", "Hive")
+    status = str(decision.get("status", "healthy"))
+    severity = str(decision.get("severity", "none")).upper()
+    action = str(decision.get("recommended_action", "Monitor hive telemetry."))
+    modalities = ", ".join(decision.get("active_modalities") or []) or "none"
+    evidence = decision.get("evidence") or {}
+    ev_parts = [f"{k}={v}" for k, v in evidence.items() if v is not None][:4]
+    ev_text = "; ".join(ev_parts) if ev_parts else "nominal"
+
+    if language.lower().startswith("sw"):
+        brief = (
+            f"[Ceba AI | {severity}] Mzinga {hive_id}: {status.replace('_', ' ')} "
+            f"(vihisi: {modalities}; {ev_text}). Hatua: {action}"
+        )
+    else:
+        brief = (
+            f"[Ceba AI | {severity}] Hive {hive_id}: {status.replace('_', ' ')} "
+            f"(active sensors: {modalities}; {ev_text}). Action: {action}"
+        )
+
+    if status in {"varroa_action", "queenless_alert"} or decision.get("clinical_disclosure"):
+        disclosure = decision.get("clinical_disclosure") or PRD06_CLINICAL_DISCLOSURE
+        brief = f"{brief}\n{disclosure}"
+    return brief
 
 class QueriedHiveTelemetry(BaseModel):
     hive_id: str
