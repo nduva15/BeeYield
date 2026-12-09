@@ -1,0 +1,40 @@
+# BeeYield Edge Sound Analysis v5.0 — Bioacoustic DSP, PCEN & Circadian Baseline Config
+version: "5.0.0"
+
+hardware:
+  microphone: "I2S MEMS (ICS-43434 / INMP441, 24-bit)"
+  mounting: "Upper brood center behind hydrophobic ePTFE membrane + 1.5mm stainless mesh"
+  sample_rate_hz: 16000
+  window_sec: 15.0
+  duty_cycle_minutes: 10
+  escalated_duty_cycle_minutes: 2
+
+dsp_frontend:
+  normalization: pcen  # Per-Channel Energy Normalization (wind/rain/gain robust)
+  n_mels: 64
+  fmin_hz: 30.0
+  fmax_hz: 4000.0
+  dual_stft:
+    high_freq_res: { n_fft: 1024, hop_length: 256 }  # 15.6 Hz bins for 350-550 Hz queen piping
+    high_time_res: { n_fft: 256, hop_length: 64 }    # Sharp transients for robbing/hissing
+
+quality_gate:
+  min_snr_db: 6.0
+  max_clipping_pct: 2.0
+  max_spectral_flatness: 0.45  # Rejects wind gusts & rain on mabati iron roofs
+  min_hnr_db: 2.0
+  cicada_notch_hz: [3500.0, 7000.0]
+  cicada_energy_ratio_max: 0.55
+
+circadian_baseline:
+  rolling_days: 7
+  bucket_hours: 2
+  ewma_alpha: 0.15
+  alert_z_threshold: 2.5
+  min_consecutive_windows: 3
+  queenless_min_hours: 24
+
+release_gates:
+  min_macro_f1: 0.90
+  max_wind_rain_far: 0.02
+  max_ece_10bin: 0.04

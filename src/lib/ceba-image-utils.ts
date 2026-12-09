@@ -4,9 +4,12 @@
  */
 
 export interface OpticalQualityMetrics {
-  sharpnessScore: number; // 0..100 normalized Laplacian variance proxy
+  sharpnessScore: number; // 0..100 resolution-normalized Tenengrad score
   brightnessScore: number; // 0..100 mean luminance
   contrastScore: number; // 0..100 luminance stddev proxy
+  glarePct: number; // % pixels > 248 (wet nectar glare)
+  shadowPct: number; // % pixels < 10 (deep comb shadow)
+  clippedPct: number; // glarePct + shadowPct
   verdict: "Optimal" | "Fair" | "Blurry / Low-Light";
   guidanceEn: string;
   guidanceSw: string;
@@ -26,9 +29,11 @@ function computeOpticalQuality(
   width: number,
   height: number
 ): OpticalQualityMetrics {
-  // Sample a downscaled grayscale grid (max 256px wide) for fast on-device Laplacian sharpness & luminance
-  const sw = Math.min(256, width);
-  const sh = Math.max(8, Math.round((height / Math.max(width, 1)) * sw));
+  // PRD v3.0: normalize short edge to 512px (capped at 512) for resolution-invariant Tenengrad + glare/shadow clipping
+  const shortEdge = Math.min(width, height);
+  const scale = shortEdge > 0 ? Math.min(1, 512 / shortEdge) : 1;
+  const sw = Math.max(8, Math.round(width * scale));
+  const sh = Math.max(8, Math.round(height * scale));
   const tmp = document.createElement("canvas");
   tmp.width = sw;
   tmp.height = sh;
@@ -38,6 +43,9 @@ function computeOpticalQuality(
       sharpnessScore: 70,
       brightnessScore: 55,
       contrastScore: 55,
+      glarePct: 0,
+      shadowPct: 0,
+      clippedPct: 0,
       verdict: "Fair",
       guidanceEn: "Optical quality check unavailable; ensure comb or blossom is in sharp macro focus.",
       guidanceSw: "Kipimo cha ubora wa picha hakipatikani; hakikisha picha iko wazi bila ukungu.",
@@ -47,64 +55,77 @@ function computeOpticalQuality(
   const data = tctx.getImageData(0, 0, sw, sh).data;
   const gray = new Float32Array(sw * sh);
   let sum = 0;
+  let glareCount = 0;
+  let shadowCount = 0;
   for (let i = 0, p = 0; i < gray.length; i++, p += 4) {
     const g = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
     gray[i] = g;
     sum += g;
+    if (g > 248) glareCount++;
+    else if (g < 10) shadowCount++;
   }
-  const mean = sum / Math.max(gray.length, 1);
+  const totalPx = Math.max(gray.length, 1);
+  const mean = sum / totalPx;
+  const glarePct = Math.round((glareCount / totalPx) * 1000) / 10;
+  const shadowPct = Math.round((shadowCount / totalPx) * 1000) / 10;
+  const clippedPct = Math.round((glarePct + shadowPct) * 10) / 10;
+
   let varSum = 0;
   for (let i = 0; i < gray.length; i++) {
     const d = gray[i] - mean;
     varSum += d * d;
   }
-  const std = Math.sqrt(varSum / Math.max(gray.length, 1));
+  const std = Math.sqrt(varSum / totalPx);
 
-  // 4-neighbor discrete Laplacian variance
-  let lapSum = 0;
-  let lapSqSum = 0;
-  let lapCount = 0;
+  // Sobel Tenengrad gradient energy (gx^2 + gy^2)
+  let tenSum = 0;
+  let tenCount = 0;
   for (let y = 1; y < sh - 1; y++) {
     for (let x = 1; x < sw - 1; x++) {
-      const idx = y * sw + x;
-      const lap = -4 * gray[idx] + gray[idx - 1] + gray[idx + 1] + gray[idx - sw] + gray[idx + sw];
-      lapSum += lap;
-      lapSqSum += lap * lap;
-      lapCount++;
+      const tl = gray[(y - 1) * sw + (x - 1)];
+      const tc = gray[(y - 1) * sw + x];
+      const tr = gray[(y - 1) * sw + (x + 1)];
+      const ml = gray[y * sw + (x - 1)];
+      const mr = gray[y * sw + (x + 1)];
+      const bl = gray[(y + 1) * sw + (x - 1)];
+      const bc = gray[(y + 1) * sw + x];
+      const br = gray[(y + 1) * sw + (x + 1)];
+      const gx = (-tl + tr - 2 * ml + 2 * mr - bl + br) / 8;
+      const gy = (-tl - 2 * tc - tr + bl + 2 * bc + br) / 8;
+      tenSum += gx * gx + gy * gy;
+      tenCount++;
     }
   }
-  const lapMean = lapSum / Math.max(lapCount, 1);
-  const lapVar = Math.max(0, lapSqSum / Math.max(lapCount, 1) - lapMean * lapMean);
-
-  const sharpnessScore = Math.min(100, Math.round(Math.log1p(lapVar) * 14));
+  const tenMean = tenSum / Math.max(tenCount, 1);
+  const sharpnessScore = Math.min(100, Math.round(Math.log1p(tenMean) * 18));
   const brightnessScore = Math.min(100, Math.round((mean / 255) * 100));
   const contrastScore = Math.min(100, Math.round((std / 80) * 100));
 
   let verdict: OpticalQualityMetrics["verdict"] = "Optimal";
-  let guidanceEn = "Sharp macro focus & balanced exposure — suitable for brood-cell, mite, and floral inspection.";
-  let guidanceSw = "Picha iko wazi na mwanga mzuri — inafaa kwa uchunguzi wa seli za mayai, wadudu, na maua.";
+  let guidanceEn = "Optimal Tenengrad macro sharpness & low glare — cleared for brood-cell, mite, and floral analysis.";
+  let guidanceSw = "Picha iko wazi kabisa bila mwanga uliopitiliza — tayari kwa uchunguzi wa mayai, Varroa, na maua.";
 
-  if (sharpnessScore < 38 || brightnessScore < 18 || brightnessScore > 92) {
+  if (sharpnessScore < 38 || clippedPct > 12) {
     verdict = "Blurry / Low-Light";
     guidanceEn =
-      sharpnessScore < 38
-        ? "Low macro sharpness detected — hold phone steady 15–25 cm from comb or flower and tap to focus."
-        : brightnessScore < 18
-          ? "Image is underexposed — angle comb toward indirect daylight (avoid direct noon glare)."
-          : "Image is overexposed — shade the comb slightly so wax cappings and larvae remain visible.";
+      glarePct > 8
+        ? `Too much glare on wet comb (${glarePct}% clipped) — angle 30° off direct sun and re-shoot.`
+        : shadowPct > 8
+          ? `Deep comb shadow (${shadowPct}% dark) — tilt comb into indirect daylight so cells are visible.`
+          : "Low Tenengrad sharpness (motion blur) — hold steady 15–25 cm from comb and tap to focus.";
     guidanceSw =
-      sharpnessScore < 38
-        ? "Picha ina ukungu — shikilia simu kwa utulivu sm 15–25 kutoka sega au ua kisha gusa kulenga."
-        : brightnessScore < 18
-          ? "Mwanga ni mdogo — elekeza sega kwenye mwanga wa asili wa mchana bila kivuli kizito."
-          : "Mwanga ni mwingi sana — weka kivuli kidogo ili seli za nta na mabuu vionekane wazi.";
-  } else if (sharpnessScore < 58 || contrastScore < 35) {
+      glarePct > 8
+        ? `Mwanga mkali umezidi kwenye sega (${glarePct}%) — geuza pembe ya digrii 30 mbali na jua kali.`
+        : shadowPct > 8
+          ? `Kivuli kizito kimeziba seli (${shadowPct}%) — elekeza sega kwenye mwanga wa asili wa mchana.`
+          : "Picha ina ukungu — shikilia simu kwa utulivu sm 15–25 kutoka sega kisha gusa kulenga.";
+  } else if (sharpnessScore < 60 || clippedPct > 8 || contrastScore < 35) {
     verdict = "Fair";
-    guidanceEn = "Usable image; a closer well-lit macro shot will improve fine pest/capping differential accuracy.";
-    guidanceSw = "Picha inafaa; picha ya karibu zaidi yenye mwanga mzuri itaongeza usahihi wa uchunguzi.";
+    guidanceEn = "Fair optical quality — advisory only; a sharper indirect-light shot improves fine mite/capping precision.";
+    guidanceSw = "Ubora wa wastani — inafaa kwa ushauri; picha iliyo wazi zaidi itaongeza usahihi wa uchunguzi.";
   }
 
-  return { sharpnessScore, brightnessScore, contrastScore, verdict, guidanceEn, guidanceSw };
+  return { sharpnessScore, brightnessScore, contrastScore, glarePct, shadowPct, clippedPct, verdict, guidanceEn, guidanceSw };
 }
 
 /**
@@ -152,6 +173,9 @@ export async function compressPhotoForCeba(
         sharpnessScore: 70,
         brightnessScore: 55,
         contrastScore: 55,
+        glarePct: 0,
+        shadowPct: 0,
+        clippedPct: 0,
         verdict: "Fair",
         guidanceEn: "Ensure comb or blossom is in clear focus.",
         guidanceSw: "Hakikisha picha iko wazi bila ukungu.",

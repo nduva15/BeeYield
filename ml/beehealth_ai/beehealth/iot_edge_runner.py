@@ -18,6 +18,7 @@ Implements:
 from __future__ import annotations
 
 import json
+import logging
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -30,6 +31,8 @@ from PIL import Image, ImageEnhance, ImageFilter
 from .constants import BEEIMAGE_CLASSES, CLASS_DISPLAY_NAMES, CLASS_FIELD_ACTIONS
 from .data import preprocess_pil_to_numpy
 from .metrics import softmax_with_temperature
+
+logger = logging.getLogger(__name__)
 
 
 @dataclass
@@ -138,7 +141,7 @@ def apply_iot_domain_shift(
 
 
 def quantize_onnx_dynamic_int8(fp32_onnx_path: Path, int8_onnx_path: Path) -> Path:
-    """Quantizes an exported FP32 ONNX classifier to INT8 for fast Raspberry Pi 4/5 CPU inference."""
+    """Legacy dynamic INT8 (Linear/MatMul only). Prefer `quantize_onnx_static_int8_qdq` for CNNs."""
     from onnxruntime.quantization import QuantType, quantize_dynamic
 
     int8_onnx_path.parent.mkdir(parents=True, exist_ok=True)
@@ -148,6 +151,107 @@ def quantize_onnx_dynamic_int8(fp32_onnx_path: Path, int8_onnx_path: Path) -> Pa
         weight_type=QuantType.QUInt8,
     )
     return int8_onnx_path
+
+
+def quantize_onnx_static_int8_qdq(
+    fp32_onnx_path: Path,
+    int8_qdq_path: Path,
+    calibration_images: Sequence[Path],
+    image_size: int = 224,
+    input_name: str = "image",
+) -> Path:
+    """
+    PRD v3.0 Static INT8 QDQ Quantization for CNNs (EfficientNetV2, MobileNetV3, YOLO).
+    Quantizes Conv2d + Linear operators using representative Kenyan hive calibration frames.
+    """
+    from onnxruntime.quantization import CalibrationDataReader, QuantFormat, QuantType, quantize_static
+
+    class _HiveCalibrationReader(CalibrationDataReader):
+        def __init__(self, paths: Sequence[Path]):
+            self._iter = iter(paths)
+
+        def get_next(self) -> Optional[Dict[str, np.ndarray]]:
+            for p in self._iter:
+                try:
+                    img = Image.open(p).convert("RGB")
+                    arr = preprocess_pil_to_numpy(img, image_size=image_size)[None, ...]
+                    return {input_name: arr}
+                except Exception as exc:
+                    logger.warning("Skipping unreadable calibration frame %s: %s", p, exc)
+                    continue
+            return None
+
+    int8_qdq_path.parent.mkdir(parents=True, exist_ok=True)
+    quantize_static(
+        model_input=str(fp32_onnx_path),
+        model_output=str(int8_qdq_path),
+        calibration_data_reader=_HiveCalibrationReader(calibration_images),
+        quant_format=QuantFormat.QDQ,
+        activation_type=QuantType.QUInt8,
+        weight_type=QuantType.QInt8,
+    )
+    return int8_qdq_path
+
+
+def generate_sahi_tiles(
+    image: Image.Image,
+    tile_size: int = 640,
+    overlap_ratio: float = 0.20,
+) -> List[Dict[str, Any]]:
+    """
+    PRD v3.0 Mode B SAHI Tiling (640x640, 20% overlap): preserves native pixel
+    resolution so 1.5 mm Varroa mites do not collapse into 3-5 pixels on brood frames.
+    """
+    rgb = image.convert("RGB")
+    w, h = rgb.size
+    step = max(1, int(round(tile_size * (1.0 - overlap_ratio))))
+    xs = list(range(0, max(1, w - tile_size + 1), step))
+    ys = list(range(0, max(1, h - tile_size + 1), step))
+    if w > tile_size and xs[-1] != w - tile_size:
+        xs.append(w - tile_size)
+    if h > tile_size and ys[-1] != h - tile_size:
+        ys.append(h - tile_size)
+
+    tiles: List[Dict[str, Any]] = []
+    for y in ys:
+        for x in xs:
+            x2 = min(w, x + tile_size)
+            y2 = min(h, y + tile_size)
+            tiles.append({"x1": x, "y1": y, "x2": x2, "y2": y2, "tile": rgb.crop((x, y, x2, y2))})
+    return tiles
+
+
+def evaluate_k_of_n_consensus(
+    frame_probs: Sequence[float],
+    threshold: float = 0.85,
+    k: int = 3,
+    n: int = 5,
+) -> Dict[str, Any]:
+    """
+    PRD v3.0 Temporal K-of-N Voting: eliminates single-frame motion blur & propolis
+    false positives by requiring >= K of the last N frames to exceed `threshold`.
+    """
+    window = [float(p) for p in list(frame_probs)[-max(1, n) :]]
+    hits = sum(1 for p in window if p >= threshold)
+    return {
+        "confirmed": hits >= k,
+        "hits": hits,
+        "window_len": len(window),
+        "required_k": k,
+        "mean_prob": round(float(np.mean(window)), 4) if window else 0.0,
+    }
+
+
+def evaluate_thermal_duty_policy(
+    soc_temp_c: float,
+    was_paused: bool = False,
+) -> Dict[str, Any]:
+    """PRD v3.0 Dryland Thermal Guardrail (Kibwezi/Makueni 35-42C enclosures)."""
+    if soc_temp_c >= 82.0 or (was_paused and soc_temp_c > 70.0):
+        return {"vision_enabled": False, "target_fps": 0, "mode": "thermal_pause_audio_only"}
+    if soc_temp_c >= 75.0:
+        return {"vision_enabled": True, "target_fps": 2, "mode": "thermal_throttled_2fps"}
+    return {"vision_enabled": True, "target_fps": 10, "mode": "nominal_10fps"}
 
 
 class IoTEdgeBeeNode:

@@ -1,0 +1,39 @@
+# BeeVision v3.0 — Mode A Entrance Cascade (YOLOv11n-P2 Stride-4)
+# Solves the 4-pixel Varroa trap by pairing P2 stride-4 entrance detection with
+# Stage-2 128x128 native-pixel micro-crops + ByteTrack-lite burst tracking.
+
+path: data/entrance_cascade_dataset
+train: images/train
+val: images/val
+test: images/test
+
+model: yolo11n-p2.yaml
+imgsz: 640
+epochs: 150
+batch: 16
+patience: 30
+optimizer: AdamW
+lr0: 0.001
+
+nc: 5
+names:
+  0: bee_body
+  1: pollen_load
+  2: shb
+  3: ant
+  4: wasp_predator
+
+stage2_micro_crop:
+  enabled: true
+  crop_size: 128
+  top_k_sharpest_bees: 12
+  labels:
+    - varroa_on_bee
+    - deformed_wing
+    - pollen_pellet
+
+tracker:
+  algorithm: bytetrack_lite
+  burst_fps: 10
+  min_track_frames: 3
+  conf_threshold: 0.50

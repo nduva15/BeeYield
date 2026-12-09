@@ -230,6 +230,46 @@ def evaluate_predictions(
     return report
 
 
+def evaluate_multilabel_metrics(
+    y_true_binary: np.ndarray,
+    probs: np.ndarray,
+    label_names: Sequence[str],
+    threshold: float = 0.50,
+) -> Dict[str, Any]:
+    """PRD v3.0 Multi-label independent sigmoid evaluation (supports co-infections)."""
+    y_bin = np.asarray(y_true_binary, dtype=np.int64)
+    p_arr = np.asarray(probs, dtype=np.float64)
+    y_hat = (p_arr >= threshold).astype(np.int64)
+
+    per_label: Dict[str, Dict[str, Any]] = {}
+    f1_vals: List[float] = []
+    for idx, name in enumerate(label_names):
+        yt = y_bin[:, idx]
+        yp = y_hat[:, idx]
+        tp = int(np.sum((yt == 1) & (yp == 1)))
+        fp = int(np.sum((yt == 0) & (yp == 1)))
+        fn = int(np.sum((yt == 1) & (yp == 0)))
+        prec = tp / max(tp + fp, 1)
+        rec = tp / max(tp + fn, 1)
+        f1 = (2 * prec * rec) / max(prec + rec, 1e-12) if (tp + fp + fn) > 0 else 1.0
+        brier = float(np.mean((p_arr[:, idx] - yt) ** 2))
+        if int(np.sum(yt)) > 0:
+            f1_vals.append(f1)
+        per_label[name] = {
+            "precision": round(prec, 4),
+            "recall": round(rec, 4),
+            "f1": round(f1, 4),
+            "brier": round(brier, 4),
+            "positives": int(np.sum(yt)),
+        }
+
+    return {
+        "macro_f1": round(float(np.mean(f1_vals)), 4) if f1_vals else 0.0,
+        "min_label_f1": round(float(min(f1_vals)), 4) if f1_vals else 0.0,
+        "per_label": per_label,
+    }
+
+
 def render_markdown_report(summary: Dict[str, Any], title: str = "BeeHealthAI v2.0 — Evaluation Report") -> str:
     """Format a metrics dictionary as a publication-ready Markdown report."""
     lines = [

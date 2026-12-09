@@ -58,6 +58,7 @@ export interface BeeVisionPrediction {
 export interface BeeVisionLocalInferenceResult {
   version: string;
   topPredictions: BeeVisionPrediction[];
+  pollinatorProtectionActive: boolean; // PRD v3.0 Spray-Safety Interlock (>= 0.45 bee prob)
   benchmark: BeeVisionInsectArtifact["cvBenchmark"];
   inferenceMs: number;
 }
@@ -295,9 +296,12 @@ export async function runLocalBeeVisionInsectInference(
     .sort((a, b) => b.probability - a.probability)
     .slice(0, 3);
 
+  const pollinatorProtectionActive = ranked.some((p) => p.isPollinator && p.probability >= 0.45);
+
   return {
     version: model.version,
     topPredictions: ranked,
+    pollinatorProtectionActive,
     benchmark: model.cvBenchmark,
     inferenceMs: Math.max(1, Math.round(performance.now() - t0)),
   };

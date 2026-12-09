@@ -1,0 +1,57 @@
+# BeeVision v3.0 — Multi-Label Edge Classifier & Static INT8 QDQ Configuration
+seed: 42
+version: "3.0.0"
+
+task:
+  type: multilabel_sigmoid  # Independent binary sigmoids (supports co-infections)
+  loss: focal_bce_with_logits
+  focal_gamma: 2.0
+  labels:
+    - varroa_visible
+    - dwv_visible
+    - small_hive_beetle
+    - ant_intrusion
+    - wax_moth
+    - robbing_behavior
+    - chalkbrood_or_brood_anomaly
+    - bearding_heat_stress
+  # Policy: missing_queen is NEVER a standalone exterior-photo alert; fused with Sound v5.0
+
+model:
+  backbone: efficientnetv2_rw_s  # Alternatives: mobilenetv3_large_100, efficientnet_lite0
+  micro_crop_backbone: mobilenetv3_small_100  # Stage-2 128x128 bee crop classifier
+  input_size: 224
+  micro_crop_size: 128
+
+sahi_tiling:
+  enabled_for_comb_photos: true
+  tile_size: 640
+  overlap_ratio: 0.20
+
+optical_gate:
+  normalize_short_edge_px: 512
+  optimal_tenengrad_min: 60.0
+  fair_tenengrad_min: 38.0
+  optimal_clipped_pct_max: 8.0
+  fair_clipped_pct_max: 12.0
+  ood_bee_comb_min: 0.65
+
+quantization:
+  mode: static_qdq_int8  # Quantizes Conv2d + Linear ops on Pi 4 / ARM XNNPACK
+  calibration_frames_target: 400
+  max_allowed_f1_drop: 0.01
+
+temporal_and_thermal:
+  k_of_n_voting:
+    k: 3
+    n: 5
+  burst_fps: 10
+  burst_duration_sec: 5
+  duty_cycle_minutes: 10
+  soc_throttle_temp_c: 75.0
+  soc_pause_vision_temp_c: 82.0
+  soc_resume_vision_temp_c: 70.0
+
+calibration:
+  method: per_label_temperature_scaling
+  target_max_ece: 0.04
