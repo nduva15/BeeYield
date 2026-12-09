@@ -1,0 +1,258 @@
+export type AppLocale = "en" | "sw";
+export type HiveType = "langstroth" | "ktbh" | "log";
+export type LightingBucket = "dawn" | "noon_glare" | "shade" | "dusk";
+export type OpticalGateTier = "optimal" | "fair" | "rejected";
+export type VerificationVerdict = "confirmed" | "false_alarm" | "unsure";
+
+export type EventDecisionStatus =
+  | "healthy"
+  | "swarm_urgent"
+  | "swarm_departed"
+  | "cast_swarm_alert"
+  | "queenless_alert"
+  | "dearth_absconding_risk"
+  | "disturbance_urgent"
+  | "robbing_critical"
+  | "varroa_action"
+  | "watch_list"
+  | "active_learning_queue";
+
+export type AlertSeverity =
+  | "none"
+  | "watch_list"
+  | "active_learning_queue"
+  | "advisory"
+  | "urgent_sms"
+  | "critical_sms";
+
+export interface OpticalGateReport {
+  tier: OpticalGateTier;
+  tenengradScore: number;
+  glarePct: number;
+  shadowPct: number;
+  clippedPct: number;
+  meanLuminance: number;
+  oodBeeCombProb: number;
+  causeCode:
+    | "ok"
+    | "blur"
+    | "glare"
+    | "low_light"
+    | "ood_non_hive"
+    | "fair_advisory";
+  coaching: Record<AppLocale, string>;
+}
+
+export interface DetectionBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  score: number;
+  className: "bee_body" | "varroa" | "small_hive_beetle" | "ant" | "wasp_predator";
+}
+
+export interface MiteCropEvidence {
+  id: string;
+  imageDataUrl: string; // Native 128x128 px crop
+  phoreticVarroaProb: number;
+  deformedWingProb: number;
+  chalkbroodProb: number;
+  sourceBox: { x1: number; y1: number; x2: number; y2: number };
+}
+
+export interface BroodSolidityReport {
+  broodSolidityPct: number;
+  status: "healthy_solid" | "monitor" | "colony_comb_stress_advisory";
+  rankedHypotheses: string[];
+  advisoryMessage: string;
+}
+
+export interface PollinatorSafetyResult {
+  pollinatorDetected: boolean;
+  speciesLabel: string | null;
+  calibratedProb: number;
+}
+
+export interface CombTriageApiResponse {
+  sampleId: string;
+  hiveId: string;
+  tileCount: number;
+  imageWidth: number;
+  imageHeight: number;
+  detections: DetectionBox[];
+  miteCrops: MiteCropEvidence[];
+  pathologyProbs: Record<string, number>;
+  broodReport: BroodSolidityReport | null;
+  queuedForActiveLearning: boolean;
+  requiresClinicalDisclosure: boolean;
+}
+
+export interface HiveFusionSnapshot {
+  decisionId: string;
+  hiveId: string;
+  hiveName: string;
+  hiveType: HiveType;
+  timestampIso: string;
+  status: EventDecisionStatus;
+  severity: AlertSeverity;
+  fusedProbability: number;
+  activeModalities: Array<"vision" | "sound" | "thermal" | "weight">;
+  disagreementScore: number;
+  corroborated: boolean;
+  recommendedAction: string;
+  thermalMode: "nominal" | "throttled" | "suspended" | "night_sleep";
+  metrics: {
+    wcrawGPerDay?: number | null;
+    negativeWcrawDays?: number | null;
+    waAmplitudeKg?: number | null;
+    thermoregulationIndex?: number | null;
+    broodTempC?: number | null;
+    ferrariTempDropC?: number | null;
+    roaringHours?: number | null;
+    ileMitesPer100Bees?: number | null;
+    confirmedVarroaBursts?: number | null;
+    broodSolidityPct?: number | null;
+    pollenReturnRatio?: number | null;
+    foragerFluxRatio?: number | null;
+  };
+}
+
+export interface PendingVerificationRecord {
+  id: string;
+  sampleId: string;
+  hiveId: string;
+  hiveType: HiveType;
+  lightingBucket: LightingBucket;
+  verdict: VerificationVerdict;
+  washMitesPer300Bees: number | null;
+  queenOrEggsSeen: boolean | null;
+  notes: string;
+  createdAtIso: string;
+  synced: boolean;
+}
+
+export const CLINICAL_DISCLOSURE: Record<AppLocale, string> = {
+  en: "Screening aid only: BeeVision and Edge Sound do not replace confirmatory physical diagnostics (COLOSS 300-bee alcohol/soap wash for Varroa treatment thresholds, matchstick ropiness/microscopy for AFB/EFB, or refractometer <18.5% honey moisture testing).",
+  sw: "Msaada wa uchunguzi wa awali pekee: BeeVision na Edge Sound hazichukui nafasi ya vipimo halisi vya shambani (kipimo cha COLOSS cha nyuki 300 kwa pombe/sabuni kwa Varroa, kipimo cha kijiti kwa AFB/EFB, au refractometer <18.5% kwa unyevu wa asali).",
+};
+
+const DB_NAME = "beeyield_ai_offline_v3";
+const DB_VERSION = 1;
+const STORE_VERIFICATIONS = "pending_verifications";
+
+function openOfflineDb(): Promise<IDBDatabase> {
+  return new Promise((resolve, reject) => {
+    if (typeof window === "undefined" || !("indexedDB" in window)) {
+      reject(new Error("IndexedDB unavailable in this runtime."));
+      return;
+    }
+    const request = window.indexedDB.open(DB_NAME, DB_VERSION);
+    request.onupgradeneeded = () => {
+      const db = request.result;
+      if (!db.objectStoreNames.contains(STORE_VERIFICATIONS)) {
+        const store = db.createObjectStore(STORE_VERIFICATIONS, { keyPath: "id" });
+        store.createIndex("by_synced", "synced", { unique: false });
+        store.createIndex("by_hive", "hiveId", { unique: false });
+      }
+    };
+    request.onsuccess = () => resolve(request.result);
+    request.onerror = () => reject(request.error ?? new Error("Failed to open IndexedDB."));
+  });
+}
+
+export async function saveOfflineVerification(
+  record: PendingVerificationRecord
+): Promise<void> {
+  const db = await openOfflineDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_VERIFICATIONS, "readwrite");
+    tx.objectStore(STORE_VERIFICATIONS).put(record);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Failed to store verification."));
+  });
+  db.close();
+}
+
+export async function listPendingVerifications(): Promise<PendingVerificationRecord[]> {
+  const db = await openOfflineDb();
+  const records = await new Promise<PendingVerificationRecord[]>((resolve, reject) => {
+    const tx = db.transaction(STORE_VERIFICATIONS, "readonly");
+    const req = tx.objectStore(STORE_VERIFICATIONS).getAll();
+    req.onsuccess = () => {
+      const all = (req.result as PendingVerificationRecord[]) ?? [];
+      resolve(all.filter((r) => !r.synced));
+    };
+    req.onerror = () => reject(req.error ?? new Error("Failed to read pending verifications."));
+  });
+  db.close();
+  return records;
+}
+
+export async function markVerificationSynced(id: string): Promise<void> {
+  const db = await openOfflineDb();
+  await new Promise<void>((resolve, reject) => {
+    const tx = db.transaction(STORE_VERIFICATIONS, "readwrite");
+    const store = tx.objectStore(STORE_VERIFICATIONS);
+    const getReq = store.get(id);
+    getReq.onsuccess = () => {
+      const existing = getReq.result as PendingVerificationRecord | undefined;
+      if (existing) {
+        store.put({ ...existing, synced: true });
+      }
+    };
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error ?? new Error("Failed to mark verification synced."));
+  });
+  db.close();
+}
+
+export async function syncPendingVerifications(
+  endpoint = "/api/v1/active-learning/verify",
+  authToken?: string
+): Promise<{ syncedCount: number; remainingCount: number }> {
+  const pending = await listPendingVerifications();
+  if (pending.length === 0) {
+    return { syncedCount: 0, remainingCount: 0 };
+  }
+
+  let syncedCount = 0;
+  for (const item of pending) {
+    try {
+      const res = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
+        },
+        body: JSON.stringify({
+          item_id: item.sampleId,
+          sample_id: item.sampleId,
+          hive_id: item.hiveId,
+          hive_type: item.hiveType,
+          lighting_bucket: item.lightingBucket,
+          verdict: item.verdict,
+          verified_label: item.verdict,
+          is_true_positive: item.verdict === "confirmed",
+          alcohol_wash_mites_per_100: item.washMitesPer300Bees != null ? Number(((item.washMitesPer300Bees / 300) * 100).toFixed(2)) : null,
+          wash_mites_per_300_bees: item.washMitesPer300Bees,
+          queen_or_eggs_seen: item.queenOrEggsSeen,
+          farmer_notes: item.notes,
+          notes: item.notes,
+          captured_at: item.createdAtIso,
+        }),
+      });
+      if (res.ok) {
+        await markVerificationSynced(item.id);
+        syncedCount += 1;
+      }
+    } catch {
+      break;
+    }
+  }
+
+  return {
+    syncedCount,
+    remainingCount: Math.max(0, pending.length - syncedCount),
+  };
+}
