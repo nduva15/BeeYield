@@ -427,12 +427,19 @@ async def triage_comb_photo(
     comb_rgb = _decode_upload_to_rgb(raw_bytes)
     img_h, img_w = int(comb_rgb.shape[0]), int(comb_rgb.shape[1])
 
-    # Convert PRD-01 optical metrics into a [0, 1] quality weight
-    optical_quality = (
-        min(1.0, max(0.75, ood_prob))
-        if optical_tier == "optimal"
-        else min(0.70, max(0.45, ood_prob * 0.75))
-    )
+    # PRD-01 Server-side Optical Quality & OOD Trust Boundary (localized EN/SW coaching on HTTP 422)
+    from ml.beehealth_ai.beehealth.optical_gate import OpticalQualityGate
+
+    server_gate_report = OpticalQualityGate().evaluate(comb_rgb)
+    if not server_gate_report.passed:
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail={
+                "message": server_gate_report.coaching_en,
+                "opticalGate": server_gate_report.to_frontend_dict(),
+            },
+        )
+    optical_quality = float(server_gate_report.quality_score)
 
     comb_result = svc.edge_runner.run_comb_inspection(
         hive_id=hive_id,

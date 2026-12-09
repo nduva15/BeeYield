@@ -80,7 +80,10 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
   if (sci) {
     lines.push(
       `Optical Quality Gate: ${sci.optical_quality.gate_passed ? 'PASS' : 'WARN'} (Tenengrad=${sci.optical_quality.sharpness_tenengrad}, Glare=${sci.optical_quality.glare_pct}%, Q=${sci.optical_quality.quality_score})`,
-      `Varroa ILE: ${sci.varroa_ile_pct}% (95% Wilson CI: ${sci.varroa_ci_95_pct[0]}%–${sci.varroa_ci_95_pct[1]}%) | Entropy: ${sci.mean_entropy_bits} bits`,
+      `Varroa ILE: ${sci.varroa_ile_pct}% (n=${sci.sample_size_n ?? 0}, 95% Wilson CI: ${sci.varroa_ci_95_pct[0]}%–${sci.varroa_ci_95_pct[1]}%)`,
+      `Epistemic Uncertainty: H=${sci.mean_entropy_bits} bits (H_norm=${sci.normalized_entropy ?? 0}, TTA σ=${sci.tta_disagreement_std ?? 0}, Margin=${sci.top2_margin ?? 0})`,
+      ...(sci.abstained && sci.abstention_reason ? [`Selective Prediction: ABSTAINED — ${sci.abstention_reason}`] : []),
+      ...(sci.sample_size_warning ? [`Sample Size Warning: ${sci.sample_size_warning}`] : []),
       `COLOSS BeeBook Tier: ${sci.coloss_tier} — ${sci.coloss_protocol}`,
       `Clinical Disclosure: ${sci.clinical_disclosure}`
     );
@@ -290,6 +293,12 @@ export default function BeeVisionDotCanvas({
 
       {scientificMetrics && (
         <div className="rounded-xl border border-border bg-muted/25 p-3 space-y-2 text-[11px]">
+          {scientificMetrics.abstained && (
+            <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 px-2.5 py-2 text-amber-700 dark:text-amber-300 font-medium leading-snug">
+              {scientificMetrics.abstention_reason ||
+                'Scientific Abstention: epistemic uncertainty exceeded selective-prediction threshold. Diagnosis withheld.'}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-2">
             <span
               className={`px-2 py-0.5 rounded-full font-semibold border ${
@@ -302,12 +311,24 @@ export default function BeeVisionDotCanvas({
               {scientificMetrics.optical_quality.sharpness_tenengrad} • Glare {scientificMetrics.optical_quality.glare_pct}%)
             </span>
             <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-foreground">
-              Varroa ILE: {scientificMetrics.varroa_ile_pct}% (95% CI {scientificMetrics.varroa_ci_95_pct[0]}–{scientificMetrics.varroa_ci_95_pct[1]}%)
+              Varroa ILE: {scientificMetrics.varroa_ile_pct}% (n={scientificMetrics.sample_size_n ?? 0}, 95% CI{' '}
+              {scientificMetrics.varroa_ci_95_pct[0]}–{scientificMetrics.varroa_ci_95_pct[1]}%)
             </span>
             <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-muted-foreground">
-              H={scientificMetrics.mean_entropy_bits} bits
+              H_norm={scientificMetrics.normalized_entropy ?? 0}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-muted-foreground">
+              TTA σ={scientificMetrics.tta_disagreement_std ?? 0}
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-muted-foreground">
+              Margin={scientificMetrics.top2_margin ?? 0}
             </span>
           </div>
+          {scientificMetrics.sample_size_warning && (
+            <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">
+              {scientificMetrics.sample_size_warning}
+            </p>
+          )}
           <p className="text-foreground font-medium">
             COLOSS Tier: <span className="text-amber-500">{scientificMetrics.coloss_tier}</span> —{' '}
             <span className="font-normal text-muted-foreground">{scientificMetrics.coloss_protocol}</span>

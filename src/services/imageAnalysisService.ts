@@ -34,9 +34,16 @@ export interface OpticalQualityReport {
 
 export interface ScientificMetrics {
     optical_quality: OpticalQualityReport;
+    sample_size_n?: number;
+    sample_size_warning?: string | null;
     varroa_ile_pct: number;
     varroa_ci_95_pct: [number, number] | number[];
     mean_entropy_bits: number;
+    normalized_entropy?: number;
+    tta_disagreement_std?: number;
+    top2_margin?: number;
+    abstained?: boolean;
+    abstention_reason?: string | null;
     coloss_tier: string;
     coloss_protocol: string;
     clinical_disclosure: string;

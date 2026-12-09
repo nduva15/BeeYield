@@ -1558,6 +1558,7 @@ class IoTEdgeRunner:
         micro_classifier: Optional[MicroClassifierFn] = None,
         pathology_classifier: Optional[PathologyClassifierFn] = None,
         brood_segmenter: Optional[BroodSegmenterFn] = None,
+        optical_gate: Optional[Any] = None,
     ) -> None:
         self.cfg = cfg or EdgeRunnerConfig()
         self.governor = ThermalPowerGovernor(self.cfg)
@@ -1565,6 +1566,7 @@ class IoTEdgeRunner:
         self.micro_classifier = micro_classifier
         self.pathology_classifier = pathology_classifier
         self.brood_segmenter = brood_segmenter
+        self.optical_gate = optical_gate
         self._varroa_burst_history: Dict[str, Deque[bool]] = {}
 
     def _log_uncertain_sample(self, record: Dict[str, Any]) -> None:
@@ -1627,7 +1629,15 @@ class IoTEdgeRunner:
         )
         history = self._varroa_burst_history.setdefault(hive_id, deque(maxlen=5))
 
-        if not gov.allow_vision or not frames_rgb or self.entrance_detector is None:
+        gate_rejected = False
+        if self.optical_gate is not None and frames_rgb:
+            gate_report = self.optical_gate.evaluate(frames_rgb[0])
+            if not gate_report.passed:
+                gate_rejected = True
+            else:
+                optical_quality_score = float(gate_report.quality_score)
+
+        if not gov.allow_vision or not frames_rgb or self.entrance_detector is None or gate_rejected:
             return EntranceBurstResult(
                 hive_id=hive_id,
                 timestamp_s=timestamp_s,
