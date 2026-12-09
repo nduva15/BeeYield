@@ -158,6 +158,49 @@ export interface EntranceTrackResponse {
     frame_summaries: EntranceTrackFrameSummary[];
 }
 
+export interface FusionEvaluateResponse {
+    success: boolean;
+    active_learning_item_id?: string | null;
+    decision: {
+        hive_id: string;
+        timestamp_s: number;
+        status: string;
+        severity: string;
+        fused_probability: number;
+        active_modalities: string[];
+        disagreement_score: number;
+        corroborated: boolean;
+        route_to_active_learning: boolean;
+        recommended_action: string;
+        evidence: Record<string, unknown>;
+        clinical_disclosure?: string | null;
+    };
+    phenology: {
+        weight: Record<string, unknown>;
+        thermal: Record<string, unknown>;
+    };
+    persistence_state: Record<string, unknown>;
+}
+
+export interface ActiveLearningItem {
+    item_id: string;
+    hive_id: string;
+    apiary_id?: string | null;
+    source: string;
+    predicted_label: string;
+    fused_probability: number;
+    disagreement_score: number;
+    evidence: Record<string, unknown>;
+    ceba_finding?: string | null;
+    verification_status: 'pending' | 'farmer_verified' | string;
+    verified_label?: string | null;
+    is_true_positive?: boolean | null;
+    alcohol_wash_mites_per_100?: number | null;
+    farmer_notes?: string | null;
+    created_at: number;
+    verified_at?: number | null;
+}
+
 async function resolveVisionBaseUrl(): Promise<string> {
     const mlOverride = (import.meta as any).env?.VITE_ML_API_URL as string | undefined;
     if (mlOverride && mlOverride.trim().length > 0) {
@@ -360,5 +403,114 @@ export const imageAnalysisService = {
         } catch {
             return null;
         }
+    },
+
+    // PRD-05 Multimodal Bayesian Fusion evaluation
+    async evaluateFusion(payload: Record<string, unknown>): Promise<FusionEvaluateResponse> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const response = await fetch(`${baseUrl}/fusion/evaluate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Multimodal fusion evaluation failed');
+        }
+        return await response.json();
+    },
+
+    // PRD-07 Unified FrameSense -> BeeVision -> PRD-05 Fusion Bridge
+    async runFrameSenseBeeVisionBridge(
+        file: Blob,
+        options: {
+            hiveId: string;
+            apiaryId?: string;
+            broodSolidityPct?: number;
+            filename?: string;
+        }
+    ): Promise<{ vision: ImageAnalysisResponse; fusion: FusionEvaluateResponse }> {
+        const formData = new FormData();
+        formData.append('image', file, options.filename || 'comb_frame.jpg');
+        formData.append('enable_tta', 'true');
+        if (options.hiveId) formData.append('hive_id', options.hiveId);
+        if (options.apiaryId) formData.append('apiary_id', options.apiaryId);
+
+        const vision = await this.analyzeImage(formData, { analysis_type: 'full' });
+
+        const indicators = vision.results.disease_indicators || [];
+        const probFor = (needle: string) =>
+            indicators
+                .filter((i) => i.disease.toLowerCase().includes(needle))
+                .reduce((max, i) => Math.max(max, i.probability), 0);
+
+        const fusion = await this.evaluateFusion({
+            hive_id: options.hiveId || 'default-hive',
+            vision: {
+                available: true,
+                quality_score: Math.min(1, Math.max(0.5, vision.results.confidence || 0.75)),
+                varroa_prob: probFor('varroa'),
+                dwv_prob: probFor('deformed') || probFor('dwv'),
+                shb_prob: probFor('beetle') || probFor('shb'),
+                ant_intrusion_prob: probFor('ant'),
+                predator_wasp_prob: probFor('wasp'),
+                robbing_fighting_prob: probFor('robbing'),
+                brood_solidity_pct: options.broodSolidityPct ?? null,
+            },
+        });
+        return { vision, fusion };
+    },
+
+    // PRD-08 Active Learning Queue, 1-Tap Verification & Retraining/Distillation Export
+    async listActiveLearningQueue(params?: {
+        hive_id?: string;
+        status?: string;
+        limit?: number;
+    }): Promise<{ total: number; items: ActiveLearningItem[] }> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const qs = new URLSearchParams();
+        if (params?.hive_id) qs.set('hive_id', params.hive_id);
+        if (params?.status) qs.set('status', params.status);
+        if (params?.limit) qs.set('limit', String(params.limit));
+        const suffix = qs.toString() ? `?${qs.toString()}` : '';
+        const response = await fetch(`${baseUrl}/active-learning/queue${suffix}`);
+        if (!response.ok) return { total: 0, items: [] };
+        return await response.json();
+    },
+
+    async verifyActiveLearningItem(payload: {
+        item_id: string;
+        verified_label: string;
+        is_true_positive: boolean;
+        verified_by?: string;
+        alcohol_wash_mites_per_100?: number;
+        ceba_finding?: string;
+        farmer_notes?: string;
+    }): Promise<{ success: boolean; item: ActiveLearningItem }> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const response = await fetch(`${baseUrl}/active-learning/verify`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Verification failed');
+        }
+        return await response.json();
+    },
+
+    async exportVerifiedActiveLearning(): Promise<{
+        success: boolean;
+        verified_count: number;
+        distillation_appended: number;
+    }> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const response = await fetch(`${baseUrl}/active-learning/export`, { method: 'POST' });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Export failed');
+        }
+        return await response.json();
     }
 };
