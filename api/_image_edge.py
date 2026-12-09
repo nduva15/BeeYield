@@ -85,6 +85,25 @@ LIMITATIONS_DISCLOSURE = (
     "replace physical brood inspection, mite washes, or veterinary apicultural diagnosis."
 )
 
+CLINICAL_GOVERNANCE_DISCLOSURE = (
+    "Clinical Governance Disclosure: BeeVision (BV-DET-v3.0) and Edge Sound (BS-ACOUSTIC-v5.0) are "
+    "non-invasive early screening systems and do not replace confirmatory physical diagnostics: "
+    "perform a 300-bee alcohol/soap wash for Varroa treatment thresholds (<2% acceptable, 2-3% caution, "
+    ">3% colony loss risk), matchstick ropiness / microscopy for AFB/EFB, and refractometer (<18.5% "
+    "moisture) testing prior to harvest."
+)
+
+MULTILABEL_PATHOLOGY_CLASSES: List[str] = [
+    "varroa_visible",
+    "dwv_visible",
+    "small_hive_beetle",
+    "ant_intrusion",
+    "wax_moth",
+    "robbing_behavior",
+    "brood_anomaly",
+    "heat_bearding",
+]
+
 _RECENT_ANALYSES: List[Dict[str, Any]] = []
 
 
@@ -207,7 +226,9 @@ def _load_beehealth_status() -> Dict[str, Any]:
             "cpu_latency_ms": 1000,
         },
         "taxonomy": BEEHEALTH_TAXONOMY,
+        "multilabel_v3_classes": MULTILABEL_PATHOLOGY_CLASSES,
         "limitations_disclosure": LIMITATIONS_DISCLOSURE,
+        "clinical_governance_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
     }
 
 

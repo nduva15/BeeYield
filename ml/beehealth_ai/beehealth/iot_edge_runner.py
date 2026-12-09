@@ -121,22 +121,39 @@ def apply_iot_domain_shift(
     blur_radius: float = 0.0,
     brightness_factor: float = 1.0,
     noise_std: float = 0.0,
+    jpeg_quality: Optional[int] = None,
+    glare_patch: bool = False,
     seed: int = 42,
 ) -> Image.Image:
     """
     Simulates real IoT camera artefacts (motion blur, low-light/glare exposure,
-    and CMOS sensor noise) for scientific domain-shift stress testing.
+    CMOS sensor noise, JPEG quality 55 compression, and synthetic midday glare
+    patches) for PRD-06 scientific domain-shift stress testing.
     """
+    import io
+
     out = image.convert("RGB")
     if blur_radius > 0:
         out = out.filter(ImageFilter.GaussianBlur(radius=blur_radius))
     if brightness_factor != 1.0:
         out = ImageEnhance.Brightness(out).enhance(brightness_factor)
-    if noise_std > 0:
+    if noise_std > 0 or glare_patch:
         rng = np.random.default_rng(seed)
         arr = np.asarray(out, dtype=np.float32) / 255.0
-        noisy = np.clip(arr + rng.normal(0.0, noise_std, size=arr.shape), 0.0, 1.0)
-        out = Image.fromarray((noisy * 255.0).astype(np.uint8), mode="RGB")
+        if noise_std > 0:
+            arr = np.clip(arr + rng.normal(0.0, noise_std, size=arr.shape), 0.0, 1.0)
+        if glare_patch:
+            h, w = arr.shape[:2]
+            gh, gw = max(8, h // 5), max(8, w // 5)
+            y0 = int(rng.integers(0, max(1, h - gh)))
+            x0 = int(rng.integers(0, max(1, w - gw)))
+            arr[y0 : y0 + gh, x0 : x0 + gw, :] = np.clip(arr[y0 : y0 + gh, x0 : x0 + gw, :] + 0.65, 0.0, 1.0)
+        out = Image.fromarray((arr * 255.0).astype(np.uint8), mode="RGB")
+    if jpeg_quality is not None:
+        buf = io.BytesIO()
+        out.save(buf, format="JPEG", quality=max(10, min(95, int(jpeg_quality))))
+        buf.seek(0)
+        out = Image.open(buf).convert("RGB")
     return out
 
 
