@@ -1,0 +1,228 @@
+# =============================================================================
+# BeeVision v3.0 — Unified 8-Class Entrance & Comb Detector (PRD-02 / PRD-06)
+# Architecture: YOLO11n-P2 (Stride-4 small-object head for mites, ants & SHB)
+# Target Hardware: Raspberry Pi 4/5 (Static INT8 QDQ), Jetson Orin Nano, Coral
+# =============================================================================
+
+experiment:
+  name: beevision_v3_yolo11n_p2_kenya_unified
+  prd_refs:
+    - PRD-02 (BV-DET-v3.0)
+    - PRD-03 (BV-EDGE-v3.0)
+    - PRD-06 (BV-VAL-AL-v3.0)
+  seed: 42
+  deterministic: true
+
+# -----------------------------------------------------------------------------
+# 1. Dataset & Leakage-Free Hive-Disjoint Split (Ultralytics Compatible)
+# -----------------------------------------------------------------------------
+path: data/kenya_beevision_v3
+train: splits/fold0_hive_disjoint/train.txt
+val: splits/fold0_hive_disjoint/val.txt
+test: splits/holdout_apiary_kibwezi/test.txt
+
+# Strictly matches UNIFIED_DETECTOR_CLASSES in iot_edge_runner.py
+nc: 8
+names:
+  0: bee_body
+  1: queen_bee
+  2: drone_bee
+  3: queen_cell
+  4: corbicular_pollen
+  5: small_hive_beetle
+  6: ant
+  7: wasp_predator
+
+split_governance:
+  strategy: apiary_and_hive_disjoint_5fold
+  group_keys:
+    - apiary_id
+    - hive_id
+  enforce_zero_calibration_overlap: true
+  required_strata:
+    hive_types: [langstroth, ktbh, log]
+    lighting_buckets: [dawn, noon_glare, shade, dusk]
+    subspecies_focus: apis_mellifera_scutellata
+
+# -----------------------------------------------------------------------------
+# 2. Model Architecture (YOLO11n + P2 Stride-4 Detection Head)
+# -----------------------------------------------------------------------------
+model:
+  architecture_yaml: ml/beehealth_ai/configs/arch/yolo11n-p2.yaml
+  pretrained_weights: weights/yolo11n.pt
+  imgsz: 640
+  strides: [4, 8, 16, 32]  # P2 stride-4 resolves 1.5-4 mm ants, SHB & pollen
+  dfl_reg_max: 16
+  # Tiled SAHI training chips match Mode B smartphone inference (PRD-02)
+  training_tile_policy:
+    tile_size: 640
+    overlap_ratio: 0.20
+    keep_negative_empty_comb_ratio: 0.12  # Reduces dark propolis/wax FPs
+
+# -----------------------------------------------------------------------------
+# 3. Focal Loss & Rare Kenyan Queen / Pest Class Weighting
+# -----------------------------------------------------------------------------
+loss:
+  box: 7.5
+  cls: 1.0
+  dfl: 1.5
+
+  # Custom Focal BCE hook applied inside v8DetectionLoss classification branch
+  # Suppresses easy worker gradients so rare scutellata queens dominate updates
+  classification_focal:
+    enabled: true
+    type: varifocal_bce  # Quality-aware focal weighting (aligns cls score with IoU)
+    gamma: 2.0
+    alpha: 0.75
+    label_smoothing: 0.03
+
+  # Inverse effective-number class weights (Cui et al., beta=0.999) calibrated
+  # for extreme comb imbalance (1 queen per ~600-1,000 visible workers)
+  per_class_weights:
+    0: 1.00   # bee_body (majority class baseline)
+    1: 12.50  # queen_bee (rarest target; dark A. m. scutellata thorax/abdomen)
+    2: 2.40   # drone_bee (moderate frequency, seasonal)
+    3: 6.50   # queen_cell (critical swarming / supersedure cue)
+    4: 1.80   # corbicular_pollen (small target on hind tibia)
+    5: 5.00   # small_hive_beetle (dark, fast-moving, blends with aged comb)
+    6: 4.50   # ant (tiny target; Pathway B absconding trigger)
+    7: 5.50   # wasp_predator (rare entrance predator)
+
+  # Hard negative mining for propolis specks & dark wax caps
+  hard_negative_mining:
+    enabled: true
+    neg_to_pos_ratio: 3.0
+    min_hard_neg_conf: 0.25
+
+# -----------------------------------------------------------------------------
+# 4. Rare-Class Image Sampling (Prevents Zero-Queen Mini-Batches)
+# -----------------------------------------------------------------------------
+sampling:
+  weighted_image_sampler: true
+  # Guarantees >= 25% of every epoch's mini-batches contain a queen, queen_cell,
+  # or high-priority pest without starving normal worker/comb negatives
+  image_boost_multipliers:
+    contains_queen_bee: 8.0
+    contains_queen_cell: 4.0
+    contains_small_hive_beetle: 3.0
+    contains_ant_or_wasp: 3.0
+    baseline_worker_comb: 1.0
+  # Preserve surrounding worker retinue when cropping around queen_bee boxes
+  queen_retinue_crop_margin: 2.0  # Keep >= 2.0x queen body length context
+
+# -----------------------------------------------------------------------------
+# 5. Two-Stage Training Schedule (Pretrain -> Kenyan Hive-Disjoint Fine-Tune)
+# -----------------------------------------------------------------------------
+training:
+  # Stage 1: Full-dataset training (public + Kenyan seed + SAHI tiles)
+  stage1_base:
+    epochs: 120
+    batch: 16
+    workers: 8
+    optimizer: AdamW
+    lr0: 0.001
+    lrf: 0.01
+    weight_decay: 0.0005
+    cos_lr: true
+    warmup_epochs: 3.0
+    patience: 30
+    close_mosaic: 20  # Disable mosaic final 20 epochs for crisp queen/mite edges
+    amp: true
+
+  # Stage 2: Kenyan A. m. scutellata Active-Learning Fine-Tune (PRD-06)
+  stage2_kenya_finetune:
+    epochs: 40
+    batch: 16
+    optimizer: AdamW
+    lr0: 0.00003  # 3e-5 cosine decay per PRD-06 protocol
+    lrf: 0.05
+    weight_decay: 0.0005
+    cos_lr: true
+    freeze_backbone_layers: 8  # Freeze early stem/stages; unfreeze top 2 + P2 head
+    patience: 12
+    close_mosaic: 15
+
+# -----------------------------------------------------------------------------
+# 6. East African Dryland Field Augmentations
+# -----------------------------------------------------------------------------
+augmentation:
+  # Color / lighting jitter tuned for harsh noon glare & deep KTBH/Log shadows
+  hsv_h: 0.015  # Keep hue tight so amber wax, ochre scutellata & dark SHB stay true
+  hsv_s: 0.45
+  hsv_v: 0.45   # Simulates 0.65x shade to 1.35x midday glare
+
+  # Geometry (preserve bee aspect ratios; avoid extreme shear that mimics queen elongation)
+  degrees: 15.0
+  translate: 0.10
+  scale: 0.35
+  shear: 1.5
+  perspective: 0.0002
+  flipud: 0.25   # Valid for comb photos; set to 0.0 for fixed entrance-only runs
+  fliplr: 0.50
+
+  # Composite augmentations
+  mosaic: 0.65       # Moderate mosaic so queen retinue clusters remain intact
+  mixup: 0.05        # Low mixup prevents ghostly double-bees confusing bee counts
+  copy_paste: 0.25   # Copy-paste rare SHB, ants & queen_cells onto clean Kenyan comb
+  copy_paste_classes: [3, 5, 6, 7]  # Exclude queen_bee so natural retinue is preserved
+  erasing: 0.15
+
+  # IoT sensor degradation (Albumentations hook)
+  iot_degradation:
+    motion_blur_prob: 0.20
+    motion_blur_limit: [3, 5]
+    gaussian_noise_prob: 0.20
+    gaussian_noise_sigma: 0.04
+    jpeg_compression_prob: 0.30
+    jpeg_quality_range: [55, 90]
+
+# -----------------------------------------------------------------------------
+# 7. Inference Operating Thresholds (Synced with iot_edge_runner.py)
+# -----------------------------------------------------------------------------
+inference:
+  conf_low_bytetrack: 0.15
+  conf_high_bytetrack: 0.50
+  nms_iou: 0.45
+  max_det: 1200  # High ceiling required for crowded Langstroth/KTBH comb bee counts
+  sahi_conf_threshold: 0.45
+  per_class_alert_thresholds:
+    bee_body: 0.45
+    queen_bee: 0.78          # Matches analyze_queen_presence() high-precision gate
+    drone_bee: 0.50
+    queen_cell: 0.55
+    corbicular_pollen: 0.45
+    small_hive_beetle: 0.50
+    ant: 0.50
+    wasp_predator: 0.55
+
+# -----------------------------------------------------------------------------
+# 8. Export, Static INT8 QDQ / QAT & Production Release Gates (PRD-03 / PRD-06)
+# -----------------------------------------------------------------------------
+export_and_quantization:
+  onnx_opset: 17
+  simplify: true
+  dynamic_batch: false
+  quantization_script: ml/beehealth_ai/scripts/quantize_static_int8.py
+  preprocess_mode: yolo_letterbox
+  calibration_method: entropy
+  target_calib_samples: 400
+  # Protected nodes for quantize_static_int8.py Mixed-Precision Sensitivity Guard
+  sensitive_fp32_substrings:
+    - p2
+    - dfl
+    - cv2
+    - cv3
+  qat_fallback:
+    trigger_map50_drop_above: 0.015  # Auto-route to QAT if PTQ drops > 1.5% mAP@50
+    qat_epochs: 12
+    qat_lr: 0.00002
+
+release_gates:
+  overall_map50_min: 0.84
+  queen_bee_precision_min: 0.90   # Prevents false queenright suppression
+  queen_bee_recall_min: 0.80
+  small_pest_map50_min: 0.82      # SHB, ant, wasp_predator
+  bee_count_mae_pct_max: 6.0      # <= 6% error vs manual sparse/moderate frame counts
+  domain_shift_map50_drop_max: 0.06
+  static_int8_map50_drop_max: 0.015
+  pi4_p95_latency_ms_max: 150.0
