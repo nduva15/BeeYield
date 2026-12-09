@@ -254,6 +254,12 @@ export const CORPUS_MANIFEST: { calibration: string; corpora: readonly CorpusEnt
     "Scientific STFT/Welch/YIN DSP pipeline with gain-invariant corpus-informed Gaussian priors — re-fit and evaluate via Leave-One-Hive-Out CV (scripts/eval-bee-sound.ts --loho).",
   corpora: [
     {
+      name: "Smart Bee Colony Monitor: Clips of Beehive Sounds (annajyang/beehive-sounds)",
+      role: "Queen presence, queen acceptance & colony stress audio clips (merged with BeeTogether v4.1 2D-CNN)",
+      url: "https://www.kaggle.com/datasets/annajyang/beehive-sounds",
+      samples: 22917,
+    },
+    {
       name: "NU-Hive / OSBH (Nolasco et al., ICASSP 2019)",
       role: "Active · missing queen · swarm hive-state statistics (hive-independent evaluation standard)",
       url: "https://github.com/inesnolas/Audio_based_identification_beehive_states",
@@ -303,6 +309,11 @@ export const MODEL_META = {
   classes: HEALTH_CLASSES,
   gate: "Two-stage recording quality gate (SNR, clipping, 50/60 Hz hum) + gain-invariant bee/not-bee gate rejects wind, speech, traffic, and silence",
   datasets: [
+    {
+      name: "Smart Bee Colony Monitor: Clips of Beehive Sounds (annajyang/beehive-sounds)",
+      role: "Queen presence, queen acceptance & colony stress audio merged with BeeTogether v4.1 2D-CNN",
+      source: "Kaggle · annajyang/beehive-sounds (22,917 LOHO windows)",
+    },
     {
       name: "To bee or not to bee (Nolasco & Benetos, 2018)",
       role: "Bee / not-bee VAD gating stage",

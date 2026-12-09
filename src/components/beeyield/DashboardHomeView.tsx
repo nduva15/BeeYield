@@ -6,7 +6,7 @@ import {
     ClipboardList, HelpCircle, FileBarChart, Cpu, Puzzle, Database, ArrowRight,
     RefreshCw, Binary, Scale, CloudSun, Droplets, Wind, Thermometer, Sunrise,
     Sun, Cloud, CloudRain, CloudLightning, CloudDrizzle, CloudFog, CheckCircle2,
-    HeartPulse, AlertTriangle, Sparkles, Bug, Layers, Plus, ExternalLink
+    HeartPulse, AlertTriangle, Sparkles, Bug, Layers, Plus, ExternalLink, Camera, Volume2
 } from 'lucide-react';
 import { glass, PageHeader, GlassModal } from './GlassTheme';
 import { cn } from '@/lib/utils';
@@ -534,7 +534,9 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 { id: 'beeyield', label: 'Colony Inventory', sub: 'Langstroth 10 frames', icon: Hexagon },
                                 { id: 'harvests', label: 'Harvest Batches', sub: `${productionSummary.totalHarvestedKg.toFixed(1)} KG total recorded`, icon: Binary },
                                 { id: 'labels', label: 'Traceability Labels', sub: 'QR verification', icon: ShieldCheck },
-                                { id: 'assistant', label: 'BeeGPT Intelligence', sub: 'AI agronomist', icon: Sparkles },
+                                { id: 'assistant', label: 'CEBA AI Chat', sub: 'EN / Kiswahili co-pilot', icon: Sparkles },
+                                { id: 'photo-triage', label: 'Photo Triage (Vision)', sub: 'Brood, pests & bloom AI', icon: Camera },
+                                { id: 'sound-analysis', label: 'Sound Analysis', sub: 'Edge acoustic audit', icon: Volume2 },
                             ].map((v) => (
                                 <button
                                     key={v.id}
