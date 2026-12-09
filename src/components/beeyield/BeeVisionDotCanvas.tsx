@@ -1,5 +1,12 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import type { BeeDetection, ImageAnalysisResponse, ScientificMetrics } from '@/services/imageAnalysisService';
+import {
+  analyzeCombCellsFromCanvas,
+  COMB_CELL_META,
+  COMB_CELL_ORDER,
+  drawCombCellDots,
+  type CombCellSummary,
+} from '@/lib/comb-cell-dot-overlay';
 
 export type VisionOverlayMode = 'dots' | 'dots_and_boxes' | 'boxes' | 'none';
 
@@ -11,36 +18,39 @@ export interface DotCategoryStyle {
 }
 
 export const DOT_LEGEND_CATEGORIES: DotCategoryStyle[] = [
-  { key: 'healthy', label: 'Healthy / Pollen Bee', color: '#22c55e', halo: 'rgba(34, 197, 94, 0.32)' },
-  { key: 'critical', label: 'Varroa / Foulbrood / Robbing', color: '#ef4444', halo: 'rgba(239, 68, 68, 0.35)' },
-  { key: 'warning', label: 'Deformed Wing (DWV) / SHB', color: '#f97316', halo: 'rgba(249, 115, 22, 0.35)' },
-  { key: 'stress', label: 'Ants / Colony Stress', color: '#eab308', halo: 'rgba(234, 179, 8, 0.35)' },
-  { key: 'queen', label: 'Queenless / Brood Issue', color: '#a855f7', halo: 'rgba(168, 85, 247, 0.35)' },
-  { key: 'hive', label: 'Hive / Bee Target', color: '#3b82f6', halo: 'rgba(59, 130, 246, 0.32)' },
+  { key: 'capped_honey', label: 'Capped Honey / Nectar', color: '#eab308', halo: 'rgba(234, 179, 8, 0.35)' },
+  { key: 'capped_brood', label: 'Capped Worker Brood', color: '#ec4899', halo: 'rgba(236, 72, 153, 0.35)' },
+  { key: 'open_larvae', label: 'Open Larvae', color: '#a855f7', halo: 'rgba(168, 85, 247, 0.35)' },
+  { key: 'eggs', label: 'Eggs / Young Brood', color: '#3b82f6', halo: 'rgba(59, 130, 246, 0.35)' },
+  { key: 'pollen', label: 'Pollen / Bee Bread', color: '#14b8a6', halo: 'rgba(20, 184, 166, 0.35)' },
+  { key: 'empty_cell', label: 'Empty Cell', color: '#22c55e', halo: 'rgba(34, 197, 94, 0.32)' },
+  { key: 'anomaly', label: 'Varroa / Suspect Cell', color: '#ef4444', halo: 'rgba(239, 68, 68, 0.35)' },
 ];
 
 export function classifyDotCategory(label?: string | null): DotCategoryStyle {
   const key = (label || '').toLowerCase();
-  if (key.includes('healthy') || key.includes('pollen')) return DOT_LEGEND_CATEGORIES[0];
+  if (key.includes('honey') || key.includes('nectar')) return DOT_LEGEND_CATEGORIES[0];
+  if (key.includes('brood') || key.includes('capped')) return DOT_LEGEND_CATEGORIES[1];
+  if (key.includes('larva') || key.includes('queen')) return DOT_LEGEND_CATEGORIES[2];
+  if (key.includes('egg') || key.includes('hive') || key.includes('bee')) return DOT_LEGEND_CATEGORIES[3];
+  if (key.includes('pollen')) return DOT_LEGEND_CATEGORIES[4];
+  if (key.includes('healthy') || key.includes('empty')) return DOT_LEGEND_CATEGORIES[5];
   if (
     key.includes('varroa') ||
     key.includes('foulbrood') ||
     key.includes('robbing') ||
     key.includes('wasp') ||
-    key.includes('hornet')
+    key.includes('hornet') ||
+    key.includes('dwv') ||
+    key.includes('deformed') ||
+    key.includes('beetle') ||
+    key.includes('shb') ||
+    key.includes('ant') ||
+    key.includes('chalkbrood')
   ) {
-    return DOT_LEGEND_CATEGORIES[1];
+    return DOT_LEGEND_CATEGORIES[6];
   }
-  if (key.includes('dwv') || key.includes('deformed') || key.includes('beetle') || key.includes('shb')) {
-    return DOT_LEGEND_CATEGORIES[2];
-  }
-  if (key.includes('ant') || key.includes('chalkbrood') || key.includes('warning')) {
-    return DOT_LEGEND_CATEGORIES[3];
-  }
-  if (key.includes('queen') || key.includes('brood')) {
-    return DOT_LEGEND_CATEGORIES[4];
-  }
-  return DOT_LEGEND_CATEGORIES[5];
+  return DOT_LEGEND_CATEGORIES[3];
 }
 
 export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
@@ -101,27 +111,50 @@ export default function BeeVisionDotCanvas({
   showLegend = true,
 }: BeeVisionDotCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const [cellSummary, setCellSummary] = useState<CombCellSummary | null>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
-    if (!canvas || !imageUrl) return;
+    if (!canvas || !imageUrl) {
+      setCellSummary(null);
+      return;
+    }
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
+    let cancelled = false;
     const img = new Image();
     img.crossOrigin = 'anonymous';
     img.onload = () => {
+      if (cancelled) return;
       canvas.width = img.naturalWidth;
       canvas.height = img.naturalHeight;
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(img, 0, 0);
 
-      if (overlayMode === 'none' || !detections?.length) return;
+      if (overlayMode === 'none') {
+        setCellSummary(null);
+        return;
+      }
+
+      // 1. Dense DeepBee-style hexagonal comb-cell dots (clean white-ringed circular dots per cell)
+      if (overlayMode === 'dots' || overlayMode === 'dots_and_boxes') {
+        const ilePct = scientificMetrics?.varroa_ile_pct ?? 0;
+        const anomalyBias = ilePct > 0 ? Math.min(0.85, ilePct / 10) : 0.15;
+        const summary = analyzeCombCellsFromCanvas(canvas, { anomalyBias });
+        drawCombCellDots(ctx, summary.dots, 0.92);
+        setCellSummary(summary);
+      } else {
+        setCellSummary(null);
+      }
+
+      // 2. Optional detection bounding boxes & compact labels for bee/pest detections
+      if (!detections?.length || (overlayMode !== 'boxes' && overlayMode !== 'dots_and_boxes')) {
+        return;
+      }
 
       const minDim = Math.min(canvas.width, canvas.height);
       const lineW = Math.max(2, Math.round(minDim / 240));
-      const dotRadius = Math.max(8, Math.round(minDim / 38));
-      const haloRadius = Math.round(dotRadius * 1.65);
       const fontSize = Math.max(11, Math.round(minDim / 42));
       ctx.font = `700 ${fontSize}px Inter, system-ui, sans-serif`;
 
@@ -131,51 +164,10 @@ export default function BeeVisionDotCanvas({
         const confPct = Math.round(((det.health_confidence ?? det.confidence) || 0) * 100);
         const style = classifyDotCategory(label);
 
-        // Optional bounding box outline
-        if (overlayMode === 'boxes' || overlayMode === 'dots_and_boxes') {
-          ctx.strokeStyle = style.color;
-          ctx.lineWidth = lineW;
-          ctx.strokeRect(x, y, width, height);
-        }
+        ctx.strokeStyle = style.color;
+        ctx.lineWidth = lineW;
+        ctx.strokeRect(x, y, width, height);
 
-        // Colored dot marker at detection center
-        if (overlayMode === 'dots' || overlayMode === 'dots_and_boxes') {
-          const cx = Math.round(x + width / 2);
-          const cy = Math.round(y + height / 2);
-
-          // Translucent halo ring
-          ctx.beginPath();
-          ctx.arc(cx, cy, haloRadius, 0, Math.PI * 2);
-          ctx.fillStyle = style.halo;
-          ctx.fill();
-
-          // Crisp colored dot with confidence-aware ring (solid >= 75%, dashed amber if uncertain)
-          const detConf = (det.health_confidence ?? det.confidence) || 0;
-          ctx.beginPath();
-          ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
-          ctx.fillStyle = style.color;
-          ctx.fill();
-          ctx.lineWidth = Math.max(2, Math.round(dotRadius * 0.22));
-          if (detConf < 0.75) {
-            ctx.setLineDash([4, 3]);
-            ctx.strokeStyle = '#fde047';
-          } else {
-            ctx.setLineDash([]);
-            ctx.strokeStyle = '#ffffff';
-          }
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Index number inside dot
-          ctx.fillStyle = '#ffffff';
-          ctx.textAlign = 'center';
-          ctx.textBaseline = 'middle';
-          ctx.fillText(String(det.id), cx, cy + 1);
-          ctx.textAlign = 'left';
-          ctx.textBaseline = 'alphabetic';
-        }
-
-        // Compact pill label near top-left of region
         const caption = `#${det.id} ${label} ${confPct}%`;
         const textW = ctx.measureText(caption).width + 10;
         const textH = fontSize + 7;
@@ -189,30 +181,71 @@ export default function BeeVisionDotCanvas({
       });
     };
     img.src = imageUrl;
-  }, [imageUrl, detections, overlayMode]);
+
+    return () => {
+      cancelled = true;
+    };
+  }, [imageUrl, detections, overlayMode, scientificMetrics]);
 
   return (
     <div className="space-y-2.5">
       <div className={`relative overflow-hidden rounded-xl bg-slate-950 flex items-center justify-center ${maxHeightClass}`}>
         <canvas ref={canvasRef} className={`max-w-full ${maxHeightClass} object-contain`} />
       </div>
-      {showLegend && (
+
+      {showLegend && cellSummary && cellSummary.totalCells > 0 && (
+        <div className="rounded-xl border border-border/70 bg-muted/25 p-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="font-semibold text-foreground">
+              Comb Cell Map ({cellSummary.totalCells} cells)
+            </span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                cellSummary.broodSolidityPct >= 75
+                  ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+              }`}
+            >
+              Brood Solidity: {cellSummary.broodSolidityPct.toFixed(1)}%
+              {cellSummary.broodSolidityPct < 75 ? ' • Colony & Comb Stress Advisory' : ''}
+            </span>
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {COMB_CELL_ORDER.map((cls) => {
+              const meta = COMB_CELL_META[cls];
+              const count = cellSummary.counts[cls];
+              return (
+                <span
+                  key={cls}
+                  className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg bg-card border border-border/60 text-foreground"
+                >
+                  <span
+                    className="w-2.5 h-2.5 rounded-full inline-block ring-1 ring-white shadow-sm shrink-0"
+                    style={{ backgroundColor: meta.color }}
+                  />
+                  <span>{meta.shortLabel}</span>
+                  <span className="font-mono text-muted-foreground">{count}</span>
+                </span>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {showLegend && (!cellSummary || cellSummary.totalCells === 0) && (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 px-1 text-[11px] text-muted-foreground">
           {DOT_LEGEND_CATEGORIES.map((cat) => (
             <span key={cat.key} className="inline-flex items-center gap-1.5">
               <span
-                className="w-2.5 h-2.5 rounded-full inline-block ring-2 ring-white/40 shrink-0"
+                className="w-2.5 h-2.5 rounded-full inline-block ring-1 ring-white shadow-sm shrink-0"
                 style={{ backgroundColor: cat.color }}
               />
               <span>{cat.label}</span>
             </span>
           ))}
-          <span className="inline-flex items-center gap-1.5 text-amber-500">
-            <span className="w-2.5 h-2.5 rounded-full inline-block border border-dashed border-amber-400 shrink-0" />
-            <span>Uncertain (&lt;75% conf)</span>
-          </span>
         </div>
       )}
+
       {scientificMetrics && (
         <div className="rounded-xl border border-border bg-muted/25 p-3 space-y-2 text-[11px]">
           <div className="flex flex-wrap items-center gap-2">

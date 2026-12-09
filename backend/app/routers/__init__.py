@@ -1,1 +1,1 @@
-"""FastAPI routers for BeeYield AI platform modules."""
+"""BeeYield FastAPI Routers package."""
