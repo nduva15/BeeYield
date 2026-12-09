@@ -174,7 +174,8 @@ def extract_48d_features(rgb_arr: np.ndarray) -> np.ndarray:
     quad_feats = np.array([q_exg_tl, q_exg_tr, q_exg_bl, q_exg_br], dtype=np.float64)
 
     vec = np.concatenate([hsv_feats, center_mean, center_std, global_mean, global_std, hog_feats, quad_feats])
-    assert len(vec) == FEATURE_DIM
+    if len(vec) != FEATURE_DIM:
+        raise ValueError(f"Expected {FEATURE_DIM} features, got {len(vec)}")
     return vec.astype(np.float64)
 
 

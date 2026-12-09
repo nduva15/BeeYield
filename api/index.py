@@ -19,7 +19,7 @@ load_dotenv()  # Also load from root .env
 
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
-from fastapi.responses import JSONResponse, Response, StreamingResponse  # noqa: E402
+from fastapi.responses import JSONResponse, Response  # noqa: E402
 
 # Import the app components
 # Note: Use try/except to handle import errors gracefully during deployment initialization
@@ -509,25 +509,28 @@ SUPABASE_REST_URL = os.environ.get("SUPABASE_URL", "https://hfpirscejvndthojcuug
 SUPABASE_REST_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY") or "sb_publishable_vErAgK4_MP7NoIZdaUYhHQ_qwan7Hbi"
 
 def _query_supabase_tickets(path: str, method: str = "GET", body: dict = None):
-    url = f"{SUPABASE_REST_URL}/rest/v1/{path}"
+    import httpx
+
+    base = SUPABASE_REST_URL.rstrip("/")
+    if not base.startswith(("https://", "http://")):
+        return 400, {"error": "Invalid Supabase REST URL scheme"}
+    url = f"{base}/rest/v1/{path}"
     headers = {
         "apikey": SUPABASE_REST_KEY,
         "Authorization": f"Bearer {SUPABASE_REST_KEY}",
         "Content-Type": "application/json",
-        "Prefer": "return=representation"
+        "Prefer": "return=representation",
     }
-    data = json.dumps(body).encode("utf-8") if body is not None else None
-    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     try:
-        with urllib.request.urlopen(req) as resp:
-            raw = resp.read().decode("utf-8")
-            return resp.status, json.loads(raw) if raw else []
-    except urllib.error.HTTPError as e:
-        err_msg = e.read().decode("utf-8")
-        try:
-            return e.code, json.loads(err_msg)
-        except Exception:
-            return e.code, {"error": err_msg}
+        with httpx.Client(timeout=15.0) as client:
+            resp = client.request(method, url, json=body if body is not None else None, headers=headers)
+            raw = resp.text
+            if not raw:
+                return resp.status_code, []
+            try:
+                return resp.status_code, resp.json()
+            except Exception:
+                return resp.status_code, {"error": raw}
     except Exception as e:
         return 500, {"error": str(e)}
 
@@ -676,13 +679,11 @@ async def vercel_toggle_wishlist(product_id: str):
 # ==========================================
 try:
     from api._beegpt import (  # noqa: E402
-        BEEGPT_CORS_HEADERS,
         handle_beegpt_options,
         handle_beegpt_request,
     )
 except ImportError:
     from _beegpt import (  # noqa: E402
-        BEEGPT_CORS_HEADERS,
         handle_beegpt_options,
         handle_beegpt_request,
     )

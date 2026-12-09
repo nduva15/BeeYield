@@ -79,26 +79,23 @@ def _send_via_resend(to_emails: List[str], subject: str, html_body: str, text_bo
         }
     ).encode("utf-8")
 
-    req = urllib.request.Request(
-        "https://api.resend.com/emails",
-        data=payload,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "BeeYield/1.0",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=12) as resp:
-            if 200 <= resp.status < 300:
+        import httpx
+
+        with httpx.Client(timeout=12.0) as client:
+            resp = client.post(
+                "https://api.resend.com/emails",
+                content=payload,
+                headers={
+                    "Authorization": f"Bearer {api_key}",
+                    "Content-Type": "application/json",
+                    "User-Agent": "BeeYield/1.0",
+                },
+            )
+            if 200 <= resp.status_code < 300:
                 return True
-            logger.warning("Resend HTTP %s for %s", resp.status, to_emails)
+            logger.warning("Resend HTTP %s for %s: %s", resp.status_code, to_emails, resp.text[:240])
             return False
-    except urllib.error.HTTPError as exc:
-        err_body = exc.read().decode("utf-8", errors="replace")[:240]
-        logger.warning("Resend HTTPError %s for %s: %s", exc.code, to_emails, err_body)
-        return False
     except Exception as exc:
         logger.warning("Resend request failed for %s: %s", to_emails, exc)
         return False

@@ -24,7 +24,7 @@ import os
 import secrets
 import time
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 from urllib.parse import quote, urlencode
 
 import httpx

@@ -254,7 +254,6 @@ def train_cv(
 
             if val_metrics["weighted_f1"] > best_wf1:
                 best_wf1 = val_metrics["weighted_f1"]
-                best_probs = val_probs
                 stale_epochs = 0
                 torch.save(
                     {

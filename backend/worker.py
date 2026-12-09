@@ -2,7 +2,6 @@ import os
 import asyncio
 from celery import Celery
 from app.services.ai_service import AIService
-from app.core.config import settings
 
 # Configure Celery to use Redis
 # Ensure REDIS_URL is set in .env or use localhost default
