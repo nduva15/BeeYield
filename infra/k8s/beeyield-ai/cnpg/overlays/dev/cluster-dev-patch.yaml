@@ -1,0 +1,18 @@
+# Single/two-node dev overlay patch (k3s / kind / minikube)
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: beeyield-pg
+  namespace: beeyield-ai
+spec:
+  instances: 1
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: preferred
+  storage:
+    storageClass: local-path
+    size: 20Gi
+  walStorage:
+    storageClass: local-path
+    size: 5Gi

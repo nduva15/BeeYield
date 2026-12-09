@@ -656,6 +656,55 @@ class OpticalQualityGate:
         return self.evaluate(rgb)
 
 
+@dataclass(frozen=True)
+class LegacyOpticalGateResult:
+    tier: str
+    allow_automated_alert: bool
+    tenengrad_score: float
+    glare_pct: float
+    shadow_pct: float
+    partial_shade_detected: bool
+    capture_channel: str
+    shutter_us: Optional[int]
+    guidance_en: str
+    report: OpticalGateReport
+
+
+def evaluate_optical_gate(
+    image: Any,
+    config: Optional[OpticalGateConfig] = None,
+    *,
+    ood_bee_comb_score: Optional[float] = None,
+    capture_channel: str = "rgb",
+    shutter_us: Optional[int] = None,
+) -> LegacyOpticalGateResult:
+    """Backward-compatible functional entry point wrapping OpticalQualityGate."""
+    if Image is not None and isinstance(image, Image.Image):
+        rgb = np.asarray(image.convert("RGB"), dtype=np.uint8)
+    else:
+        rgb = np.asarray(image, dtype=np.uint8)
+    custom_ood = (lambda _img: float(ood_bee_comb_score)) if ood_bee_comb_score is not None else None
+    rep = OpticalQualityGate(cfg=config, custom_ood_fn=custom_ood).evaluate(rgb)
+    tier_map = {
+        OpticalGateTier.OPTIMAL: "Optimal",
+        OpticalGateTier.FAIR: "Fair",
+        OpticalGateTier.REJECTED: "Rejected",
+    }
+    tier_title = tier_map.get(rep.tier, str(rep.tier.value).title())
+    return LegacyOpticalGateResult(
+        tier=tier_title,
+        allow_automated_alert=rep.alert_eligible,
+        tenengrad_score=rep.tenengrad_score,
+        glare_pct=rep.glare_pct,
+        shadow_pct=rep.shadow_pct,
+        partial_shade_detected=rep.harsh_partial_shade,
+        capture_channel=capture_channel,
+        shutter_us=shutter_us,
+        guidance_en=rep.coaching_en,
+        report=rep,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Self-Test Verification (Run: python -m ml.beehealth_ai.beehealth.optical_gate)
 # ---------------------------------------------------------------------------

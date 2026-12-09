@@ -1,0 +1,19 @@
+# Production overlay patch: replicated block storage + strict node anti-affinity.
+# Change `gp3` to `ceph-rbd`, `longhorn`, or `csi-cinder-sc-delete` if not on AWS EKS.
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: beeyield-pg
+  namespace: beeyield-ai
+spec:
+  instances: 3
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+  storage:
+    storageClass: gp3
+    size: 100Gi
+  walStorage:
+    storageClass: gp3
+    size: 20Gi

@@ -6,30 +6,10 @@ metadata:
     app.kubernetes.io/part-of: beeyield-ai
     pod-security.kubernetes.io/enforce: restricted
 ---
-# Non-superuser application credentials for FastAPI & Alembic
-# IMPORTANT: Replace placeholders via SealedSecrets, SOPS, or ExternalSecrets before production apply.
-apiVersion: v1
-kind: Secret
-metadata:
-  name: beeyield-pg-app-credentials
-  namespace: beeyield-ai
-type: kubernetes.io/basic-auth
-stringData:
-  username: beeyield_ai_app
-  password: REPLACE_WITH_ROTATED_STRONG_PASSWORD
----
-# S3-compatible object store credentials (MinIO / Ceph RGW / AWS S3) for zero-RPO WAL archiving
-apiVersion: v1
-kind: Secret
-metadata:
-  name: beeyield-wal-s3-credentials
-  namespace: beeyield-ai
-type: Opaque
-stringData:
-  ACCESS_KEY_ID: REPLACE_WITH_S3_ACCESS_KEY
-  ACCESS_SECRET_KEY: REPLACE_WITH_S3_SECRET_KEY
----
 # Custom Prometheus SQL metrics scraped by CNPG's built-in exporter on :9187
+# Note: Secrets (`beeyield-pg-app-credentials` and `beeyield-wal-s3-credentials`)
+# are intentionally excluded from Git and synced via ExternalSecrets (00b-external-secrets.yaml)
+# or provisioned out-of-band via bootstrap-secrets.ps1 / SealedSecrets.
 apiVersion: v1
 kind: ConfigMap
 metadata:
