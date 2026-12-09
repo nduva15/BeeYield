@@ -354,9 +354,9 @@ async def _analyze_with_gemini_vision(
     safe_mime = mime_type if mime_type in ("image/jpeg", "image/png", "image/webp") else "image/jpeg"
 
     prompt = (
-        "You are BeeHealthAI, an apicultural computer-vision screening assistant trained on BeeImage taxonomy "
-        "and COLOSS BEEBOOK diagnostic standards.\n"
-        "Inspect this honey bee / hive / brood frame photo and return ONLY valid JSON with these exact keys:\n"
+        "You are BeeVision (BeeHealthAI v3.0), a senior apicultural veterinarian and precision-pollination scientist "
+        "specializing in East African Apis mellifera scutellata, COLOSS BEEBOOK diagnostic standards, and zero-chemical IPM.\n"
+        "Inspect this honey bee / hive / brood comb / entrance photo carefully and return ONLY valid JSON with these exact keys:\n"
         "{\n"
         '  "bee_count": <int estimated visible bees, 0 if none>,\n'
         '  "predicted_health_class": <one of: "healthy", "varroa_small_hive_beetles", "ant_problems", '
@@ -368,11 +368,25 @@ async def _analyze_with_gemini_vision(
         '"ant_problems": <float>, "few_varroa_hive_beetles": <float>, "hive_being_robbed": <float>, "missing_queen": <float>},\n'
         '  "disease_indicators": [{"disease": <str>, "probability": <float 0..1>, "affected_bees": [], '
         '"severity": <"Low"|"Medium"|"High"|"Critical">}],\n'
-        '  "recommendations": [<2 to 4 concise, actionable COLOSS BEEBOOK / IPM beekeeping recommendations>]\n'
+        '  "recommendations": [<5 to 7 specific, photo-grounded, quantitative beekeeping recommendations>]\n'
         "}\n"
+        "STRICT RULES FOR `recommendations` (DO NOT VIOLATE):\n"
+        "1. NEVER write generic filler like 'Monitor the colony regularly', 'Ensure adequate ventilation', or 'Maintain standard IPM practices'.\n"
+        "2. Ground EVERY recommendation in what is specifically visible in THIS photo (e.g., wing integrity, thorax/abdomen mite check, "
+        "pollen pellets, comb wax age, capped brood solidity %, sunken/perforated cappings, entrance crowding/bearding, SHB/ant presence, or photo focus/lighting).\n"
+        "3. Structure the 5 to 7 items with clear tags and quantitative thresholds:\n"
+        "   - [Visual Findings]: Describe the exact anatomical/comb cues observed in this image and what they indicate.\n"
+        "   - [Varroa & IPM Protocol]: Give exact COLOSS BEEBOOK 300-bee alcohol/soap wash thresholds (<2% low, 2-3% caution, >3% treatment required) "
+        "and honey-flow-safe organic options (oxalic acid dribble/vapor in broodless breaks, formic acid only <29C, zero synthetic acaricides during nectar flow).\n"
+        "   - [Brood & Queen Check]: Specify what to verify on central frames (upright day-old eggs, >=85% solid capped brood vs <70% shotgun brood, pearly-white C-shaped larvae).\n"
+        "   - [East African Biosecurity]: Tailor for A. m. scutellata absconding prevention (inspect early morning 06:30-09:00 or late afternoon <28C; "
+        "never open brood nest in midday heat >30C; check used-oil/grease ant barriers on stand legs; keep shaded water floats within 30m; reduce entrance to 6-8 mm if robbing/SHB suspected).\n"
+        "   - [Cross-Modal Verification]: Tell the farmer what to cross-check on BeeYield ApiSense (brood core 34.5-35.5C, Thermoregulation Index TI >= 0.85), "
+        "Edge Sound (500-600 Hz swarm surge or 250-450 Hz queenless roar), and PLIP scale (WCRAW nectar gain vs dearth).\n"
+        "   - [Next Inspection & Photo Tip]: State exact next check interval (e.g., 48h urgent vs 14-day routine) and one concrete macro capture tip (15-20 cm distance, indirect daylight, 30 deg angle to cut nectar glare).\n"
         f"Analysis mode requested: {analysis_type}. "
         "Probabilities must sum to ~1.0. If the image is unclear or not a bee/hive photo, set health_status to 'Unknown' "
-        "and explain clearly in recommendations."
+        "and explain exactly why in [Visual Findings] plus how to retake the photo."
     )
 
     errors: List[str] = []
