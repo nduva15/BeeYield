@@ -1,0 +1,77 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: beeyield-pg-pooler-rw
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/name: beeyield-pg-pooler-rw
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  cluster:
+    name: beeyield-pg
+  instances: 2
+  type: rw
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "1000"
+      default_pool_size: "40"
+      min_pool_size: "5"
+      reserve_pool_size: "10"
+      reserve_pool_timeout: "3"
+      max_db_connections: "120"
+      server_idle_timeout: "300"
+      query_wait_timeout: "30"
+      ignore_startup_parameters: "extra_float_digits,search_path"
+  monitoring:
+    enablePodMonitor: false
+  template:
+    spec:
+      containers:
+        - name: pgbouncer
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: Pooler
+metadata:
+  name: beeyield-pg-pooler-ro
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/name: beeyield-pg-pooler-ro
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  cluster:
+    name: beeyield-pg
+  instances: 2
+  type: ro
+  pgbouncer:
+    poolMode: transaction
+    parameters:
+      max_client_conn: "1500"
+      default_pool_size: "50"
+      min_pool_size: "5"
+      reserve_pool_size: "15"
+      reserve_pool_timeout: "3"
+      max_db_connections: "160"
+      server_idle_timeout: "300"
+      query_wait_timeout: "30"
+      ignore_startup_parameters: "extra_float_digits,search_path"
+  monitoring:
+    enablePodMonitor: false
+  template:
+    spec:
+      containers:
+        - name: pgbouncer
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"

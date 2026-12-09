@@ -1,0 +1,113 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: beeyield-pg
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/name: beeyield-pg
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.4
+  primaryUpdateStrategy: unsupervised
+  primaryUpdateMethod: switchover
+  enableSuperuserAccess: false
+
+  # Spread 3 PostgreSQL nodes across 3 distinct Kubernetes workers
+  # (Change podAntiAffinityType to "preferred" on single/two-node dev clusters)
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+
+  bootstrap:
+    initdb:
+      database: beeyield_ai
+      owner: beeyield_ai_app
+      secret:
+        name: beeyield-pg-app-credentials
+      encoding: UTF8
+      localeCType: C.UTF-8
+      localeCollate: C.UTF-8
+      dataChecksums: true
+      walSegmentSize: 16
+
+  postgresql:
+    # Zero-RPO quorum synchronous replication: at least 1 standby must flush
+    # WAL to disk before commit ACKs, while surviving 1 pod failure cleanly.
+    synchronous:
+      method: any
+      number: 1
+      dataDurability: required
+
+    parameters:
+      max_connections: "300"
+      shared_buffers: "1GB"
+      effective_cache_size: "3GB"
+      work_mem: "16MB"
+      maintenance_work_mem: "256MB"
+      wal_level: "logical"
+      max_wal_size: "4GB"
+      min_wal_size: "1GB"
+      wal_compression: "lz4"
+      archive_timeout: "60s" # Bounds WAL archive lag during low-traffic nights
+      checkpoint_completion_target: "0.9"
+      random_page_cost: "1.1"
+      effective_io_concurrency: "200"
+      jit: "off"
+      log_min_duration_statement: "250ms" # Surfaces queries breaching PRD-07 SLA
+      log_checkpoints: "on"
+      log_lock_waits: "on"
+      pg_stat_statements.max: "5000"
+      pg_stat_statements.track: "all"
+
+    pg_hba:
+      # Require TLS + SCRAM-SHA-256 for all application & PgBouncer traffic
+      - hostssl beeyield_ai beeyield_ai_app 10.0.0.0/8 scram-sha-256
+      - hostssl beeyield_ai beeyield_ai_app 172.16.0.0/12 scram-sha-256
+      - hostssl beeyield_ai beeyield_ai_app 192.168.0.0/16 scram-sha-256
+
+  # Separate data and WAL PVCs for predictable write latency & WAL safety
+  storage:
+    storageClass: local-path # Replace with Cinder/Ceph/Longhorn RBD class in prod
+    size: 100Gi
+  walStorage:
+    storageClass: local-path
+    size: 20Gi
+
+  resources:
+    requests:
+      cpu: "1"
+      memory: "2Gi"
+    limits:
+      cpu: "2"
+      memory: "4Gi"
+
+  # Continuous zero-RPO WAL archiving + 30-day PITR retention
+  backup:
+    retentionPolicy: "30d"
+    barmanObjectStore:
+      destinationPath: s3://beeyield-cnpg-backups/prod/beeyield-pg
+      endpointURL: https://s3.internal.beeyield.local # Omit for standard AWS S3
+      s3Credentials:
+        accessKeyId:
+          name: beeyield-wal-s3-credentials
+          key: ACCESS_KEY_ID
+        secretAccessKey:
+          name: beeyield-wal-s3-credentials
+          key: ACCESS_SECRET_KEY
+      wal:
+        compression: gzip
+        maxParallel: 4
+      data:
+        compression: gzip
+        jobs: 2
+        immediateCheckpoint: true
+
+  monitoring:
+    # We manage explicit PodMonitors in 04-prometheus-podmonitor.yaml so labels
+    # and pooler targets match kube-prometheus-stack cleanly.
+    enablePodMonitor: false
+    customQueriesConfigMap:
+      - name: beeyield-cnpg-custom-metrics
+        key: custom-queries

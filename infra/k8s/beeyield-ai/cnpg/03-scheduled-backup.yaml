@@ -1,0 +1,16 @@
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: beeyield-pg-daily-backup
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+spec:
+  # Daily at 02:15:00 UTC (05:15 EAT — before morning dawn foraging bursts)
+  schedule: "0 15 2 * * *"
+  immediate: true
+  backupOwnerReference: self
+  method: barmanObjectStore
+  target: prefer-standby
+  cluster:
+    name: beeyield-pg

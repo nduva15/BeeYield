@@ -68,8 +68,11 @@ class Settings(BaseSettings):
     GEMINI_FALLBACK_API_KEY: Optional[str] = Field(default=None)
     ANTHROPIC_API_KEY: Optional[str] = Field(default=None)
     
-    # Postgres direct connection (for migrations/legacy sqlalchemy)
+    # Postgres direct & CloudNativePG PgBouncer RW/RO pooler connections
     POSTGRES_URL: Optional[str] = Field(default=None)
+    POSTGRES_RW_DSN: Optional[str] = Field(default=None)
+    POSTGRES_RO_DSN: Optional[str] = Field(default=None)
+    POSTGRES_DIRECT_MIGRATION_DSN: Optional[str] = Field(default=None)
 
 
 

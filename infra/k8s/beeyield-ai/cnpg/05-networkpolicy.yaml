@@ -1,0 +1,38 @@
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: beeyield-pg-isolation
+  namespace: beeyield-ai
+spec:
+  podSelector:
+    matchLabels:
+      cnpg.io/cluster: beeyield-pg
+  policyTypes:
+    - Ingress
+  ingress:
+    # Allow intra-cluster PostgreSQL replication, operator status & PgBouncer poolers
+    - from:
+        - podSelector:
+            matchLabels:
+              cnpg.io/cluster: beeyield-pg
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: beeyield-api
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: cnpg-system
+      ports:
+        - protocol: TCP
+          port: 5432
+        - protocol: TCP
+          port: 8000
+    # Allow Prometheus Operator scrapes on DB (:9187) and PgBouncer (:9127)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+      ports:
+        - protocol: TCP
+          port: 9187
+        - protocol: TCP
+          port: 9127

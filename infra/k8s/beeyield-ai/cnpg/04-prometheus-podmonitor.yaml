@@ -1,0 +1,103 @@
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: beeyield-pg-instances
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchLabels:
+      cnpg.io/cluster: beeyield-pg
+    matchExpressions:
+      - key: cnpg.io/poolerName
+        operator: DoesNotExist
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s
+      scrapeTimeout: 10s
+      path: /metrics
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_role]
+          targetLabel: cnpg_role
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata:
+  name: beeyield-pg-poolers
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+    release: kube-prometheus-stack
+spec:
+  selector:
+    matchExpressions:
+      - key: cnpg.io/poolerName
+        operator: In
+        values:
+          - beeyield-pg-pooler-rw
+          - beeyield-pg-pooler-ro
+  podMetricsEndpoints:
+    - port: metrics
+      interval: 15s
+      scrapeTimeout: 10s
+      path: /metrics
+      relabelings:
+        - sourceLabels: [__meta_kubernetes_pod_label_cnpg_io_poolerName]
+          targetLabel: pooler
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: beeyield-pg-alerts
+  namespace: beeyield-ai
+  labels:
+    app.kubernetes.io/part-of: beeyield-ai
+    release: kube-prometheus-stack
+spec:
+  groups:
+    - name: beeyield-cnpg-rpo-and-ha
+      rules:
+        - alert: BeeYieldPgWalArchivingFailing
+          expr: cnpg_pg_stat_archiver_failed_count{namespace="beeyield-ai"} > 0
+            and increase(cnpg_pg_stat_archiver_failed_count{namespace="beeyield-ai"}[10m]) > 0
+          for: 5m
+          labels:
+            severity: critical
+          annotations:
+            summary: "Zero-RPO WAL archiving failing on beeyield-pg"
+            description: "CNPG primary failed to archive WAL segments to S3 in the last 10m."
+
+        - alert: BeeYieldPgWalArchiveLagHigh
+          expr: (time() - cnpg_pg_stat_archiver_last_archived_time{namespace="beeyield-ai"}) > 300
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "WAL archive lag exceeds 5 minutes on beeyield-pg"
+
+        - alert: BeeYieldPgStandbyReplicationLagHigh
+          expr: cnpg_pg_replication_lag{namespace="beeyield-ai"} > 10
+          for: 3m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Streaming replica lag exceeds 10s on {{ $labels.pod }}"
+
+        - alert: BeeYieldPgBouncerClientsWaiting
+          expr: cnpg_pgbouncer_pools_cl_waiting{namespace="beeyield-ai"} > 25
+          for: 2m
+          labels:
+            severity: warning
+          annotations:
+            summary: "PgBouncer client queue building on {{ $labels.pooler }}"
+            description: "More than 25 FastAPI connections waiting for a transaction slot."
+
+        - alert: BeeYieldCopilotHallucinationSpike
+          expr: cnpg_beeyield_copilot_faithfulness_failures_24h_failure_count{namespace="beeyield-ai"} > 5
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Elevated CEBA Copilot numerical faithfulness fallbacks (>5 in 24h)"

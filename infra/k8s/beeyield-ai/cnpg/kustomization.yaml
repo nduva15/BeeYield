@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: beeyield-ai
+
+resources:
+  - 00-namespace-and-config.yaml
+  - 01-cnpg-cluster.yaml
+  - 02-pgbouncer-poolers.yaml
+  - 03-scheduled-backup.yaml
+  - 04-prometheus-podmonitor.yaml
+  - 05-networkpolicy.yaml
