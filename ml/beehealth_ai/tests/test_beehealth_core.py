@@ -196,3 +196,58 @@ def test_scientific_metrics_and_prd_gates() -> None:
     # ECE sanity check on overconfident wrong predictions
     ece_bad = compute_ece(probs_bad, y_true, n_bins=10)
     assert ece_bad > report_good["ece_10bin"]
+
+
+def test_temperature_scaling_brier_and_iot_edge_gating() -> None:
+    from beehealth.iot_edge_runner import (
+        EdgeGatingConfig,
+        YoloDetection,
+        apply_iot_domain_shift,
+        evaluate_edge_decision,
+    )
+    from beehealth.metrics import (
+        compute_brier_score,
+        fit_temperature_scaling,
+        softmax_with_temperature,
+    )
+
+    rng = np.random.default_rng(7)
+    y_true = np.repeat(np.arange(6), 15)
+    # Overconfident logits with some errors -> temperature scaling should soften T > 1 and reduce ECE
+    logits = rng.normal(0.0, 1.0, size=(len(y_true), 6)) * 4.0
+    for i, lbl in enumerate(y_true):
+        if i % 4 != 0:
+            logits[i, lbl] += 6.0
+
+    raw_probs = softmax_with_temperature(logits, 1.0)
+    temp = fit_temperature_scaling(logits, y_true)
+    cal_probs = softmax_with_temperature(logits, temp)
+    assert temp > 1.0
+    assert compute_ece(cal_probs, y_true) <= compute_ece(raw_probs, y_true) + 1e-4
+    assert compute_brier_score(cal_probs, y_true) <= compute_brier_score(raw_probs, y_true) + 1e-4
+
+    cfg = EdgeGatingConfig(disease_alert_threshold=0.87, yolo_varroa_conf_threshold=0.50, uncertain_threshold=0.60)
+    # 1. High-confidence disease + YOLO Varroa -> critical_alert
+    d_crit = evaluate_edge_decision("varroa_small_hive_beetles", 0.92, [YoloDetection(cls="varroa", conf=0.78)], cfg)
+    assert d_crit["alert_triggered"] is True
+    assert d_crit["status"] == "critical_alert"
+    assert d_crit["varroa_detections_count"] == 1
+
+    # 2. Borderline disease (0.74 < 0.87) -> suppress false alarm, queue active learning
+    d_border = evaluate_edge_decision("varroa_small_hive_beetles", 0.74, [], cfg)
+    assert d_border["alert_triggered"] is False
+    assert d_border["status"] == "borderline_review"
+    assert d_border["log_for_active_learning"] is True
+
+    # 3. Uncertain (< 0.60) -> uncertain_logged
+    d_unc = evaluate_edge_decision("healthy", 0.52, [], cfg)
+    assert d_unc["alert_triggered"] is False
+    assert d_unc["status"] == "uncertain_logged"
+    assert d_unc["log_for_active_learning"] is True
+
+    # 4. Domain-shift perturbation preserves RGB shape
+    img = Image.new("RGB", (64, 64), color=(140, 120, 80))
+    shifted = apply_iot_domain_shift(img, blur_radius=1.5, brightness_factor=0.75, noise_std=0.04)
+    assert shifted.size == (64, 64)
+    assert shifted.mode == "RGB"
+

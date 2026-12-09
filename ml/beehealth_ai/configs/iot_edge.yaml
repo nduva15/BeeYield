@@ -1,0 +1,67 @@
+# BeeHealthAI v2.1 — IoT Edge Deployment & Error Minimization Config
+# Target hardware: Raspberry Pi 4/5, NVIDIA Jetson Nano / Orin Nano, Coral Edge TPU
+seed: 42
+
+data:
+  format: beeimage_csv
+  csv_filename: bee_data.csv
+  images_subdir: bee_imgs
+  image_col: file
+  label_col: health
+  num_classes: 6
+  n_folds: 5
+  image_size: 224
+  num_workers: 4
+  pin_memory: true
+
+model:
+  # Quantization-friendly edge backbones:
+  #   - efficientnetv2_rw_s (Best accuracy / quantizable)
+  #   - mobilenetv3_large_100 (Fastest Pi 4 CPU <120 ms)
+  #   - efficientnet_lite0 (Coral Edge TPU / TFLite INT8)
+  backbone: efficientnetv2_rw_s
+  pretrained: true
+  drop_rate: 0.25
+
+training:
+  epochs: 30
+  batch_size: 32
+  lr: 0.0001
+  weight_decay: 0.0001
+  label_smoothing: 0.05
+  use_class_weights: true
+  scheduler: cosine
+  grad_clip_norm: 1.0
+  mixed_precision: true
+  early_stopping_patience: 8
+  augment_policy: strong  # IoT-robust: motion blur, jitter, affine, random erasing
+
+calibration:
+  enabled: true
+  method: temperature_scaling
+  target_max_ece: 0.05
+
+edge_gating:
+  # High-precision alert gate (prefer missing borderline alert over false alarms)
+  disease_alert_threshold: 0.87
+  yolo_varroa_conf_threshold: 0.50
+  uncertain_active_learning_threshold: 0.60
+  target_latency_ms_pi4: 200.0
+  target_disease_precision: 0.92
+  target_weighted_f1: 0.96
+
+export:
+  onnx_opset: 17
+  onnx_filename: beehealth_iot_fp32.onnx
+  quantize_int8: true
+  int8_onnx_filename: beehealth_iot_int8.onnx
+
+detection:
+  model: yolov8n.pt  # or yolo11n.pt
+  data_yaml: configs/varroa_yolo.yaml
+  imgsz: 640
+  epochs: 150
+  batch: 16
+  patience: 30
+  conf_threshold: 0.50
+  iou_threshold: 0.45

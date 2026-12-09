@@ -1,0 +1,50 @@
+# BeeHealthAI v2.1 — IoT Edge Training & Fine-Tuning Configuration
+# Use this config to re-train or fine-tune when local Kenyan hive images are collected.
+
+project:
+  name: beeyield-vision-iot-v21
+  seed: 42
+  output_dir: services/ml-api/weights
+
+data:
+  public_dataset: jenny18/honey-bee-annotated-images
+  varroa_dataset: thohintrnhngc/bee-varroa-dataset
+  local_field_data_dir: null  # Set to e.g. data/kenya_hives/ once field photos are labeled
+  test_split: 0.15
+  cv_folds: 5
+  img_size: 224
+
+augmentations:
+  iot_blur_prob: 0.25
+  iot_jpeg_prob: 0.35
+  iot_jpeg_quality: [45, 92]
+  iot_sensor_noise_prob: 0.30
+  iot_sensor_noise_std_max: 0.03
+  random_erasing_prob: 0.20
+  color_jitter: [0.28, 0.28, 0.22, 0.04]
+  rotation_degrees: 22
+
+classifier:
+  arch: tf_efficientnetv2_s.in21k_ft_in1k  # Edge alternatives: mobilenetv3_large_100, efficientnet_lite0
+  loss: weighted_focal
+  focal_gamma: 1.5
+  label_smoothing: 0.05
+  epochs_cv: 12
+  epochs_final: 18
+  batch_size: 32
+  lr: 0.0003
+  weight_decay: 0.0001
+  tta_views: 4
+
+calibration_and_safety:
+  temperature_scaling: true
+  target_ece: 0.05
+  target_disease_precision: 0.92
+  uncertainty_threshold: 0.65
+  uncertain_policy: no_alert
+
+edge_export:
+  export_fp32_onnx: true
+  export_int8_onnx: true
+  target_latency_ms: 150
+  yolo_detector_weights: bee_varroa_yolo.pt

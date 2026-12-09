@@ -240,16 +240,37 @@ async def _proxy_to_ml_api(
     return None
 
 
+def _get_gemini_keys() -> List[str]:
+    keys: List[str] = []
+    for var in ("GEMINI_API_KEY", "GOOGLE_API_KEY", "GEMINI_FALLBACK_API_KEY"):
+        val = (os.environ.get(var) or "").strip()
+        if val and val not in keys:
+            keys.append(val)
+    return keys
+
+
+def _get_gemini_vision_models() -> List[str]:
+    candidates: List[str] = []
+    for var in ("GEMINI_VISION_MODEL", "GEMINI_MODEL"):
+        val = (os.environ.get(var) or "").strip()
+        if val and val not in candidates:
+            candidates.append(val)
+    for fallback in ("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite"):
+        if fallback not in candidates:
+            candidates.append(fallback)
+    return candidates
+
+
 async def _analyze_with_gemini_vision(
     image_bytes: bytes,
     mime_type: str,
     analysis_type: str = "full",
-) -> Optional[Dict[str, Any]]:
-    gemini_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
-    if not gemini_key:
-        return None
+) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
+    gemini_keys = _get_gemini_keys()
+    if not gemini_keys:
+        return None, None, None
 
-    gemini_model = (os.environ.get("GEMINI_VISION_MODEL") or os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash").strip()
+    models = _get_gemini_vision_models()
     img_b64 = base64.b64encode(image_bytes).decode("ascii")
     safe_mime = mime_type if mime_type in ("image/jpeg", "image/png", "image/webp") else "image/jpeg"
 
@@ -275,48 +296,58 @@ async def _analyze_with_gemini_vision(
         "and explain clearly in recommendations."
     )
 
-    try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            resp = await client.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
-                params={"key": gemini_key},
-                json={
-                    "contents": [
-                        {
-                            "parts": [
-                                {"text": prompt},
-                                {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
-                            ]
-                        }
-                    ],
-                    "generationConfig": {
-                        "temperature": 0.2,
-                        "maxOutputTokens": 900,
-                        "responseMimeType": "application/json",
-                    },
-                },
-            )
-        if resp.status_code != 200:
-            logger.warning("Gemini Vision returned %s: %s", resp.status_code, resp.text[:300])
-            return None
+    last_error: Optional[str] = None
+    async with httpx.AsyncClient(timeout=20.0) as client:
+        for gemini_key in gemini_keys:
+            for gemini_model in models:
+                try:
+                    resp = await client.post(
+                        f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
+                        params={"key": gemini_key},
+                        json={
+                            "contents": [
+                                {
+                                    "parts": [
+                                        {"text": prompt},
+                                        {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
+                                    ]
+                                }
+                            ],
+                            "generationConfig": {
+                                "temperature": 0.2,
+                                "maxOutputTokens": 900,
+                                "responseMimeType": "application/json",
+                            },
+                        },
+                    )
+                    if resp.status_code != 200:
+                        last_error = f"Gemini Vision ({gemini_model}) returned HTTP {resp.status_code}"
+                        logger.warning("%s: %s", last_error, resp.text[:300])
+                        continue
 
-        data = resp.json()
-        text = (
-            ((data.get("candidates") or [{}])[0].get("content") or {})
-            .get("parts", [{}])[0]
-            .get("text", "")
-        )
-        parsed = _extract_json_object(text)
-        return parsed
-    except Exception as exc:
-        logger.warning("Gemini Vision call failed: %s", exc)
-        return None
+                    data = resp.json()
+                    text = (
+                        ((data.get("candidates") or [{}])[0].get("content") or {})
+                        .get("parts", [{}])[0]
+                        .get("text", "")
+                    )
+                    parsed = _extract_json_object(text)
+                    if isinstance(parsed, dict):
+                        return parsed, gemini_model, None
+                    last_error = f"Gemini Vision ({gemini_model}) returned unparseable JSON"
+                    logger.warning("%s: %s", last_error, text[:200])
+                except Exception as exc:
+                    last_error = f"Gemini Vision ({gemini_model}) request error: {exc}"
+                    logger.warning("%s", last_error)
+
+    return None, None, last_error
 
 
 def _build_analysis_response(
     parsed: Optional[Dict[str, Any]],
     processing_ms: int,
     model_version: str,
+    fallback_error: Optional[str] = None,
 ) -> Dict[str, Any]:
     analysis_id = f"ana_{uuid.uuid4().hex[:12]}"
     created_at = datetime.now(timezone.utc).isoformat()
@@ -389,7 +420,20 @@ def _build_analysis_response(
             "processing_time_ms": processing_ms,
         }
 
-    # Structured edge advisory fallback when neither ML_API_URL nor GEMINI_API_KEY is configured
+    # Structured edge advisory fallback when neither ML_API_URL nor Gemini Vision succeeded
+    advisory_recs = (
+        [
+            f"Image received by Vercel edge API, and a Gemini key is configured, but Gemini Vision failed ({fallback_error}).",
+            "Check Vercel Function logs, confirm your GEMINI_API_KEY / GEMINI_FALLBACK_API_KEY quota & billing, or set ML_API_URL to your YOLOv8 + EfficientNetV2 service.",
+            "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
+        ]
+        if fallback_error
+        else [
+            "Image received by Vercel edge API, but neither ML_API_URL (YOLOv8 + EfficientNetV2 CV service) nor GEMINI_API_KEY is configured in this deployment.",
+            "Set GEMINI_API_KEY (or ML_API_URL) in Vercel Project Settings -> Environment Variables and redeploy to enable live visual bee/Varroa screening.",
+            "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
+        ]
+    )
     return {
         "success": True,
         "analysis_id": analysis_id,
@@ -401,13 +445,9 @@ def _build_analysis_response(
             "confidence": 0.0,
             "detections": [],
             "disease_indicators": [],
-            "recommendations": [
-                "Image received by Vercel edge API, but neither ML_API_URL (YOLOv8 + EfficientNetV2 CV service) nor GEMINI_API_KEY is configured in this deployment.",
-                "Set ML_API_URL or GEMINI_API_KEY in Vercel Environment Variables to enable live visual bee/Varroa screening.",
-                "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
-            ],
+            "recommendations": advisory_recs,
             "predicted_health_class": None,
-            "predicted_health_display_name": "Screening Backend Not Configured",
+            "predicted_health_display_name": "Gemini Vision Error" if fallback_error else "Screening Backend Not Configured",
             "health_probabilities": None,
             "model_version": "beehealth-v2.0-edge-advisory",
             "limitations_disclosure": LIMITATIONS_DISCLOSURE,
@@ -437,7 +477,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
 
         status = _load_beehealth_status()
-        has_gemini = bool((os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip())
+        has_gemini = bool(_get_gemini_keys())
         return JSONResponse(
             content={
                 "status": "ready" if (status["onnx_deployed"] or has_gemini) else "advisory",
@@ -515,16 +555,19 @@ def register_image_edge_routes(app: FastAPI) -> None:
             del _RECENT_ANALYSES[50:]
             return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
 
-        # 2. Gemini Vision edge screening fallback when GEMINI_API_KEY is configured
+        # 2. Gemini Vision edge screening fallback when GEMINI_API_KEY / GOOGLE_API_KEY / GEMINI_FALLBACK_API_KEY is configured
         _, _, mime_type, image_bytes = image_file
         analysis_type = fields.get("analysis_type") or "full"
-        gemini_parsed = await _analyze_with_gemini_vision(image_bytes, mime_type, analysis_type=analysis_type)
+        gemini_parsed, used_model, gemini_err = await _analyze_with_gemini_vision(
+            image_bytes, mime_type, analysis_type=analysis_type
+        )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
 
         response_payload = _build_analysis_response(
             parsed=gemini_parsed,
             processing_ms=elapsed_ms,
-            model_version="beehealth-v2.0-gemini-vision",
+            model_version=f"beehealth-v2.0-{used_model}" if used_model else "beehealth-v2.0-gemini-vision",
+            fallback_error=gemini_err,
         )
         res = response_payload["results"]
         _RECENT_ANALYSES.insert(
@@ -567,9 +610,16 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
 
         _, _, mime_type, image_bytes = image_file
-        parsed = await _analyze_with_gemini_vision(image_bytes, mime_type, analysis_type="health_only")
+        parsed, used_model, gemini_err = await _analyze_with_gemini_vision(
+            image_bytes, mime_type, analysis_type="health_only"
+        )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
-        built = _build_analysis_response(parsed, processing_ms=elapsed_ms, model_version="beehealth-v2.0-gemini-vision")
+        built = _build_analysis_response(
+            parsed,
+            processing_ms=elapsed_ms,
+            model_version=f"beehealth-v2.0-{used_model}" if used_model else "beehealth-v2.0-gemini-vision",
+            fallback_error=gemini_err,
+        )
         res = built["results"]
         pred_cls = res.get("predicted_health_class") or "healthy"
         payload: Dict[str, Any] = {

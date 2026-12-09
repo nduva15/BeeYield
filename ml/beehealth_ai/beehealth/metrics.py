@@ -11,9 +11,10 @@ Computes:
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
+from scipy.optimize import minimize_scalar
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
@@ -30,6 +31,92 @@ class PrdGateThresholds:
     weighted_f1: float = 0.97
     accuracy: float = 0.98
     min_class_f1: float = 0.85
+    max_ece: float = 0.05
+    min_disease_precision: float = 0.92
+
+
+def softmax_with_temperature(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
+    """Numerically stable temperature-scaled softmax over 2D logits."""
+    t = max(0.25, float(temperature))
+    scaled = np.asarray(logits, dtype=np.float64) / t
+    shifted = scaled - np.max(scaled, axis=1, keepdims=True)
+    exps = np.exp(shifted)
+    return exps / np.maximum(np.sum(exps, axis=1, keepdims=True), 1e-12)
+
+
+def fit_temperature_scaling(logits: np.ndarray, y_true: np.ndarray) -> float:
+    """Fits a scalar post-hoc temperature T > 0 minimizing validation NLL (reduces ECE)."""
+    logits_arr = np.asarray(logits, dtype=np.float64)
+    y_arr = np.asarray(y_true, dtype=np.int64)
+    if len(y_arr) == 0:
+        return 1.0
+
+    def nll(temp: float) -> float:
+        p = softmax_with_temperature(logits_arr, temp)
+        p_true = np.clip(p[np.arange(len(y_arr)), y_arr], 1e-12, 1.0)
+        return float(-np.mean(np.log(p_true)))
+
+    res = minimize_scalar(nll, bounds=(0.35, 8.0), method="bounded")
+    return round(float(res.x), 4) if res.success else 1.0
+
+
+def compute_brier_score(probs: np.ndarray, y_true: np.ndarray) -> float:
+    """Multiclass Brier score (lower is better; 0.0 is perfect calibration)."""
+    probs_arr = np.asarray(probs, dtype=np.float64)
+    y_arr = np.asarray(y_true, dtype=np.int64)
+    if len(y_arr) == 0:
+        return 0.0
+    one_hot = np.zeros_like(probs_arr)
+    one_hot[np.arange(len(y_arr)), y_arr] = 1.0
+    return float(np.mean(np.sum((probs_arr - one_hot) ** 2, axis=1)))
+
+
+def evaluate_high_precision_gate(
+    probs: np.ndarray,
+    y_true: np.ndarray,
+    disease_class_indices: Sequence[int],
+    alert_threshold: float = 0.87,
+    uncertain_threshold: float = 0.60,
+) -> Dict[str, Any]:
+    """
+    Evaluates IoT edge high-precision disease gating:
+      - Alert triggered ONLY when argmax is in `disease_class_indices` AND max prob >= `alert_threshold`.
+      - Uncertain predictions (< `uncertain_threshold`) are queued for active-learning review.
+    """
+    probs_arr = np.asarray(probs, dtype=np.float64)
+    y_arr = np.asarray(y_true, dtype=np.int64)
+    if len(y_arr) == 0:
+        return {
+            "alert_threshold": alert_threshold,
+            "uncertain_threshold": uncertain_threshold,
+            "alerts_triggered": 0,
+            "disease_precision_at_threshold": None,
+            "uncertain_logged_count": 0,
+            "uncertain_rate": 0.0,
+        }
+
+    disease_set = set(int(i) for i in disease_class_indices)
+    confs = np.max(probs_arr, axis=1)
+    preds = np.argmax(probs_arr, axis=1)
+
+    is_disease_pred = np.array([int(p) in disease_set for p in preds], dtype=bool)
+    alert_mask = is_disease_pred & (confs >= alert_threshold)
+    alerts_triggered = int(np.sum(alert_mask))
+    if alerts_triggered > 0:
+        tp = int(np.sum(preds[alert_mask] == y_arr[alert_mask]))
+        disease_prec = round(tp / alerts_triggered, 4)
+    else:
+        disease_prec = None
+
+    uncertain_count = int(np.sum(confs < uncertain_threshold))
+    return {
+        "alert_threshold": alert_threshold,
+        "uncertain_threshold": uncertain_threshold,
+        "alerts_triggered": alerts_triggered,
+        "disease_precision_at_threshold": disease_prec,
+        "uncertain_logged_count": uncertain_count,
+        "uncertain_rate": round(uncertain_count / len(y_arr), 4),
+    }
 
 
 def compute_ece(probs: np.ndarray, y_true: np.ndarray, n_bins: int = 10) -> float:
@@ -72,6 +159,9 @@ def evaluate_predictions(
     macro_f1 = float(f1_score(y_true_arr, y_pred, labels=present, average="macro", zero_division=0))
     bal_acc = float(balanced_accuracy_score(y_true_arr, y_pred))
     ece = compute_ece(probs_arr, y_true_arr, n_bins=10)
+    brier = compute_brier_score(probs_arr, y_true_arr)
+    disease_indices = [i for i, n in enumerate(names) if n.lower() != "healthy"]
+    iot_gate = evaluate_high_precision_gate(probs_arr, y_true_arr, disease_indices)
 
     prec, rec, f1s, supp = precision_recall_fscore_support(
         y_true_arr, y_pred, labels=labels, zero_division=0
@@ -97,19 +187,26 @@ def evaluate_predictions(
     cm_norm = np.round(cm / row_sums, 4)
 
     gate = thresholds or PrdGateThresholds()
+    disease_prec_val = iot_gate["disease_precision_at_threshold"]
+    ece_met = round(ece, 4) <= gate.max_ece
     prd_checks = {
         "weighted_f1_met": weighted_f1 >= gate.weighted_f1,
         "accuracy_met": acc >= gate.accuracy,
         "min_class_f1_met": min_class_f1 >= gate.min_class_f1,
+        "ece_met": ece_met,
+        "disease_precision_met": (disease_prec_val is not None and disease_prec_val >= gate.min_disease_precision),
         "all_prd_gates_passed": (
             weighted_f1 >= gate.weighted_f1
             and acc >= gate.accuracy
             and min_class_f1 >= gate.min_class_f1
+            and ece_met
         ),
         "thresholds": {
             "weighted_f1": gate.weighted_f1,
             "accuracy": gate.accuracy,
             "min_class_f1": gate.min_class_f1,
+            "max_ece": gate.max_ece,
+            "min_disease_precision": gate.min_disease_precision,
         },
     }
 
@@ -121,6 +218,8 @@ def evaluate_predictions(
         "balanced_accuracy": round(bal_acc, 4),
         "min_class_f1": round(min_class_f1, 4),
         "ece_10bin": round(ece, 4),
+        "brier_score": round(brier, 4),
+        "iot_precision_gate": iot_gate,
         "per_class": per_class,
         "confusion_matrix": cm.tolist(),
         "confusion_matrix_normalized": cm_norm.tolist(),

@@ -1,0 +1,15 @@
+# BeeHealthAI — Edge YOLO Varroa & Deformed-Wing Detection Dataset Config
+# Train command:
+#   yolo detect train data=configs/varroa_yolo.yaml model=yolov8n.pt epochs=150 imgsz=640 batch=16 patience=30 optimizer=AdamW lr0=0.001 degrees=15
+# Export command:
+#   yolo export model=runs/detect/train/weights/best.pt format=onnx imgsz=640 simplify=True
+
+path: data/varroa_dataset
+train: images/train
+val: images/val
+test: images/test
+
+nc: 2
+names:
+  0: varroa
+  1: deformed_wing
