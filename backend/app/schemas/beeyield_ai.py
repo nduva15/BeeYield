@@ -313,40 +313,75 @@ class ActiveLearningVerifyResponse(BaseModel):
 # ---------------------------------------------------------------------------
 
 
-PhenologyWindowLiteral = Literal["24h", "7d", "30d"]
+PhenologyWindow = Literal["24h", "7d", "30d"]
+PhenologyWindowLiteral = PhenologyWindow
 
 
 class PhenologyDataPointSchema(CamelModel):
+    """Exact camelCase contract for PhenologyDataPoint in HivePhenologyTimeline.tsx."""
+
     timestamp_ms: int = Field(..., alias="timestampMs")
-    # Track 1: PLIP Scale Weight Phenology
+
+    # Track 1: PLIP Scale Weight Phenology (Meikle 25h detrending)
     raw_weight_kg: Optional[float] = Field(default=None, alias="rawWeightKg")
     running_avg_25h_kg: Optional[float] = Field(default=None, alias="runningAvg25hKg")
     wcraw_g_per_day: Optional[float] = Field(default=None, alias="wcrawGPerDay")
     wa_amplitude_kg: Optional[float] = Field(default=None, alias="waAmplitudeKg")
     sudden_exodus_event: bool = Field(default=False, alias="suddenExodusEvent")
     exodus_drop_kg: Optional[float] = Field(default=None, alias="exodusDropKg")
-    # Track 2: ApiSense Brood Thermoregulation
+
+    # Track 2: ApiSense Brood Thermoregulation (Meikle Ta/TI & Ferrari drop)
     brood_temp_c: Optional[float] = Field(default=None, alias="broodTempC")
     external_temp_c: Optional[float] = Field(default=None, alias="externalTempC")
-    thermoregulation_index: Optional[float] = Field(default=None, alias="thermoregulationIndex")
-    ferrari_thermal_drop_event: bool = Field(default=False, alias="ferrariThermalDropEvent")
+    thermoregulation_index: Optional[float] = Field(
+        default=None, alias="thermoregulationIndex"
+    )
+    ferrari_thermal_drop_event: bool = Field(
+        default=False, alias="ferrariThermalDropEvent"
+    )
+
     # Track 3: Edge Sound v5.0 Bioacoustics
     audio_drift_z: Optional[float] = Field(default=None, alias="audioDriftZ")
     aci: Optional[float] = None
     adi: Optional[float] = None
     audio_rejected: bool = Field(default=False, alias="audioRejected")
-    audio_rejection_reason: Optional[str] = Field(default=None, alias="audioRejectionReason")
-    ferrari_swarm_500hz_event: bool = Field(default=False, alias="ferrariSwarm500HzEvent")
+    audio_rejection_reason: Optional[str] = Field(
+        default=None, alias="audioRejectionReason"
+    )
+    ferrari_swarm_500hz_event: bool = Field(
+        default=False, alias="ferrariSwarm500HzEvent"
+    )
     michelsen_piping_event: bool = Field(default=False, alias="michelsenPipingEvent")
+
     # Track 4: BeeVision v3.0 Entrance & Comb Visual Biometrics
-    ile_mites_per_100_bees: Optional[float] = Field(default=None, alias="ileMitesPer100Bees")
-    forager_flux_per_min: Optional[float] = Field(default=None, alias="foragerFluxPerMin")
+    ile_mites_per_100_bees: Optional[float] = Field(
+        default=None, alias="ileMitesPer100Bees"
+    )
+    forager_flux_per_min: Optional[float] = Field(
+        default=None, alias="foragerFluxPerMin"
+    )
     pollen_return_pct: Optional[float] = Field(default=None, alias="pollenReturnPct")
     brood_solidity_pct: Optional[float] = Field(default=None, alias="broodSolidityPct")
 
 
+class ActiveDecisionSummarySchema(CamelModel):
+    decision_id: str = Field(..., alias="decisionId")
+    status: str
+    severity: str
+    fused_probability: float = Field(..., alias="fusedProbability")
+    active_modalities: List[str] = Field(..., alias="activeModalities")
+    corroborated: bool
+    recommended_action: str = Field(..., alias="recommendedAction")
+    evaluated_at_iso: str = Field(..., alias="evaluatedAtIso")
+
+
 class HiveAnalysisTimelineResponseSchema(CamelModel):
     hive_id: str = Field(..., alias="hiveId")
-    window: PhenologyWindowLiteral
-    bucket_minutes: int = Field(..., alias="bucketMinutes")
+    window: PhenologyWindow
+    bucket_stride: str = Field(..., alias="bucketStride")
+    window_start_iso: str = Field(..., alias="windowStartIso")
+    window_end_iso: str = Field(..., alias="windowEndIso")
+    active_decision: Optional[ActiveDecisionSummarySchema] = Field(
+        default=None, alias="activeDecision"
+    )
     points: List[PhenologyDataPointSchema]

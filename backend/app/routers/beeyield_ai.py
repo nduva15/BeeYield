@@ -12,15 +12,17 @@ Endpoints:
 from __future__ import annotations
 
 import base64
+from datetime import datetime
 import io
 from pathlib import Path
 import sys
 import time
-from typing import List, Optional
+from typing import AsyncIterator, List, Optional
 import uuid
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 import numpy as np
+from sqlalchemy.ext.asyncio import AsyncSession
 
 _BACKEND_DIR = str(Path(__file__).resolve().parents[2])
 _REPO_ROOT = str(Path(__file__).resolve().parents[3])
@@ -34,6 +36,7 @@ except ImportError:  # pragma: no cover
     Image = None  # type: ignore
 
 try:
+    from app.repositories.timeline_query import fetch_hive_analysis_timeline
     from app.schemas.beeyield_ai import (
         ActiveLearningVerifyRequest,
         ActiveLearningVerifyResponse,
@@ -53,7 +56,7 @@ try:
         MiteCropEvidenceSchema,
         OpticalGateTier,
         PhenologyDataPointSchema,
-        PhenologyWindowLiteral,
+        PhenologyWindow,
         QueenAnalysisSchema,
     )
     from app.services.beeyield_ai_state import (
@@ -61,6 +64,7 @@ try:
         get_beeyield_ai_service,
     )
 except ImportError:  # pragma: no cover
+    from backend.app.repositories.timeline_query import fetch_hive_analysis_timeline
     from backend.app.schemas.beeyield_ai import (
         ActiveLearningVerifyRequest,
         ActiveLearningVerifyResponse,
@@ -80,7 +84,7 @@ except ImportError:  # pragma: no cover
         MiteCropEvidenceSchema,
         OpticalGateTier,
         PhenologyDataPointSchema,
-        PhenologyWindowLiteral,
+        PhenologyWindow,
         QueenAnalysisSchema,
     )
     from backend.app.services.beeyield_ai_state import (
@@ -628,8 +632,21 @@ def submit_active_learning_verification(
     )
 
 
+async def get_ro_db_session() -> AsyncIterator[AsyncSession]:
+    """
+    Dependency placeholder for the CloudNativePG `-ro` AsyncSession factory
+    (configured with `statement_cache_size=0` for PgBouncer transaction pooling).
+    Override in `backend/app/main.py` or pytest fixtures.
+    """
+    raise HTTPException(
+        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+        detail="Read-only PostgreSQL session factory not wired.",
+    )
+    yield  # pragma: no cover
+
+
 # ---------------------------------------------------------------------------
-# Endpoint 5: Synchronized 4-Track Hive Phenology Timeline
+# Endpoint 5: Synchronized 4-Track Hive Phenology Timeline (PRD-07)
 # ---------------------------------------------------------------------------
 
 
@@ -637,18 +654,24 @@ def submit_active_learning_verification(
     "/hives/{hive_id}/analysis-timeline",
     response_model=HiveAnalysisTimelineResponseSchema,
     response_model_by_alias=True,
-    summary="Fetch downsampled synchronized 4-track hive phenology timeline",
+    summary="Fetch date_bin downsampled 4-track phenology timeline for a hive",
 )
-def get_hive_analysis_timeline(
+async def get_hive_analysis_timeline(
     hive_id: str,
-    window: PhenologyWindowLiteral = Query(default="7d"),
-    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    window: PhenologyWindow = Query(
+        default="7d",
+        description="Downsampling window: 24h (10m), 7d (1h), or 30d (3h).",
+    ),
+    end_at: Optional[datetime] = Query(
+        default=None,
+        description="Optional UTC upper bound for historical replay; defaults to now.",
+    ),
+    ro_db: AsyncSession = Depends(get_ro_db_session),
     _actor: str = Depends(require_authenticated_actor),
 ) -> HiveAnalysisTimelineResponseSchema:
-    bucket_min, points = svc.get_analysis_timeline(hive_id=hive_id, window=window)
-    return HiveAnalysisTimelineResponseSchema(
-        hiveId=hive_id,
+    return await fetch_hive_analysis_timeline(
+        ro_db=ro_db,
+        hive_id=hive_id,
         window=window,
-        bucketMinutes=bucket_min,
-        points=points,
+        end_at=end_at,
     )

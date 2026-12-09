@@ -26,9 +26,12 @@ Covers:
 from __future__ import annotations
 
 import base64
+from datetime import datetime, timedelta, timezone
 import io
 import math
-from typing import Callable, List, Optional
+from types import SimpleNamespace
+from typing import Any, Callable, List, Optional
+import uuid
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -36,7 +39,10 @@ import numpy as np
 from PIL import Image
 import pytest
 
-from backend.app.routers.beeyield_ai import router as beeyield_ai_router
+from backend.app.routers.beeyield_ai import (
+    get_ro_db_session,
+    router as beeyield_ai_router,
+)
 from backend.app.services.beeyield_ai_state import (
     BeeYieldAIService,
     CLINICAL_DISCLOSURE_BY_LOCALE,
@@ -532,3 +538,183 @@ class TestActiveLearningVerifyEndpoint:
             assert body["coloss_wash_infestation_pct"] == pytest.approx(
                 expected_pct, abs=0.01
             )
+
+
+class _StubMappingsResult:
+    def __init__(self, rows: List[dict[str, Any]]) -> None:
+        self._rows = rows
+
+    def mappings(self) -> "_StubMappingsResult":
+        return self
+
+    def all(self) -> List[dict[str, Any]]:
+        return self._rows
+
+
+class _StubScalarResult:
+    def __init__(self, value: Any) -> None:
+        self._value = value
+
+    def scalar_one_or_none(self) -> Any:
+        return self._value
+
+
+class _StubReadOnlySession:
+    def __init__(self, rows: List[dict[str, Any]], latest_decision: Any = None) -> None:
+        self._rows = rows
+        self._latest_decision = latest_decision
+        self.calls: List[tuple[Any, Any]] = []
+
+    async def execute(self, statement: Any, params: Any = None) -> Any:
+        self.calls.append((statement, params))
+        if len(self.calls) == 1:
+            return _StubMappingsResult(self._rows)
+        return _StubScalarResult(self._latest_decision)
+
+
+class TestHiveAnalysisTimelineEndpoint:
+    def test_returns_503_when_ro_db_session_not_wired(self) -> None:
+        client = _build_test_client(BeeYieldAIService())
+        resp = client.get("/api/v1/hives/KBZ-KTBH-042/analysis-timeline?window=7d")
+        assert resp.status_code == 503
+
+    @pytest.mark.parametrize(
+        ("window", "expected_stride", "expected_td"),
+        [
+            ("24h", "10 minutes", timedelta(minutes=10)),
+            ("7d", "1 hour", timedelta(hours=1)),
+            ("30d", "3 hours", timedelta(hours=3)),
+        ],
+    )
+    def test_returns_camel_case_phenology_timeline_and_active_decision(
+        self,
+        window: str,
+        expected_stride: str,
+        expected_td: timedelta,
+    ) -> None:
+        decision_id = uuid.uuid4()
+        eval_ts = datetime(2026, 12, 9, 10, 30, tzinfo=timezone.utc)
+        rows = [
+            {
+                "timestamp_ms": 1765272000000,
+                "raw_weight_kg": 28.4567,
+                "running_avg_25h_kg": 28.4123,
+                "wcraw_g_per_day": -42.54,
+                "wa_amplitude_kg": 0.1456,
+                "sudden_exodus_event": True,
+                "exodus_drop_kg": -1.425,
+                "brood_temp_c": 34.812,
+                "external_temp_c": 29.456,
+                "thermoregulation_index": 0.8765,
+                "ferrari_thermal_drop_event": True,
+                "audio_drift_z": 2.914,
+                "aci": 162.345,
+                "adi": 0.7429,
+                "audio_rejected": False,
+                "audio_rejection_reason": None,
+                "ferrari_swarm_500hz_event": True,
+                "michelsen_piping_event": False,
+                "ile_mites_per_100_bees": 2.419,
+                "forager_flux_per_min": 44.67,
+                "pollen_return_pct": 18.26,
+                "brood_solidity_pct": 81.44,
+            },
+            {
+                "timestamp_ms": 1765275600000,
+                "raw_weight_kg": 27.01,
+                "running_avg_25h_kg": 28.35,
+                "wcraw_g_per_day": None,
+                "wa_amplitude_kg": None,
+                "sudden_exodus_event": False,
+                "exodus_drop_kg": None,
+                "brood_temp_c": 34.9,
+                "external_temp_c": 22.1,
+                "thermoregulation_index": 0.91,
+                "ferrari_thermal_drop_event": False,
+                "audio_drift_z": None,
+                "aci": None,
+                "adi": None,
+                "audio_rejected": True,
+                "audio_rejection_reason": "wind_rain_gate",
+                "ferrari_swarm_500hz_event": False,
+                "michelsen_piping_event": False,
+                "ile_mites_per_100_bees": None,
+                "forager_flux_per_min": None,
+                "pollen_return_pct": None,
+                "brood_solidity_pct": None,
+            },
+        ]
+        latest_dec = SimpleNamespace(
+            decision_id=decision_id,
+            status="swarm_urgent",
+            severity="urgent_sms",
+            fused_prob=0.91234,
+            active_modalities=["weight", "thermal", "sound"],
+            corroborated=True,
+            recommended_action="Inspect queen cells and prepare swarm trap.",
+            evaluated_at=eval_ts,
+        )
+        stub_db = _StubReadOnlySession(rows=rows, latest_decision=latest_dec)
+
+        app = FastAPI()
+        app.include_router(beeyield_ai_router)
+
+        async def _override_ro_db():
+            yield stub_db
+
+        app.dependency_overrides[get_ro_db_session] = _override_ro_db
+        client = TestClient(app)
+
+        resp = client.get(
+            f"/api/v1/hives/KBZ-KTBH-042/analysis-timeline?window={window}&end_at=2026-12-09T12:00:00Z"
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+
+        assert body["hiveId"] == "KBZ-KTBH-042"
+        assert body["window"] == window
+        assert body["bucketStride"] == expected_stride
+        assert body["windowEndIso"] == "2026-12-09T12:00:00+00:00"
+
+        # Verify SQL bind parameters passed to date_bin query
+        _, sql_params = stub_db.calls[0]
+        assert sql_params["hive_id"] == "KBZ-KTBH-042"
+        assert sql_params["bucket_stride"] == expected_td
+
+        # Active decision camelCase contract
+        dec = body["activeDecision"]
+        assert dec["decisionId"] == str(decision_id)
+        assert dec["status"] == "swarm_urgent"
+        assert dec["severity"] == "urgent_sms"
+        assert dec["fusedProbability"] == 0.9123
+        assert dec["activeModalities"] == ["weight", "thermal", "sound"]
+        assert dec["corroborated"] is True
+        assert dec["evaluatedAtIso"] == "2026-12-09T10:30:00+00:00"
+
+        # Bucket 1: full 4-track camelCase + rounding
+        p0 = body["points"][0]
+        assert p0["timestampMs"] == 1765272000000
+        assert p0["rawWeightKg"] == 28.457
+        assert p0["runningAvg25hKg"] == 28.412
+        assert p0["wcrawGPerDay"] == -42.5
+        assert p0["waAmplitudeKg"] == 0.146
+        assert p0["suddenExodusEvent"] is True
+        assert p0["exodusDropKg"] == -1.43
+        assert p0["broodTempC"] == 34.81
+        assert p0["thermoregulationIndex"] == 0.876
+        assert p0["ferrariThermalDropEvent"] is True
+        assert p0["audioDriftZ"] == 2.91
+        assert p0["ferrariSwarm500HzEvent"] is True
+        assert p0["ileMitesPer100Bees"] == 2.42
+        assert p0["pollenReturnPct"] == 18.3
+        assert p0["broodSolidityPct"] == 81.4
+
+        # Bucket 2: nighttime camera sleep NULL preservation + rejected audio bucket
+        p1 = body["points"][1]
+        assert p1["audioRejected"] is True
+        assert p1["audioRejectionReason"] == "wind_rain_gate"
+        assert p1["audioDriftZ"] is None
+        assert p1["ileMitesPer100Bees"] is None
+        assert p1["foragerFluxPerMin"] is None
+        assert p1["pollenReturnPct"] is None
+        assert p1["broodSolidityPct"] is None
