@@ -23,6 +23,25 @@ export interface DiseaseIndicator {
     severity: 'Low' | 'Medium' | 'High' | 'Critical' | string;
 }
 
+export interface OpticalQualityReport {
+    sharpness_tenengrad: number;
+    glare_pct: number;
+    shadow_pct: number;
+    quality_score: number;
+    gate_passed: boolean;
+    warnings: string[];
+}
+
+export interface ScientificMetrics {
+    optical_quality: OpticalQualityReport;
+    varroa_ile_pct: number;
+    varroa_ci_95_pct: [number, number] | number[];
+    mean_entropy_bits: number;
+    coloss_tier: string;
+    coloss_protocol: string;
+    clinical_disclosure: string;
+}
+
 export interface AnalysisResults {
     bee_count: number;
     health_status: 'Healthy' | 'Warning' | 'Critical' | 'Unknown' | string;
@@ -31,6 +50,7 @@ export interface AnalysisResults {
     detections: BeeDetection[];
     disease_indicators: DiseaseIndicator[];
     recommendations: string[];
+    scientific_metrics?: ScientificMetrics | null;
     predicted_health_class?: string | null;
     predicted_health_display_name?: string | null;
     health_probabilities?: Record<string, number> | null;

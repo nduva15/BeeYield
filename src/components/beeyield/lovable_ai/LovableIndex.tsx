@@ -879,6 +879,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                     <BeeVisionDotCanvas
                       imageUrl={msg.imagePreview}
                       detections={msg.beeVisionResult.results.detections || []}
+                      scientificMetrics={msg.beeVisionResult.results.scientific_metrics}
                       overlayMode="dots_and_boxes"
                       maxHeightClass="max-h-64"
                       showLegend={true}

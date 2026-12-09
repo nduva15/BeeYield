@@ -755,6 +755,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 <BeeVisionDotCanvas
                   imageUrl={scanPreviewUrl}
                   detections={scanResult?.results?.detections || []}
+                  scientificMetrics={scanResult?.results?.scientific_metrics}
                   overlayMode={overlayMode}
                   showLegend={true}
                 />

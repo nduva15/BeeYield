@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import type { BeeDetection, ImageAnalysisResponse } from '@/services/imageAnalysisService';
+import type { BeeDetection, ImageAnalysisResponse, ScientificMetrics } from '@/services/imageAnalysisService';
 
 export type VisionOverlayMode = 'dots' | 'dots_and_boxes' | 'boxes' | 'none';
 
@@ -63,18 +63,30 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
       .map(([lbl, cnt]) => `${cnt}× ${lbl}`)
       .join(', ') || '0 markers';
 
-  return [
-    `[BeeVision CV Analysis]`,
-    `Health Score: ${r.health_score}/100 (${r.health_status})`,
-    `Detections: ${r.bee_count} (${dotSummary})`,
-    `Disease/Colony Indicators: ${diseaseLine}`,
-    `Top Recommendations: ${(r.recommendations || []).slice(0, 2).join(' | ')}`,
-  ].join('\n');
+  const sci = r.scientific_metrics;
+  const lines = [
+    `[BeeVision Scientific CV Report]`,
+    `Colony Health Score: ${r.health_score}/100 (${r.health_status})`,
+    `Spatial Markers: ${r.bee_count} (${dotSummary})`,
+    `Disease / Colony Indicators: ${diseaseLine}`,
+  ];
+  if (sci) {
+    lines.push(
+      `Optical Quality Gate: ${sci.optical_quality.gate_passed ? 'PASS' : 'WARN'} (Tenengrad=${sci.optical_quality.sharpness_tenengrad}, Glare=${sci.optical_quality.glare_pct}%, Q=${sci.optical_quality.quality_score})`,
+      `Varroa ILE: ${sci.varroa_ile_pct}% (95% Wilson CI: ${sci.varroa_ci_95_pct[0]}%–${sci.varroa_ci_95_pct[1]}%) | Entropy: ${sci.mean_entropy_bits} bits`,
+      `COLOSS BeeBook Tier: ${sci.coloss_tier} — ${sci.coloss_protocol}`,
+      `Clinical Disclosure: ${sci.clinical_disclosure}`
+    );
+  } else {
+    lines.push(`Top Recommendations: ${(r.recommendations || []).slice(0, 2).join(' | ')}`);
+  }
+  return lines.join('\n');
 }
 
 interface BeeVisionDotCanvasProps {
   imageUrl: string;
   detections: BeeDetection[];
+  scientificMetrics?: ScientificMetrics | null;
   overlayMode?: VisionOverlayMode;
   maxHeightClass?: string;
   showLegend?: boolean;
@@ -83,6 +95,7 @@ interface BeeVisionDotCanvasProps {
 export default function BeeVisionDotCanvas({
   imageUrl,
   detections,
+  scientificMetrics,
   overlayMode = 'dots_and_boxes',
   maxHeightClass = 'max-h-[460px]',
   showLegend = true,
@@ -136,14 +149,22 @@ export default function BeeVisionDotCanvas({
           ctx.fillStyle = style.halo;
           ctx.fill();
 
-          // Crisp colored dot with white ring
+          // Crisp colored dot with confidence-aware ring (solid >= 75%, dashed amber if uncertain)
+          const detConf = (det.health_confidence ?? det.confidence) || 0;
           ctx.beginPath();
           ctx.arc(cx, cy, dotRadius, 0, Math.PI * 2);
           ctx.fillStyle = style.color;
           ctx.fill();
           ctx.lineWidth = Math.max(2, Math.round(dotRadius * 0.22));
-          ctx.strokeStyle = '#ffffff';
+          if (detConf < 0.75) {
+            ctx.setLineDash([4, 3]);
+            ctx.strokeStyle = '#fde047';
+          } else {
+            ctx.setLineDash([]);
+            ctx.strokeStyle = '#ffffff';
+          }
           ctx.stroke();
+          ctx.setLineDash([]);
 
           // Index number inside dot
           ctx.fillStyle = '#ffffff';
@@ -186,6 +207,39 @@ export default function BeeVisionDotCanvas({
               <span>{cat.label}</span>
             </span>
           ))}
+          <span className="inline-flex items-center gap-1.5 text-amber-500">
+            <span className="w-2.5 h-2.5 rounded-full inline-block border border-dashed border-amber-400 shrink-0" />
+            <span>Uncertain (&lt;75% conf)</span>
+          </span>
+        </div>
+      )}
+      {scientificMetrics && (
+        <div className="rounded-xl border border-border bg-muted/25 p-3 space-y-2 text-[11px]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`px-2 py-0.5 rounded-full font-semibold border ${
+                scientificMetrics.optical_quality.gate_passed
+                  ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
+              }`}
+            >
+              Optical Gate: {scientificMetrics.optical_quality.gate_passed ? 'PASS' : 'WARN'} (Tenengrad{' '}
+              {scientificMetrics.optical_quality.sharpness_tenengrad} • Glare {scientificMetrics.optical_quality.glare_pct}%)
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-foreground">
+              Varroa ILE: {scientificMetrics.varroa_ile_pct}% (95% CI {scientificMetrics.varroa_ci_95_pct[0]}–{scientificMetrics.varroa_ci_95_pct[1]}%)
+            </span>
+            <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-muted-foreground">
+              H={scientificMetrics.mean_entropy_bits} bits
+            </span>
+          </div>
+          <p className="text-foreground font-medium">
+            COLOSS Tier: <span className="text-amber-500">{scientificMetrics.coloss_tier}</span> —{' '}
+            <span className="font-normal text-muted-foreground">{scientificMetrics.coloss_protocol}</span>
+          </p>
+          <p className="text-[10px] text-muted-foreground leading-snug border-t border-border/60 pt-1.5">
+            {scientificMetrics.clinical_disclosure}
+          </p>
         </div>
       )}
     </div>
