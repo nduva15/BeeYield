@@ -219,10 +219,12 @@ def quantize_onnx_static_int8_qdq(
 
 
 def generate_sahi_tiles(
-    image_or_h: Union[Image.Image, int],
+    image_or_h: Optional[Union[Image.Image, int]] = None,
     img_w: Optional[int] = None,
     tile_size: int = 640,
     overlap_ratio: float = 0.20,
+    *,
+    img_h: Optional[int] = None,
 ) -> List[Any]:
     """
     PRD v3.0 / PRD-02 Mode B SAHI Tiling (640x640, 20% overlap): preserves native
@@ -251,7 +253,7 @@ def generate_sahi_tiles(
                 tiles.append({"x1": x, "y1": y, "x2": x2, "y2": y2, "tile": rgb.crop((x, y, x2, y2))})
         return tiles
 
-    h = int(image_or_h)
+    h = int(img_h if img_h is not None else (image_or_h if image_or_h is not None else tile_size))
     w = int(img_w if img_w is not None else h)
     if h <= tile_size and w <= tile_size:
         return [(0, 0, w, h)]
@@ -875,7 +877,7 @@ def extract_native_bee_crop(
     frame_rgb: np.ndarray,
     box: DetectionBox,
     out_size: int = 128,
-    margin_ratio: float = 0.12,
+    margin_ratio: float = 0.08,
 ) -> np.ndarray:
     h, w = frame_rgb.shape[:2]
     cx, cy = box.centroid
