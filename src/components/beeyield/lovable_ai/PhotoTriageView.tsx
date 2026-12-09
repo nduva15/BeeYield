@@ -21,6 +21,7 @@ import {
   Check,
   AlertTriangle,
   ScanEye,
+  Download,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
@@ -330,6 +331,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
   const [hiveType, setHiveType] = useState<"Langstroth" | "KTBH" | "Kenyan Log" | "Orchard / Crop">("Langstroth");
   const [ambientTemp, setAmbientTemp] = useState("");
   const [county, setCounty] = useState("");
+  const [supersOn, setSupersOn] = useState(true);
   const [report, setReport] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -377,6 +379,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
     const focusText = (customFocus || note).trim();
     const fieldMeta = [
       `System/Subject: ${hiveType}`,
+      `Honey Supers On (Flow Safety Lock): ${supersOn ? "YES — STRICT ZERO-SYNTHETIC-MITICIDE RULE APPLIES" : "NO — Off-flow organic/registered IPM permitted"}`,
       ambientTemp.trim() ? `Ambient Temp: ${ambientTemp.trim()}°C` : null,
       county.trim() ? `East African County/Region: ${county.trim()}` : null,
       `Optical Quality Gate: ${photo.optical.verdict} (Sharpness ${photo.optical.sharpnessScore}/100, Luminance ${photo.optical.brightnessScore}/100, ${photo.width}x${photo.height}px)`,
@@ -451,6 +454,36 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
     } catch {
       toast.error(lang === "sw" ? "Imeshindikana kunakili" : "Could not copy report");
     }
+  };
+
+  const downloadReport = () => {
+    if (!report.trim()) return;
+    const header = [
+      `# BeeYield BeeVision — Scientific Apiculture Report`,
+      `- **Generated:** ${new Date().toISOString()}`,
+      `- **Diagnostic Mode:** ${activeCopy.label}`,
+      `- **System / Subject:** ${hiveType}`,
+      `- **Honey-Flow Safety Lock (Supers On):** ${supersOn ? "YES (Zero-Synthetic-Miticide)" : "NO (Off-Flow)"}`,
+      ambientTemp.trim() ? `- **Ambient Temp:** ${ambientTemp.trim()}°C` : null,
+      county.trim() ? `- **County / Region:** ${county.trim()}` : null,
+      photo
+        ? `- **Optical Quality Gate:** ${photo.optical.verdict} (Sharpness ${photo.optical.sharpnessScore}/100, Luminance ${photo.optical.brightnessScore}/100, ${photo.width}x${photo.height}px)`
+        : null,
+      "",
+      "---",
+      "",
+      report,
+    ]
+      .filter((l) => l !== null)
+      .join("\n");
+    const blob = new Blob([header], { type: "text/markdown;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `beeyield-beevision-${mode}-${new Date().toISOString().slice(0, 10)}.md`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(lang === "sw" ? "Ripoti ya kisayansi imepakuliwa (.md)" : "Scientific report downloaded (.md)");
   };
 
   const deleteScan = (id: string) => {
@@ -658,6 +691,30 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                 />
               </div>
 
+              {/* Honey-Flow Safety Lock Toggle */}
+              <button
+                type="button"
+                onClick={() => setSupersOn((v) => !v)}
+                className={`w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold transition-colors ${
+                  supersOn
+                    ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-800 dark:text-emerald-300"
+                    : "bg-muted/40 border-border text-muted-foreground"
+                }`}
+              >
+                <span>
+                  {lang === "sw"
+                    ? supersOn
+                      ? "🛡️ Msimu wa Asali (Supers On) — Hakuna Kemikali"
+                      : "Nje ya Msimu wa Asali (Supers Off)"
+                    : supersOn
+                      ? "🛡️ Honey Supers On — Zero-Synthetic-Miticide Lock"
+                      : "Off-Flow (Honey Supers Off)"}
+                </span>
+                <span className="text-[10px] font-bold uppercase opacity-80">
+                  {supersOn ? "ON" : "OFF"}
+                </span>
+              </button>
+
               <input
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
@@ -785,7 +842,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                   </h3>
                 </div>
                 {report && (
-                  <div className="flex items-center gap-1.5">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <button
                       type="button"
                       onClick={() => void copyReport()}
@@ -793,6 +850,15 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                     >
                       {copied ? <Check className="w-3.5 h-3.5 text-emerald-500" /> : <Copy className="w-3.5 h-3.5" />}
                       {copied ? (lang === "sw" ? "Imenakiliwa" : "Copied") : lang === "sw" ? "Nakili" : "Copy"}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={downloadReport}
+                      className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 transition-colors"
+                      title="Export Markdown scientific report"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {lang === "sw" ? "Pakua (.md)" : "Export .md"}
                     </button>
                     <button
                       type="button"

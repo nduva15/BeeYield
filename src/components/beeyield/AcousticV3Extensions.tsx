@@ -8,6 +8,7 @@ import {
     Sparkles,
     Layers,
     ShieldCheck,
+    Download,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabaseBeeYield, supabaseShop } from '@/lib/supabase';
@@ -67,12 +68,15 @@ export const AcousticDomainControls: React.FC<{
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
             <span className="font-bold text-foreground flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
-                Edge v3 Domain Conditioning
+                Edge v4 Domain Conditioning &amp; Provenance
             </span>
             <span className="font-mono text-[10px] text-muted-foreground">
                 Engine: {runtimeStatus.engine} ({runtimeStatus.version})
                 {runtimeStatus.lohoBenchmark
-                    ? ` · LOHO F1 ${(runtimeStatus.lohoBenchmark.macroF1 * 100).toFixed(1)}%`
+                    ? ` · LOHO PR-AUC ${(runtimeStatus.lohoBenchmark.macroPrAuc * 100).toFixed(1)}% · ECE ${runtimeStatus.lohoBenchmark.ece10Bin.toFixed(3)}`
+                    : ''}
+                {runtimeStatus.beeGateBenchmark
+                    ? ` · TBON Gate ${(runtimeStatus.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}%`
                     : ''}
             </span>
         </div>
@@ -314,18 +318,74 @@ export const GroundTruthVerificationCard: React.FC<{
         }
     };
 
+    const handleExportScientificReport = () => {
+        const md = [
+            `# BeeYield BeeSound — Scientific Acoustic Field Report`,
+            `- **Hive:** ${hiveLabel}`,
+            `- **Timestamp:** ${new Date().toISOString()}`,
+            `- **Engine:** ${runtimeStatus.engine} (${runtimeStatus.version})`,
+            runtimeStatus.lohoBenchmark
+                ? `- **Hive-Disjoint LOHO Benchmark:** Macro-F1 ${(runtimeStatus.lohoBenchmark.macroF1 * 100).toFixed(1)}%, PR-AUC ${(runtimeStatus.lohoBenchmark.macroPrAuc * 100).toFixed(1)}%, ECE ${runtimeStatus.lohoBenchmark.ece10Bin.toFixed(3)} (${runtimeStatus.lohoBenchmark.windowCount.toLocaleString()} windows across ${runtimeStatus.lohoBenchmark.hiveCount} hives)`
+                : null,
+            runtimeStatus.beeGateBenchmark
+                ? `- **TBON Bee/Non-Bee Gate:** PR-AUC ${(runtimeStatus.beeGateBenchmark.lohoPrAuc * 100).toFixed(1)}% (${runtimeStatus.beeGateBenchmark.clipCount.toLocaleString()} clips)`
+                : null,
+            `- **Context:** ${conditioning.hiveType || 'Langstroth'} · *${conditioning.subspecies || 'apis_mellifera_scutellata'}* · Mic: ${conditioning.micPlacement || 'entrance'}${typeof conditioning.ambientTempC === 'number' ? ` · ${conditioning.ambientTempC}°C` : ''}`,
+            ``,
+            `## Quantitative Biomarkers`,
+            `| Biomarker | Measured | Reference / Threshold |`,
+            `|---|---|---|`,
+            `| Predicted State | **${analysis.health.inconclusive ? 'Inconclusive' : analysis.health.state}** (${Math.round(analysis.health.confidence * 100)}%) | Calibrated probability |`,
+            `| Fundamental Wingbeat (f0) | ${analysis.aggregate.fundamentalHz} ± ${analysis.aggregate.fundamentalIqrHz} Hz | 180–285 Hz (*A. m. scutellata*) |`,
+            `| Harmonic-to-Noise Ratio (HNR) | ${analysis.aggregate.hnrDb} dB | >= 6.0 dB |`,
+            `| OSBH 500/250 Hz Ratio | ${analysis.osbh.ratio} | >= 0.60 queen-missing alert |`,
+            `| Queen Piping | ${analysis.piping.detected ? `${analysis.piping.tootingEvents} tooting / ${analysis.piping.quackingEvents} quacking` : 'None'} | 320–550 Hz / 200–355 Hz |`,
+            `| Defensive Hissing | ${analysis.hissing.detected ? `${analysis.hissing.events} bursts` : 'None'} | 1.5–8 kHz broadband |`,
+            `| Signal Quality | ${analysis.quality.qualityGrade} (SNR ${analysis.quality.snrDb} dB, clipping ${(analysis.quality.clippingRatio * 100).toFixed(1)}%) | SNR >= 4 dB |`,
+            ``,
+            `## Peer-Reviewed References`,
+            `- Michelsen et al. (1986) — Queen piping harmonic structure in *Apis mellifera*.`,
+            `- Ferrari et al. (2008, *Comput. Electron. Agric.*) — Swarming acoustic frequency shifts.`,
+            `- Nolasco et al. (2019, *IEEE/ACM TASLP* — NU-Hive) & Terenzi et al. (2020, *Ecol. Inform.* — OSBH).`,
+            `- Hepburn & Radloff (1998) — *Apis mellifera scutellata* bioacoustics & swarming ecology.`,
+            `- Dietemann et al. (2013, *COLOSS BEEBOOK*) — Physical brood & Varroa verification standards.`,
+        ]
+            .filter((line) => line !== null)
+            .join('\n');
+
+        const blob = new Blob([md], { type: 'text/markdown;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `beeyield-beesound-${hiveLabel.toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${new Date().toISOString().slice(0, 10)}.md`;
+        a.click();
+        URL.revokeObjectURL(url);
+        toast.success('Scientific acoustic report downloaded (.md)');
+    };
+
     return (
         <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
-            <div className="flex items-center gap-2">
-                <ClipboardCheck className="w-4 h-4 text-[#1B9157]" />
-                <div>
-                    <h4 className="text-xs font-bold text-foreground">
-                        Verify Physical Finding (Active Learning Loop)
-                    </h4>
-                    <p className="text-[11px] text-muted-foreground">
-                        Label what you observed in the brood frames to calibrate future East African LOHO accuracy.
-                    </p>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                    <ClipboardCheck className="w-4 h-4 text-[#1B9157]" />
+                    <div>
+                        <h4 className="text-xs font-bold text-foreground">
+                            Verify Physical Finding (Active Learning Loop)
+                        </h4>
+                        <p className="text-[11px] text-muted-foreground">
+                            Label what you observed in the brood frames to calibrate future East African LOHO accuracy.
+                        </p>
+                    </div>
                 </div>
+                <button
+                    type="button"
+                    onClick={handleExportScientificReport}
+                    className="h-8 px-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
+                    title="Download Markdown scientific acoustic report"
+                >
+                    <Download className="w-3.5 h-3.5" />
+                    Export Report (.md)
+                </button>
             </div>
 
             {saved ? (
