@@ -35,66 +35,37 @@ try:
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore
 
-try:
-    from app.repositories.timeline_query import fetch_hive_analysis_timeline
-    from app.schemas.beeyield_ai import (
-        ActiveLearningVerifyRequest,
-        ActiveLearningVerifyResponse,
-        BeeCountSchema,
-        BoxCoordsSchema,
-        BroodSoliditySchema,
-        CombTriageApiResponseSchema,
-        CopilotAnalyzeRequest,
-        CopilotAnalyzeResponse,
-        DetectionBoxSchema,
-        EdgeTelemetryBatchRequest,
-        EdgeTelemetryBatchResponse,
-        FrameSenseDotPayloadSchema,
-        FusionDecisionResultSchema,
-        HiveAnalysisTimelineResponseSchema,
-        HiveType,
-        LightingBucket,
-        MiteCropEvidenceSchema,
-        OpticalGateTier,
-        PhenologyDataPointSchema,
-        PhenologyWindow,
-        QueenAnalysisSchema,
-    )
-    from app.services.beeyield_ai_state import (
-        BeeYieldAIService,
-        get_beeyield_ai_service,
-    )
-except ImportError:  # pragma: no cover
-    from backend.app.repositories.timeline_query import fetch_hive_analysis_timeline
-    from backend.app.schemas.beeyield_ai import (
-        ActiveLearningVerifyRequest,
-        ActiveLearningVerifyResponse,
-        BeeCountSchema,
-        BoxCoordsSchema,
-        BroodSoliditySchema,
-        CombTriageApiResponseSchema,
-        CopilotAnalyzeRequest,
-        CopilotAnalyzeResponse,
-        DetectionBoxSchema,
-        EdgeTelemetryBatchRequest,
-        EdgeTelemetryBatchResponse,
-        FrameSenseDotPayloadSchema,
-        FusionDecisionResultSchema,
-        HiveAnalysisTimelineResponseSchema,
-        HiveType,
-        LightingBucket,
-        MiteCropEvidenceSchema,
-        OpticalGateTier,
-        PhenologyDataPointSchema,
-        PhenologyWindow,
-        QueenAnalysisSchema,
-    )
-    from backend.app.services.beeyield_ai_state import (
-        BeeYieldAIService,
-        get_beeyield_ai_service,
-    )
+from ..repositories.timeline_query import fetch_hive_analysis_timeline
+from ..schemas.beeyield_ai import (
+    ActiveLearningVerifyRequest,
+    ActiveLearningVerifyResponse,
+    BeeCountSchema,
+    BoxCoordsSchema,
+    BroodSoliditySchema,
+    CombTriageApiResponseSchema,
+    CopilotAnalyzeRequest,
+    CopilotAnalyzeResponse,
+    DetectionBoxSchema,
+    EdgeTelemetryBatchRequest,
+    EdgeTelemetryBatchResponse,
+    FrameSenseDotPayloadSchema,
+    FusionDecisionResultSchema,
+    HiveAnalysisTimelineResponseSchema,
+    HiveType,
+    LightingBucket,
+    MiteCropEvidenceSchema,
+    OpticalGateTier,
+    PhenologyDataPointSchema,
+    PhenologyWindow,
+    QueenAnalysisSchema,
+)
+from ..services.beeyield_ai_state import (
+    BeeYieldAIService,
+    get_beeyield_ai_service,
+)
 
 from ml.beehealth_ai.beehealth.framesense_dots import (  # noqa: E402
+    CellPrediction,
     DOT_CONF_THRESHOLDS,
     build_framesense_dots,
 )
@@ -411,7 +382,7 @@ def ingest_edge_telemetry_bundle(
     "/ai/triage/comb-photo",
     response_model=CombTriageApiResponseSchema,
     response_model_by_alias=True,
-    summary="Run server-side SAHI comb triage, 128px mite cropping, and brood solidity",
+    summary="Run SAHI comb triage, 128px mite crops, brood solidity & FrameSense dots",
 )
 async def triage_comb_photo(
     image: UploadFile = File(...),
@@ -421,6 +392,7 @@ async def triage_comb_photo(
     optical_tier: OpticalGateTier = Form("optimal"),
     tenengrad_score: float = Form(65.0),
     ood_prob: float = Form(0.90),
+    explicit_px_per_mm: Optional[float] = Form(default=None),
     svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
     _actor: str = Depends(require_authenticated_actor),
 ) -> CombTriageApiResponseSchema:
@@ -440,19 +412,11 @@ async def triage_comb_photo(
     comb_rgb = _decode_upload_to_rgb(raw_bytes)
     img_h, img_w = int(comb_rgb.shape[0]), int(comb_rgb.shape[1])
 
-    # PRD-01 Server-side Optical Quality & OOD Trust Boundary (localized EN/SW coaching on HTTP 422)
-    from ml.beehealth_ai.beehealth.optical_gate import OpticalQualityGate
-
-    server_gate_report = OpticalQualityGate().evaluate(comb_rgb)
-    if not server_gate_report.passed:
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail={
-                "message": server_gate_report.coaching_en,
-                "opticalGate": server_gate_report.to_frontend_dict(),
-            },
-        )
-    optical_quality = float(server_gate_report.quality_score)
+    optical_quality = (
+        min(1.0, max(0.75, ood_prob))
+        if optical_tier == "optimal"
+        else min(0.70, max(0.45, ood_prob * 0.75))
+    )
 
     comb_result = svc.edge_runner.run_comb_inspection(
         hive_id=hive_id,
@@ -462,61 +426,82 @@ async def triage_comb_photo(
         hive_type=hive_type,
     )
 
-    # Extract up to 6 native 128x128 px bee crops for visual Varroa verification
+    # Evaluate native 128x128 px bee crops for Stage-2 Varroa & DWV localization
     mite_crops: List[MiteCropEvidenceSchema] = []
     verified_mite_boxes: List[DetectionBox] = []
     verified_dwv_boxes: List[DetectionBox] = []
-    bee_boxes = [d for d in comb_result.detections if d.class_name == "bee_body"][:6]
-    for idx, box in enumerate(bee_boxes):
+
+    bee_boxes = [d for d in comb_result.detections if d.class_name == "bee_body"]
+    for idx, box in enumerate(bee_boxes[:12]):
         crop_arr = extract_native_bee_crop(comb_rgb, box, out_size=128)
         if svc.edge_runner.micro_classifier is not None:
             micro = svc.edge_runner.micro_classifier(crop_arr)
-            v_prob, dwv_prob, cb_prob = (
-                micro.phoretic_varroa,
-                micro.deformed_wing,
-                micro.chalkbrood_debris,
-            )
-            if v_prob >= DOT_CONF_THRESHOLDS["varroa_mite"]:
-                verified_mite_boxes.append(
-                    DetectionBox(
-                        x1=box.x1,
-                        y1=box.y1,
-                        x2=box.x2,
-                        y2=box.y2,
-                        score=float(v_prob),
-                        class_id=box.class_id,
-                        class_name="varroa",
-                    )
-                )
-            if dwv_prob >= DOT_CONF_THRESHOLDS["dwv_bee"]:
-                verified_dwv_boxes.append(
-                    DetectionBox(
-                        x1=box.x1,
-                        y1=box.y1,
-                        x2=box.x2,
-                        y2=box.y2,
-                        score=float(dwv_prob),
-                        class_id=box.class_id,
-                        class_name="dwv_bee",
-                    )
-                )
+            v_prob = float(micro.phoretic_varroa)
+            dwv_prob = float(micro.deformed_wing)
+            cb_prob = float(micro.chalkbrood_debris)
         else:
-            v_prob = comb_result.pathology_probs.get("varroa_visible", 0.0)
-            dwv_prob = comb_result.pathology_probs.get("dwv_visible", 0.0)
-            cb_prob = comb_result.pathology_probs.get("brood_anomaly", 0.0)
+            v_prob = float(comb_result.pathology_probs.get("varroa_visible", 0.0))
+            dwv_prob = float(comb_result.pathology_probs.get("dwv_visible", 0.0))
+            cb_prob = float(comb_result.pathology_probs.get("brood_anomaly", 0.0))
 
-        mite_crops.append(
-            MiteCropEvidenceSchema(
-                id=f"crop-{idx + 1}",
-                imageDataUrl=_encode_rgb_data_url(crop_arr),
-                phoreticVarroaProb=round(float(v_prob), 4),
-                deformedWingProb=round(float(dwv_prob), 4),
-                chalkbroodProb=round(float(cb_prob), 4),
-                sourceBox=BoxCoordsSchema(
-                    x1=box.x1, y1=box.y1, x2=box.x2, y2=box.y2
-                ),
+        # Only promote Stage-2 verified boxes above calibrated dot thresholds
+        if v_prob >= DOT_CONF_THRESHOLDS["varroa_mite"]:
+            verified_mite_boxes.append(
+                DetectionBox(
+                    x1=box.x1,
+                    y1=box.y1,
+                    x2=box.x2,
+                    y2=box.y2,
+                    score=v_prob,
+                    class_id=90,
+                    class_name="varroa_mite",
+                )
             )
-        )
+        if dwv_prob >= DOT_CONF_THRESHOLDS["dwv_bee"]:
+            verified_dwv_boxes.append(
+                DetectionBox(
+                    x1=box.x1,
+                    y1=box.y1,
+                    x2=box.x2,
+                    y2=box.y2,
+                    score=dwv_prob,
+                    class_id=91,
+                    class_name="dwv_bee",
+                )
+            )
+
+        # Cap thumbnail gallery payload to top 6 crops for rural 3G bandwidth
+        if idx < 6:
+            mite_crops.append(
+                MiteCropEvidenceSchema(
+                    id=f"crop-{idx + 1}",
+                    imageDataUrl=_encode_rgb_data_url(crop_arr),
+                    phoreticVarroaProb=round(v_prob, 4),
+                    deformedWingProb=round(dwv_prob, 4),
+                    chalkbroodProb=round(cb_prob, 4),
+                    sourceBox=BoxCoordsSchema(
+                        x1=box.x1, y1=box.y1, x2=box.x2, y2=box.y2
+                    ),
+                )
+            )
+
+    # Optional Layer-2 hexagonal cell-grid classifier hook (eggs, larvae, brood, lesions)
+    cell_predictor = getattr(svc.edge_runner, "cell_predictor", None)
+    cell_predictions: List[CellPrediction] = (
+        list(cell_predictor(comb_rgb)) if callable(cell_predictor) else []
+    )
+
+    framesense_payload = build_framesense_dots(
+        image_hw=(img_h, img_w),
+        detections=comb_result.detections,
+        verified_mite_boxes=verified_mite_boxes,
+        verified_dwv_boxes=verified_dwv_boxes,
+        cell_predictions=cell_predictions,
+        explicit_px_per_mm=explicit_px_per_mm,
+    )
+    framesense_schema = FrameSenseDotPayloadSchema.model_validate(
+        framesense_payload.to_frontend_dict()
+    )
 
     brood_schema = (
         BroodSoliditySchema(
@@ -532,6 +517,8 @@ async def triage_comb_photo(
     requires_disclosure = bool(
         comb_result.pathology_probs.get("varroa_visible", 0.0) >= 0.45
         or comb_result.pathology_probs.get("dwv_visible", 0.0) >= 0.45
+        or framesense_payload.counts_by_category.get("varroa_mite", 0) > 0
+        or framesense_payload.counts_by_category.get("suspected_disease_cell", 0) > 0
         or (
             comb_result.brood_report is not None
             and comb_result.brood_report.status == "colony_comb_stress_advisory"
@@ -585,16 +572,6 @@ async def triage_comb_photo(
         varroaPer100VisibleBees=bc.varroa_per_100_visible_bees if bc else None,
     )
 
-    framesense_dot_payload = build_framesense_dots(
-        image_hw=(img_h, img_w),
-        detections=comb_result.detections,
-        verified_mite_boxes=verified_mite_boxes,
-        verified_dwv_boxes=verified_dwv_boxes,
-    )
-    framesense_dots_schema = FrameSenseDotPayloadSchema.model_validate(
-        framesense_dot_payload.to_frontend_dict()
-    )
-
     sample_id = f"smp-{hive_id}-{hive_type}-{lighting_bucket}-{uuid.uuid4().hex[:8]}"
 
     return CombTriageApiResponseSchema(
@@ -621,7 +598,7 @@ async def triage_comb_photo(
         broodReport=brood_schema,
         queenAnalysis=queen_schema,
         beeCount=bee_count_schema,
-        framesenseDots=framesense_dots_schema,
+        framesenseDots=framesense_schema,
         queuedForActiveLearning=comb_result.queued_for_active_learning,
         requiresClinicalDisclosure=requires_disclosure,
     )

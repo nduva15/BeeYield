@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Tuple
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 from pydantic import BaseModel, ConfigDict, Field
 
 
@@ -187,9 +187,12 @@ class BeeCountSchema(CamelModel):
     )
 
 
-class FrameSenseScaleGuidanceSchema(CamelModel):
+class BilingualGuidanceSchema(BaseModel):
     en: Optional[str] = None
     sw: Optional[str] = None
+
+
+FrameSenseScaleGuidanceSchema = BilingualGuidanceSchema
 
 
 class FrameSenseScaleSchema(CamelModel):
@@ -199,20 +202,18 @@ class FrameSenseScaleSchema(CamelModel):
     can_detect_mites_and_lesions: bool = Field(..., alias="canDetectMitesAndLesions")
     can_detect_eggs: bool = Field(..., alias="canDetectEggs")
     egg_parallax_zone_radius_norm: float = Field(
-        default=0.30, alias="eggParallaxZoneRadiusNorm"
+        ..., alias="eggParallaxZoneRadiusNorm"
     )
-    guidance: FrameSenseScaleGuidanceSchema = Field(
-        default_factory=FrameSenseScaleGuidanceSchema
-    )
+    guidance: BilingualGuidanceSchema
 
 
 class FrameSenseDotSchema(CamelModel):
     id: str
     layer: Literal["organisms", "threats", "brood_health", "stores"]
     category: str
-    x_norm: float = Field(..., alias="xNorm")
-    y_norm: float = Field(..., alias="yNorm")
-    calibrated_prob: float = Field(..., alias="calibratedProb")
+    x_norm: float = Field(..., alias="xNorm", ge=0.0, le=1.0)
+    y_norm: float = Field(..., alias="yNorm", ge=0.0, le=1.0)
+    calibrated_prob: float = Field(..., alias="calibratedProb", ge=0.0, le=1.0)
     label_en: str = Field(..., alias="labelEn")
     label_sw: str = Field(..., alias="labelSw")
     requires_physical_confirmation: bool = Field(
@@ -222,20 +223,32 @@ class FrameSenseDotSchema(CamelModel):
     sub_label: Optional[str] = Field(default=None, alias="subLabel")
 
 
+class FrameSenseColonyHealthSchema(CamelModel):
+    visible_bees: int = Field(..., alias="visibleBees")
+    queen_spotted: bool = Field(..., alias="queenSpotted")
+    eggs_confirmed: Union[bool, Literal["move_closer_macro_required"]] = Field(
+        ..., alias="eggsConfirmed"
+    )
+    healthy_brood_cells: int = Field(..., alias="healthyBroodCells")
+    suspected_disease_cells: int = Field(..., alias="suspectedDiseaseCells")
+    verified_mite_dots: int = Field(..., alias="verifiedMiteDots")
+    brood_cell_health_ratio: Optional[float] = Field(
+        default=None, alias="broodCellHealthRatio"
+    )
+
+
 class FrameSenseDotPayloadSchema(CamelModel):
     image_width: int = Field(..., alias="imageWidth")
     image_height: int = Field(..., alias="imageHeight")
     scale: FrameSenseScaleSchema
-    counts_by_category: Dict[str, int] = Field(
-        default_factory=dict, alias="countsByCategory"
-    )
-    colony_health_indicators: Dict[str, Any] = Field(
-        default_factory=dict, alias="colonyHealthIndicators"
+    counts_by_category: Dict[str, int] = Field(..., alias="countsByCategory")
+    colony_health_indicators: FrameSenseColonyHealthSchema = Field(
+        ..., alias="colonyHealthIndicators"
     )
     suppressed_categories: List[str] = Field(
         default_factory=list, alias="suppressedCategories"
     )
-    dots: List[FrameSenseDotSchema] = Field(default_factory=list)
+    dots: List[FrameSenseDotSchema]
 
 
 class CombTriageApiResponseSchema(CamelModel):
@@ -252,9 +265,7 @@ class CombTriageApiResponseSchema(CamelModel):
     )
     queen_analysis: QueenAnalysisSchema = Field(..., alias="queenAnalysis")
     bee_count: BeeCountSchema = Field(..., alias="beeCount")
-    framesense_dots: Optional[FrameSenseDotPayloadSchema] = Field(
-        default=None, alias="framesenseDots"
-    )
+    framesense_dots: FrameSenseDotPayloadSchema = Field(..., alias="framesenseDots")
     queued_for_active_learning: bool = Field(..., alias="queuedForActiveLearning")
     requires_clinical_disclosure: bool = Field(..., alias="requiresClinicalDisclosure")
 

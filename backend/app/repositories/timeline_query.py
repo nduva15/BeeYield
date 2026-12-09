@@ -14,22 +14,13 @@ from typing import Dict, List, Optional, Tuple
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession
 
-try:
-    from app.db.models.beeyield_ai import FusionDecisionModel
-    from app.schemas.beeyield_ai import (
-        ActiveDecisionSummarySchema,
-        HiveAnalysisTimelineResponseSchema,
-        PhenologyDataPointSchema,
-        PhenologyWindow,
-    )
-except ImportError:  # pragma: no cover
-    from backend.app.db.models.beeyield_ai import FusionDecisionModel
-    from backend.app.schemas.beeyield_ai import (
-        ActiveDecisionSummarySchema,
-        HiveAnalysisTimelineResponseSchema,
-        PhenologyDataPointSchema,
-        PhenologyWindow,
-    )
+from ..db.models.beeyield_ai import FusionDecisionModel
+from ..schemas.beeyield_ai import (
+    ActiveDecisionSummarySchema,
+    HiveAnalysisTimelineResponseSchema,
+    PhenologyDataPointSchema,
+    PhenologyWindow,
+)
 
 
 WINDOW_SPECS: Dict[PhenologyWindow, Tuple[timedelta, timedelta, str]] = {
