@@ -363,8 +363,49 @@ export const GroundTruthVerificationCard: React.FC<{
         toast.success('Scientific acoustic report downloaded (.md)');
     };
 
+    const osbhAlert = analysis.osbh.ratio >= 0.6;
+    const hnrGood = analysis.aggregate.hnrDb >= 6;
+    const f0InRange = analysis.aggregate.fundamentalHz >= 180 && analysis.aggregate.fundamentalHz <= 285;
+
     return (
-        <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+        <div className="rounded-xl border border-border/80 bg-card p-4 space-y-3.5">
+            {/* Live Peer-Reviewed Acoustic Biomarker & Evidence-Tier Panel */}
+            <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                        <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
+                        Peer-Reviewed Acoustic Biomarkers &amp; Evidence Tiers
+                    </span>
+                    <span className="text-[10px] font-mono text-muted-foreground">
+                        Tier A: Acoustics · Tier B: Confounders · Tier C: Physical Check
+                    </span>
+                </div>
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                    <div className={`rounded-lg border px-2.5 py-1.5 ${osbhAlert ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
+                        <div className="text-[10px] text-muted-foreground font-semibold">OSBH 500/250 Hz</div>
+                        <div className="font-mono font-extrabold text-foreground">{analysis.osbh.ratio}</div>
+                        <div className="text-[9px] text-muted-foreground">{osbhAlert ? '≥0.60 queen-missing' : '<0.60 normal'}</div>
+                    </div>
+                    <div className={`rounded-lg border px-2.5 py-1.5 ${f0InRange ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
+                        <div className="text-[10px] text-muted-foreground font-semibold">Wingbeat f0</div>
+                        <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.fundamentalHz} Hz</div>
+                        <div className="text-[9px] text-muted-foreground">Ref 180–285 Hz</div>
+                    </div>
+                    <div className={`rounded-lg border px-2.5 py-1.5 ${hnrGood ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
+                        <div className="text-[10px] text-muted-foreground font-semibold">Harmonicity (HNR)</div>
+                        <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.hnrDb} dB</div>
+                        <div className="text-[9px] text-muted-foreground">{hnrGood ? '≥6 dB clear lock' : 'Noisy / broadband'}</div>
+                    </div>
+                    <div className={`rounded-lg border px-2.5 py-1.5 ${analysis.piping.detected || analysis.hissing.detected ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/70 bg-background/60'}`}>
+                        <div className="text-[10px] text-muted-foreground font-semibold">Piping / Hissing</div>
+                        <div className="font-mono font-extrabold text-foreground">
+                            {analysis.piping.detected ? `${analysis.piping.tootingEvents}T/${analysis.piping.quackingEvents}Q` : '0'} · {analysis.hissing.events}H
+                        </div>
+                        <div className="text-[9px] text-muted-foreground">Michelsen 1986 SED</div>
+                    </div>
+                </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                     <ClipboardCheck className="w-4 h-4 text-[#1B9157]" />

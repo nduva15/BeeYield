@@ -41,6 +41,7 @@ interface PhotoTriageViewProps {
   isOpen?: boolean;
   onClose?: () => void;
   embedded?: boolean;
+  onTabChange?: (tab: string, message?: string, action?: string) => void;
 }
 
 interface SavedPhotoScan {
@@ -320,7 +321,7 @@ function saveScans(userId: string, list: SavedPhotoScan[]) {
   }
 }
 
-export default function PhotoTriageView({ isOpen = true, onClose, embedded = false }: PhotoTriageViewProps) {
+export default function PhotoTriageView({ isOpen = true, onClose, embedded = false, onTabChange }: PhotoTriageViewProps) {
   const { user, beeyieldUser } = useAuth();
   const userId = (beeyieldUser || user)?.id || "";
 
@@ -332,6 +333,7 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
   const [ambientTemp, setAmbientTemp] = useState("");
   const [county, setCounty] = useState("");
   const [supersOn, setSupersOn] = useState(true);
+  const [miteCount300, setMiteCount300] = useState("");
   const [report, setReport] = useState("");
   const [analyzing, setAnalyzing] = useState(false);
   const [speaking, setSpeaking] = useState(false);
@@ -383,6 +385,9 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
       ambientTemp.trim() ? `Ambient Temp: ${ambientTemp.trim()}°C` : null,
       county.trim() ? `East African County/Region: ${county.trim()}` : null,
       `Optical Quality Gate: ${photo.optical.verdict} (Sharpness ${photo.optical.sharpnessScore}/100, Luminance ${photo.optical.brightnessScore}/100, ${photo.width}x${photo.height}px)`,
+      varroaPct !== null
+        ? `Confirmed 300-Bee Varroa Wash: ${parsedMites} mites / 300 bees (${varroaPct}% — ${varroaVerdict?.label})`
+        : null,
     ]
       .filter(Boolean)
       .join(" | ");
@@ -484,6 +489,35 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
     a.click();
     URL.revokeObjectURL(url);
     toast.success(lang === "sw" ? "Ripoti ya kisayansi imepakuliwa (.md)" : "Scientific report downloaded (.md)");
+  };
+
+  const parsedMites = miteCount300.trim() !== "" && !Number.isNaN(Number(miteCount300)) ? Math.max(0, Number(miteCount300)) : null;
+  const varroaPct = parsedMites !== null ? Number(((parsedMites / 300) * 100).toFixed(2)) : null;
+  const varroaVerdict =
+    varroaPct === null
+      ? null
+      : varroaPct >= 3.0
+        ? { label: "CRITICAL (>=3.0% — Immediate IPM Required)", tone: "text-red-600 dark:text-red-400" }
+        : varroaPct >= 2.0
+          ? { label: "WARNING (2.0–2.9% — Economic Threshold Reached)", tone: "text-amber-600 dark:text-amber-400" }
+          : { label: "LOW (<2.0% — Below Action Threshold)", tone: "text-emerald-600 dark:text-emerald-400" };
+
+  const openReportInCeba = () => {
+    if (!report.trim() || !onTabChange) return;
+    const followUpPrompt = [
+      `I just completed a BeeVision (${activeCopy.label}) scientific photo triage and need your hands-on help executing the recommended field protocol:`,
+      `- System/Subject: ${hiveType} | Honey Supers On: ${supersOn ? "YES (Zero-Synthetic-Miticide)" : "NO"}`,
+      county.trim() ? `- County/Region: ${county.trim()}` : null,
+      varroaPct !== null ? `- Physical 300-Bee Varroa Wash: ${parsedMites} mites / 300 bees (${varroaPct}%)` : null,
+      ``,
+      `BeeVision Report Summary:`,
+      report.slice(0, 1400),
+      ``,
+      `Please walk me through Step 1 right now, cross-check against my hive's recent BeeSound acoustic scans & inspections, and help me log any needed task or inspection.`,
+    ]
+      .filter(Boolean)
+      .join("\n");
+    onTabChange("assistant", followUpPrompt, "beevision-followup");
   };
 
   const deleteScan = (id: string) => {
@@ -691,6 +725,37 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                 />
               </div>
 
+              {/* Interactive COLOSS BEEBOOK 300-Bee Varroa Mite Wash Calculator */}
+              <div className="rounded-xl border border-border/70 bg-muted/20 p-2.5 space-y-1.5">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="font-bold text-foreground">
+                    {lang === "sw" ? "Kipimo cha Varroa (Nyuki 300 — COLOSS)" : "COLOSS 300-Bee Varroa Wash Calculator"}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground font-mono">Threshold ≥2–3%</span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    type="number"
+                    min="0"
+                    max="300"
+                    value={miteCount300}
+                    onChange={(e) => setMiteCount300(e.target.value)}
+                    placeholder={lang === "sw" ? "Idadi ya kupe (mf. 6)" : "Mites counted (e.g. 6)"}
+                    className="w-36 rounded-lg border border-border bg-background px-2 py-1 text-[11px] font-mono outline-none focus:border-amber-500"
+                  />
+                  {varroaPct !== null && varroaVerdict ? (
+                    <div className="text-[11px] leading-tight min-w-0">
+                      <span className="font-mono font-extrabold text-foreground">{varroaPct}% </span>
+                      <span className={`font-bold ${varroaVerdict.tone}`}>{varroaVerdict.label}</span>
+                    </div>
+                  ) : (
+                    <span className="text-[10px] text-muted-foreground">
+                      {lang === "sw" ? "Weka idadi ya kupe kutoka kipimo cha pombe/sukari" : "Enter alcohol/sugar-roll mite count (Rosenkranz et al. 2010)"}
+                    </span>
+                  )}
+                </div>
+              </div>
+
               {/* Honey-Flow Safety Lock Toggle */}
               <button
                 type="button"
@@ -860,6 +925,17 @@ export default function PhotoTriageView({ isOpen = true, onClose, embedded = fal
                       <Download className="w-3.5 h-3.5" />
                       {lang === "sw" ? "Pakua (.md)" : "Export .md"}
                     </button>
+                    {onTabChange && (
+                      <button
+                        type="button"
+                        onClick={openReportInCeba}
+                        className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white transition-colors"
+                        title="Continue with Ceba AI to cross-check acoustics and walk through Step 1"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        {lang === "sw" ? "Endelea Ceba AI" : "Run in Ceba AI"}
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={toggleSpeak}

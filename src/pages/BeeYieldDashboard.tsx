@@ -434,7 +434,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'sound-audit':
             case 'sound-analysis': return renderEmbedded(<SoundAnalysis isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'photo-triage':
-            case 'photo-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'photo-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'beevision-lab':
                 return renderEmbedded(
                     <React.Suspense fallback={<div className="p-8 text-sm text-muted-foreground">Loading BeeVision CV Lab...</div>}>
@@ -482,7 +482,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'varroa': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'acoustic-spectral': return <AcousticSpectralView onTabChange={handleTabChange} embedded={true} />;
             case 'sound': return <SoundAnalysisView onTabChange={handleTabChange} embedded={true} />;
-            case 'image-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'image-analysis': return renderEmbedded(<PhotoTriageView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'health-guide': return <HealthGuideView onTabChange={handleTabChange} initialParams={viewParams} />;
             case 'reports-exports': return <ReportsExportsView onTabChange={handleTabChange} />;
             case 'label-generator':
