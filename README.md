@@ -2,7 +2,7 @@
 
 Precision apiculture, colony health diagnostics, pollination management, and QR honey traceability.
 
-**Live:** [www.beeyield.com](https://www.beeyield.com) · **Email:** [info@beeyield.com](mailto:info@beeyield.com)
+**Live:** [www.beeyield.com](https://www.beeyield.com)
 
 ## Core Features
 
@@ -31,7 +31,3 @@ pnpm run type-check
 pnpm run lint
 pnpm run build
 ```
-
-## Contact
-
-BeeYield Farm, Kibwezi, Makueni County, Kenya · [www.beeyield.com](https://www.beeyield.com) · `+254 742 004 187`

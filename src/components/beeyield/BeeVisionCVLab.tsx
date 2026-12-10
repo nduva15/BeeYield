@@ -135,6 +135,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
 
   // Tab 3: PRD-09 BeeTrack v2.0 Entrance Video / Camera Tracker state
   const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [videoPreviewUrl, setVideoPreviewUrl] = useState<string | null>(null);
   const [burstFps, setBurstFps] = useState(15);
   const [burstSeconds, setBurstSeconds] = useState(3);
   const [gatePosNorm, setGatePosNorm] = useState(0.5);
@@ -378,11 +379,64 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     }
   };
 
+  const handleSelectVideoFile = async (file: File | null) => {
+    setVideoFile(file);
+    setVideoPreviewUrl(null);
+    setTrackError(null);
+    if (!file) return;
+    const url = URL.createObjectURL(file);
+    try {
+      const video = document.createElement('video');
+      video.src = url;
+      video.muted = true;
+      video.playsInline = true;
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('Could not decode video preview.'));
+      });
+      if ((video.duration || 0) < 1.0) {
+        setTrackError('Video is shorter than 1.0s — record at least 3-5 seconds at >=15 FPS for valid IN/OUT flux.');
+      }
+      video.currentTime = Math.min(0.1, Math.max(0, (video.duration || 0.2) * 0.1));
+      await new Promise<void>((resolve) => {
+        video.onseeked = () => resolve();
+      });
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.min(640, video.videoWidth || 640);
+      canvas.height = Math.round(canvas.width * ((video.videoHeight || 360) / (video.videoWidth || 640)));
+      const ctx = canvas.getContext('2d');
+      if (ctx) {
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        setVideoPreviewUrl(canvas.toDataURL('image/jpeg', 0.8));
+      }
+    } catch {
+      // Preview is optional; tracking will report decode errors if any
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  };
+
   const handleRunVideoTracking = async () => {
     if (!videoFile) return;
     setTrackLoading(true);
     setTrackError(null);
     try {
+      const gate = buildGateCoords();
+      // 1. Prefer direct server-side OpenCV burst decoding (/api/v1/video/track-entrance)
+      try {
+        const directRes = await imageAnalysisService.trackEntranceVideo(videoFile, {
+          confidence,
+          overlap,
+          target_fps: burstFps,
+          burst_seconds: burstSeconds,
+          ...gate,
+        });
+        setTrackResult(directRes);
+        return;
+      } catch {
+        // Fall back to client-side contiguous burst frame extraction
+      }
+
       const { blobs, effectiveFps } = await sampleContiguousBurstFromVideoFile(
         videoFile,
         burstFps,
@@ -394,7 +448,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         overlap,
         enable_tta: false,
         fps: Number(effectiveFps.toFixed(2)),
-        ...buildGateCoords(),
+        ...gate,
       });
       setTrackResult(res);
     } catch (err: any) {
@@ -1073,7 +1127,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 type="file"
                 accept="video/mp4,video/webm,video/quicktime"
                 className="hidden"
-                onChange={(e) => setVideoFile(e.target.files?.[0] || null)}
+                onChange={(e) => void handleSelectVideoFile(e.target.files?.[0] || null)}
               />
               <FileVideo className="w-7 h-7 mx-auto mb-1.5 text-amber-500/80" />
               <p className="text-sm font-medium text-foreground">
@@ -1141,6 +1195,41 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
                 className="w-full accent-amber-500"
               />
+              {videoPreviewUrl && (
+                <div className="relative overflow-hidden rounded-lg border border-border bg-black">
+                  <img
+                    src={videoPreviewUrl}
+                    alt="Entrance gate alignment preview"
+                    className="block w-full h-auto opacity-90"
+                  />
+                  <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="pointer-events-none absolute inset-0 h-full w-full">
+                    {inwardSide === 'top' || inwardSide === 'bottom' ? (
+                      <line
+                        x1={0}
+                        y1={gatePosNorm * 100}
+                        x2={100}
+                        y2={gatePosNorm * 100}
+                        stroke="#f59e0b"
+                        strokeWidth={1.6}
+                        strokeDasharray="4 2"
+                      />
+                    ) : (
+                      <line
+                        x1={gatePosNorm * 100}
+                        y1={0}
+                        x2={gatePosNorm * 100}
+                        y2={100}
+                        stroke="#f59e0b"
+                        strokeWidth={1.6}
+                        strokeDasharray="4 2"
+                      />
+                    )}
+                  </svg>
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
+                    IN: {inwardSide.toUpperCase()}
+                  </span>
+                </div>
+              )}
             </div>
 
             <div className="flex flex-wrap gap-2">

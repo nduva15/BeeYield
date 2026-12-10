@@ -173,19 +173,44 @@ def train_entrance_detector(
     }
     promoted, gate_failures = evaluate_prd09_gates(measured, gates_cfg)
 
-    onnx_path = best_model.export(
-        format="onnx",
-        imgsz=int(model_cfg["imgsz"]),
-        opset=17,
-        simplify=True,
-        dynamic=False,
+    onnx_path = Path(
+        best_model.export(
+            format="onnx",
+            imgsz=int(model_cfg["imgsz"]),
+            opset=17,
+            simplify=True,
+            dynamic=False,
+        )
     )
+
+    int8_onnx_path: Optional[Path] = None
+    if bool(gates_cfg.get("export_int8_qdq_onnx", False)):
+        try:
+            from ml.beehealth_ai.beehealth.iot_edge_runner import quantize_onnx_static_int8_qdq
+
+            data_cfg = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
+            val_dir = Path(data_cfg.get("path", data_yaml.parent)) / str(data_cfg.get("val", "images/val"))
+            cal_imgs = sorted(
+                [p for p in val_dir.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png")]
+            )[: int(gates_cfg.get("calibration_frames", 300))]
+            if cal_imgs:
+                target_int8 = output_dir / "bee_entrance_yolo11n.int8.onnx"
+                int8_onnx_path = quantize_onnx_static_int8_qdq(
+                    fp32_onnx_path=onnx_path,
+                    int8_qdq_path=target_int8,
+                    calibration_images=cal_imgs,
+                    image_size=int(model_cfg["imgsz"]),
+                    input_name="images",
+                )
+        except Exception as exc:
+            gate_failures.append(f"int8_qdq_export_skipped: {exc}")
 
     report = {
         "prd": "PRD-09",
         "version": "2.0.0",
         "best_pt": str(best_pt),
         "onnx_fp32": str(onnx_path),
+        "onnx_int8_qdq": str(int8_onnx_path) if int8_onnx_path else None,
         "metrics": measured,
         "promotion_passed": promoted,
         "promotion_failures": gate_failures,
