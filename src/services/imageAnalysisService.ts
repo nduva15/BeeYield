@@ -456,6 +456,50 @@ export const imageAnalysisService = {
         return await response.json();
     },
 
+    // PRD-09 Direct Video Burst Decoder (/api/v1/video/track-entrance)
+    async trackEntranceVideo(
+        videoFile: File,
+        options?: {
+            confidence?: number;
+            overlap?: number;
+            target_fps?: number;
+            start_sec?: number;
+            burst_seconds?: number;
+            gate_x1?: number;
+            gate_y1?: number;
+            gate_x2?: number;
+            gate_y2?: number;
+            inward_side?: 'top' | 'bottom' | 'left' | 'right';
+            explicit_px_per_mm?: number;
+        }
+    ): Promise<EntranceTrackResponse> {
+        const baseUrl = await resolveVisionBaseUrl();
+        const formData = new FormData();
+        formData.append('video', videoFile, videoFile.name || 'entrance.mp4');
+        if (options?.confidence !== undefined) formData.append('confidence_threshold', String(options.confidence));
+        if (options?.overlap !== undefined) formData.append('overlap_threshold', String(options.overlap));
+        if (options?.target_fps !== undefined) formData.append('target_fps', String(options.target_fps));
+        if (options?.start_sec !== undefined) formData.append('start_sec', String(options.start_sec));
+        if (options?.burst_seconds !== undefined) formData.append('burst_seconds', String(options.burst_seconds));
+        if (options?.gate_x1 !== undefined) formData.append('gate_x1', String(options.gate_x1));
+        if (options?.gate_y1 !== undefined) formData.append('gate_y1', String(options.gate_y1));
+        if (options?.gate_x2 !== undefined) formData.append('gate_x2', String(options.gate_x2));
+        if (options?.gate_y2 !== undefined) formData.append('gate_y2', String(options.gate_y2));
+        if (options?.inward_side) formData.append('inward_side', options.inward_side);
+        if (options?.explicit_px_per_mm !== undefined) {
+            formData.append('explicit_px_per_mm', String(options.explicit_px_per_mm));
+        }
+        const response = await fetch(`${baseUrl}/video/track-entrance`, {
+            method: 'POST',
+            body: formData,
+        });
+        if (!response.ok) {
+            const err = await response.json().catch(() => ({}));
+            throw new Error((err as any).detail || 'Direct entrance video tracking failed');
+        }
+        return await response.json();
+    },
+
     // Fetch BeeHealthAI v2.0 provenance, deployed ONNX checkpoint status, and 6-class taxonomy
     async getBeeHealthModelStatus(): Promise<BeeHealthModelStatus | null> {
         try {
