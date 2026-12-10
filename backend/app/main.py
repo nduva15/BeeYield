@@ -6,8 +6,13 @@ from contextlib import asynccontextmanager
 
 from app.core.config import settings
 from app.api.api_v1.api import api_router
-from app.routers.beeyield_ai import router as beeyield_ai_router
+from app.routers.beeyield_ai import (
+    get_ro_db_session,
+    router as beeyield_ai_router,
+)
+from app.db.cnpg_engines import dispose_cnpg_engines, get_ro_engine
 from app.db.supabase_db import init_db_client, close_db_client
+from sqlalchemy.ext.asyncio import async_sessionmaker
 from app.services.acoustic_analyzer import initialize_analyzer
 
 # Import and apply DNS Patch if needed (Fixes [Errno 11001] getaddrinfo failed on some Windows/Network setups)
@@ -58,8 +63,9 @@ async def lifespan(app: FastAPI):
     app.state.chrono_task = asyncio.create_task(run_worker_loop())
     
     yield
-    # Shutdown: Close shared DB client
+    # Shutdown: Close shared DB client & CNPG async engines
     await close_db_client()
+    await dispose_cnpg_engines()
     if hasattr(app.state, "chrono_task"):
         app.state.chrono_task.cancel()
 
@@ -87,6 +93,23 @@ if settings.BACKEND_CORS_ORIGINS:
 
 app.include_router(api_router, prefix=settings.API_V1_STR)
 app.include_router(beeyield_ai_router)
+
+
+async def _cnpg_ro_db_session():
+    from fastapi import HTTPException, status
+
+    engine = get_ro_engine()
+    if engine is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="Read-only PostgreSQL engine not configured (set POSTGRES_RO_DSN or POSTGRES_URL).",
+        )
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with session_factory() as session:
+        yield session
+
+
+app.dependency_overrides[get_ro_db_session] = _cnpg_ro_db_session
 
 @app.get("/")
 def root():

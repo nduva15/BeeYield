@@ -79,6 +79,16 @@ const HarvestsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/H
 const IntegrationsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/IntegrationsPage'));
 const BeeVisionCVLab = React.lazy(() => import('@/components/beeyield/BeeVisionCVLab'));
 const SystemDiagnosticsPanel = React.lazy(() => import('@/components/beeyield/SystemDiagnosticsPanel'));
+const ActiveLearningVerificationHub = React.lazy(() =>
+    import('@/components/beeyield/lovable_ai/ActiveLearningVerificationHub').then((m) => ({
+        default: m.ActiveLearningVerificationHub,
+    }))
+);
+const HardwareOpsOtaPanel = React.lazy(() =>
+    import('@/components/beeyield/lovable_ai/HardwareOpsOtaPanel').then((m) => ({
+        default: m.HardwareOpsOtaPanel,
+    }))
+);
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
@@ -237,6 +247,7 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'varroa', label: 'Varroa Tracker & Sim', icon: TrendingUp },
                 { id: 'hive-health', label: 'Hive Health Scorecard', icon: Heart },
                 { id: 'sensor-alerts', label: 'Sensor Alerts', icon: Bell },
+                { id: 'active-learning-hub', label: 'Active Learning Hub', icon: CheckCircle2 },
                 { id: 'health-guide', label: 'Health & Pathogen Guide', icon: BookOpen },
             ]
         },
@@ -298,6 +309,7 @@ const BeeYieldDashboard: React.FC = () => {
             ]
         },
         { id: 'integrations', label: 'Integrations', icon: Puzzle },
+        { id: 'hardware-ops-ota', label: 'Hardware Ops & OTA', icon: Cpu },
         { id: 'system-diagnostics', label: 'System Diagnostics', icon: Server },
         { id: 'support', label: 'Support', icon: LifeBuoy },
         { id: 'preferences', label: 'Language & Units', icon: Globe },
@@ -426,6 +438,10 @@ const BeeYieldDashboard: React.FC = () => {
             case 'bee-diseases': return <HealthGuideView onTabChange={handleTabChange} initialParams={viewParams} />;
             case 'system-diagnostics':
                 return renderEmbedded(<SystemDiagnosticsPanel embedded={true} />);
+            case 'active-learning-hub':
+                return renderEmbedded(<ActiveLearningVerificationHub />);
+            case 'hardware-ops-ota':
+                return renderEmbedded(<HardwareOpsOtaPanel />);
             case 'about-beeyield-ai':
             case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" />);
             case 'about': navigate('/about'); return null;
