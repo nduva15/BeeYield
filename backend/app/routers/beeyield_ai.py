@@ -238,10 +238,12 @@ async def ingest_edge_telemetry_bundle(
             duty_cycle_min = sound_res.drift.recommended_duty_cycle_min
             sound_aci = sound_res.features.aci
             sound_adi = sound_res.features.adi
-            sound_drift_z = sound_res.drift.max_abs_z_score
-            sound_rejected = not sound_res.quality.accepted
+            sound_drift_z = sound_res.drift.overall_z
+            sound_rejected = not sound_res.quality.passed
             sound_rejection_reason = (
-                sound_res.quality.rejection_reason if sound_rejected else None
+                ", ".join(sound_res.quality.rejection_reasons)
+                if (sound_rejected and sound_res.quality.rejection_reasons)
+                else None
             )
             sound_obs = SoundObservation(
                 **sound_res.to_fusion_observation_kwargs(is_daytime=is_day)
