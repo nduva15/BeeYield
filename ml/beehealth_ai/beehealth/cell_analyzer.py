@@ -106,6 +106,7 @@ class CellAnalyzerConfig:
     # Optional edge budget (e.g. 512 on Pi 4; None = classify all detected cells)
     max_cells_to_classify: Optional[int] = None
     egg_parallax_zone_radius_norm: float = 0.30
+    min_center_luminance: float = 10.0  # FS-CELL-v3.0 Section 3 deep-shadow discard floor
     intra_op_threads: int = 4
 
 
@@ -129,6 +130,7 @@ class CellAnalysisReport:
     calibrated_px_per_mm: Optional[float]
     tile_count: int
     latency_ms: float
+    discarded_shadow_cells: int = 0
     counts_by_label: Dict[str, int] = field(default_factory=dict)
 
 
@@ -534,6 +536,16 @@ class CombCellAnalyzer:
         )
         return ranked[:limit]
 
+    @staticmethod
+    def _center_floor_luminance(crop_rgb: np.ndarray) -> float:
+        """Mean Rec.601 grayscale luminance inside the central 40% cell-floor ROI."""
+        h, w = crop_rgb.shape[:2]
+        y0, y1 = int(h * 0.30), max(int(h * 0.70), int(h * 0.30) + 1)
+        x0, x1 = int(w * 0.30), max(int(w * 0.70), int(w * 0.30) + 1)
+        core = crop_rgb[y0:y1, x0:x1].astype(np.float32)
+        lum = 0.299 * core[..., 0] + 0.587 * core[..., 1] + 0.114 * core[..., 2]
+        return float(np.mean(lum))
+
     def _apply_resolution_and_parallax_mask(
         self,
         probs_row: np.ndarray,
@@ -545,27 +557,31 @@ class CombCellAnalyzer:
     ) -> Tuple[str, float]:
         """
         Applies FS-CELL-v3.0 resolution & egg-parallax masking before emitting
-        CellPrediction so low-resolution or off-axis angled cells never emit
-        false egg, larva, or lesion labels.
+        CellPrediction so low-resolution, uncalibrated, or off-axis angled cells
+        never emit false egg, larva, or lesion labels.
         """
         masked = probs_row.astype(np.float64).copy()
         cone_r = min(img_w, img_h) * self.cfg.egg_parallax_zone_radius_norm
         inside_cone = math.hypot(cx - img_w * 0.5, cy - img_h * 0.5) <= cone_r
 
-        # Egg gate: requires >= 8.0 px/mm AND inside central 60% perpendicular cone
+        # Egg gate: requires >= 8.0 px/mm AND inside central 60% perpendicular cone.
+        # Redistribute clamped egg mass to `empty` so unrelated classes never get inflated.
+        egg_idx = CELL_CLASS_TO_IDX["egg"]
+        empty_idx = CELL_CLASS_TO_IDX["empty"]
         if (
             px_per_mm is None
             or px_per_mm < MIN_PX_PER_MM["egg"]
             or not inside_cone
         ):
-            masked[CELL_CLASS_TO_IDX["egg"]] = 0.0
+            masked[empty_idx] += masked[egg_idx]
+            masked[egg_idx] = 0.0
 
-        # Young larva gate: requires >= 5.5 px/mm
-        if px_per_mm is not None and px_per_mm < MIN_PX_PER_MM["healthy_larva"]:
+        # Young larva gate: requires calibrated >= 5.5 px/mm
+        if px_per_mm is None or px_per_mm < MIN_PX_PER_MM["healthy_larva"]:
             masked[CELL_CLASS_TO_IDX["healthy_larva"]] = 0.0
 
-        # Suspected disease lesion gate: requires >= 4.5 px/mm
-        if px_per_mm is not None and px_per_mm < MIN_PX_PER_MM["suspected_disease_cell"]:
+        # Suspected disease lesion gate: requires calibrated >= 4.5 px/mm
+        if px_per_mm is None or px_per_mm < MIN_PX_PER_MM["suspected_disease_cell"]:
             masked[CELL_CLASS_TO_IDX["suspected_disease_cell"]] = 0.0
 
         total = float(np.sum(masked))
@@ -684,25 +700,32 @@ class CombCellAnalyzer:
         selected_cells = self._prioritize_central_cells(lattice_cells, img_w, img_h)
         predictions: List[CellPrediction] = []
         counts: Dict[str, int] = {}
+        discarded_shadow_cells = 0
 
         if self.cell_batch_classifier is not None and selected_cells:
-            bs = max(1, self.cfg.batch_size)
-            for start in range(0, len(selected_cells), bs):
-                chunk = selected_cells[start : start + bs]
-                crops = np.stack(
-                    [
-                        extract_context_cell_crop(
-                            comb_rgb,
-                            c.cx,
-                            c.cy,
-                            c.radius_px,
-                            context_scale=self.cfg.crop_context_scale,
-                            out_size=self.cfg.crop_size_px,
-                        )
-                        for c in chunk
-                    ],
-                    axis=0,
+            # Extract context-padded crops and discard deep-shadow unreadable floors
+            # (luminance < 10) before classification so dark cells never learn false `empty`
+            readable_cells: List[RawCellCandidate] = []
+            readable_crops: List[np.ndarray] = []
+            for cand in selected_cells:
+                crop = extract_context_cell_crop(
+                    comb_rgb,
+                    cand.cx,
+                    cand.cy,
+                    cand.radius_px,
+                    context_scale=self.cfg.crop_context_scale,
+                    out_size=self.cfg.crop_size_px,
                 )
+                if self._center_floor_luminance(crop) < self.cfg.min_center_luminance:
+                    discarded_shadow_cells += 1
+                    continue
+                readable_cells.append(cand)
+                readable_crops.append(crop)
+
+            bs = max(1, self.cfg.batch_size)
+            for start in range(0, len(readable_cells), bs):
+                chunk = readable_cells[start : start + bs]
+                crops = np.stack(readable_crops[start : start + bs], axis=0)
                 probs_batch, sub_labels = self.cell_batch_classifier(crops)
                 for idx, cand in enumerate(chunk):
                     label, prob = self._apply_resolution_and_parallax_mask(
@@ -746,6 +769,7 @@ class CombCellAnalyzer:
             calibrated_px_per_mm=px_per_mm,
             tile_count=len(tiles),
             latency_ms=latency_ms,
+            discarded_shadow_cells=discarded_shadow_cells,
             counts_by_label=counts,
         )
 

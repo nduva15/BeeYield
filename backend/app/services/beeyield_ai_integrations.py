@@ -18,12 +18,28 @@ from dataclasses import dataclass
 import json
 import logging
 import os
-from typing import Callable, Optional
+from typing import Callable, Dict, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
 
 logger = logging.getLogger("beeyield.ai.integrations")
+
+
+def _https_post(
+    url: str,
+    *,
+    data: bytes,
+    headers: Dict[str, str],
+    timeout: int = 10,
+) -> bytes:
+    """Strictly validates HTTPS scheme before opening outbound API requests."""
+    parsed = urllib.parse.urlparse(url)
+    if parsed.scheme != "https" or not parsed.netloc:
+        raise ValueError(f"Refusing non-HTTPS outbound URL: {url!r}")
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        return resp.read()
 
 
 @dataclass(frozen=True)
@@ -82,19 +98,18 @@ class SmsGatewayDispatcher:
         if self.at_sender_id:
             form["from"] = self.at_sender_id
         data = urllib.parse.urlencode(form).encode("utf-8")
-        req = urllib.request.Request(
-            endpoint,
-            data=data,
-            headers={
-                "apiKey": self.at_api_key,
-                "Accept": "application/json",
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+            raw = _https_post(
+                endpoint,
+                data=data,
+                headers={
+                    "apiKey": self.at_api_key,
+                    "Accept": "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                timeout=8,
+            )
+            payload = json.loads(raw.decode("utf-8"))
             recipients = payload.get("SMSMessageData", {}).get("Recipients", [])
             msg_id = recipients[0].get("messageId") if recipients else None
             return SmsDispatchResult(
@@ -114,18 +129,17 @@ class SmsGatewayDispatcher:
         auth_b64 = base64.b64encode(
             f"{self.twilio_sid}:{self.twilio_token}".encode("utf-8")
         ).decode("ascii")
-        req = urllib.request.Request(
-            endpoint,
-            data=data,
-            headers={
-                "Authorization": f"Basic {auth_b64}",
-                "Content-Type": "application/x-www-form-urlencoded",
-            },
-            method="POST",
-        )
         try:
-            with urllib.request.urlopen(req, timeout=8) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
+            raw = _https_post(
+                endpoint,
+                data=data,
+                headers={
+                    "Authorization": f"Basic {auth_b64}",
+                    "Content-Type": "application/x-www-form-urlencoded",
+                },
+                timeout=8,
+            )
+            payload = json.loads(raw.decode("utf-8"))
             return SmsDispatchResult(
                 provider="twilio", delivered=True, recipient=to_phone, message_id=payload.get("sid")
             )
@@ -158,11 +172,13 @@ def build_live_llm_generator() -> Optional[Callable[[str, str], str]]:
                     "generationConfig": {"temperature": 0.15, "maxOutputTokens": 512},
                 }
             ).encode("utf-8")
-            req = urllib.request.Request(
-                url, data=body, headers={"Content-Type": "application/json"}, method="POST"
+            raw = _https_post(
+                url,
+                data=body,
+                headers={"Content-Type": "application/json"},
+                timeout=15,
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            data = json.loads(raw.decode("utf-8"))
             return data["candidates"][0]["content"]["parts"][0]["text"].strip()
 
         return _call_gemini
@@ -183,17 +199,16 @@ def build_live_llm_generator() -> Optional[Callable[[str, str], str]]:
                     ],
                 }
             ).encode("utf-8")
-            req = urllib.request.Request(
+            raw = _https_post(
                 "https://api.openai.com/v1/chat/completions",
                 data=body,
                 headers={
                     "Authorization": f"Bearer {openai_key}",
                     "Content-Type": "application/json",
                 },
-                method="POST",
+                timeout=15,
             )
-            with urllib.request.urlopen(req, timeout=15) as resp:
-                data = json.loads(resp.read().decode("utf-8"))
+            data = json.loads(raw.decode("utf-8"))
             return data["choices"][0]["message"]["content"].strip()
 
         return _call_openai

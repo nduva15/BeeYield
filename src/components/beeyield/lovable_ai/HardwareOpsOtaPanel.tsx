@@ -13,23 +13,23 @@ export interface EdgeNodeHealthSnapshot {
   device_id: string;
   hive_id: string;
   thermal_mode: "nominal" | "throttled" | "suspended" | "night_sleep" | string;
-  soc_temp_c: number;
-  battery_pct: number;
+  soc_temp_c: number | null;
+  battery_pct: number | null;
   propolis_occlusion_flagged: boolean;
-  audio_duty_cycle_min: number;
+  audio_duty_cycle_min: number | null;
   last_seen_epoch_s: number;
 }
 
 export interface ShadowOtaStatus {
-  active_version: string;
-  active_sha256: string;
-  canary_version: string;
+  active_version: string | null;
+  active_sha256: string | null;
+  canary_version: string | null;
   canary_rollout_pct: number;
   canary_status: string;
-  canary_p95_latency_ms: number;
-  prod_p95_latency_ms: number;
-  canary_alert_rate_per_hive_mo: number;
-  prod_alert_rate_per_hive_mo: number;
+  canary_p95_latency_ms: number | null;
+  prod_p95_latency_ms: number | null;
+  canary_alert_rate_per_hive_mo: number | null;
+  prod_alert_rate_per_hive_mo: number | null;
 }
 
 export interface HardwareOpsOtaPanelProps {
@@ -195,15 +195,21 @@ export const HardwareOpsOtaPanel: React.FC<HardwareOpsOtaPanelProps> = ({
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div className="flex items-center gap-1 text-slate-700">
                       <Thermometer className="h-3.5 w-3.5 text-rose-500" />
-                      <span className="font-mono">{node.soc_temp_c.toFixed(1)}°C</span>
+                      <span className="font-mono">
+                        {node.soc_temp_c != null ? `${node.soc_temp_c.toFixed(1)}°C` : "—"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1 text-slate-700">
                       <BatteryCharging className="h-3.5 w-3.5 text-emerald-600" />
-                      <span className="font-mono">{Math.round(node.battery_pct)}%</span>
+                      <span className="font-mono">
+                        {node.battery_pct != null ? `${Math.round(node.battery_pct)}%` : "—"}
+                      </span>
                     </div>
                     <div className="flex items-center gap-1 text-slate-700">
                       <Cpu className="h-3.5 w-3.5 text-amber-600" />
-                      <span className="font-mono">{node.audio_duty_cycle_min}m cycle</span>
+                      <span className="font-mono">
+                        {node.audio_duty_cycle_min != null ? `${node.audio_duty_cycle_min}m cycle` : "—"}
+                      </span>
                     </div>
                   </div>
                 </div>
@@ -243,31 +249,35 @@ export const HardwareOpsOtaPanel: React.FC<HardwareOpsOtaPanelProps> = ({
           <dl className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <dt className="text-[11px] text-slate-500">Active Prod</dt>
-              <dd className="font-mono font-bold text-slate-900">{ota.active_version}</dd>
+              <dd className="font-mono font-bold text-slate-900">
+                {ota.active_version ?? "Unconfigured"}
+              </dd>
               <dd className="truncate font-mono text-[10px] text-slate-400">
-                sha256:{ota.active_sha256.slice(0, 12)}…
+                {ota.active_sha256 ? `sha256:${ota.active_sha256.slice(0, 12)}…` : "sha256:—"}
               </dd>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <dt className="text-[11px] text-slate-500">Canary ({ota.canary_rollout_pct}%)</dt>
-              <dd className="font-mono font-bold text-amber-800">{ota.canary_version}</dd>
+              <dd className="font-mono font-bold text-amber-800">
+                {ota.canary_version ?? "None"}
+              </dd>
               <dd className="font-mono text-[10px] text-slate-500">{ota.canary_status}</dd>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <dt className="text-[11px] text-slate-500">p95 Latency (ms)</dt>
               <dd className="font-mono font-bold text-slate-900">
-                {ota.canary_p95_latency_ms} ms{" "}
+                {ota.canary_p95_latency_ms != null ? `${ota.canary_p95_latency_ms} ms` : "—"}{" "}
                 <span className="font-normal text-slate-500">
-                  vs {ota.prod_p95_latency_ms} ms
+                  vs {ota.prod_p95_latency_ms != null ? `${ota.prod_p95_latency_ms} ms` : "—"}
                 </span>
               </dd>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <dt className="text-[11px] text-slate-500">Alerts / Hive / Mo</dt>
               <dd className="font-mono font-bold text-emerald-700">
-                {ota.canary_alert_rate_per_hive_mo}{" "}
+                {ota.canary_alert_rate_per_hive_mo != null ? ota.canary_alert_rate_per_hive_mo : "—"}{" "}
                 <span className="font-normal text-slate-500">
-                  vs {ota.prod_alert_rate_per_hive_mo} (≤0.5 target)
+                  vs {ota.prod_alert_rate_per_hive_mo != null ? ota.prod_alert_rate_per_hive_mo : "—"} (≤0.5 target)
                 </span>
               </dd>
             </div>

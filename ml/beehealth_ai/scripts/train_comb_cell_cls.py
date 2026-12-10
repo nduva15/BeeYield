@@ -452,16 +452,159 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     print(json.dumps(meta, indent=2))
 
 
+def run_dry_run_unit_check(cfg: Dict[str, Any]) -> Dict[str, Any]:
+    """
+    Zero-dataset verification of the comb_cell_cls_v3 config schema, Cui et al.
+    effective-number focal loss gradients, central-40%-protected erasing, and
+    per-class LBFGS temperature scaling calibration.
+    """
+    import torch
+    import torch.nn as nn
+    import torch.nn.functional as F
+
+    # 1. Validate every nested config key read by _run_torch_training()
+    ds_cfg = cfg["dataset"]
+    num_classes = int(ds_cfg["num_classes"])
+    if num_classes != len(CELL_CLASS_NAMES):
+        raise AssertionError(f"Config num_classes={num_classes} != {len(CELL_CLASS_NAMES)}")
+    _ = Path(ds_cfg["root_dir"])
+    _ = ds_cfg["crop_spec"]["normalization"]["mean"]
+    _ = ds_cfg["crop_spec"]["normalization"]["std"]
+    aux_names = ds_cfg["auxiliary_sub_labels"]["names"]
+    aux_out = int(cfg["model"]["heads"]["auxiliary_sub_label"]["out_features"])
+    if len(aux_names) != aux_out:
+        raise AssertionError(f"aux names ({len(aux_names)}) != aux_out ({aux_out})")
+    aug_cfg = cfg["augmentation"]["train"]
+    _ = float(aug_cfg["random_rotation_360"]["degrees"])
+    _ = float(aug_cfg["horizontal_flip_prob"])
+    _ = float(aug_cfg["vertical_flip_prob"])
+    _ = float(aug_cfg["random_shift_scale"]["translate_limit"])
+    _ = float(aug_cfg["random_shift_scale"]["scale_limit"])
+    erasing_cfg = aug_cfg["random_erasing"]
+    _ = float(cfg["sampling"]["hard_negative_upsample_factor"])
+    for stage_key in ("stage1_cv", "stage2_kenya_active_learning"):
+        sc = cfg["training"][stage_key]
+        _ = (int(sc["epochs"]), int(sc["batch_size"]), float(sc["lr"]), float(sc["weight_decay"]))
+
+    # 2. Verify fold-isolated Cui effective-number + priority class weights
+    loss_cfg = cfg["loss"]["primary"]
+    mock_counts = [200, 800, 5000, 1200, 3000, 150, 4000]
+    cb_weights = compute_effective_number_weights(
+        mock_counts,
+        beta=float(loss_cfg["effective_number_weighting"]["beta"]),
+        priority_multipliers={
+            int(k): float(v) for k, v in loss_cfg["class_priority_multipliers"].items()
+        },
+    )
+    if not (cb_weights[0] > cb_weights[2] and cb_weights[5] > cb_weights[2]):
+        raise AssertionError(f"Expected egg & disease weights > capped brood: {cb_weights}")
+
+    # 3. Verify focal loss gradient flow & finite backward pass
+    torch.manual_seed(int(cfg["experiment"]["seed"]))
+    logits = torch.randn(16, num_classes, requires_grad=True)
+    targets = torch.tensor([0, 1, 2, 3, 4, 5, 6, 0, 5, 2, 2, 6, 4, 3, 1, 5], dtype=torch.long)
+    w_t = torch.tensor(cb_weights, dtype=torch.float32)
+    ce = F.cross_entropy(
+        logits,
+        targets,
+        weight=w_t,
+        reduction="none",
+        label_smoothing=float(loss_cfg["label_smoothing"]),
+    )
+    pt = torch.exp(-F.cross_entropy(logits, targets, reduction="none"))
+    focal_loss = (((1.0 - pt) ** float(loss_cfg["gamma"])) * ce).mean()
+    focal_loss.backward()
+    if logits.grad is None or not torch.isfinite(logits.grad).all():
+        raise AssertionError("Non-finite focal loss gradients detected.")
+
+    # 4. Verify egg-safe central-40%-protected RandomErasing
+    rng = np.random.default_rng(42)
+    ones = np.ones((3, 64, 64), dtype=np.float32)
+    egg_out = apply_central_protected_erasing(
+        ones,
+        class_idx=0,
+        prob=1.0,
+        protect_central_roi_fraction=float(erasing_cfg["protect_central_roi_fraction"]),
+        disable_for_classes=erasing_cfg["disable_for_classes"],
+        rng=rng,
+    )
+    if not np.all(egg_out == 1.0):
+        raise AssertionError("RandomErasing modified egg class despite disable_for_classes.")
+    brood_out = apply_central_protected_erasing(
+        ones,
+        class_idx=2,
+        prob=1.0,
+        protect_central_roi_fraction=float(erasing_cfg["protect_central_roi_fraction"]),
+        disable_for_classes=erasing_cfg["disable_for_classes"],
+        rng=rng,
+    )
+    # Central 40% ROI is [19:45, 19:45] -> must stay 100% untouched
+    if not np.all(brood_out[:, 20:44, 20:44] == 1.0):
+        raise AssertionError("RandomErasing corrupted protected central 40% cell floor ROI.")
+
+    # 5. Verify LBFGS per-class Temperature Scaling improves overconfident calibration
+    calib_targets = torch.arange(num_classes).repeat(40)
+    calib_logits = torch.full((calib_targets.numel(), num_classes), -0.4)
+    for i, y in enumerate(calib_targets):
+        # Intentionally overconfident logits (85% accuracy, ~99% confidence)
+        pred_cls = int(y) if (i % 7 != 0) else int((y + 1) % num_classes)
+        calib_logits[i, pred_cls] = 4.5
+    pre_probs = F.softmax(calib_logits, dim=1).numpy()
+    pre_ece, pre_brier = compute_ece_and_brier(pre_probs, calib_targets.numpy(), n_bins=10)
+
+    log_t = nn.Parameter(torch.zeros(num_classes))
+    lbfgs = torch.optim.LBFGS([log_t], lr=0.1, max_iter=60)
+
+    def _closure() -> torch.Tensor:
+        lbfgs.zero_grad()
+        t_vec = torch.clamp(torch.exp(log_t), min=0.25, max=5.0)
+        loss_nll = F.cross_entropy(calib_logits / t_vec.unsqueeze(0), calib_targets)
+        loss_nll.backward()
+        return loss_nll
+
+    lbfgs.step(_closure)
+    t_fitted = torch.clamp(torch.exp(log_t.detach()), min=0.25, max=5.0)
+    post_probs = F.softmax(calib_logits / t_fitted.unsqueeze(0), dim=1).numpy()
+    post_ece, post_brier = compute_ece_and_brier(post_probs, calib_targets.numpy(), n_bins=10)
+    if not (post_brier < pre_brier and post_ece < pre_ece):
+        raise AssertionError(
+            f"Temperature scaling failed to improve calibration: ECE {pre_ece:.4f}->{post_ece:.4f}, "
+            f"Brier {pre_brier:.4f}->{post_brier:.4f}"
+        )
+
+    return {
+        "dry_run_status": "PASSED",
+        "config_schema_verified": True,
+        "focal_loss": round(float(focal_loss.item()), 4),
+        "egg_to_brood_weight_ratio": round(float(cb_weights[0] / cb_weights[2]), 2),
+        "disease_to_brood_weight_ratio": round(float(cb_weights[5] / cb_weights[2]), 2),
+        "central_roi_protected": True,
+        "calibration_check": {
+            "pre_ece_10bin": round(pre_ece, 4),
+            "post_ece_10bin": round(post_ece, 4),
+            "pre_brier": round(pre_brier, 4),
+            "post_brier": round(post_brier, 4),
+        },
+    }
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description="Train FrameSense FS-CELL-v3.0 7-class comb cell classifier.")
     parser.add_argument("--config", type=Path, default=Path("ml/beehealth_ai/configs/comb_cell_cls_v3.yaml"))
-    parser.add_argument("--manifest", type=Path, required=True, help="QA-cleaned JSONL manifest from cell_dataset_qa.py")
+    parser.add_argument("--manifest", type=Path, default=None, help="QA-cleaned JSONL manifest from cell_dataset_qa.py")
     parser.add_argument("--fold", type=int, default=0)
     parser.add_argument("--stage", choices=["stage1", "stage2"], default="stage1")
     parser.add_argument("--output-dir", type=Path, default=Path("ml/beehealth_ai/weights/comb_cell_cls_v3"))
+    parser.add_argument("--dry-run-unit-check", action="store_true", help="Verify config schema, focal loss, egg-safe erasing, and calibration without dataset.")
     args = parser.parse_args()
 
     cfg = yaml.safe_load(args.config.read_text(encoding="utf-8"))
+    if args.dry_run_unit_check:
+        report = run_dry_run_unit_check(cfg)
+        print(json.dumps(report, indent=2))
+        return
+    if args.manifest is None:
+        parser.error("--manifest is required unless --dry-run-unit-check is passed.")
     _run_torch_training(cfg, args.manifest, args.fold, args.output_dir, args.stage)
 
 

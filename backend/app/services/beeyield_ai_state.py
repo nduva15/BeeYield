@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 import json
+import os
 from pathlib import Path
 import re
 import sys
@@ -120,7 +121,27 @@ class BeeYieldAIService:
         self.llm_generator = (
             llm_generator if llm_generator is not None else build_live_llm_generator()
         )
-        self.cell_analyzer = cell_analyzer or CombCellAnalyzer(CellAnalyzerConfig())
+        if cell_analyzer is not None:
+            self.cell_analyzer = cell_analyzer
+        else:
+            det_onnx = os.getenv("COMB_CELL_DET_ONNX", "").strip()
+            cls_onnx = os.getenv("COMB_CELL_CLS_ONNX", "").strip()
+            temps_raw = os.getenv("COMB_CELL_TEMPERATURES", "").strip()
+            temps: float | List[float] = 1.0
+            if temps_raw:
+                parsed = [float(x.strip()) for x in temps_raw.split(",") if x.strip()]
+                if len(parsed) == 1:
+                    temps = parsed[0]
+                elif len(parsed) > 1:
+                    temps = parsed
+            self.cell_analyzer = CombCellAnalyzer(
+                CellAnalyzerConfig(),
+                detector_onnx_path=det_onnx if (det_onnx and Path(det_onnx).is_file()) else None,
+                classifier_onnx_path=cls_onnx if (cls_onnx and Path(cls_onnx).is_file()) else None,
+                classifier_temperature=temps,
+            )
+        if self.edge_runner.cell_predictor is None and self.cell_analyzer.cell_tile_detector is not None:
+            self.edge_runner.cell_predictor = self.cell_analyzer
         self.sms_dispatcher = sms_dispatcher or SmsGatewayDispatcher()
 
         # In-memory mirrors (backed by CloudNativePG RW repository when Postgres is configured)
@@ -134,15 +155,15 @@ class BeeYieldAIService:
         self._pending_al_samples: Dict[str, Dict[str, Any]] = {}
         self._node_health_snapshots: Dict[str, Dict[str, Any]] = {}
         self._ota_manifest_state: Dict[str, Any] = {
-            "active_version": "bv-v3.0.4-prod",
-            "active_sha256": "8f3c9d1a4b2e7c6d0a1f9e8b7c6d5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c0d9e8f",
-            "canary_version": "fs-cell-v3.1.0-canary",
-            "canary_rollout_pct": 10,
-            "canary_status": "shadow_monitoring",
-            "canary_p95_latency_ms": 142.0,
-            "prod_p95_latency_ms": 138.0,
-            "canary_alert_rate_per_hive_mo": 0.32,
-            "prod_alert_rate_per_hive_mo": 0.35,
+            "active_version": os.getenv("BEEYIELD_OTA_ACTIVE_VERSION") or None,
+            "active_sha256": os.getenv("BEEYIELD_OTA_ACTIVE_SHA256") or None,
+            "canary_version": os.getenv("BEEYIELD_OTA_CANARY_VERSION") or None,
+            "canary_rollout_pct": int(os.getenv("BEEYIELD_OTA_CANARY_PCT", "0")),
+            "canary_status": "configured" if os.getenv("BEEYIELD_OTA_CANARY_VERSION") else "unconfigured",
+            "canary_p95_latency_ms": None,
+            "prod_p95_latency_ms": None,
+            "canary_alert_rate_per_hive_mo": None,
+            "prod_alert_rate_per_hive_mo": None,
         }
         self._timeline_points: Dict[str, List[PhenologyDataPointSchema]] = {}
 
@@ -236,10 +257,10 @@ class BeeYieldAIService:
             "device_id": device_id,
             "hive_id": hive_id,
             "thermal_mode": thermal_mode,
-            "soc_temp_c": soc_temp_c if soc_temp_c is not None else 46.5,
-            "battery_pct": battery_pct if battery_pct is not None else 88.0,
+            "soc_temp_c": soc_temp_c,
+            "battery_pct": battery_pct,
             "propolis_occlusion_flagged": bool(propolis_flagged),
-            "audio_duty_cycle_min": duty_cycle_min or 10,
+            "audio_duty_cycle_min": duty_cycle_min,
             "last_seen_epoch_s": timestamp_s,
         }
 
