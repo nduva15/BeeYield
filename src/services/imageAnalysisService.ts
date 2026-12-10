@@ -182,6 +182,22 @@ export interface EntranceTrackResponse {
     processing_time_ms: number;
     detector_mode: string;
     classifier_mode: string;
+    // PRD-09 scientific entrance biometrics
+    fps?: number;
+    duration_s?: number;
+    px_per_mm?: number | null;
+    in_count?: number;
+    out_count?: number;
+    net_flux?: number;
+    in_rate_bpm?: number;
+    out_rate_bpm?: number;
+    pollen_foraging_ratio?: number | null;
+    guard_fanning_tracks?: number;
+    mean_tortuosity?: number;
+    behavior_state?: string;
+    optical_gate_status?: string;
+    suppressed_metrics?: string[];
+    gate_line?: { x1: number; y1: number; x2: number; y2: number; inward_side: string } | null;
     frame_summaries: EntranceTrackFrameSummary[];
 }
 
@@ -388,10 +404,21 @@ export const imageAnalysisService = {
         return await response.json();
     },
 
-    // BeeAlarmed-style entrance frame sequence tracking (Kalman/IoU tracker)
+    // PRD-09 BeeTrack v2.0 entrance burst tracking (ByteTrack + Kalman + Virtual Entrance Gate)
     async trackEntranceSequence(
         frames: Blob[],
-        options?: { confidence?: number; overlap?: number; enable_tta?: boolean }
+        options?: {
+            confidence?: number;
+            overlap?: number;
+            enable_tta?: boolean;
+            fps?: number;
+            gate_x1?: number;
+            gate_y1?: number;
+            gate_x2?: number;
+            gate_y2?: number;
+            inward_side?: 'top' | 'bottom' | 'left' | 'right';
+            explicit_px_per_mm?: number;
+        }
     ): Promise<EntranceTrackResponse> {
         const baseUrl = await resolveVisionBaseUrl();
         const formData = new FormData();
@@ -406,6 +433,17 @@ export const imageAnalysisService = {
         }
         if (options?.enable_tta !== undefined) {
             formData.append('enable_tta', String(options.enable_tta));
+        }
+        if (options?.fps !== undefined) {
+            formData.append('fps', String(options.fps));
+        }
+        if (options?.gate_x1 !== undefined) formData.append('gate_x1', String(options.gate_x1));
+        if (options?.gate_y1 !== undefined) formData.append('gate_y1', String(options.gate_y1));
+        if (options?.gate_x2 !== undefined) formData.append('gate_x2', String(options.gate_x2));
+        if (options?.gate_y2 !== undefined) formData.append('gate_y2', String(options.gate_y2));
+        if (options?.inward_side) formData.append('inward_side', options.inward_side);
+        if (options?.explicit_px_per_mm !== undefined) {
+            formData.append('explicit_px_per_mm', String(options.explicit_px_per_mm));
         }
         const response = await fetch(`${baseUrl}/image/track-sequence`, {
             method: 'POST',

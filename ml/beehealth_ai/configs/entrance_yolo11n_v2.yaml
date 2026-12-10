@@ -1,0 +1,52 @@
+# PRD-09 BeeTrack v2.0 — 8-Class Hive Entrance Detector Configuration
+# Target Subspecies: East African Apis mellifera scutellata (KTBH + Langstroth)
+# Leakage Policy: Strict hive_id x recording_date disjoint splits (zero temporal leakage)
+
+model:
+  architecture: yolo11n.pt
+  imgsz: 640
+  epochs: 120
+  patience: 25
+  batch: 32
+  optimizer: AdamW
+  lr0: 0.002
+  lrf: 0.01
+  weight_decay: 0.0005
+  cos_lr: true
+  warmup_epochs: 3.0
+  amp: true
+
+# 8-Class Entrance Detection Taxonomy (PRD-09 Section 3.1)
+names:
+  0: bee_unloaded
+  1: bee_pollen
+  2: drone_bee
+  3: bee_fanning
+  4: wasp_hornet
+  5: ant_or_shb
+  6: dead_or_ejected_bee
+  7: varroa_or_dwv_suspect
+
+# Entrance-Specific Domain Randomization (Motion Blur, Equatorial Sun/Shadow, Crowding)
+augment:
+  hsv_h: 0.018
+  hsv_s: 0.65
+  hsv_v: 0.45
+  degrees: 12.0
+  translate: 0.12
+  scale: 0.45
+  fliplr: 0.50
+  flipud: 0.15
+  mosaic: 0.80
+  mixup: 0.12
+  copy_paste: 0.25
+  erasing: 0.20
+
+# PRD-09 Section 7 Release Promotion Gates (Hive-Disjoint Field Validation)
+promotion_gates:
+  min_map50_all: 0.85
+  min_map50_pollen: 0.82
+  min_map50_wasp_hornet: 0.88
+  max_fp_per_empty_frame: 0.01
+  export_int8_qdq_onnx: true
+  calibration_frames: 300

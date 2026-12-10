@@ -9,7 +9,6 @@ import {
   Eye,
   EyeOff,
   FileVideo,
-  Layers,
   Loader2,
   MessageSquare,
   Play,
@@ -31,22 +30,12 @@ import {
   type ImageAnalysisResponse,
   type VisionModelStatus,
 } from '@/services/imageAnalysisService';
-import SystemDiagnosticsPanel from '@/components/beeyield/SystemDiagnosticsPanel';
 import BeeVisionDotCanvas, {
   buildCebaVisionSummary,
   type VisionOverlayMode,
 } from '@/components/beeyield/BeeVisionDotCanvas';
 
-type LabTab = 'scanner' | 'classifier' | 'tracker' | 'models';
-
-const DETECTION_TARGETS = [
-  { name: 'Varroa destructor mites', scope: 'On bees & brood frames', mode: 'YOLOv8/11 + Classifier' },
-  { name: 'Deformed wings (DWV)', scope: 'Linked to DWV + high Varroa load', mode: 'YOLOv8/11 + Classifier' },
-  { name: 'Pollen-carrying bees', scope: 'Foraging & brood-rearing vitality', mode: 'Entrance Tracker' },
-  { name: 'Wasps & hive invaders', scope: 'Predator & robbing defense', mode: 'YOLOv8/11 + Tracker' },
-  { name: 'Brood pattern / Chalkbrood / Foulbrood', scope: 'Comb & frame inspection photos', mode: 'Frame Scanner' },
-  { name: 'BeeImage 6-Class Hive Health', scope: 'Healthy, Varroa/SHB, Ants, Robbing, Missing Queen', mode: 'EfficientNetV2 / Swin + TTA' },
-];
+type LabTab = 'scanner' | 'classifier' | 'tracker';
 
 const LABEL_COLORS: Record<string, string> = {
   healthy: '#22c55e',
@@ -144,9 +133,12 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const [cropError, setCropError] = useState<string | null>(null);
   const [cropResult, setCropResult] = useState<(CropClassificationResponse & Partial<CropExplanationResponse>) | null>(null);
 
-  // Tab 3: Entrance Video / Camera Tracker state
+  // Tab 3: PRD-09 BeeTrack v2.0 Entrance Video / Camera Tracker state
   const [videoFile, setVideoFile] = useState<File | null>(null);
-  const [sampleCount, setSampleCount] = useState(8);
+  const [burstFps, setBurstFps] = useState(15);
+  const [burstSeconds, setBurstSeconds] = useState(3);
+  const [gatePosNorm, setGatePosNorm] = useState(0.5);
+  const [inwardSide, setInwardSide] = useState<'top' | 'bottom' | 'left' | 'right'>('top');
   const [trackLoading, setTrackLoading] = useState(false);
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
@@ -328,7 +320,24 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     }
   };
 
-  const sampleFramesFromVideoFile = async (file: File, count: number): Promise<Blob[]> => {
+  const buildGateCoords = () => {
+    const isHorizontal = inwardSide === 'top' || inwardSide === 'bottom';
+    return isHorizontal
+      ? { gate_x1: 0.0, gate_y1: gatePosNorm, gate_x2: 1.0, gate_y2: gatePosNorm, inward_side: inwardSide }
+      : { gate_x1: gatePosNorm, gate_y1: 0.0, gate_x2: gatePosNorm, gate_y2: 1.0, inward_side: inwardSide };
+  };
+
+  /**
+   * PRD-09 Nyquist Contiguous Burst Sampler:
+   * Extracts consecutive frames at 12-20 FPS (dt = 50-83 ms) rather than
+   * uniformly sub-sampling the entire video (~1 FPS), preserving inter-frame
+   * IoU overlap so ByteTrack + Kalman can compute valid IN/OUT flux.
+   */
+  const sampleContiguousBurstFromVideoFile = async (
+    file: File,
+    targetFps: number,
+    windowSec: number
+  ): Promise<{ blobs: Blob[]; effectiveFps: number }> => {
     const url = URL.createObjectURL(file);
     try {
       const video = document.createElement('video');
@@ -341,24 +350,29 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       });
 
       const duration = Math.max(0.2, video.duration || 1);
+      const effectiveWindow = Math.min(duration, Math.max(0.5, windowSec));
+      const frameCount = Math.min(150, Math.max(5, Math.round(effectiveWindow * targetFps)));
+      const dt = effectiveWindow / frameCount;
+      const effectiveFps = frameCount / Math.max(effectiveWindow, 0.1);
+
       const canvas = document.createElement('canvas');
-      canvas.width = Math.min(960, video.videoWidth || 640);
-      canvas.height = Math.round(canvas.width * ((video.videoHeight || 360) / (video.videoWidth || 640)));
+      canvas.width = Math.min(1280, Math.max(640, video.videoWidth || 960));
+      canvas.height = Math.round(canvas.width * ((video.videoHeight || 540) / (video.videoWidth || 960)));
       const ctx = canvas.getContext('2d');
       if (!ctx) throw new Error('Canvas 2D context unavailable.');
 
       const blobs: Blob[] = [];
-      for (let i = 0; i < count; i++) {
-        const targetTime = Math.min(duration - 0.05, (duration * i) / Math.max(1, count));
+      for (let i = 0; i < frameCount; i++) {
+        const targetTime = Math.min(duration - 0.02, i * dt);
         video.currentTime = Math.max(0, targetTime);
         await new Promise<void>((resolve) => {
           video.onseeked = () => resolve();
         });
         ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
         if (blob) blobs.push(blob);
       }
-      return blobs;
+      return { blobs, effectiveFps };
     } finally {
       URL.revokeObjectURL(url);
     }
@@ -369,12 +383,18 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     setTrackLoading(true);
     setTrackError(null);
     try {
-      const frames = await sampleFramesFromVideoFile(videoFile, sampleCount);
-      if (frames.length === 0) throw new Error('No frames could be extracted from video.');
-      const res = await imageAnalysisService.trackEntranceSequence(frames, {
+      const { blobs, effectiveFps } = await sampleContiguousBurstFromVideoFile(
+        videoFile,
+        burstFps,
+        burstSeconds
+      );
+      if (blobs.length === 0) throw new Error('No frames could be extracted from video.');
+      const res = await imageAnalysisService.trackEntranceSequence(blobs, {
         confidence,
         overlap,
         enable_tta: false,
+        fps: Number(effectiveFps.toFixed(2)),
+        ...buildGateCoords(),
       });
       setTrackResult(res);
     } catch (err: any) {
@@ -419,17 +439,23 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       if (!ctx) throw new Error('Canvas unavailable.');
 
       const frames: Blob[] = [];
-      const burstCount = Math.min(10, Math.max(3, sampleCount));
+      const intervalMs = Math.round(1000 / Math.max(10, Math.min(15, burstFps)));
+      const burstCount = Math.min(60, Math.max(15, Math.round(burstSeconds * (1000 / intervalMs))));
+      const tStart = performance.now();
       for (let i = 0; i < burstCount; i++) {
         ctx.drawImage(videoEl, 0, 0, canvas.width, canvas.height);
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
+        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.86));
         if (blob) frames.push(blob);
-        await new Promise((r) => setTimeout(r, 250));
+        await new Promise((r) => setTimeout(r, intervalMs));
       }
+      const elapsedSec = Math.max(0.2, (performance.now() - tStart) / 1000);
+      const measuredFps = frames.length / elapsedSec;
       const res = await imageAnalysisService.trackEntranceSequence(frames, {
         confidence,
         overlap,
         enable_tta: false,
+        fps: Number(measuredFps.toFixed(2)),
+        ...buildGateCoords(),
       });
       setTrackResult(res);
     } catch (err: any) {
@@ -490,7 +516,6 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           { id: 'scanner' as LabTab, label: 'Frame & Hive Scanner', icon: Camera },
           { id: 'classifier' as LabTab, label: 'BeeImage Crop Classifier', icon: Sparkles },
           { id: 'tracker' as LabTab, label: 'Entrance Video Tracker', icon: Video },
-          { id: 'models' as LabTab, label: 'Models & Datasets', icon: Layers },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
@@ -1037,10 +1062,10 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-5 space-y-4">
             <h2 className="font-semibold text-foreground flex items-center gap-2">
               <Video className="w-4 h-4 text-amber-500" />
-              BeeAlarmed-Style Entrance Tracker
+              BeeTrack v2.0 Scientific Entrance Tracker
             </h2>
             <p className="text-xs text-muted-foreground">
-              Samples frames from a hive-entrance video or live camera feed and runs Kalman/IoU multi-object tracking to tally unique bees, pollen carriers, Varroa mites, and wasp invaders.
+              Extracts a contiguous Nyquist-rate burst (12–20 FPS) and runs ByteTrack + 8-state Kalman tracking with a hysteresis Virtual Entrance Gate to measure IN/OUT flux, Pollen Foraging Ratio (PFR), tortuosity, and k-of-n pest alerts.
             </p>
 
             <label className="block border-2 border-dashed border-border hover:border-amber-500/60 rounded-xl p-5 text-center cursor-pointer bg-muted/20">
@@ -1056,18 +1081,64 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </p>
             </label>
 
-            <div className="space-y-1">
-              <label className="text-xs font-medium text-muted-foreground flex justify-between">
-                <span>Frames to Sample</span>
-                <span className="font-mono text-foreground">{sampleCount} frames</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                  <span>Burst FPS</span>
+                  <span className="font-mono text-foreground">{burstFps} FPS</span>
+                </label>
+                <input
+                  type="range"
+                  min={12}
+                  max={20}
+                  step={1}
+                  value={burstFps}
+                  onChange={(e) => setBurstFps(parseInt(e.target.value, 10))}
+                  className="w-full accent-amber-500"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="text-xs font-medium text-muted-foreground flex justify-between">
+                  <span>Burst Window</span>
+                  <span className="font-mono text-foreground">{burstSeconds}s ({Math.min(150, burstFps * burstSeconds)} fr)</span>
+                </label>
+                <input
+                  type="range"
+                  min={2}
+                  max={8}
+                  step={1}
+                  value={burstSeconds}
+                  onChange={(e) => setBurstSeconds(parseInt(e.target.value, 10))}
+                  className="w-full accent-amber-500"
+                />
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-medium text-foreground">Virtual Entrance Gate</span>
+                <select
+                  value={inwardSide}
+                  onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
+                  className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px]"
+                >
+                  <option value="top">IN = Top (↑)</option>
+                  <option value="bottom">IN = Bottom (↓)</option>
+                  <option value="left">IN = Left (←)</option>
+                  <option value="right">IN = Right (→)</option>
+                </select>
+              </div>
+              <label className="text-[11px] text-muted-foreground flex justify-between">
+                <span>Gate Position</span>
+                <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
               </label>
               <input
                 type="range"
-                min={3}
-                max={24}
-                step={1}
-                value={sampleCount}
-                onChange={(e) => setSampleCount(parseInt(e.target.value, 10))}
+                min={0.15}
+                max={0.85}
+                step={0.05}
+                value={gatePosNorm}
+                onChange={(e) => setGatePosNorm(parseFloat(e.target.value))}
                 className="w-full accent-amber-500"
               />
             </div>
@@ -1120,21 +1191,66 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
             </h3>
             {trackResult ? (
               <div className="space-y-4">
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-[11px] text-muted-foreground">Unique Tracks</p>
-                    <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-muted/20 px-3 py-2 text-xs">
+                  <span className="font-semibold text-foreground capitalize">
+                    Behavior: {(trackResult.behavior_state || 'low_activity').replace(/_/g, ' ')}
+                  </span>
+                  <span className="font-mono text-[11px] text-muted-foreground">
+                    {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
+                    {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
+                    tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
+                  </span>
+                </div>
+
+                {trackResult.suppressed_metrics && trackResult.suppressed_metrics.length > 0 && (
+                  <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-800 dark:text-cyan-300">
+                    Resolution-gated off at current camera distance: {trackResult.suppressed_metrics.join(', ')}
                   </div>
+                )}
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl border border-border bg-emerald-500/10">
-                    <p className="text-[11px] text-emerald-600 dark:text-emerald-400">Pollen Carriers</p>
-                    <p className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">{trackResult.pollen_carriers}</p>
+                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">IN Flux</p>
+                    <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
+                      {trackResult.in_count ?? 0}
+                    </p>
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      {(trackResult.in_rate_bpm ?? 0).toFixed(1)} bees/min
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-sky-500/10">
+                    <p className="text-[11px] text-sky-700 dark:text-sky-400">OUT Flux</p>
+                    <p className="text-2xl font-bold text-sky-700 dark:text-sky-400">
+                      {trackResult.out_count ?? 0}
+                    </p>
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      {(trackResult.out_rate_bpm ?? 0).toFixed(1)} bees/min
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-amber-500/10">
+                    <p className="text-[11px] text-amber-700 dark:text-amber-400">Pollen Ratio (PFR)</p>
+                    <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">
+                      {trackResult.pollen_foraging_ratio != null
+                        ? `${Math.round(trackResult.pollen_foraging_ratio * 100)}%`
+                        : 'N/A'}
+                    </p>
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      {trackResult.pollen_carriers} pollen tracks
+                    </p>
+                  </div>
+                  <div className="p-3 rounded-xl border border-border bg-muted/20">
+                    <p className="text-[11px] text-muted-foreground">Confirmed Tracks</p>
+                    <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
+                    <p className="text-[10px] font-mono text-muted-foreground">
+                      {trackResult.guard_fanning_tracks ?? 0} guard/fan
+                    </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-red-500/10">
-                    <p className="text-[11px] text-red-600 dark:text-red-400">Varroa Alerts</p>
+                    <p className="text-[11px] text-red-600 dark:text-red-400">Varroa (k-of-n)</p>
                     <p className="text-2xl font-bold text-red-600 dark:text-red-400">{trackResult.varroa_alerts}</p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-orange-500/10">
-                    <p className="text-[11px] text-orange-600 dark:text-orange-400">DWV Alerts</p>
+                    <p className="text-[11px] text-orange-600 dark:text-orange-400">DWV (k-of-n)</p>
                     <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{trackResult.dwv_alerts}</p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-amber-500/10">
@@ -1176,85 +1292,6 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               </p>
             )}
           </div>
-        </div>
-      )}
-
-      {/* TAB 4: MODELS & DATASETS */}
-      {activeTab === 'models' && (
-        <div className="space-y-6">
-          <SystemDiagnosticsPanel embedded={true} />
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-semibold text-foreground">Supported Computer Vision Targets</h2>
-            <div className="space-y-2.5">
-              {DETECTION_TARGETS.map((target) => (
-                <div key={target.name} className="p-3 rounded-xl border border-border bg-muted/20 flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-sm font-semibold text-foreground">{target.name}</p>
-                    <p className="text-xs text-muted-foreground">{target.scope}</p>
-                  </div>
-                  <span className="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-600 dark:text-amber-400 text-[11px] font-medium shrink-0">
-                    {target.mode}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-semibold text-foreground">Training &amp; Deployment Pipeline</h2>
-            <p className="text-xs text-muted-foreground">
-              Train custom weights in <code className="px-1 py-0.5 rounded bg-muted">services/ml-api</code> using Jenny Yang&apos;s BeeImage dataset and YOLO Varroa datasets, then point <code className="px-1 py-0.5 rounded bg-muted">ML_API_URL</code> (or <code className="px-1 py-0.5 rounded bg-muted">VITE_ML_API_URL</code>) to port 8001.
-            </p>
-            <pre className="p-3.5 rounded-xl bg-slate-950 text-slate-100 text-[11px] overflow-x-auto leading-relaxed">
-{`cd services/ml-api
-pip install -r requirements.txt
-
-# 1) Download BeeImage (jenny18) or cleaned BeeDiseases (emirsecer)
-python training/download_datasets.py --dataset beeimage --output-dir data/beeimage
-
-# 2) Train Swin-Small (98.74% published) or EfficientNetV2-S with 5-fold CV + TTA + ONNX
-python training/train_classifier.py --splits-dir data/beeimage/splits --arch swin --folds 5 --epochs 20
-
-# 3) Train YOLOv11/YOLOv8 detector for Varroa / DWV / wasps / pollen bees
-python training/train_detector.py --data data/varroa_yolo/dataset.yaml --model yolo11s.pt --epochs 60
-
-# 4) Start FastAPI inference server & optional Streamlit prototype (with Grad-CAM)
-uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
-streamlit run streamlit_app.py`}
-            </pre>
-            <div className="p-3.5 rounded-xl border border-border bg-muted/20 space-y-2">
-              <p className="text-xs font-semibold text-foreground">Peer-Reviewed Benchmark Reference (BeeImage &amp; Varroa)</p>
-              <div className="grid grid-cols-2 gap-2 text-[11px] text-muted-foreground">
-                <div><span className="text-foreground font-medium">Swin-Small:</span> 98.74% Acc / 98.75% F1</div>
-                <div><span className="text-foreground font-medium">VGG-19:</span> 98.65% Acc</div>
-                <div><span className="text-foreground font-medium">EfficientNetV2-S:</span> ~98.55% Acc / F1</div>
-                <div><span className="text-foreground font-medium">YOLOv8/11 Varroa:</span> F1 ≈ 92.5% / mAP@0.5 ≈ 92.1%</div>
-              </div>
-              <p className="text-[11px] text-amber-600 dark:text-amber-400">
-                Field validation note: always evaluate weighted F1 &amp; confusion matrix on held-out local photos (Kenyan lighting, East African subspecies) before clinical decisions.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-3 text-xs">
-              <a
-                href="https://www.kaggle.com/datasets/jenny18/honey-bee-annotated-images"
-                target="_blank"
-                rel="noreferrer"
-                className="text-amber-500 hover:underline font-medium"
-              >
-                BeeImage Dataset (Kaggle) →
-              </a>
-              <a
-                href="https://github.com/BeeAlarmed/BeeAlarmed"
-                target="_blank"
-                rel="noreferrer"
-                className="text-amber-500 hover:underline font-medium"
-              >
-                BeeAlarmed Reference (GitHub) →
-              </a>
-            </div>
-          </div>
-        </div>
         </div>
       )}
     </div>
