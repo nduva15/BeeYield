@@ -204,13 +204,14 @@ function computeOpticalQuality(
 }
 
 /**
- * Compresses a camera or gallery File to a mobile-friendly JPEG (<= maxDim px)
- * and runs an on-device Laplacian sharpness & luminance optical quality gate.
+ * Compresses a camera or gallery File to a high-resolution JPEG (<= maxDim px,
+ * defaulting to 2048 px to preserve >= 1.8 px/mm full-frame comb cell detail
+ * before SAHI tiling) and runs an on-device optical quality gate.
  */
 export async function compressPhotoForCeba(
   file: File,
-  maxDim = 1024,
-  quality = 0.84
+  maxDim = 2048,
+  quality = 0.88
 ): Promise<CompressedPhoto> {
   const rawDataUrl = await new Promise<string>((resolve, reject) => {
     const reader = new FileReader();

@@ -418,7 +418,7 @@ export default function BeeChat() {
       return;
     }
     try {
-      const compressed = await compressPhotoForCeba(file, 1024, 0.82);
+      const compressed = await compressPhotoForCeba(file, 2048, 0.88);
       setAttachedPhoto({
         dataUrl: compressed.dataUrl,
         mimeType: compressed.mimeType,

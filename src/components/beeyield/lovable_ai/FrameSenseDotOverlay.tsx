@@ -2,11 +2,14 @@ import React, { useCallback, useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  CircleDot,
   Crosshair,
   Crown,
   Eye,
+  Grid2x2,
   Info,
   Ruler,
+  SlidersHorizontal,
   X,
   XCircle,
 } from "lucide-react";
@@ -16,6 +19,7 @@ import {
 } from "../../../lib/beevision-offline-db";
 
 export type DotLayer = "threats" | "organisms" | "brood_health" | "stores";
+export type OverlayViewMode = "clean_dots" | "cell_boxes";
 
 export type FrameSenseDotCategory =
   | "worker_bee"
@@ -30,6 +34,7 @@ export type FrameSenseDotCategory =
   | "healthy_capped_brood"
   | "pollen_cell"
   | "nectar_honey_cell"
+  | "empty_cell"
   | "suspected_disease_cell";
 
 export type DotFeedbackVerdict = "correct" | "wrong";
@@ -120,6 +125,7 @@ const DOT_STYLES: Record<FrameSenseDotCategory, DotVisualSpec> = {
   healthy_capped_brood: { fill: "#10b981", shape: "circle", scaleMultiplier: 0.9 },
   pollen_cell: { fill: "#eab308", shape: "circle", scaleMultiplier: 0.85 },
   nectar_honey_cell: { fill: "#fde047", shape: "circle", scaleMultiplier: 0.85 },
+  empty_cell: { fill: "#94a3b8", shape: "circle", scaleMultiplier: 0.78 },
 };
 
 const I18N = {
@@ -128,7 +134,10 @@ const I18N = {
     layerBees: "Bees",
     layerBroodEggs: "Brood & Eggs",
     layerStores: "Stores",
-    showAllDots: "Dots",
+    showAllDots: "Overlay",
+    viewCleanDots: "Clean Dots",
+    viewCellBoxes: "Cell Boxes",
+    minConfLabel: "Min Conf",
     eggConeGuide: "Parallax-safe egg cone (central 60%)",
     scaleUncalibrated: "Scale uncalibrated",
     visibleBees: "Visible Bees",
@@ -156,7 +165,10 @@ const I18N = {
     layerBees: "Nyuki",
     layerBroodEggs: "Mayai na Sega",
     layerStores: "Hifadhi",
-    showAllDots: "Alama",
+    showAllDots: "Onyesha",
+    viewCleanDots: "Alama Safi",
+    viewCellBoxes: "Visanduku vya Seli",
+    minConfLabel: "Uhakika",
     eggConeGuide: "Eneo salama la kuona mayai (katikati 60%)",
     scaleUncalibrated: "Kipimo hakijarekebishwa",
     visibleBees: "Nyuki Wanaoonekana",
@@ -244,15 +256,17 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
   const t = I18N[locale];
   const imgRef = useRef<HTMLImageElement | null>(null);
 
-  // Default declutter preset: Threats + Brood/Eggs ON; dense Bees & Stores OFF
-  // (Queen markers always stay pinned whenever Threats OR Bees is active.)
+  // Default preset: Threats + Brood/Eggs + Stores ON for full-frame comb maps;
+  // dense Bees OFF until toggled (Queen markers stay pinned when Threats or Bees is active).
   const [layers, setLayers] = useState<Record<DotLayer, boolean>>({
     threats: true,
     organisms: false,
     brood_health: true,
-    stores: false,
+    stores: true,
   });
   const [overlayVisible, setOverlayVisible] = useState(true);
+  const [viewMode, setViewMode] = useState<OverlayViewMode>("clean_dots");
+  const [minConfidence, setMinConfidence] = useState<number>(0.5);
   const [selectedDot, setSelectedDot] = useState<FrameSenseDot | null>(null);
   const [selectedCropUrl, setSelectedCropUrl] = useState<string>("");
   const [verdictsByDotId, setVerdictsByDotId] = useState<
@@ -271,21 +285,24 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
       stores: 0,
     };
     for (const d of payload.dots) {
-      counts[d.layer] += 1;
+      if (d.calibratedProb >= minConfidence) {
+        counts[d.layer] += 1;
+      }
     }
     return counts;
-  }, [payload.dots]);
+  }, [minConfidence, payload.dots]);
 
   const visibleDots = useMemo(() => {
     if (!overlayVisible) return [];
     return payload.dots.filter((d) => {
+      if (d.calibratedProb < minConfidence) return false;
       // Pin spotted Queen marker whenever Threats or Bees is enabled
       if (d.category === "queen_bee") {
         return layers.organisms || layers.threats;
       }
       return layers[d.layer];
     });
-  }, [layers, overlayVisible, payload.dots]);
+  }, [layers, minConfidence, overlayVisible, payload.dots]);
 
   const handleSelectDot = useCallback(
     (dot: FrameSenseDot) => {
@@ -408,6 +425,58 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
         </span>
       </div>
 
+      {/* View Mode Toggle (Clean Dots vs. Translucent Cell Boxes) + Confidence Threshold Slider */}
+      <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50/80 px-3 py-2">
+        <div
+          role="group"
+          aria-label="Overlay view mode"
+          className="inline-flex rounded-lg border border-slate-200 bg-white p-0.5"
+        >
+          <button
+            type="button"
+            onClick={() => setViewMode("clean_dots")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              viewMode === "clean_dots"
+                ? "bg-slate-900 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <CircleDot className="h-3.5 w-3.5" />
+            {t.viewCleanDots}
+          </button>
+          <button
+            type="button"
+            onClick={() => setViewMode("cell_boxes")}
+            className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-semibold transition ${
+              viewMode === "cell_boxes"
+                ? "bg-amber-600 text-white shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Grid2x2 className="h-3.5 w-3.5" />
+            {t.viewCellBoxes}
+          </button>
+        </div>
+
+        <label className="flex items-center gap-2 text-xs text-slate-700">
+          <SlidersHorizontal className="h-3.5 w-3.5 text-amber-600 shrink-0" />
+          <span className="font-medium whitespace-nowrap">{t.minConfLabel}</span>
+          <input
+            type="range"
+            min={0.3}
+            max={0.85}
+            step={0.05}
+            value={minConfidence}
+            onChange={(e) => setMinConfidence(parseFloat(e.target.value))}
+            aria-label={t.minConfLabel}
+            className="w-28 sm:w-36 accent-amber-600 cursor-pointer"
+          />
+          <span className="w-10 text-right font-mono text-[11px] font-semibold text-slate-900">
+            {minConfidence.toFixed(2)}
+          </span>
+        </label>
+      </div>
+
       {/* Bilingual Resolution / Macro Egg Distance Prompt */}
       {resolutionGuidance && (
         <div className="rounded-xl border border-cyan-200 bg-cyan-50/70 px-3.5 py-2.5 text-xs text-cyan-950 flex items-start gap-2">
@@ -471,15 +540,34 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
               </g>
             )}
 
-            {/* White-Halo Grounded Dots */}
+            {/* Grounded Markers: Clean Dots OR Translucent Cell Boxes (no opaque text banners) */}
             {visibleDots.map((dot) => {
-              const style = DOT_STYLES[dot.category];
+              const style = DOT_STYLES[dot.category] ?? {
+                fill: "#94a3b8",
+                shape: "circle" as const,
+                scaleMultiplier: 0.85,
+              };
               const cx = dot.xNorm * imgW;
               const cy = dot.yNorm * imgH;
               const r = baseRadius * style.scaleMultiplier;
               const isSelected = selectedDot?.id === dot.id;
               const verdict = verdictsByDotId[dot.id];
               const label = locale === "sw" ? dot.labelSw : dot.labelEn;
+
+              // Compute translucent cell box bounds when viewMode === "cell_boxes"
+              const fallbackSide =
+                payload.scale.pxPerMm != null
+                  ? Math.max(8, payload.scale.pxPerMm * 4.9)
+                  : Math.max(12, baseRadius * 2.4);
+              const boxX = dot.sourceBox ? dot.sourceBox.x1 : cx - fallbackSide * 0.5;
+              const boxY = dot.sourceBox ? dot.sourceBox.y1 : cy - fallbackSide * 0.5;
+              const boxW = dot.sourceBox
+                ? Math.max(6, dot.sourceBox.x2 - dot.sourceBox.x1)
+                : fallbackSide;
+              const boxH = dot.sourceBox
+                ? Math.max(6, dot.sourceBox.y2 - dot.sourceBox.y1)
+                : fallbackSide;
+              const boxStroke = Math.max(1.2, haloWidth * 0.7);
 
               return (
                 <g
@@ -496,98 +584,130 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                   }}
                   className="cursor-pointer focus:outline-none"
                 >
-                  {/* Generous invisible touch target for mobile field screens */}
-                  <circle cx={cx} cy={cy} r={r * 2.2} fill="transparent" />
-
-                  {/* Active selection highlight ring */}
-                  {isSelected && (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={r * 1.85}
-                      fill="none"
-                      stroke="#ffffff"
-                      strokeWidth={haloWidth * 1.15}
-                      strokeDasharray={`${r * 0.6} ${r * 0.4}`}
-                    />
-                  )}
-
-                  {/* Shape renderer with high-contrast white outer halo */}
-                  {style.shape === "circle" && (
-                    <circle
-                      cx={cx}
-                      cy={cy}
-                      r={r}
-                      fill={style.fill}
-                      fillOpacity={verdict === "wrong" ? 0.3 : 0.92}
-                      stroke="#ffffff"
-                      strokeWidth={haloWidth}
-                    />
-                  )}
-
-                  {style.shape === "diamond" && (
-                    <polygon
-                      points={`${cx},${cy - r * 1.25} ${cx + r * 1.25},${cy} ${cx},${cy + r * 1.25} ${cx - r * 1.25},${cy}`}
-                      fill={style.fill}
-                      fillOpacity={verdict === "wrong" ? 0.3 : 0.95}
-                      stroke="#ffffff"
-                      strokeWidth={haloWidth}
-                      strokeLinejoin="round"
-                    />
-                  )}
-
-                  {style.shape === "ring" && (
+                  {viewMode === "cell_boxes" ? (
                     <>
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={r * 1.15}
-                        fill="none"
-                        stroke="#ffffff"
-                        strokeWidth={haloWidth * 2.1}
-                        strokeOpacity={verdict === "wrong" ? 0.35 : 0.95}
-                      />
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={r * 1.15}
-                        fill="none"
-                        stroke={style.fill}
-                        strokeWidth={haloWidth * 1.15}
-                        strokeOpacity={verdict === "wrong" ? 0.35 : 1}
-                      />
-                    </>
-                  )}
-
-                  {style.shape === "cross" && (
-                    <>
-                      <circle
-                        cx={cx}
-                        cy={cy}
-                        r={r * 1.05}
+                      <rect
+                        x={boxX}
+                        y={boxY}
+                        width={boxW}
+                        height={boxH}
+                        rx={Math.min(boxW, boxH) * 0.16}
                         fill={style.fill}
-                        fillOpacity={verdict === "wrong" ? 0.3 : 0.92}
-                        stroke="#ffffff"
-                        strokeWidth={haloWidth}
+                        fillOpacity={verdict === "wrong" ? 0.08 : 0.28}
+                        stroke={isSelected ? "#ffffff" : style.fill}
+                        strokeOpacity={verdict === "wrong" ? 0.3 : 0.92}
+                        strokeWidth={isSelected ? boxStroke * 1.9 : boxStroke}
                       />
-                      <line
-                        x1={cx - r * 0.5}
-                        y1={cy - r * 0.5}
-                        x2={cx + r * 0.5}
-                        y2={cy + r * 0.5}
-                        stroke="#ffffff"
-                        strokeWidth={haloWidth * 0.95}
-                        strokeLinecap="round"
-                      />
-                      <line
-                        x1={cx + r * 0.5}
-                        y1={cy - r * 0.5}
-                        x2={cx - r * 0.5}
-                        y2={cy + r * 0.5}
-                        stroke="#ffffff"
-                        strokeWidth={haloWidth * 0.95}
-                        strokeLinecap="round"
-                      />
+                      {isSelected && (
+                        <rect
+                          x={boxX - boxStroke}
+                          y={boxY - boxStroke}
+                          width={boxW + boxStroke * 2}
+                          height={boxH + boxStroke * 2}
+                          rx={Math.min(boxW, boxH) * 0.18}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth={boxStroke}
+                          strokeDasharray={`${boxStroke * 3} ${boxStroke * 2}`}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {/* Generous invisible touch target for mobile field screens */}
+                      <circle cx={cx} cy={cy} r={r * 2.2} fill="transparent" />
+
+                      {/* Active selection highlight ring */}
+                      {isSelected && (
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={r * 1.85}
+                          fill="none"
+                          stroke="#ffffff"
+                          strokeWidth={haloWidth * 1.15}
+                          strokeDasharray={`${r * 0.6} ${r * 0.4}`}
+                        />
+                      )}
+
+                      {/* Shape renderer with high-contrast white outer halo */}
+                      {style.shape === "circle" && (
+                        <circle
+                          cx={cx}
+                          cy={cy}
+                          r={r}
+                          fill={style.fill}
+                          fillOpacity={verdict === "wrong" ? 0.3 : 0.92}
+                          stroke="#ffffff"
+                          strokeWidth={haloWidth}
+                        />
+                      )}
+
+                      {style.shape === "diamond" && (
+                        <polygon
+                          points={`${cx},${cy - r * 1.25} ${cx + r * 1.25},${cy} ${cx},${cy + r * 1.25} ${cx - r * 1.25},${cy}`}
+                          fill={style.fill}
+                          fillOpacity={verdict === "wrong" ? 0.3 : 0.95}
+                          stroke="#ffffff"
+                          strokeWidth={haloWidth}
+                          strokeLinejoin="round"
+                        />
+                      )}
+
+                      {style.shape === "ring" && (
+                        <>
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={r * 1.15}
+                            fill="none"
+                            stroke="#ffffff"
+                            strokeWidth={haloWidth * 2.1}
+                            strokeOpacity={verdict === "wrong" ? 0.35 : 0.95}
+                          />
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={r * 1.15}
+                            fill="none"
+                            stroke={style.fill}
+                            strokeWidth={haloWidth * 1.15}
+                            strokeOpacity={verdict === "wrong" ? 0.35 : 1}
+                          />
+                        </>
+                      )}
+
+                      {style.shape === "cross" && (
+                        <>
+                          <circle
+                            cx={cx}
+                            cy={cy}
+                            r={r * 1.05}
+                            fill={style.fill}
+                            fillOpacity={verdict === "wrong" ? 0.3 : 0.92}
+                            stroke="#ffffff"
+                            strokeWidth={haloWidth}
+                          />
+                          <line
+                            x1={cx - r * 0.5}
+                            y1={cy - r * 0.5}
+                            x2={cx + r * 0.5}
+                            y2={cy + r * 0.5}
+                            stroke="#ffffff"
+                            strokeWidth={haloWidth * 0.95}
+                            strokeLinecap="round"
+                          />
+                          <line
+                            x1={cx + r * 0.5}
+                            y1={cy - r * 0.5}
+                            x2={cx - r * 0.5}
+                            y2={cy + r * 0.5}
+                            stroke="#ffffff"
+                            strokeWidth={haloWidth * 0.95}
+                            strokeLinecap="round"
+                          />
+                        </>
+                      )}
                     </>
                   )}
                 </g>

@@ -171,16 +171,25 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     aug_cfg = cfg["augmentation"]["train"]
     erasing_cfg = aug_cfg.get("random_erasing", {})
 
-    # Load cleaned QA manifest
+    # Load exported QA manifest (supports cell_dataset_qa.py `export` schema)
     all_records: List[Dict[str, Any]] = []
     with manifest_path.open("r", encoding="utf-8") as fh:
         for line in fh:
             if line.strip():
                 all_records.append(json.loads(line))
 
-    train_recs = [r for r in all_records if r.get("split") == "cv" and int(r.get("cv_fold", -1)) != fold]
-    val_recs = [r for r in all_records if r.get("split") == "cv" and int(r.get("cv_fold", -1)) == fold]
-    calib_recs = [r for r in all_records if r.get("split") == "calibration"]
+    def _is_calib(r: Dict[str, Any]) -> bool:
+        return bool(r.get("is_calibration_hive")) or r.get("split") == "calibration" or int(r.get("fold", r.get("cv_fold", -1))) == -1
+
+    def _fold_of(r: Dict[str, Any]) -> int:
+        return int(r.get("fold", r.get("cv_fold", -1)))
+
+    def _label_of(r: Dict[str, Any]) -> str:
+        return str(r.get("label") or r.get("primary_label"))
+
+    train_recs = [r for r in all_records if not _is_calib(r) and _fold_of(r) != fold]
+    val_recs = [r for r in all_records if not _is_calib(r) and _fold_of(r) == fold]
+    calib_recs = [r for r in all_records if _is_calib(r)]
 
     if not train_recs or not val_recs:
         raise ValueError(f"Fold {fold} has empty train ({len(train_recs)}) or val ({len(val_recs)}) split.")
@@ -227,11 +236,11 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
 
         def __getitem__(self, idx: int) -> Tuple[torch.Tensor, int, int]:
             rec = self.records[idx]
-            img_path = Path(rec["image_path"])
+            img_path = Path(rec.get("crop_path") or rec["image_path"])
             if not img_path.is_absolute():
                 img_path = root_dir / img_path
             img = Image.open(img_path).convert("RGB")
-            label_idx = CELL_CLASS_TO_IDX[rec["primary_label"]]
+            label_idx = CELL_CLASS_TO_IDX[_label_of(rec)]
             sub_idx = sub_label_to_idx.get(str(rec.get("sub_label") or "none"), 0)
 
             tensor = train_tf(img) if self.is_train else eval_tf(img)
@@ -293,7 +302,7 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
             return focal.mean()
 
     # Fold-isolated effective-number weights
-    fold_counts = Counter(CELL_CLASS_TO_IDX[r["primary_label"]] for r in train_recs)
+    fold_counts = Counter(CELL_CLASS_TO_IDX[_label_of(r)] for r in train_recs)
     counts_vec = [fold_counts.get(i, 0) for i in range(num_classes)]
     loss_cfg = cfg["loss"]["primary"]
     cb_weights = compute_effective_number_weights(
@@ -308,7 +317,7 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     hard_neg_factor = float(cfg["sampling"].get("hard_negative_upsample_factor", 2.5))
     sample_weights = []
     for r in train_recs:
-        c_idx = CELL_CLASS_TO_IDX[r["primary_label"]]
+        c_idx = CELL_CLASS_TO_IDX[_label_of(r)]
         w = 1.0 / max(counts_vec[c_idx], 1)
         if r.get("is_hard_negative"):
             w *= hard_neg_factor

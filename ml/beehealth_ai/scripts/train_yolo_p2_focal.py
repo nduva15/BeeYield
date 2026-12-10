@@ -336,13 +336,33 @@ def compute_rare_class_image_weights(
       - Otherwise                     -> baseline_worker_comb (1.0x)
     """
     boosts = sampling_cfg.get("image_boost_multipliers", {})
+    is_comb_5cls = "contains_larva" in boosts or "contains_bee_bread" in boosts
+    w_base = float(
+        boosts.get("baseline_comb_tile", boosts.get("baseline_worker_comb", 1.0))
+    )
+
+    weights = np.full(len(dataset_labels), w_base, dtype=np.float64)
+    if is_comb_5cls:
+        w_larva = float(boosts.get("contains_larva", 3.5))
+        w_bread = float(boosts.get("contains_bee_bread", 2.0))
+        for idx, label_dict in enumerate(dataset_labels):
+            cls_arr = label_dict.get("cls")
+            if cls_arr is None or len(cls_arr) == 0:
+                continue
+            present = {int(c) for c in np.asarray(cls_arr).reshape(-1)}
+            img_w = w_base
+            if 3 in present:
+                img_w = max(img_w, w_larva)
+            if 1 in present:
+                img_w = max(img_w, w_bread)
+            weights[idx] = img_w
+        return weights
+
     w_queen = float(boosts.get("contains_queen_bee", 8.0))
     w_qcell = float(boosts.get("contains_queen_cell", 4.0))
     w_shb = float(boosts.get("contains_small_hive_beetle", 3.0))
     w_ant_wasp = float(boosts.get("contains_ant_or_wasp", 3.0))
-    w_base = float(boosts.get("baseline_worker_comb", 1.0))
 
-    weights = np.full(len(dataset_labels), w_base, dtype=np.float64)
     for idx, label_dict in enumerate(dataset_labels):
         cls_arr = label_dict.get("cls")
         if cls_arr is None or len(cls_arr) == 0:
@@ -605,6 +625,7 @@ def build_trainer_overrides(
         "erasing": float(aug["erasing"]),
         "max_det": int(inf_cfg.get("max_det", 1200)),
         "iou": float(inf_cfg.get("nms_iou", 0.45)),
+        "agnostic_nms": bool(inf_cfg.get("agnostic_nms", False)),
     }
 
     if "workers" in st:

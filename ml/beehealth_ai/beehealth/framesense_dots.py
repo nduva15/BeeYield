@@ -32,10 +32,11 @@ MIN_PX_PER_MM: Dict[str, float] = {
     "worker_bee": 1.8,
     "drone_bee": 1.8,
     "queen_bee": 1.8,
-    "queen_cell": 2.0,
-    "healthy_capped_brood": 2.5,
-    "pollen_cell": 2.5,
-    "nectar_honey_cell": 2.5,
+    "queen_cell": 1.8,
+    "healthy_capped_brood": 1.8,
+    "pollen_cell": 1.8,
+    "nectar_honey_cell": 1.8,
+    "empty_cell": 1.8,
     "hive_pest": 3.5,
     "varroa_mite": 4.5,
     "dwv_bee": 4.5,
@@ -44,7 +45,10 @@ MIN_PX_PER_MM: Dict[str, float] = {
     "egg": 8.0,
 }
 
-# Minimum calibrated probability threshold per dot category
+# Minimum calibrated probability threshold per dot category.
+# Macroscopic comb cell classes emit down to 0.30 so the UI confidence slider
+# (0.30-0.85, default 0.50) can explore dense cell maps while strict clinical
+# thresholds remain enforced on mites, lesions, queen, and eggs.
 DOT_CONF_THRESHOLDS: Dict[str, float] = {
     "worker_bee": 0.45,
     "drone_bee": 0.50,
@@ -55,9 +59,10 @@ DOT_CONF_THRESHOLDS: Dict[str, float] = {
     "dwv_bee": 0.72,
     "egg": 0.80,
     "healthy_larva": 0.70,
-    "healthy_capped_brood": 0.65,
-    "pollen_cell": 0.65,
-    "nectar_honey_cell": 0.65,
+    "healthy_capped_brood": 0.30,
+    "pollen_cell": 0.30,
+    "nectar_honey_cell": 0.30,
+    "empty_cell": 0.30,
     "suspected_disease_cell": 0.72,
 }
 
@@ -72,6 +77,7 @@ CATEGORY_TO_LAYER: Dict[str, DotLayer] = {
     "egg": "brood_health",
     "healthy_larva": "brood_health",
     "healthy_capped_brood": "brood_health",
+    "empty_cell": "brood_health",
     "queen_cell": "brood_health",
     "pollen_cell": "stores",
     "nectar_honey_cell": "stores",
@@ -184,6 +190,7 @@ BILINGUAL_LABELS: Dict[str, Tuple[str, str]] = {
     "healthy_capped_brood": ("Healthy Capped Brood", "Seli ya Mayai Iliyofunikwa"),
     "pollen_cell": ("Stored Pollen", "Chavua"),
     "nectar_honey_cell": ("Nectar / Honey", "Asali / Nekta"),
+    "empty_cell": ("Empty Comb Cell", "Seli Wazi"),
     "suspected_disease_cell": (
         "Suspected Brood Lesion (Verify Physically)",
         "Dalili ya Ugonjwa wa Sega (Thibitisha Shambani)",
@@ -387,11 +394,24 @@ def build_framesense_dots(
             cell.cx, cell.cy, img_w, img_h, scale.egg_parallax_zone_radius_norm
         ):
             continue
+        cell_box: Optional[DetectionBox] = None
+        if cell.radius_px > 0.0:
+            r_px = float(cell.radius_px)
+            cell_box = DetectionBox(
+                x1=max(0.0, cell.cx - r_px),
+                y1=max(0.0, cell.cy - r_px),
+                x2=min(float(img_w), cell.cx + r_px),
+                y2=min(float(img_h), cell.cy + r_px),
+                score=float(cell.prob),
+                class_id=-1,
+                class_name=cell.label,
+            )
         _add_dot(
             cell.label,
             cell.cx,
             cell.cy,
             cell.prob,
+            box=cell_box,
             sub_label=cell.sub_label,
         )
 

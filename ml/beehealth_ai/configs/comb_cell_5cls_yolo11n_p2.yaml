@@ -1,0 +1,248 @@
+# =============================================================================
+# FrameSense Layer-2 (Fast Single-Stage Mode) — 5-Class Comb Cell Detector
+# Architecture: YOLO11n-P2 (Strides: 4, 8, 16, 32) + SAHI 640x640 Tiling
+# Purpose: Immediate full-frame comb mapping (brood, pollen/bee bread, nectar,
+#          larva, empty) across Kenyan KTBH, Log, and Langstroth frames.
+#          Macro egg & suspected_disease_cell remain gated to Stage-2B (64x64).
+# =============================================================================
+
+experiment:
+  name: framesense_v3_comb_cell_5cls_yolo11n_p2_kenya
+  prd_refs:
+    - FS-CELL-v3.0
+    - PRD-02 (BV-DET-v3.0)
+    - PRD-03 (BV-EDGE-v3.0)
+    - PRD-06 (BV-VAL-AL-v3.0)
+  seed: 42
+  deterministic: true
+
+# -----------------------------------------------------------------------------
+# 1. Dataset, 5-Class Taxonomy & Hive-Disjoint Splits (Ultralytics Compatible)
+# -----------------------------------------------------------------------------
+path: data/kenya_framesense_cells_5cls_v3
+train: splits/fold0_hive_disjoint/train.txt
+val: splits/fold0_hive_disjoint/val.txt
+test: splits/holdout_apiary_kibwezi/test.txt
+
+nc: 5
+names:
+  0: worker_brood
+  1: bee_bread
+  2: nectar
+  3: larva
+  4: empty
+
+# Canonical mapping into FrameSenseDotPayload (`ml/beehealth_ai/beehealth/framesense_dots.py`)
+framesense_category_mapping:
+  worker_brood: healthy_capped_brood
+  bee_bread: pollen_cell
+  nectar: nectar_honey_cell
+  larva: healthy_larva
+  empty: empty
+
+split_governance:
+  strategy: apiary_and_hive_disjoint_5fold
+  group_keys:
+    - apiary_id
+    - hive_id
+  enforce_zero_calibration_overlap: true
+  required_strata:
+    hive_types: [langstroth, ktbh, log]
+    wax_ages: [fresh_pale, medium_amber, aged_dark_dryland]
+    lighting_buckets: [dawn, noon_glare, shade, dusk]
+    subspecies_focus: apis_mellifera_scutellata
+
+# -----------------------------------------------------------------------------
+# 2. Model Architecture (YOLO11n + P2 Stride-4 Head for Dense 9-45 px Cells)
+# -----------------------------------------------------------------------------
+model:
+  architecture_yaml: ml/beehealth_ai/configs/arch/yolo11n-p2.yaml
+  pretrained_weights: weights/yolo11n.pt
+  imgsz: 640
+  strides: [4, 8, 16, 32] # P2/4 gives ~2.5 grid steps per cell at 2.0 px/mm
+  dfl_reg_max: 16
+
+  # SAHI tiling policy matches inference so cell scale stays consistent
+  training_tile_policy:
+    tile_size: 640
+    overlap_ratio: 0.20
+    # Exclude tiles with >85% bee coverage or wooden frame borders from positive bias
+    keep_negative_border_tile_ratio: 0.10
+    drop_bee_occluded_cell_boxes: true # Aligns with Stage-1 bee occlusion masking
+
+# -----------------------------------------------------------------------------
+# 3. Loss & Per-Class Balancing (Compatible with train_yolo_p2_focal.py)
+# -----------------------------------------------------------------------------
+loss:
+  box: 7.5
+  cls: 1.0
+  dfl: 1.5
+
+  # Quality-aware Varifocal BCE aligns classification confidence with box IoU
+  # so dense comb overlays don't flood the UI with poorly aligned low-conf boxes
+  classification_focal:
+    enabled: true
+    type: varifocal_bce
+    gamma: 2.0
+    alpha: 0.75
+    label_smoothing: 0.03
+
+  # Mild inverse-frequency weights (brood/empty dominate; larva & bee_bread are rarer)
+  per_class_weights:
+    0: 1.00 # worker_brood (majority class)
+    1: 2.10 # bee_bread (clustered pollen band; critical nutrition indicator)
+    2: 1.40 # nectar (prone to specular glare confusion on open comb)
+    3: 2.80 # larva (small white C-shape inside deep dark wax)
+    4: 1.00 # empty (majority baseline on dearth/outer frames)
+
+  hard_negative_mining:
+    enabled: true
+    neg_to_pos_ratio: 3.0
+    min_hard_neg_conf: 0.25 # Suppresses bee thoraxes & top-bar wood knots
+
+# -----------------------------------------------------------------------------
+# 4. Tile Sampling (Prevents Starving Larva & Pollen-Band Tiles)
+# -----------------------------------------------------------------------------
+sampling:
+  weighted_image_sampler: true
+  image_boost_multipliers:
+    contains_larva: 3.5
+    contains_bee_bread: 2.0
+    contains_aged_dark_wax: 2.0
+    baseline_comb_tile: 1.0
+
+# -----------------------------------------------------------------------------
+# 5. Two-Stage Training Schedule (Public Pretrain -> Kenyan Comb Fine-Tune)
+# -----------------------------------------------------------------------------
+training:
+  # Stage 1: Broad comb pretraining (DeepBee / public Langstroth + Kenyan seed tiles)
+  stage1_base:
+    epochs: 100
+    batch: 16
+    workers: 8
+    optimizer: AdamW
+    lr0: 0.001
+    lrf: 0.01
+    weight_decay: 0.0005
+    cos_lr: true
+    warmup_epochs: 3.0
+    patience: 25
+    close_mosaic: 20 # Sharpens dense cell boundaries in final 20 epochs
+    amp: true
+
+  # Stage 2: Kenyan A. m. scutellata Fine-Tune (4.9 mm KTBH/Log & dark aged wax)
+  stage2_kenya_finetune:
+    epochs: 35
+    batch: 16
+    optimizer: AdamW
+    lr0: 0.00003 # 3e-5 cosine decay per PRD-06 protocol
+    lrf: 0.05
+    weight_decay: 0.0005
+    cos_lr: true
+    freeze_backbone_layers: 8 # Freeze early stem/stages; adapt upper neck + P2 head
+    patience: 10
+    close_mosaic: 15
+
+# -----------------------------------------------------------------------------
+# 6. Comb-Safe Field Augmentations (Hexagonal Symmetry & Dryland Lighting)
+# -----------------------------------------------------------------------------
+augmentation:
+  # Keep hue tight so yellow/orange acacia bee_bread, glossy nectar & dark brood stay distinct
+  hsv_h: 0.012
+  hsv_s: 0.40
+  hsv_v: 0.45 # Covers deep KTBH shade (0.6x) to bright noon comb (1.4x)
+
+  # Hexagonal comb is rotation- and flip-invariant
+  degrees: 180.0
+  translate: 0.08
+  scale: 0.40 # Bridges full-frame (~2 px/mm) and close-up (~6 px/mm) cell sizes
+  shear: 1.0  # Keep low so hexagonal geometry stays physically realistic
+  perspective: 0.0003
+  flipud: 0.50
+  fliplr: 0.50
+
+  # Avoid mixup: blending two comb photos creates impossible double-exposed hexagons
+  mosaic: 0.50
+  mixup: 0.0
+  copy_paste: 0.0
+  erasing: 0.10 # Light occlusion simulates partial bee legs crossing comb
+
+  # Field smartphone & CMOS degradation
+  iot_degradation:
+    motion_blur_prob: 0.15
+    motion_blur_limit: [3, 5]
+    gaussian_noise_prob: 0.20
+    gaussian_noise_sigma: 0.035
+    jpeg_compression_prob: 0.35
+    jpeg_quality_range: [55, 92]
+
+# -----------------------------------------------------------------------------
+# 7. Dense-Comb Inference, SAHI Merging & Resolution Gates
+# -----------------------------------------------------------------------------
+inference:
+  # CRITICAL: Default YOLO max_det=300 truncates dense comb tiles; use 2000/tile
+  max_det: 2000
+  # Class-agnostic NMS ensures one physical cell cannot be both brood AND nectar
+  agnostic_nms: true
+  nms_iou: 0.50
+  sahi_tile_size: 640
+  sahi_overlap_ratio: 0.20
+  # Post-SAHI spatial-hash merge & lattice checks (synced with cell_analyzer.py)
+  center_nms_diameter_ratio: 0.55
+  lattice_min_neighbors: 2
+  lattice_pitch_ratio_bounds: [0.75, 1.35]
+  mask_stage1_bee_boxes: true
+  bee_box_shrink_ratio: 0.10
+
+  # Exploratory UI slider default vs. per-class production thresholds
+  default_ui_conf_threshold: 0.45
+  per_class_conf_thresholds:
+    worker_brood: 0.45
+    bee_bread: 0.45
+    nectar: 0.45
+    larva: 0.55 # Stricter to avoid wet-nectar glint false positives
+    empty: 0.40
+
+  # Physical resolution floors (px/mm); full-frame Langstroth (~2.0 px/mm) works
+  # for macroscopic classes while larva remains gated to closer shots
+  min_px_per_mm:
+    worker_brood: 1.8
+    bee_bread: 1.8
+    nectar: 1.8
+    empty: 1.8
+    larva: 4.5
+
+# -----------------------------------------------------------------------------
+# 8. ONNX Export, Static INT8 QDQ & Production Release Gates (PRD-03 / PRD-06)
+# -----------------------------------------------------------------------------
+export_and_quantization:
+  onnx_opset: 17
+  simplify: true
+  dynamic_batch: false
+  quantization_script: ml/beehealth_ai/scripts/quantize_static_int8.py
+  preprocess_mode: yolo_letterbox
+  calibration_method: entropy
+  target_calib_samples: 400 # Hive-disjoint comb tiles across dark & fresh wax
+  # Protect stride-4 P2 head & DFL bbox decoding from INT8 quantization drift
+  sensitive_fp32_substrings:
+    - p2
+    - dfl
+    - cv2
+    - cv3
+  qat_fallback:
+    trigger_map50_drop_above: 0.015
+    qat_epochs: 12
+    qat_lr: 0.00002
+
+release_gates:
+  overall_map50_min: 0.85
+  worker_brood_map50_min: 0.88
+  bee_bread_map50_min: 0.84
+  nectar_map50_min: 0.82
+  larva_map50_min: 0.80
+  empty_map50_min: 0.84
+  cell_count_mae_pct_max: 7.5 # <= 7.5% error vs. manual full-frame cell census
+  scale_px_per_mm_mae_pct_max: 6.0
+  domain_shift_map50_drop_max: 0.06
+  static_int8_map50_drop_max: 0.015
+  full_frame_sahi_server_latency_ms_max: 450.0

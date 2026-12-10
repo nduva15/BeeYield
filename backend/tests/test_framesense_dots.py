@@ -155,6 +155,38 @@ class TestFrameSenseScaleAutoCalibration:
         assert "varroa_mite" in payload.suppressed_categories
         assert "egg" in payload.suppressed_categories
 
+    def test_full_frame_2_px_per_mm_emits_macroscopic_cells_with_source_boxes(self) -> None:
+        # Full-frame comb at 2.0 px/mm (>=1.8 macroscopic cell gate, <4.5 mites, <8.0 eggs)
+        cells = [
+            CellPrediction(cx=200.0, cy=200.0, radius_px=5.0, label="healthy_capped_brood", prob=0.52),
+            CellPrediction(cx=240.0, cy=200.0, radius_px=5.0, label="pollen_cell", prob=0.45),
+            CellPrediction(cx=280.0, cy=200.0, radius_px=5.0, label="nectar_honey_cell", prob=0.38),
+            CellPrediction(cx=320.0, cy=200.0, radius_px=5.0, label="empty_cell", prob=0.50),
+            CellPrediction(cx=500.0, cy=500.0, radius_px=5.0, label="egg", prob=0.94),
+        ]
+        mite_box = DetectionBox(195.0, 195.0, 205.0, 205.0, 0.90, 90, "varroa_mite")
+
+        payload = build_framesense_dots(
+            image_hw=(1000, 1000),
+            detections=[],
+            verified_mite_boxes=[mite_box],
+            cell_predictions=cells,
+            explicit_px_per_mm=2.0,
+        )
+        for cat in ("healthy_capped_brood", "pollen_cell", "nectar_honey_cell", "empty_cell"):
+            assert payload.counts_by_category.get(cat, 0) == 1
+            assert cat not in payload.suppressed_categories
+        assert payload.counts_by_category.get("varroa_mite", 0) == 0
+        assert payload.counts_by_category.get("egg", 0) == 0
+        assert "varroa_mite" in payload.suppressed_categories
+        assert "egg" in payload.suppressed_categories
+
+        # Every emitted cell marker carries a physical source_box for Cell Boxes mode
+        for dot in payload.dots:
+            assert dot.source_box is not None
+            assert dot.source_box["x2"] > dot.source_box["x1"]
+            assert dot.source_box["y2"] > dot.source_box["y1"]
+
 
 # ===========================================================================
 # 2. Egg Parallax Cone Masking
