@@ -9,7 +9,6 @@ from typing import Any, List, Optional, Sequence, Tuple
 
 import numpy as np
 from PIL import Image
-from sklearn.model_selection import StratifiedKFold
 
 from .constants import (
     BEEIMAGE_CLASSES,
@@ -105,6 +104,8 @@ def build_stratified_folds(
     save_csv_path: Optional[Path] = None,
 ) -> List[Tuple[np.ndarray, np.ndarray]]:
     """Create deterministic stratified K-fold splits and optionally export the fold manifest CSV."""
+    from sklearn.model_selection import StratifiedKFold
+
     y = np.array([r.label_idx for r in records], dtype=np.int64)
     skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
     splits: List[Tuple[np.ndarray, np.ndarray]] = list(skf.split(np.zeros(len(records)), y))

@@ -14,14 +14,6 @@ from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Sequence
 
 import numpy as np
-from scipy.optimize import minimize_scalar
-from sklearn.metrics import (
-    accuracy_score,
-    balanced_accuracy_score,
-    confusion_matrix,
-    f1_score,
-    precision_recall_fscore_support,
-)
 
 from .constants import BEEIMAGE_CLASSES, CLASS_DISPLAY_NAMES
 
@@ -46,6 +38,8 @@ def softmax_with_temperature(logits: np.ndarray, temperature: float = 1.0) -> np
 
 def fit_temperature_scaling(logits: np.ndarray, y_true: np.ndarray) -> float:
     """Fits a scalar post-hoc temperature T > 0 minimizing validation NLL (reduces ECE)."""
+    from scipy.optimize import minimize_scalar
+
     logits_arr = np.asarray(logits, dtype=np.float64)
     y_arr = np.asarray(y_true, dtype=np.int64)
     if len(y_arr) == 0:
@@ -145,6 +139,14 @@ def evaluate_predictions(
     latency_ms: Optional[float] = None,
 ) -> Dict[str, Any]:
     """Compute the full mandatory scientific metrics report from ground-truth labels and class probabilities."""
+    from sklearn.metrics import (
+        accuracy_score,
+        balanced_accuracy_score,
+        confusion_matrix,
+        f1_score,
+        precision_recall_fscore_support,
+    )
+
     names = class_names or list(BEEIMAGE_CLASSES)
     n_classes = len(names)
     labels = list(range(n_classes))
