@@ -876,7 +876,6 @@ export default function BeeChat() {
                 ref={fileInputRef}
                 type="file"
                 accept="image/*"
-                capture="environment"
                 onChange={handlePhotoSelect}
                 className="hidden"
               />

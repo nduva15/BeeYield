@@ -550,7 +550,6 @@ export function FrameSenseToolPage({
                     ref={middleInputRef}
                     type="file"
                     accept="image/*"
-                    capture="environment"
                     className="hidden"
                     onChange={(e) => handlePhotoUpload(e, "middle")}
                   />
@@ -587,7 +586,7 @@ export function FrameSenseToolPage({
                         className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-black/75 hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 shadow-md backdrop-blur-xs cursor-pointer"
                       >
                         <RefreshCw className="w-3.5 h-3.5" />
-                        Retake Photo
+                        Change Photo
                       </button>
 
                       {/* Captured status pill */}
@@ -654,7 +653,6 @@ export function FrameSenseToolPage({
                   ref={firstInputRef}
                   type="file"
                   accept="image/*"
-                  capture="environment"
                   className="hidden"
                   onChange={(e) => handlePhotoUpload(e, "first")}
                 />
