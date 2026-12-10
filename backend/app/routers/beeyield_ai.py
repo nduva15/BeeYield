@@ -236,8 +236,8 @@ async def ingest_edge_telemetry_bundle(
             )
             propolis_flagged = sound_res.propolis_occlusion_suspected
             duty_cycle_min = sound_res.drift.recommended_duty_cycle_min
-            sound_aci = sound_res.ecoacoustics.aci
-            sound_adi = sound_res.ecoacoustics.adi
+            sound_aci = sound_res.features.aci
+            sound_adi = sound_res.features.adi
             sound_drift_z = sound_res.drift.max_abs_z_score
             sound_rejected = not sound_res.quality.accepted
             sound_rejection_reason = (
@@ -764,7 +764,7 @@ async def triage_audio_clip(
         )
 
     now_s = time.time()
-    sound_res = svc.sound_pipeline.analyze_window(
+    sound_res = svc.sound_pipeline.process_window(
         hive_id=hive_id,
         waveform=waveform,
         timestamp_s=now_s,

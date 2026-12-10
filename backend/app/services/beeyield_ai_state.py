@@ -390,6 +390,9 @@ class BeeYieldAIService:
             round(snap.fused_probability, 3),
             round(snap.disagreement_score, 3),
         ]
+        # Allow hive identifier numerals (e.g., "Kibwezi East #42" -> 42)
+        for token in re.findall(r"\d+(?:\.\d+)?", f"{snap.hive_name} {snap.hive_id}"):
+            allowed_numbers.append(float(token))
         m = snap.metrics
         pairs = [
             ("WCRAW", m.wcraw_g_per_day, "{:.1f} g/day"),
