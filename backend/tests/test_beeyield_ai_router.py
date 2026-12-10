@@ -718,3 +718,80 @@ class TestHiveAnalysisTimelineEndpoint:
         assert p1["foragerFluxPerMin"] is None
         assert p1["pollenReturnPct"] is None
         assert p1["broodSolidityPct"] is None
+
+
+class TestAudioTriageActiveLearningQueueAndHardwareOps:
+    def test_audio_clip_triage_wav_upload(self) -> None:
+        import wave
+
+        svc = BeeYieldAIService()
+        client = _build_test_client(svc)
+
+        sr = 16000
+        t = np.arange(sr * 2, dtype=np.float64) / sr
+        sig = 0.25 * np.sin(2.0 * math.pi * 220.0 * t) + 0.35 * np.sin(2.0 * math.pi * 550.0 * t)
+        pcm = np.clip(np.round(sig * 32767.0), -32768, 32767).astype(np.int16)
+        buf = io.BytesIO()
+        with wave.open(buf, "wb") as wf:
+            wf.setnchannels(1)
+            wf.setsampwidth(2)
+            wf.setframerate(sr)
+            wf.writeframes(pcm.tobytes())
+
+        resp = client.post(
+            "/api/v1/ai/triage/audio-clip",
+            files={"audio": ("hive_clip.wav", buf.getvalue(), "audio/wav")},
+            data={"hive_id": "KBZ-KTBH-042", "local_hour": "12.0", "ambient_temp_c": "30.0"},
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["hiveId"] == "KBZ-KTBH-042"
+        assert body["sampleRate"] == 16000
+        assert "quality" in body and "probabilities" in body
+        assert "primeSwarm500_600Hz" in body["probabilities"]
+
+    def test_active_learning_queue_and_hardware_ops_rollback(self) -> None:
+        svc = BeeYieldAIService()
+        client = _build_test_client(svc)
+
+        svc.enqueue_active_learning_sample(
+            {
+                "sample_id": "al-test-001",
+                "hive_id": "KBZ-KTBH-042",
+                "hive_type": "ktbh",
+                "lighting_bucket": "shade",
+                "tentative_hypothesis": {"status": "watch_list", "fused_probability": 0.62},
+                "captured_at": "2026-12-09T11:00:00Z",
+            }
+        )
+        q_resp = client.get("/api/v1/active-learning/queue?hive_id=KBZ-KTBH-042")
+        assert q_resp.status_code == 200
+        assert q_resp.json()["count"] == 1
+
+        # Verify item removes it from pending queue
+        v_resp = client.post(
+            "/api/v1/active-learning/verify",
+            json={
+                "sample_id": "al-test-001",
+                "hive_id": "KBZ-KTBH-042",
+                "hive_type": "ktbh",
+                "lighting_bucket": "shade",
+                "verdict": "confirmed",
+                "wash_mites_per_300_bees": 7,
+                "queen_or_eggs_seen": True,
+                "notes": "Confirmed on site",
+                "captured_at": "2026-12-09T11:00:00Z",
+            },
+        )
+        assert v_resp.status_code == 201
+        assert client.get("/api/v1/active-learning/queue?hive_id=KBZ-KTBH-042").json()["count"] == 0
+
+        # Hardware ops status + 1-click canary rollback
+        ops_resp = client.get("/api/v1/ops/hardware-status")
+        assert ops_resp.status_code == 200
+        assert ops_resp.json()["ota"]["canary_rollout_pct"] == 10
+
+        rb_resp = client.post("/api/v1/ops/ota/rollback?reason=test_rollback")
+        assert rb_resp.status_code == 200
+        assert rb_resp.json()["ota"]["canary_rollout_pct"] == 0
+        assert "rolled_back:test_rollback" == rb_resp.json()["ota"]["canary_status"]

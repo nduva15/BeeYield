@@ -12,17 +12,18 @@ Endpoints:
 from __future__ import annotations
 
 import base64
-from datetime import datetime
+from datetime import datetime, timezone
 import io
 from pathlib import Path
 import sys
 import time
-from typing import AsyncIterator, List, Optional
+from typing import Any, AsyncIterator, Dict, List, Optional
 import uuid
+import wave
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 import numpy as np
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 _BACKEND_DIR = str(Path(__file__).resolve().parents[2])
 _REPO_ROOT = str(Path(__file__).resolve().parents[3])
@@ -35,7 +36,16 @@ try:
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore
 
+from ..repositories.beeyield_ai_repository import (  # noqa: E402
+    persist_copilot_analysis_log,
+    persist_fusion_decision,
+    upsert_active_learning_verification,
+    upsert_hive_persistence_state,
+)
 from ..repositories.timeline_query import fetch_hive_analysis_timeline  # noqa: E402
+from ..services.beeyield_ai_integrations import (  # noqa: E402
+    verify_production_bearer_token,
+)
 from ..schemas.beeyield_ai import (  # noqa: E402
     ActiveLearningVerifyRequest,
     ActiveLearningVerifyResponse,
@@ -97,15 +107,37 @@ def require_authenticated_actor(
     authorization: Optional[str] = Header(default=None),
 ) -> str:
     """
-    Lightweight bearer token hook. Replace with Keycloak JWKS verification
-    enforcing Farmer / Agronomist / ML Ops RBAC claims in production.
+    Production JWT bearer verification hook (falls back to anonymous dev mode
+    unless BEEYIELD_STRICT_JWT_AUTH=true).
     """
-    if authorization and authorization.startswith("Bearer "):
-        token = authorization.removeprefix("Bearer ").strip()
-        if token:
-            return token
-    # Allow internal cluster / test override via FastAPI dependency_overrides
-    return "anonymous-dev"
+    try:
+        return verify_production_bearer_token(authorization)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail=str(exc),
+        ) from exc
+
+
+async def get_optional_rw_db_session() -> AsyncIterator[Optional[AsyncSession]]:
+    """
+    Yields a CloudNativePG RW PgBouncer AsyncSession when POSTGRES_RW_DSN or
+    POSTGRES_URL is configured; otherwise yields None (in-memory/test mode).
+    """
+    try:
+        from ..db.cnpg_engines import get_rw_engine
+
+        engine = get_rw_engine()
+    except Exception:
+        engine = None
+
+    if engine is None:
+        yield None
+        return
+
+    session_factory = async_sessionmaker(engine, expire_on_commit=False)
+    async with session_factory() as session:
+        yield session
 
 
 # ---------------------------------------------------------------------------
@@ -160,9 +192,10 @@ def _decode_pcm16_b64(audio_b64: str) -> np.ndarray:
     response_model=EdgeTelemetryBatchResponse,
     summary="Ingest edge telemetry bundles and run PRD-05 Bayesian fusion",
 )
-def ingest_edge_telemetry_bundle(
+async def ingest_edge_telemetry_bundle(
     payload: EdgeTelemetryBatchRequest,
     svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    rw_db: Optional[AsyncSession] = Depends(get_optional_rw_db_session),
     _actor: str = Depends(require_authenticated_actor),
 ) -> EdgeTelemetryBatchResponse:
     results: List[FusionDecisionResultSchema] = []
@@ -301,6 +334,67 @@ def ingest_edge_telemetry_bundle(
             clinical_disclosure=decision.clinical_disclosure,
         )
         svc.cache_bundle_result(result)
+        svc.record_node_health(
+            device_id=item.device_id,
+            hive_id=item.hive_id,
+            thermal_mode=item.thermal_mode,
+            propolis_flagged=propolis_flagged,
+            duty_cycle_min=duty_cycle_min,
+            timestamp_s=item.timestamp_s,
+        )
+        if decision.route_to_active_learning:
+            svc.enqueue_active_learning_sample(
+                {
+                    "sample_id": f"al-{item.bundle_id}",
+                    "hive_id": item.hive_id,
+                    "hive_type": "ktbh",
+                    "lighting_bucket": "shade",
+                    "tentative_hypothesis": {
+                        "status": decision.status.value,
+                        "fused_probability": round(decision.fused_probability, 4),
+                        "disagreement_score": round(decision.disagreement_score, 4),
+                        "recommended_action": decision.recommended_action,
+                    },
+                    "captured_at": datetime.fromtimestamp(
+                        item.timestamp_s, tz=timezone.utc
+                    ).isoformat(),
+                }
+            )
+
+        if rw_db is not None:
+            hive_state = svc.get_hive_fusion_state(item.hive_id)
+            await persist_fusion_decision(
+                rw_db,
+                decision_id=result.decision_id,
+                bundle_id=result.bundle_id,
+                hive_id=result.hive_id,
+                device_id=item.device_id,
+                status=result.status,
+                severity=result.severity,
+                fused_prob=result.fused_probability,
+                active_modalities=result.active_modalities,
+                disagreement_score=result.disagreement_score,
+                corroborated=result.corroborated,
+                route_to_active_learning=result.route_to_active_learning,
+                recommended_action=result.recommended_action,
+                sms_dispatched=result.sms_dispatched,
+                sms_suppression_reason=result.sms_suppression_reason,
+                propolis_maintenance_flagged=result.propolis_maintenance_flagged,
+                evidence=result.evidence,
+                clinical_disclosure=result.clinical_disclosure,
+                evaluated_at_s=result.timestamp_s,
+            )
+            await upsert_hive_persistence_state(
+                rw_db,
+                hive_id=item.hive_id,
+                consecutive_piping_windows=hive_state.consecutive_piping_windows,
+                queenless_roaring_hours=hive_state.queenless_roaring_hours,
+                low_ti_hours=hive_state.low_ti_hours,
+                absconding_agitation_hours=hive_state.absconding_agitation_hours,
+                consecutive_varroa_alerts=hive_state.consecutive_varroa_alerts,
+                last_eval_epoch_s=hive_state.last_eval_epoch_s,
+            )
+            await rw_db.commit()
 
         # Persist synchronized 4-track phenology point (preserving sensor-off nulls)
         cam_awake = vision_obs.available and item.thermal_mode != "night_sleep"
@@ -485,7 +579,7 @@ async def triage_comb_photo(
                 )
             )
 
-    # Optional Layer-2 hexagonal cell-grid classifier hook (eggs, larvae, brood, lesions)
+    # Layer-2 hexagonal cell-grid analyzer (CombCellAnalyzer or custom cell_predictor hook)
     cell_predictor = getattr(svc.edge_runner, "cell_predictor", None)
     if callable(cell_predictor):
         try:
@@ -494,6 +588,15 @@ async def triage_comb_photo(
             )
         except TypeError:
             cell_predictions = list(cell_predictor(comb_rgb))
+    elif getattr(svc, "cell_analyzer", None) is not None and (
+        svc.cell_analyzer.cell_tile_detector is not None
+    ):
+        cell_report = svc.cell_analyzer.analyze(
+            comb_rgb,
+            bee_boxes=comb_result.detections,
+            explicit_px_per_mm=explicit_px_per_mm,
+        )
+        cell_predictions = list(cell_report.cells)
     else:
         cell_predictions = []
 
@@ -616,26 +719,151 @@ async def triage_comb_photo(
 
 
 @router.post(
+    "/ai/triage/audio-clip",
+    summary="Analyze 15s WAV/PCM16 audio clip with EdgeSoundPipelineV5 (PRD-04/PRD-07)",
+)
+async def triage_audio_clip(
+    audio: UploadFile = File(...),
+    hive_id: str = Form(...),
+    local_hour: float = Form(12.0),
+    ambient_temp_c: float = Form(28.0),
+    sample_rate: int = Form(16000),
+    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    _actor: str = Depends(require_authenticated_actor),
+) -> Dict[str, Any]:
+    raw_bytes = await audio.read()
+    if not raw_bytes or len(raw_bytes) > MAX_UPLOAD_BYTES:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Audio upload must be non-empty and under 8 MB.",
+        )
+
+    # Support standard RIFF WAV as well as raw 16-bit signed PCM
+    if raw_bytes[:4] == b"RIFF":
+        try:
+            with wave.open(io.BytesIO(raw_bytes), "rb") as wf:
+                sample_rate = wf.getframerate()
+                n_channels = wf.getnchannels()
+                pcm = np.frombuffer(wf.readframes(wf.getnframes()), dtype=np.int16)
+                if n_channels > 1:
+                    pcm = pcm.reshape(-1, n_channels).mean(axis=1)
+                waveform = pcm.astype(np.float64) / 32768.0
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Malformed WAV audio upload: {exc}",
+            ) from exc
+    else:
+        pcm = np.frombuffer(raw_bytes[: len(raw_bytes) - (len(raw_bytes) % 2)], dtype=np.int16)
+        waveform = pcm.astype(np.float64) / 32768.0
+
+    if waveform.size < 512:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Audio clip is too short for spectral analysis.",
+        )
+
+    now_s = time.time()
+    sound_res = svc.sound_pipeline.analyze_window(
+        hive_id=hive_id,
+        waveform=waveform,
+        timestamp_s=now_s,
+        local_hour=local_hour,
+        ambient_temp_c=ambient_temp_c,
+        baseline=svc.get_sound_baseline(hive_id),
+        propolis_monitor=svc.get_propolis_monitor(hive_id),
+    )
+    return {
+        "hiveId": hive_id,
+        "sampleRate": sample_rate,
+        "durationSeconds": round(waveform.size / max(float(sample_rate), 1.0), 2),
+        "quality": {
+            "passed": sound_res.quality.passed,
+            "qualityScore": round(sound_res.quality.quality_score, 4),
+            "snrDb": round(sound_res.quality.snr_db, 2),
+            "spectralFlatness": round(sound_res.quality.spectral_flatness, 4),
+            "hnrDb": round(sound_res.quality.hnr_db, 2),
+            "vadState": sound_res.quality.vad_state.value,
+            "rejectionReasons": list(sound_res.quality.rejection_reasons),
+        },
+        "probabilities": {
+            "primeSwarm500_600Hz": round(sound_res.prime_swarm_500_600hz_prob, 4),
+            "queenTooting": round(sound_res.queen_tooting_prob, 4),
+            "queenQuacking": round(sound_res.queen_quacking_prob, 4),
+            "queenlessRoaring": round(sound_res.queenless_roaring_prob, 4),
+            "robbingAgitation": round(sound_res.robbing_agitation_600_2000hz_prob, 4),
+            "abscondingAgitation": round(sound_res.absconding_agitation_prob, 4),
+        },
+        "drift": {
+            "overallZ": round(sound_res.drift.overall_z, 3),
+            "robbingZ": round(sound_res.drift.robbing_z, 3),
+            "recommendedDutyCycleMin": sound_res.drift.recommended_duty_cycle_min,
+        },
+        "ecoacoustic": {
+            "aci": round(sound_res.features.aci, 3),
+            "adi": round(sound_res.features.adi, 3),
+            "spectralCentroidHz": round(sound_res.features.spectral_centroid_hz, 1),
+        },
+        "propolisOcclusionSuspected": sound_res.propolis_occlusion_suspected,
+    }
+
+
+@router.post(
     "/ai/copilot/analyze",
     response_model=CopilotAnalyzeResponse,
     summary="Run grounded EN/SW colony analysis bound to corroborated Fusion JSON",
 )
-def analyze_hive_with_copilot(
+async def analyze_hive_with_copilot(
     request: CopilotAnalyzeRequest,
     svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
-    _actor: str = Depends(require_authenticated_actor),
+    rw_db: Optional[AsyncSession] = Depends(get_optional_rw_db_session),
+    actor: str = Depends(require_authenticated_actor),
 ) -> CopilotAnalyzeResponse:
     if request.hive_id != request.grounded_snapshot.hive_id:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="hive_id does not match grounded_snapshot.hiveId.",
         )
-    return svc.run_grounded_copilot(request)
+    t0 = time.perf_counter()
+    resp = svc.run_grounded_copilot(request)
+    if rw_db is not None:
+        await persist_copilot_analysis_log(
+            rw_db,
+            hive_id=request.hive_id,
+            decision_id=request.grounded_snapshot.decision_id,
+            actor_id=actor,
+            locale=request.locale,
+            workflow=request.workflow,
+            question=request.question,
+            grounded_snapshot=request.grounded_snapshot.model_dump(by_alias=True, mode="json"),
+            answer=resp.answer,
+            citations=[c.model_dump(mode="json") for c in resp.citations],
+            requires_clinical_disclosure=resp.requires_clinical_disclosure,
+            faithfulness_verified=resp.faithfulness_verified,
+            fallback_used=resp.fallback_used,
+            latency_ms=int((time.perf_counter() - t0) * 1000),
+        )
+        await rw_db.commit()
+    return resp
 
 
 # ---------------------------------------------------------------------------
-# Endpoint 4: Offline 1-Tap Farmer Ground-Truth Verification
+# Endpoint 4: Offline 1-Tap Farmer Ground-Truth Verification & Queue
 # ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/active-learning/queue",
+    summary="List pending active-learning samples awaiting 1-tap farmer verification",
+)
+def get_active_learning_queue(
+    hive_id: Optional[str] = Query(default=None),
+    limit: int = Query(default=50, ge=1, le=200),
+    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    _actor: str = Depends(require_authenticated_actor),
+) -> Dict[str, Any]:
+    items = svc.list_pending_active_learning_samples(hive_id=hive_id, limit=limit)
+    return {"count": len(items), "items": items}
 
 
 @router.post(
@@ -644,12 +872,31 @@ def analyze_hive_with_copilot(
     status_code=status.HTTP_201_CREATED,
     summary="Ingest 1-tap offline farmer verification and COLOSS wash ground truth",
 )
-def submit_active_learning_verification(
+async def submit_active_learning_verification(
     request: ActiveLearningVerifyRequest,
     svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
-    _actor: str = Depends(require_authenticated_actor),
+    rw_db: Optional[AsyncSession] = Depends(get_optional_rw_db_session),
+    actor: str = Depends(require_authenticated_actor),
 ) -> ActiveLearningVerifyResponse:
     ver_id, stratum_key, wash_pct, risk_band = svc.store_verification(request)
+    if rw_db is not None:
+        await upsert_active_learning_verification(
+            rw_db,
+            sample_id=request.sample_id,
+            hive_id=request.hive_id,
+            hive_type=request.hive_type,
+            lighting_bucket=request.lighting_bucket,
+            stratum_key=stratum_key,
+            verdict=request.verdict,
+            wash_mites_per_300_bees=request.wash_mites_per_300_bees,
+            coloss_wash_infestation_pct=wash_pct,
+            coloss_risk_band=risk_band,
+            queen_or_eggs_seen=request.queen_or_eggs_seen,
+            notes=request.notes,
+            verified_by_actor=actor,
+            captured_at_iso=request.captured_at,
+        )
+        await rw_db.commit()
     return ActiveLearningVerifyResponse(
         verification_id=ver_id,
         sample_id=request.sample_id,
@@ -659,6 +906,34 @@ def submit_active_learning_verification(
         coloss_risk_band=risk_band,  # type: ignore[arg-type]
         stored_for_hive_disjoint_export=True,
     )
+
+
+# ---------------------------------------------------------------------------
+# Endpoint 6: Hardware Ops, Propolis Health & Shadow Canary OTA (PRD-07 3.5)
+# ---------------------------------------------------------------------------
+
+
+@router.get(
+    "/ops/hardware-status",
+    summary="Inspect deployed edge node thermal mode, propolis health & shadow OTA canary",
+)
+def get_hardware_ops_status(
+    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    _actor: str = Depends(require_authenticated_actor),
+) -> Dict[str, Any]:
+    return svc.get_hardware_ops_status()
+
+
+@router.post(
+    "/ops/ota/rollback",
+    summary="1-click rollback of active 10% shadow canary OTA rollout",
+)
+def rollback_shadow_canary_ota(
+    reason: str = Query(default="manual_operator_rollback"),
+    svc: BeeYieldAIService = Depends(get_beeyield_ai_service),
+    _actor: str = Depends(require_authenticated_actor),
+) -> Dict[str, Any]:
+    return {"ota": svc.rollback_canary_ota(reason=reason)}
 
 
 async def get_ro_db_session() -> AsyncIterator[AsyncSession]:
