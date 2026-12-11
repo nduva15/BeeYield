@@ -8,6 +8,10 @@
 
 import { supabase } from "@/integrations/supabase/client";
 import type { FrameSenseAnalysis } from "@/lib/framesense-engine";
+import {
+  evaluateEngineAnalysisForHiveFlags,
+  syncFrameSenseFlagsToHive,
+} from "@/services/frameSenseHiveFlagService";
 
 export interface LongitudinalFrameSenseRecord {
   id: string;
@@ -138,6 +142,15 @@ export async function saveFrameSenseInspection(
 
   const existing = readLocalHistory().filter((r) => r.id !== record.id);
   writeLocalHistory([record, ...existing]);
+
+  // Automatically evaluate irregularities and flag the linked hive on user end
+  const hiveFlag = evaluateEngineAnalysisForHiveFlags({
+    hiveId,
+    hiveCode: hiveId,
+    analysis,
+  });
+  void syncFrameSenseFlagsToHive(hiveFlag);
+
   return record;
 }
 

@@ -34,6 +34,10 @@ import BeeVisionDotCanvas, {
   buildCebaVisionSummary,
   type VisionOverlayMode,
 } from '@/components/beeyield/BeeVisionDotCanvas';
+import {
+  evaluateCvAnalysisForHiveFlags,
+  syncFrameSenseFlagsToHive,
+} from '@/services/frameSenseHiveFlagService';
 
 type LabTab = 'scanner' | 'classifier' | 'tracker';
 
@@ -227,6 +231,17 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         analysis_type: analysisType,
       });
       setScanResult(res);
+      if (selectedHiveId) {
+        const linkedHive = hives.find((h) => h.id === selectedHiveId);
+        const hiveCode = linkedHive?.name || linkedHive?.hive_number || selectedHiveId;
+        const hiveFlag = evaluateCvAnalysisForHiveFlags({
+          hiveId: selectedHiveId,
+          hiveCode,
+          cv: res,
+          source: 'beevision_cv',
+        });
+        void syncFrameSenseFlagsToHive(hiveFlag);
+      }
       setScanHistory((prev) => [
         {
           id: res.analysis_id,
@@ -282,6 +297,17 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           analysis_type: analysisType,
         });
         setScanResult(res);
+      if (selectedHiveId) {
+        const linkedHive = hives.find((h) => h.id === selectedHiveId);
+        const hiveCode = linkedHive?.name || linkedHive?.hive_number || selectedHiveId;
+        const hiveFlag = evaluateCvAnalysisForHiveFlags({
+          hiveId: selectedHiveId,
+          hiveCode,
+          cv: res,
+          source: 'beevision_cv',
+        });
+        void syncFrameSenseFlagsToHive(hiveFlag);
+      }
       } catch {
         remaining.push(item);
       }

@@ -60,6 +60,11 @@ import {
   removeAllSensorsFully,
   subscribeToSensorSync,
 } from "@/services/sensorSyncService";
+import {
+  getAllHiveFrameSenseFlags,
+  subscribeToHiveFrameSenseFlags,
+  type HiveFrameSenseFlag,
+} from "@/services/frameSenseHiveFlagService";
 
 function useHives() {
   return useQuery({
@@ -348,6 +353,14 @@ export default function BeeYieldHivesView({
 
   // FrameSense, Syrup, and Notes Tools state (Synced to hive)
   const [frameSenseOpen, setFrameSenseOpen] = useState(false);
+  const [hiveFrameFlags, setHiveFrameFlags] = useState<Record<string, HiveFrameSenseFlag>>(
+    () => getAllHiveFrameSenseFlags(),
+  );
+
+  useEffect(() => {
+    setHiveFrameFlags(getAllHiveFrameSenseFlags());
+    return subscribeToHiveFrameSenseFlags(setHiveFrameFlags);
+  }, []);
   const [syrupToolOpen, setSyrupToolOpen] = useState(false);
   const [notesPageOpen, setNotesPageOpen] = useState(false);
   const [activeToolHiveId, setActiveToolHiveId] = useState<string | undefined>(undefined);
@@ -621,11 +634,18 @@ export default function BeeYieldHivesView({
     const standby = Math.max(0, total - active);
     const critical = hives.filter((h) => {
       const s = (h.status || "").toLowerCase();
-      return s === "critical" || s === "watch" || s === "maintenance";
+      const fsFlag = hiveFrameFlags[h.id];
+      return (
+        s === "critical" ||
+        s === "watch" ||
+        s === "maintenance" ||
+        s === "needs_attention" ||
+        Boolean(fsFlag?.flagged)
+      );
     }).length;
     const sensorsCount = hives.filter((h) => h.has_sensors).length;
     return { total, active, standby, critical, sensorsCount };
-  }, [hives]);
+  }, [hives, hiveFrameFlags]);
 
   // Actions
   const handleOpenAddHive = React.useCallback((e?: React.MouseEvent) => {
@@ -1638,11 +1658,31 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <button
                         type="button"
                         onClick={(e) => handleOpenFrameSense(h.id, e)}
-                        className="p-1.5 rounded-lg border border-amber-500/40 hover:bg-amber-500/10 text-amber-800 dark:text-amber-300 transition-all text-xs flex items-center gap-1 font-semibold active:scale-95 transform-gpu select-none"
-                        title="FrameSense AI Comb Analysis"
+                        className={`p-1.5 rounded-lg border transition-all text-xs flex items-center gap-1 font-semibold active:scale-95 transform-gpu select-none ${
+                          hiveFrameFlags[h.id]?.flagged
+                            ? hiveFrameFlags[h.id]?.severity === "critical"
+                              ? "border-red-500/60 bg-red-500/15 hover:bg-red-500/25 text-red-700 dark:text-red-300"
+                              : "border-amber-500/70 bg-amber-500/20 hover:bg-amber-500/30 text-amber-800 dark:text-amber-300"
+                            : "border-amber-500/40 hover:bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                        }`}
+                        title={
+                          hiveFrameFlags[h.id]?.flagged
+                            ? `Flagged: ${hiveFrameFlags[h.id].summary}`
+                            : "FrameSense AI Comb Analysis"
+                        }
                       >
-                        <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 pointer-events-none select-none" />
-                        <span className="hidden md:inline text-[11px] pointer-events-none select-none">FrameSense</span>
+                        {hiveFrameFlags[h.id]?.flagged ? (
+                          <AlertTriangle className="w-3.5 h-3.5 text-red-600 dark:text-red-400 pointer-events-none select-none" />
+                        ) : (
+                          <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 pointer-events-none select-none" />
+                        )}
+                        <span className="hidden md:inline text-[11px] pointer-events-none select-none">
+                          {hiveFrameFlags[h.id]?.flagged
+                            ? hiveFrameFlags[h.id]?.miteDetected
+                              ? "Mites Flagged"
+                              : "Irregularity"
+                            : "FrameSense"}
+                        </span>
                       </button>
                       <button
                         type="button"

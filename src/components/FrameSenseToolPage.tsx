@@ -42,6 +42,23 @@ import { CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 import SyrupFeedingToolPage from "./SyrupFeedingToolPage";
 import NotesPage from "./NotesPage";
 import { syncScanWithBeeYieldAi } from "@/lib/beeyield-ai-scan-sync";
+import { imageAnalysisService } from "@/services/imageAnalysisService";
+import {
+  evaluateCvAnalysisForHiveFlags,
+  syncFrameSenseFlagsToHive,
+} from "@/services/frameSenseHiveFlagService";
+
+function dataUrlToFile(dataUrl: string, filename: string): File {
+  const [header, base64] = dataUrl.split(",");
+  const mimeMatch = header.match(/data:(.*?);base64/);
+  const mime = mimeMatch ? mimeMatch[1] : "image/jpeg";
+  const bin = atob(base64 || "");
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) {
+    bytes[i] = bin.charCodeAt(i);
+  }
+  return new File([bytes], filename, { type: mime });
+}
 
 export interface FrameSenseAnalysis {
   id: string;
@@ -58,6 +75,13 @@ export interface FrameSenseAnalysis {
   firstPhotoUrl?: string;
   lastPhotoUrl?: string;
   aiRecommendations: string;
+  flagged?: boolean;
+  flagSeverity?: "healthy" | "warning" | "critical";
+  miteDetected?: boolean;
+  miteCount?: number;
+  irregularities?: string[];
+  healthLabel?: string;
+  healthConfidence?: number;
   combTypeDistribution?: {
     workerCapped: number;
     eggsLarvae: number;
@@ -208,7 +232,7 @@ export function FrameSenseToolPage({
     if (e.target) e.target.value = "";
   };
 
-  // Run Real AI Scan Analysis and Synchronize across BeeYield Ecosystem
+  // Run Real AI Scan Analysis, Flag Mites/Irregularities & Sync to Linked Hive
   const handleRunAnalysis = async () => {
     if (!middlePhoto) {
       toast.error("Central brood frame photo is required for FrameSense analysis");
@@ -216,22 +240,73 @@ export function FrameSenseToolPage({
     }
 
     setIsAnalyzing(true);
-    setAnalysisStep("Uploading frame imagery...");
+    setAnalysisStep("Uploading frame imagery to BeeVision CV...");
 
     try {
-      await new Promise((r) => setTimeout(r, 600));
-      setAnalysisStep("Segmenting worker comb & honey rings...");
-      await new Promise((r) => setTimeout(r, 700));
-      setAnalysisStep("Running BeeYield Neural Vision & Queen Cell Detect...");
-      await new Promise((r) => setTimeout(r, 700));
+      const photoFile = dataUrlToFile(
+        middlePhoto,
+        `framesense_${selectedHive.id || "hive"}_${Date.now()}.jpg`,
+      );
+      const formData = new FormData();
+      formData.append("image", photoFile);
+      formData.append("enable_tta", "true");
+      if (selectedHive.id) formData.append("hive_id", selectedHive.id);
 
-      const aiSync = await syncScanWithBeeYieldAi({
+      setAnalysisStep("Detecting Varroa mites, pests & comb irregularities...");
+      const cvResult = await imageAnalysisService.analyzeImage(formData, {
+        confidence: 0.35,
+        overlap: 0.45,
+        analysis_type: "full",
+      });
+
+      setAnalysisStep("Updating linked hive flags & colony status...");
+      const hiveFlag = evaluateCvAnalysisForHiveFlags({
+        hiveId: selectedHive.id,
+        hiveCode: hiveDisplayName,
+        cv: cvResult,
+        source: "framesense_tool",
+      });
+      await syncFrameSenseFlagsToHive(hiveFlag);
+
+      const res = cvResult.results;
+      const healthLabel =
+        res?.predicted_health_display_name ||
+        res?.predicted_health_class ||
+        res?.health_status ||
+        "Unknown";
+
+      // Sync structured scan summary into Ceba AI memory (non-blocking)
+      void syncScanWithBeeYieldAi({
+        scanType: "framesense_comb",
+        scanTitle: "FrameSense Comb & Mite Analysis",
         hiveId: selectedHive.id,
         hiveCode: hiveDisplayName,
         apiaryName: CANONICAL_APIARY_NAME,
-        photoCount: middlePhoto && firstPhoto ? 2 : 1,
-        imageUrl: middlePhoto,
-      });
+        timestamp: new Date().toISOString(),
+        metrics: {
+          healthLabel,
+          confidencePct: Math.round((res?.confidence || 0) * 100),
+          varroaDetected: hiveFlag.miteDetected,
+          miteCount: hiveFlag.miteCount,
+          flagged: hiveFlag.flagged,
+          severity: hiveFlag.severity,
+        },
+        summary: hiveFlag.summary,
+        rawFindings:
+          (res?.disease_indicators || []).map((d) => `${d.disease} (${Math.round(d.probability * 100)}%)`).join("; ") ||
+          hiveFlag.summary,
+      }).catch(() => {});
+
+      const dets = Array.isArray(res?.detections) ? res.detections : [];
+      const queenCellDets = dets.filter((d) =>
+        /queen[\s_-]*cell/i.test(d.label || ""),
+      ).length;
+      const recLines = [
+        ...(res?.disease_indicators || []).map(
+          (i) => `• ${i.disease} (${i.severity}, ${Math.round(i.probability * 100)}%)`,
+        ),
+        ...(res?.recommendations || []).map((r) => `• ${r}`),
+      ];
 
       const newRecord: FrameSenseAnalysis = {
         id: `fs-${selectedHive.id}-${Date.now()}`,
@@ -245,34 +320,42 @@ export function FrameSenseToolPage({
           minute: "2-digit",
         }),
         status: "Analysis completed",
-        broodPct: 68,
-        storesPct: 22,
-        combSurfacePct: 94,
-        queenCells: 0,
-        estimatedBees: 1980,
+        broodPct: 0,
+        storesPct: 0,
+        combSurfacePct: 0,
+        queenCells: queenCellDets,
+        estimatedBees: res?.bee_count ?? dets.length,
         middlePhotoUrl: middlePhoto,
         firstPhotoUrl: firstPhoto || undefined,
         lastPhotoUrl: lastPhoto || undefined,
+        flagged: hiveFlag.flagged,
+        flagSeverity: hiveFlag.severity,
+        miteDetected: hiveFlag.miteDetected,
+        miteCount: hiveFlag.miteCount,
+        irregularities: hiveFlag.flags.map((f) => f.label),
+        healthLabel,
+        healthConfidence: res?.confidence,
         aiRecommendations:
-          aiSync.aiDiagnosis ||
-          "BeeYield Vision AI: Optimal comb health. Solid concentric worker brood with <4% skipped cells indicating a vigorous, mated queen. Capped honey band on upper perimeter. Zero queen swarm cells detected.",
-        combTypeDistribution: {
-          workerCapped: 56,
-          eggsLarvae: 18,
-          honeyNectar: 20,
-          pollenStores: 4,
-          emptyDrawn: 2,
-          droneComb: 0,
-        },
+          recLines.join("\n") ||
+          `${hiveFlag.summary}. ${hiveFlag.recommendedAction}`,
       };
 
       const updated = [newRecord, ...analyses];
       saveAnalyses(updated);
       setSelectedReport(newRecord);
       setCurrentView("view_report");
-      toast.success(`BeeYield AI scan intelligence synchronized for ${hiveDisplayName}!`);
-    } catch (err) {
-      console.warn("FrameSense AI scan sync fallback:", err);
+
+      if (hiveFlag.flagged) {
+        toast.warning(
+          `Hive ${hiveDisplayName} flagged: ${hiveFlag.summary}`,
+          { duration: 6000 },
+        );
+      } else {
+        toast.success(`FrameSense scan saved & linked to ${hiveDisplayName} — no mites or irregularities detected.`);
+      }
+    } catch (err: any) {
+      console.warn("FrameSense analysis failed:", err);
+      toast.error(err?.message || "Could not analyze comb photo. Please retry.");
     } finally {
       setIsAnalyzing(false);
       setAnalysisStep("");
@@ -729,6 +812,29 @@ export function FrameSenseToolPage({
         {/* ========================================================================= */}
         {currentView === "view_report" && selectedReport && (
           <div className="flex-1 flex flex-col space-y-4">
+            {selectedReport.flagged && (
+              <div
+                className={`rounded-xl border p-3.5 flex items-start gap-3 ${
+                  selectedReport.flagSeverity === "critical"
+                    ? "border-red-500/40 bg-red-500/10 text-red-700 dark:text-red-300"
+                    : "border-amber-500/40 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+                }`}
+              >
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+                <div className="space-y-1 text-xs">
+                  <p className="font-bold">
+                    Hive {selectedReport.hiveCode} Automatically Flagged
+                    {selectedReport.miteDetected ? " — Mites Detected" : " — Irregularity Detected"}
+                  </p>
+                  {selectedReport.irregularities && selectedReport.irregularities.length > 0 && (
+                    <p>{selectedReport.irregularities.join(" • ")}</p>
+                  )}
+                  <p className="opacity-90">
+                    Hive status has been updated to Needs Attention on your My Hives dashboard.
+                  </p>
+                </div>
+              </div>
+            )}
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="font-black text-base sm:text-lg text-foreground">
