@@ -95,13 +95,38 @@ interface AuthProviderProps {
     children: ReactNode;
 }
 
+const readStoredVerifiedSession = (storageKey: string): Session | null => {
+    if (typeof window === 'undefined') return null;
+    try {
+        const raw = window.localStorage.getItem(storageKey);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw);
+        const candidate: Session | null =
+            parsed?.access_token && parsed?.user
+                ? (parsed as Session)
+                : parsed?.currentSession?.access_token && parsed?.currentSession?.user
+                    ? (parsed.currentSession as Session)
+                    : null;
+        if (!candidate?.user || !isEmailVerifiedUser(candidate.user)) {
+            return null;
+        }
+        return candidate;
+    } catch {
+        return null;
+    }
+};
+
 export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
-    const [shopUser, setShopUser] = useState<User | null>(null);
-    const [shopSession, setShopSession] = useState<Session | null>(null);
-    const [beeyieldUser, setBeeyieldUser] = useState<User | null>(null);
-    const [beeyieldSession, setBeeyieldSession] = useState<Session | null>(null);
-    const [cebaUser, setCebaUser] = useState<User | null>(null);
-    const [cebaSession, setCebaSession] = useState<Session | null>(null);
+    const initialShopSession = useMemo(() => readStoredVerifiedSession('sb-auth-token-shop'), []);
+    const initialBeeyieldSession = useMemo(() => readStoredVerifiedSession('sb-auth-token-beeyield'), []);
+    const initialCebaSession = useMemo(() => readStoredVerifiedSession('sb-auth-token-ceba'), []);
+
+    const [shopUser, setShopUser] = useState<User | null>(initialShopSession?.user ?? null);
+    const [shopSession, setShopSession] = useState<Session | null>(initialShopSession);
+    const [beeyieldUser, setBeeyieldUser] = useState<User | null>(initialBeeyieldSession?.user ?? null);
+    const [beeyieldSession, setBeeyieldSession] = useState<Session | null>(initialBeeyieldSession);
+    const [cebaUser, setCebaUser] = useState<User | null>(initialCebaSession?.user ?? null);
+    const [cebaSession, setCebaSession] = useState<Session | null>(initialCebaSession);
 
     const [loading, setLoading] = useState(true);
     const [mfaRequired, setMfaRequired] = useState(false);
@@ -113,7 +138,13 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         if (lowerPath.includes('/ceba') || lowerPath.startsWith('/admin')) {
             return 'ceba';
         }
-        if (lowerPath.includes('/beeyield')) {
+        if (
+            lowerPath.includes('/beeyield') ||
+            lowerPath.startsWith('/assistant') ||
+            lowerPath.startsWith('/bee-calculator') ||
+            lowerPath.startsWith('/calculator-suite') ||
+            lowerPath.startsWith('/measurements')
+        ) {
             return 'beeyield';
         }
         if (lowerPath.includes('/auth/callback')) {
@@ -248,9 +279,12 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             }
         };
 
+        let initCompleted = false;
+
         const initAuth = async () => {
             // Short-circuit if no supabase clients exist
             if (!supabaseShop && !supabaseBeeYield && !supabaseCEBA) {
+                initCompleted = true;
                 setLoading(false);
                 return;
             }
@@ -263,33 +297,48 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                     supabaseCEBA?.auth.getSession()
                 ]);
 
-                if (results[0].status === 'fulfilled' && results[0].value?.data?.session) {
-                    const s = results[0].value.data.session;
-                    if (isEmailVerifiedUser(s.user)) {
+                if (results[0].status === 'fulfilled') {
+                    const s = results[0].value?.data?.session ?? null;
+                    if (s && isEmailVerifiedUser(s.user)) {
                         setShopSession(s);
                         setShopUser(s.user);
-                    } else {
+                    } else if (s) {
+                        setShopSession(null);
+                        setShopUser(null);
                         void supabaseShop?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    } else if (!results[0].value?.error) {
+                        setShopSession(null);
+                        setShopUser(null);
                     }
                 }
 
-                if (results[1].status === 'fulfilled' && results[1].value?.data?.session) {
-                    const s = results[1].value.data.session;
-                    if (isEmailVerifiedUser(s.user)) {
+                if (results[1].status === 'fulfilled') {
+                    const s = results[1].value?.data?.session ?? null;
+                    if (s && isEmailVerifiedUser(s.user)) {
                         setBeeyieldSession(s);
                         setBeeyieldUser(s.user);
-                    } else {
+                    } else if (s) {
+                        setBeeyieldSession(null);
+                        setBeeyieldUser(null);
                         void supabaseBeeYield?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    } else if (!results[1].value?.error) {
+                        setBeeyieldSession(null);
+                        setBeeyieldUser(null);
                     }
                 }
 
-                if (results[2].status === 'fulfilled' && results[2].value?.data?.session) {
-                    const s = results[2].value.data.session;
-                    if (isEmailVerifiedUser(s.user)) {
+                if (results[2].status === 'fulfilled') {
+                    const s = results[2].value?.data?.session ?? null;
+                    if (s && isEmailVerifiedUser(s.user)) {
                         setCebaSession(s);
                         setCebaUser(s.user);
-                    } else {
+                    } else if (s) {
+                        setCebaSession(null);
+                        setCebaUser(null);
                         void supabaseCEBA?.auth.signOut({ scope: 'local' }).catch(() => {});
+                    } else if (!results[2].value?.error) {
+                        setCebaSession(null);
+                        setCebaUser(null);
                     }
                 }
             } catch (err) {
@@ -304,6 +353,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                     ]);
                 }
             } finally {
+                initCompleted = true;
                 setLoading(false);
             }
         };
@@ -313,7 +363,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         const subscriptions: Array<{ data: { subscription: { unsubscribe: () => void } } }> = [];
 
         if (supabaseShop) {
-            subscriptions.push(supabaseShop.auth.onAuthStateChange((_event, session) => {
+            subscriptions.push(supabaseShop.auth.onAuthStateChange((event, session) => {
+                if (!initCompleted && !session && event !== 'SIGNED_OUT') {
+                    return;
+                }
                 if (session?.user && !isEmailVerifiedUser(session.user)) {
                     setShopSession(null);
                     setShopUser(null);
@@ -325,7 +378,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (supabaseBeeYield) {
-            subscriptions.push(supabaseBeeYield.auth.onAuthStateChange((_event, session) => {
+            subscriptions.push(supabaseBeeYield.auth.onAuthStateChange((event, session) => {
+                if (!initCompleted && !session && event !== 'SIGNED_OUT') {
+                    return;
+                }
                 if (session?.user && !isEmailVerifiedUser(session.user)) {
                     setBeeyieldSession(null);
                     setBeeyieldUser(null);
@@ -337,7 +393,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         if (supabaseCEBA) {
-            subscriptions.push(supabaseCEBA.auth.onAuthStateChange((_event, session) => {
+            subscriptions.push(supabaseCEBA.auth.onAuthStateChange((event, session) => {
+                if (!initCompleted && !session && event !== 'SIGNED_OUT') {
+                    return;
+                }
                 if (session?.user && !isEmailVerifiedUser(session.user)) {
                     setCebaSession(null);
                     setCebaUser(null);
@@ -380,13 +439,18 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
     // directly pass strict per-user RLS (`user_id = auth.uid()`).
     const activeToken = beeyieldSession?.access_token || shopSession?.access_token || null;
     const activeRefresh = beeyieldSession?.refresh_token || shopSession?.refresh_token || null;
+    const activeExpiresAt = beeyieldSession?.expires_at || shopSession?.expires_at || 0;
     useEffect(() => {
+        if (loading) return;
         let cancelled = false;
         const syncKnowledgeSession = async () => {
             try {
                 const { supabase: knowledgeSupabase } = await import('@/integrations/supabase/client');
                 if (cancelled || !knowledgeSupabase?.auth) return;
-                if (activeToken && activeRefresh) {
+                const nowSec = Math.floor(Date.now() / 1000);
+                // Only push non-expired tokens so knowledgeSupabase never triggers a competing
+                // refresh-token exchange against Supabase's single-use refresh token rotation.
+                if (activeToken && activeRefresh && (!activeExpiresAt || activeExpiresAt > nowSec + 30)) {
                     const { data } = await knowledgeSupabase.auth.getSession();
                     if (data?.session?.access_token !== activeToken) {
                         await knowledgeSupabase.auth.setSession({
@@ -394,7 +458,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
                             refresh_token: activeRefresh,
                         });
                     }
-                } else {
+                } else if (!activeToken) {
                     await knowledgeSupabase.auth.signOut({ scope: 'local' }).catch(() => {});
                 }
             } catch {
@@ -405,7 +469,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return () => {
             cancelled = true;
         };
-    }, [activeToken, activeRefresh]);
+    }, [loading, activeToken, activeRefresh, activeExpiresAt]);
 
     const signIn = async (email: string, password: string, backend?: AuthBackend) => {
         const client = getClient(backend);

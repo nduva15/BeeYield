@@ -55,6 +55,11 @@ async function launchBrowser(puppeteer) {
 }
 
 async function main() {
+    // Always preserve the clean non-prerendered SPA shell as dist/app.html
+    // (used by vercel.json for dashboard/auth routes even on preview deploys).
+    const shell = await fs.readFile(path.join(DIST, 'index.html'));
+    await fs.writeFile(path.join(DIST, 'app.html'), shell);
+
     if (process.env.SKIP_PRERENDER === '1' || process.env.VERCEL_ENV === 'preview') {
         console.log(`[prerender] Skipping (${process.env.VERCEL_ENV === 'preview' ? 'Vercel preview' : 'SKIP_PRERENDER=1'}).`);
         return;
@@ -69,10 +74,6 @@ async function main() {
     }
 
     // Always serve the original SPA shell, even after pages are written.
-    const shell = await fs.readFile(path.join(DIST, 'index.html'));
-    // Preserve clean non-prerendered SPA shell for dashboard/auth routes (vercel.json -> /app.html)
-    // so refreshing /beeyield-dashboard or /admin never flashes the prerendered Home Page.
-    await fs.writeFile(path.join(DIST, 'app.html'), shell);
 
     const server = http.createServer(async (req, res) => {
         const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);

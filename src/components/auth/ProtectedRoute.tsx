@@ -26,8 +26,8 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireBeeYie
     let loginPath = '/login';
     const path = location.pathname.toLowerCase();
 
-    if (path.includes('beeyield')) {
-        effectiveUser = beeyieldUser;
+    if (requireBeeYield || path.includes('beeyield') || path.startsWith('/assistant')) {
+        effectiveUser = beeyieldUser || user;
         loginPath = '/beeyield-login';
     } else if (path.includes('ceba') || path.startsWith('/admin')) {
         effectiveUser = cebaUser;

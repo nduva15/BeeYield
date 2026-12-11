@@ -205,6 +205,7 @@ const AnalyticsTracker = () => {
 };
 
 const container = document.getElementById('root')!
+document.documentElement.removeAttribute('data-app-route')
 const anyGlobal = globalThis as any
 const root = anyGlobal.__honey_root ?? ReactDOM.createRoot(container)
 anyGlobal.__honey_root = root

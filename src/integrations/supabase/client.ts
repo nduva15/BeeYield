@@ -12,10 +12,14 @@ const SUPABASE_PUBLISHABLE_KEY = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY |
 const rawSupabase = (SUPABASE_URL && SUPABASE_PUBLISHABLE_KEY)
   ? createClient<Database>(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
       auth: {
-        storage: localStorage,
-        persistSession: true,
-        autoRefreshToken: true,
-        storageKey: 'sb-auth-token-knowledge', // Unique key to avoid GoTrueClient multi-instance warning
+        // Session lifecycle & refresh-token rotation are owned by AuthContext's primary
+        // clients (`supabaseBeeYield` / `supabaseShop`). Disabling autoRefreshToken &
+        // persistSession here prevents two GoTrueClient instances from consuming the same
+        // single-use Supabase refresh token (which revokes the session on page refresh).
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'sb-auth-token-knowledge',
       }
     })
   : null as any;
