@@ -683,7 +683,8 @@ async def _stream_gemini_native(
                 continue
             try:
                 data = json.loads(raw)
-            except Exception:
+            except ValueError:
+                logger.debug("Skipping malformed Gemini SSE JSON chunk")
                 continue
             candidates = data.get("candidates") or []
             if not candidates:
@@ -758,7 +759,8 @@ async def _stream_anthropic(
                 continue
             try:
                 evt = json.loads(raw)
-            except Exception:
+            except ValueError:
+                logger.debug("Skipping malformed SSE JSON event")
                 continue
             if evt.get("type") == "content_block_delta":
                 delta = evt.get("delta") or {}
@@ -799,7 +801,8 @@ async def _stream_openai_compat(
                 continue
             try:
                 evt = json.loads(raw)
-            except Exception:
+            except ValueError:
+                logger.debug("Skipping malformed SSE JSON event")
                 continue
             choices = evt.get("choices") or []
             if choices:
