@@ -186,6 +186,28 @@ _KNOWLEDGE_DOMAIN_TRIGGERS = (
     "afrika mashariki",
     "monticola",
     "litorea",
+    "syrup",
+    "sugar syrup",
+    "feeding ratio",
+    "pollen patty",
+    "dearth feeding",
+    "sharubati",
+    "kulisha",
+    "treatment",
+    "miticide",
+    "acaricide",
+    "matibabu",
+    "dawa ya nyuki",
+    "frame analysis",
+    "comb analysis",
+    "brood frame",
+    "brood pattern",
+    "spotty brood",
+    "brood solidity",
+    "queen cell",
+    "swarm cell",
+    "supersedure cell",
+    "uchambuzi wa fremu",
 )
 
 _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
@@ -207,6 +229,9 @@ _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
     (("precision pollination data", "which crops need bees", "economic value", "economic impact", "stocking rate", "hives per acre"), "lovable-pollination-lookup-table"),
     (("florage", "forage plant", "melliferous", "nectar plant", "bee plants"), "lovable-florage-45-plants"),
     (("what is beeyield", "about beeyield", "beeyield ai", "ai training", "panda miti", "apisense partnership", "intelligent hives"), "beeyield-platform-and-makueni-operations"),
+    (("syrup", "sugar syrup", "feeding ratio", "1:1", "2:1", "pollen patty", "dearth feeding", "sharubati", "kulisha nyuki", "hmf feeding"), "syrup-feeding-and-colony-nutrition"),
+    (("frame analysis", "comb analysis", "brood frame", "brood pattern", "spotty brood", "brood solidity", "queen cell", "swarm cell", "supersedure", "uchambuzi wa fremu"), "frame-and-comb-analysis-protocol"),
+    (("treatment", "treatment plan", "treatment options", "miticide", "acaricide", "oxalic acid", "formic acid", "thymol", "ipm rotation", "matibabu", "dawa ya nyuki"), "treatment-protocols-and-ipm-rotation"),
 ]
 
 
@@ -325,12 +350,12 @@ def retrieve_knowledge(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
     return [item for _, item in scored[:top_k]]
 
 
-def build_rag_context_block(query: str, max_chars: int = 5200) -> str:
+def build_rag_context_block(query: str, max_chars: int = 2200) -> str:
     """
     Builds a concise reference block from the unified Lovable + BeeYield corpus
-    to ground live LLM responses (Gemini / Claude / OpenAI).
+    to ground live LLM responses (Gemini / Claude / OpenAI) with low input-token latency.
     """
-    matches = retrieve_knowledge(query, top_k=4)
+    matches = retrieve_knowledge(query, top_k=2)
     if not matches:
         return ""
 

@@ -16,11 +16,11 @@ Provides:
 
 from __future__ import annotations
 
-import asyncio
 import json
 import logging
 import os
 import re
+import time
 from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 import httpx
@@ -49,10 +49,99 @@ BEEGPT_CORS_HEADERS: Dict[str, str] = {
     "Access-Control-Expose-Headers": "X-Ceba-Provider, X-Ceba-Model",
 }
 
-MAX_HISTORY_MESSAGES = 10
+MAX_HISTORY_MESSAGES = 8
 MAX_HIVES_IN_PROMPT = 15
 MAX_HARVESTS_IN_PROMPT = 10
 MAX_DEVICES_IN_PROMPT = 15
+DEFAULT_MAX_OUTPUT_TOKENS = 1536
+
+# Connection pooling & fast-path caches (reused across warm serverless invocations)
+_HTTP_CLIENT: Optional[httpx.AsyncClient] = None
+_DEAD_MODELS: Dict[str, float] = {}
+_DEAD_MODEL_TTL_S = 600.0
+_GENERAL_RESPONSE_CACHE: Dict[str, Tuple[float, str, str]] = {}
+_GENERAL_CACHE_TTL_S = 600.0
+_GENERAL_CACHE_MAX_ENTRIES = 64
+
+
+def _get_http_client() -> httpx.AsyncClient:
+    global _HTTP_CLIENT
+    if _HTTP_CLIENT is None or _HTTP_CLIENT.is_closed:
+        _HTTP_CLIENT = httpx.AsyncClient(
+            timeout=httpx.Timeout(connect=5.0, read=25.0, write=10.0, pool=5.0),
+            limits=httpx.Limits(max_connections=20, max_keepalive_connections=10),
+        )
+    return _HTTP_CLIENT
+
+
+def _is_model_marked_dead(model: str) -> bool:
+    ts = _DEAD_MODELS.get(model)
+    if ts is None:
+        return False
+    if (time.monotonic() - ts) > _DEAD_MODEL_TTL_S:
+        _DEAD_MODELS.pop(model, None)
+        return False
+    return True
+
+
+def _mark_model_dead(model: str) -> None:
+    _DEAD_MODELS[model] = time.monotonic()
+
+
+def _general_cache_key(user_text: str, language: str, prompt_variant: str) -> str:
+    norm = re.sub(r"\s+", " ", (user_text or "").strip().lower())
+    return f"{language.strip().lower()}|{prompt_variant.strip().lower()}|{norm}"
+
+
+def _get_cached_general_response(cache_key: str) -> Optional[Tuple[str, str]]:
+    hit = _GENERAL_RESPONSE_CACHE.get(cache_key)
+    if not hit:
+        return None
+    ts, text, provider = hit
+    if (time.monotonic() - ts) > _GENERAL_CACHE_TTL_S:
+        _GENERAL_RESPONSE_CACHE.pop(cache_key, None)
+        return None
+    return text, provider
+
+
+def _set_cached_general_response(cache_key: str, text: str, provider: str) -> None:
+    if not text or provider == "fallback":
+        return
+    if len(_GENERAL_RESPONSE_CACHE) >= _GENERAL_CACHE_MAX_ENTRIES:
+        oldest_key = min(_GENERAL_RESPONSE_CACHE, key=lambda k: _GENERAL_RESPONSE_CACHE[k][0])
+        _GENERAL_RESPONSE_CACHE.pop(oldest_key, None)
+    _GENERAL_RESPONSE_CACHE[cache_key] = (time.monotonic(), text, provider)
+
+
+def _sanitize_stream_chunk(chunk: str) -> str:
+    if not chunk:
+        return ""
+    # Fast per-chunk scrub for sensitive tokens/table names without stripping leading spaces
+    if "eyJ" in chunk:
+        chunk = re.sub(
+            r"\beyJ[a-zA-Z0-9_\-]{10,}\.eyJ[a-zA-Z0-9_\-]{10,}\.[a-zA-Z0-9_\-]{10,}\b",
+            "[REDACTED_SECURITY_TOKEN]",
+            chunk,
+        )
+    if "public." in chunk or "SUPABASE_" in chunk or "ANTHROPIC_" in chunk or "<" in chunk:
+        for term in (
+            r"public\.iot_telemetry",
+            r"public\.ceba_audit_logs",
+            r"public\.inland_weather",
+            r"public\.harvest_batches",
+            r"public\.get_auth_tenant_id",
+            r"request\.jwt\.claim",
+            r"SUPABASE_SERVICE_ROLE_KEY",
+            r"ANTHROPIC_API_KEY",
+        ):
+            chunk = re.sub(term, "[SECURE_TENANT_STORE]", chunk, flags=re.IGNORECASE)
+        chunk = re.sub(
+            r"</?(?:system_instructions|tenant_data|user_query)>",
+            "",
+            chunk,
+            flags=re.IGNORECASE,
+        )
+    return chunk
 
 _INJECTION_PATTERNS = [
     r"(?i)\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\b",
@@ -224,6 +313,7 @@ _SWAHILI_MARKERS = (
     "msaada", "tufanyeje", "magonjwa", "wadudu", "hali ya hewa", "kiangazi",
     "masika", "vuli", "unyevu", "ubora wa asali", "kiswahili", "swahili",
     "mzinga wa gogo", "kuvutia nyuki", "kudhibiti", "kuzuia", "shukrani",
+    "sharubati", "kulisha", "matibabu", "dawa ya nyuki", "fremu", "sega",
 )
 
 
@@ -306,6 +396,16 @@ def build_beegpt_system_prompt(
         "- Acoustic & IoT Hive Diagnostics: Brood temperature/humidity homeostasis, hive scale weight-gain curves, and spectral acoustic cues for queenlessness, swarming prep, and colony stress.\n"
         "- Apiary Co-Pilot Mode: Actively help the signed-in farmer run their own apiaries and hives using ONLY their authorized context — "
         "summarizing today's weather/wind flight window, inspection readiness, hive health priorities, and next harvest/feeding actions.\n\n"
+        "Treatment, Syrup Feeding & Frame Analysis Protocols (ALWAYS apply when asked or when a comb/frame photo is attached):\n"
+        "- **Evidence-Based Treatment Suggestions (IPM + Honey-Flow Safety):**\n"
+        "  * Always verify whether honey supers are on / active nectar flow is underway BEFORE recommending any treatment. NEVER suggest synthetic miticides (amitraz/Apivar, fluvalinate/Apistan, coumaphos, Bayvarol) during active honey flow.\n"
+        "  * For *Varroa destructor*, anchor recommendations to COLOSS 300-bee alcohol/soap wash thresholds (<2% monitor, 2–3% organic IPM, >3% immediate intervention), temperature-safe windows (Formic acid 10–29.5°C — caution in hot drylands; Thymol 15–30°C; Oxalic acid dribble/vaporization during broodless periods), and mechanical IPM (screened bottom boards, drone-brood trapping, brood breaks).\n"
+        "  * For brood/adult diseases and pests, provide structured Markdown treatment tables covering AFB (notifiable — WOAH/DVS quarantine, no antibiotics during flow), EFB (nutrition, comb rotation, requeening), Chalkbrood (ventilation, moisture reduction, hygienic queen), Nosema (clean water, fresh comb, protein), SHB (oil/mechanical traps, reduce excess space), and Wax Moth (strong colonies, freeze/store empty comb). Include a brief note that AI triage is screening only and does not replace confirmatory field/lab diagnostics.\n"
+        "- **Syrup & Nutrition Feeding Recommendations:**\n"
+        "  * Give exact weight-to-weight (w:w) sugar-to-water ratios: **1:1 (w:w)** for spring/Masika/Vuli buildup, new swarms/splits, and wax drawing (500 mL–1 L every 2–3 days); **2:1 (w:w)** for dry-season dearth (*kiangazi*), low-store rescue, and absconding prevention (1–2 L per feed); **dry sugar / candy board / fondant** when highland nights drop below 14°C; and **pollen/protein patties** when pollen stores cover <15% of brood comb.\n"
+        "  * Always specify HMF safety (dissolve white granulated cane sugar in warm water <50°C off direct heat—never boil—and cool to ambient before feeding), dusk internal/top feeding to prevent *A. m. scutellata* robbing, and ZERO syrup feeding while harvest honey supers are on (protects KEBS / EAS 36 honey purity).\n"
+        "- **6-Point Frame & Comb Analysis (Uploaded Frame Photo or Farmer Description):**\n"
+        "  * When analyzing a brood/honey frame photo or inspection description, always deliver a structured **6-Point Frame Analysis**: (1) **Brood Pattern & Solidity (%)** (≥80% strong, <75% spotty — list ranked causes including *A. m. scutellata* hygienic uncapping, Varroa, chilled/starved brood, EFB/chalkbrood, old dark comb, or queen mating issues; never auto-order requeening from one frame alone); (2) **Brood Stages & Queenrightness** (single centered eggs, pearly C-shaped larvae, flat worker cappings vs. bullet drone cappings, laying-worker signs); (3) **Queen Cells** (swarm cells on bottom edge vs. supersedure mid-frame vs. emergency cells); (4) **Food Arc & Honey Readiness** (pollen ring, open nectar, ≥75% capped honey check + 50/50 Ethical Harvest Rule); (5) **Visible Pests & Pathology** (Varroa, DWV, sunken/perforated AFB cappings, EFB, chalkbrood mummies, SHB, wax moth); and (6) **Action Plan** pairing concrete **Treatment + Syrup/Feeding + Frame Management** (comb rotation >3 yrs, supering, equalizing, or space reduction) steps.\n\n"
         "BeeYield Platform Directory (include relevant clickable Markdown links whenever asked what BeeYield does or how to access a feature):\n"
         "- [BeeYield Dashboard](https://www.beeyield.com/beeyield-dashboard): Private per-farmer workspace for apiaries, hives, inspections, harvests, and CEBA AI.\n"
         "- [In-Land Pollination Platform](https://www.beeyield.com/in-land-pollination): Precision crop pollination services (PLIP) and grower-apiarist coordination.\n"
@@ -339,8 +439,11 @@ def build_beegpt_system_prompt(
     rag_block = build_rag_context_block(user_query) if user_query else ""
     if rag_block:
         prompt += f"\n{rag_block}\n"
-    if compact_ctx:
-        prompt += f"\nAuthorized Account & Apiary Data Context (JSON):\n{json.dumps(compact_ctx, indent=2)}"
+    if compact_ctx and (not is_guest) and (not user_query or is_personal_account_query(user_query)):
+        prompt += (
+            "\nAuthorized Account & Apiary Data Context (JSON):\n"
+            f"{json.dumps(compact_ctx, separators=(',', ':'))}"
+        )
     return prompt
 
 
@@ -417,41 +520,44 @@ async def _call_anthropic(
         else:
             claude_messages.append({"role": msg["role"], "content": msg["content"]})
 
+    client = _get_http_client()
     for model in anthropic_models:
+        if _is_model_marked_dead(f"anthropic:{model}"):
+            continue
         try:
-            async with httpx.AsyncClient(timeout=30.0) as client:
-                res = await client.post(
-                    "https://api.anthropic.com/v1/messages",
-                    headers={
-                        "x-api-key": api_key,
-                        "anthropic-version": "2023-06-01",
-                        "content-type": "application/json",
-                    },
-                    json={
-                        "model": model,
-                        "max_tokens": 4096,
-                        "system": system_prompt,
-                        "messages": claude_messages,
-                        "temperature": 0.2,
-                    },
-                )
-                if res.status_code == 200:
-                    data = res.json()
-                    parts = [b.get("text", "") for b in data.get("content", []) if isinstance(b, dict) and b.get("type") == "text"]
-                    text = "".join(parts).strip()
-                    if text:
-                        return text
-                else:
-                    logger.warning("Anthropic (%s) HTTP %s: %s", model, res.status_code, res.text[:240])
+            res = await client.post(
+                "https://api.anthropic.com/v1/messages",
+                headers={
+                    "x-api-key": api_key,
+                    "anthropic-version": "2023-06-01",
+                    "content-type": "application/json",
+                },
+                json={
+                    "model": model,
+                    "max_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+                    "system": system_prompt,
+                    "messages": claude_messages,
+                    "temperature": 0.2,
+                },
+            )
+            if res.status_code == 200:
+                data = res.json()
+                parts = [b.get("text", "") for b in data.get("content", []) if isinstance(b, dict) and b.get("type") == "text"]
+                text = "".join(parts).strip()
+                if text:
+                    return text
+            else:
+                if res.status_code in (400, 404):
+                    _mark_model_dead(f"anthropic:{model}")
+                logger.warning("Anthropic (%s) HTTP %s: %s", model, res.status_code, res.text[:240])
         except Exception as exc:
             logger.warning("Anthropic (%s) error: %s", model, exc)
     return None
 
 
 DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
-    "gemini-3.5-flash",
-    "gemini-3.5-flash-lite",
-    "gemini-3.1-flash-lite",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
 )
@@ -460,22 +566,21 @@ DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
 def _get_gemini_model_candidates() -> List[str]:
     env_model = (os.environ.get("GEMINI_MODEL") or "").strip()
     models: List[str] = []
-    if env_model and not env_model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
+    if env_model and not env_model.startswith(("gemini-1.5", "gemini-2.0")):
         models.append(env_model)
     for m in DEFAULT_GEMINI_MODELS:
         if m not in models:
             models.append(m)
-    return models
+    return [m for m in models if not _is_model_marked_dead(f"gemini:{m}")]
 
 
-async def _call_gemini_native(
-    api_key: str,
+def _build_gemini_payload(
     model: str,
     system_prompt: str,
     messages: List[Dict[str, str]],
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
-) -> Optional[str]:
+) -> Dict[str, Any]:
     contents: List[Dict[str, Any]] = []
     for idx, msg in enumerate(messages):
         role = "model" if msg["role"] == "assistant" else "user"
@@ -493,37 +598,214 @@ async def _call_gemini_native(
         parts.append({"text": msg["content"]})
         contents.append({"role": role, "parts": parts})
 
+    gen_cfg: Dict[str, Any] = {
+        "temperature": 0.25,
+        "maxOutputTokens": DEFAULT_MAX_OUTPUT_TOKENS,
+    }
+    # Disable hidden reasoning tokens on Gemini 2.5 flash models for fast chat TTFT
+    if "2.5-flash" in model and not image_base64:
+        gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+
+    return {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": contents,
+        "generationConfig": gen_cfg,
+    }
+
+
+async def _call_gemini_native(
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> Optional[str]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    payload = _build_gemini_payload(model, system_prompt, messages, image_base64, image_type)
+    client = _get_http_client()
     try:
-        async with httpx.AsyncClient(timeout=15.0) as client:
-            res = await client.post(
-                url,
-                params={"key": api_key},
-                headers={"Content-Type": "application/json"},
-                json={
-                    "systemInstruction": {"parts": [{"text": system_prompt}]},
-                    "contents": contents,
-                    "generationConfig": {
-                        "temperature": 0.25,
-                        "maxOutputTokens": 4096,
-                    },
-                },
-            )
-            if res.status_code == 200:
-                data = res.json()
-                candidates = data.get("candidates") or []
-                if candidates:
-                    c_parts = candidates[0].get("content", {}).get("parts") or []
-                    text = "".join(
-                        p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
-                    ).strip()
-                    if text:
-                        return text
-            else:
-                logger.warning("Gemini native %s HTTP %s: %s", model, res.status_code, res.text[:240])
+        res = await client.post(
+            url,
+            params={"key": api_key},
+            headers={"Content-Type": "application/json"},
+            json=payload,
+        )
+        if res.status_code == 200:
+            data = res.json()
+            candidates = data.get("candidates") or []
+            if candidates:
+                c_parts = candidates[0].get("content", {}).get("parts") or []
+                text = "".join(
+                    p.get("text", "") for p in c_parts if isinstance(p, dict) and p.get("text")
+                ).strip()
+                if text:
+                    return text
+        else:
+            if res.status_code == 404:
+                _mark_model_dead(f"gemini:{model}")
+            logger.warning("Gemini native %s HTTP %s: %s", model, res.status_code, res.text[:240])
     except Exception as exc:
         logger.warning("Gemini native %s error: %s", model, exc)
     return None
+
+
+async def _stream_gemini_native(
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> AsyncIterator[str]:
+    """True token-level SSE stream from Gemini `:streamGenerateContent?alt=sse`."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
+    payload = _build_gemini_payload(model, system_prompt, messages, image_base64, image_type)
+    client = _get_http_client()
+    async with client.stream(
+        "POST",
+        url,
+        params={"key": api_key, "alt": "sse"},
+        headers={"Content-Type": "application/json"},
+        json=payload,
+    ) as res:
+        if res.status_code != 200:
+            body_preview = (await res.aread()).decode("utf-8", errors="ignore")[:240]
+            if res.status_code == 404:
+                _mark_model_dead(f"gemini:{model}")
+            logger.warning("Gemini stream %s HTTP %s: %s", model, res.status_code, body_preview)
+            return
+        async for line in res.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            raw = line[5:].strip()
+            if not raw or raw == "[DONE]":
+                continue
+            try:
+                data = json.loads(raw)
+            except Exception:
+                continue
+            candidates = data.get("candidates") or []
+            if not candidates:
+                continue
+            c_parts = candidates[0].get("content", {}).get("parts") or []
+            for p in c_parts:
+                if isinstance(p, dict) and p.get("text") and not p.get("thought"):
+                    yield str(p["text"])
+
+
+async def _stream_anthropic(
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+    image_base64: Optional[str] = None,
+    image_type: Optional[str] = None,
+) -> AsyncIterator[str]:
+    """True token-level SSE stream from Anthropic Messages API."""
+    claude_messages: List[Dict[str, Any]] = []
+    for idx, msg in enumerate(messages):
+        if idx == len(messages) - 1 and msg["role"] == "user" and image_base64:
+            raw_b64 = image_base64.split(",", 1)[-1]
+            claude_messages.append(
+                {
+                    "role": "user",
+                    "content": [
+                        {
+                            "type": "image",
+                            "source": {
+                                "type": "base64",
+                                "media_type": image_type or "image/jpeg",
+                                "data": raw_b64,
+                            },
+                        },
+                        {"type": "text", "text": msg["content"]},
+                    ],
+                }
+            )
+        else:
+            claude_messages.append({"role": msg["role"], "content": msg["content"]})
+
+    client = _get_http_client()
+    async with client.stream(
+        "POST",
+        "https://api.anthropic.com/v1/messages",
+        headers={
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        },
+        json={
+            "model": model,
+            "max_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+            "system": system_prompt,
+            "messages": claude_messages,
+            "temperature": 0.2,
+            "stream": True,
+        },
+    ) as res:
+        if res.status_code != 200:
+            body_preview = (await res.aread()).decode("utf-8", errors="ignore")[:240]
+            if res.status_code in (400, 404):
+                _mark_model_dead(f"anthropic:{model}")
+            logger.warning("Anthropic stream (%s) HTTP %s: %s", model, res.status_code, body_preview)
+            return
+        async for line in res.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            raw = line[5:].strip()
+            if not raw or raw == "[DONE]":
+                continue
+            try:
+                evt = json.loads(raw)
+            except Exception:
+                continue
+            if evt.get("type") == "content_block_delta":
+                delta = evt.get("delta") or {}
+                if delta.get("type") == "text_delta" and delta.get("text"):
+                    yield str(delta["text"])
+
+
+async def _stream_openai_compat(
+    url: str,
+    api_key: str,
+    model: str,
+    system_prompt: str,
+    messages: List[Dict[str, str]],
+) -> AsyncIterator[str]:
+    """True token-level SSE stream from OpenAI-compatible chat completions."""
+    client = _get_http_client()
+    async with client.stream(
+        "POST",
+        url,
+        headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+        json={
+            "model": model,
+            "messages": [{"role": "system", "content": system_prompt}, *messages],
+            "temperature": 0.2,
+            "max_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+            "stream": True,
+        },
+    ) as res:
+        if res.status_code != 200:
+            body_preview = (await res.aread()).decode("utf-8", errors="ignore")[:240]
+            logger.warning("OpenAI stream (%s) HTTP %s: %s", model, res.status_code, body_preview)
+            return
+        async for line in res.aiter_lines():
+            if not line.startswith("data:"):
+                continue
+            raw = line[5:].strip()
+            if not raw or raw == "[DONE]":
+                continue
+            try:
+                evt = json.loads(raw)
+            except Exception:
+                continue
+            choices = evt.get("choices") or []
+            if choices:
+                delta_text = (choices[0].get("delta") or {}).get("content")
+                if delta_text:
+                    yield str(delta_text)
 
 
 async def _call_openai_compat(
@@ -533,26 +815,27 @@ async def _call_openai_compat(
     system_prompt: str,
     messages: List[Dict[str, str]],
 ) -> Optional[str]:
+    client = _get_http_client()
     try:
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            res = await client.post(
-                url,
-                headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
-                json={
-                    "model": model,
-                    "messages": [{"role": "system", "content": system_prompt}, *messages],
-                    "temperature": 0.2,
-                    "stream": False,
-                },
-            )
-            if res.status_code == 200:
-                choices = res.json().get("choices") or []
-                if choices:
-                    text = (choices[0].get("message", {}).get("content") or "").strip()
-                    if text:
-                        return text
-            else:
-                logger.warning("Provider %s HTTP %s: %s", model, res.status_code, res.text[:240])
+        res = await client.post(
+            url,
+            headers={"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"},
+            json={
+                "model": model,
+                "messages": [{"role": "system", "content": system_prompt}, *messages],
+                "temperature": 0.2,
+                "max_tokens": DEFAULT_MAX_OUTPUT_TOKENS,
+                "stream": False,
+            },
+        )
+        if res.status_code == 200:
+            choices = res.json().get("choices") or []
+            if choices:
+                text = (choices[0].get("message", {}).get("content") or "").strip()
+                if text:
+                    return text
+        else:
+            logger.warning("Provider %s HTTP %s: %s", model, res.status_code, res.text[:240])
     except Exception as exc:
         logger.warning("Provider %s error: %s", model, exc)
     return None
@@ -746,14 +1029,181 @@ async def generate_beegpt_completion(
 
 
 async def _sse_word_stream(text: str) -> AsyncIterator[str]:
-    words = re.split(r"(\s+)", text)
-    for i in range(0, len(words), 6):
-        piece = "".join(words[i : i + 6])
+    """Instant chunked SSE emitter for cached/fallback answers (zero artificial sleep)."""
+    chunk_size = 180
+    for i in range(0, len(text), chunk_size):
+        piece = text[i : i + chunk_size]
         if piece:
             payload = json.dumps({"choices": [{"delta": {"content": piece}}]})
             yield f"data: {payload}\n\n"
-            await asyncio.sleep(0.008)
     yield "data: [DONE]\n\n"
+
+
+async def _stream_beegpt_sse(
+    body: Dict[str, Any],
+    header_anthropic_key: Optional[str] = None,
+    header_gemini_key: Optional[str] = None,
+) -> Tuple[AsyncIterator[str], str]:
+    """
+    True token-streaming pipeline:
+      1. Instant cache hit (<50 ms) for single-turn general apiculture queries.
+      2. Live SSE token piping from Gemini -> Anthropic -> OpenAI with zero wait.
+      3. Instant deterministic fallback if all upstream providers fail.
+    """
+    raw_messages = body.get("messages") if isinstance(body.get("messages"), list) else []
+    prompt_variant = str(body.get("promptVariant") or "")
+    language = str(body.get("language") or "")
+    raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context") or {}
+    image_base64 = body.get("imageBase64") if isinstance(body.get("imageBase64"), str) else None
+    image_type = body.get("imageType") if isinstance(body.get("imageType"), str) else None
+
+    compact_ctx = compact_telemetry_context(raw_telemetry if isinstance(raw_telemetry, dict) else {})
+    messages = _normalize_messages(raw_messages, str(body.get("prompt") or ""), has_compact_ctx=bool(compact_ctx))
+    last_user_text = messages[-1]["content"]
+
+    cacheable = (
+        len(messages) == 1
+        and not image_base64
+        and not is_personal_account_query(last_user_text)
+    )
+    cache_key = _general_cache_key(last_user_text, language, prompt_variant) if cacheable else ""
+    if cacheable:
+        cached = _get_cached_general_response(cache_key)
+        if cached:
+            cached_text, cached_provider = cached
+            return _sse_word_stream(cached_text), f"cache:{cached_provider}"
+
+    system_prompt = build_beegpt_system_prompt(
+        compact_ctx, prompt_variant, user_query=last_user_text, language=language
+    )
+
+    anthropic_key = header_anthropic_key or os.environ.get("ANTHROPIC_API_KEY")
+    gemini_keys: List[str] = []
+    for candidate_key in (
+        header_gemini_key,
+        os.environ.get("GEMINI_API_KEY"),
+        os.environ.get("GOOGLE_API_KEY"),
+        os.environ.get("GEMINI_FALLBACK_API_KEY"),
+    ):
+        if _is_usable_key(candidate_key):
+            cleaned_key = candidate_key.strip()
+            if cleaned_key not in gemini_keys:
+                gemini_keys.append(cleaned_key)
+    openai_key = os.environ.get("OPENAI_API_KEY")
+
+    provider_hint = "fallback"
+    if gemini_keys:
+        cands = _get_gemini_model_candidates()
+        provider_hint = f"gemini:{cands[0]}" if cands else "gemini"
+    elif _is_usable_key(anthropic_key):
+        provider_hint = "anthropic"
+    elif _is_usable_key(openai_key):
+        provider_hint = "openai"
+
+    async def _token_generator() -> AsyncIterator[str]:
+        collected: List[str] = []
+        used_provider = "fallback"
+
+        # 1. Primary: Google Gemini true SSE stream
+        if gemini_keys:
+            gemini_candidates = _get_gemini_model_candidates()
+            for g_key in gemini_keys:
+                for g_model in gemini_candidates:
+                    emitted = False
+                    try:
+                        async for piece in _stream_gemini_native(
+                            g_key,
+                            g_model,
+                            system_prompt,
+                            messages,
+                            image_base64=image_base64,
+                            image_type=image_type,
+                        ):
+                            clean = _sanitize_stream_chunk(piece)
+                            if clean:
+                                emitted = True
+                                collected.append(clean)
+                                payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
+                                yield f"data: {payload}\n\n"
+                    except Exception as exc:
+                        logger.warning("Gemini stream %s failed: %s", g_model, exc)
+                    if emitted:
+                        used_provider = f"gemini:{g_model}"
+                        if cacheable:
+                            _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
+                        yield "data: [DONE]\n\n"
+                        return
+
+        # 2. Secondary: Anthropic Claude true SSE stream
+        if _is_usable_key(anthropic_key):
+            env_model = (os.environ.get("ANTHROPIC_MODEL") or "").strip()
+            anthropic_models: List[str] = [env_model] if env_model else []
+            for candidate_m in ("claude-3-5-haiku-latest", "claude-sonnet-4-20250514", "claude-3-5-sonnet-latest"):
+                if candidate_m not in anthropic_models:
+                    anthropic_models.append(candidate_m)
+            for a_model in anthropic_models:
+                if _is_model_marked_dead(f"anthropic:{a_model}"):
+                    continue
+                emitted = False
+                try:
+                    async for piece in _stream_anthropic(
+                        anthropic_key.strip(),
+                        a_model,
+                        system_prompt,
+                        messages,
+                        image_base64=image_base64,
+                        image_type=image_type,
+                    ):
+                        clean = _sanitize_stream_chunk(piece)
+                        if clean:
+                            emitted = True
+                            collected.append(clean)
+                            payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
+                            yield f"data: {payload}\n\n"
+                except Exception as exc:
+                    logger.warning("Anthropic stream %s failed: %s", a_model, exc)
+                if emitted:
+                    used_provider = f"anthropic:{a_model}"
+                    if cacheable:
+                        _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
+                    yield "data: [DONE]\n\n"
+                    return
+
+        # 3. Tertiary: OpenAI true SSE stream
+        if _is_usable_key(openai_key):
+            o_model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
+            emitted = False
+            try:
+                async for piece in _stream_openai_compat(
+                    "https://api.openai.com/v1/chat/completions",
+                    openai_key.strip(),
+                    o_model,
+                    system_prompt,
+                    messages,
+                ):
+                    clean = _sanitize_stream_chunk(piece)
+                    if clean:
+                        emitted = True
+                        collected.append(clean)
+                        payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
+                        yield f"data: {payload}\n\n"
+            except Exception as exc:
+                logger.warning("OpenAI stream %s failed: %s", o_model, exc)
+            if emitted:
+                used_provider = f"openai:{o_model}"
+                if cacheable:
+                    _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
+                yield "data: [DONE]\n\n"
+                return
+
+        # 4. Deterministic scoped fallback
+        fallback = validate_and_sanitize_output(
+            generate_scoped_fallback_response(last_user_text, compact_ctx)
+        )
+        async for chunk in _sse_word_stream(fallback):
+            yield chunk
+
+    return _token_generator(), provider_hint
 
 
 async def handle_beegpt_request(request: Request) -> StreamingResponse:
@@ -768,17 +1218,22 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
     else:
         body = dict(request.query_params)
 
-    content, provider_raw = await generate_beegpt_completion(
+    stream, provider_raw = await _stream_beegpt_sse(
         body=body,
         header_anthropic_key=request.headers.get("x-anthropic-key"),
         header_gemini_key=request.headers.get("x-gemini-key"),
     )
     provider, _, model_name = provider_raw.partition(":")
-    headers = {**BEEGPT_CORS_HEADERS, "X-Ceba-Provider": provider}
+    headers = {
+        **BEEGPT_CORS_HEADERS,
+        "X-Ceba-Provider": provider,
+        "Cache-Control": "no-cache, no-transform",
+        "X-Accel-Buffering": "no",
+    }
     if model_name:
         headers["X-Ceba-Model"] = model_name
     return StreamingResponse(
-        _sse_word_stream(content),
+        stream,
         media_type="text/event-stream",
         headers=headers,
     )

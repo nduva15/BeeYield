@@ -350,7 +350,7 @@ class TestCombPhotoEndpointFrameSenseIntegration:
             brood_segmenter=mock_brood_seg,
         )
         # Attach optional Layer-2 hexagonal cell predictor hook
-        setattr(runner, "cell_predictor", mock_cell_predictor)
+        runner.cell_predictor = mock_cell_predictor
 
         app = FastAPI()
         app.include_router(beeyield_ai_router)

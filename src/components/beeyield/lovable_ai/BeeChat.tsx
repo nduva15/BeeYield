@@ -44,24 +44,24 @@ type ChatSession = {
 const SUGGESTIONS_BY_LANG: Record<CebaLanguage, { category: string; prompt: string }[]> = {
   en: [
     {
+      category: "Treatment & Varroa IPM",
+      prompt: "Suggest a honey-flow-safe treatment plan for Varroa, AFB/EFB, chalkbrood, SHB, and wax moth (with thresholds and temperature limits).",
+    },
+    {
+      category: "Syrup & Dearth Feeding",
+      prompt: "Give me a sugar syrup feeding guide (1:1 vs 2:1 weight ratios, HMF-safe mixing, dusk feeding to prevent robbing, and pollen patties).",
+    },
+    {
+      category: "Frame & Comb Analysis",
+      prompt: "Run a 6-point brood frame analysis (brood solidity, eggs/larvae, queen cells, honey/pollen arc, pests, plus treatment & syrup actions).",
+    },
+    {
       category: "East Africa • Absconding",
       prompt: "Why do East African honeybee colonies abscond in dryland heat (>38°C), and how do I stop it?",
     },
     {
-      category: "Zero-Chemical Biosecurity",
-      prompt: "Create a zero-chemical defense table for safari ants (siafu), termites (mchwa), honey badgers (nyegere), and wax moth.",
-    },
-    {
       category: "East Africa Pollination",
       prompt: "Give me an East African pollination stocking-rate table (hives/acre, bloom timing, spray rules) for mango, avocado, macadamia, coffee, and sunflower.",
-    },
-    {
-      category: "Hive Systems & Baiting",
-      prompt: "Compare Langstroth, Kenya Top-Bar (KTBH), and Traditional Log Hives in KES costs, yields, and how to bait swarms before the rains.",
-    },
-    {
-      category: "KEBS / EAS 36 Honey",
-      prompt: "Compare KEBS / EAS 36 and Codex honey quality standards (moisture, HMF, diastase, sucrose) and how to avoid smoke taint.",
     },
     {
       category: "Apiary Co-Pilot",
@@ -70,24 +70,24 @@ const SUGGESTIONS_BY_LANG: Record<CebaLanguage, { category: string; prompt: stri
   ],
   sw: [
     {
+      category: "Matibabu & Varroa IPM",
+      prompt: "Pendekeza mpango salama wa matibabu ya Varroa, magonjwa ya kizazi (AFB/EFB, chalkbrood), SHB, na nondo wa nta bila kuchafua asali.",
+    },
+    {
+      category: "Sharubati & Kulisha Nyuki",
+      prompt: "Nipe mwongozo wa sharubati ya sukari (uwiano 1:1 dhidi ya 2:1, kuchanganya bila kuchemsha kwa usalama wa HMF, kulisha jioni kuzuia wizi, na protini).",
+    },
+    {
+      category: "Uchambuzi wa Fremu & Sega",
+      prompt: "Fanya uchambuzi wa hatua 6 wa fremu ya kizazi (uthabiti wa sega, mayai/lava, vyumba vya malkia, akiba ya asali/chavua, wadudu, matibabu na sharubati).",
+    },
+    {
       category: "Kuzuia Nyuki Kuhama",
       prompt: "Kwa nini nyuki wa Afrika Mashariki huhama mizinga wakati wa joto kali au kiangazi, na nifanyeje kuwazuia?",
     },
     {
-      category: "Siafu, Mchwa & Nyegere",
-      prompt: "Nipe jedwali la njia za asili bila kemikali za kudhibiti siafu, mchwa, nyegere, na nondo wa nta kwenye mizinga.",
-    },
-    {
       category: "Uchavushaji wa Mazao",
       prompt: "Nipe jedwali la uchavushaji (idadi ya mizinga kwa ekari, muda wa kuweka, na usalama wa dawa) kwa maembe, parachichi, makadamia, kahawa, na alizeti.",
-    },
-    {
-      category: "Mizinga & Kuvutia Nyuki",
-      prompt: "Linganisha mzinga wa Langstroth, KTBH, na mzinga wa gogo (gharama, mavuno ya asali) na jinsi ya kuvutia nyuki kabla ya mvua.",
-    },
-    {
-      category: "Ubora wa Asali (KEBS)",
-      prompt: "Eleza viwango vya ubora wa asali vya KEBS / EAS 36 (unyevu, HMF, joto la kukamua) na jinsi ya kuepuka harufu ya moshi.",
     },
     {
       category: "Msaidizi wa Shamba",
@@ -128,8 +128,8 @@ const UI_COPY: Record<
     badge: "CEBA AI • East African Apiculture & Pollination Co-Pilot",
     heroTitle: "Ask CEBA AI Anything About Your Apiary",
     heroSubtitle:
-      "Trained for East African apiculture: absconding & heat control, zero-chemical pest defense, mango/avocado/macadamia pollination, KEBS / EAS 36 honey grading, and live weather briefings.",
-    placeholder: "Ask CEBA AI in English or Kiswahili about hives, absconding, siafu, pollination, or honey grading...",
+      "Trained for East African apiculture: honey-flow-safe treatments, 1:1 & 2:1 syrup feeding, 6-point brood frame analysis (upload a comb photo), pollination, and live weather briefings.",
+    placeholder: "Ask CEBA AI about treatments, syrup ratios, frame analysis (or attach a comb photo), pollination, or hives...",
     analyzing: "CEBA AI is analyzing...",
     copy: "Copy",
     copied: "Copied",
@@ -149,8 +149,8 @@ const UI_COPY: Record<
     badge: "CEBA AI • Msaidizi wa Ufugaji Nyuki na Uchavushaji Afrika Mashariki",
     heroTitle: "Muulize CEBA AI Chochote Kuhusu Nyuki na Shamba Lako",
     heroSubtitle:
-      "Imeandaliwa kwa ufugaji nyuki wa Afrika Mashariki: kuzuia nyuki kuhama, kudhibiti siafu/mchwa/nyegere, uchavushaji wa maembe/parachichi/makadamia, viwango vya asali KEBS / EAS 36, na hali ya hewa.",
-    placeholder: "Uliza CEBA AI kwa Kiswahili au Kiingereza kuhusu mizinga, nyuki kuhama, siafu, uchavushaji, au asali...",
+      "Imeandaliwa kwa ufugaji nyuki wa Afrika Mashariki: matibabu salama, sharubati ya 1:1 na 2:1, uchambuzi wa fremu ya sega (piga picha), uchavushaji, na hali ya hewa.",
+    placeholder: "Uliza CEBA AI kuhusu matibabu, sharubati ya sukari, uchambuzi wa fremu (au ambatanisha picha), uchavushaji, au mizinga...",
     analyzing: "CEBA AI inachambua...",
     copy: "Nakili",
     copied: "Imenakiliwa",

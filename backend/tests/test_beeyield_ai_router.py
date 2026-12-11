@@ -30,7 +30,7 @@ from datetime import datetime, timedelta, timezone
 import io
 import math
 from types import SimpleNamespace
-from typing import Any, Callable, List, Optional
+from typing import Any, List, Optional
 import uuid
 
 from fastapi import FastAPI
@@ -428,7 +428,8 @@ class TestGroundedCopilotEndpoint:
         hallucinated_llm_reply: str,
         expected_fallback_phrase: str,
     ) -> None:
-        fake_llm: Callable[[str, str], str] = lambda _sys, _usr: hallucinated_llm_reply
+        def fake_llm(_sys: str, _usr: str) -> str:
+            return hallucinated_llm_reply
         client = _build_test_client(BeeYieldAIService(llm_generator=fake_llm))
 
         resp = client.post(
@@ -454,12 +455,11 @@ class TestGroundedCopilotEndpoint:
         assert body["clinical_disclosure"] == CLINICAL_DISCLOSURE_BY_LOCALE[locale]
 
     def test_copilot_accepts_numerically_faithful_llm_response(self) -> None:
-        faithful_llm: Callable[[str, str], str] = (
-            lambda _sys, _usr: (
+        def faithful_llm(_sys: str, _usr: str) -> str:
+            return (
                 "Kibwezi East #42 shows WCRAW at -42.5 g/day over 16 days and "
                 "TI at 0.58 (86% fused confidence). Add shade and water."
             )
-        )
         client = _build_test_client(BeeYieldAIService(llm_generator=faithful_llm))
 
         resp = client.post(
