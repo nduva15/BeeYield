@@ -70,6 +70,9 @@ async function main() {
 
     // Always serve the original SPA shell, even after pages are written.
     const shell = await fs.readFile(path.join(DIST, 'index.html'));
+    // Preserve clean non-prerendered SPA shell for dashboard/auth routes (vercel.json -> /app.html)
+    // so refreshing /beeyield-dashboard or /admin never flashes the prerendered Home Page.
+    await fs.writeFile(path.join(DIST, 'app.html'), shell);
 
     const server = http.createServer(async (req, res) => {
         const urlPath = decodeURIComponent((req.url || '/').split('?')[0]);

@@ -51,9 +51,21 @@
         document.documentElement.setAttribute('data-theme', 'light');
         document.documentElement.style.colorScheme = 'light only';
         document.documentElement.style.backgroundColor = '#F9F7F2';
+        // Prevent prerendered homepage flash if index.html is ever served on a dashboard/auth route
+        var p = (window.location.pathname || '').toLowerCase();
+        if (/^\/(beeyield|assistant|admin|ceba|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|auth|bee-calculator|calculator-suite|measurements|receipt)/.test(p)) {
+          document.documentElement.setAttribute('data-app-route', '1');
+        }
       } catch (e) {}
     })();
   </script>
+  <style>
+    html[data-app-route="1"] #root > div[data-seo-fallback],
+    html[data-app-route="1"] #root > header,
+    html[data-app-route="1"] #root > main {
+      visibility: hidden;
+    }
+  </style>
   <title>BeeYield - Your Partner in Pollination & Traceable Honey</title>
   <meta name="description"
     content="BeeYield, Your Partner in Pollination and traceable honey: we help pollinate farms with healthy colonies via our frames-per-acre model, tracing every jar." />

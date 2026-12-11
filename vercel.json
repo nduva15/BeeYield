@@ -24,28 +24,32 @@
       "destination": "/api/index.py"
     },
     {
-      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|pollination-solutions|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|ceba|admin|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login|privacy|terms)",
+      "source": "/:page(pollination-services|contact|honey|shop|checkout|learn|blogs|team|careers|impact|panda-miti|pandamiti|esg|commitment|sdg|ourstory|our-story|about|traceability|trace|verify|precision-pollination|pollination-solutions|partners|in-land-pollination|crops-we-pollinate|pollination-request|diseases|media|privacy|terms)",
       "destination": "/index.html"
+    },
+    {
+      "source": "/:page(auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|ceba|admin|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login)",
+      "destination": "/app.html"
     },
     {
       "source": "/auth/callback",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/oauth/consent",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/.lovable/oauth/consent",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/ceba/login",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/admin/login",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/blogs/:slug",
@@ -69,19 +73,19 @@
     },
     {
       "source": "/ceba/content/editor/:id",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/admin/content/editor/:id",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/integrations/callback/:platform",
-      "destination": "/index.html"
+      "destination": "/app.html"
     },
     {
       "source": "/receipt/:orderId",
-      "destination": "/index.html"
+      "destination": "/app.html"
     }
   ],
   "headers": [
