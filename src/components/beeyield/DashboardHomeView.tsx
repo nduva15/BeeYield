@@ -112,14 +112,14 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 onTabChange('inspections');
                 break;
             case 'treatment':
-                onTabChange('bee-diseases');
+                onTabChange('varroa');
                 break;
             case 'charge_battery':
             case 'view_telemetry':
                 onTabChange('sensor-vitals');
                 break;
             case 'scale_inspection':
-                onTabChange('inspections', 'Verify Hive Scale & Food Reserves');
+                onTabChange('feeding-schedule', 'Verify Hive Scale & 2:1 Syrup Reserves');
                 break;
             case 'deploy_hive':
                 onTabChange('site-map');

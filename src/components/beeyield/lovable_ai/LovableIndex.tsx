@@ -665,11 +665,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     {
       label: "Knowledge & reference",
       items: [
-        {
-          label: "Bee Diseases (Editable)",
-          icon: HeartPulse,
-          onClick: () => setDiseasesOpen(true),
-        },
         { label: "Varroa Simulator", icon: HeartPulse, onClick: () => setVarroaSimOpen(true) },
         {
           label: "Beeyield Calculators",

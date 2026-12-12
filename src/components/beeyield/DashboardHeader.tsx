@@ -296,7 +296,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         title: "KNOWLEDGE & REFERENCE",
         items: [
           { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
-          { id: "bee-diseases", label: "Bee Diseases (Editable)", icon: HeartPulse },
           { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
           { id: "beeyield-calculators", label: "Beeyield Calculators", icon: Calculator },
           { id: "knowledge-search", label: "Knowledge Base Search", icon: Info },

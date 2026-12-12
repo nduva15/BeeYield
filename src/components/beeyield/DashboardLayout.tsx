@@ -113,7 +113,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             label: "Knowledge & reference",
             items: [
                 { id: 'reports-exports', label: "Reports & Exports", icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
-                { id: 'bee-diseases', label: "Bee Diseases (Editable)", icon: HeartPulse, onClick: () => onTabChange('bee-diseases') },
                 { id: 'varroa-simulator', label: "Varroa Simulator", icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
                 { id: 'beeyield-calculators', label: "Beeyield Calculators", icon: Calculator, onClick: () => onTabChange('beeyield-calculators') },
                 { id: 'knowledge-search', label: "Knowledge Base Search", icon: Info, onClick: () => onTabChange('knowledge-search') },

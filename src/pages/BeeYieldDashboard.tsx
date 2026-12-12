@@ -50,7 +50,6 @@ const MyRequestsView = React.lazy(() => import('@/components/beeyield/MyRequests
 const BuyBeeYieldHubView = React.lazy(() => import('@/components/beeyield/BuyBeeYieldHubView'));
 const MetersView = React.lazy(() => import('@/components/beeyield/MetersView'));
 const SoundAnalysis = React.lazy(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
-const HealthGuideView = React.lazy(() => import('@/components/beeyield/HealthGuideView'));
 const ReportsExportsView = React.lazy(() => import('@/components/beeyield/ReportsExportsView'));
 const LabelGeneratorView = React.lazy(() => import('@/components/beeyield/LabelGeneratorView'));
 const PollinationLookup = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationLookup'));
@@ -248,7 +247,6 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'hive-health', label: 'Hive Health Scorecard', icon: Heart },
                 { id: 'sensor-alerts', label: 'Sensor Alerts', icon: Bell },
                 { id: 'active-learning-hub', label: 'Active Learning Hub', icon: CheckCircle2 },
-                { id: 'health-guide', label: 'Health & Pathogen Guide', icon: BookOpen },
             ]
         },
         {
@@ -434,8 +432,6 @@ const BeeYieldDashboard: React.FC = () => {
             case 'varroa-simulator': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'hive-health':
             case 'sensor-vitals': return renderEmbedded(<HiveHealthDashboard isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
-            case 'health-guide':
-            case 'bee-diseases': return <HealthGuideView onTabChange={handleTabChange} initialParams={viewParams} />;
             case 'system-diagnostics':
                 return renderEmbedded(<SystemDiagnosticsPanel embedded={true} />);
             case 'active-learning-hub':
