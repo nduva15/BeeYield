@@ -65,6 +65,11 @@ import {
   subscribeToHiveFrameSenseFlags,
   type HiveFrameSenseFlag,
 } from "@/services/frameSenseHiveFlagService";
+import {
+  getLastSyncedGps,
+  subscribeToGpsSync,
+  type SyncedGpsRecord,
+} from "@/services/gpsSyncService";
 
 function useHives() {
   return useQuery({
@@ -118,8 +123,21 @@ function useDeleteHive() {
 
 function useApiaryWeatherSummary(apiaryId?: string, apiaryList: Apiary[] = []) {
   const currentApiary = apiaryList.find((a) => a.id === apiaryId) || apiaryList[0];
-  const lat = currentApiary?.latitude;
-  const lon = currentApiary?.longitude;
+  const [syncedGps, setSyncedGps] = useState<SyncedGpsRecord | null>(() =>
+    getLastSyncedGps(currentApiary?.id),
+  );
+
+  useEffect(() => {
+    setSyncedGps(getLastSyncedGps(currentApiary?.id));
+    return subscribeToGpsSync((record) => {
+      if (!record.apiaryId || !currentApiary?.id || record.apiaryId === currentApiary.id) {
+        setSyncedGps(record);
+      }
+    });
+  }, [currentApiary?.id]);
+
+  const lat = syncedGps?.latitude ?? currentApiary?.latitude;
+  const lon = syncedGps?.longitude ?? currentApiary?.longitude;
   const hasCoords = lat != null && lon != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lon));
 
   return useQuery({

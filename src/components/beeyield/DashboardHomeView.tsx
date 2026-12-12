@@ -36,6 +36,11 @@ import {
     subscribeToHiveFrameSenseFlags,
     type HiveFrameSenseFlag,
 } from '@/services/frameSenseHiveFlagService';
+import {
+    getLastSyncedGps,
+    subscribeToGpsSync,
+    type SyncedGpsRecord,
+} from '@/services/gpsSyncService';
 
 
 interface DashboardHomeViewProps {
@@ -244,13 +249,25 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     const batches = userBatches;
 
 
-    // Live Weather State via Weather API
+    // Live Weather State via Weather API (stays synced with GPS coordinate updates)
     const [weather, setWeather] = React.useState<LiveWeatherData | null>(null);
     const [isWeatherLoading, setIsWeatherLoading] = React.useState(false);
+    const [syncedGps, setSyncedGps] = React.useState<SyncedGpsRecord | null>(() =>
+        getLastSyncedGps(primaryApiary?.id),
+    );
+
+    React.useEffect(() => {
+        setSyncedGps(getLastSyncedGps(primaryApiary?.id));
+        return subscribeToGpsSync((record) => {
+            if (!record.apiaryId || !primaryApiary?.id || record.apiaryId === primaryApiary.id) {
+                setSyncedGps(record);
+            }
+        });
+    }, [primaryApiary?.id]);
 
     const loadWeather = React.useCallback(async (isManual = false) => {
-        const lat = primaryApiary?.latitude;
-        const lon = primaryApiary?.longitude;
+        const lat = syncedGps?.latitude ?? primaryApiary?.latitude;
+        const lon = syncedGps?.longitude ?? primaryApiary?.longitude;
         if (lat == null || lon == null || !Number.isFinite(Number(lat)) || !Number.isFinite(Number(lon))) {
             setWeather(null);
             setIsWeatherLoading(false);
@@ -268,7 +285,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         } finally {
             setIsWeatherLoading(false);
         }
-    }, [primaryApiary?.latitude, primaryApiary?.longitude]);
+    }, [syncedGps?.latitude, syncedGps?.longitude, primaryApiary?.latitude, primaryApiary?.longitude]);
 
     React.useEffect(() => {
         loadWeather(false);
@@ -347,10 +364,24 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             // non-blocking
         }
 
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+        const resolveHiveName = (hiveId?: string | null, rawCode?: string | null) => {
+            const matched = hiveId ? loadedHives.find((h) => h.id === hiveId) : undefined;
+            const fromLoaded =
+                matched?.hive_code ||
+                (matched as any)?.name ||
+                (matched as any)?.hive_number ||
+                null;
+            if (fromLoaded && !UUID_RE.test(String(fromLoaded))) return String(fromLoaded);
+            if (rawCode && !UUID_RE.test(String(rawCode))) return String(rawCode);
+            if (hiveId) return `Hive #${String(hiveId).slice(0, 6).toUpperCase()}`;
+            return 'Colony';
+        };
+
         const frameSenseRecords: any[] = Object.values(frameSenseFlags).map((flag) => ({
             id: `framesense-${flag.hiveId}-${flag.updatedAt}`,
             hive_id: flag.hiveId,
-            hive_label: flag.hiveCode || loadedHives.find((h) => h.id === flag.hiveId)?.hive_code || 'Colony',
+            hive_label: resolveHiveName(flag.hiveId, flag.hiveCode),
             colony_health: flag.flagged
                 ? flag.severity === 'critical'
                     ? 'Critical'
@@ -423,10 +454,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         const total = recentInspections.length;
         if (total === 0) {
             return [
-                { label: "Monitored Colonies", value: `${loadedHives.length} Hives`, icon: ClipboardList, tone: "text-amber-600", desc: `${loadedHives.length} colonies in registry` },
-                { label: "Colony Health", value: "—", icon: HeartPulse, tone: "text-neutral-500", desc: "Awaiting physical inspection audit" },
-                { label: "Colonies with Issues", value: "0 Flagged", icon: AlertTriangle, tone: "text-neutral-500", desc: "No health issues reported" },
-                { label: "Avg Varroa Load", value: "—", icon: Bug, tone: "text-neutral-500", desc: "No mite diagnostics logged" },
+                { label: "Monitored Colonies", value: `${loadedHives.length} Hives`, icon: ClipboardList, tone: "text-amber-600", desc: `${loadedHives.length} colonies in registry`, targetTab: "hives" },
+                { label: "Colony Health", value: "—", icon: HeartPulse, tone: "text-neutral-500", desc: "Awaiting physical inspection audit", targetTab: "hive-health" },
+                { label: "Colonies with Issues", value: "0 Flagged", icon: AlertTriangle, tone: "text-neutral-500", desc: "No health issues reported", targetTab: "hives" },
+                { label: "Avg Varroa Load", value: "—", icon: Bug, tone: "text-neutral-500", desc: "No mite diagnostics logged", targetTab: "varroa" },
             ];
         }
 
@@ -458,10 +489,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             : null;
 
         return [
-            { label: "Monitored Colonies", value: `${loadedHives.length} Hives`, icon: ClipboardList, tone: "text-amber-600", desc: `${total} inspection reports logged` },
-            { label: "Colony Health", value: `${healthPct}% Optimal`, icon: HeartPulse, tone: healthPct >= 80 ? "text-emerald-600" : "text-amber-600", desc: `${healthyCount} of ${total} inspections healthy` },
-            { label: "Colonies with Issues", value: `${issuesCount} Flagged`, icon: AlertTriangle, tone: issuesCount > 0 ? "text-rose-600" : "text-neutral-700", desc: issuesCount > 0 ? "Requires beekeeper review" : "Zero brood diseases observed" },
-            { label: "Avg Varroa Load", value: avgVarroa !== null ? `${avgVarroa} Mites` : "—", icon: Bug, tone: avgVarroa !== null && Number(avgVarroa) <= 2 ? "text-emerald-600" : "text-amber-600", desc: avgVarroa !== null ? "<1.0% safe biological threshold" : "No tests logged" },
+            { label: "Monitored Colonies", value: `${loadedHives.length} Hives`, icon: ClipboardList, tone: "text-amber-600", desc: `${total} inspection reports logged`, targetTab: "hives" },
+            { label: "Colony Health", value: `${healthPct}% Optimal`, icon: HeartPulse, tone: healthPct >= 80 ? "text-emerald-600" : "text-amber-600", desc: `${healthyCount} of ${total} inspections healthy`, targetTab: "hive-health" },
+            { label: "Colonies with Issues", value: `${issuesCount} Flagged`, icon: AlertTriangle, tone: issuesCount > 0 ? "text-rose-600" : "text-neutral-700", desc: issuesCount > 0 ? "Requires beekeeper review" : "Zero brood diseases observed", targetTab: "hives" },
+            { label: "Avg Varroa Load", value: avgVarroa !== null ? `${avgVarroa} Mites` : "—", icon: Bug, tone: avgVarroa !== null && Number(avgVarroa) <= 2 ? "text-emerald-600" : "text-amber-600", desc: avgVarroa !== null ? "<1.0% safe biological threshold" : "No tests logged", targetTab: "varroa" },
         ];
     }, [recentInspections, loadedHives.length]);
 
@@ -675,14 +706,19 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="p-3 sm:p-4 md:p-6 border-b border-neutral-200/90 bg-white">
                             <div className="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-3">
                                 {inspectionMetrics.map((s) => (
-                                    <div key={s.label} className="rounded-2xl border border-neutral-200/80 bg-neutral-50/50 p-4 space-y-1">
+                                    <button
+                                        key={s.label}
+                                        type="button"
+                                        onClick={() => onTabChange((s as any).targetTab || 'inspections')}
+                                        className="rounded-2xl border border-neutral-200/80 bg-neutral-50/50 hover:border-amber-300 hover:bg-amber-50/30 active:scale-[0.99] transition-all p-4 space-y-1 text-left cursor-pointer"
+                                    >
                                         <div className="flex items-center justify-between">
                                             <span className="text-[10px] uppercase tracking-wide font-bold text-neutral-500">{s.label}</span>
                                             <s.icon className={cn("w-4 h-4", s.tone)} />
                                         </div>
                                         <p className={cn("text-lg sm:text-2xl font-black tracking-tight", s.tone)}>{s.value}</p>
                                         <p className="text-[10px] text-neutral-500 font-medium">{s.desc}</p>
-                                    </div>
+                                    </button>
                                 ))}
                             </div>
 

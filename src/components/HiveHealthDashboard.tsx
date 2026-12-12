@@ -33,7 +33,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { syncGpsCoordinates } from "@/services/gpsSyncService";
+import { syncGpsCoordinates, subscribeToGpsSync } from "@/services/gpsSyncService";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -712,6 +712,13 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       setSelectedHive("all");
     }
   }, [hivesList, selectedHive]);
+
+  useEffect(() => {
+    return subscribeToGpsSync((record) => {
+      setCoords(`${record.latitude.toFixed(4)}, ${record.longitude.toFixed(4)}`);
+      void fetchAmbientWeather(record.latitude, record.longitude);
+    });
+  }, [fetchAmbientWeather]);
 
   if (!isOpen && !embedded) return null;
 

@@ -82,8 +82,41 @@ export interface BeeVisionCVLabProps {
   embedded?: boolean;
   onClose?: () => void;
   onTabChange?: (tab: string, message?: string) => void;
-  hives?: Array<{ id: string; name?: string | null; hive_number?: string | null; apiary_id?: string | null }>;
+  hives?: Array<{
+    id: string;
+    hive_code?: string | null;
+    name?: string | null;
+    hive_number?: string | null;
+    code?: string | null;
+    label?: string | null;
+    hive_type?: string | null;
+    apiary_id?: string | null;
+  }>;
   apiaries?: Array<{ id: string; name?: string | null }>;
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function getHiveDisplayLabel(
+  h?: {
+    id: string;
+    hive_code?: string | null;
+    name?: string | null;
+    hive_number?: string | null;
+    code?: string | null;
+    label?: string | null;
+    hive_type?: string | null;
+  } | null,
+): string {
+  if (!h) return 'Hive';
+  const primary =
+    (h.hive_code && !UUID_PATTERN.test(h.hive_code) && h.hive_code) ||
+    (h.name && !UUID_PATTERN.test(h.name) && h.name) ||
+    (h.hive_number && !UUID_PATTERN.test(h.hive_number) && h.hive_number) ||
+    (h.code && !UUID_PATTERN.test(h.code) && h.code) ||
+    (h.label && !UUID_PATTERN.test(h.label) && h.label) ||
+    `Hive #${h.id.slice(0, 6).toUpperCase()}`;
+  return h.hive_type ? `${primary} (${h.hive_type})` : primary;
 }
 
 const OFFLINE_SCAN_QUEUE_KEY = 'beeyield_beevision_offline_queue_v1';
@@ -233,7 +266,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
       setScanResult(res);
       if (selectedHiveId) {
         const linkedHive = hives.find((h) => h.id === selectedHiveId);
-        const hiveCode = linkedHive?.name || linkedHive?.hive_number || selectedHiveId;
+        const hiveCode = linkedHive ? getHiveDisplayLabel(linkedHive) : `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`;
         const hiveFlag = evaluateCvAnalysisForHiveFlags({
           hiveId: selectedHiveId,
           hiveCode,
@@ -299,7 +332,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         setScanResult(res);
       if (selectedHiveId) {
         const linkedHive = hives.find((h) => h.id === selectedHiveId);
-        const hiveCode = linkedHive?.name || linkedHive?.hive_number || selectedHiveId;
+        const hiveCode = linkedHive ? getHiveDisplayLabel(linkedHive) : `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`;
         const hiveFlag = evaluateCvAnalysisForHiveFlags({
           hiveId: selectedHiveId,
           hiveCode,
@@ -694,7 +727,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     <option value="">Link to Hive (Optional)</option>
                     {filteredHives.map((h) => (
                       <option key={h.id} value={h.id}>
-                        {h.name || h.hive_number || h.id}
+                        {getHiveDisplayLabel(h)}
                       </option>
                     ))}
                   </select>

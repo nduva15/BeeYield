@@ -22,6 +22,7 @@ import {
   Activity,
 } from "lucide-react";
 import { toast } from "sonner";
+import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -147,15 +148,22 @@ export function AddApiaryModal({
       setIsDetectingGps(true);
       navigator.geolocation.getCurrentPosition(
         (position) => {
-          const lat = parseFloat(position.coords.latitude.toFixed(4));
-          const lon = parseFloat(position.coords.longitude.toFixed(4));
+          const lat = parseFloat(position.coords.latitude.toFixed(6));
+          const lon = parseFloat(position.coords.longitude.toFixed(6));
           setFormData((prev) => ({
             ...prev,
             latitude: lat,
             longitude: lon,
           }));
           setIsDetectingGps(false);
-          toast.success(`GPS Coordinates pinned: ${lat}, ${lon}`);
+          void syncGpsCoordinates({
+            latitude: lat,
+            longitude: lon,
+            apiaryId: editingApiary?.id,
+            apiaryName: formData.name || editingApiary?.name,
+            source: "add_apiary_modal",
+          });
+          toast.success(`GPS Coordinates synced: ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
         },
         (err) => {
           setIsDetectingGps(false);

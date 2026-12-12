@@ -22,6 +22,7 @@ import {
   Calendar,
 } from "lucide-react";
 import { toast } from "sonner";
+import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -468,12 +469,20 @@ Zone Notes: ${draft.notes || "None"}`;
     toast.info("Fetching GPS coordinates...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
         setDraft((prev) => ({
           ...prev,
-          latitude: pos.coords.latitude.toFixed(6),
-          longitude: pos.coords.longitude.toFixed(6),
+          latitude: lat.toFixed(6),
+          longitude: lon.toFixed(6),
         }));
-        toast.success("GPS location locked");
+        void syncGpsCoordinates({
+          latitude: lat,
+          longitude: lon,
+          apiaryId: draft.apiary_id || undefined,
+          source: "forage_zones_view",
+        });
+        toast.success("GPS coordinates locked & synced to your apiary");
       },
       (err) => {
         toast.error("Failed to acquire GPS position", { description: err.message });
