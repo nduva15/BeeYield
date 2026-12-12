@@ -151,21 +151,25 @@ async def test_anthropic_primary_and_output_scrubbing(monkeypatch):
 
 
 def test_public_beegpt_endpoint_registered_and_streams_sse():
-    mock_resp = MagicMock()
-    mock_resp.status_code = 200
-    mock_resp.json.return_value = {
-        "candidates": [
-            {
-                "content": {
-                    "parts": [{"text": "Gemini live response: bees can forage safely today."}]
-                }
-            }
-        ]
-    }
+    sse_line = (
+        'data: {"candidates":[{"content":{"parts":[{"text":"Gemini live response: bees can forage safely today."}]}}]}'
+    )
+
+    class _FakeStreamResponse:
+        status_code = 200
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, exc_type, exc, tb):
+            return False
+
+        async def aiter_lines(self):
+            yield sse_line
 
     client = TestClient(app)
     with patch("app.services.beegpt_public_service.settings.ANTHROPIC_API_KEY", None), \
-         patch("httpx.AsyncClient.post", new=AsyncMock(return_value=mock_resp)):
+         patch("httpx.AsyncClient.stream", return_value=_FakeStreamResponse()):
         res = client.post(
             "/api/public/beegpt",
             headers={"x-gemini-key": "AIza-test-key-12345"},

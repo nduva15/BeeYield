@@ -47,6 +47,8 @@ _PERSONAL_ACCOUNT_PHRASES = (
     "my yield",
     "my sensor",
     "my sensors",
+    "my iot",
+    "my telemetry",
     "my device",
     "my devices",
     "my synced",

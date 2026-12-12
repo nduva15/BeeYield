@@ -750,7 +750,10 @@ class TestAudioTriageActiveLearningQueueAndHardwareOps:
         assert "quality" in body and "probabilities" in body
         assert "primeSwarm500_600Hz" in body["probabilities"]
 
-    def test_active_learning_queue_and_hardware_ops_rollback(self) -> None:
+    def test_active_learning_queue_and_hardware_ops_rollback(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        monkeypatch.setenv("BEEYIELD_OTA_CANARY_PCT", "10")
         svc = BeeYieldAIService()
         client = _build_test_client(svc)
 

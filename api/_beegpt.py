@@ -556,8 +556,8 @@ async def _call_anthropic(
 
 
 DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-3.5-flash",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
 )
@@ -871,9 +871,10 @@ def generate_scoped_fallback_response(
             return knowledge_answer
 
     if is_guest:
-        knowledge_answer = build_knowledge_fallback_response(user_text, compact_ctx)
-        if knowledge_answer:
-            return knowledge_answer
+        if not is_personal_account_query(user_text):
+            knowledge_answer = build_knowledge_fallback_response(user_text, compact_ctx)
+            if knowledge_answer:
+                return knowledge_answer
         return (
             "### 🐝 Ceba AI — Apicultural Knowledge & Guest Preview\n\n"
             "No private account data is loaded in guest mode, but you can ask me about bee diseases "
