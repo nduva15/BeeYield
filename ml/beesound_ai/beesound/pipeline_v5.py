@@ -1,0 +1,1150 @@
+"""
+BeeYield Edge Sound Analysis v5.0 — Bioacoustics & Noise Rejection (PRD-04).
+
+Implements:
+1. Per-Channel Energy Normalization (PCEN) across 64 Mel bands (30-4,000 Hz)
+   plus Dual-Resolution STFT (narrowband 15.6 Hz bins + transient 4 ms hop).
+2. Ecoacoustic Soundscape Indices: Acoustic Complexity Index (ACI) and
+   Acoustic Diversity Index (ADI).
+3. Environmental Quality Gate: SNR, clipping, autocorrelation Harmonic-to-Noise
+   Ratio (HNR), Wiener Spectral Flatness (wind/rain rejection), and 3.5-7.5 kHz
+   cicada/cricket notch filtering.
+4. Propolis Occlusion Self-Health Monitor (14-day 1.5-3.0 kHz spectral roll-off).
+5. Bioacoustic Physics Detectors:
+   - Ferrari et al. (2008) 500-600 Hz prime-swarming excitation
+   - Michelsen et al. (1986) queen tooting (350-500 Hz) & quacking (200-350 Hz)
+   - Queenless roaring (250-450 Hz), robbing transients (600-2,000 Hz), and
+     East African A. m. scutellata absconding agitation (300-650 Hz).
+6. Circadian & Ambient-Temperature Conditioned 7-day rolling EWMA baseline
+   with 3-window persistence and automatic 10-min -> 2-min duty-cycle escalation.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from dataclasses import dataclass, field
+from enum import Enum
+import math
+from typing import Any, Deque, Dict, List, Optional, Tuple
+import numpy as np
+
+
+EPSILON = 1e-8
+
+
+class VadState(str, Enum):
+    COLONY_ACTIVE = "colony_active"
+    DEADOUT_EMPTY = "deadout_empty"
+    EXTERNAL_NOISE = "external_noise"
+
+
+# ---------------------------------------------------------------------------
+# Configuration & Output Schemas
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class AcousticConfig:
+    sample_rate: int = 16000
+    n_mels: int = 64
+    mel_fmin: float = 30.0
+    mel_fmax: float = 4000.0
+
+    # Dual-Resolution STFT
+    narrow_n_fft: int = 1024  # 15.625 Hz/bin at 16 kHz
+    narrow_hop: int = 256  # 16 ms hop
+    transient_n_fft: int = 256  # 62.5 Hz/bin at 16 kHz
+    transient_hop: int = 64  # 4 ms hop
+
+    # PCEN Parameters (Wang et al., 2017)
+    pcen_gain: float = 0.98
+    pcen_bias: float = 2.0
+    pcen_power: float = 0.5
+    pcen_time_constant_s: float = 0.40
+    pcen_eps: float = 1e-6
+
+    # Quality & Environmental Rejection Gate Thresholds (PRD-04)
+    min_snr_db: float = 6.0
+    max_clipping_ratio: float = 0.02
+    max_spectral_flatness: float = 0.45
+    min_hnr_db: float = 1.5
+    max_cicada_to_bee_ratio: float = 3.5
+
+    # Circadian Baseline & Persistence
+    drift_z_threshold: float = 2.5
+    required_drift_windows: int = 3
+    nominal_duty_cycle_min: int = 10
+    escalated_duty_cycle_min: int = 2
+
+
+@dataclass(frozen=True)
+class AcousticQualityReport:
+    passed: bool
+    quality_score: float  # [0.0, 1.0]
+    snr_db: float
+    clipping_ratio: float
+    spectral_flatness: float
+    hnr_db: float
+    cicada_ratio: float
+    vad_state: VadState
+    rejection_reasons: Tuple[str, ...] = field(default_factory=tuple)
+
+
+@dataclass(frozen=True)
+class BioacousticFeatures:
+    # Ecoacoustic soundscape indices
+    aci: float
+    adi: float
+
+    # Band power levels (dB)
+    band_100_250_db: float
+    band_250_450_db: float
+    band_300_650_db: float
+    band_500_600_db: float
+    band_600_2000_db: float
+    high_freq_1500_3000_db: float
+
+    # Ferrari et al. (2008) prime-swarming descriptors
+    spectral_centroid_hz: float
+    ferrari_110_300_broadening: float
+    ferrari_500_600_surge_ratio: float
+
+    # Michelsen et al. (1986) queen piping descriptors
+    tooting_pulse_count: int
+    tooting_max_prominence_db: float
+    quacking_pulse_count: int
+    quacking_max_prominence_db: float
+
+    # Robbing / distress transient burst descriptor
+    robbing_transient_crest: float
+
+
+@dataclass(frozen=True)
+class CircadianDriftReport:
+    bucket_key: str
+    sample_count: int
+    overall_z: float
+    roaring_z: float
+    absconding_z: float
+    robbing_z: float
+    consecutive_drift_windows: int
+    drift_confirmed: bool
+    recommended_duty_cycle_min: int
+
+
+@dataclass(frozen=True)
+class SoundAnalysisResult:
+    hive_id: str
+    timestamp_s: float
+    quality: AcousticQualityReport
+    features: BioacousticFeatures
+    drift: CircadianDriftReport
+    propolis_occlusion_suspected: bool
+
+    # Calibrated probabilities aligned with PRD-05 SoundObservation
+    prime_swarm_500_600hz_prob: float
+    queen_tooting_prob: float
+    queen_quacking_prob: float
+    queenless_roaring_prob: float
+    robbing_agitation_600_2000hz_prob: float
+    absconding_agitation_prob: float
+
+    def to_fusion_observation_kwargs(self, is_daytime: bool = True) -> Dict[str, Any]:
+        """
+        Returns keyword arguments ready to instantiate
+        `ml.fusion.multimodal_fusion.SoundObservation`.
+        """
+        return {
+            "available": self.quality.passed
+            and self.quality.vad_state == VadState.COLONY_ACTIVE,
+            "quality_score": self.quality.quality_score,
+            "prime_swarm_500_600hz_prob": self.prime_swarm_500_600hz_prob,
+            "queen_tooting_prob": self.queen_tooting_prob,
+            "queen_quacking_prob": self.queen_quacking_prob,
+            "queenless_roaring_prob": self.queenless_roaring_prob,
+            "robbing_agitation_600_2000hz_prob": self.robbing_agitation_600_2000hz_prob,
+            "robbing_z_score": self.drift.robbing_z,
+            "absconding_agitation_prob": self.absconding_agitation_prob,
+            "is_daytime": is_daytime,
+        }
+
+
+# ---------------------------------------------------------------------------
+# 1. Pure-NumPy STFT, Mel Filterbank & PCEN Front-End
+# ---------------------------------------------------------------------------
+
+
+def _frame_signal(signal: np.ndarray, frame_length: int, hop_length: int) -> np.ndarray:
+    """Splits a 1D waveform into overlapping frames [n_frames, frame_length]."""
+    sig = np.asarray(signal, dtype=np.float64)
+    if sig.ndim != 1:
+        sig = sig.reshape(-1)
+    if sig.size < frame_length:
+        sig = np.pad(sig, (0, frame_length - sig.size), mode="constant")
+    n_frames = 1 + (sig.size - frame_length) // hop_length
+    indices = (
+        np.arange(frame_length)[None, :]
+        + np.arange(n_frames)[:, None] * hop_length
+    )
+    return sig[indices]
+
+
+def compute_stft_magnitude(
+    signal: np.ndarray,
+    sample_rate: int,
+    n_fft: int,
+    hop_length: int,
+) -> Tuple[np.ndarray, np.ndarray]:
+    """
+    Computes Hann-windowed one-sided STFT magnitude spectrum.
+
+    Returns:
+        mag: shape [n_freq_bins, n_frames]
+        freqs: shape [n_freq_bins] in Hz
+    """
+    frames = _frame_signal(signal, n_fft, hop_length)
+    window = np.hanning(n_fft)[None, :]
+    windowed = frames * window
+    spectrum = np.fft.rfft(windowed, n=n_fft, axis=1)
+    mag = np.abs(spectrum).T  # [n_freq_bins, n_frames]
+    freqs = np.fft.rfftfreq(n_fft, d=1.0 / sample_rate)
+    return mag, freqs
+
+
+def _hz_to_mel(hz: np.ndarray) -> np.ndarray:
+    return 2595.0 * np.log10(1.0 + hz / 700.0)
+
+
+def _mel_to_hz(mel: np.ndarray) -> np.ndarray:
+    return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
+
+
+def build_mel_filterbank(
+    sample_rate: int,
+    n_fft: int,
+    n_mels: int = 64,
+    fmin: float = 30.0,
+    fmax: float = 4000.0,
+) -> np.ndarray:
+    """Constructs an area-normalized triangular Mel filterbank [n_mels, n_bins]."""
+    n_bins = n_fft // 2 + 1
+    freqs = np.fft.rfftfreq(n_fft, d=1.0 / sample_rate)
+
+    mel_points = np.linspace(
+        _hz_to_mel(np.array([fmin]))[0],
+        _hz_to_mel(np.array([fmax]))[0],
+        n_mels + 2,
+    )
+    hz_points = _mel_to_hz(mel_points)
+    fb = np.zeros((n_mels, n_bins), dtype=np.float64)
+
+    for m in range(n_mels):
+        f_left, f_center, f_right = hz_points[m], hz_points[m + 1], hz_points[m + 2]
+        up_slope = (freqs - f_left) / max(f_center - f_left, EPSILON)
+        down_slope = (f_right - freqs) / max(f_right - f_center, EPSILON)
+        weights = np.maximum(0.0, np.minimum(up_slope, down_slope))
+        norm = 2.0 / max(f_right - f_left, EPSILON)
+        fb[m] = weights * norm
+
+    return fb
+
+
+def compute_pcen(
+    mel_energy: np.ndarray,
+    sample_rate: int,
+    hop_length: int,
+    gain: float = 0.98,
+    bias: float = 2.0,
+    power: float = 0.5,
+    time_constant_s: float = 0.40,
+    eps: float = 1e-6,
+) -> np.ndarray:
+    """
+    Computes Per-Channel Energy Normalization (Wang et al., 2017):
+      M[t] = (1 - s) * M[t-1] + s * E[t]
+      PCEN[t] = (E[t] / (eps + M[t])^gain + bias)^power - bias^power
+
+    Suppresses stationary dryland wind and adapts to Langstroth/KTBH/Log cavity gain.
+    """
+    energy = np.maximum(np.asarray(mel_energy, dtype=np.float64), 0.0)
+    _, n_frames = energy.shape
+    if n_frames == 0:
+        return energy.copy()
+
+    t_frames = max(time_constant_s * sample_rate / hop_length, 1.0)
+    s = (math.sqrt(1.0 + 4.0 * t_frames * t_frames) - 1.0) / (2.0 * t_frames * t_frames)
+    s = float(np.clip(s, 1e-4, 0.99))
+
+    smooth = np.empty_like(energy)
+    smooth[:, 0] = energy[:, 0]
+    one_minus_s = 1.0 - s
+    for t in range(1, n_frames):
+        smooth[:, t] = one_minus_s * smooth[:, t - 1] + s * energy[:, t]
+
+    agc = energy / np.power(eps + smooth, gain)
+    pcen = np.power(agc + bias, power) - (bias ** power)
+    return pcen.astype(np.float32)
+
+
+# ---------------------------------------------------------------------------
+# 2. Ecoacoustic Soundscape Indices (ACI & ADI)
+# ---------------------------------------------------------------------------
+
+
+def compute_aci(
+    mag_spec: np.ndarray,
+    freqs: np.ndarray,
+    fmin: float = 30.0,
+    fmax: float = 4000.0,
+) -> float:
+    """
+    Pieretti et al. (2011) Acoustic Complexity Index (ACI) over [fmin, fmax].
+    Normalized per frequency bin so values are comparable across STFT configs.
+    High values indicate dynamic biological modulation vs. steady mechanical hum.
+    """
+    mask = (freqs >= fmin) & (freqs <= fmax)
+    sub = mag_spec[mask, :]
+    if sub.shape[0] == 0 or sub.shape[1] < 2:
+        return 0.0
+
+    diffs = np.abs(np.diff(sub, axis=1))
+    num = np.sum(diffs, axis=1)
+    den = np.sum(sub, axis=1) + EPSILON
+    aci_per_bin = num / den
+    return float(np.mean(aci_per_bin) * 100.0)
+
+
+def compute_adi(
+    power_spec: np.ndarray,
+    freqs: np.ndarray,
+    fmin: float = 30.0,
+    fmax: float = 4000.0,
+    n_bands: int = 10,
+    db_threshold: float = -50.0,
+) -> float:
+    """
+    Villanueva-Rivera et al. (2011) Acoustic Diversity Index (ADI).
+    Shannon diversity across `n_bands` frequency bins counting frames above
+    `db_threshold` relative to peak spectral power.
+    """
+    mask = (freqs >= fmin) & (freqs <= fmax)
+    sub_power = power_spec[mask, :]
+    sub_freqs = freqs[mask]
+    if sub_power.size == 0:
+        return 0.0
+
+    peak = float(np.max(sub_power)) + EPSILON
+    db_spec = 10.0 * np.log10((sub_power + EPSILON) / peak)
+    edges = np.linspace(fmin, fmax, n_bands + 1)
+
+    proportions = np.zeros(n_bands, dtype=np.float64)
+    for i in range(n_bands):
+        band_mask = (sub_freqs >= edges[i]) & (sub_freqs < edges[i + 1])
+        if np.any(band_mask):
+            proportions[i] = float(np.mean(db_spec[band_mask, :] > db_threshold))
+
+    total = float(np.sum(proportions))
+    if total <= EPSILON:
+        return 0.0
+    p = proportions / total
+    p_nz = p[p > EPSILON]
+    return float(-np.sum(p_nz * np.log(p_nz)))
+
+
+# ---------------------------------------------------------------------------
+# 3. Environmental Rejection Gate (SNR, Clipping, HNR, Flatness, Cicada Notch)
+# ---------------------------------------------------------------------------
+
+
+def _compute_hnr_db(
+    signal: np.ndarray,
+    sample_rate: int,
+    fmin_hz: float = 120.0,
+    fmax_hz: float = 550.0,
+) -> float:
+    """
+    Computes median frame Harmonic-to-Noise Ratio (dB) via normalized
+    autocorrelation peak search across bee wingbeat/piping fundamental lags.
+    """
+    frame_len = int(0.064 * sample_rate)  # 64 ms frames
+    hop_len = int(0.032 * sample_rate)
+    frames = _frame_signal(signal, frame_len, hop_len)
+
+    lag_min = max(1, int(sample_rate / fmax_hz))
+    lag_max = min(frame_len - 2, int(sample_rate / fmin_hz))
+    if lag_min >= lag_max:
+        return 0.0
+
+    hnr_values: List[float] = []
+    step = max(1, frames.shape[0] // 60)
+    for frame in frames[::step]:
+        centered = frame - np.mean(frame)
+        energy = float(np.dot(centered, centered))
+        if energy <= 1e-9:
+            continue
+        n_fft = 1 << (2 * frame_len - 1).bit_length()
+        spec = np.fft.rfft(centered, n=n_fft)
+        ac = np.fft.irfft(spec * np.conj(spec), n=n_fft)[:frame_len]
+        r0 = float(ac[0])
+        if r0 <= EPSILON:
+            continue
+        r_peak = float(np.max(ac[lag_min : lag_max + 1]) / r0)
+        r_peak = float(np.clip(r_peak, 0.01, 0.995))
+        hnr_values.append(10.0 * math.log10(r_peak / (1.0 - r_peak)))
+
+    return float(np.median(hnr_values)) if hnr_values else -10.0
+
+
+def evaluate_acoustic_quality(
+    signal: np.ndarray,
+    power_spec: np.ndarray,
+    freqs: np.ndarray,
+    cfg: AcousticConfig,
+) -> AcousticQualityReport:
+    """
+    Runs the PRD-04 pre-inference quality & environmental noise gate:
+      - Rejects clipped ADC frames (> 2%)
+      - Rejects low SNR (< 6 dB)
+      - Rejects wind gusts & rain on iron roofs (high Wiener Spectral Flatness >= 0.45)
+      - Rejects cicada/cricket choruses (3.5-7.5 kHz spikes without 180-450 Hz harmonics)
+      - Separates colony_active vs deadout_empty vs external_noise
+    """
+    sig = np.asarray(signal, dtype=np.float64)
+    if sig.size == 0 or not np.all(np.isfinite(sig)):
+        return AcousticQualityReport(
+            passed=False,
+            quality_score=0.0,
+            snr_db=-20.0,
+            clipping_ratio=1.0,
+            spectral_flatness=1.0,
+            hnr_db=-20.0,
+            cicada_ratio=0.0,
+            vad_state=VadState.EXTERNAL_NOISE,
+            rejection_reasons=("invalid_or_empty_audio",),
+        )
+
+    clipping_ratio = float(np.mean(np.abs(sig) >= 0.99))
+
+    bee_mask = (freqs >= 100.0) & (freqs <= 2000.0)
+    core_bee_mask = (freqs >= 180.0) & (freqs <= 450.0)
+    wind_rumble_mask = (freqs >= 20.0) & (freqs < 85.0)
+    cicada_mask = (freqs >= 3500.0) & (freqs <= 7500.0)
+    flatness_mask = (freqs >= 100.0) & (freqs <= 3500.0)
+
+    mean_power = np.mean(power_spec, axis=1) + EPSILON
+    bee_power = float(np.mean(mean_power[bee_mask])) if np.any(bee_mask) else EPSILON
+    core_bee_power = (
+        float(np.mean(mean_power[core_bee_mask])) if np.any(core_bee_mask) else EPSILON
+    )
+    wind_power = (
+        float(np.mean(mean_power[wind_rumble_mask]))
+        if np.any(wind_rumble_mask)
+        else EPSILON
+    )
+    cicada_power = (
+        float(np.mean(mean_power[cicada_mask])) if np.any(cicada_mask) else 0.0
+    )
+
+    high_floor_mask = (freqs >= 2800.0) & (freqs <= 3400.0)
+    high_floor = (
+        float(np.median(mean_power[high_floor_mask]))
+        if np.any(high_floor_mask)
+        else EPSILON
+    )
+    noise_floor = max(high_floor, 0.25 * wind_power, 1e-10)
+    snr_db = float(10.0 * math.log10((bee_power + EPSILON) / noise_floor))
+
+    flat_band = np.maximum(power_spec[flatness_mask, :], 1e-12)
+    geom_mean = np.exp(np.mean(np.log(flat_band), axis=0))
+    arith_mean = np.mean(flat_band, axis=0) + EPSILON
+    spectral_flatness = float(np.median(geom_mean / arith_mean))
+
+    hnr_db = _compute_hnr_db(sig, cfg.sample_rate)
+    cicada_ratio = float(cicada_power / max(core_bee_power, 1e-10))
+    rms = float(np.sqrt(np.mean(sig * sig)))
+
+    reasons: List[str] = []
+    if clipping_ratio > cfg.max_clipping_ratio:
+        reasons.append(f"clipping_exceeded:{clipping_ratio:.3f}")
+    if snr_db < cfg.min_snr_db:
+        reasons.append(f"low_snr_db:{snr_db:.1f}")
+    if spectral_flatness >= cfg.max_spectral_flatness:
+        reasons.append(f"broadband_wind_or_rain_flatness:{spectral_flatness:.2f}")
+    if cicada_ratio > cfg.max_cicada_to_bee_ratio:
+        reasons.append(f"cicada_high_freq_interference:{cicada_ratio:.2f}")
+
+    if rms < 2e-4 and bee_power < 1e-7:
+        vad_state = VadState.DEADOUT_EMPTY
+    elif (
+        spectral_flatness >= cfg.max_spectral_flatness
+        or cicada_ratio > cfg.max_cicada_to_bee_ratio
+        or (hnr_db < cfg.min_hnr_db and snr_db < cfg.min_snr_db)
+    ):
+        vad_state = VadState.EXTERNAL_NOISE
+    else:
+        vad_state = VadState.COLONY_ACTIVE
+
+    if vad_state == VadState.EXTERNAL_NOISE and not reasons:
+        reasons.append("bee_vad_rejected_external_noise")
+
+    passed = len(reasons) == 0
+
+    snr_score = float(np.clip((snr_db - 2.0) / 16.0, 0.0, 1.0))
+    flat_score = float(np.clip((0.55 - spectral_flatness) / 0.45, 0.0, 1.0))
+    hnr_score = float(np.clip((hnr_db + 2.0) / 12.0, 0.0, 1.0))
+    clip_score = float(np.clip(1.0 - clipping_ratio / 0.05, 0.0, 1.0))
+    quality_score = (
+        0.35 * snr_score + 0.30 * flat_score + 0.20 * hnr_score + 0.15 * clip_score
+    )
+    if not passed:
+        quality_score = min(quality_score, 0.30)
+
+    return AcousticQualityReport(
+        passed=passed,
+        quality_score=float(np.clip(quality_score, 0.0, 1.0)),
+        snr_db=snr_db,
+        clipping_ratio=clipping_ratio,
+        spectral_flatness=spectral_flatness,
+        hnr_db=hnr_db,
+        cicada_ratio=cicada_ratio,
+        vad_state=vad_state,
+        rejection_reasons=tuple(reasons),
+    )
+
+
+# ---------------------------------------------------------------------------
+# 4. Propolis Occlusion Self-Health Monitor
+# ---------------------------------------------------------------------------
+
+
+class PropolisHealthMonitor:
+    """
+    Detects propolis sealing of the ApiSense MEMS microphone port by monitoring
+    monotonic high-frequency roll-off (1.5-3.0 kHz floor drop >= 12 dB over
+    14 days) while the colony remains active.
+    """
+
+    def __init__(self, max_days: int = 14, rolloff_threshold_db: float = 12.0) -> None:
+        self.max_days = max_days
+        self.rolloff_threshold_db = rolloff_threshold_db
+        self._daily_hf_db: Deque[Tuple[int, float]] = deque(maxlen=max_days)
+
+    def update(self, day_index: int, high_freq_db: float, colony_active: bool) -> bool:
+        if not colony_active:
+            return False
+
+        if self._daily_hf_db and self._daily_hf_db[-1][0] == day_index:
+            prev_day, prev_val = self._daily_hf_db[-1]
+            self._daily_hf_db[-1] = (prev_day, 0.5 * prev_val + 0.5 * high_freq_db)
+        else:
+            self._daily_hf_db.append((day_index, high_freq_db))
+
+        if len(self._daily_hf_db) < 7:
+            return False
+
+        vals = np.array([v for _, v in self._daily_hf_db], dtype=np.float64)
+        early_ref = float(np.median(vals[:3]))
+        recent_ref = float(np.median(vals[-3:]))
+        drop_db = early_ref - recent_ref
+
+        x = np.arange(vals.size, dtype=np.float64)
+        slope = float(np.polyfit(x, vals, 1)[0])
+        return bool(drop_db >= self.rolloff_threshold_db and slope < -0.5)
+
+
+# ---------------------------------------------------------------------------
+# 5. Bioacoustic Physics Feature Extraction (Ferrari & Michelsen)
+# ---------------------------------------------------------------------------
+
+
+def _band_db(power_spec: np.ndarray, freqs: np.ndarray, f_lo: float, f_hi: float) -> float:
+    mask = (freqs >= f_lo) & (freqs <= f_hi)
+    if not np.any(mask):
+        return -100.0
+    val = float(np.mean(power_spec[mask, :]))
+    return float(10.0 * math.log10(max(val, 1e-12)))
+
+
+def _detect_narrowband_pulses(
+    power_spec: np.ndarray,
+    freqs: np.ndarray,
+    hop_sec: float,
+    f_lo: float,
+    f_hi: float,
+    min_dur_s: float,
+    max_dur_s: float,
+    prominence_db: float = 9.0,
+) -> Tuple[int, float]:
+    """
+    Detects narrowband harmonic pulses (Michelsen et al., 1986 queen piping)
+    in [f_lo, f_hi] by measuring frame-wise peak-to-median spectral prominence
+    and grouping contiguous tonal runs matching biological pulse durations.
+    """
+    band_mask = (freqs >= f_lo) & (freqs <= f_hi)
+    ref_mask = (freqs >= 120.0) & (freqs <= 900.0)
+    if not np.any(band_mask) or not np.any(ref_mask):
+        return 0, 0.0
+
+    band_db = 10.0 * np.log10(np.maximum(power_spec[band_mask, :], 1e-12))
+    # Subtract each frequency bin's temporal median so steady colony hum and
+    # exponential STFT noise-floor jitter cancel out, leaving intermittent piping pulses.
+    bin_floor_db = np.percentile(band_db, 50, axis=1, keepdims=True)
+    temporal_excess = np.max(band_db - bin_floor_db, axis=0)
+
+    ref_median_db = 10.0 * np.log10(
+        np.maximum(np.median(power_spec[ref_mask, :], axis=0), 1e-12)
+    )
+    spectral_prominence = np.max(band_db, axis=0) - ref_median_db
+    frame_prominence = np.minimum(temporal_excess, spectral_prominence)
+    max_prom = float(np.max(frame_prominence)) if frame_prominence.size else 0.0
+
+    active = frame_prominence >= max(prominence_db, 12.0)
+    if active.size >= 3:
+        for i in range(1, active.size - 1):
+            if not active[i] and active[i - 1] and active[i + 1]:
+                active[i] = True
+
+    pulse_count = 0
+    run_len = 0
+    for flag in active:
+        if flag:
+            run_len += 1
+        else:
+            if run_len > 0:
+                dur = run_len * hop_sec
+                if min_dur_s <= dur <= max_dur_s:
+                    pulse_count += 1
+                run_len = 0
+    if run_len > 0:
+        dur = run_len * hop_sec
+        if min_dur_s <= dur <= max_dur_s:
+            pulse_count += 1
+
+    return pulse_count, max_prom
+
+
+def extract_bioacoustic_features(
+    narrow_mag: np.ndarray,
+    narrow_freqs: np.ndarray,
+    transient_mag: np.ndarray,
+    transient_freqs: np.ndarray,
+    cfg: AcousticConfig,
+) -> BioacousticFeatures:
+    """
+    Extracts ecoacoustic indices (ACI, ADI), Ferrari et al. (2008) swarming
+    features, Michelsen et al. (1986) queen tooting/quacking features, and
+    high-time-resolution robbing burst features.
+    """
+    narrow_power = narrow_mag * narrow_mag
+    transient_power = transient_mag * transient_mag
+
+    aci = compute_aci(narrow_mag, narrow_freqs, cfg.mel_fmin, cfg.mel_fmax)
+    adi = compute_adi(narrow_power, narrow_freqs, cfg.mel_fmin, cfg.mel_fmax)
+
+    b_100_250 = _band_db(narrow_power, narrow_freqs, 100.0, 250.0)
+    b_250_450 = _band_db(narrow_power, narrow_freqs, 250.0, 450.0)
+    b_300_650 = _band_db(narrow_power, narrow_freqs, 300.0, 650.0)
+    b_500_600 = _band_db(narrow_power, narrow_freqs, 500.0, 600.0)
+    b_600_2000 = _band_db(narrow_power, narrow_freqs, 600.0, 2000.0)
+    b_hf_1500_3000 = _band_db(narrow_power, narrow_freqs, 1500.0, 3000.0)
+
+    bio_mask = (narrow_freqs >= 50.0) & (narrow_freqs <= 2000.0)
+    mean_mag = np.mean(narrow_mag[bio_mask, :], axis=1) + EPSILON
+    centroid_hz = float(np.sum(narrow_freqs[bio_mask] * mean_mag) / np.sum(mean_mag))
+
+    b_110 = _band_db(narrow_power, narrow_freqs, 95.0, 130.0)
+    b_300 = _band_db(narrow_power, narrow_freqs, 270.0, 330.0)
+    ferrari_broadening = float(0.5 * (b_110 + b_300) - b_100_250)
+    ferrari_surge_ratio = float(10.0 ** ((b_500_600 - b_100_250) / 10.0))
+
+    hop_sec = cfg.narrow_hop / cfg.sample_rate
+    toot_count, toot_prom = _detect_narrowband_pulses(
+        narrow_power,
+        narrow_freqs,
+        hop_sec=hop_sec,
+        f_lo=350.0,
+        f_hi=500.0,
+        min_dur_s=0.45,
+        max_dur_s=2.50,
+        prominence_db=9.0,
+    )
+    quack_count, quack_prom = _detect_narrowband_pulses(
+        narrow_power,
+        narrow_freqs,
+        hop_sec=hop_sec,
+        f_lo=200.0,
+        f_hi=350.0,
+        min_dur_s=0.06,
+        max_dur_s=0.35,
+        prominence_db=8.5,
+    )
+
+    t_mask = (transient_freqs >= 600.0) & (transient_freqs <= 2000.0)
+    if np.any(t_mask):
+        frame_energy = np.mean(transient_power[t_mask, :], axis=0) + 1e-12
+        p95 = float(np.percentile(frame_energy, 95))
+        p50 = float(np.percentile(frame_energy, 50))
+        robbing_crest = float(10.0 * math.log10(p95 / max(p50, 1e-12)))
+    else:
+        robbing_crest = 0.0
+
+    return BioacousticFeatures(
+        aci=aci,
+        adi=adi,
+        band_100_250_db=b_100_250,
+        band_250_450_db=b_250_450,
+        band_300_650_db=b_300_650,
+        band_500_600_db=b_500_600,
+        band_600_2000_db=b_600_2000,
+        high_freq_1500_3000_db=b_hf_1500_3000,
+        spectral_centroid_hz=centroid_hz,
+        ferrari_110_300_broadening=ferrari_broadening,
+        ferrari_500_600_surge_ratio=ferrari_surge_ratio,
+        tooting_pulse_count=toot_count,
+        tooting_max_prominence_db=toot_prom,
+        quacking_pulse_count=quack_count,
+        quacking_max_prominence_db=quack_prom,
+        robbing_transient_crest=robbing_crest,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 6. Circadian & Ambient-Temperature Conditioned Rolling EWMA Baseline
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class _EwmaMetric:
+    mean: float = 0.0
+    var: float = 4.0  # Conservative initial variance (sigma = 2.0 dB)
+    count: int = 0
+
+    def z_score(self, value: float, min_sigma: float = 1.5) -> float:
+        if self.count < 3:
+            return 0.0
+        sigma = max(math.sqrt(max(self.var, 0.0)), min_sigma)
+        return float((value - self.mean) / sigma)
+
+    def update(self, value: float, alpha: float) -> None:
+        if self.count == 0:
+            self.mean = value
+            self.var = 4.0
+        else:
+            delta = value - self.mean
+            self.mean += alpha * delta
+            self.var = (1.0 - alpha) * (self.var + alpha * delta * delta)
+        self.count += 1
+
+
+class CircadianAcousticBaseline:
+    """
+    Per-hive 7-day rolling EWMA baseline indexed by (2-hour circadian bucket,
+    ambient temperature bin). Prevents natural 8-15 dB day/night shifts and
+    ambient heat waves from triggering false acoustic alarms.
+    """
+
+    TEMP_EDGES = (18.0, 24.0, 30.0, 36.0)
+
+    def __init__(
+        self,
+        ewma_alpha: float = 0.03,
+        drift_z_threshold: float = 2.5,
+        required_windows: int = 3,
+    ) -> None:
+        self.ewma_alpha = ewma_alpha
+        self.drift_z_threshold = drift_z_threshold
+        self.required_windows = required_windows
+        self._buckets: Dict[str, Dict[str, _EwmaMetric]] = {}
+        self.consecutive_drift_windows: int = 0
+
+    @classmethod
+    def make_bucket_key(cls, local_hour: float, ambient_temp_c: float) -> str:
+        circadian_bin = int(local_hour % 24) // 2  # 0..11 (2-hour windows)
+        temp_bin = 0
+        for edge in cls.TEMP_EDGES:
+            if ambient_temp_c >= edge:
+                temp_bin += 1
+        return f"h{circadian_bin:02d}_t{temp_bin}"
+
+    def _get_bucket(self, key: str) -> Dict[str, _EwmaMetric]:
+        if key not in self._buckets:
+            self._buckets[key] = {
+                "overall": _EwmaMetric(),
+                "roaring": _EwmaMetric(),
+                "absconding": _EwmaMetric(),
+                "robbing": _EwmaMetric(),
+            }
+        return self._buckets[key]
+
+    def evaluate_and_update(
+        self,
+        local_hour: float,
+        ambient_temp_c: float,
+        features: BioacousticFeatures,
+        cfg: AcousticConfig,
+        freeze_update_on_extreme: bool = True,
+    ) -> CircadianDriftReport:
+        key = self.make_bucket_key(local_hour, ambient_temp_c)
+        bucket = self._get_bucket(key)
+
+        obs = {
+            "overall": features.band_100_250_db,
+            "roaring": features.band_250_450_db,
+            "absconding": features.band_300_650_db,
+            "robbing": features.band_600_2000_db,
+        }
+
+        z_scores = {name: bucket[name].z_score(val) for name, val in obs.items()}
+        max_z = max(z_scores.values())
+
+        if max_z >= self.drift_z_threshold:
+            self.consecutive_drift_windows += 1
+        else:
+            self.consecutive_drift_windows = 0
+
+        drift_confirmed = self.consecutive_drift_windows >= self.required_windows
+        duty_cycle = (
+            cfg.escalated_duty_cycle_min
+            if self.consecutive_drift_windows >= 1
+            else cfg.nominal_duty_cycle_min
+        )
+
+        if not (freeze_update_on_extreme and max_z >= 3.5):
+            for name, val in obs.items():
+                bucket[name].update(val, self.ewma_alpha)
+
+        return CircadianDriftReport(
+            bucket_key=key,
+            sample_count=bucket["overall"].count,
+            overall_z=z_scores["overall"],
+            roaring_z=z_scores["roaring"],
+            absconding_z=z_scores["absconding"],
+            robbing_z=z_scores["robbing"],
+            consecutive_drift_windows=self.consecutive_drift_windows,
+            drift_confirmed=drift_confirmed,
+            recommended_duty_cycle_min=duty_cycle,
+        )
+
+    def to_dict(self) -> Dict[str, Any]:
+        """Serializes baseline state for edge SQLite/JSON persistence."""
+        return {
+            "consecutive_drift_windows": self.consecutive_drift_windows,
+            "buckets": {
+                key: {
+                    m: {"mean": stat.mean, "var": stat.var, "count": stat.count}
+                    for m, stat in metrics.items()
+                }
+                for key, metrics in self._buckets.items()
+            },
+        }
+
+    @classmethod
+    def from_dict(cls, payload: Dict[str, Any]) -> "CircadianAcousticBaseline":
+        obj = cls()
+        obj.consecutive_drift_windows = int(
+            payload.get("consecutive_drift_windows", 0)
+        )
+        for key, metrics in payload.get("buckets", {}).items():
+            obj._buckets[key] = {
+                m: _EwmaMetric(
+                    mean=float(s["mean"]),
+                    var=float(s["var"]),
+                    count=int(s["count"]),
+                )
+                for m, s in metrics.items()
+            }
+        return obj
+
+
+# ---------------------------------------------------------------------------
+# 7. End-to-End Edge Sound v5.0 Pipeline (ONNX + Calibrated Physics Fallback)
+# ---------------------------------------------------------------------------
+
+
+def _sigmoid(x: float) -> float:
+    if x >= 0.0:
+        return 1.0 / (1.0 + math.exp(-x))
+    z = math.exp(x)
+    return z / (1.0 + z)
+
+
+class EdgeSoundPipelineV5:
+    """
+    Runs the full PRD-04 audio analysis pipeline on a 15-second 16 kHz clip:
+      1. Dual-resolution STFT + 64-band PCEN
+      2. Quality & environmental noise gate (SNR, clipping, flatness, HNR, cicada)
+      3. Ecoacoustic (ACI, ADI) + Ferrari swarming + Michelsen piping features
+      4. Circadian & ambient-temp EWMA baseline drift & duty-cycle escalation
+      5. Optional INT8 ONNX BC-ResNet-2 inference with Temperature Scaling,
+         blended with or falling back to calibrated bioacoustic physics scoring.
+    """
+
+    ONNX_LABELS = (
+        "prime_swarm_500_600hz",
+        "queen_tooting",
+        "queen_quacking",
+        "queenless_roaring",
+        "robbing_agitation_600_2000hz",
+        "absconding_agitation",
+    )
+
+    def __init__(
+        self,
+        config: Optional[AcousticConfig] = None,
+        onnx_session: Optional[Any] = None,
+        temperature_scales: Optional[Dict[str, float]] = None,
+    ) -> None:
+        self.cfg = config or AcousticConfig()
+        self.onnx_session = onnx_session
+        self.temperature_scales = temperature_scales or {
+            label: 1.0 for label in self.ONNX_LABELS
+        }
+        self._mel_fb = build_mel_filterbank(
+            sample_rate=self.cfg.sample_rate,
+            n_fft=self.cfg.narrow_n_fft,
+            n_mels=self.cfg.n_mels,
+            fmin=self.cfg.mel_fmin,
+            fmax=self.cfg.mel_fmax,
+        )
+
+    def _run_onnx_logits(self, pcen: np.ndarray) -> Optional[Dict[str, float]]:
+        if self.onnx_session is None:
+            return None
+        inp_name = self.onnx_session.get_inputs()[0].name
+        tensor = pcen[None, None, :, :].astype(np.float32)
+        raw_logits = np.asarray(
+            self.onnx_session.run(None, {inp_name: tensor})[0], dtype=np.float64
+        ).reshape(-1)
+        probs: Dict[str, float] = {}
+        for idx, label in enumerate(self.ONNX_LABELS):
+            if idx < raw_logits.size:
+                temp = max(float(self.temperature_scales.get(label, 1.0)), 0.05)
+                probs[label] = _sigmoid(float(raw_logits[idx]) / temp)
+        return probs
+
+    @staticmethod
+    def _physics_probabilities(
+        feat: BioacousticFeatures,
+        drift: CircadianDriftReport,
+    ) -> Dict[str, float]:
+        swarm_logit = (
+            2.2 * (feat.ferrari_500_600_surge_ratio - 0.65)
+            + 0.008 * (feat.spectral_centroid_hz - 380.0)
+            + 0.35 * max(drift.overall_z, 0.0)
+            - 1.2
+        )
+
+        toot_logit = (
+            1.4 * min(feat.tooting_pulse_count, 4)
+            + 0.25 * (feat.tooting_max_prominence_db - 9.0)
+            - 2.4
+        )
+
+        quack_logit = (
+            0.9 * min(feat.quacking_pulse_count, 6)
+            + 0.25 * (feat.quacking_max_prominence_db - 8.5)
+            - 2.6
+        )
+
+        roar_ratio_db = feat.band_250_450_db - feat.band_100_250_db
+        roar_logit = 0.45 * (roar_ratio_db - 2.0) + 0.85 * (drift.roaring_z - 2.2) - 1.5
+
+        robbing_logit = (
+            0.95 * (drift.robbing_z - 2.5)
+            + 0.22 * (feat.robbing_transient_crest - 8.0)
+            + 0.03 * (feat.aci - 45.0)
+            - 1.4
+        )
+
+        abscond_logit = (
+            0.90 * (drift.absconding_z - 2.2)
+            + 0.30 * (feat.band_300_650_db - feat.band_100_250_db - 1.0)
+            - 1.4
+        )
+
+        return {
+            "prime_swarm_500_600hz": _sigmoid(swarm_logit),
+            "queen_tooting": _sigmoid(toot_logit),
+            "queen_quacking": _sigmoid(quack_logit),
+            "queenless_roaring": _sigmoid(roar_logit),
+            "robbing_agitation_600_2000hz": _sigmoid(robbing_logit),
+            "absconding_agitation": _sigmoid(abscond_logit),
+        }
+
+    def process_window(
+        self,
+        hive_id: str,
+        waveform: np.ndarray,
+        timestamp_s: float,
+        local_hour: float,
+        ambient_temp_c: float,
+        baseline: CircadianAcousticBaseline,
+        propolis_monitor: Optional[PropolisHealthMonitor] = None,
+    ) -> SoundAnalysisResult:
+        """Processes a single 15-second 16 kHz ApiSense audio capture."""
+        narrow_mag, narrow_freqs = compute_stft_magnitude(
+            waveform,
+            self.cfg.sample_rate,
+            self.cfg.narrow_n_fft,
+            self.cfg.narrow_hop,
+        )
+        transient_mag, transient_freqs = compute_stft_magnitude(
+            waveform,
+            self.cfg.sample_rate,
+            self.cfg.transient_n_fft,
+            self.cfg.transient_hop,
+        )
+        narrow_power = narrow_mag * narrow_mag
+
+        quality = evaluate_acoustic_quality(
+            waveform, narrow_power, narrow_freqs, self.cfg
+        )
+
+        mel_energy = self._mel_fb @ narrow_power
+        pcen = compute_pcen(
+            mel_energy,
+            sample_rate=self.cfg.sample_rate,
+            hop_length=self.cfg.narrow_hop,
+            gain=self.cfg.pcen_gain,
+            bias=self.cfg.pcen_bias,
+            power=self.cfg.pcen_power,
+            time_constant_s=self.cfg.pcen_time_constant_s,
+            eps=self.cfg.pcen_eps,
+        )
+
+        features = extract_bioacoustic_features(
+            narrow_mag, narrow_freqs, transient_mag, transient_freqs, self.cfg
+        )
+
+        propolis_flag = False
+        if propolis_monitor is not None and quality.passed:
+            day_idx = int(timestamp_s // 86400)
+            propolis_flag = propolis_monitor.update(
+                day_idx,
+                features.high_freq_1500_3000_db,
+                colony_active=(quality.vad_state == VadState.COLONY_ACTIVE),
+            )
+
+        if quality.passed and quality.vad_state == VadState.COLONY_ACTIVE:
+            drift = baseline.evaluate_and_update(
+                local_hour=local_hour,
+                ambient_temp_c=ambient_temp_c,
+                features=features,
+                cfg=self.cfg,
+            )
+        else:
+            key = baseline.make_bucket_key(local_hour, ambient_temp_c)
+            drift = CircadianDriftReport(
+                bucket_key=key,
+                sample_count=0,
+                overall_z=0.0,
+                roaring_z=0.0,
+                absconding_z=0.0,
+                robbing_z=0.0,
+                consecutive_drift_windows=baseline.consecutive_drift_windows,
+                drift_confirmed=False,
+                recommended_duty_cycle_min=self.cfg.nominal_duty_cycle_min,
+            )
+
+        if not quality.passed or quality.vad_state != VadState.COLONY_ACTIVE:
+            probs = {label: 0.0 for label in self.ONNX_LABELS}
+        else:
+            phys_probs = self._physics_probabilities(features, drift)
+            onnx_probs = self._run_onnx_logits(pcen)
+            if onnx_probs is not None:
+                probs = {
+                    k: float(0.75 * onnx_probs[k] + 0.25 * phys_probs[k])
+                    for k in self.ONNX_LABELS
+                }
+            else:
+                probs = phys_probs
+
+        return SoundAnalysisResult(
+            hive_id=hive_id,
+            timestamp_s=timestamp_s,
+            quality=quality,
+            features=features,
+            drift=drift,
+            propolis_occlusion_suspected=propolis_flag,
+            prime_swarm_500_600hz_prob=probs["prime_swarm_500_600hz"],
+            queen_tooting_prob=probs["queen_tooting"],
+            queen_quacking_prob=probs["queen_quacking"],
+            queenless_roaring_prob=probs["queenless_roaring"],
+            robbing_agitation_600_2000hz_prob=probs["robbing_agitation_600_2000hz"],
+            absconding_agitation_prob=probs["absconding_agitation"],
+        )
+
+
+# ---------------------------------------------------------------------------
+# Self-Test Verification (Run: python -m ml.beesound_ai.beesound.pipeline_v5)
+# ---------------------------------------------------------------------------
+
+if __name__ == "__main__":
+    cfg = AcousticConfig()
+    pipeline = EdgeSoundPipelineV5(cfg)
+    baseline = CircadianAcousticBaseline()
+    propolis = PropolisHealthMonitor()
+    rng = np.random.default_rng(7)
+
+    t = np.arange(int(cfg.sample_rate * 6.0), dtype=np.float64) / cfg.sample_rate
+
+    def make_healthy_hum() -> np.ndarray:
+        return (
+            0.18 * np.sin(2 * math.pi * 195.0 * t)
+            + 0.07 * np.sin(2 * math.pi * 390.0 * t)
+            + 0.015 * rng.normal(size=t.size)
+        )
+
+    for i in range(5):
+        pipeline.process_window(
+            "KBZ-KTBH-042",
+            make_healthy_hum(),
+            1700000000.0 + i * 600.0,
+            local_hour=11.0,
+            ambient_temp_c=31.0,
+            baseline=baseline,
+            propolis_monitor=propolis,
+        )
+
+    wind_noise = 0.25 * rng.normal(size=t.size)
+    res_wind = pipeline.process_window(
+        "KBZ-KTBH-042", wind_noise, 1700003600.0, 11.0, 31.0, baseline
+    )
+
+    piping = make_healthy_hum()
+    for start_s in (0.5, 2.2):
+        m = (t >= start_s) & (t < start_s + 1.0)
+        piping[m] += 0.28 * np.sin(2 * math.pi * 440.0 * t[m])
+    for start_s in (3.8, 4.1, 4.4, 4.7):
+        m = (t >= start_s) & (t < start_s + 0.15)
+        piping[m] += 0.25 * np.sin(2 * math.pi * 280.0 * t[m])
+    res_pipe = pipeline.process_window(
+        "KBZ-KTBH-042", piping, 1700004200.0, 11.0, 31.0, baseline
+    )
+
+    swarm = (
+        0.12 * np.sin(2 * math.pi * 195.0 * t)
+        + 0.35 * np.sin(2 * math.pi * 545.0 * t)
+        + 0.15 * np.sin(2 * math.pi * 300.0 * t)
+        + 0.015 * rng.normal(size=t.size)
+    )
+    res_swarm = pipeline.process_window(
+        "KBZ-KTBH-042", swarm, 1700004800.0, 11.0, 31.0, baseline
+    )
+
+    print(
+        f"[Wind Test]   passed={res_wind.quality.passed} "
+        f"flatness={res_wind.quality.spectral_flatness:.2f} "
+        f"reasons={res_wind.quality.rejection_reasons}"
+    )
+    print(
+        f"[Piping Test] passed={res_pipe.quality.passed} "
+        f"toots={res_pipe.features.tooting_pulse_count} (P={res_pipe.queen_tooting_prob:.2f}) "
+        f"quacks={res_pipe.features.quacking_pulse_count} (P={res_pipe.queen_quacking_prob:.2f})"
+    )
+    print(
+        f"[Swarm Test]  passed={res_swarm.quality.passed} "
+        f"500-600Hz_ratio={res_swarm.features.ferrari_500_600_surge_ratio:.2f} "
+        f"P_swarm={res_swarm.prime_swarm_500_600hz_prob:.2f} "
+        f"duty_min={res_swarm.drift.recommended_duty_cycle_min}"
+    )

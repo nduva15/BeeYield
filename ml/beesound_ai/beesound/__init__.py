@@ -1,0 +1,38 @@
+"""PRD-04 Bioacoustics & Noise Rejection Pipeline."""
+from ml.beesound_ai.beesound.pipeline_v5 import (
+    AcousticConfig,
+    AcousticQualityReport,
+    BioacousticFeatures,
+    CircadianAcousticBaseline,
+    CircadianDriftReport,
+    EdgeSoundPipelineV5,
+    PropolisHealthMonitor,
+    SoundAnalysisResult,
+    VadState,
+    build_mel_filterbank,
+    compute_aci,
+    compute_adi,
+    compute_pcen,
+    compute_stft_magnitude,
+    evaluate_acoustic_quality,
+    extract_bioacoustic_features,
+)
+
+__all__ = [
+    "AcousticConfig",
+    "AcousticQualityReport",
+    "BioacousticFeatures",
+    "CircadianAcousticBaseline",
+    "CircadianDriftReport",
+    "EdgeSoundPipelineV5",
+    "PropolisHealthMonitor",
+    "SoundAnalysisResult",
+    "VadState",
+    "build_mel_filterbank",
+    "compute_aci",
+    "compute_adi",
+    "compute_pcen",
+    "compute_stft_magnitude",
+    "evaluate_acoustic_quality",
+    "extract_bioacoustic_features",
+]

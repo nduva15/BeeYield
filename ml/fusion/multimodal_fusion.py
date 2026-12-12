@@ -1,0 +1,1561 @@
+"""
+BeeYield Multimodal Bayesian Fusion & Telemetry Phenology Engine (PRD-05 v3.1).
+
+Implements:
+1. Meikle et al. (2008, 2018) 25-hour weight detrending: WCRAW, diurnal
+   detrended weight amplitude (Wa), sudden exodus & robbing spikes.
+2. ApiSense brood thermoregulation phenology: 24h detrended temperature
+   amplitude (Ta), Thermoregulation Index (TI), Meikle brood mass proxy,
+   Ferrari et al. (2008) pre-swarm thermal drop, and heat-stress ceiling.
+3. Calibrated Bayesian log-odds fusion with quality-weighted pooling and
+   graceful degradation when sensors are offline or night-sleeping.
+4. Asymmetric visual queen rules:
+   - `queen_confirmed_visual` suppresses acoustic queenless roaring alerts
+     for 7 days (604,800 s); `not_visible_in_frame` is strictly neutral.
+   - `queen_cell_count` adds decayed 5-day swarm risk weighting to both
+     Prime Swarm (Ferrari 500-600 Hz) and Cast Swarm (Michelsen piping) pools.
+5. Corroborated decision policies including dual-pathway Apis mellifera
+   scutellata absconding logic (McNally & Schneider, 1992) and
+   disagreement-driven active learning routing.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import Enum
+import math
+from typing import Dict, List, Optional, Sequence, Tuple
+import numpy as np
+
+try:
+    from fusion.hive_air_phenology import (  # type: ignore
+        AirTrajectoryState,
+        HiveAirPhenology,
+        compute_hive_air_phenology,
+    )
+except ImportError:
+    from ml.fusion.hive_air_phenology import (  # type: ignore
+        AirTrajectoryState,
+        HiveAirPhenology,
+        compute_hive_air_phenology,
+    )
+
+
+# ---------------------------------------------------------------------------
+# Constants & Clinical Disclosures
+# ---------------------------------------------------------------------------
+
+EPSILON = 1e-6
+SECONDS_PER_DAY = 86400.0
+QUEEN_CONFIRMED_SUPPRESSION_S = 7.0 * SECONDS_PER_DAY  # 7-day suppression window
+QUEEN_CELL_SWARM_WINDOW_S = 5.0 * SECONDS_PER_DAY  # 5-day active swarm-cell persistence
+QUEEN_VISUAL_MIN_QUALITY = 0.65
+QUEEN_VISUAL_MIN_PROB = 0.78
+
+CLINICAL_DISCLOSURE = (
+    "Screening alert only: BeeVision and Edge Sound do not replace confirmatory "
+    "physical diagnostics (COLOSS 300-bee alcohol/soap wash for Varroa "
+    "treatment thresholds, matchstick ropiness/microscopy for AFB/EFB, or "
+    "refractometer <18.5% honey moisture testing)."
+)
+
+
+class AlertSeverity(str, Enum):
+    NONE = "none"
+    WATCH_LIST = "watch_list"
+    ACTIVE_LEARNING = "active_learning_queue"
+    ADVISORY = "advisory"
+    URGENT_SMS = "urgent_sms"
+    CRITICAL_SMS = "critical_sms"
+
+
+class EventDecisionStatus(str, Enum):
+    HEALTHY = "healthy"
+    SWARM_URGENT = "swarm_urgent"
+    SWARM_DEPARTED = "swarm_departed"
+    CAST_SWARM_ALERT = "cast_swarm_alert"
+    QUEENLESS_ALERT = "queenless_alert"
+    DEARTH_ABSCONDING_RISK = "dearth_absconding_risk"
+    DISTURBANCE_URGENT = "disturbance_urgent"
+    ROBBING_CRITICAL = "robbing_critical"
+    VARROA_ACTION = "varroa_action"
+    CHALKBROOD_ALERT = "chalkbrood_alert"
+    NOSEMA_ALERT = "nosema_alert"
+    CONFIRMED_RECOVERY = "confirmed_recovery"
+    WATCH_LIST = "watch_list"
+    ACTIVE_LEARNING_QUEUE = "active_learning_queue"
+
+
+# ---------------------------------------------------------------------------
+# Input Signal Schemas (Calibrated Modalities & Raw Telemetry)
+# ---------------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class VisionObservation:
+    """Calibrated output from BeeVision v3.0 (PRD-01 & PRD-02)."""
+
+    available: bool = False
+    quality_score: float = 0.0  # Optical + OOD gate score in [0.0, 1.0]
+    varroa_prob: float = 0.0
+    dwv_prob: float = 0.0
+    mites_per_100_bees_ile: float = 0.0
+    varroa_confirmed_bursts: int = 0  # Out of last 5 entrance bursts
+    ant_intrusion_prob: float = 0.0
+    shb_prob: float = 0.0
+    predator_wasp_prob: float = 0.0
+    robbing_fighting_prob: float = 0.0
+    bearding_turbulence_prob: float = 0.0
+    pollen_return_ratio: Optional[float] = None  # Fraction of baseline [0..2+]
+    forager_flux_ratio: Optional[float] = None  # Fraction of 7-day baseline
+    brood_solidity_pct: Optional[float] = None  # From comb segmentation [0..100]
+    # Queen Spotter & Queen Cells (asymmetric evidence: absence is neutral)
+    queen_status: Optional[str] = None  # "queen_confirmed_visual" | "queen_cells_spotted" | "not_visible_in_frame"
+    queen_confirmed_prob: Optional[float] = None
+    queen_cell_count: int = 0
+
+
+@dataclass(frozen=True)
+class SoundObservation:
+    """Calibrated output from Edge Sound Analysis v5.0 (PRD-04)."""
+
+    available: bool = False
+    quality_score: float = 0.0  # SNR / HNR / Flatness gate score in [0.0, 1.0]
+    prime_swarm_500_600hz_prob: float = 0.0
+    queen_tooting_prob: float = 0.0
+    queen_quacking_prob: float = 0.0
+    queenless_roaring_prob: float = 0.0
+    robbing_agitation_600_2000hz_prob: float = 0.0
+    robbing_z_score: float = 0.0
+    absconding_agitation_prob: float = 0.0
+    is_daytime: bool = True
+
+
+@dataclass(frozen=True)
+class EntranceTrafficObservation:
+    """Calibrated output from PRD-09 BeeTrack v2.0 Entrance Video Tracker."""
+
+    available: bool = False
+    quality_score: float = 0.0  # Optical + Nyquist FPS gate score in [0.0, 1.0]
+    in_rate_bpm: float = 0.0
+    out_rate_bpm: float = 0.0
+    net_flux: int = 0
+    fai: Optional[float] = None  # Circadian-normalized Foraging Activity Index
+    pollen_foraging_ratio: Optional[float] = None  # [0.0, 1.0]
+    swarm_outflow_prob: float = 0.0
+    predator_prob: float = 0.0  # k-of-n verified wasp/hornet/ant/SHB
+    undertaker_rate_bpm: float = 0.0
+    behavior_state: str = "low_activity"  # active_foraging | orientation_flight | swarm_or_absconding_outflow | predator_defense | guarding_or_fanning | low_activity
+
+
+@dataclass(frozen=True)
+class WeightPhenology:
+    """Meikle et al. (2008, 2018) weight decomposition metrics from PLIP Scale."""
+
+    available: bool
+    quality_score: float
+    current_weight_kg: float
+    running_avg_25h_kg: float
+    wcraw_g_per_day: float  # Weekly Change in Running Average Weight (g/day)
+    wcraw_kg_per_week: float
+    negative_wcraw_days: int  # Consecutive days with net negative running avg
+    wa_amplitude_kg: float  # 3-day diurnal sine amplitude (foraging mass proxy)
+    wa_r2: float  # Goodness-of-fit for 24h diurnal sine model
+    delta_60m_kg: float  # Weight change over trailing 60 minutes
+    sudden_exodus_detected: bool  # -0.8 kg to -2.5 kg drop within 60 min
+    robbing_weight_rate_g_per_hr: float  # Negative hourly drop rate
+
+
+@dataclass(frozen=True)
+class ThermalPhenology:
+    """ApiSense brood thermoregulation phenology (Meikle 2016; Ferrari 2008)."""
+
+    available: bool
+    quality_score: float
+    current_brood_temp_c: float
+    mean_brood_temp_24h_c: float
+    ta_internal_c: float  # 24h detrended internal diurnal amplitude (C)
+    ta_external_c: float  # 24h detrended external diurnal amplitude (C)
+    thermoregulation_index: Optional[float]  # TI = 1 - Ta / Text
+    brood_mass_proxy: float  # exp(4.122 - 0.0134 * Ta) relative index
+    ferrari_swarm_temp_drop_c: float  # Sharp drop from ~35C warming peak
+    ferrari_swarm_signature: bool  # Peak >= 34.5C followed by >= 1.5C drop
+    heat_stress_active: bool  # Brood interior >= 37.5C
+
+
+@dataclass
+class HivePersistenceState:
+    """
+    Lightweight per-hive rolling persistence state stored on edge SQLite/JSON.
+    Prevents single-window noise from triggering high-disruption SMS alerts and
+    persists periodic visual comb sightings across continuous acoustic/thermal cycles.
+    """
+
+    consecutive_piping_windows: int = 0
+    queenless_roaring_hours: float = 0.0
+    low_ti_hours: float = 0.0
+    absconding_agitation_hours: float = 0.0
+    consecutive_varroa_alerts: int = 0
+    last_eval_epoch_s: Optional[float] = None
+    # Visual queenright confirmation & comb queen-cell memory
+    last_queen_confirmed_epoch_s: Optional[float] = None
+    last_queen_cell_epoch_s: Optional[float] = None
+    recent_queen_cell_count: int = 0
+    recent_queen_cell_quality: float = 0.0
+
+
+@dataclass(frozen=True)
+class FusionDecision:
+    """Final corroborated decision emitted by MultimodalFusionEngine."""
+
+    hive_id: str
+    timestamp_s: float
+    status: EventDecisionStatus
+    severity: AlertSeverity
+    fused_probability: float
+    active_modalities: Tuple[str, ...]
+    disagreement_score: float
+    corroborated: bool
+    route_to_active_learning: bool
+    recommended_action: str
+    evidence: Dict[str, object] = field(default_factory=dict)
+    clinical_disclosure: Optional[str] = None
+
+
+# ---------------------------------------------------------------------------
+# 1. Meikle 25-Hour Weight Detrending (PLIP Scale)
+# ---------------------------------------------------------------------------
+
+
+def _centered_moving_average_25h(hourly_weights: np.ndarray) -> np.ndarray:
+    n = len(hourly_weights)
+    avg = np.empty(n, dtype=np.float64)
+    half = 12
+    for i in range(n):
+        if i >= half and i + half < n:
+            avg[i] = float(np.mean(hourly_weights[i - half : i + half + 1]))
+        else:
+            start = max(0, i - 24) if i >= n - half else 0
+            end = min(n, i + 1) if i >= n - half else min(n, i + half + 1)
+            avg[i] = float(np.mean(hourly_weights[start:end]))
+    return avg
+
+
+def _fit_diurnal_sine_amplitude(
+    detrended_hourly: np.ndarray,
+) -> Tuple[float, float]:
+    n = len(detrended_hourly)
+    if n < 24:
+        return 0.0, 0.0
+
+    t = np.arange(n, dtype=np.float64)
+    omega = 2.0 * math.pi / 24.0
+    design = np.column_stack([np.sin(omega * t), np.cos(omega * t), np.ones(n)])
+    coeffs, _, _, _ = np.linalg.lstsq(design, detrended_hourly, rcond=None)
+    b1, b2, _ = coeffs
+
+    amplitude = float(math.hypot(b1, b2))
+    preds = design @ coeffs
+    ss_res = float(np.sum((detrended_hourly - preds) ** 2))
+    ss_tot = float(np.sum((detrended_hourly - np.mean(detrended_hourly)) ** 2))
+    r2 = 0.0 if ss_tot <= EPSILON else max(0.0, 1.0 - ss_res / ss_tot)
+    return amplitude, r2
+
+
+def compute_weight_phenology(
+    hourly_weights_kg: Sequence[float],
+    recent_subhourly_kg: Optional[Sequence[Tuple[float, float]]] = None,
+    sensor_quality: float = 1.0,
+) -> WeightPhenology:
+    """Computes Meikle et al. (2008, 2018) hive weight phenology features."""
+    arr = np.asarray(hourly_weights_kg, dtype=np.float64)
+    if arr.size < 25 or not np.all(np.isfinite(arr)) or sensor_quality <= 0.0:
+        return WeightPhenology(
+            available=False,
+            quality_score=0.0,
+            current_weight_kg=float(arr[-1]) if arr.size else 0.0,
+            running_avg_25h_kg=0.0,
+            wcraw_g_per_day=0.0,
+            wcraw_kg_per_week=0.0,
+            negative_wcraw_days=0,
+            wa_amplitude_kg=0.0,
+            wa_r2=0.0,
+            delta_60m_kg=0.0,
+            sudden_exodus_detected=False,
+            robbing_weight_rate_g_per_hr=0.0,
+        )
+
+    running_avg = _centered_moving_average_25h(arr)
+    detrended = arr - running_avg
+
+    window_72h = detrended[-min(72, len(detrended)) :]
+    wa_amp, wa_r2 = _fit_diurnal_sine_amplitude(window_72h)
+
+    span_hours = min(168, len(running_avg) - 1)
+    span_days = span_hours / 24.0
+    delta_kg = float(running_avg[-1] - running_avg[-1 - span_hours])
+    wcraw_g_per_day = (delta_kg * 1000.0) / max(span_days, EPSILON)
+    wcraw_kg_per_week = (wcraw_g_per_day * 7.0) / 1000.0
+
+    neg_days = 0
+    idx = len(running_avg) - 1
+    while idx >= 24:
+        if running_avg[idx] < running_avg[idx - 24]:
+            neg_days += 1
+            idx -= 24
+        else:
+            break
+
+    if recent_subhourly_kg and len(recent_subhourly_kg) >= 2:
+        t_now, w_now = recent_subhourly_kg[-1]
+        window_60m = [
+            w for t, w in recent_subhourly_kg if (t_now - 3600.0) <= t <= t_now
+        ]
+        peak_60m = max(window_60m) if window_60m else w_now
+        delta_60m_kg = float(w_now - peak_60m)
+        hourly_rate_g = float((w_now - window_60m[0]) * 1000.0) if window_60m else 0.0
+    else:
+        w_now = float(arr[-1])
+        delta_60m_kg = float(arr[-1] - arr[-2])
+        hourly_rate_g = delta_60m_kg * 1000.0
+
+    sudden_exodus = -2.5 <= delta_60m_kg <= -0.8
+
+    return WeightPhenology(
+        available=True,
+        quality_score=float(np.clip(sensor_quality, 0.0, 1.0)),
+        current_weight_kg=w_now,
+        running_avg_25h_kg=float(running_avg[-1]),
+        wcraw_g_per_day=wcraw_g_per_day,
+        wcraw_kg_per_week=wcraw_kg_per_week,
+        negative_wcraw_days=neg_days,
+        wa_amplitude_kg=wa_amp,
+        wa_r2=wa_r2,
+        delta_60m_kg=delta_60m_kg,
+        sudden_exodus_detected=sudden_exodus,
+        robbing_weight_rate_g_per_hr=hourly_rate_g,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 2. ApiSense Brood Thermoregulation Engine
+# ---------------------------------------------------------------------------
+
+
+def compute_thermal_phenology(
+    hourly_internal_c: Sequence[float],
+    hourly_external_c: Sequence[float],
+    recent_internal_5min_c: Optional[Sequence[float]] = None,
+    sensor_quality: float = 1.0,
+) -> ThermalPhenology:
+    """Computes ApiSense brood thermoregulation phenology."""
+    int_arr = np.asarray(hourly_internal_c, dtype=np.float64)
+    ext_arr = np.asarray(hourly_external_c, dtype=np.float64)
+
+    if (
+        int_arr.size < 24
+        or ext_arr.size < 24
+        or not np.all(np.isfinite(int_arr))
+        or not np.all(np.isfinite(ext_arr))
+        or sensor_quality <= 0.0
+    ):
+        return ThermalPhenology(
+            available=False,
+            quality_score=0.0,
+            current_brood_temp_c=float(int_arr[-1]) if int_arr.size else 0.0,
+            mean_brood_temp_24h_c=0.0,
+            ta_internal_c=0.0,
+            ta_external_c=0.0,
+            thermoregulation_index=None,
+            brood_mass_proxy=0.0,
+            ferrari_swarm_temp_drop_c=0.0,
+            ferrari_swarm_signature=False,
+            heat_stress_active=False,
+        )
+
+    int_24 = int_arr[-24:]
+    ext_24 = ext_arr[-24:]
+
+    int_detrended = int_24 - np.mean(int_24)
+    ext_detrended = ext_24 - np.mean(ext_24)
+
+    ta_internal = float(np.max(int_detrended) - np.min(int_detrended))
+    ta_external = float(np.max(ext_detrended) - np.min(ext_detrended))
+
+    if ta_external >= 1.5:
+        ti = float(np.clip(1.0 - (ta_internal / ta_external), 0.0, 1.0))
+    else:
+        ti = None
+
+    brood_mass_proxy = float(math.exp(4.122 - 0.0134 * ta_internal))
+
+    if recent_internal_5min_c and len(recent_internal_5min_c) >= 6:
+        sub = np.asarray(recent_internal_5min_c[-24:], dtype=np.float64)
+        peak_idx = int(np.argmax(sub))
+        peak_temp = float(sub[peak_idx])
+        post_peak_min = float(np.min(sub[peak_idx:]))
+        swarm_drop = peak_temp - post_peak_min
+        current_temp = float(sub[-1])
+        heat_stress = bool(np.mean(sub[-6:]) >= 37.5)
+    else:
+        recent_3h = int_arr[-3:]
+        peak_idx = int(np.argmax(recent_3h))
+        peak_temp = float(recent_3h[peak_idx])
+        post_peak_min = float(np.min(recent_3h[peak_idx:]))
+        swarm_drop = peak_temp - post_peak_min
+        current_temp = float(int_arr[-1])
+        heat_stress = bool(current_temp >= 37.5)
+
+    ferrari_signature = (peak_temp >= 34.5) and (swarm_drop >= 1.5)
+
+    return ThermalPhenology(
+        available=True,
+        quality_score=float(np.clip(sensor_quality, 0.0, 1.0)),
+        current_brood_temp_c=current_temp,
+        mean_brood_temp_24h_c=float(np.mean(int_24)),
+        ta_internal_c=ta_internal,
+        ta_external_c=ta_external,
+        thermoregulation_index=ti,
+        brood_mass_proxy=brood_mass_proxy,
+        ferrari_swarm_temp_drop_c=swarm_drop,
+        ferrari_swarm_signature=ferrari_signature,
+        heat_stress_active=heat_stress,
+    )
+
+
+# ---------------------------------------------------------------------------
+# 3. Calibrated Bayesian Log-Odds Fuser
+# ---------------------------------------------------------------------------
+
+
+def _logit(p: float) -> float:
+    p_clamped = min(max(p, EPSILON), 1.0 - EPSILON)
+    return math.log(p_clamped / (1.0 - p_clamped))
+
+
+def _sigmoid(x: float) -> float:
+    if x >= 0:
+        z = math.exp(-x)
+        return 1.0 / (1.0 + z)
+    z = math.exp(x)
+    return z / (1.0 + z)
+
+
+@dataclass(frozen=True)
+class ModalityEvidence:
+    name: str
+    probability: float
+    quality: float  # Real-time quality gate score [0.0, 1.0]
+    weight: float = 1.0  # Domain-calibrated reliability weight
+
+
+@dataclass(frozen=True)
+class BayesianFusionResult:
+    fused_prob: float
+    active_modalities: Tuple[str, ...]
+    disagreement_score: float
+    effective_weight_ratio: float
+
+
+class BayesianLogOddsFuser:
+    """Log-odds Bayesian opinion pool with real-time quality weighting."""
+
+    def __init__(self, min_quality_threshold: float = 0.35) -> None:
+        self.min_quality_threshold = min_quality_threshold
+
+    def fuse(
+        self,
+        prior: float,
+        evidences: Sequence[ModalityEvidence],
+    ) -> BayesianFusionResult:
+        prior_logit = _logit(prior)
+        total_possible_weight = sum(max(e.weight, 0.0) for e in evidences)
+        fused_logit = prior_logit
+        active: List[ModalityEvidence] = []
+        effective_weight = 0.0
+
+        for ev in evidences:
+            if ev.quality < self.min_quality_threshold or ev.weight <= 0.0:
+                continue
+            q = min(max(ev.quality, 0.0), 1.0)
+            fused_logit += ev.weight * q * (_logit(ev.probability) - prior_logit)
+            effective_weight += ev.weight * q
+            active.append(ev)
+
+        fused_prob = _sigmoid(fused_logit)
+
+        if len(active) >= 2:
+            probs = [e.probability for e in active]
+            disagreement = float(max(probs) - min(probs))
+        else:
+            disagreement = 0.0
+
+        weight_ratio = (
+            effective_weight / total_possible_weight
+            if total_possible_weight > EPSILON
+            else 0.0
+        )
+
+        return BayesianFusionResult(
+            fused_prob=fused_prob,
+            active_modalities=tuple(e.name for e in active),
+            disagreement_score=disagreement,
+            effective_weight_ratio=float(min(weight_ratio, 1.0)),
+        )
+
+
+# ---------------------------------------------------------------------------
+# 4. Cross-Modal Policy & Dual-Pathway A. m. scutellata Fusion Engine
+# ---------------------------------------------------------------------------
+
+
+class MultimodalFusionEngine:
+    """
+    Executes PRD-05 corroboration rules across Vision v3.0 (including Queen
+    Spotter & Queen Cells), Edge Sound v5.0, ApiSense Thermal Phenology, and
+    PLIP Scale Weight Phenology.
+    """
+
+    EVENT_PRIORS: Dict[str, float] = {
+        "prime_swarm": 0.05,
+        "cast_swarm": 0.04,
+        "queenless": 0.06,
+        "dearth_absconding": 0.08,
+        "disturbance_absconding": 0.05,
+        "robbing": 0.05,
+        "varroa": 0.12,
+    }
+
+    DISAGREEMENT_THRESHOLD = 0.35
+    BORDERLINE_LOW = 0.55
+    BORDERLINE_HIGH = 0.85
+
+    def __init__(self, fuser: Optional[BayesianLogOddsFuser] = None) -> None:
+        self.fuser = fuser or BayesianLogOddsFuser()
+
+    def _update_persistence(
+        self,
+        state: HivePersistenceState,
+        timestamp_s: float,
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+    ) -> None:
+        dt_hours = 0.0
+        if state.last_eval_epoch_s is not None and timestamp_s > state.last_eval_epoch_s:
+            dt_hours = min((timestamp_s - state.last_eval_epoch_s) / 3600.0, 2.0)
+        state.last_eval_epoch_s = timestamp_s
+
+        if (
+            vision.available
+            and vision.quality_score >= QUEEN_VISUAL_MIN_QUALITY
+            and vision.queen_status == "queen_confirmed_visual"
+            and (
+                vision.queen_confirmed_prob is None
+                or vision.queen_confirmed_prob >= QUEEN_VISUAL_MIN_PROB
+            )
+        ):
+            state.last_queen_confirmed_epoch_s = timestamp_s
+
+        if (
+            vision.available
+            and vision.quality_score >= QUEEN_VISUAL_MIN_QUALITY
+            and vision.queen_cell_count > 0
+        ):
+            state.last_queen_cell_epoch_s = timestamp_s
+            state.recent_queen_cell_count = int(vision.queen_cell_count)
+            state.recent_queen_cell_quality = float(vision.quality_score)
+
+        if sound.available and (
+            sound.queen_tooting_prob >= 0.80 or sound.queen_quacking_prob >= 0.80
+        ):
+            state.consecutive_piping_windows += 1
+        else:
+            state.consecutive_piping_windows = 0
+
+        if sound.available and sound.queenless_roaring_prob >= 0.82:
+            state.queenless_roaring_hours += dt_hours
+        else:
+            state.queenless_roaring_hours = max(
+                0.0, state.queenless_roaring_hours - 2.0 * dt_hours
+            )
+
+        if (
+            thermal.available
+            and thermal.thermoregulation_index is not None
+            and thermal.thermoregulation_index < 0.65
+        ):
+            state.low_ti_hours += dt_hours
+        else:
+            state.low_ti_hours = max(0.0, state.low_ti_hours - 2.0 * dt_hours)
+
+        if sound.available and sound.absconding_agitation_prob >= 0.75:
+            state.absconding_agitation_hours += dt_hours
+        else:
+            state.absconding_agitation_hours = max(
+                0.0, state.absconding_agitation_hours - 2.0 * dt_hours
+            )
+
+    @staticmethod
+    def _queen_suppression_window(
+        state: HivePersistenceState, timestamp_s: float
+    ) -> Tuple[bool, Optional[float]]:
+        if state.last_queen_confirmed_epoch_s is None:
+            return False, None
+        elapsed_s = timestamp_s - state.last_queen_confirmed_epoch_s
+        if 0.0 <= elapsed_s < QUEEN_CONFIRMED_SUPPRESSION_S:
+            days_rem = (QUEEN_CONFIRMED_SUPPRESSION_S - elapsed_s) / SECONDS_PER_DAY
+            return True, round(days_rem, 2)
+        return False, None
+
+    @staticmethod
+    def _queen_cell_swarm_evidence(
+        state: HivePersistenceState, timestamp_s: float
+    ) -> Tuple[int, Optional[ModalityEvidence]]:
+        if (
+            state.last_queen_cell_epoch_s is None
+            or state.recent_queen_cell_count <= 0
+        ):
+            return 0, None
+
+        elapsed_s = timestamp_s - state.last_queen_cell_epoch_s
+        if elapsed_s < 0.0 or elapsed_s >= QUEEN_CELL_SWARM_WINDOW_S:
+            return 0, None
+
+        count = state.recent_queen_cell_count
+        age_days = elapsed_s / SECONDS_PER_DAY
+        decay = max(0.50, 1.0 - 0.10 * age_days)
+        eff_quality = float(
+            np.clip(state.recent_queen_cell_quality * decay, 0.0, 1.0)
+        )
+
+        if count == 1:
+            prob, weight = 0.72, 0.75
+        elif count <= 3:
+            prob, weight = 0.86, 0.95
+        else:
+            prob, weight = 0.94, 1.15
+
+        return count, ModalityEvidence(
+            name="vision_queen_cells",
+            probability=prob,
+            quality=eff_quality,
+            weight=weight,
+        )
+
+    @staticmethod
+    def _thermal_queenless_prob(thermal: ThermalPhenology) -> float:
+        if not thermal.available or thermal.thermoregulation_index is None:
+            return 0.0
+        ti = thermal.thermoregulation_index
+        if ti >= 0.85:
+            return 0.05
+        if ti <= 0.45:
+            return 0.92
+        return float(0.05 + (0.85 - ti) / 0.40 * 0.87)
+
+    def evaluate(
+        self,
+        hive_id: str,
+        timestamp_s: float,
+        vision: VisionObservation,
+        sound: SoundObservation,
+        thermal: ThermalPhenology,
+        weight: WeightPhenology,
+        state: HivePersistenceState,
+        hive_air: Optional[HiveAirPhenology] = None,
+        entrance: Optional[EntranceTrafficObservation] = None,
+    ) -> FusionDecision:
+        self._update_persistence(state, timestamp_s, vision, sound, thermal)
+
+        queen_suppressed, queen_suppression_days_left = self._queen_suppression_window(
+            state, timestamp_s
+        )
+        active_queen_cells, queen_cell_ev = self._queen_cell_swarm_evidence(
+            state, timestamp_s
+        )
+
+        candidates: List[Tuple[int, FusionDecision]] = []
+        active_learning_flags: List[Tuple[str, BayesianFusionResult]] = []
+        silent_retrain_on_queen_suppression = False
+
+        # 1. Robbing / Predator Attack
+        rob_weight_prob = (
+            0.88
+            if (weight.available and weight.robbing_weight_rate_g_per_hr <= -150.0)
+            else 0.08
+        )
+        rob_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["robbing"],
+            evidences=[
+                ModalityEvidence(
+                    "sound",
+                    sound.robbing_agitation_600_2000hz_prob,
+                    sound.quality_score if sound.available else 0.0,
+                    weight=1.0,
+                ),
+                ModalityEvidence(
+                    "vision",
+                    vision.robbing_fighting_prob,
+                    vision.quality_score if vision.available else 0.0,
+                    weight=1.0,
+                ),
+                ModalityEvidence(
+                    "weight",
+                    rob_weight_prob,
+                    weight.quality_score if weight.available else 0.0,
+                    weight=0.8,
+                ),
+            ],
+        )
+        sound_robbing_hit = (
+            sound.available
+            and sound.is_daytime
+            and sound.robbing_z_score >= 3.0
+            and sound.robbing_agitation_600_2000hz_prob >= 0.75
+        )
+        vision_robbing_hit = vision.available and vision.robbing_fighting_prob >= 0.80
+        weight_robbing_hit = (
+            weight.available and weight.robbing_weight_rate_g_per_hr <= -150.0
+        )
+
+        if sound_robbing_hit and (vision_robbing_hit or weight_robbing_hit):
+            candidates.append(
+                (
+                    100,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.ROBBING_CRITICAL,
+                        severity=AlertSeverity.CRITICAL_SMS,
+                        fused_probability=rob_fusion.fused_prob,
+                        active_modalities=rob_fusion.active_modalities,
+                        disagreement_score=rob_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Immediate action: reduce hive entrance to 2-3 cm, "
+                            "inspect ant guards and honey-badger straps."
+                        ),
+                        evidence={
+                            "robbing_z_score": sound.robbing_z_score,
+                            "vision_fighting_prob": vision.robbing_fighting_prob,
+                            "weight_rate_g_per_hr": weight.robbing_weight_rate_g_per_hr,
+                        },
+                    ),
+                )
+            )
+        elif rob_fusion.disagreement_score >= self.DISAGREEMENT_THRESHOLD:
+            active_learning_flags.append(("robbing", rob_fusion))
+
+        # 2. Absconding — Pathway B: Disturbance (includes PRD-09 k-of-n entrance predators)
+        entrance_pred_prob = (
+            entrance.predator_prob
+            if (entrance is not None and entrance.available)
+            else 0.0
+        )
+        pest_prob = max(
+            vision.ant_intrusion_prob,
+            vision.shb_prob,
+            vision.predator_wasp_prob,
+            entrance_pred_prob,
+        )
+        heat_prob = 0.90 if (thermal.available and thermal.heat_stress_active) else 0.05
+        dist_evidences = [
+            ModalityEvidence(
+                "vision_pest",
+                max(vision.ant_intrusion_prob, vision.shb_prob, vision.predator_wasp_prob),
+                vision.quality_score if vision.available else 0.0,
+                weight=1.1,
+            ),
+            ModalityEvidence(
+                "thermal_heat",
+                heat_prob,
+                thermal.quality_score if thermal.available else 0.0,
+                weight=1.0,
+            ),
+            ModalityEvidence(
+                "sound_agitation",
+                sound.robbing_agitation_600_2000hz_prob,
+                sound.quality_score if sound.available else 0.0,
+                weight=0.9,
+            ),
+        ]
+        if entrance is not None and entrance.available and entrance.quality_score > 0.0:
+            dist_evidences.append(
+                ModalityEvidence(
+                    "entrance_predator",
+                    entrance.predator_prob,
+                    entrance.quality_score,
+                    weight=1.1,
+                )
+            )
+        dist_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["disturbance_absconding"],
+            evidences=dist_evidences,
+        )
+        pest_trigger = (vision.available and max(vision.ant_intrusion_prob, vision.shb_prob, vision.predator_wasp_prob) >= 0.80) or (
+            entrance is not None
+            and entrance.available
+            and entrance.quality_score >= 0.50
+            and entrance.predator_prob >= 0.80
+        )
+        thermal_agitation_trigger = (
+            thermal.available
+            and thermal.heat_stress_active
+            and sound.available
+            and sound.robbing_agitation_600_2000hz_prob >= 0.75
+        )
+        if pest_trigger or thermal_agitation_trigger:
+            candidates.append(
+                (
+                    95,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.DISTURBANCE_URGENT,
+                        severity=AlertSeverity.URGENT_SMS,
+                        fused_probability=dist_fusion.fused_prob,
+                        active_modalities=dist_fusion.active_modalities,
+                        disagreement_score=dist_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Disturbance absconding risk (A. m. scutellata): "
+                            "re-grease ant guards, add canopy shade/water, "
+                            "and narrow entrance without opening brood box."
+                        ),
+                        evidence={
+                            "pest_prob": pest_prob,
+                            "brood_temp_c": thermal.current_brood_temp_c,
+                            "sound_agitation_prob": sound.robbing_agitation_600_2000hz_prob,
+                        },
+                    ),
+                )
+            )
+
+        # 3. Prime Swarm Imminent / Departed (Ferrari + Queen-Cell Weighting)
+        swarm_thermal_prob = (
+            0.90 if (thermal.available and thermal.ferrari_swarm_signature) else 0.06
+        )
+        swarm_evidences: List[ModalityEvidence] = [
+            ModalityEvidence(
+                "sound",
+                sound.prime_swarm_500_600hz_prob,
+                sound.quality_score if sound.available else 0.0,
+                weight=1.1,
+            ),
+            ModalityEvidence(
+                "thermal",
+                swarm_thermal_prob,
+                thermal.quality_score if thermal.available else 0.0,
+                weight=1.0,
+            ),
+            ModalityEvidence(
+                "vision",
+                vision.bearding_turbulence_prob,
+                vision.quality_score if vision.available else 0.0,
+                weight=0.8,
+            ),
+        ]
+        if queen_cell_ev is not None:
+            swarm_evidences.append(queen_cell_ev)
+
+        entrance_swarm_hit = False
+        entrance_orientation_benign = False
+        if entrance is not None and entrance.available and entrance.quality_score >= 0.50:
+            if entrance.behavior_state == "orientation_flight":
+                entrance_orientation_benign = True
+                swarm_evidences.append(
+                    ModalityEvidence(
+                        "entrance_traffic",
+                        0.08,
+                        entrance.quality_score,
+                        weight=1.0,
+                    )
+                )
+            elif (
+                entrance.behavior_state == "swarm_or_absconding_outflow"
+                or entrance.swarm_outflow_prob >= 0.70
+            ):
+                entrance_swarm_hit = True
+                swarm_evidences.append(
+                    ModalityEvidence(
+                        "entrance_traffic",
+                        max(entrance.swarm_outflow_prob, 0.86),
+                        entrance.quality_score,
+                        weight=1.05,
+                    )
+                )
+
+        swarm_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["prime_swarm"],
+            evidences=swarm_evidences,
+        )
+
+        queen_cell_swarm_hit = active_queen_cells >= 2
+        sound_swarm_strong = sound.available and sound.prime_swarm_500_600hz_prob >= 0.85
+        sound_swarm_elevated = (
+            sound.available
+            and sound.prime_swarm_500_600hz_prob >= 0.75
+            and (queen_cell_swarm_hit or entrance_swarm_hit)
+            and swarm_fusion.fused_prob >= 0.85
+        )
+        corroborated_swarm = (
+            not entrance_orientation_benign
+            and (
+                (
+                    sound_swarm_strong
+                    and (
+                        (thermal.available and thermal.ferrari_swarm_signature)
+                        or (vision.available and vision.bearding_turbulence_prob >= 0.75)
+                        or (active_queen_cells >= 1)
+                        or entrance_swarm_hit
+                    )
+                )
+                or sound_swarm_elevated
+            )
+        )
+
+        if weight.available and weight.sudden_exodus_detected and (
+            corroborated_swarm or sound_swarm_strong
+        ):
+            candidates.append(
+                (
+                    92,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.SWARM_DEPARTED,
+                        severity=AlertSeverity.URGENT_SMS,
+                        fused_probability=max(swarm_fusion.fused_prob, 0.92),
+                        active_modalities=swarm_fusion.active_modalities + ("weight",),
+                        disagreement_score=swarm_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Swarm/exodus departed (rapid weight drop detected). "
+                            "Check nearby branches/bait hives and monitor remaining brood."
+                        ),
+                        evidence={
+                            "delta_60m_kg": weight.delta_60m_kg,
+                            "ferrari_temp_drop_c": thermal.ferrari_swarm_temp_drop_c,
+                            "sound_500_600hz_prob": sound.prime_swarm_500_600hz_prob,
+                            "active_queen_cells": active_queen_cells,
+                        },
+                    ),
+                )
+            )
+        elif corroborated_swarm:
+            candidates.append(
+                (
+                    90,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.SWARM_URGENT,
+                        severity=AlertSeverity.URGENT_SMS,
+                        fused_probability=swarm_fusion.fused_prob,
+                        active_modalities=swarm_fusion.active_modalities,
+                        disagreement_score=swarm_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Prime swarm imminent: split colony or add honey "
+                            "super immediately."
+                            + (
+                                f" ({active_queen_cells} queen cell(s) confirmed on comb.)"
+                                if active_queen_cells > 0
+                                else ""
+                            )
+                        ),
+                        evidence={
+                            "sound_500_600hz_prob": sound.prime_swarm_500_600hz_prob,
+                            "ferrari_temp_drop_c": thermal.ferrari_swarm_temp_drop_c,
+                            "bearding_prob": vision.bearding_turbulence_prob,
+                            "active_queen_cells": active_queen_cells,
+                        },
+                    ),
+                )
+            )
+        elif sound_swarm_strong:
+            candidates.append(
+                (
+                    30,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.WATCH_LIST,
+                        severity=AlertSeverity.WATCH_LIST,
+                        fused_probability=swarm_fusion.fused_prob,
+                        active_modalities=swarm_fusion.active_modalities,
+                        disagreement_score=swarm_fusion.disagreement_score,
+                        corroborated=False,
+                        route_to_active_learning=True,
+                        recommended_action=(
+                            "Single-sensor 500-600 Hz surge logged to watch_list; "
+                            "awaiting thermal, queen-cell, or visual corroboration."
+                        ),
+                        evidence={
+                            "sound_500_600hz_prob": sound.prime_swarm_500_600hz_prob,
+                            "active_queen_cells": active_queen_cells,
+                        },
+                    ),
+                )
+            )
+        elif queen_cell_swarm_hit:
+            candidates.append(
+                (
+                    28,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.WATCH_LIST,
+                        severity=AlertSeverity.WATCH_LIST,
+                        fused_probability=swarm_fusion.fused_prob,
+                        active_modalities=swarm_fusion.active_modalities,
+                        disagreement_score=swarm_fusion.disagreement_score,
+                        corroborated=False,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            f"{active_queen_cells} queen cell(s) detected on comb — "
+                            "elevated swarm preparation risk logged to watch_list; "
+                            "monitor 500-600 Hz / piping and plan split within 48-72h."
+                        ),
+                        evidence={"active_queen_cells": active_queen_cells},
+                    ),
+                )
+            )
+
+        # 4. Cast Swarm / Afterswarm (Michelsen Piping + Queen-Cell Weighting)
+        piping_prob = max(sound.queen_tooting_prob, sound.queen_quacking_prob)
+        cast_evidences: List[ModalityEvidence] = [
+            ModalityEvidence(
+                "sound",
+                piping_prob,
+                sound.quality_score if sound.available else 0.0,
+                weight=1.15,
+            )
+        ]
+        if queen_cell_ev is not None:
+            cast_evidences.append(queen_cell_ev)
+        cast_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["cast_swarm"],
+            evidences=cast_evidences,
+        )
+
+        piping_temporal_hit = (
+            sound.available
+            and piping_prob >= 0.85
+            and state.consecutive_piping_windows >= 2
+        )
+        piping_queen_cell_corroborated = (
+            sound.available
+            and piping_prob >= 0.78
+            and active_queen_cells >= 1
+            and cast_fusion.fused_prob >= 0.85
+        )
+        if piping_temporal_hit or piping_queen_cell_corroborated:
+            candidates.append(
+                (
+                    82,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.CAST_SWARM_ALERT,
+                        severity=AlertSeverity.URGENT_SMS,
+                        fused_probability=max(piping_prob, cast_fusion.fused_prob),
+                        active_modalities=cast_fusion.active_modalities or ("sound",),
+                        disagreement_score=cast_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Virgin queen tooting/quacking confirmed: inspect and "
+                            "cull surplus queen cells within 24-48 hours to prevent "
+                            "cast swarms."
+                        ),
+                        evidence={
+                            "tooting_prob": sound.queen_tooting_prob,
+                            "quacking_prob": sound.queen_quacking_prob,
+                            "consecutive_windows": state.consecutive_piping_windows,
+                            "active_queen_cells": active_queen_cells,
+                        },
+                    ),
+                )
+            )
+
+        # 5. Critical Varroa / DWV
+        varroa_score = max(vision.varroa_prob, vision.dwv_prob)
+        if (
+            vision.available
+            and vision.quality_score >= 0.65
+            and varroa_score >= 0.85
+            and vision.mites_per_100_bees_ile >= 2.0
+            and vision.varroa_confirmed_bursts >= 3
+        ):
+            candidates.append(
+                (
+                    80,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.VARROA_ACTION,
+                        severity=AlertSeverity.ADVISORY,
+                        fused_probability=varroa_score,
+                        active_modalities=("vision",),
+                        disagreement_score=0.0,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Elevated visual Varroa/DWV confirmed across entrance "
+                            "bursts: review cropped bee evidence and schedule a "
+                            "COLOSS 300-bee alcohol/soap wash before treatment."
+                        ),
+                        evidence={
+                            "varroa_prob": vision.varroa_prob,
+                            "dwv_prob": vision.dwv_prob,
+                            "ile_mites_per_100_bees": vision.mites_per_100_bees_ile,
+                            "confirmed_bursts": vision.varroa_confirmed_bursts,
+                        },
+                        clinical_disclosure=CLINICAL_DISCLOSURE,
+                    ),
+                )
+            )
+
+        # 6. Absconding — Pathway A: Seasonal Dearth
+        dearth_weight_hit = weight.available and weight.negative_wcraw_days >= 14
+        falling_ti_hit = (
+            thermal.available
+            and thermal.thermoregulation_index is not None
+            and thermal.thermoregulation_index < 0.72
+            and state.low_ti_hours >= 24.0
+        )
+        low_flux_hit = (
+            vision.available
+            and vision.forager_flux_ratio is not None
+            and vision.forager_flux_ratio < 0.40
+        )
+        sustained_restlessness = state.absconding_agitation_hours >= 48.0
+
+        dearth_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["dearth_absconding"],
+            evidences=[
+                ModalityEvidence(
+                    "weight_wcraw",
+                    0.88 if dearth_weight_hit else 0.10,
+                    weight.quality_score if weight.available else 0.0,
+                    weight=1.1,
+                ),
+                ModalityEvidence(
+                    "thermal_ti",
+                    self._thermal_queenless_prob(thermal),
+                    thermal.quality_score if thermal.available else 0.0,
+                    weight=0.9,
+                ),
+                ModalityEvidence(
+                    "sound_restless",
+                    sound.absconding_agitation_prob,
+                    sound.quality_score if sound.available else 0.0,
+                    weight=0.9,
+                ),
+                ModalityEvidence(
+                    "vision_flux",
+                    0.82 if low_flux_hit else 0.12,
+                    vision.quality_score
+                    if (vision.available and vision.forager_flux_ratio is not None)
+                    else 0.0,
+                    weight=0.8,
+                ),
+            ],
+        )
+        dearth_corroborators = sum(
+            [int(falling_ti_hit), int(low_flux_hit), int(sustained_restlessness)]
+        )
+        if dearth_weight_hit and dearth_corroborators >= 2:
+            candidates.append(
+                (
+                    78,
+                    FusionDecision(
+                        hive_id=hive_id,
+                        timestamp_s=timestamp_s,
+                        status=EventDecisionStatus.DEARTH_ABSCONDING_RISK,
+                        severity=AlertSeverity.ADVISORY,
+                        fused_probability=dearth_fusion.fused_prob,
+                        active_modalities=dearth_fusion.active_modalities,
+                        disagreement_score=dearth_fusion.disagreement_score,
+                        corroborated=True,
+                        route_to_active_learning=False,
+                        recommended_action=(
+                            "Seasonal dearth absconding risk: provide clean water "
+                            "source, shade, and supplemental feeding."
+                        ),
+                        evidence={
+                            "negative_wcraw_days": weight.negative_wcraw_days,
+                            "wcraw_g_per_day": round(weight.wcraw_g_per_day, 1),
+                            "thermoregulation_index": thermal.thermoregulation_index,
+                            "forager_flux_ratio": vision.forager_flux_ratio,
+                            "agitation_hours": round(
+                                state.absconding_agitation_hours, 1
+                            ),
+                        },
+                    ),
+                )
+            )
+
+        # 7. Queenless / Brood Break (With 7-Day Visual Queen Suppression)
+        vision_queen_cue_prob = 0.08
+        vision_queen_cue_hit = False
+        if vision.available:
+            if (
+                vision.pollen_return_ratio is not None
+                and vision.pollen_return_ratio < 0.10
+            ) or (
+                vision.brood_solidity_pct is not None
+                and vision.brood_solidity_pct < 70.0
+            ):
+                vision_queen_cue_prob = 0.80
+                vision_queen_cue_hit = True
+
+        thermal_queen_prob = self._thermal_queenless_prob(thermal)
+        thermal_queen_hit = (
+            thermal.available
+            and thermal.thermoregulation_index is not None
+            and thermal.thermoregulation_index < 0.65
+            and state.low_ti_hours >= 48.0
+        )
+        sound_queen_hit = (
+            sound.available
+            and sound.queenless_roaring_prob >= 0.82
+            and state.queenless_roaring_hours >= 24.0
+        )
+
+        queen_evidences: List[ModalityEvidence] = [
+            ModalityEvidence(
+                "sound",
+                sound.queenless_roaring_prob,
+                sound.quality_score if sound.available else 0.0,
+                weight=1.0,
+            ),
+            ModalityEvidence(
+                "thermal",
+                thermal_queen_prob,
+                thermal.quality_score
+                if (thermal.available and thermal.thermoregulation_index is not None)
+                else 0.0,
+                weight=1.1,
+            ),
+            ModalityEvidence(
+                "vision",
+                vision_queen_cue_prob,
+                vision.quality_score if vision.available else 0.0,
+                weight=0.7,
+            ),
+        ]
+        if queen_suppressed:
+            queen_evidences.append(
+                ModalityEvidence(
+                    "vision_queen_confirmed",
+                    0.02,
+                    quality=0.95,
+                    weight=1.35,
+                )
+            )
+
+        queen_fusion = self.fuser.fuse(
+            prior=self.EVENT_PRIORS["queenless"],
+            evidences=queen_evidences,
+        )
+
+        if queen_suppressed:
+            if sound_queen_hit and thermal_queen_hit:
+                candidates.append(
+                    (
+                        22,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.WATCH_LIST,
+                            severity=AlertSeverity.WATCH_LIST,
+                            fused_probability=queen_fusion.fused_prob,
+                            active_modalities=queen_fusion.active_modalities,
+                            disagreement_score=queen_fusion.disagreement_score,
+                            corroborated=False,
+                            route_to_active_learning=True,
+                            recommended_action=(
+                                "Acoustic queenless roaring alert suppressed by "
+                                "recent visual queen confirmation "
+                                f"({queen_suppression_days_left:.1f} days remaining), "
+                                "but ApiSense TI fell below 0.65 — logged silently "
+                                "to watch_list."
+                            ),
+                            evidence={
+                                "queenless_suppressed_by_visual_queen": True,
+                                "suppression_days_remaining": queen_suppression_days_left,
+                                "roaring_hours": round(
+                                    state.queenless_roaring_hours, 1
+                                ),
+                                "thermoregulation_index": thermal.thermoregulation_index,
+                            },
+                        ),
+                    )
+                )
+            elif sound_queen_hit:
+                silent_retrain_on_queen_suppression = True
+        else:
+            if sound_queen_hit and (thermal_queen_hit or vision_queen_cue_hit):
+                candidates.append(
+                    (
+                        75,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.QUEENLESS_ALERT,
+                            severity=AlertSeverity.ADVISORY,
+                            fused_probability=queen_fusion.fused_prob,
+                            active_modalities=queen_fusion.active_modalities,
+                            disagreement_score=queen_fusion.disagreement_score,
+                            corroborated=True,
+                            route_to_active_learning=False,
+                            recommended_action=(
+                                "Suspected brood break / queenlessness corroborated "
+                                "across sensors: schedule calm daytime inspection for "
+                                "fresh eggs before considering requeening."
+                            ),
+                            evidence={
+                                "roaring_hours": round(
+                                    state.queenless_roaring_hours, 1
+                                ),
+                                "thermoregulation_index": thermal.thermoregulation_index,
+                                "brood_solidity_pct": vision.brood_solidity_pct,
+                                "pollen_return_ratio": vision.pollen_return_ratio,
+                            },
+                            clinical_disclosure=CLINICAL_DISCLOSURE,
+                        ),
+                    )
+                )
+            elif sound_queen_hit or thermal_queen_hit or vision_queen_cue_hit:
+                candidates.append(
+                    (
+                        25,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.WATCH_LIST,
+                            severity=AlertSeverity.WATCH_LIST,
+                            fused_probability=queen_fusion.fused_prob,
+                            active_modalities=queen_fusion.active_modalities,
+                            disagreement_score=queen_fusion.disagreement_score,
+                            corroborated=False,
+                            route_to_active_learning=True,
+                            recommended_action=(
+                                "Single-sensor brood/queen anomaly logged to watch_list "
+                                "(SMS suppressed to avoid unnecessary hive opening)."
+                            ),
+                            evidence={
+                                "sound_queen_hit": sound_queen_hit,
+                                "thermal_queen_hit": thermal_queen_hit,
+                                "vision_queen_cue_hit": vision_queen_cue_hit,
+                            },
+                        ),
+                    )
+                )
+            elif queen_fusion.disagreement_score >= self.DISAGREEMENT_THRESHOLD:
+                active_learning_flags.append(("queenless", queen_fusion))
+
+        # 8. Apisense Hive-Air Bio-Telemetry (Stasiowska et al., Sensors 2026: Chalkbrood & Nosema)
+        if hive_air is not None and hive_air.available:
+            air_ev: Dict[str, object] = {
+                "temp_p5_c": hive_air.temp_p5_c,
+                "temp_p10_c": hive_air.temp_p10_c,
+                "temp_p25_c": hive_air.temp_p25_c,
+                "humidity_p90_pct": hive_air.humidity_p90_pct,
+                "gas_resistance_z": hive_air.gas_resistance_z,
+                "voc_z": hive_air.voc_z,
+                "colony_strength_factor": hive_air.colony_strength_factor,
+                "confounder_discounted": hive_air.confounder_discounted,
+                "chalkbrood_trajectory": hive_air.chalkbrood_trajectory.value,
+                "nosema_trajectory": hive_air.nosema_trajectory.value,
+            }
+            if hive_air.chalkbrood_trajectory == AirTrajectoryState.ESCALATING_ALERT:
+                candidates.append(
+                    (
+                        55,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.CHALKBROOD_ALERT,
+                            severity=AlertSeverity.ADVISORY,
+                            fused_probability=hive_air.chalkbrood_risk,
+                            active_modalities=("hive_air",),
+                            disagreement_score=0.0,
+                            corroborated=True,
+                            route_to_active_learning=False,
+                            recommended_action=(
+                                f"Chalkbrood early warning (T_P10={hive_air.temp_p10_c}C, H_P90={hive_air.humidity_p90_pct}%): "
+                                "inspect bottom board for mummies, improve hive ventilation/sunlight, and reduce empty supers."
+                            ),
+                            clinical_disclosure=CLINICAL_DISCLOSURE,
+                            evidence=air_ev,
+                        ),
+                    )
+                )
+            elif hive_air.nosema_trajectory == AirTrajectoryState.ESCALATING_ALERT:
+                candidates.append(
+                    (
+                        54,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.NOSEMA_ALERT,
+                            severity=AlertSeverity.ADVISORY,
+                            fused_probability=hive_air.nosema_risk,
+                            active_modalities=("hive_air",),
+                            disagreement_score=0.0,
+                            corroborated=True,
+                            route_to_active_learning=False,
+                            recommended_action=(
+                                f"Nosemosis hive-air alert (VOC z={hive_air.voc_z}, Gas z={hive_air.gas_resistance_z}): "
+                                "confirm via microscopy/qPCR on 30-60 foragers and provide clean nutritional support."
+                            ),
+                            clinical_disclosure=CLINICAL_DISCLOSURE,
+                            evidence=air_ev,
+                        ),
+                    )
+                )
+            elif hive_air.chalkbrood_trajectory == AirTrajectoryState.WATCH_EARLY_EXPOSURE or (
+                hive_air.nosema_trajectory == AirTrajectoryState.WATCH_EARLY_EXPOSURE
+            ):
+                candidates.append(
+                    (
+                        25,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.WATCH_LIST,
+                            severity=AlertSeverity.WATCH_LIST,
+                            fused_probability=max(hive_air.chalkbrood_risk, hive_air.nosema_risk),
+                            active_modalities=("hive_air",),
+                            disagreement_score=0.0,
+                            corroborated=False,
+                            route_to_active_learning=True,
+                            recommended_action=(
+                                "Pre-symptomatic hive-air drift logged to Watch List; awaiting >=2-day persistence before alerting."
+                            ),
+                            evidence=air_ev,
+                        ),
+                    )
+                )
+            elif hive_air.chalkbrood_trajectory == AirTrajectoryState.CONFIRMED_RECOVERY or (
+                hive_air.nosema_trajectory == AirTrajectoryState.CONFIRMED_RECOVERY
+            ):
+                candidates.append(
+                    (
+                        15,
+                        FusionDecision(
+                            hive_id=hive_id,
+                            timestamp_s=timestamp_s,
+                            status=EventDecisionStatus.CONFIRMED_RECOVERY,
+                            severity=AlertSeverity.NONE,
+                            fused_probability=max(hive_air.chalkbrood_risk, hive_air.nosema_risk),
+                            active_modalities=("hive_air",),
+                            disagreement_score=0.0,
+                            corroborated=True,
+                            route_to_active_learning=False,
+                            recommended_action=(
+                                "Hive-air disease signal has remained below threshold for >=72h (confirmed recovery); "
+                                "avoid unnecessary follow-up treatments."
+                            ),
+                            evidence=air_ev,
+                        ),
+                    )
+                )
+
+        if candidates:
+            candidates.sort(key=lambda pair: pair[0], reverse=True)
+            return candidates[0][1]
+
+        all_fusions = [
+            ("robbing", rob_fusion),
+            ("disturbance", dist_fusion),
+            ("prime_swarm", swarm_fusion),
+            ("dearth_absconding", dearth_fusion),
+        ]
+        if not queen_suppressed:
+            all_fusions.append(("queenless", queen_fusion))
+
+        borderline = [
+            (name, res)
+            for name, res in all_fusions
+            if (self.BORDERLINE_LOW <= res.fused_prob < self.BORDERLINE_HIGH)
+            or (res.disagreement_score >= self.DISAGREEMENT_THRESHOLD)
+        ]
+        if borderline or active_learning_flags:
+            target_name, target_res = max(
+                borderline or active_learning_flags,
+                key=lambda item: max(item[1].fused_prob, item[1].disagreement_score),
+            )
+            return FusionDecision(
+                hive_id=hive_id,
+                timestamp_s=timestamp_s,
+                status=EventDecisionStatus.ACTIVE_LEARNING_QUEUE,
+                severity=AlertSeverity.ACTIVE_LEARNING,
+                fused_probability=target_res.fused_prob,
+                active_modalities=target_res.active_modalities,
+                disagreement_score=target_res.disagreement_score,
+                corroborated=False,
+                route_to_active_learning=True,
+                recommended_action=(
+                    f"Alarm suppressed ({target_name}): paired image and 15s audio "
+                    "queued for 1-tap farmer ground-truth verification."
+                ),
+                evidence={
+                    "flagged_pathway": target_name,
+                    "disagreement_score": round(target_res.disagreement_score, 3),
+                },
+            )
+
+        nominal_modalities = tuple(
+            m
+            for m, ok in (
+                ("vision", vision.available),
+                ("sound", sound.available),
+                ("thermal", thermal.available),
+                ("weight", weight.available),
+            )
+            if ok
+        )
+        healthy_evidence: Dict[str, object] = {
+            "wcraw_g_per_day": round(weight.wcraw_g_per_day, 1)
+            if weight.available
+            else None,
+            "wa_amplitude_kg": round(weight.wa_amplitude_kg, 3)
+            if weight.available
+            else None,
+            "thermoregulation_index": round(thermal.thermoregulation_index, 3)
+            if (thermal.available and thermal.thermoregulation_index is not None)
+            else None,
+            "active_queen_cells": active_queen_cells,
+        }
+        if queen_suppressed:
+            healthy_evidence["queenless_suppressed_by_visual_queen"] = True
+            healthy_evidence["suppression_days_remaining"] = queen_suppression_days_left
+
+        return FusionDecision(
+            hive_id=hive_id,
+            timestamp_s=timestamp_s,
+            status=EventDecisionStatus.HEALTHY,
+            severity=AlertSeverity.NONE,
+            fused_probability=0.0,
+            active_modalities=nominal_modalities,
+            disagreement_score=0.0,
+            corroborated=True,
+            route_to_active_learning=silent_retrain_on_queen_suppression,
+            recommended_action=(
+                "Acoustic queenless roaring suppressed by recent visual queen "
+                f"confirmation ({queen_suppression_days_left:.1f} days remaining); "
+                "clip queued silently for retraining."
+                if silent_retrain_on_queen_suppression
+                else "Nominal colony telemetry logged."
+            ),
+            evidence=healthy_evidence,
+        )

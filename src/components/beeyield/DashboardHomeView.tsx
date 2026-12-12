@@ -91,7 +91,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 'beeyield_harvests',
             ];
             staleKeys.forEach(k => localStorage.removeItem(k));
-        } catch {}
+        } catch { }
     }, []);
 
     const [selectedHarvest, setSelectedHarvest] = React.useState<Harvest | null>(null);
@@ -155,15 +155,15 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 const parsed = JSON.parse(cached);
                 if (Array.isArray(parsed) && parsed.length > 0) return parsed;
             }
-        } catch {}
+        } catch { }
         return [];
     }, [hivesQuery.data]);
 
     const getHivesForApiary = React.useCallback((apiary: Apiary) => {
         let matched = loadedHives.filter(
-            (h: Hive) => h.apiary_id === apiary.id || 
-                         (h.apiary_name && h.apiary_name.toLowerCase() === apiary.name.toLowerCase()) || 
-                         (h.apiary?.name && h.apiary.name.toLowerCase() === apiary.name.toLowerCase())
+            (h: Hive) => h.apiary_id === apiary.id ||
+                (h.apiary_name && h.apiary_name.toLowerCase() === apiary.name.toLowerCase()) ||
+                (h.apiary?.name && h.apiary.name.toLowerCase() === apiary.name.toLowerCase())
         );
 
         if (matched.length === 0 && (loadedApiaries.length === 1 || !apiary.id)) {
@@ -173,7 +173,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         return matched;
     }, [loadedHives, loadedApiaries.length]);
 
-    
+
 
     const userHarvests = React.useMemo(() => {
         if (!effectiveUser?.id) return [];
@@ -520,7 +520,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             const notes = String(i.notes || '').toLowerCase();
             return count > 2 || notes.includes('varroa');
         });
-        const highestVarroaCount = varroaInspection 
+        const highestVarroaCount = varroaInspection
             ? Number(varroaInspection.varroa_count ?? varroaInspection.varroa_mite_count ?? 3)
             : null;
         const hasVarroaIssue = !!varroaInspection;
@@ -1080,11 +1080,11 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     const apiaryHives = getHivesForApiary(a);
                                     const count = apiaryHives.length > 0 ? apiaryHives.length : (a.hive_count ?? 0);
                                     return (
-                                        <div 
-                                            key={a.id} 
+                                        <div
+                                            key={a.id}
                                             className="bg-white border border-neutral-200/90 rounded-xl p-3.5 hover:border-amber-300 transition-all shadow-xs group"
                                         >
-                                            <div 
+                                            <div
                                                 onClick={() => onTabChange('places')}
                                                 className="cursor-pointer"
                                             >
@@ -1200,8 +1200,8 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         </div>
                         <div className="p-4 space-y-2">
                             {loadedHives.slice(0, 8).map((h: Hive) => (
-                                <div 
-                                    key={h.id} 
+                                <div
+                                    key={h.id}
                                     onClick={() => onTabChange('inspections')}
                                     className="bg-white border border-neutral-200/90 rounded-xl p-3 cursor-pointer hover:border-amber-300 hover:bg-neutral-50 transition-all shadow-xs group"
                                 >
@@ -1237,8 +1237,8 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="p-4 space-y-2">
                             {batches.length > 0 ? (
                                 batches.slice(0, 5).map((b) => (
-                                    <div 
-                                        key={b.id} 
+                                    <div
+                                        key={b.id}
                                         onClick={() => onTabChange('harvests')}
                                         className="bg-white border border-neutral-200/90 rounded-xl p-3 flex items-center justify-between shadow-xs cursor-pointer hover:border-amber-300 hover:bg-neutral-50 transition-all"
                                     >

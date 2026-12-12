@@ -1,0 +1,36 @@
+"""PRD-05 Multimodal Bayesian Fusion & Telemetry Phenology Engine."""
+from ml.fusion.multimodal_fusion import (
+    AlertSeverity,
+    BayesianFusionResult,
+    BayesianLogOddsFuser,
+    CLINICAL_DISCLOSURE,
+    EventDecisionStatus,
+    FusionDecision,
+    HivePersistenceState,
+    ModalityEvidence,
+    MultimodalFusionEngine,
+    SoundObservation,
+    ThermalPhenology,
+    VisionObservation,
+    WeightPhenology,
+    compute_thermal_phenology,
+    compute_weight_phenology,
+)
+
+__all__ = [
+    "AlertSeverity",
+    "BayesianFusionResult",
+    "BayesianLogOddsFuser",
+    "CLINICAL_DISCLOSURE",
+    "EventDecisionStatus",
+    "FusionDecision",
+    "HivePersistenceState",
+    "ModalityEvidence",
+    "MultimodalFusionEngine",
+    "SoundObservation",
+    "ThermalPhenology",
+    "VisionObservation",
+    "WeightPhenology",
+    "compute_thermal_phenology",
+    "compute_weight_phenology",
+]
