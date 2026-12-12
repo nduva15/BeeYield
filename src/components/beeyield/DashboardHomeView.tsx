@@ -31,6 +31,11 @@ import {
     type DailyWeatherItem,
     type HourlyWeatherItem,
 } from '@/services/weatherService';
+import {
+    getAllHiveFrameSenseFlags,
+    subscribeToHiveFrameSenseFlags,
+    type HiveFrameSenseFlag,
+} from '@/services/frameSenseHiveFlagService';
 
 
 interface DashboardHomeViewProps {
@@ -315,7 +320,17 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         return { leftPct, widthPct };
     };
 
-    // Real user-logged inspection diagnostics (purging all synthetic mock data)
+    // Live FrameSense hive flags (auto-updated whenever any FrameSense analysis completes)
+    const [frameSenseFlags, setFrameSenseFlags] = React.useState<Record<string, HiveFrameSenseFlag>>(
+        () => getAllHiveFrameSenseFlags(),
+    );
+
+    React.useEffect(() => {
+        setFrameSenseFlags(getAllHiveFrameSenseFlags());
+        return subscribeToHiveFrameSenseFlags(setFrameSenseFlags);
+    }, []);
+
+    // Real user-logged inspection diagnostics + FrameSense hive issues (purging all synthetic mock data)
     const recentInspections = React.useMemo(() => {
         const queryList: any[] = inspectionsQuery.data || [];
         const localList: any[] = [];
@@ -332,7 +347,41 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             // non-blocking
         }
 
-        const combined = [...queryList, ...localList];
+        const frameSenseRecords: any[] = Object.values(frameSenseFlags).map((flag) => ({
+            id: `framesense-${flag.hiveId}-${flag.updatedAt}`,
+            hive_id: flag.hiveId,
+            hive_label: flag.hiveCode || loadedHives.find((h) => h.id === flag.hiveId)?.hive_code || 'Colony',
+            colony_health: flag.flagged
+                ? flag.severity === 'critical'
+                    ? 'Critical'
+                    : 'Flagged Issue'
+                : 'Healthy',
+            health_status: flag.flagged
+                ? flag.severity === 'critical'
+                    ? 'Critical'
+                    : 'Warning'
+                : 'Healthy',
+            varroa_count: flag.miteDetected ? Math.max(1, flag.miteCount) : 0,
+            varroa_sighting: flag.miteDetected
+                ? flag.varroaIlePct !== null
+                    ? `${flag.varroaIlePct.toFixed(1)}% ILE (${flag.miteCount} mite${flag.miteCount === 1 ? '' : 's'})`
+                    : `${Math.max(1, flag.miteCount)} Mite${flag.miteCount === 1 ? '' : 's'} Flagged`
+                : 'None Detected',
+            queen_status: flag.flags.some((f) => f.code === 'queen_swarm_risk')
+                ? 'Queen Cells Spotted'
+                : 'FrameSense Scanned',
+            queen_seen: !flag.flags.some((f) => f.code === 'queen_swarm_risk'),
+            notes: flag.summary,
+            ai_insights: flag.recommendedAction,
+            irregularities: flag.flags.map((f) => f.label),
+            flagged: flag.flagged,
+            isFrameSense: true,
+            inspected_on: flag.updatedAt.slice(0, 10),
+            created_at: flag.updatedAt,
+            user_id: user?.id,
+        }));
+
+        const combined = [...frameSenseRecords, ...queryList, ...localList];
         const userHiveIds = new Set(loadedHives.map(h => h.id));
         const userHiveCodes = new Set(loadedHives.map(h => (h.hive_code || '').toLowerCase()));
 
@@ -341,7 +390,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             const id = String(i.id || '');
             if (id.startsWith("insp-0") || id.startsWith("insp-kib-") || id === '') return false;
             if (user?.id && i.user_id && i.user_id !== user.id) return false;
-            if (loadedHives.length > 0 && i.hive_id) {
+            if (loadedHives.length > 0 && i.hive_id && !i.isFrameSense) {
                 const matchesHive = userHiveIds.has(i.hive_id) || userHiveCodes.has(String(i.hive_label || i.hive_code || '').toLowerCase());
                 if (!matchesHive && !i.user_id) return false;
             }
@@ -360,11 +409,14 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         }
 
         return deduped.sort((a, b) => {
+            // Surface flagged issues first, then newest timestamp
+            const flagDiff = Number(Boolean(b.flagged)) - Number(Boolean(a.flagged));
+            if (flagDiff !== 0) return flagDiff;
             const dateA = new Date(a.inspected_on || a.inspection_date || a.created_at || 0).getTime();
             const dateB = new Date(b.inspected_on || b.inspection_date || b.created_at || 0).getTime();
             return dateB - dateA;
         });
-    }, [inspectionsQuery.data, user?.id, loadedHives]);
+    }, [frameSenseFlags, inspectionsQuery.data, user?.id, loadedHives]);
 
     // Live Inspection Metrics computed strictly from real audits
     const inspectionMetrics = React.useMemo(() => {
@@ -387,7 +439,17 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         const issuesCount = recentInspections.filter(i => {
             const s = String(i.colony_health || i.health_status || '').toLowerCase();
             const miteCount = Number(i.varroa_count ?? i.varroa_mite_count ?? 0);
-            return s.includes('critical') || s.includes('risk') || s.includes('weak') || s.includes('queenless') || miteCount > 3;
+            return (
+                Boolean(i.flagged) ||
+                s.includes('critical') ||
+                s.includes('risk') ||
+                s.includes('weak') ||
+                s.includes('queenless') ||
+                s.includes('flagged') ||
+                s.includes('monitor') ||
+                s.includes('warning') ||
+                miteCount > 0
+            );
         }).length;
 
         const varroaTests = recentInspections.filter(i => typeof i.varroa_count === 'number' || typeof i.varroa_mite_count === 'number');
@@ -637,10 +699,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             const health = r.colony_health || r.health_status || 'Healthy';
                                             const isHealthy = health.toLowerCase().includes('good') || health.toLowerCase().includes('healthy') || health.toLowerCase().includes('optimal');
                                             const isCritical = health.toLowerCase().includes('critical') || health.toLowerCase().includes('risk') || health.toLowerCase().includes('fail');
-                                            const badgeClass = isCritical 
-                                                ? "bg-rose-50 border-rose-200 text-rose-700" 
-                                                : isHealthy 
-                                                    ? "bg-emerald-50 border-emerald-200 text-emerald-700" 
+                                            const badgeClass = isCritical
+                                                ? "bg-rose-50 border-rose-200 text-rose-700"
+                                                : isHealthy
+                                                    ? "bg-emerald-50 border-emerald-200 text-emerald-700"
                                                     : "bg-amber-50 border-amber-200 text-amber-700";
 
                                             const dateStr = r.inspected_on || r.inspection_date || (r.created_at ? r.created_at.slice(0, 10) : 'Recent');
@@ -649,23 +711,39 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             const honeyFrames = r.honey_frames;
                                             const totalFrames = r.total_frames ?? (hasBrood ? (Number(broodFrames) + Number(honeyFrames || 0)) : null);
                                             const queenStatus = r.queen_status || (r.queen_seen !== false ? 'Active Laying Queen' : 'Queen Not Sighted');
-                                            const varroaText = typeof r.varroa_count === 'number' 
-                                                ? `${r.varroa_count} Mites` 
-                                                : typeof r.varroa_mite_count === 'number' 
-                                                    ? `${r.varroa_mite_count} Mites` 
-                                                    : (r.varroa_sighting || 'Not Tested');
+                                            const varroaText = r.varroa_sighting
+                                                ? r.varroa_sighting
+                                                : typeof r.varroa_count === 'number'
+                                                    ? `${r.varroa_count} Mites`
+                                                    : typeof r.varroa_mite_count === 'number'
+                                                        ? `${r.varroa_mite_count} Mites`
+                                                        : 'Not Tested';
 
                                             return (
                                                 <div
                                                     key={r.id}
-                                                    onClick={() => onTabChange('inspections')}
-                                                    className="p-3.5 rounded-xl border border-neutral-200/90 bg-white hover:border-amber-300 hover:bg-neutral-50 transition-all cursor-pointer shadow-xs group"
+                                                    onClick={() => onTabChange(r.isFrameSense ? 'hives' : 'inspections')}
+                                                    className={cn(
+                                                        "p-3.5 rounded-xl border bg-white hover:border-amber-300 hover:bg-neutral-50 transition-all cursor-pointer shadow-xs group",
+                                                        r.flagged
+                                                            ? isCritical
+                                                                ? "border-rose-300 bg-rose-50/30"
+                                                                : "border-amber-300 bg-amber-50/30"
+                                                            : "border-neutral-200/90"
+                                                    )}
                                                 >
-                                                    <div className="flex items-center justify-between mb-2">
-                                                        <span className="font-mono font-black text-xs text-neutral-900 group-hover:text-amber-700 transition-colors">
-                                                            {hiveCode}
-                                                        </span>
-                                                        <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border", badgeClass)}>
+                                                    <div className="flex items-center justify-between gap-2 mb-2">
+                                                        <div className="flex items-center gap-1.5 min-w-0">
+                                                            <span className="font-mono font-black text-xs text-neutral-900 group-hover:text-amber-700 transition-colors truncate">
+                                                                {hiveCode}
+                                                            </span>
+                                                            {r.isFrameSense && (
+                                                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold shrink-0">
+                                                                    FrameSense
+                                                                </span>
+                                                            )}
+                                                        </div>
+                                                        <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0", badgeClass)}>
                                                             {health}
                                                         </span>
                                                     </div>
@@ -678,7 +756,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                         ) : totalFrames ? (
                                                             <div className="flex justify-between">
                                                                 <span>Setup:</span>
-                                                                <span className="font-semibold text-neutral-900">${totalFrames} Frames</span>
+                                                                <span className="font-semibold text-neutral-900">{totalFrames} Frames</span>
                                                             </div>
                                                         ) : null}
                                                         <div className="flex justify-between">
@@ -689,8 +767,13 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                         </div>
                                                         <div className="flex justify-between">
                                                             <span>Varroa / Pests:</span>
-                                                            <span className="font-semibold text-neutral-800">{varroaText}</span>
+                                                            <span className={cn("font-semibold", r.flagged ? "text-rose-700" : "text-neutral-800")}>{varroaText}</span>
                                                         </div>
+                                                        {r.flagged && r.notes && (
+                                                            <p className="pt-1 text-[11px] font-semibold text-rose-700 leading-snug">
+                                                                Issue: {r.notes}
+                                                            </p>
+                                                        )}
                                                     </div>
                                                     <div className="mt-2.5 pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px] text-neutral-500 font-mono">
                                                         <span>{dateStr}</span>

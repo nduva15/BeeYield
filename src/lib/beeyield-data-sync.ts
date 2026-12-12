@@ -18,6 +18,8 @@ export function notifyBeeYieldDataUpdated(scope: BeeYieldDataScope = "all"): voi
   if (scope === "all" || scope === "apiaries") {
     invalidate(["apiaries"]);
     invalidate(["beeyield", "apiaries"]);
+    invalidate(["apiary-live-weather"]);
+    invalidate(["weather"]);
   }
   if (scope === "all" || scope === "hives") {
     invalidate(["hives"]);

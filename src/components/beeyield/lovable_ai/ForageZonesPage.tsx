@@ -28,6 +28,7 @@ import { useDeviceId } from "@/hooks/use-device-id";
 import { supabase } from "@/integrations/supabase/client";
 import { beeyieldService } from "@/services/beeyieldService";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
+import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
@@ -484,12 +485,20 @@ Zone Notes: ${draft.notes || "None"}`;
     toast.info("Fetching GPS coordinates...");
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
         setDraft((prev) => ({
           ...prev,
-          latitude: pos.coords.latitude.toFixed(6),
-          longitude: pos.coords.longitude.toFixed(6),
+          latitude: lat.toFixed(6),
+          longitude: lon.toFixed(6),
         }));
-        toast.success("GPS location locked");
+        void syncGpsCoordinates({
+          latitude: lat,
+          longitude: lon,
+          apiaryId: draft.apiary_id || undefined,
+          source: "forage_zones",
+        });
+        toast.success("GPS coordinates locked & synced to your apiary");
       },
       (err) => {
         toast.error("Failed to acquire GPS position", { description: err.message });

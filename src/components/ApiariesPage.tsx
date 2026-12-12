@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useCallback, startTransition, useDeferredValue, memo, Suspense } from "react";
 import { createPortal } from "react-dom";
+import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import {
   X,
   Eye,
@@ -9489,13 +9490,22 @@ export default function ApiariesPage({
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lon = Number(pos.coords.longitude.toFixed(6));
           setFormData((prev) => ({
             ...prev,
-            latitude: Number(pos.coords.latitude.toFixed(4)),
-            longitude: Number(pos.coords.longitude.toFixed(4)),
+            latitude: lat,
+            longitude: lon,
           }));
           setIsDetectingGps(false);
-          toast.success(`GPS detected: ${pos.coords.latitude.toFixed(4)}, ${pos.coords.longitude.toFixed(4)}`);
+          void syncGpsCoordinates({
+            latitude: lat,
+            longitude: lon,
+            apiaryId: editingApiary?.id,
+            apiaryName: formData.name || editingApiary?.name,
+            source: "apiaries",
+          });
+          toast.success(`GPS synced & updated: ${lat.toFixed(4)}, ${lon.toFixed(4)}`);
         },
         () => {
           setIsDetectingGps(false);
@@ -9689,12 +9699,21 @@ export default function ApiariesPage({
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
+          const lat = Number(pos.coords.latitude.toFixed(6));
+          const lon = Number(pos.coords.longitude.toFixed(6));
           setFormData((prev) => ({
             ...prev,
-            latitude: Number(pos.coords.latitude.toFixed(4)),
-            longitude: Number(pos.coords.longitude.toFixed(4)),
+            latitude: lat,
+            longitude: lon,
           }));
-          toast.success("Live GPS coordinates detected from your device");
+          void syncGpsCoordinates({
+            latitude: lat,
+            longitude: lon,
+            apiaryId: editingApiary?.id,
+            apiaryName: formData.name || editingApiary?.name,
+            source: "apiaries",
+          });
+          toast.success("Live GPS coordinates detected & synced across your apiaries");
         },
         (err) => {
           toast.error(`Geolocation error: ${err.message}`);

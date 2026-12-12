@@ -33,6 +33,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { beeyieldService } from "@/services/beeyieldService";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
+import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -669,11 +670,18 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
     if ("geolocation" in navigator) {
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const newCoords = `${pos.coords.latitude.toFixed(3)}, ${pos.coords.longitude.toFixed(3)}`;
+          const lat = pos.coords.latitude;
+          const lon = pos.coords.longitude;
+          const newCoords = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
           setCoords(newCoords);
           setIsLocating(false);
-          void fetchAmbientWeather(pos.coords.latitude, pos.coords.longitude);
-          toast.success("Location synchronized for live Open-Meteo weather feed");
+          void fetchAmbientWeather(lat, lon);
+          void syncGpsCoordinates({
+            latitude: lat,
+            longitude: lon,
+            source: "hive_health",
+          });
+          toast.success("GPS coordinates updated & synchronized across your apiaries and live weather");
         },
         () => {
           setIsLocating(false);
