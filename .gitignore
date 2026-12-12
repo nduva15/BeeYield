@@ -114,6 +114,18 @@ release/
 !public/llms.txt
 !public/llms-full.txt
 *.log
+
+# Model Weights, Runtime Databases, K8s Secrets & Internal PRDs/Tools
+services/ml-api/weights/*.db
+services/ml-api/weights/*.pt
+services/ml-api/weights/*.onnx
+services/ml-api/weights/*.joblib
+k8s/secrets.yaml
+infra/k8s/beeyield-ai/cnpg/00-namespace-and-config.yaml
+docs/PRD_*.md
+docs/BEEVISION_*_PRD.md
+tools/kaggle_loader/
+tools/rust_scraper/
 *.json
 !package*.json
 !tsconfig*.json
