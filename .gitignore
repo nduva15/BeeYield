@@ -124,6 +124,11 @@ k8s/secrets.yaml
 infra/k8s/beeyield-ai/cnpg/00-namespace-and-config.yaml
 docs/PRD_*.md
 docs/BEEVISION_*_PRD.md
+docs/BeeYield-Grant-Proposal-*.pdf
+docs/beeyield-grant-proposal.md
+docs/FRAMESENSE_LAYER2_CELL_SPEC.md
+.claude/
+research/kaggle/
 tools/kaggle_loader/
 tools/rust_scraper/
 *.json
