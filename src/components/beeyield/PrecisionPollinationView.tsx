@@ -46,6 +46,8 @@ import { optimizeHivePlacementLocal, ForageZone } from '@/lib/pollinationOptimiz
 import { glass } from './GlassTheme';
 import { motion, AnimatePresence } from 'framer-motion';
 import { BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
+import { SiteMicroclimateTopographyBanner } from '@/components/beeyield/SiteMicroclimateTopographyBanner';
+import type { SiteMicroclimateSnapshot } from '@/lib/site-microclimate-topography';
 import { jsPDF } from 'jspdf';
 import { beePollinationData } from '@/data/beePollinationData';
 import { useHives } from '@/hooks/useHives';
@@ -271,6 +273,22 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
     const [loading, setLoading] = React.useState(true);
     const [mapCenter, setMapCenter] = React.useState<[number, number] | null>(null);
     const [zoom, setZoom] = React.useState(13);
+    const [siteSnapshot, setSiteSnapshot] = React.useState<SiteMicroclimateSnapshot | null>(null);
+    const [autoAppliedSite, setAutoAppliedSite] = React.useState(false);
+
+    const applyLiveSiteToPrecisionModel = React.useCallback((snap: SiteMicroclimateSnapshot, silent = false) => {
+        setSiteSnapshot(snap);
+        const nextForageModifier = Number(Math.min(1.2, Math.max(0.4, snap.combinedSiteMultiplier)).toFixed(2));
+        setCalcInputs((prev) => ({
+            ...prev,
+            forageCondition: nextForageModifier,
+        }));
+        if (!silent) {
+            toast.success(
+                `Applied live microclimate & topography (${Math.round(snap.temperatureC)}°C, VPD ${snap.vpdKpa.toFixed(2)} kPa, ${snap.topography.elevationM}m elev. → Forage Modifier ${Math.round(nextForageModifier * 100)}%)`
+            );
+        }
+    }, []);
 
     const MapController = ({
         center,
@@ -970,6 +988,20 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                 }
             />
 
+            {/* Live Site Microclimate, Copernicus 90m DEM Topography & Anomaly Guard */}
+            <SiteMicroclimateTopographyBanner
+                latitude={apiaryCenter?.[0] ?? null}
+                longitude={apiaryCenter?.[1] ?? null}
+                onSnapshotReady={(snap) => {
+                    setSiteSnapshot(snap);
+                    if (!autoAppliedSite) {
+                        setAutoAppliedSite(true);
+                        applyLiveSiteToPrecisionModel(snap, true);
+                    }
+                }}
+                onApplyLiveToModel={(snap) => applyLiveSiteToPrecisionModel(snap, false)}
+            />
+
             <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1.15fr_0.9fr] gap-4">
                 <div className={cn(glass.card, "p-4 bg-muted/ border-[#1B9157]/10 shadow-sm")}>
                     <div className="flex items-center justify-between mb-3">
@@ -1018,6 +1050,12 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                         <div>
                             <p className="text-[11px] font-bold uppercase tracking-wide text-white/50">Model status</p>
                             <p className="text-sm font-bold tracking-tight">{dashboardLoading ? 'Syncing pollination backend...' : metrics.recommendation}</p>
+                            {siteSnapshot && (
+                                <p className="text-[11px] text-white/70 mt-0.5">
+                                    {siteSnapshot.topography.elevationM}m · {siteSnapshot.topography.landform.replace('_', ' ')} · VPD {siteSnapshot.vpdKpa.toFixed(2)} kPa
+                                    {siteSnapshot.anomalies.length > 0 ? ` · ${siteSnapshot.anomalies.length} active anomal${siteSnapshot.anomalies.length === 1 ? 'y' : 'ies'}` : ''}
+                                </p>
+                            )}
                         </div>
                         <div className="text-right">
                             <p className="text-[11px] font-bold text-white/40 uppercase tracking-wide">Efficacy</p>

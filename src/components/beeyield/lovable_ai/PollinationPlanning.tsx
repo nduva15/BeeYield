@@ -17,6 +17,8 @@ import {
   type ScientificCropSpec,
   type YieldProofResult,
 } from "@/lib/pollinationScience";
+import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
+import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
 
 function generateScientificPollinationPlan({
   crop,
@@ -28,6 +30,7 @@ function generateScientificPollinationPlan({
   competingFloraPct,
   selectedBuffers,
   proof,
+  siteSnapshot,
 }: {
   crop: ScientificCropSpec;
   acres: number;
@@ -38,10 +41,23 @@ function generateScientificPollinationPlan({
   competingFloraPct: number;
   selectedBuffers: string[];
   proof: YieldProofResult;
+  siteSnapshot?: SiteMicroclimateSnapshot | null;
 }): string {
   const ha = (acres * 0.404686).toFixed(1);
   const dropSpacing = Math.round(crop.decayLambdaM * 1.45);
   const totalCost = proof.hiveInvestmentUsd;
+  const topoLine = siteSnapshot
+    ? `\n**Site Topography & Microclimate (Copernicus 90m DEM + Open-Meteo)**: **${siteSnapshot.topography.elevationM} m** elevation · **${siteSnapshot.topography.slopePct}%** slope (${siteSnapshot.topography.aspectCardinal}) · **${siteSnapshot.topography.landform.replace("_", " ")}** · VPD **${siteSnapshot.vpdKpa.toFixed(2)} kPa** · RH **${Math.round(siteSnapshot.relativeHumidityPct)}%** · Wind gusts **${Math.round(siteSnapshot.windGustsKmh)} km/h** · Site Factor **${Math.round(siteSnapshot.combinedSiteMultiplier * 100)}%**`
+    : "";
+  const anomalyBlock =
+    siteSnapshot && siteSnapshot.anomalies.length > 0
+      ? `\n\n#### Active Site Microclimate & Topographic Anomalies\n${siteSnapshot.anomalies
+          .map((a) => `* **[${a.severity.toUpperCase()}] ${a.title}**: ${a.detail} → *Action:* ${a.mitigation}`)
+          .join("\n")}`
+      : "";
+  const entranceAdvice = siteSnapshot
+    ? siteSnapshot.topography.recommendedEntranceBearing
+    : "East / South-East (110°–125°) away from prevailing wind for 30–45 min earlier morning flight";
 
   return `### Scientific Pollination Deployment Plan: ${crop.name} (${crop.scientificName})
 
@@ -49,14 +65,14 @@ function generateScientificPollinationPlan({
 **Klein et al. (2007) Pollination Dependency ($D$)**: **${crop.dependencyD}** (${crop.dependencyTier}) | **Reference**: *${crop.citation}*  
 **Recommended Stocking (≥90% Stigmatic Saturation)**: **${proof.optimalHivesFor90Saturation} hives** (${(proof.optimalHivesFor90Saturation / Math.max(0.1, acres * 0.404686)).toFixed(1)} hives/ha)  
 **Projected Yield Lift**: **+${proof.yieldLiftPct}%** (95% ecological CI: **+${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%**; **+${proof.totalYieldGainKg.toLocaleString()} kg** total crop gain)  
-**Biophysical Modifiers**: Thermal $\\eta_T$ = **${proof.etaTemp}** (${ambientTempC}°C) · Wind $\\eta_W$ = **${proof.etaWind}** (${windKmh} km/h) · Floral Competition $\\eta_C$ = **${proof.etaCompetition}** (${competingFloraPct}% simultaneous weed bloom)
+**Biophysical Modifiers**: Thermal $\\eta_T$ = **${proof.etaTemp}** (${ambientTempC}°C) · Wind $\\eta_W$ = **${proof.etaWind}** (${windKmh} km/h) · Floral Competition $\\eta_C$ = **${proof.etaCompetition}** (${competingFloraPct}% simultaneous weed bloom)${topoLine}${anomalyBlock}
 
 ---
 
 #### 1. Bloom Synchrony & Exponential-Decay Placement (Cunningham 2016)
 * **Introduction Trigger**: Deploy colonies at **${crop.introBloomPct}**. Introducing before 10% bloom locks scout bees onto competing weeds; introducing after 25% sacrifices primary king-bloom fruit sizing.
 * **Drop Spacing**: Space clusters of **4–8 hives** every **${dropSpacing} m** ($\\le 1.45 \\times \\lambda$, where $\\lambda = ${crop.decayLambdaM}\\text{ m}$) so inner rows stay above 75% stigmatic saturation (**${proof.realizedVisitsPerFlower} / ${crop.visitsFor95Set} visits/flower**).
-* **Entrance Orientation & Microclimate**: Orient entrances **East / South-East (110°–125°)** away from prevailing wind for 30–45 min earlier morning flight. Elevate hives 20 cm on greased ant-guard stands and place shaded water stations within 40 m.
+* **Entrance Orientation & Microclimate**: ${entranceAdvice}. Elevate hives 20 cm on greased ant-guard stands and place shaded water stations within 40 m.
 
 ---
 
@@ -101,6 +117,19 @@ export default function PollinationPlanning({
   ]);
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
+  const [siteSnapshot, setSiteSnapshot] = useState<SiteMicroclimateSnapshot | null>(null);
+  const [autoAppliedSite, setAutoAppliedSite] = useState(false);
+
+  const applySiteSnapshot = (snap: SiteMicroclimateSnapshot, silent = false) => {
+    setSiteSnapshot(snap);
+    setAmbientTempC(Math.round(snap.temperatureC));
+    setWindKmh(Math.round(snap.windKmh * snap.topography.windExposureMultiplier));
+    if (!silent) {
+      toast.success(
+        `Applied live site weather (${Math.round(snap.temperatureC)}°C, ${Math.round(snap.windKmh * snap.topography.windExposureMultiplier)} km/h effective wind, ${snap.topography.elevationM}m elev.)`,
+      );
+    }
+  };
 
   const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
 
@@ -147,6 +176,7 @@ export default function PollinationPlanning({
         competingFloraPct,
         selectedBuffers,
         proof,
+        siteSnapshot,
       });
       const words = plan.split(/(\s+)/);
       let acc = "";
@@ -164,7 +194,11 @@ Use ONLY these computed biophysical metrics:
 - Optimal hives for >=90% saturation: ${proof.optimalHivesFor90Saturation} hives (${framesPerHive} frames/hive)
 - Active foragers/ha: ${proof.activeForagersPerHa}, Stigmatic saturation: ${Math.round(proof.stigmaticSaturation * 100)}%
 - Yield lift: +${proof.yieldLiftPct}% (95% CI +${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%), +${proof.totalYieldGainKg} kg, ROI=${proof.netRoiRatio}x
-- Off-season buffer flora: ${selectedBuffers.join(", ") || "none"}, Competing weed pressure: ${competingFloraPct}%
+- Off-season buffer flora: ${selectedBuffers.join(", ") || "none"}, Competing weed pressure: ${competingFloraPct}%${
+      siteSnapshot
+        ? `\n- Live Site Topography & Microclimate: ${siteSnapshot.topography.elevationM}m elevation, ${siteSnapshot.topography.slopePct}% slope (${siteSnapshot.topography.aspectCardinal}), landform=${siteSnapshot.topography.landform}, VPD=${siteSnapshot.vpdKpa.toFixed(2)} kPa, RH=${Math.round(siteSnapshot.relativeHumidityPct)}%, wind gusts=${Math.round(siteSnapshot.windGustsKmh)} km/h, active anomalies=${siteSnapshot.anomalies.map((a) => a.title).join("; ") || "none"}`
+        : ""
+    }
 Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buffers, (3) Pesticide spray-safety interlock & physical verification, (4) ROI.`;
 
     try {
@@ -250,6 +284,18 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
             </button>
           )}
         </div>
+
+        {/* Live Site Microclimate, Copernicus DEM Topography & Anomaly Guard */}
+        <SiteMicroclimateTopographyBanner
+          onSnapshotReady={(snap) => {
+            setSiteSnapshot(snap);
+            if (!autoAppliedSite) {
+              setAutoAppliedSite(true);
+              applySiteSnapshot(snap, true);
+            }
+          }}
+          onApplyLiveToModel={(snap) => applySiteSnapshot(snap, false)}
+        />
 
         {/* Inputs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-2xl border border-border bg-card">

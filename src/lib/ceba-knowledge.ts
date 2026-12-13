@@ -105,6 +105,29 @@ const KNOWLEDGE_TRIGGERS = [
   "oxalic acid",
   "formic acid",
   "thymol",
+  "bloom calendar",
+  "east africa bloom",
+  "kenya bloom",
+  "miombo",
+  "brachystegia",
+  "julbernardia",
+  "croton",
+  "grevillea",
+  "schefflera",
+  "vernonia",
+  "guizotia",
+  "vitellaria",
+  "shea",
+  "parkia",
+  "fynbos",
+  "meliponula",
+  "hypotrigona",
+  "refractometer",
+  "brix",
+  "ippm",
+  "spray safety",
+  "barometric",
+  "storm rush",
 ];
 
 export function isClientPersonalAccountQuery(query: string): boolean {
@@ -248,6 +271,50 @@ Roughly **75% of leading food crops** depend on animal pollination (**$235B–$5
 | **Macadamia** | 4.0–8.0 | 10.0–20.0 | 8 frames | 21–35 days |
 | **Apples / Coffee** | 1.0–2.0 | 2.5–5.0 | 5–6 frames | 7–14 days |
 | **Watermelon / Cucumber** | 1.0–3.0 | 2.5–7.5 | 6 frames | 30–60 days |`,
+  },
+  {
+    match: [
+      "east africa bloom",
+      "kenya bloom",
+      "africa bloom",
+      "bloom calendar",
+      "miombo",
+      "croton",
+      "grevillea",
+      "schefflera",
+      "fynbos",
+      "shea",
+      "kalenda ya maua",
+    ],
+    answer: `### 🌍 Africa & East Africa Melliferous Bloom & Honey Flow Calendar
+
+| Region & System | Peak Bloom & Flow Windows | Flagship Melliferous Flora | Management & Harvest Timing |
+|:---|:---|:---|:---|
+| **Kenya Bimodal (Long Rains *Masika*)** | **Mar–Jun** | *Coffea arabica* (Mar 1–2 wk burst), *Grevillea robusta* (Mar–Apr), *Croton megalocarpus* (May–Jun), *Eucalyptus* (Jun), Sunflower | High swarm risk Mar–Apr (add supers / split); **1st Major Harvest May–Jun** (>=75–85% capped, <18.5% moisture). |
+| **Kenya Bimodal (Short Rains *Vuli* & ASALs)** | **Sep–Dec** | *Mangifera indica* (Jul–Oct), *Bidens pilosa* (Sep–Nov), *Acacia mellifera* / *A. tortilis* (Baringo, Kitui, Kibwezi, Makueni), 2nd Sunflower | **2nd Major Harvest Nov–Dec**; leave 50% stores ahead of **Jan–Feb** *kiangazi* dearth. |
+| **Tanzania Miombo Woodlands** | **Nov–Jan** & **Apr–Jun** | *Brachystegia* (Dark Miombo), *Julbernardia globiflora* (Light Miombo), *Isoberlinia* (Tabora, Katavi, Kigoma, Rukwa) | Two major organic woodland flows; harvest capped comb only (<18.5% moisture). |
+| **Ethiopia (Tigray vs. Kaffa Forest)** | **Sep–Dec** (Tigray) / **Jan, Mar, Apr, Jun** (Kaffa) | Tigray: *Guizotia abyssinica* (Noug) & *Bidens*. Kaffa: Jan *Vernonia* → Mar *Coffee* → Apr *Schefflera abyssinica* → Jun *Croton macrostachyus* | Guard against Jan–Jun Tigray dearth; separate sequential Kaffa monoflorals. |
+| **West Africa Savanna (Dry-Season Flow)** | **Oct–Apr** | *Adansonia digitata* (Baobab Oct–Dec), *Parkia biglobosa* (Nov–Feb), *Vitellaria paradoxa* (Shea Dec–Mar), *Anacardium occidentale* (Cashew Jan–Apr) | Deep-taproot trees drive dry-season honey flows; cashew bees boost nut set +30–50%. |
+| **Southern Africa (Fynbos & Citrus)** | **Feb–May**, **Apr–Oct**, **Aug–Oct** | *Eucalyptus* (Feb–May), Cape *Erica*/*Protea* Fynbos (Apr–Oct winter), *Citrus* (Aug–Oct spring) | Stock 2–5 hives/ha on spring citrus; Fynbos sustains Western Cape winter colonies. |`,
+  },
+  {
+    match: [
+      "honey harvesting",
+      "refractometer",
+      "capping percentage",
+      "fermentation",
+      "when to harvest",
+      "harvest ready",
+      "codex moisture",
+    ],
+    answer: `### 🍯 African Tropical Honey Harvesting & Refractometer QC Protocol
+
+1. **Timing:** Harvest immediately at the tail end of the main flow (e.g., May–Jun / Nov–Dec in Kenya) before rains dilute uncapped nectar or dearth triggers consumption.
+2. **75–85% Wax Capping Rule:** Only extract combs **>=75–85% sealed** with wax cappings.
+3. **Refractometer Moisture Limits:**
+   * **Target Export / KEBS / EAS 36:** **16.0% – 18.5% moisture** (~80–82.5 °Bx).
+   * **Codex Alimentarius Hard Ceiling:** **20.0%**. Above **19.0%**, osmophilic yeasts ferment honey (especially in humid Lake Victoria / Coastal zones).
+4. **Ethical 50/50 & Brood-Safe Rule:** Never cut brood comb; leave **>=50% stores** ahead of dry-season dearths to prevent *Apis mellifera scutellata* absconding.`,
   },
 ];
 

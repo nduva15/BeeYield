@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
-import { X, Microscope, Play, Save } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { X, Microscope, Play, Save, ShieldCheck } from "lucide-react";
 import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
+import { saveVarroaGateSnapshot } from "@/lib/colony-health-pollination-gate";
 
 // ===== Beeyield's Varroa Simulator =====
 // Three modes: deterministic (logistic), stochastic (daily), scenario comparison.
@@ -56,12 +57,14 @@ export interface VarroaSimulatorProps {
   isOpen?: boolean;
   onClose?: () => void;
   embedded?: boolean;
+  onTabChange?: (tab: string, message?: string) => void;
 }
 
 export default function VarroaSimulator({
   isOpen = true,
   onClose,
   embedded = false,
+  onTabChange,
 }: VarroaSimulatorProps) {
   const deviceId = useDeviceId();
   const [mode, setMode] = useState<"det" | "sto" | "scenario">("det");
@@ -80,6 +83,22 @@ export default function VarroaSimulator({
   const scenarioResults = useMemo(() => STRATEGIES.map((s) => ({ name: s.name, data: simulateDeterministic(days, m0, growth / 100, carry, s.treatments) })), [days, m0, growth, carry]);
 
   const peakLoad = (data: { load: number }[]) => Math.max(...data.map((d) => d.load));
+
+  useEffect(() => {
+    const activeSeries = mode === "sto" ? stoResult : detResult;
+    const latestPoint = activeSeries[activeSeries.length - 1];
+    const peak =
+      mode === "scenario"
+        ? Math.max(...scenarioResults.map((s) => peakLoad(s.data)))
+        : peakLoad(activeSeries);
+    saveVarroaGateSnapshot({
+      currentLoadPct: latestPoint?.load ?? 0.6,
+      peakLoadPct: peak,
+      projectedBees: latestPoint?.bees ?? 30000,
+      treatmentCount: treatments.length,
+      mode,
+    });
+  }, [mode, detResult, stoResult, scenarioResults, treatments.length]);
 
   const addTreatment = () => setTreatments([...treatments, { day: 100, knockdownPct: 85, label: `Treatment ${treatments.length + 1}` }]);
   const removeTreatment = (i: number) => setTreatments(treatments.filter((_, j) => j !== i));
@@ -115,7 +134,20 @@ export default function VarroaSimulator({
             </p>
           </div>
         </div>
-        <div className="flex items-center gap-2 self-end sm:self-auto">
+        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Synced to Pollination Health Gate
+          </span>
+          {onTabChange && (
+            <button
+              type="button"
+              onClick={() => onTabChange("pollination-engine")}
+              className="px-3 py-2 rounded-xl border border-border bg-background hover:border-emerald-500/50 text-xs font-semibold"
+            >
+              Pollination Planner
+            </button>
+          )}
           <button
             onClick={save}
             className="px-3.5 py-2 rounded-xl border border-honey/40 bg-honey/10 text-honey hover:bg-honey/20 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"

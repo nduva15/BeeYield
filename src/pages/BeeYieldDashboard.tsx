@@ -403,7 +403,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'sound-analysis':
             case 'acoustic-spectral': return renderEmbedded(<SoundAnalysis isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'varroa':
-            case 'varroa-simulator': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'varroa-simulator': return renderEmbedded(<VarroaSimulator isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'hive-health':
             case 'sensor-vitals': return renderEmbedded(<HiveHealthDashboard isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'system-diagnostics':
@@ -426,7 +426,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'bloom-phenology': return renderEmbedded(<BloomPhenologyEmbed isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'flight-map':
             case 'flight-mapping-tactical':
-            case 'flight-tracker': return <FlightMapView />;
+            case 'flight-tracker': return <FlightMapView onTabChange={handleTabChange} />;
             case 'site-reports-tactical': return <PollinationReports />;
             case 'sensor-alerts':
             case 'alerts': return renderEmbedded(<AlertsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);

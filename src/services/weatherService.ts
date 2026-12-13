@@ -26,6 +26,11 @@ export interface LiveWeatherData {
   currentTemp: number;
   currentHumidity: number;
   currentWind: number;
+  currentPressureHpa?: number;
+  pressureDelta3hHpa?: number;
+  pressureTrend?: "rising" | "steady" | "falling" | "rapid_drop";
+  currentPrecipMm?: number;
+  next24hRainMm?: number;
   weatherCode: number;
   conditionText: string;
   todayMin: number;
@@ -201,7 +206,7 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 6000);
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m&hourly=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&forecast_days=7&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,surface_pressure,precipitation&hourly=temperature_2m,weather_code,surface_pressure,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum&forecast_days=7&timezone=auto`;
 
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -269,10 +274,60 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
       }
     }
 
+    // Compute 3-hour barometric pressure delta & next-24h rain volume from hourly series
+    const currentPressureHpa =
+      typeof current.surface_pressure === "number" ? Number(current.surface_pressure.toFixed(1)) : undefined;
+    let pressureDelta3hHpa: number | undefined;
+    let pressureTrend: "rising" | "steady" | "falling" | "rapid_drop" | undefined;
+    let next24hRainMm: number | undefined;
+
+    if (hourly?.time && Array.isArray(hourly.time)) {
+      const nowMs = Date.now();
+      let currentIdx = -1;
+      for (let i = 0; i < hourly.time.length; i++) {
+        const tMs = Date.parse(hourly.time[i]);
+        if (Number.isFinite(tMs) && tMs >= nowMs - 45 * 60 * 1000) {
+          currentIdx = i;
+          break;
+        }
+      }
+      if (currentIdx >= 0 && Array.isArray(hourly.surface_pressure)) {
+        const pNow = hourly.surface_pressure[currentIdx];
+        const pPrev = hourly.surface_pressure[Math.max(0, currentIdx - 3)];
+        const pNext = hourly.surface_pressure[Math.min(hourly.surface_pressure.length - 1, currentIdx + 3)];
+        const delta =
+          typeof pNext === "number" && typeof pNow === "number"
+            ? Number((pNext - pNow).toFixed(1))
+            : typeof pNow === "number" && typeof pPrev === "number"
+              ? Number((pNow - pPrev).toFixed(1))
+              : undefined;
+        if (delta !== undefined) {
+          pressureDelta3hHpa = delta;
+          if (delta <= -3.0) pressureTrend = "rapid_drop";
+          else if (delta <= -1.0) pressureTrend = "falling";
+          else if (delta >= 1.0) pressureTrend = "rising";
+          else pressureTrend = "steady";
+        }
+      }
+      if (currentIdx >= 0 && Array.isArray(hourly.precipitation)) {
+        let rainSum = 0;
+        for (let i = currentIdx; i < Math.min(hourly.precipitation.length, currentIdx + 24); i++) {
+          const val = Number(hourly.precipitation[i]);
+          if (Number.isFinite(val)) rainSum += val;
+        }
+        next24hRainMm = Number(rainSum.toFixed(1));
+      }
+    }
+
     return {
       currentTemp: Math.round(current.temperature_2m),
       currentHumidity: Math.round(current.relative_humidity_2m),
       currentWind: Math.round(current.wind_speed_10m),
+      currentPressureHpa,
+      pressureDelta3hHpa,
+      pressureTrend,
+      currentPrecipMm: typeof current.precipitation === "number" ? Number(current.precipitation.toFixed(1)) : undefined,
+      next24hRainMm: next24hRainMm ?? (typeof daily?.precipitation_sum?.[0] === "number" ? Number(daily.precipitation_sum[0].toFixed(1)) : undefined),
       weatherCode: currentCode,
       conditionText: meta.text,
       todayMin,

@@ -46,6 +46,7 @@ import {
   type LinkedBloomPhenology,
   type LinkedPollinationScenario,
 } from "@/lib/bloom-pollination-bridge";
+import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
 
 export interface HiveWeatherSummary {
   apiaryId: string;
@@ -503,7 +504,12 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
       relativeHumidityPct: firstWeather?.outsideHumidity ?? scenario?.relativeHumidityPct ?? 55,
       framesPerHive: scenario?.framesPerHive ?? 8,
     });
+    const healthGate = evaluateColonyHealthGate({
+      iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
+      iotDevicesSynced: ctx.syncedDevices.length,
+    });
     const pollinationLines = [
+      `• **Healthy Bees = Healthy Pollination Gate**: ${healthGate.gradeLabel} | η_health=${healthGate.healthMultiplier} (${healthGate.effectiveForcePct}% effective pollination force) | Varroa Simulator Load: ${healthGate.varroaLoadPct}% (peak ${healthGate.varroaPeakPct}%) | FrameSense Brood: ${healthGate.frameSense.avgBroodAreaPct !== null ? `${healthGate.frameSense.avgBroodAreaPct}% (${healthGate.frameSense.inspectionCount} scans)` : "Pending scan"} | Synced IoT: ${healthGate.iotDevicesSynced}`,
       bloom
         ? `• **Linked Bloom Phenology**: ${bloom.cropName} | Stage: ${bloom.stageLabel} | Intensity: ${bloom.intensity}% | Region: ${bloom.region} | Window: ${bloom.bloomStart || "TBD"} -> Peak ${bloom.peakBloom || "TBD"} -> End ${bloom.bloomEnd || "TBD"} | Action: ${bloom.deploymentAction}`
         : `• **Bloom Phenology Baseline (${activeCrop.name})**: ${activePheno.eastAfricaBloomWindow} | Intro trigger: ${activeCrop.introBloomPct} | Diurnal peak: ${activePheno.diurnalAnthesisWindow}`,
@@ -718,11 +724,18 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
       relativeHumidityPct,
       framesPerHive,
     });
+    const healthGate = evaluateColonyHealthGate({
+      iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
+      iotDevicesSynced: ctx.syncedDevices.length,
+    });
+    const effectiveHealthyFrames = Number(
+      Math.max(3, framesPerHive * healthGate.healthMultiplier).toFixed(1)
+    );
     const proof = computeScientificYieldProof({
       crop: matchedCrop,
       hectares,
       hives: deployedHives,
-      framesPerHive,
+      framesPerHive: effectiveHealthyFrames,
       ambientTempC,
       windKmh,
       competingFloraPressure: (scenario?.competingFloraPct ?? 20) / 100,
@@ -741,6 +754,7 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
 | **Stigmatic Saturation & Yield Lift** | **${Math.round(proof.stigmaticSaturation * 100)}%** · **+${proof.yieldLiftPct}% yield lift** (95% CI: +${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%) | Garibaldi et al. (2013/2016) · **+${proof.totalYieldGainKg.toLocaleString()} kg** est. |
 | **A. m. scutellata Flight Envelope** | **${flight.flightStatus.toUpperCase()} (${flight.flightScorePct}/100)** · **${flight.effectiveFlightHoursPerDay} h/day** | ${ambientTempC}°C (η_T=${flight.etaTemp}), ${windKmh} km/h wind (η_W=${flight.etaWind}), ${relativeHumidityPct}% RH (η_RH=${flight.etaHumidity}) |
 | **Precision Hive Placement** | Space clusters **≤${flight.optimalClusterSpacingM} m** apart · 80% reach **${flight.effectiveForagingRadiusM} m** | Cunningham (2016) V(d)=V₀·e^(−d/λ) · Face ESE/SE **115°–135°** |
+| **Colony Health Gate (Varroa + FrameSense + IoT)** | **${healthGate.gradeLabel}** (η_health=${healthGate.healthMultiplier}, **${healthGate.effectiveForcePct}% force**) | Varroa **${healthGate.varroaLoadPct}%** · FrameSense brood **${healthGate.frameSense.avgBroodAreaPct !== null ? `${healthGate.frameSense.avgBroodAreaPct}%` : "Scan needed"}** · **${healthGate.iotDevicesSynced} IoT** |
 
 ---
 

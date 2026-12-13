@@ -120,6 +120,7 @@ import {
   saveLinkedPollinationScenario,
 } from '@/lib/bloom-pollination-bridge';
 import { computeForageFlightBiophysics } from '@/lib/pollinationScience';
+import { ColonyHealthPollinationGateCard } from './ColonyHealthPollinationGateCard';
 import { cn } from '@/lib/utils';
 import { resolveTargetFpa } from '@/lib/pollinationInsights';
 import { glass, PageHeader } from './GlassTheme';
@@ -713,6 +714,7 @@ Required sections:
             </div>
           )}
         </div>
+        <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
           <div className="p-2.5 rounded-xl bg-background/80 border border-border">
             <div className="text-[10px] uppercase text-muted-foreground">Yield Lift (95% CI)</div>

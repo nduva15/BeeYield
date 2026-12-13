@@ -27,6 +27,11 @@ import {
   subscribeBloomPollinationSync,
   type LinkedBloomPhenology,
 } from "@/lib/bloom-pollination-bridge";
+import { ColonyHealthPollinationGateCard } from "@/components/beeyield/ColonyHealthPollinationGateCard";
+import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
+import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
+import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
+import { beeyieldService } from "@/services/beeyieldService";
 
 export default function PollinationCalcs({
   isOpen,
@@ -59,6 +64,38 @@ export default function PollinationCalcs({
   );
   const [aiNarrative, setAiNarrative] = useState("");
   const [loadingAi, setLoadingAi] = useState(false);
+  const [siteSnapshot, setSiteSnapshot] = useState<SiteMicroclimateSnapshot | null>(null);
+  const [autoAppliedSite, setAutoAppliedSite] = useState(false);
+  const [userRegistryHiveCount, setUserRegistryHiveCount] = useState<number | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    beeyieldService
+      .getHives()
+      .then((hives) => {
+        if (active && Array.isArray(hives) && hives.length > 0) {
+          setUserRegistryHiveCount(hives.length);
+        }
+      })
+      .catch(() => {
+        // non-blocking if user is unauthenticated or offline
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const applySiteSnapshot = (snap: SiteMicroclimateSnapshot, silent = false) => {
+    setSiteSnapshot(snap);
+    setAmbientTempC(Math.round(snap.temperatureC));
+    setWindKmh(Math.round(snap.windKmh * snap.topography.windExposureMultiplier));
+    setRelativeHumidityPct(Math.round(snap.relativeHumidityPct));
+    if (!silent) {
+      toast.success(
+        `Applied live weather & terrain (${Math.round(snap.temperatureC)}°C, ${Math.round(snap.relativeHumidityPct)}% RH, VPD ${snap.vpdKpa.toFixed(2)} kPa, ${snap.topography.elevationM}m elev.)`,
+      );
+    }
+  };
 
   useEffect(() => {
     return subscribeBloomPollinationSync(() => {
@@ -80,11 +117,15 @@ export default function PollinationCalcs({
       relativeHumidityPct,
       framesPerHive,
     });
+    const healthGate = evaluateColonyHealthGate();
+    const effectiveHealthyFrames = Number(
+      Math.max(3, framesPerHive * healthGate.healthMultiplier).toFixed(1)
+    );
     const proof = computeScientificYieldProof({
       crop,
       hectares,
       hives: currentHives,
-      framesPerHive,
+      framesPerHive: effectiveHealthyFrames,
       ambientTempC,
       windKmh,
       competingFloraPressure: competingFloraPct / 100,
@@ -164,7 +205,11 @@ export default function PollinationCalcs({
     setAiNarrative("");
     const p = calc.proof;
     const prompt = `You are a pollination scientist and contracting agronomist. Given verified biophysical outputs:
-Crop: ${crop.name} (${crop.scientificName}), Klein Dependency D=${crop.dependencyD}, V95=${crop.visitsFor95Set} visits/flower, Area=${hectares} ha, Deployed=${currentHives} hives (${framesPerHive} frames/hive), Optimal for 90% saturation=${p.optimalHivesFor90Saturation} hives, Gap=${calc.gap}, Temp=${ambientTempC}°C (eta_temp=${p.etaTemp}), Wind=${windKmh} km/h (eta_wind=${p.etaWind}), Competing flora=${competingFloraPct}% (eta_comp=${p.etaCompetition}), Realized visits/flower=${p.realizedVisitsPerFlower}, Stigmatic saturation=${Math.round(p.stigmaticSaturation * 100)}%, Yield lift=+${p.yieldLiftPct}% (95% CI ${p.yieldLiftLowPct}–${p.yieldLiftHighPct}%), Net ROI=${calc.netRoi}x.
+Crop: ${crop.name} (${crop.scientificName}), Klein Dependency D=${crop.dependencyD}, V95=${crop.visitsFor95Set} visits/flower, Area=${hectares} ha, Deployed=${currentHives} hives (${framesPerHive} frames/hive), Optimal for 90% saturation=${p.optimalHivesFor90Saturation} hives, Gap=${calc.gap}, Temp=${ambientTempC}°C (eta_temp=${p.etaTemp}), Wind=${windKmh} km/h (eta_wind=${p.etaWind}), RH=${relativeHumidityPct}%, Competing flora=${competingFloraPct}% (eta_comp=${p.etaCompetition}), Realized visits/flower=${p.realizedVisitsPerFlower}, Stigmatic saturation=${Math.round(p.stigmaticSaturation * 100)}%, Yield lift=+${p.yieldLiftPct}% (95% CI ${p.yieldLiftLowPct}–${p.yieldLiftHighPct}%), Net ROI=${calc.netRoi}x${
+      siteSnapshot
+        ? `, Elevation=${siteSnapshot.topography.elevationM}m, Slope=${siteSnapshot.topography.slopePct}% (${siteSnapshot.topography.aspectCardinal}), Landform=${siteSnapshot.topography.landform}, VPD=${siteSnapshot.vpdKpa.toFixed(2)}kPa, Gusts=${Math.round(siteSnapshot.windGustsKmh)}km/h, Anomalies=${siteSnapshot.anomalies.map((a) => a.title).join("; ") || "None"}`
+        : ""
+    }.
 In <=200 words give a strictly grounded tactical plan referencing ONLY these numbers: (1) stocking gap action, (2) microclimate/competition mitigation, (3) pesticide & transport safety, (4) physical verification method.`;
 
     const streamFallbackContractPlan = async () => {
@@ -176,7 +221,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
 
 ---
 1. **Gap & Strength Action**: ${calc.gap > 0 ? `Add ${calc.gap} Grade-A (≥8-frame) colonies or boost colony strength to ≥8 frames to close the stigmatic saturation deficit.` : "Current colony density satisfies ≥90% stigmatic saturation; focus on uniform spatial drops."}
-2. **Microclimate & Competition**: Thermal factor η_T=${p.etaTemp}, wind factor η_W=${p.etaWind}, competing flora η_C=${p.etaCompetition}. ${ambientTempC >= 34 ? "High dryland heat (>34°C): shade hives and place water stations within 40 m to reduce water-foraging diversion." : "Temperature within optimal foraging band."} ${competingFloraPct >= 30 && crop.nectarAttractiveness < 6 ? "Mow competing flowering weeds inside orchard rows before hive arrival." : ""}
+2. **Microclimate & Competition**: Thermal factor η_T=${p.etaTemp}, wind factor η_W=${p.etaWind}, competing flora η_C=${p.etaCompetition}${siteSnapshot ? `, Elevation ${siteSnapshot.topography.elevationM}m (${siteSnapshot.topography.landform.replace("_", " ")}), VPD ${siteSnapshot.vpdKpa.toFixed(2)} kPa` : ""}. ${siteSnapshot && siteSnapshot.anomalies.length > 0 ? `Active anomalies: ${siteSnapshot.anomalies.map((a) => `${a.title} (${a.mitigation})`).join(" | ")}` : ambientTempC >= 34 ? "High dryland heat (>34°C): shade hives and place water stations within 40 m to reduce water-foraging diversion." : "Temperature within optimal foraging band."} ${competingFloraPct >= 30 && crop.nectarAttractiveness < 6 ? "Mow competing flowering weeds inside orchard rows before hive arrival." : ""}
 3. **Transport & Biosecurity**: Move ${calc.trucksNeeded} truck(s) (${transportKm} km) strictly at night (21:00–04:30) with screened ventilation; enforce 48h grower spray notice and zero daytime insecticide application.
 4. **Field Verification**: Confirm visits/flower via 5-minute midday transect counts across 10 trees/plots and bag 20 control panicles/flowers to measure true on-farm yield lift.`;
       const words = plan.split(/(\s+)/);
@@ -336,6 +381,18 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 </button>
               </>
             )}
+            {userRegistryHiveCount !== null && (
+              <button
+                type="button"
+                onClick={() => {
+                  setCurrentHives(userRegistryHiveCount);
+                  toast.success(`Loaded ${userRegistryHiveCount} hives from your BeeYield registry`);
+                }}
+                className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-emerald-500/40 bg-emerald-500/5 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15 text-xs font-semibold"
+              >
+                Use My Hives ({userRegistryHiveCount})
+              </button>
+            )}
             {!embedded && (
               <button
                 onClick={onClose}
@@ -347,6 +404,18 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             )}
           </div>
         </div>
+
+        {/* Live Site Microclimate, Copernicus DEM Topography & Anomaly Guard */}
+        <SiteMicroclimateTopographyBanner
+          onSnapshotReady={(snap) => {
+            setSiteSnapshot(snap);
+            if (!autoAppliedSite) {
+              setAutoAppliedSite(true);
+              applySiteSnapshot(snap, true);
+            }
+          }}
+          onApplyLiveToModel={(snap) => applySiteSnapshot(snap, false)}
+        />
 
         {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -380,6 +449,8 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </p>
           </div>
         </div>
+
+        <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Inputs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-2xl border border-border bg-card">

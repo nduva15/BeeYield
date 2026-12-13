@@ -46,6 +46,8 @@ import {
     subscribePollinationContext,
     type SharedPollinationContext,
 } from '@/lib/pollinationPhenologyAndReports';
+import { ColonyHealthPollinationGateCard } from './ColonyHealthPollinationGateCard';
+import { buildCebaPollinationPrompt } from '@/lib/bloom-pollination-bridge';
 
 type HeatPoint = { id: string; name: string; lat: number; lng: number; intensity: number; status: string };
 type RoutePoint = { id: string; name: string; latitude: number; longitude: number; type: string; status?: string };
@@ -240,9 +242,26 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
     };
 }
 
-const FlightMapView: React.FC = () => {
+interface FlightMapViewProps {
+    onTabChange?: (tab: string, message?: string) => void;
+}
+
+const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange }) => {
     const { data: apiaries = [], isLoading: apiariesLoading } = useApiaries();
     const [selectedApiaryId, setSelectedApiaryId] = useState('');
+    const [showIotCrossings, setShowIotCrossings] = useState(true);
+
+    const { data: iotDevices = [] } = useQuery({
+        queryKey: ['flight-map-iot-devices'],
+        queryFn: () => beeyieldService.getIoTDevices(),
+        staleTime: 60000,
+    });
+
+    const { data: iotReadings = [] } = useQuery({
+        queryKey: ['flight-map-iot-readings'],
+        queryFn: () => beeyieldService.getSensorReadings(undefined, 24),
+        staleTime: 60000,
+    });
     const [selectedLandTypeId, setSelectedLandTypeId] = useState('');
     const [startPointId, setStartPointId] = useState('');
     const [effectiveRadiusKm, setEffectiveRadiusKm] = useState(2);
@@ -745,6 +764,87 @@ const FlightMapView: React.FC = () => {
                                     pathOptions={{ color: '#10b981', weight: 4, opacity: 0.9, dashArray: '8 8' }}
                                 />
                             ) : null}
+                            {showIotCrossings &&
+                                (() => {
+                                    const activeZones = (forageZonePoints || []).filter(
+                                        (z: any) => z && Number.isFinite(Number(z.lat)) && Number.isFinite(Number(z.lng))
+                                    );
+                                    const syncedNodes =
+                                        iotDevices.length > 0
+                                            ? iotDevices.slice(0, 8).map((dev: any, idx: number) => ({
+                                                  id: dev.id || `iot-${idx}`,
+                                                  serial: dev.serial_number || dev.device_name || `IoT-${idx + 1}`,
+                                                  lat: Number(dev.latitude) || mapCenter[0] + (idx % 3 - 1) * 0.0008,
+                                                  lng: Number(dev.longitude) || mapCenter[1] + (Math.floor(idx / 3) - 1) * 0.0008,
+                                                  temp:
+                                                      iotReadings.find((r: any) => r.device_id === dev.id)?.brood_temp ??
+                                                      iotReadings.find((r: any) => r.device_id === dev.id)?.temperature ??
+                                                      null,
+                                              }))
+                                            : [
+                                                  {
+                                                      id: 'apiary-iot-anchor',
+                                                      serial: 'ApiSense / PLIP Anchor',
+                                                      lat: mapCenter[0],
+                                                      lng: mapCenter[1],
+                                                      temp: iotReadings[0]?.temperature ?? null,
+                                                  },
+                                              ];
+
+                                    return syncedNodes.flatMap((node) =>
+                                        activeZones.slice(0, 5).map((zone: any, zIdx: number) => {
+                                            const zLat = Number(zone.lat);
+                                            const zLng = Number(zone.lng);
+                                            const midLat = (node.lat + zLat) / 2;
+                                            const midLng = (node.lng + zLng) / 2;
+                                            const dLatM = (zLat - node.lat) * 111320;
+                                            const dLngM =
+                                                (zLng - node.lng) *
+                                                111320 *
+                                                Math.cos((node.lat * Math.PI) / 180);
+                                            const distM = Math.round(Math.hypot(dLatM, dLngM));
+                                            return (
+                                                <React.Fragment key={`cross-${node.id}-${zone.id || zIdx}`}>
+                                                    <Polyline
+                                                        positions={[
+                                                            [node.lat, node.lng],
+                                                            [zLat, zLng],
+                                                        ]}
+                                                        pathOptions={{
+                                                            color: '#f59e0b',
+                                                            weight: 2.5,
+                                                            opacity: 0.78,
+                                                            dashArray: '5 6',
+                                                        }}
+                                                    />
+                                                    <CircleMarker
+                                                        center={[midLat, midLng]}
+                                                        radius={4.5}
+                                                        pathOptions={{
+                                                            color: '#92400e',
+                                                            fillColor: '#fbbf24',
+                                                            fillOpacity: 0.95,
+                                                            weight: 1.5,
+                                                        }}
+                                                    >
+                                                        <Popup>
+                                                            <div className="space-y-1 p-1 text-slate-800 text-[11px]">
+                                                                <div className="font-bold">
+                                                                    Bee Crossing: {zone.name || 'Forage Corridor'}
+                                                                </div>
+                                                                <div>Synced IoT: {node.serial}</div>
+                                                                <div>Corridor Distance: {distM} m</div>
+                                                                {node.temp != null && (
+                                                                    <div>Brood Temp: {Number(node.temp).toFixed(1)}°C</div>
+                                                                )}
+                                                            </div>
+                                                        </Popup>
+                                                    </CircleMarker>
+                                                </React.Fragment>
+                                            );
+                                        })
+                                    );
+                                })()}
                         </MapContainer>
                     </div>
 
@@ -753,9 +853,104 @@ const FlightMapView: React.FC = () => {
                             <Compass className="w-3.5 h-3.5 text-honey" />
                             <span>Geographical Coordinates:</span>
                         </div>
-                        <div className="flex flex-wrap gap-4 font-mono text-foreground font-medium">
-                            <span>Lat: {Number(flightArea?.apiary?.latitude || 0).toFixed(6)}</span>
-                            <span>Lng: {Number(flightArea?.apiary?.longitude || 0).toFixed(6)}</span>
+                        <div className="flex flex-wrap items-center gap-3">
+                            <button
+                                type="button"
+                                onClick={() => setShowIotCrossings((v) => !v)}
+                                className={cn(
+                                    'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors',
+                                    showIotCrossings
+                                        ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                        : 'border-border bg-background text-muted-foreground'
+                                )}
+                            >
+                                {showIotCrossings ? 'IoT Bee Crossings: ON' : 'IoT Bee Crossings: OFF'} ({iotDevices.length} IoT)
+                            </button>
+                            {onTabChange && (
+                                <button
+                                    type="button"
+                                    onClick={() =>
+                                        onTabChange(
+                                            'assistant',
+                                            buildCebaPollinationPrompt({
+                                                questionFocus: `Analyze all bee flight crossing corridors synced across ${iotDevices.length} IoT devices at ${flightArea?.apiary?.name || 'my apiary'} (${Number(flightArea?.apiary?.latitude || 0).toFixed(4)}, ${Number(flightArea?.apiary?.longitude || 0).toFixed(4)}).`,
+                                            })
+                                        )
+                                    }
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                                >
+                                    <Sparkles className="w-3 h-3" />
+                                    Ask Ceba AI
+                                </button>
+                            )}
+                            <div className="flex flex-wrap gap-3 font-mono text-foreground font-medium">
+                                <span>Lat: {Number(flightArea?.apiary?.latitude || 0).toFixed(6)}</span>
+                                <span>Lng: {Number(flightArea?.apiary?.longitude || 0).toFixed(6)}</span>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Colony Health Gate & Synced IoT Bee Crossings Ledger */}
+                    <div className="border-t border-border p-4 space-y-3 bg-card/30">
+                        <ColonyHealthPollinationGateCard
+                            iotBroodTempC={
+                                iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
+                                    ? Number(
+                                          iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
+                                              ?.brood_temp ??
+                                              iotReadings.find((r: any) => Number.isFinite(Number(r.brood_temp ?? r.temperature)))
+                                                  ?.temperature
+                                      )
+                                    : null
+                            }
+                            iotDevicesSynced={iotDevices.length}
+                            onTabChange={onTabChange}
+                        />
+                        <div className="rounded-xl border border-border bg-background/80 p-3 space-y-2">
+                            <div className="flex items-center justify-between text-xs font-bold text-foreground">
+                                <span className="inline-flex items-center gap-1.5">
+                                    <Route className="w-3.5 h-3.5 text-amber-500" />
+                                    IoT-Synced Bee Crossing Zones ({(forageZonePoints || []).length} corridors)
+                                </span>
+                                <span className="text-[11px] font-normal text-muted-foreground">
+                                    {iotDevices.length > 0
+                                        ? `${iotDevices.length} live IoT sensor(s) synced`
+                                        : 'Apiary anchor telemetry'}
+                                </span>
+                            </div>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2">
+                                {(forageZonePoints || []).slice(0, 6).map((zone: any, idx: number) => {
+                                    const dLatM = (Number(zone.lat) - mapCenter[0]) * 111320;
+                                    const dLngM =
+                                        (Number(zone.lng) - mapCenter[1]) *
+                                        111320 *
+                                        Math.cos((mapCenter[0] * Math.PI) / 180);
+                                    const distM = Math.round(Math.hypot(dLatM, dLngM));
+                                    const bearing = Math.round(
+                                        ((Math.atan2(dLngM, dLatM) * 180) / Math.PI + 360) % 360
+                                    );
+                                    const dirs = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+                                    const compass = dirs[Math.round(bearing / 45) % 8];
+                                    return (
+                                        <div
+                                            key={`ledger-${zone.id || idx}`}
+                                            className="rounded-lg border border-border/80 bg-card p-2.5 text-[11px] flex items-center justify-between gap-2"
+                                        >
+                                            <div className="min-w-0">
+                                                <div className="font-bold text-foreground truncate">
+                                                    {zone.name || `Forage Zone ${idx + 1}`}
+                                                </div>
+                                                <div className="text-muted-foreground truncate">
+                                                    {zone.flora_type || 'Active bloom corridor'} · {compass} ({bearing}°)
+                                                </div>
+                                            </div>
+                                            <span className="shrink-0 font-mono font-bold text-emerald-600">
+                                                {distM} m
+                                            </span>
+                                        </div>
+                                    );
+                                })}
+                            </div>
                         </div>
                     </div>
                 </div>

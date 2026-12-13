@@ -57,6 +57,9 @@ import {
   buildCebaPollinationPrompt,
   saveLinkedBloomPhenology,
 } from "@/lib/bloom-pollination-bridge";
+import { ColonyHealthPollinationGateCard } from "@/components/beeyield/ColonyHealthPollinationGateCard";
+import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
+import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
 
 type Obs = {
   id: string;
@@ -145,6 +148,7 @@ export default function BloomPhenology({
   const [forecastDays, setForecastDays] = useState<DailyWeatherInput[]>([]);
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [weatherSource, setWeatherSource] = useState<string>("Open-Meteo 7-Day");
+  const [siteSnapshot, setSiteSnapshot] = useState<SiteMicroclimateSnapshot | null>(null);
 
   // Field Observation Log Form
   const [observedOn, setObservedOn] = useState(new Date().toISOString().slice(0, 10));
@@ -670,7 +674,11 @@ export default function BloomPhenology({
                     "assistant",
                     buildCebaPollinationPrompt({
                       bloom: synced,
-                      questionFocus: `Current BBCH ${currentBbch}, GDD ${accumulatedGdd}, ${acreage} acres, ${framesPerHive} frames/hive, avg BFH ${assessment.avgForagingHours}h/day.`,
+                      questionFocus: `Current BBCH ${currentBbch}, GDD ${accumulatedGdd}, ${acreage} acres, ${framesPerHive} frames/hive, avg BFH ${assessment.avgForagingHours}h/day.${
+                        siteSnapshot
+                          ? ` Site elevation ${siteSnapshot.topography.elevationM}m (${siteSnapshot.topography.landform.replace("_", " ")}, slope ${siteSnapshot.topography.slopePct}% ${siteSnapshot.topography.aspectCardinal}), VPD ${siteSnapshot.vpdKpa.toFixed(2)} kPa, RH ${Math.round(siteSnapshot.relativeHumidityPct)}%, wind gusts ${Math.round(siteSnapshot.windGustsKmh)} km/h, active anomalies: ${siteSnapshot.anomalies.map((a) => a.title).join("; ") || "none"}.`
+                          : ""
+                      }`,
                     })
                   );
                 }}
@@ -682,6 +690,15 @@ export default function BloomPhenology({
             </div>
           </div>
         )}
+
+        {/* Live Site Microclimate, Copernicus 90m DEM Topography & Anomaly Guard */}
+        <SiteMicroclimateTopographyBanner
+          latitude={Number.isFinite(Number(anchorLat)) ? Number(anchorLat) : null}
+          longitude={Number.isFinite(Number(anchorLng)) ? Number(anchorLng) : null}
+          onSnapshotReady={setSiteSnapshot}
+        />
+
+        <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Spray-Safety Interlock Banner */}
         <div

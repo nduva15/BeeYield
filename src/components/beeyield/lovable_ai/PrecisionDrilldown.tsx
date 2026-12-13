@@ -14,6 +14,7 @@ import {
   subscribeBloomPollinationSync,
   type LinkedBloomPhenology,
 } from "@/lib/bloom-pollination-bridge";
+import { ColonyHealthPollinationGateCard } from "@/components/beeyield/ColonyHealthPollinationGateCard";
 import {
   BBCH_STAGE_META,
   evaluateBloomPhenologySync,
@@ -379,6 +380,8 @@ export default function PrecisionDrilldown({
             </select>
           </div>
         </div>
+
+        <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Inputs */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-2xl border border-border bg-card">
