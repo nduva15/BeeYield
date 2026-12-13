@@ -1059,7 +1059,7 @@ Required sections:
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-4 border-t border-border pt-4">
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 border-t border-border pt-4">
                         <CircularGauge value={stats.successProb} max={100} label="Success" accent={accent} />
                         <div className="rounded-2xl border border-border bg-muted/30 p-4 text-center">
                           <p className={glass.microLabel}>FPA</p>

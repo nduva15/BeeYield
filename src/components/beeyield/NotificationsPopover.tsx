@@ -327,7 +327,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
 
               {/* Structured Metrics Strip */}
               {(selectedItem.apiaryCount !== undefined || selectedItem.weather) && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   {selectedItem.apiaryCount !== undefined && (
                     <div className="rounded-xl bg-[#FAF8F4] dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 px-3 py-2">
                       <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Apiaries</p>
@@ -363,7 +363,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
               )}
 
               {selectedItem.weather && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                   <div className="rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800 px-3 py-2">
                     <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Temp</p>
                     <p className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">

@@ -252,7 +252,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
 
                                 <div className="p-4 flex-1 overflow-y-auto custom-scrollbar-modern">
                                     {viewMode === 'grid' ? (
-                                        <div className="grid grid-cols-4 sm:grid-cols-5 gap-3">
+                                        <div className="grid grid-cols-2 sm:grid-cols-4 sm:grid-cols-5 gap-3">
                                             {hives.map((hive, i) => (
                                                 <motion.div
                                                     key={hive.id}

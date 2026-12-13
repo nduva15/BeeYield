@@ -2024,3 +2024,60 @@ html.dark #root {
   font-size: 0.8125rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Mobile-First Phone Container Fit & Typography (<= 639px) */
+@media (max-width: 639px) {
+  .beeyield-dashboard-surface,
+  [data-beeyield-dashboard="true"],
+  .beeyield-embedded-tool {
+    font-size: 0.875rem;
+    line-height: 1.45;
+    max-width: 100vw;
+    overflow-x: clip;
+  }
+
+  .beeyield-dashboard-surface :where(.grid > *, .flex > *),
+  [data-beeyield-dashboard="true"] :where(.grid > *, .flex > *),
+  .beeyield-embedded-tool :where(.grid > *, .flex > *) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  [data-beeyield-dashboard="true"] h1,
+  .beeyield-embedded-tool h1 {
+    font-size: 1.1875rem;
+    line-height: 1.25;
+  }
+
+  [data-beeyield-dashboard="true"] h2,
+  .beeyield-embedded-tool h2 {
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+
+  [data-beeyield-dashboard="true"] h3,
+  .beeyield-embedded-tool h3 {
+    font-size: 0.875rem;
+    line-height: 1.35;
+  }
+
+  /* Prevent iOS Safari zoom-on-focus and keep controls crisp & full-fit */
+  [data-beeyield-dashboard="true"] :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea),
+  .beeyield-embedded-tool :where(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), select, textarea) {
+    font-size: 16px;
+    max-width: 100%;
+  }
+
+  /* Compact table cells so tables fit cleanly inside horizontal scroll wrappers */
+  .beeyield-dashboard-surface thead th,
+  .beeyield-dashboard-surface tbody td {
+    padding: 0.5rem 0.625rem !important;
+    font-size: 0.75rem !important;
+  }
+
+  /* Ensure charts, SVGs, and map containers never blow out phone width */
+  [data-beeyield-dashboard="true"] :where(svg, canvas, .recharts-responsive-container, .leaflet-container),
+  .beeyield-embedded-tool :where(svg, canvas, .recharts-responsive-container, .leaflet-container) {
+    max-width: 100%;
+  }
+}

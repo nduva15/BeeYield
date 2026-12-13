@@ -334,7 +334,7 @@ export const FlightActivityToolsPanel: React.FC<Props> = ({
                 <Plus className="w-4 h-4" />
                 Tap Bee Crossing (+1)
               </button>
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                 <button
                   type="button"
                   onClick={() => setRunning((r) => !r)}

@@ -580,7 +580,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
                   </LineChart>
                 </ResponsiveContainer>
               </div>
-              <div className="grid grid-cols-3 gap-3 mt-2">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-2">
                 <div className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-center">
                   <div className="text-xl font-bold text-destructive">48.2%</div>
                   <div className="text-xs text-muted-foreground">Peak loss (2023)</div>

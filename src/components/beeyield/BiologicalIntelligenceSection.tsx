@@ -72,8 +72,8 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
     >
       {/* Ambient glow + honeycomb texture */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute -top-40 -left-32 w-[520px] h-[520px] rounded-full bg-[#F4D03F]/20 blur-[120px]" />
-        <div className="absolute -bottom-40 -right-24 w-[560px] h-[560px] rounded-full bg-[#1B9157]/15 blur-[130px]" />
+        <div className="absolute -top-40 -left-32 w-[520px] max-w-full h-[520px] rounded-full bg-[#F4D03F]/20 blur-[120px]" />
+        <div className="absolute -bottom-40 -right-24 w-[560px] max-w-full h-[560px] rounded-full bg-[#1B9157]/15 blur-[130px]" />
         <svg className="absolute inset-0 w-full h-full opacity-[0.05] text-[#1B9157]">
           <defs>
             <pattern id={`${id}-hex`} width="28" height="48" patternUnits="userSpaceOnUse">

@@ -520,7 +520,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
       </div>
 
       {/* Bee Census & AI Summary */}
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="text-lg font-bold text-stone-900">{analysis.workersCount}</div>
           <div className="text-xs text-stone-500">{isSw ? "Nyuki Wafanyakazi" : "Workers"}</div>

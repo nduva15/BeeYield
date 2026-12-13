@@ -445,7 +445,7 @@ const PollinationReports: React.FC = () => {
       {/* Tab 3: GPS Pads (Mobile Cards + Desktop Table) */}
       {activeTab === "pads" && (
         <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
-          <div className="grid grid-cols-3 gap-2.5 text-center">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-center">
             <div className="p-3 rounded-xl bg-muted/30 border border-border">
               <div className="text-xs text-muted-foreground">Coverage</div>
               <div className="text-lg font-bold text-emerald-600">

@@ -1120,7 +1120,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                   {opticalReport.coaching[locale]}
                 </p>
 
-                <dl className="grid grid-cols-3 gap-2 text-center">
+                <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-white/70 p-2">
                     <dt className="text-xs opacity-75">{t.sharpness}</dt>
                     <dd className="text-sm font-bold">
@@ -1249,7 +1249,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
               </span>
             </div>
 
-            <dl className="grid grid-cols-3 gap-2 text-center text-xs">
+            <dl className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-slate-50 p-2">
                 <dt className="text-xs text-slate-500">
                   {locale === "sw" ? "Wafanyakazi" : "Workers"}

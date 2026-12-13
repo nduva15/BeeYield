@@ -295,7 +295,7 @@ const ContentEditor = () => {
                                 )}
                             </Button>
                         </SheetTrigger>
-                        <SheetContent className="w-[400px] sm:w-[540px] p-0">
+                        <SheetContent className="w-[400px] max-w-full sm:w-[540px] p-0">
                             {analysis && <SeoScorecard analysis={analysis} focusKeywords={post.tags || []} />}
                         </SheetContent>
                     </Sheet>

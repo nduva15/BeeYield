@@ -162,7 +162,7 @@ export default function MOACompare({ isOpen, onClose, embedded = false }: { isOp
                   <div className="text-xs uppercase text-muted-foreground mb-2">MOA filter changes ({diff.filterDiffs.length})</div>
                   <div className="space-y-1 text-xs font-mono">
                     {diff.filterDiffs.map((k) => (
-                      <div key={k} className="grid grid-cols-3 gap-2">
+                      <div key={k} className="grid grid-cols-1 sm:grid-cols-3 gap-2">
                         <span className="text-honey">{k}</span>
                         <span className="text-muted-foreground">A: {JSON.stringify(diff.aFilters[k])}</span>
                         <span className="text-foreground">B: {JSON.stringify(diff.bFilters[k])}</span>
@@ -200,7 +200,7 @@ function VersionPanel({ side, v }: { side: "A" | "B"; v: Version }) {
         <span className="text-xs text-muted-foreground">{new Date(v.created_at).toLocaleString()}</span>
       </div>
       <div className="text-xs text-muted-foreground mb-3">{v.version_label}</div>
-      <div className="grid grid-cols-3 gap-2 text-center">
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 text-center">
         <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{hives}</div><div className="text-xs text-muted-foreground">hives</div></div>
         <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{verts}</div><div className="text-xs text-muted-foreground">field verts</div></div>
         <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-honey">{v.local_estimate_kg ? Math.round(Number(v.local_estimate_kg)) : "—"}</div><div className="text-xs text-muted-foreground">kg est.</div></div>

@@ -100,7 +100,7 @@ const SeoScorecard: React.FC<SeoScorecardProps> = ({ analysis, focusKeywords }) 
                 </CardTitle>
             </CardHeader>
             <CardContent>
-                <div className="grid grid-cols-3 gap-2 mb-6">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 mb-6">
                     <ScoreRing
                         score={analysis.seo.score}
                         color="#3b82f6"
@@ -134,7 +134,7 @@ const SeoScorecard: React.FC<SeoScorecardProps> = ({ analysis, focusKeywords }) 
                 </div>
 
                 <Tabs defaultValue="seo" className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
+                    <TabsList className="grid w-full grid-cols-1 sm:grid-cols-3">
                         <TabsTrigger value="seo">SEO</TabsTrigger>
                         <TabsTrigger value="aeo">AEO</TabsTrigger>
                         <TabsTrigger value="geo">GEO</TabsTrigger>

@@ -511,7 +511,7 @@ export default function PrecisionDrilldown({
             <span className="font-semibold text-muted-foreground">
               Prevailing Wind FROM: {bearingLabel(windDirDeg)} ({windDirDeg}°)
             </span>
-            <div className="grid grid-cols-4 gap-1">
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-1">
               {COMPASS_DIRS.map((d) => (
                 <button
                   key={d.label}

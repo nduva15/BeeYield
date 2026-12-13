@@ -1363,7 +1363,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
               </div>
             </div>
 
-            <div className="grid grid-cols-3 gap-2.5">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground">Expires</label>
                 <input

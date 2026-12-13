@@ -66,9 +66,9 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
     >
       {/* Ambient glow + orbit lines */}
       <div className="absolute inset-0 pointer-events-none" aria-hidden="true">
-        <div className="absolute -top-32 right-0 w-[520px] h-[520px] rounded-full bg-[#F4D03F]/20 blur-[120px]" />
-        <div className="absolute bottom-0 -left-32 w-[520px] h-[520px] rounded-full bg-[#1B9157]/12 blur-[130px]" />
-        <svg className="absolute left-1/2 top-24 -translate-x-1/2 w-[1100px] h-[1100px] opacity-[0.07] text-[#1B9157]" viewBox="0 0 100 100" fill="none">
+        <div className="absolute -top-32 right-0 w-[520px] max-w-full h-[520px] rounded-full bg-[#F4D03F]/20 blur-[120px]" />
+        <div className="absolute bottom-0 -left-32 w-[520px] max-w-full h-[520px] rounded-full bg-[#1B9157]/12 blur-[130px]" />
+        <svg className="absolute left-1/2 top-24 -translate-x-1/2 w-[1100px] max-w-full h-[1100px] opacity-[0.07] text-[#1B9157]" viewBox="0 0 100 100" fill="none">
           <circle cx="50" cy="50" r="48" stroke="currentColor" strokeWidth="0.15" />
           <ellipse cx="50" cy="50" rx="48" ry="18" stroke="currentColor" strokeWidth="0.15" />
           <ellipse cx="50" cy="50" rx="18" ry="48" stroke="currentColor" strokeWidth="0.15" />

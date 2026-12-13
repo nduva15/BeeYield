@@ -796,7 +796,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
         </p>
 
         {/* 6-Step Stepper */}
-        <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 pt-3 max-w-3xl mx-auto">
+        <div className="grid grid-cols-1 sm:grid-cols-3 sm:grid-cols-6 gap-2 pt-3 max-w-3xl mx-auto">
           {STEPS_META.map((s, idx) => {
             const isCompleted = idx < currentIdx;
             const isActive = idx === currentIdx;
