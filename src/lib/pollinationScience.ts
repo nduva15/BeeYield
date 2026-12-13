@@ -538,6 +538,10 @@ export function computeSpatialVisitationField(params: {
   ambientTempC: number;
   framesPerHive: number;
   competingFloraPressure: number;
+  /** Optional live 4-modality Effective Pollination Unit per hive (overrides static frames/8) */
+  epuPerHive?: number;
+  /** Optional farm elevation in meters (>1400 m compresses effective foraging radius via air density) */
+  elevationM?: number;
   gridCols?: number;
   gridRows?: number;
 }): SpatialFieldResult {
@@ -553,6 +557,8 @@ export function computeSpatialVisitationField(params: {
     ambientTempC,
     framesPerHive,
     competingFloraPressure,
+    epuPerHive,
+    elevationM,
   } = params;
   const gridCols = params.gridCols ?? 16;
   const gridRows = params.gridRows ?? 10;
@@ -563,11 +569,15 @@ export function computeSpatialVisitationField(params: {
     crop.nectarAttractiveness,
     competingFloraPressure
   );
+  const elevDensityFactor =
+    elevationM != null && elevationM > 1400
+      ? Math.max(0.80, Math.sqrt(Math.exp(-(elevationM - 1400) / 8500)))
+      : 1.0;
 
-  // Wind compresses effective foraging decay length (up to -45% in strong gusts)
+  // Wind & high-altitude air density compress effective foraging decay length
   const effectiveLambdaM = Math.max(
     80,
-    crop.decayLambdaM * (0.55 + 0.45 * etaWind)
+    crop.decayLambdaM * (0.55 + 0.45 * etaWind) * elevDensityFactor
   );
 
   const safeBufL = Math.min(edgeBufferM, L * 0.2);
@@ -591,7 +601,10 @@ export function computeSpatialVisitationField(params: {
   }
 
   const areaHa = Math.max(0.1, (L * W) / 10000);
-  const frameMult = Math.max(3, framesPerHive) / 8.0;
+  const frameMult =
+    epuPerHive != null && Number.isFinite(epuPerHive)
+      ? Math.max(0.1, Math.min(1.25, epuPerHive))
+      : Math.max(3, framesPerHive) / 8.0;
   const envMult = etaTemp * etaWind * etaComp;
   const kSat = Math.log(20);
 

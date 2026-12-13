@@ -1870,6 +1870,14 @@ except ImportError:
 
 register_image_edge_routes(app)
 
+# Register BeeYield Dashboard Command Center & Workspace Sync Endpoints
+try:
+    from _dashboard_command import register_dashboard_command_routes  # type: ignore
+except ImportError:
+    from api._dashboard_command import register_dashboard_command_routes  # type: ignore
+
+register_dashboard_command_routes(app)
+
 # Register BeeYield Secure Stripe Checkout Sessions & Webhook Endpoints
 try:
     from _stripe_checkout import register_stripe_checkout_routes  # type: ignore

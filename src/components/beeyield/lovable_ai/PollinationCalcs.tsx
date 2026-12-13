@@ -33,6 +33,12 @@ import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
 import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
 import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
 import { beeyieldService } from "@/services/beeyieldService";
+import {
+  fetchLiveIoTColonyHealth,
+  summarizeIoTColonyHealth,
+  type IoTColonyHealthSummary,
+} from "@/lib/iot-colony-health-sync";
+import { IoTColonyHealthStatusCard } from "@/components/beeyield/IoTColonyHealthStatusCard";
 
 export default function PollinationCalcs({
   isOpen,
@@ -68,6 +74,23 @@ export default function PollinationCalcs({
   const [siteSnapshot, setSiteSnapshot] = useState<SiteMicroclimateSnapshot | null>(null);
   const [autoAppliedSite, setAutoAppliedSite] = useState(false);
   const [userRegistryHiveCount, setUserRegistryHiveCount] = useState<number | null>(null);
+  const [iotHealth, setIotHealth] = useState<IoTColonyHealthSummary>(() =>
+    summarizeIoTColonyHealth([], []),
+  );
+  const [iotLoading, setIotLoading] = useState(false);
+
+  const refreshIoTHealth = async () => {
+    setIotLoading(true);
+    try {
+      const summary = await fetchLiveIoTColonyHealth(framesPerHive);
+      setIotHealth(summary);
+      if (summary.hasConnectedIoT && summary.connectedDeviceCount > 0) {
+        setCurrentHives(summary.connectedDeviceCount);
+      }
+    } finally {
+      setIotLoading(false);
+    }
+  };
 
   useEffect(() => {
     let active = true;
@@ -81,6 +104,13 @@ export default function PollinationCalcs({
       .catch(() => {
         // non-blocking if user is unauthenticated or offline
       });
+    fetchLiveIoTColonyHealth(8).then((summary) => {
+      if (!active) return;
+      setIotHealth(summary);
+      if (summary.hasConnectedIoT && summary.connectedDeviceCount > 0) {
+        setCurrentHives(summary.connectedDeviceCount);
+      }
+    });
     return () => {
       active = false;
     };
@@ -119,8 +149,13 @@ export default function PollinationCalcs({
       framesPerHive,
     });
     const healthGate = evaluateColonyHealthGate();
+    // Healthy bees = healthy colonies: combine inspection gate with live IoT colony health when connected
+    const iotMultiplier =
+      iotHealth.hasConnectedIoT && iotHealth.colonyHealthMultiplier !== null
+        ? iotHealth.colonyHealthMultiplier
+        : 1.0;
     const effectiveHealthyFrames = Number(
-      Math.max(3, framesPerHive * healthGate.healthMultiplier).toFixed(1)
+      Math.max(3, framesPerHive * healthGate.healthMultiplier * iotMultiplier).toFixed(1)
     );
     const proof = computeScientificYieldProof({
       crop,
@@ -133,7 +168,7 @@ export default function PollinationCalcs({
       hiveCostUsd: hiveRentalUsd,
     });
     const hivesPerAcre = Number((currentHives / Math.max(0.5, acres)).toFixed(2));
-    const framesPerAcre = Number(((currentHives * framesPerHive) / Math.max(0.5, acres)).toFixed(1));
+    const framesPerAcre = Number(((currentHives * effectiveHealthyFrames) / Math.max(0.5, acres)).toFixed(1));
 
     const gap = proof.optimalHivesFor90Saturation - currentHives;
     const expectedHoneyKg = Math.round(
@@ -199,6 +234,8 @@ export default function PollinationCalcs({
     costPerKm,
     hiveRentalUsd,
     bloomStart,
+    iotHealth.hasConnectedIoT,
+    iotHealth.colonyHealthMultiplier,
   ]);
 
   const askAi = async () => {
@@ -416,6 +453,13 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             }
           }}
           onApplyLiveToModel={(snap) => applySiteSnapshot(snap, false)}
+        />
+
+        {/* Strict IoT Colony Health Sync (Healthy Bees = Healthy Colonies · No IoT, No Data) */}
+        <IoTColonyHealthStatusCard
+          summary={iotHealth}
+          loading={iotLoading}
+          onRefresh={() => void refreshIoTHealth()}
         />
 
         {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
