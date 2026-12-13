@@ -33,6 +33,7 @@ import {
 } from "@/lib/traceabilityNarrative";
 import { BLOG_POSTS } from "@/data/blogPosts";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { HowWeDoItSection } from "@/components/media/HowWeDoItSection";
 import SEO from "@/components/SEO";
 import { cn } from "@/lib/utils";
 
@@ -672,6 +673,7 @@ const Media: React.FC = () => {
                   IoT & Farm Gallery
                 </Button>
                 {[
+                  { id: "how-we-do-it", label: "How We Do It" },
                   { id: "mangoes", label: "Mango" },
                   { id: "citrus", label: "Oranges & Citrus" },
                   { id: "maize", label: "Maize & Sunflower" },
@@ -999,6 +1001,9 @@ const Media: React.FC = () => {
               </div>
             </div>
           </section>
+
+          {/* How We Do It — Sourcing Strategy to Field Execution */}
+          <HowWeDoItSection />
 
           {/* Technology & Hardware Attribution Strip */}
           <section className="py-16 bg-[#FAFAF8] border-b border-neutral-200">
