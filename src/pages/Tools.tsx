@@ -1,0 +1,880 @@
+import { useState } from "react";
+import {
+  Activity,
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  BookOpen,
+  Bot,
+  Camera,
+  CheckCircle2,
+  Cpu,
+  MapPin,
+  QrCode,
+  Radio,
+  Scale,
+  ShieldCheck,
+  Sprout,
+  Thermometer,
+  Users,
+  Wind,
+} from "lucide-react";
+import { QuickLink as Link } from "@/components/QuickLink";
+import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import SEO from "@/components/SEO";
+
+const WORKFLOW_STEPS = [
+  {
+    step: "01",
+    label: "Monitor",
+    title: "Live hive and bloom data from the field.",
+    description:
+      "Selected colonies carry ApiSense in-hive sensors and PLIP cellular hive scales. Their telemetry joins the inspections our beekeepers record during every farm visit.",
+    chips: ["Hive activity", "Bloom progress", "Field visits logged"],
+    metricLabel: "Live Telemetry Uptime",
+    metricValue: "99.9%",
+    subNote: "20 ApiSense units + 1 PLIP scale across Langstroth & log hives",
+  },
+  {
+    step: "02",
+    label: "Diagnose",
+    title: "Smartphone Image AI screens pests and comb strength.",
+    description:
+      "BeeVision v3.1 (SAHI 640x640) screens frames for Varroa mites and brood anomalies, while FrameSense Layer-2 classifies capped brood, honey, and pollen cells at 4.9 mm calibration.",
+    chips: ["BeeVision v3.1", "FrameSense 4.9 mm", "Entrance Counter"],
+    metricLabel: "Pollinator Safety Recall",
+    metricValue: ">=97%",
+    subNote: ">=92% disease precision calibrated for African honey bees",
+  },
+  {
+    step: "03",
+    label: "Recommend",
+    title: "Ceba AI turns hive signals into a clear next step.",
+    description:
+      "Grounded directly in each farmer's live telemetry, 10-minute Open-Meteo flight windows, and 25-disease IPM protocols, Ceba AI flags colony stress early for beekeeper review.",
+    chips: ["Flight windows", "25-disease IPM", "English & Swahili"],
+    metricLabel: "Seasonal Loss Target",
+    metricValue: "<10%",
+    subNote: "Countering Kenya's 27.2% average seasonal colony collapse",
+  },
+  {
+    step: "04",
+    label: "Verify",
+    title: "Auditable pollination reports and HoneyTrace QR proof.",
+    description:
+      "Growers receive frames-per-acre pollination coverage reports, while every raw honey batch is sealed with a tamper-evident HoneyTrace QR certificate verifiable online.",
+    chips: ["Frames-per-acre", "HoneyTrace QR", "Export Grade A"],
+    metricLabel: "Observed Farm Yield Lift",
+    metricValue: "9–18%",
+    subNote: "105+ farm acres pollinated & 423 verified honey batches",
+  },
+] as const;
+
+const CROP_DATABASE = [
+  { crop: "Mango", flowering: "Seasonal panicles", need: "1–2 hives / acre", dependence: "Moderate (50%+)" },
+  { crop: "Avocado", flowering: "Long (A & B phases)", need: "2–4 hives / acre", dependence: "High (80%+)" },
+  { crop: "Sunflower", flowering: "Short, intense", need: "1.5–3 hives / acre", dependence: "High (65–100%)" },
+  { crop: "Macadamia & Citrus", flowering: "Concentrated racemes", need: "2–3 hives / acre", dependence: "Mod–High (60%+)" },
+  { crop: "Watermelon & Beans", flowering: "Staggered morning bloom", need: "1.5–2.5 hives / acre", dependence: "High (70%+)" },
+];
+
+const EXPERTISE_PILLARS = [
+  {
+    title: "Consulting",
+    description:
+      "Crop-specific hive density planning, pesticide-safe spray timing, and bloom calendar alignment.",
+    icon: Sprout,
+  },
+  {
+    title: "Local hive management",
+    description:
+      "Hands-on Kibwezi & Makueni apiary teams managing Langstroth and traditional log hives year-round.",
+    icon: ShieldCheck,
+  },
+  {
+    title: "Farmer training",
+    description:
+      "Bee Academy field workshops training smallholder growers, youth, and women in modern apiculture.",
+    icon: BookOpen,
+  },
+  {
+    title: "Account follow-up",
+    description:
+      "Season-long telemetry reviews, field inspection logs, and end-of-harvest pollination verification.",
+    icon: Users,
+  },
+];
+
+const Tools = () => {
+  const [activeStepIdx, setActiveStepIdx] = useState(0);
+  const currentStep = WORKFLOW_STEPS[activeStepIdx];
+
+  return (
+    <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900">
+      <SEO
+        title="Technology & Tools | BeeYield — Your Partner in Pollination"
+        description="Explore the BeeYield technology stack: ApiSense in-hive IoT, PLIP cellular hive scales, BeeVision & FrameSense Image AI, Ceba AI copilot, and HoneyTrace QR provenance."
+        keywords="BeeYield tools, ApiSense IoT, PLIP hive scale, BeeVision Image AI, FrameSense, Ceba AI, HoneyTrace QR, precision pollination technology Kenya"
+        url="/tools"
+      />
+
+      {/* ═══ HERO: TECHNOLOGY · BEEYIELD TOOLS ═══ */}
+      <section className="relative overflow-hidden border-b border-neutral-200/80 bg-[#F9F7F2] pt-14 pb-20 md:pt-20 md:pb-24">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+            {/* Left Copy */}
+            <div className="lg:col-span-7 space-y-6">
+              <div className="inline-flex items-center gap-2 rounded-full border border-beeyield-green/25 bg-beeyield-green/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-beeyield-green-dark">
+                <Cpu className="h-3.5 w-3.5 text-beeyield-green" />
+                Technology · BeeYield Tools
+              </div>
+
+              <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-neutral-900 leading-[1.06]">
+                Our connected hives.{" "}
+                <span className="text-beeyield-green">AI insights.</span>{" "}
+                Expertise on the ground.
+              </h1>
+
+              <p className="text-lg sm:text-xl font-medium text-neutral-800 leading-snug">
+                See what&apos;s happening. Anticipate what&apos;s next. Know where to act.
+              </p>
+
+              <p className="text-base text-neutral-600 leading-relaxed max-w-xl">
+                BeeYield combines field beekeeping with connected IoT hardware and Image AI,
+                giving farmers, commercial growers, and partners clear visibility across every
+                pollination programme.
+              </p>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2">
+                <Link
+                  to="/pollination-request"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#12261E] px-6 py-3.5 text-sm font-semibold text-white shadow-sm hover:bg-beeyield-green transition-colors"
+                >
+                  Request a quote
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+                <a
+                  href="#loop"
+                  className="inline-flex items-center gap-2 rounded-full border border-neutral-300 bg-white px-6 py-3.5 text-sm font-semibold text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
+                >
+                  See how it works
+                  <ArrowDown className="h-4 w-4" />
+                </a>
+              </div>
+            </div>
+
+            {/* Right Illustrative Live Connected Hive Card */}
+            <div className="lg:col-span-5">
+              <div className="rounded-3xl border border-neutral-200 bg-white p-6 shadow-[0_18px_45px_rgba(18,38,30,0.08)]">
+                <div className="flex items-center justify-between pb-4 border-b border-neutral-100">
+                  <div>
+                    <p className="text-xs font-semibold uppercase tracking-wider text-neutral-400">
+                      Connected hive
+                    </p>
+                    <h2 className="text-lg font-bold text-neutral-900 mt-0.5">
+                      Hive KIB-14 · Avocado block
+                    </h2>
+                  </div>
+                  <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-semibold text-emerald-700">
+                    <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
+                    Live
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-3 py-5">
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 border border-neutral-200/70">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                      <Activity className="h-3.5 w-3.5 text-beeyield-green" />
+                      Hive activity
+                    </div>
+                    <p className="text-lg font-bold text-neutral-900 mt-1">Normal</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 border border-neutral-200/70">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                      <ShieldCheck className="h-3.5 w-3.5 text-beeyield-green" />
+                      Colony strength (est.)
+                    </div>
+                    <p className="text-lg font-bold text-beeyield-green mt-1">Strong</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 border border-neutral-200/70">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                      <Thermometer className="h-3.5 w-3.5 text-amber-600" />
+                      Brood core (ApiSense)
+                    </div>
+                    <p className="text-lg font-bold text-neutral-900 mt-1">35.1 °C</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 border border-neutral-200/70">
+                    <div className="flex items-center gap-1.5 text-xs text-neutral-500">
+                      <Scale className="h-3.5 w-3.5 text-amber-600" />
+                      PLIP 24h nectar gain
+                    </div>
+                    <p className="text-lg font-bold text-neutral-900 mt-1">+1.4 kg</p>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between rounded-2xl bg-[#12261E] px-4 py-3 text-white">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-emerald-300/80 font-semibold">
+                      Next field visit
+                    </p>
+                    <p className="text-sm font-bold">Thursday · Kibwezi Team</p>
+                  </div>
+                  <span className="text-[11px] text-neutral-300">Illustrative view</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ HOW BEEYIELD TOOLS WORK (#loop) ═══ */}
+      <section id="loop" className="py-20 bg-white border-b border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="max-w-2xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              How BeeYield Tools work
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+              From the hive to a clear next step.
+            </h2>
+            <p className="text-base text-neutral-600 mt-3 leading-relaxed">
+              Four connected moments turn field signals into practical decisions your farm team
+              and partners can share.
+            </p>
+          </div>
+
+          {/* Step Selector Pills */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-8">
+            {WORKFLOW_STEPS.map((item, idx) => {
+              const active = idx === activeStepIdx;
+              return (
+                <button
+                  key={item.step}
+                  type="button"
+                  onClick={() => setActiveStepIdx(idx)}
+                  className={`text-left rounded-2xl border p-4 transition-all cursor-pointer ${
+                    active
+                      ? "bg-[#12261E] text-white border-[#12261E] shadow-md"
+                      : "bg-[#F9F7F2] text-neutral-800 border-neutral-200 hover:border-beeyield-green/50"
+                  }`}
+                >
+                  <span
+                    className={`text-xs font-mono font-bold ${
+                      active ? "text-amber-400" : "text-beeyield-green"
+                    }`}
+                  >
+                    Step {item.step}
+                  </span>
+                  <p className="text-base font-bold mt-1">{item.label}</p>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Active Step Detail Panel */}
+          <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] p-6 sm:p-8 lg:p-10 grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+            <div className="lg:col-span-7 space-y-4">
+              <div className="inline-flex items-center gap-2 rounded-full bg-white border border-neutral-200 px-3 py-1 text-xs font-semibold text-neutral-700">
+                <span>Step {currentStep.step}</span>
+                <span className="text-neutral-300">·</span>
+                <span className="text-beeyield-green">{currentStep.label}</span>
+              </div>
+              <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
+                {currentStep.title}
+              </h3>
+              <p className="text-base text-neutral-600 leading-relaxed">
+                {currentStep.description}
+              </p>
+              <div className="flex flex-wrap gap-2 pt-2">
+                {currentStep.chips.map((chip) => (
+                  <span
+                    key={chip}
+                    className="rounded-full bg-white border border-neutral-200 px-3.5 py-1.5 text-xs font-semibold text-neutral-700"
+                  >
+                    {chip}
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="lg:col-span-5">
+              <div className="rounded-2xl bg-white border border-neutral-200 p-6 shadow-sm space-y-4">
+                <div className="flex items-center justify-between text-xs text-neutral-500">
+                  <span className="font-semibold text-neutral-800">{currentStep.metricLabel}</span>
+                  <span>Observed · Forecast</span>
+                </div>
+                <div className="text-4xl font-bold text-[#12261E] tracking-tight">
+                  {currentStep.metricValue}
+                </div>
+                {/* Clean Observed vs Forecast sparkline */}
+                <svg viewBox="0 0 260 64" className="w-full h-16 overflow-visible" aria-hidden="true">
+                  <path
+                    d="M 4 50 Q 45 42, 82 32 T 155 20"
+                    fill="none"
+                    stroke="#1B9157"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 155 20 Q 195 16, 254 10"
+                    fill="none"
+                    stroke="#D97706"
+                    strokeWidth="2.5"
+                    strokeDasharray="5 5"
+                    strokeLinecap="round"
+                  />
+                  <circle cx="155" cy="20" r="4.5" fill="#12261E" />
+                </svg>
+                <p className="text-xs text-neutral-500 leading-relaxed">{currentStep.subNote}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ FOR GROWERS: BLOOM INTENSITY VS HIVE ACTIVITY ═══ */}
+      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            <div className="lg:col-span-5 space-y-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                For growers
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                Follow pollination across your crops.
+              </h2>
+              <p className="text-base text-neutral-600 leading-relaxed">
+                Get a clear view of hive activity, flowering progress, and estimated pollination
+                coverage in one place. Plan hive placement and spray safety with confidence
+                throughout the season.
+              </p>
+              <div className="flex flex-wrap gap-3 pt-2">
+                <Link
+                  to="/precision-pollination"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green px-5 py-3 text-sm font-semibold text-white hover:bg-beeyield-green-dark transition-colors"
+                >
+                  See the pollination dashboard
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+                <Link
+                  to="/crops-we-pollinate"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-neutral-300 bg-white px-5 py-3 text-sm font-semibold text-neutral-800 hover:border-beeyield-green hover:text-beeyield-green transition-colors"
+                >
+                  Crops we pollinate
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+
+            <div className="lg:col-span-7">
+              <div className="rounded-3xl border border-neutral-200 bg-white p-6 sm:p-7 shadow-sm">
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-5">
+                  <div>
+                    <h3 className="text-base font-bold text-neutral-900">
+                      Bloom intensity vs hive activity
+                    </h3>
+                    <p className="text-xs text-neutral-500">Avocado &amp; Mango block · Weeks 1 to 12</p>
+                  </div>
+                  <div className="flex items-center gap-4 text-xs text-neutral-600">
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+                      Bloom intensity
+                    </span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <span className="h-2.5 w-2.5 rounded-full bg-beeyield-green" />
+                      Hive activity (est.)
+                    </span>
+                  </div>
+                </div>
+
+                {/* Clean SVG Chart */}
+                <div className="rounded-2xl bg-[#F9F7F2] p-4 border border-neutral-200/70">
+                  <svg viewBox="0 0 520 170" className="w-full h-44" role="img" aria-label="Bloom intensity versus hive activity across weeks 1 to 12">
+                    {/* Peak flowering window highlight */}
+                    <rect x="190" y="12" width="145" height="132" rx="8" fill="#FEF3C7" opacity="0.65" />
+                    <text x="262" y="28" textAnchor="middle" fontSize="10" fontWeight="600" fill="#B45309">
+                      Peak flowering window
+                    </text>
+                    {/* Grid lines */}
+                    {[44, 80, 116, 144].map((y) => (
+                      <line key={y} x1="20" y1={y} x2="500" y2={y} stroke="#E5E7EB" strokeWidth="1" />
+                    ))}
+                    {/* Bloom intensity curve */}
+                    <path
+                      d="M 24 138 C 90 132, 150 90, 215 48 C 260 22, 300 28, 345 64 C 395 104, 445 130, 496 138"
+                      fill="none"
+                      stroke="#D97706"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
+                    {/* Hive activity curve */}
+                    <path
+                      d="M 24 128 C 95 120, 155 82, 225 44 C 275 26, 320 34, 370 58 C 420 82, 460 100, 496 112"
+                      fill="none"
+                      stroke="#1B9157"
+                      strokeWidth="3"
+                      strokeLinecap="round"
+                    />
+                    {/* Week ticks */}
+                    {["W1", "W3", "W5", "W7", "W9", "W12"].map((lbl, idx) => (
+                      <text key={lbl} x={24 + idx * 94} y="162" fontSize="10" fill="#6B7280" textAnchor="middle">
+                        {lbl}
+                      </text>
+                    ))}
+                  </svg>
+                </div>
+
+                <div className="grid grid-cols-3 gap-3 mt-4">
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 text-center border border-neutral-200/70">
+                    <p className="text-[11px] text-neutral-500">Bloom status</p>
+                    <p className="text-base font-bold text-amber-700 mt-0.5">Peak</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 text-center border border-neutral-200/70">
+                    <p className="text-[11px] text-neutral-500">Hive strength (est.)</p>
+                    <p className="text-base font-bold text-beeyield-green mt-0.5">Strong</p>
+                  </div>
+                  <div className="rounded-2xl bg-[#F9F7F2] p-3.5 text-center border border-neutral-200/70">
+                    <p className="text-[11px] text-neutral-500">Estimated coverage</p>
+                    <p className="text-base font-bold text-neutral-900 mt-0.5">86%</p>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-neutral-400 mt-3">
+                  Illustrative view and data. Coverage and forecasts are estimates; yield outcomes require harvest assessment.
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ FOR PARTNERS & BRANDS: END-TO-END PROGRAMME ═══ */}
+      <section className="py-20 bg-white border-b border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 items-center">
+            {/* Left Programme Card */}
+            <div className="lg:col-span-7 order-2 lg:order-1">
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] p-6 sm:p-7">
+                <div className="flex items-center justify-between pb-4 border-b border-neutral-200/80">
+                  <div>
+                    <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                      Client programme · Season 2026
+                    </p>
+                    <p className="text-sm font-semibold text-neutral-700 mt-0.5">
+                      3 counties · 12 active farm sites
+                    </p>
+                  </div>
+                  <span className="rounded-full bg-white border border-neutral-200 px-3 py-1 text-xs font-medium text-neutral-600">
+                    Updated today
+                  </span>
+                </div>
+
+                <div className="space-y-2.5 my-5">
+                  {[
+                    { site: "Site A · Kibwezi Mango", status: "On track", tone: "bg-emerald-50 text-emerald-700 border-emerald-200" },
+                    { site: "Site B · Makueni Avocado", status: "Visit planned", tone: "bg-amber-50 text-amber-700 border-amber-200" },
+                    { site: "Site C · Kitui Beans & Sunflower", status: "Report ready", tone: "bg-sky-50 text-sky-700 border-sky-200" },
+                  ].map((row) => (
+                    <div
+                      key={row.site}
+                      className="flex items-center justify-between rounded-2xl bg-white border border-neutral-200/80 px-4 py-3"
+                    >
+                      <span className="text-sm font-semibold text-neutral-900 flex items-center gap-2">
+                        <MapPin className="h-4 w-4 text-beeyield-green" />
+                        {row.site}
+                      </span>
+                      <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${row.tone}`}>
+                        {row.status}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="grid grid-cols-3 gap-3">
+                  <div className="rounded-2xl bg-white border border-neutral-200/80 p-3.5">
+                    <p className="text-[11px] text-neutral-500">Field activities</p>
+                    <p className="text-lg font-bold text-neutral-900 mt-0.5">42 / 48</p>
+                  </div>
+                  <div className="rounded-2xl bg-white border border-neutral-200/80 p-3.5">
+                    <p className="text-[11px] text-neutral-500">HoneyTrace records</p>
+                    <p className="text-lg font-bold text-neutral-900 mt-0.5">423+</p>
+                  </div>
+                  <div className="rounded-2xl bg-white border border-neutral-200/80 p-3.5">
+                    <p className="text-[11px] text-neutral-500">Indicators measured</p>
+                    <p className="text-lg font-bold text-neutral-900 mt-0.5">9</p>
+                  </div>
+                </div>
+                <p className="text-[11px] text-neutral-400 mt-3">Illustrative programme summary view</p>
+              </div>
+            </div>
+
+            {/* Right Copy */}
+            <div className="lg:col-span-5 order-1 lg:order-2 space-y-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                For brands &amp; partners
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+                Follow your programmes end to end.
+              </h2>
+              <p className="text-base text-neutral-600 leading-relaxed">
+                Our platform brings agreed field activities, HoneyTrace provenance records, and
+                measured biodiversity indicators into one verifiable view.
+              </p>
+              <ul className="space-y-2.5 text-sm">
+                <li>
+                  <Link to="/partners" className="inline-flex items-center gap-2 font-semibold text-neutral-900 hover:text-beeyield-green transition-colors">
+                    <CheckCircle2 className="h-4 w-4 text-beeyield-green shrink-0" />
+                    Procurement tracks delivery at origin.
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/esg" className="inline-flex items-center gap-2 font-semibold text-neutral-900 hover:text-beeyield-green transition-colors">
+                    <CheckCircle2 className="h-4 w-4 text-beeyield-green shrink-0" />
+                    Sustainability reports progress with measured ESG indicators.
+                  </Link>
+                </li>
+                <li>
+                  <Link to="/traceability" className="inline-flex items-center gap-2 font-semibold text-neutral-900 hover:text-beeyield-green transition-colors">
+                    <CheckCircle2 className="h-4 w-4 text-beeyield-green shrink-0" />
+                    HoneyTrace builds stories grounded in QR-verified evidence.
+                  </Link>
+                </li>
+              </ul>
+              <div className="pt-2">
+                <Link
+                  to="/partners"
+                  className="inline-flex items-center gap-1.5 rounded-full bg-[#12261E] px-5 py-3 text-sm font-semibold text-white hover:bg-beeyield-green transition-colors"
+                >
+                  Explore partner programmes
+                  <ArrowUpRight className="h-4 w-4" />
+                </Link>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ OUR TOOLS: FULL BEEYIELD TECH STACK ═══ */}
+      <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/80">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="max-w-2xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              Our tools
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+              Meet the tech stack behind your programme.
+            </h2>
+            <p className="text-base text-neutral-600 mt-3 leading-relaxed">
+              Every tool supports our field beekeepers and partner farms — from in-hive telemetry
+              and smartphone Image AI to QR-verified honey provenance.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {/* 1. ApiSense In-Hive IoT */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#12261E] p-4 text-white mb-5">
+                  <div className="flex items-center justify-between text-xs text-emerald-300 font-semibold">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Radio className="h-3.5 w-3.5" />
+                      ApiSense VitalSensor
+                    </span>
+                    <span>20 Live Units</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 mt-3 text-center">
+                    <div className="rounded-xl bg-white/10 p-2">
+                      <p className="text-[10px] text-neutral-300">Brood</p>
+                      <p className="text-sm font-bold">35.1 °C</p>
+                    </div>
+                    <div className="rounded-xl bg-white/10 p-2">
+                      <p className="text-[10px] text-neutral-300">Humidity</p>
+                      <p className="text-sm font-bold">60% RH</p>
+                    </div>
+                    <div className="rounded-xl bg-white/10 p-2">
+                      <p className="text-[10px] text-neutral-300">Uptime</p>
+                      <p className="text-sm font-bold text-amber-300">99.9%</p>
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                  In-Hive Telemetry
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">ApiSense In-Hive IoT</h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Tracks brood thermometry, humidity, and hive-air chemistry inside both Langstroth
+                  and traditional carved Kenyan log hives to catch chilled brood and heat stress early.
+                </p>
+              </div>
+              <Link
+                to="/precision-pollination"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Explore In-Hive IoT <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            {/* 2. PLIP Prototype */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200 p-4 mb-5">
+                  <div className="flex items-center justify-between text-xs font-semibold text-neutral-700">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Scale className="h-3.5 w-3.5 text-amber-600" />
+                      PLIP Cellular Scale
+                    </span>
+                    <span className="text-beeyield-green">IP66 Solar</span>
+                  </div>
+                  <div className="mt-3 flex items-baseline justify-between">
+                    <div>
+                      <p className="text-2xl font-bold text-neutral-900">42.6 kg</p>
+                      <p className="text-[11px] text-neutral-500">0.1 kg precision · 150 kg cap</p>
+                    </div>
+                    <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-800">
+                      +1.4 kg / 24h
+                    </span>
+                  </div>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                  Smart Hive Scale
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">PLIP Prototype</h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Aluminium under-hive load cell with 25-hour Meikle detrending and autonomous
+                  solar SIM/LTE connectivity — verifying real nectar flow, honey readiness, and swarm drops.
+                </p>
+              </div>
+              <Link
+                to="/in-land-pollination"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Explore PLIP Platform <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            {/* 3. BeeVision & FrameSense Image AI */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#12261E] p-4 text-white mb-5">
+                  <div className="flex items-center justify-between text-xs text-purple-200 font-semibold">
+                    <span className="inline-flex items-center gap-1.5">
+                      <Camera className="h-3.5 w-3.5" />
+                      BeeVision v3.1 + FrameSense
+                    </span>
+                    <span>SAHI 640×640</span>
+                  </div>
+                  <div className="mt-3 space-y-1.5 text-xs">
+                    <div className="flex justify-between">
+                      <span className="text-neutral-300">Varroa &amp; pest precision</span>
+                      <span className="font-bold text-emerald-300">&gt;=92%</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-neutral-300">Pollinator safety recall</span>
+                      <span className="font-bold text-emerald-300">&gt;=97%</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-neutral-300">Comb cell calibration</span>
+                      <span className="font-bold text-amber-300">4.9 mm</span>
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-purple-700">
+                  Computer Vision Diagnostics
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">
+                  Image AI (BeeVision &amp; FrameSense)
+                </h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Smartphone frame scanning for Varroa mites and brood diseases, comb cell
+                  classification (brood, honey, pollen), plus entrance video bees-per-minute traffic counting.
+                </p>
+              </div>
+              <Link
+                to="/diseases"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Explore Colony Health <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            {/* 4. Ceba AI Copilot */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200 p-4 mb-5 space-y-2.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-bold text-neutral-900">Hive KIB-14</span>
+                    <span className="text-amber-700 font-semibold">Activity ↓ · Bloom: peak</span>
+                  </div>
+                  <div className="rounded-xl bg-white border border-beeyield-green/25 p-3 text-xs text-neutral-700 leading-relaxed">
+                    <span className="font-bold text-beeyield-green inline-flex items-center gap-1 mr-1">
+                      <Bot className="h-3.5 w-3.5" /> Ceba AI:
+                    </span>
+                    Hive KIB-14 looks weaker than the apiary average. Suggest an inspection this week.
+                  </div>
+                  <p className="text-[11px] text-neutral-500">For review by a BeeYield beekeeper</p>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                  AI-Supported Recommendations
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">Ceba AI Copilot</h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Grounded in each user&apos;s live hive telemetry, 10-minute weather flight windows,
+                  and 25-disease IPM protocols to prioritise field checks in English or Swahili.
+                </p>
+              </div>
+              <Link
+                to="/beeyield-dashboard"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Open BeeYield Dashboard <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            {/* 5. HoneyTrace QR & Provenance */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200 p-4 mb-5">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-[11px] font-mono text-neutral-500">BATCH ID</p>
+                      <p className="text-sm font-bold text-neutral-900">BEE-2026-01-0418</p>
+                    </div>
+                    <div className="h-10 w-10 rounded-xl bg-[#12261E] text-white flex items-center justify-center">
+                      <QrCode className="h-5 w-5" />
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between mt-3 pt-2.5 border-t border-neutral-200/80 text-xs">
+                    <span className="text-neutral-600">Moisture: <strong>16.8%</strong></span>
+                    <span className="font-semibold text-beeyield-green">Export Grade A ✓</span>
+                  </div>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-sky-700">
+                  Digital Provenance
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">HoneyTrace QR</h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Tamper-evident QR batch verification linking every raw honey jar to its origin
+                  apiary, harvest date, moisture test, and 50/50 ethical harvest certificate.
+                </p>
+              </div>
+              <Link
+                to="/traceability"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Verify a Honey Batch <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+
+            {/* 6. Crop Agronomic Database & Bee Academy */}
+            <div className="rounded-3xl border border-neutral-200 bg-white p-6 flex flex-col justify-between shadow-sm">
+              <div>
+                <div className="rounded-2xl bg-[#F9F7F2] border border-neutral-200 p-3.5 mb-5 overflow-hidden">
+                  <div className="grid grid-cols-3 text-[10px] font-bold uppercase tracking-wider text-neutral-400 pb-1.5 border-b border-neutral-200">
+                    <span>Crop</span>
+                    <span>Flowering</span>
+                    <span className="text-right">Bee need</span>
+                  </div>
+                  <div className="divide-y divide-neutral-200/70">
+                    {CROP_DATABASE.slice(0, 3).map((row) => (
+                      <div key={row.crop} className="grid grid-cols-3 py-1.5 text-[11px] text-neutral-700">
+                        <span className="font-semibold text-neutral-900">{row.crop}</span>
+                        <span className="truncate pr-1">{row.flowering}</span>
+                        <span className="text-right font-semibold text-beeyield-green">{row.need}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-beeyield-green">
+                  Agronomy &amp; Training Hub
+                </span>
+                <h3 className="text-xl font-bold text-neutral-900 mt-1">
+                  Crop Database &amp; Bee Academy
+                </h3>
+                <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
+                  Crop-specific stocking references for East African farms paired with practical
+                  colony inspection, dearth feeding, and safe hive-moving guides.
+                </p>
+              </div>
+              <Link
+                to="/learn"
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
+              >
+                Open Bee Academy <ArrowRight className="h-4 w-4" />
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ OUR EXPERTISE + CLOSING DEMO CTA ═══ */}
+      <section className="py-20 bg-white">
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6">
+          <div className="max-w-2xl mb-12">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              Our expertise
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+              Sensors provide information. Beekeepers give it context.
+            </h2>
+            <p className="text-base text-neutral-600 mt-3 leading-relaxed">
+              BeeYield combines connected technology with consulting, local hive management,
+              farmer training, and season-long follow-up to turn telemetry into real farm outcomes.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-14">
+            {EXPERTISE_PILLARS.map((item) => {
+              const Icon = item.icon;
+              return (
+                <div
+                  key={item.title}
+                  className="rounded-2xl border border-neutral-200 bg-[#F9F7F2] p-6 space-y-3"
+                >
+                  <div className="h-10 w-10 rounded-xl bg-beeyield-green/12 text-beeyield-green flex items-center justify-center">
+                    <Icon className="h-5 w-5" />
+                  </div>
+                  <h3 className="text-base font-bold text-neutral-900">{item.title}</h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">{item.description}</p>
+                </div>
+              );
+            })}
+          </div>
+
+          {/* Closing CTA Banner */}
+          <div className="rounded-3xl bg-[#12261E] px-6 py-10 sm:px-12 sm:py-12 text-white flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+            <div className="max-w-2xl space-y-2">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-400">
+                BeeYield · Your Partner in Pollination
+              </p>
+              <h3 className="text-2xl sm:text-3xl font-bold tracking-tight">
+                Ready to see connected pollination in action?
+              </h3>
+              <p className="text-sm sm:text-base text-neutral-300 leading-relaxed">
+                Whether you manage a single farm or a programme across sourcing counties, we will
+                show how BeeYield Tools can support your team.
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 shrink-0">
+              <Link
+                to="/contact"
+                className="inline-flex items-center gap-2 rounded-full bg-amber-500 px-6 py-3.5 text-sm font-bold text-[#12261E] hover:bg-amber-400 transition-colors"
+              >
+                Request a tech demo
+                <ArrowUpRight className="h-4 w-4" />
+              </Link>
+              <Link
+                to="/beeyield-dashboard"
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-6 py-3.5 text-sm font-semibold text-white hover:bg-white/20 transition-colors"
+              >
+                <Wind className="h-4 w-4" />
+                Live Dashboard
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    </BeeYieldPageShell>
+  );
+};
+
+export default Tools;

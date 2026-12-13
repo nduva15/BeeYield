@@ -42,6 +42,7 @@ import { submitNewsletterSubscription } from "@/services/contactService";
 import beeyieldService from "@/services/beeyieldService";
 import SEO from "@/components/SEO";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { HoneyBrandPartnerSection } from "@/components/honey/HoneyBrandPartnerSection";
 
 // Reusing same product types and data from Shop.tsx for consistency
 import { initialHoneyProducts } from "@/data/Honey-Products";
@@ -129,6 +130,18 @@ const HeroSection = () => {
                 onClick={() => navigate("/traceability")}
               >
                 Check Your Jar
+              </Button>
+              <Button
+                size="lg"
+                variant="outline"
+                className="border-2 border-beeyield-green/40 text-beeyield-green font-bold rounded-2xl px-8 h-16 hover:bg-beeyield-green/5 transition-all text-xs"
+                onClick={() =>
+                  document
+                    .getElementById("honey-partner-program")
+                    ?.scrollIntoView({ behavior: "smooth" })
+                }
+              >
+                Brand Partner Program
               </Button>
             </div>
 
@@ -1169,6 +1182,8 @@ const HoneyLanding = () => {
         formatPrice={formatPrice}
         products={products}
       />
+
+      <HoneyBrandPartnerSection />
 
       <FlashSaleSection />
       <FAQSection />

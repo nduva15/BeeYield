@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
 const ROUTES = [
-    '/', '/about', '/ourstory', '/team', '/careers', '/impact', '/esg', '/sdg', '/commitment',
+    '/', '/about', '/ourstory', '/team', '/careers', '/impact', '/esg', '/tools',
     '/pollination-services', '/precision-pollination', '/pollination-solutions',
     '/in-land-pollination', '/crops-we-pollinate', '/honey', '/shop', '/learn', '/blogs',
     '/contact', '/traceability', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
@@ -116,12 +116,12 @@ async function main() {
             } catch (e) {
                 console.warn(`[prerender] skipped ${route}: ${e.message}`);
             } finally {
-                await page.close().catch(() => {});
+                await page.close().catch(() => { });
             }
         }
         console.log(`[prerender] done: ${ok}/${ROUTES.length} routes`);
     } finally {
-        if (browser) await browser.close().catch(() => {});
+        if (browser) await browser.close().catch(() => { });
         server.close();
         server.closeAllConnections?.();
     }

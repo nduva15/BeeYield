@@ -13,7 +13,7 @@ export const routeMap: Record<string, () => Promise<any>> = {
     '/careers': () => import('@/pages/Careers'),
     '/impact': () => import('@/pages/Impact'),
     '/esg': () => import('@/pages/ESG'),
-    '/commitment': () => import('@/pages/Commitment'),
+    '/tools': () => import('@/pages/Tools'),
     '/ourstory': () => import('@/pages/OurStory'),
 
     '/precision-pollination': () => import('@/pages/PrecisionPollination'),

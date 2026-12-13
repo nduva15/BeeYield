@@ -63,7 +63,7 @@ const FUTURE_2030_TARGETS = [
     target: "200+ Partners",
     pillar: "Social & Farmer Prosperity",
     description:
-      "Partner with 200+ rural beekeepers, youth nurseries, and commercial orchards through fair pollination and 50/50 honey commerce.",
+      "Partner with 200+ rural beekeepers, youth nurseries, and commercial farms through fair pollination and 50/50 honey commerce.",
   },
 ];
 
@@ -136,11 +136,11 @@ const ESG = () => {
       pillar: "Social",
       title: "Zero Hunger",
       description:
-        "Roughly 75% of leading food crops rely on insect pollination. Our calibrated hives-per-acre deployments strengthen fruit set, pod fill, and harvest consistency across semi-arid orchards and smallholder farms.",
+        "Roughly 75% of leading food crops rely on insect pollination. Our calibrated hives-per-acre deployments strengthen fruit set, pod fill, and harvest consistency across semi-arid commercial and smallholder farms.",
       verified2026:
         "105+ verified acres pollinated in Makueni County across mango, citrus, maize, vegetables, beans, and sunflower with a 9–18% observed mango yield lift.",
       futureCommitment:
-        "Scale data-backed pollination coverage to thousands of smallholder and commercial orchard acres.",
+        "Scale data-backed pollination coverage to thousands of smallholder and commercial farm acres.",
       icon: Wheat,
     },
     {
@@ -196,7 +196,7 @@ const ESG = () => {
       pillar: "Environmental",
       title: "Life on Land",
       description:
-        "Kenya loses 27.2% of managed honey bee colonies in a single active season. We counter colony collapse with non-invasive acoustic and thermal diagnostics, zero-chemical predator shields, and year-round native floral pastures.",
+        "Kenya loses 27.2% of managed honey bee colonies in a single active season. We counter colony collapse with non-invasive Image AI and thermal diagnostics, zero-chemical predator shields, and year-round native floral pastures.",
       verified2026: `${hiveCount} managed hives protecting 2.4M+ honey bees with 0% honey-badger loss over five years and a 100% chemical-free habitat standard.`,
       futureCommitment:
         "Monitor and safeguard 10,000+ colonies while protecting surrounding wild pollinator habitats.",
@@ -237,8 +237,8 @@ const ESG = () => {
               Verified 2026 ESG Framework
             </Badge>
             <h1 className="text-4xl md:text-6xl font-bold text-neutral-900 mb-6 tracking-tight leading-[1.08]">
-              Environmental, Social &amp;{" "}
-              <span className="text-beeyield-green">Governance</span>
+              ESG &amp; Our{" "}
+              <span className="text-beeyield-green">Commitments</span>
             </h1>
             <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto leading-relaxed mb-10">
               Every Environmental, Social, and Governance commitment at BeeYield
@@ -262,7 +262,7 @@ const ESG = () => {
                 asChild
                 className="h-14 px-8 border-neutral-300 bg-white text-neutral-900 font-bold text-sm rounded-2xl hover:border-beeyield-green hover:text-beeyield-green transition-all"
               >
-                <Link to="/commitment">View Our Commitment Page</Link>
+                <a href="#esg-commitments">Explore 8 UN SDG Commitments</a>
               </Button>
             </div>
           </div>
@@ -565,8 +565,8 @@ const ESG = () => {
                 variant="outline"
                 className="w-fit rounded-2xl border-neutral-300 text-neutral-900 hover:border-beeyield-green hover:text-beeyield-green font-bold"
               >
-                <Link to="/commitment">
-                  Read Full SDG Commitments
+                <Link to="/panda-miti">
+                  Explore Project Panda Miti
                   <ArrowRight className="w-4 h-4 ml-1.5" />
                 </Link>
               </Button>

@@ -51,8 +51,7 @@ const Layout = ({ children }: LayoutProps) => {
 
     '/ourstory',
     '/about',
-    '/commitment',
-    '/sdg',
+    '/esg',
   ]);
 
   if (isStandalone) {

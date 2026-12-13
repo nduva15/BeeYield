@@ -36,16 +36,14 @@ const TILE_STYLES: Record<TileTone, { idle: string; active: string }> = {
 };
 
 const tileClass = (tone: TileTone, active: boolean) =>
-  `text-sm xl:text-[15px] font-semibold whitespace-nowrap transition-all px-3.5 py-1.5 rounded-full border outline-none ${
-    active ? TILE_STYLES[tone].active : TILE_STYLES[tone].idle
+  `text-sm xl:text-[15px] font-semibold whitespace-nowrap transition-all px-3.5 py-1.5 rounded-full border outline-none ${active ? TILE_STYLES[tone].active : TILE_STYLES[tone].idle
   }`;
 
 /* Light dropdown / panel item */
 const menuItemClass = (active: boolean, size = "text-sm px-3 py-2.5") =>
-  `w-full cursor-pointer ${size} font-medium rounded-xl transition-colors ${
-    active
-      ? "bg-beeyield-green/10 text-beeyield-green-dark"
-      : "text-neutral-700 hover:text-neutral-900 hover:bg-neutral-900/5"
+  `w-full cursor-pointer ${size} font-medium rounded-xl transition-colors ${active
+    ? "bg-beeyield-green/10 text-beeyield-green-dark"
+    : "text-neutral-700 hover:text-neutral-900 hover:bg-neutral-900/5"
   }`;
 
 const Header = () => {
@@ -98,7 +96,10 @@ const Header = () => {
 
   const isActive = (path: string) => location.pathname === path;
   const pollinationActive =
-    isActive("/in-land-pollination") || isActive("/precision-pollination") || isActive("/crops-we-pollinate");
+    isActive("/in-land-pollination") ||
+    isActive("/precision-pollination") ||
+    isActive("/crops-we-pollinate") ||
+    isActive("/tools");
 
   // Prefetch data helper
   const prefetchShop = () => {
@@ -159,9 +160,8 @@ const Header = () => {
             >
               Pollination Intelligence
               <ChevronDown
-                className={`h-3.5 w-3.5 opacity-80 transition-transform duration-200 ${
-                  isPollinationOpen ? "rotate-180" : ""
-                }`}
+                className={`h-3.5 w-3.5 opacity-80 transition-transform duration-200 ${isPollinationOpen ? "rotate-180" : ""
+                  }`}
               />
             </button>
 
@@ -174,6 +174,7 @@ const Header = () => {
                   {[
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
+                    { label: "Tools", to: "/tools" },
                   ].map((item, idx) => {
                     const active = isActive(item.to);
                     return (
@@ -185,11 +186,10 @@ const Header = () => {
                           role="menuitem"
                           to={item.to}
                           onClick={() => setIsPollinationOpen(false)}
-                          className={`rounded-full px-3.5 py-1.5 text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-all ${
-                            active
+                          className={`rounded-full px-3.5 py-1.5 text-xs xl:text-[13px] font-semibold whitespace-nowrap transition-all ${active
                               ? "bg-beeyield-green text-white shadow-sm"
                               : "text-beeyield-green-dark hover:bg-beeyield-green/12"
-                          }`}
+                            }`}
                         >
                           {item.label}
                         </Link>
@@ -247,6 +247,7 @@ const Header = () => {
                     { label: 'Pollination Intelligence', to: '/crops-we-pollinate' },
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
+                    { label: 'Tools', to: '/tools' },
                     { label: 'Colony Health', to: '/diseases' },
                     { label: 'Partners', to: '/partners' },
                     { label: 'Shop', to: '/shop' },
@@ -268,9 +269,8 @@ const Header = () => {
                     { label: 'Bee Learn', to: '/learn' },
                     { label: 'Blogs', to: '/blogs' },
                     { label: 'Careers', to: '/careers' },
-                    { label: 'Commitment', to: '/commitment' },
                     { label: 'Contact', to: '/contact' },
-                    { label: 'ESG', to: '/esg' },
+                    { label: 'ESG & Commitment', to: '/esg' },
                     { label: 'Impact', to: '/impact' },
                     { label: 'Media', to: '/media' },
                     { label: 'Team', to: '/team' },
@@ -338,6 +338,13 @@ const Header = () => {
                 >
                   In Hive
                 </Link>
+                <Link
+                  to="/tools"
+                  onClick={() => setIsMenuOpen(false)}
+                  className={menuItemClass(isActive("/tools"), "text-sm px-3 py-2")}
+                >
+                  Tools
+                </Link>
               </div>
 
               <Link
@@ -384,8 +391,7 @@ const Header = () => {
                 { label: 'Our Story', to: '/about' },
                 { label: 'Bee Learn', to: '/learn' },
                 { label: 'Impact', to: '/impact' },
-                { label: 'ESG', to: '/esg' },
-                { label: 'Commitment', to: '/commitment' },
+                { label: 'ESG & Commitment', to: '/esg' },
                 { label: 'Team', to: '/team' },
                 { label: 'Panda Miti', to: '/panda-miti' },
                 { label: 'Careers', to: '/careers' },

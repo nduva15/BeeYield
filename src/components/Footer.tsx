@@ -94,6 +94,11 @@ const Footer = () => {
                 </Link>
               </li>
               <li>
+                <Link to="/tools" className="text-muted-foreground hover:text-primary transition-colors">
+                  Tools
+                </Link>
+              </li>
+              <li>
                 <Link to="/traceability" className="text-muted-foreground hover:text-primary transition-colors">
                   Traceability
                 </Link>

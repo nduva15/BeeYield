@@ -41,7 +41,7 @@ if (typeof window !== 'undefined') {
 
 import ScrollToTop from './components/ScrollToTop'
 import { BeeYieldQueryProvider } from './components/QueryClientProvider'
-import { BrowserRouter, Routes, Route, useLocation } from 'react-router-dom'
+import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { useAnalytics } from '@/hooks/useAnalytics'
 import { useEffect } from 'react'
 import { Toaster } from '@/components/ui/toaster'
@@ -128,7 +128,7 @@ const Team = lazy(() => retryLazyImport(() => import('@/pages/Team')))
 const Careers = lazy(() => retryLazyImport(() => import('@/pages/Careers')))
 const Impact = lazy(() => retryLazyImport(() => import('@/pages/Impact')))
 const ESG = lazy(() => retryLazyImport(() => import('@/pages/ESG')))
-const Commitment = lazy(() => retryLazyImport(() => import('@/pages/Commitment')))
+const Tools = lazy(() => retryLazyImport(() => import('@/pages/Tools')))
 const OurStory = lazy(() => retryLazyImport(() => import('@/pages/OurStory')))
 const PandaMiti = lazy(() => retryLazyImport(() => import('@/pages/PandaMiti').then((m: any) => ({ default: m.default || m.PandaMitiPage || m.PandaMiti }))))
 
@@ -244,8 +244,9 @@ root.render(
                                                         <Route path="/panda-miti" element={<PandaMiti />} />
                                                         <Route path="/pandamiti" element={<PandaMiti />} />
                                                         <Route path="/esg" element={<ESG />} />
-                                                        <Route path="/commitment" element={<Commitment />} />
-                                                        <Route path="/sdg" element={<Commitment />} />
+                                                        <Route path="/commitment" element={<Navigate to="/esg" replace />} />
+                                                        <Route path="/sdg" element={<Navigate to="/esg" replace />} />
+                                                        <Route path="/tools" element={<Tools />} />
                                                         <Route path="/ourstory" element={<OurStory />} />
                                                         <Route path="/our-story" element={<OurStory />} />
                                                         <Route path="/about" element={<OurStory />} />
