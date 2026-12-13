@@ -193,6 +193,7 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
             "brood_frames": h.get("brood_frames"),
             "has_sensors": bool(h.get("has_sensors")),
             "latest_temp": h.get("latest_temp"),
+            "latest_humidity": h.get("latest_humidity"),
             "latest_weight": h.get("latest_weight"),
         }
         for h in hives[:MAX_HIVES_IN_PROMPT]
@@ -220,8 +221,10 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
             "hiveCode": d.get("hiveCode"),
             "syncStatus": d.get("syncStatus"),
             "batteryPct": d.get("batteryPct"),
+            "rssiDbm": d.get("rssiDbm"),
             "broodTempC": d.get("broodTempC"),
             "internalHumidityPct": d.get("internalHumidityPct"),
+            "pressureHpa": d.get("pressureHpa"),
             "hiveWeightKg": d.get("hiveWeightKg"),
             "acousticHz": d.get("acousticHz"),
             "acousticVerdict": d.get("acousticVerdict"),
@@ -230,6 +233,32 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
         for d in synced_devices[:MAX_DEVICES_IN_PROMPT]
         if isinstance(d, dict)
     ]
+
+    forage_zones = (
+        telemetry_context.get("forageZones")
+        if isinstance(telemetry_context.get("forageZones"), list)
+        else []
+    )
+    sensor_deltas = (
+        telemetry_context.get("sensorDeltas")
+        if isinstance(telemetry_context.get("sensorDeltas"), list)
+        else []
+    )
+    anomalies = (
+        telemetry_context.get("anomalies")
+        if isinstance(telemetry_context.get("anomalies"), list)
+        else []
+    )
+    bloom_phenology = (
+        telemetry_context.get("bloomPhenology")
+        if isinstance(telemetry_context.get("bloomPhenology"), dict)
+        else None
+    )
+    pollination_scenario = (
+        telemetry_context.get("pollinationScenario")
+        if isinstance(telemetry_context.get("pollinationScenario"), dict)
+        else None
+    )
 
     return {
         "user": {
@@ -259,6 +288,22 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
         "harvests_total": len(harvests),
         "weatherByApiary": weather_by_apiary,
         "syncedDevices": compact_devices,
+        "forageZones": [
+            {
+                "zone_name": fz.get("zone_name"),
+                "flora_type": fz.get("flora_type"),
+                "apiary_id": fz.get("apiary_id"),
+                "radius_km": fz.get("radius_km"),
+                "density_score": fz.get("density_score"),
+                "season": fz.get("season"),
+            }
+            for fz in forage_zones[:10]
+            if isinstance(fz, dict)
+        ],
+        "sensorDeltas": sensor_deltas[:12],
+        "anomalies": anomalies[:12],
+        "bloomPhenology": bloom_phenology,
+        "pollinationScenario": pollination_scenario,
         "timestamp": telemetry_context.get("timestamp"),
     }
 
@@ -407,9 +452,22 @@ def build_beegpt_system_prompt(
     if rag_block:
         prompt += f"\n{rag_block}\n"
 
-    if compact_ctx and (not is_guest) and (not user_query or is_personal_account_query(user_query)):
+    q_lower = (user_query or "").lower()
+    needs_live_context = (
+        not user_query
+        or is_personal_account_query(user_query)
+        or any(
+            kw in q_lower
+            for kw in (
+                "anomaly", "anomalies", "pressure", "humidity", "temperature", "weight",
+                "weather", "bloom", "phenology", "pollination", "forage", "harvest",
+                "swarm", "dearth", "wcraw", "sensor", "iot", "brix", "moisture",
+            )
+        )
+    )
+    if compact_ctx and (not is_guest) and needs_live_context:
         prompt += (
-            "\nAuthorized Account & Apiary Data Context (JSON):\n"
+            "\nAuthorized Account, IoT Telemetry, Anomalies, Forage Zones, Pollination & Bloom Phenology Context (JSON):\n"
             f"{json.dumps(compact_ctx, separators=(',', ':'))}"
         )
 

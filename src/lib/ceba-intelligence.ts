@@ -47,6 +47,11 @@ import {
   type LinkedPollinationScenario,
 } from "@/lib/bloom-pollination-bridge";
 import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
+import {
+  ensureApiaryForageZones,
+  getCustomerForageZonesStorageKey,
+  type SyncedForageZoneRecord,
+} from "@/lib/florage-sync";
 
 export interface HiveWeatherSummary {
   apiaryId: string;
@@ -56,11 +61,39 @@ export interface HiveWeatherSummary {
   outsideTemp: number;
   outsideHumidity: number;
   outsideWind: number;
+  pressureHpa?: number;
+  pressureDelta3hHpa?: number;
+  pressureTrend?: "rising" | "steady" | "falling" | "rapid_drop";
+  precipMm?: number;
+  next24hRainMm?: number;
+  tempSwingC?: number;
+  nectarBrixOutlook?: string;
   conditionText: string;
   todayMin: number;
   todayMax: number;
   flightViability: "optimal" | "moderate" | "restricted" | "grounded";
   flightViabilityReason: string;
+}
+
+export interface CebaSensorDelta {
+  hiveId: string;
+  hiveCode: string;
+  tempDeltaC: number | null;
+  humidityDeltaPct: number | null;
+  pressureDeltaHpa: number | null;
+  weightDeltaKg: number | null;
+  wcrawGPerDay: number | null;
+  windowHours: number;
+  sampleCount: number;
+}
+
+export interface CebaTelemetryAnomaly {
+  severity: "critical" | "warning" | "info";
+  category: "thermal" | "humidity" | "pressure" | "weight" | "acoustic" | "weather" | "hardware" | "harvest";
+  target: string;
+  metric: string;
+  summary: string;
+  recommendedAction: string;
 }
 
 export interface SyncedDeviceMetric {
@@ -102,6 +135,9 @@ export interface CebaTelemetryContext {
   weatherByApiary: Record<string, HiveWeatherSummary>;
   syncedDevices: SyncedDeviceMetric[];
   latestReadings: SensorReading[];
+  forageZones: SyncedForageZoneRecord[];
+  sensorDeltas: CebaSensorDelta[];
+  anomalies: CebaTelemetryAnomaly[];
   bloomPhenology?: LinkedBloomPhenology | null;
   pollinationScenario?: LinkedPollinationScenario | null;
   timestamp: string;
@@ -322,6 +358,7 @@ export async function getCebaTelemetryContext(
               internalHumidityPct: d.telemetry?.internalHumidityPct ?? d.raw_telemetry?.internalHumidityPct ?? null,
               hiveWeightKg: d.telemetry?.hiveWeightKg ?? d.raw_telemetry?.hiveWeightKg ?? null,
               acousticHz: d.telemetry?.dominantAcousticHz ?? d.raw_telemetry?.dominantAcousticHz ?? null,
+              pressureHpa: d.telemetry?.pressureHpa ?? d.raw_telemetry?.pressureHpa ?? d.raw_telemetry?.pressure_hpa ?? undefined,
               acousticVerdict: d.telemetry?.acousticDiagnosticVerdict || d.raw_telemetry?.acousticDiagnosticVerdict || null,
               lastReport: d.lastSyncTime || d.last_report || d.last_measurement || null,
             });
@@ -351,6 +388,7 @@ export async function getCebaTelemetryContext(
             internalHumidityPct: matchingReading?.humidity ?? d.humidity_pct ?? null,
             hiveWeightKg: matchingReading?.weight ?? d.weight_kg ?? null,
             acousticHz: (matchingReading as any)?.acoustics?.frequency ?? (matchingReading?.readings as any)?.dominant_frequency_hz ?? null,
+            pressureHpa: (matchingReading as any)?.pressure ?? (matchingReading as any)?.pressure_hpa ?? (matchingReading?.readings as any)?.pressure_hpa ?? d.pressure_hpa ?? undefined,
             acousticVerdict: (matchingReading as any)?.acoustics?.status || (matchingReading?.readings as any)?.acoustic_verdict || null,
             lastReport: (matchingReading as any)?.recorded_at || matchingReading?.timestamp || d.last_ping || d.last_seen || null,
           });
@@ -391,6 +429,38 @@ export async function getCebaTelemetryContext(
     }
   }
 
+  // 7. Customer-scoped Forage Zones (strictly isolated per user + auto-synced from user's apiaries)
+  let forageZones: SyncedForageZoneRecord[] = [];
+  if (!isGuest && typeof window !== "undefined") {
+    try {
+      const fzKey = getCustomerForageZonesStorageKey(activeUser?.id, null);
+      const rawFz = localStorage.getItem(fzKey);
+      const parsedFz: SyncedForageZoneRecord[] = rawFz ? JSON.parse(rawFz) : [];
+      const ownedFz = Array.isArray(parsedFz)
+        ? parsedFz.filter((z) => !activeUser?.id || !z.user_id || z.user_id === activeUser.id)
+        : [];
+      forageZones = ensureApiaryForageZones(
+        apiaries.map((a: any) => ({
+          id: a.id,
+          name: a.name,
+          location_name: a.location_name || a.location || null,
+          forage_type: a.forage_type || a.primary_forage || null,
+          latitude: a.latitude ?? null,
+          longitude: a.longitude ?? null,
+        })),
+        ownedFz,
+        activeUser?.id,
+        null
+      );
+    } catch {
+      forageZones = [];
+    }
+  }
+
+  // 8. Compute per-hive IoT deltas (Temp, Humidity, Pressure, Weight & WCRAW g/day) + Anomalies
+  const sensorDeltas = computeSensorDeltas(latestReadings, hives);
+  const anomalies = detectTelemetryAnomalies(syncedDevices, hives, sensorDeltas, weatherByApiary);
+
   return {
     hives,
     apiaries,
@@ -399,11 +469,249 @@ export async function getCebaTelemetryContext(
     weatherByApiary,
     syncedDevices,
     latestReadings,
+    forageZones,
+    sensorDeltas,
+    anomalies,
     bloomPhenology: getLinkedBloomPhenology(),
     pollinationScenario: getLinkedPollinationScenario(),
     timestamp: nowIso,
     user: userInfo,
   };
+}
+
+function computeSensorDeltas(readings: SensorReading[], hives: Hive[]): CebaSensorDelta[] {
+  if (!readings.length) return [];
+  const byHive = new Map<string, SensorReading[]>();
+  for (const r of readings) {
+    const key = r.hive_id || (r as any).device_id || "unknown";
+    if (!byHive.has(key)) byHive.set(key, []);
+    byHive.get(key)!.push(r);
+  }
+
+  const deltas: CebaSensorDelta[] = [];
+  for (const [hiveId, list] of byHive.entries()) {
+    if (list.length < 2) continue;
+    const sorted = [...list].sort((a, b) => {
+      const ta = Date.parse((a as any).recorded_at || a.timestamp || "") || 0;
+      const tb = Date.parse((b as any).recorded_at || b.timestamp || "") || 0;
+      return ta - tb;
+    });
+    const oldest = sorted[0];
+    const newest = sorted[sorted.length - 1];
+    const tOld = Date.parse((oldest as any).recorded_at || oldest.timestamp || "") || 0;
+    const tNew = Date.parse((newest as any).recorded_at || newest.timestamp || "") || 0;
+    const windowHours = Math.max(0.5, Number(((tNew - tOld) / 3_600_000).toFixed(1)));
+
+    const num = (v: any): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+    const oldTemp = num(oldest.temperature);
+    const newTemp = num(newest.temperature);
+    const oldHum = num(oldest.humidity);
+    const newHum = num(newest.humidity);
+    const oldPres = num((oldest as any).pressure ?? (oldest as any).pressure_hpa ?? (oldest.readings as any)?.pressure_hpa);
+    const newPres = num((newest as any).pressure ?? (newest as any).pressure_hpa ?? (newest.readings as any)?.pressure_hpa);
+    const oldWt = num(oldest.weight);
+    const newWt = num(newest.weight);
+
+    const weightDeltaKg = oldWt !== null && newWt !== null ? Number((newWt - oldWt).toFixed(2)) : null;
+    const wcrawGPerDay =
+      weightDeltaKg !== null && windowHours >= 1
+        ? Math.round((weightDeltaKg * 1000 * 24) / windowHours)
+        : null;
+
+    const hiveCode = hives.find((h) => h.id === hiveId)?.hive_code || hiveId.slice(0, 10);
+    deltas.push({
+      hiveId,
+      hiveCode,
+      tempDeltaC: oldTemp !== null && newTemp !== null ? Number((newTemp - oldTemp).toFixed(2)) : null,
+      humidityDeltaPct: oldHum !== null && newHum !== null ? Number((newHum - oldHum).toFixed(1)) : null,
+      pressureDeltaHpa: oldPres !== null && newPres !== null ? Number((newPres - oldPres).toFixed(1)) : null,
+      weightDeltaKg,
+      wcrawGPerDay,
+      windowHours,
+      sampleCount: sorted.length,
+    });
+  }
+  return deltas;
+}
+
+function detectTelemetryAnomalies(
+  devices: SyncedDeviceMetric[],
+  hives: Hive[],
+  deltas: CebaSensorDelta[],
+  weatherByApiary: Record<string, HiveWeatherSummary>
+): CebaTelemetryAnomaly[] {
+  const anomalies: CebaTelemetryAnomaly[] = [];
+
+  for (const d of devices) {
+    const label = d.hiveCode || d.name || d.serial;
+    if (d.broodTempC !== null) {
+      if (d.broodTempC >= 37.0) {
+        anomalies.push({
+          severity: "critical",
+          category: "thermal",
+          target: label,
+          metric: `${d.broodTempC}°C`,
+          summary: `Brood nest overheating (${d.broodTempC}°C >= 37.0°C threshold).`,
+          recommendedAction: "Provide immediate canopy shade, top ventilation, and a clean water trough within 20 m.",
+        });
+      } else if (d.broodTempC <= 32.0) {
+        anomalies.push({
+          severity: "critical",
+          category: "thermal",
+          target: label,
+          metric: `${d.broodTempC}°C`,
+          summary: `Chilled brood / thermoregulation drop (${d.broodTempC}°C <= 32.0°C).`,
+          recommendedAction: "Check queenrightness and brood cluster size; reduce entrance width and avoid opening during cool hours.",
+        });
+      }
+    }
+
+    if (d.internalHumidityPct !== null) {
+      if (d.internalHumidityPct > 75) {
+        anomalies.push({
+          severity: "warning",
+          category: "humidity",
+          target: label,
+          metric: `${d.internalHumidityPct}% RH`,
+          summary: `High internal hive humidity (${d.internalHumidityPct}% > 75%): chalkbrood & honey fermentation risk.`,
+          recommendedAction: "Improve top ventilation and delay honey extraction until moisture drops below 18.5% on refractometer.",
+        });
+      } else if (d.internalHumidityPct < 40) {
+        anomalies.push({
+          severity: "warning",
+          category: "humidity",
+          target: label,
+          metric: `${d.internalHumidityPct}% RH`,
+          summary: `Low brood-nest humidity (${d.internalHumidityPct}% < 40%): egg/larval desiccation risk.`,
+          recommendedAction: "Supply shaded clean water nearby to assist colony evaporative humidity regulation.",
+        });
+      }
+    }
+
+    if (d.acousticHz !== null) {
+      if (d.acousticHz >= 450) {
+        anomalies.push({
+          severity: "critical",
+          category: "acoustic",
+          target: label,
+          metric: `${d.acousticHz} Hz`,
+          summary: `Ferrari prime swarm acoustic band (${d.acousticHz} Hz in 500-600 Hz zone).`,
+          recommendedAction: "Inspect immediately for charged swarm cells, split colony or stage a bait hive nearby.",
+        });
+      } else if (d.acousticHz >= 270) {
+        anomalies.push({
+          severity: "warning",
+          category: "acoustic",
+          target: label,
+          metric: `${d.acousticHz} Hz`,
+          summary: `Elevated hive agitation frequency (${d.acousticHz} Hz >= 270 Hz).`,
+          recommendedAction: "Inspect for robbing, safari ants (siafu), honey badger disturbance, or queenlessness.",
+        });
+      }
+    }
+
+    if (d.batteryPct !== null && d.batteryPct < 20) {
+      anomalies.push({
+        severity: "warning",
+        category: "hardware",
+        target: label,
+        metric: `${d.batteryPct}% battery`,
+        summary: `Low IoT sensor battery (${d.batteryPct}%) on ${d.serial}.`,
+        recommendedAction: "Check solar panel angle/shade or recharge node battery before telemetry drops offline.",
+      });
+    }
+  }
+
+  for (const dl of deltas) {
+    if (dl.weightDeltaKg !== null && dl.weightDeltaKg <= -1.0) {
+      anomalies.push({
+        severity: "critical",
+        category: "weight",
+        target: dl.hiveCode,
+        metric: `${dl.weightDeltaKg} kg / ${dl.windowHours}h`,
+        summary: `Sudden hive weight drop (${dl.weightDeltaKg} kg): swarm departure, robbing, or physical disturbance.`,
+        recommendedAction: "Cross-check acoustics & inspect stand immediately for swarm cluster or robbing.",
+      });
+    } else if (dl.wcrawGPerDay !== null && dl.wcrawGPerDay <= -80) {
+      anomalies.push({
+        severity: "warning",
+        category: "weight",
+        target: dl.hiveCode,
+        metric: `${dl.wcrawGPerDay} g/day`,
+        summary: `Negative WCRAW weight trend (${dl.wcrawGPerDay} g/day): active dearth store depletion.`,
+        recommendedAction: "Check food arc (<4 kg stores -> feed 2:1 sugar syrup at dusk to prevent A. m. scutellata absconding).",
+      });
+    } else if (dl.wcrawGPerDay !== null && dl.wcrawGPerDay >= 400) {
+      anomalies.push({
+        severity: "info",
+        category: "harvest",
+        target: dl.hiveCode,
+        metric: `+${dl.wcrawGPerDay} g/day`,
+        summary: `Strong nectar flow surge (+${dl.wcrawGPerDay} g/day) detected on hive scale.`,
+        recommendedAction: "Add honey super before brood nest becomes honey-bound; plan harvest when >=75-85% capped & <18.5% moisture.",
+      });
+    }
+
+    if (dl.tempDeltaC !== null && dl.tempDeltaC <= -1.5) {
+      anomalies.push({
+        severity: "warning",
+        category: "thermal",
+        target: dl.hiveCode,
+        metric: `${dl.tempDeltaC}°C / ${dl.windowHours}h`,
+        summary: `Sharp brood temperature drop (${dl.tempDeltaC}°C): possible Ferrari pre-swarm dip or brood chill.`,
+        recommendedAction: "Corroborate with acoustic band and hive weight trend.",
+      });
+    }
+  }
+
+  for (const w of Object.values(weatherByApiary)) {
+    if (w.pressureTrend === "rapid_drop" || (w.pressureDelta3hHpa !== undefined && w.pressureDelta3hHpa <= -3.0)) {
+      anomalies.push({
+        severity: "warning",
+        category: "pressure",
+        target: w.apiaryName,
+        metric: `${w.pressureHpa ?? "?"} hPa (${w.pressureDelta3hHpa} hPa/3h)`,
+        summary: `Rapid barometric pressure drop at ${w.apiaryName}: incoming storm rush & imminent foraging lockdown.`,
+        recommendedAction: "Delay hive inspections, honey harvesting, and queen manipulations until pressure stabilizes.",
+      });
+    }
+    if (w.outsideTemp >= 36) {
+      anomalies.push({
+        severity: "warning",
+        category: "weather",
+        target: w.apiaryName,
+        metric: `${w.outsideTemp}°C ambient`,
+        summary: `High ambient heat (${w.outsideTemp}°C) triggering water-cooling diversion & reduced pollination visits.`,
+        recommendedAction: "Verify shaded hive stands and refill clean apiary water stations.",
+      });
+    }
+    if (w.flightViability === "grounded") {
+      anomalies.push({
+        severity: "warning",
+        category: "weather",
+        target: w.apiaryName,
+        metric: `${w.conditionText}, ${w.outsideWind} km/h`,
+        summary: `Foraging grounded at ${w.apiaryName}: ${w.flightViabilityReason}`,
+        recommendedAction: "Expect zero pollination visits today; watch for swarm burst on the first warm high-pressure day after rain.",
+      });
+    }
+  }
+
+  for (const h of hives) {
+    if (devices.some((d) => d.hiveId === h.id)) continue;
+    if (typeof h.latest_temp === "number" && (h.latest_temp >= 37.0 || h.latest_temp <= 32.0)) {
+      anomalies.push({
+        severity: "warning",
+        category: "thermal",
+        target: h.hive_code,
+        metric: `${h.latest_temp}°C`,
+        summary: `Hive ${h.hive_code} internal temperature outside 32–37°C brood envelope.`,
+        recommendedAction: "Inspect brood nest thermoregulation and ventilation.",
+      });
+    }
+  }
+
+  return anomalies;
 }
 
 /**
@@ -435,6 +743,26 @@ function evaluateFlightWeather(
     reason = `Moderate thermal stress (${temp}°C) or wind (${wind} km/h). Increased water-forager activity expected.`;
   }
 
+  const pressureHpa = live.currentPressureHpa;
+  const pressureDelta3hHpa = live.pressureDelta3hHpa;
+  const pressureTrend = live.pressureTrend;
+  const precipMm = live.currentPrecipMm;
+  const next24hRainMm = live.next24hRainMm;
+  const tempSwingC = Number((live.todayMax - live.todayMin).toFixed(1));
+
+  let nectarBrixOutlook = "Optimal 30–50% Brix nectar window (balanced uptake & evaporation).";
+  if ((precipMm ?? 0) > 0.5 || humidity >= 82) {
+    nectarBrixOutlook = "High RH / rain dilutes floral nectar (<25% Brix) & slows honey ripening (>19% moisture risk).";
+  } else if (temp >= 35 && humidity <= 32) {
+    nectarBrixOutlook = "Hot/dry evaporation concentrates nectar (>60% Brix viscous); bees prioritize water collection.";
+  } else if (humidity >= 60 && temp >= 18 && temp <= 26) {
+    nectarBrixOutlook = "Ideal morning pollen adherence & moderate-high nectar secretion window.";
+  }
+
+  if (pressureTrend === "rapid_drop") {
+    reason += ` Rapid barometric drop (${pressureDelta3hHpa} hPa/3h) signals incoming storm rush & flight lockdown.`;
+  }
+
   return {
     apiaryId,
     apiaryName,
@@ -443,6 +771,13 @@ function evaluateFlightWeather(
     outsideTemp: temp,
     outsideHumidity: humidity,
     outsideWind: wind,
+    pressureHpa,
+    pressureDelta3hHpa,
+    pressureTrend,
+    precipMm,
+    next24hRainMm,
+    tempSwingC,
+    nectarBrixOutlook,
     conditionText: condition,
     todayMin: live.todayMin,
     todayMax: live.todayMax,
@@ -463,6 +798,9 @@ export function compactCebaTelemetryContext(ctx: CebaTelemetryContext): CebaTele
     harvests: ctx.harvests.slice(0, 10),
     batches: ctx.batches.slice(0, 10),
     latestReadings: ctx.latestReadings.slice(0, 15),
+    forageZones: (ctx.forageZones || []).slice(0, 12),
+    sensorDeltas: (ctx.sensorDeltas || []).slice(0, 15),
+    anomalies: (ctx.anomalies || []).slice(0, 15),
   };
 }
 
@@ -476,7 +814,7 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
     const shownHives = ctx.hives.slice(0, 15);
     const userHives = shownHives.map((h) => {
       const apiaryName = ctx.apiaries.find((a) => a.id === h.apiary_id)?.name || h.apiary_name || "Primary Apiary";
-      return `• **${h.hive_code}** (${apiaryName}): Architecture: ${h.hive_type || "Langstroth"} | Status: ${h.status || "active"} | Frames: ${h.frame_count || 10} (${h.brood_frames || 0} brood) | Sensors: ${h.has_sensors ? "Installed" : "None"} | Internal Temp: ${h.latest_temp ?? "N/A"}°C | Weight: ${h.latest_weight ?? "N/A"} kg`;
+      return `• **${h.hive_code}** (${apiaryName}): Architecture: ${h.hive_type || "Langstroth"} | Status: ${h.status || "active"} | Frames: ${h.frame_count || 10} (${h.brood_frames || 0} brood) | Sensors: ${h.has_sensors ? "Installed" : "None"} | Internal Temp: ${h.latest_temp ?? "N/A"}°C | Humidity: ${h.latest_humidity ?? "N/A"}% | Weight: ${h.latest_weight ?? "N/A"} kg`;
     }).join("\n") + (ctx.hives.length > shownHives.length ? `\n• ...and ${ctx.hives.length - shownHives.length} more registered hives` : "");
 
     const shownHarvests = ctx.harvests.slice(0, 10);
@@ -485,11 +823,38 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
     }).join("\n") + (ctx.harvests.length > shownHarvests.length ? `\n• ...and ${ctx.harvests.length - shownHarvests.length} more logged harvest batches` : "");
 
     const userWeather = Object.values(ctx.weatherByApiary).map((w) => {
-      return `• **${w.apiaryName}** (Lat: ${w.latitude}, Lon: ${w.longitude}): Outside Temp: ${w.outsideTemp}°C (${w.todayMin}°C–${w.todayMax}°C) | Humidity: ${w.outsideHumidity}% | Wind: ${w.outsideWind} km/h | Sky: ${w.conditionText} | Viability: ${w.flightViability.toUpperCase()}`;
+      const pressStr = w.pressureHpa !== undefined
+        ? ` | Pressure: ${w.pressureHpa} hPa${w.pressureDelta3hHpa !== undefined ? ` (${w.pressureDelta3hHpa >= 0 ? "+" : ""}${w.pressureDelta3hHpa} hPa/3h, ${w.pressureTrend || "steady"})` : ""}`
+        : "";
+      const rainStr = w.next24hRainMm !== undefined ? ` | 24h Rain: ${w.next24hRainMm} mm` : "";
+      return `• **${w.apiaryName}** (Lat: ${w.latitude}, Lon: ${w.longitude}): Outside Temp: ${w.outsideTemp}°C (${w.todayMin}°C–${w.todayMax}°C, swing ${w.tempSwingC ?? "?"}°C) | Humidity: ${w.outsideHumidity}% | Wind: ${w.outsideWind} km/h${pressStr}${rainStr} | Sky: ${w.conditionText} | Viability: ${w.flightViability.toUpperCase()} | Brix Outlook: ${w.nectarBrixOutlook || "Standard"}`;
     }).join("\n");
 
     const userSensors = ctx.syncedDevices.map((d) => {
-      return `• **Device ${d.serial}** [${d.name}] -> Assigned to ${d.hiveCode || "Hive"}: Status: ${d.syncStatus} | Battery: ${nz(d.batteryPct, "%")} | Brood Temp: ${nz(d.broodTempC, "°C")} | Weight: ${nz(d.hiveWeightKg, " kg")}`;
+      const presStr = d.pressureHpa !== undefined ? ` | Pressure: ${d.pressureHpa} hPa` : "";
+      const acStr = d.acousticHz !== null ? ` | Acoustics: ${d.acousticHz} Hz (${d.acousticVerdict || "monitored"})` : "";
+      const rssiStr = d.rssiDbm !== null ? ` | RSSI: ${d.rssiDbm} dBm` : "";
+      return `• **Device ${d.serial}** [${d.name}] -> ${d.hiveCode || "Hive"}: Status: ${d.syncStatus} | Battery: ${nz(d.batteryPct, "%")}${rssiStr} | Brood Temp: ${nz(d.broodTempC, "°C")} | Internal RH: ${nz(d.internalHumidityPct, "%")}${presStr} | Weight: ${nz(d.hiveWeightKg, " kg")}${acStr}`;
+    }).join("\n");
+
+    const deltaLines = (ctx.sensorDeltas || []).slice(0, 10).map((dl) => {
+      const parts = [
+        dl.tempDeltaC !== null ? `ΔTemp ${dl.tempDeltaC >= 0 ? "+" : ""}${dl.tempDeltaC}°C` : null,
+        dl.humidityDeltaPct !== null ? `ΔRH ${dl.humidityDeltaPct >= 0 ? "+" : ""}${dl.humidityDeltaPct}%` : null,
+        dl.pressureDeltaHpa !== null ? `ΔPress ${dl.pressureDeltaHpa >= 0 ? "+" : ""}${dl.pressureDeltaHpa} hPa` : null,
+        dl.weightDeltaKg !== null ? `ΔWeight ${dl.weightDeltaKg >= 0 ? "+" : ""}${dl.weightDeltaKg} kg` : null,
+        dl.wcrawGPerDay !== null ? `WCRAW ${dl.wcrawGPerDay >= 0 ? "+" : ""}${dl.wcrawGPerDay} g/day` : null,
+      ].filter(Boolean);
+      return `• **${dl.hiveCode}** (${dl.windowHours}h window, ${dl.sampleCount} pts): ${parts.join(" | ") || "No numeric delta"}`;
+    }).join("\n");
+
+    const anomalyLines = (ctx.anomalies || []).slice(0, 12).map((a) => {
+      return `• [${a.severity.toUpperCase()} / ${a.category.toUpperCase()}] **${a.target}** (${a.metric}): ${a.summary} → Action: ${a.recommendedAction}`;
+    }).join("\n");
+
+    const forageZoneLines = (ctx.forageZones || []).slice(0, 10).map((fz) => {
+      const apName = ctx.apiaries.find((a) => a.id === fz.apiary_id)?.name || "Customer Apiary";
+      return `• **${fz.zone_name}** (${apName}): Flora: ${fz.flora_type} | Season: ${fz.season || "Peak"} | Radius: ${fz.radius_km ?? 1.5} km | Density: ${Math.round((fz.density_score ?? 0.7) * 100)}%`;
     }).join("\n");
 
     const bloom = ctx.bloomPhenology ?? getLinkedBloomPhenology();
@@ -540,10 +905,17 @@ ${userHarvests || "No harvest or batch records logged yet for this account."}
 ### 🌦️ 3. OUTSIDE WEATHER FOR HIVE LOCATIONS
 ${userWeather || (ctx.apiaries.length === 0 ? "No apiary location configured yet. Weather monitoring will activate once an apiary is added." : "Weather data pending.")}
 
-### 📡 4. IOT SENSOR DATA & SYNCED HARDWARE
+### 📡 4. IOT SENSOR DATA, DELTAS & SYNCED HARDWARE
 ${userSensors || "No IoT sensors currently paired to this account."}
+${deltaLines ? `\n**Recent Sensor Rate-of-Change Deltas (Temp / RH / Pressure / Weight / WCRAW):**\n${deltaLines}` : ""}
 
-### 🌸 5. SCIENTIFIC POLLINATION, BLOOM PHENOLOGY & FLIGHT BIOPHYSICS
+### 🚨 5. ACTIVE IOT & WEATHER ANOMALIES
+${anomalyLines || "No active critical thermal, humidity, pressure, acoustic, or weight anomalies detected."}
+
+### 🌿 6. CUSTOMER FORAGE ZONES & LINKED APIARY FLORA
+${forageZoneLines || "No custom forage zones logged yet — advise adding flora in Apiaries or Forage Zones."}
+
+### 🌸 7. SCIENTIFIC POLLINATION, BLOOM PHENOLOGY & FLIGHT BIOPHYSICS
 ${pollinationLines}
 `.trim();
   }
@@ -594,6 +966,13 @@ export function matchCebaQueryDomain(
     q.includes("device") ||
     q.includes("h261") ||
     q.includes("weight") ||
+    q.includes("pressure") ||
+    q.includes("barometric") ||
+    q.includes("humidity") ||
+    q.includes("anomaly") ||
+    q.includes("anomalies") ||
+    q.includes("delta") ||
+    q.includes("wcraw") ||
     (q.includes("temperature") && q.includes("inside")) ||
     q.includes("brood temp") ||
     q.includes("acoustic") ||
