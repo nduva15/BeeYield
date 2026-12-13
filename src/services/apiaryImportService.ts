@@ -20,8 +20,7 @@ export type ImportDatasetKind =
   | "hives"
   | "honey"
   | "bees"
-  | "diseases"
-  | "florage";
+  | "diseases";
 
 export interface StoredDatasetImport {
   id: string;
@@ -124,7 +123,6 @@ export function parseImportFileText(
           honey: ["harvests", "batches", "honey_batches", "records", "items", "data"],
           bees: ["hives", "bees", "activity_logs", "records", "items", "data"],
           diseases: ["diseases", "bee_diseases", "records", "items", "data"],
-          florage: ["florage", "plants", "florage_plants", "records", "items", "data"],
         };
         for (const k of keyMap[kind]) {
           if (Array.isArray(parsed[k])) return parsed[k];
@@ -512,30 +510,6 @@ export async function importRecordsFromFile(params: {
           symptoms: symptoms || "Imported field observation",
           severity,
           treatment: treatment || null,
-        });
-        if (error) {
-          errors.push(`Row ${i + 2} (${name}): ${error.message}`);
-          continue;
-        }
-        insertedCount += 1;
-      }
-    } else if (kind === "florage") {
-      for (let i = 0; i < rows.length; i += 1) {
-        const row = rows[i];
-        const name = pickField(row, ["name", "plant", "plant_name", "species"]);
-        if (!name) {
-          errors.push(`Row ${i + 2}: missing plant "name"`);
-          continue;
-        }
-        const bloom = pickField(row, ["bloom", "bloom_period", "season"]) || "Seasonal";
-        const nectar = pickField(row, ["nectar", "nectar_yield"]) || "Medium";
-        const pollen = pickField(row, ["pollen", "pollen_yield"]) || "Medium";
-        const { error } = await (activeSb as any).from("florage_plants").insert({
-          device_id: deviceId,
-          name,
-          bloom,
-          nectar,
-          pollen,
         });
         if (error) {
           errors.push(`Row ${i + 2} (${name}): ${error.message}`);

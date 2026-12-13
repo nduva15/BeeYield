@@ -36,7 +36,6 @@ import {
 import { BeeYieldOnboardingStep } from '@/lib/beeyieldOnboarding';
 const BeeYieldOnboardingWizard = React.lazy(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
 const DashboardHomeView = React.lazy(() => import('@/components/beeyield/DashboardHomeView'));
-const KnowledgeSearch = React.lazy(() => import('@/components/beeyield/lovable_ai/KnowledgeSearch'));
 const ForageZonesPage = React.lazy(() => import('@/components/beeyield/lovable_ai/ForageZonesPage'));
 const LovableBeeYieldAI = React.lazy(() => import('@/components/beeyield/lovable_ai/LovableIndex'));
 const PollinationEngine = React.lazy(() => import('@/components/beeyield/PollinationEngine'));
@@ -48,7 +47,6 @@ const FlightMapView = React.lazy(() => import('@/components/beeyield/FlightMapVi
 const MyNotesView = React.lazy(() => import('@/components/beeyield/MyNotesView'));
 const MyRequestsView = React.lazy(() => import('@/components/beeyield/MyRequestsView'));
 const BuyBeeYieldHubView = React.lazy(() => import('@/components/beeyield/BuyBeeYieldHubView'));
-const MetersView = React.lazy(() => import('@/components/beeyield/MetersView'));
 const SoundAnalysis = React.lazy(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
 const ReportsExportsView = React.lazy(() => import('@/components/beeyield/ReportsExportsView'));
 const LabelGeneratorView = React.lazy(() => import('@/components/beeyield/LabelGeneratorView'));
@@ -61,14 +59,9 @@ const ActivityForecaster = React.lazy(() => import('@/components/beeyield/lovabl
 const HivePlacementMap = React.lazy(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
 const PrecisionDrilldown = React.lazy(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
 const MOAView = React.lazy(() => import('@/components/beeyield/lovable_ai/MOAView'));
-const FloragePage = React.lazy(() => import('@/components/beeyield/lovable_ai/FloragePage'));
 const BeeyieldCalculators = React.lazy(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
 const VarroaSimulator = React.lazy(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
-const DatasetImport = React.lazy(() => import('@/components/beeyield/lovable_ai/DatasetImport'));
-const FeedingSchedule = React.lazy(() => import('@/components/beeyield/lovable_ai/FeedingSchedule'));
-const ApiarySizing = React.lazy(() => import('@/components/beeyield/lovable_ai/ApiarySizing'));
 const YieldProjection = React.lazy(() => import('@/components/beeyield/lovable_ai/YieldProjection'));
-const MeasurementDataTools = React.lazy(() => import('@/components/beeyield/lovable_ai/MeasurementDataTools'));
 const HiveHealthDashboard = React.lazy(() => import('@/components/beeyield/lovable_ai/HiveHealthDashboard'));
 const SupportPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SupportPage'));
 const SettingsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SettingsPage'));
@@ -230,8 +223,6 @@ const BeeYieldDashboard: React.FC = () => {
                 { id: 'hives', label: 'My Hives', icon: Hexagon },
                 { id: 'inspections', label: 'Inspections', icon: Search },
                 { id: 'harvests', label: 'Harvests', icon: Hand },
-                { id: 'feeding-schedule', label: 'Feeding Schedule', icon: Calendar },
-                { id: 'apiary-sizing', label: 'Apiary & Equipment Sizing', icon: Layers },
                 { id: 'task', label: 'My Tasks', icon: ClipboardList },
                 { id: 'notes', label: 'My Notes', icon: FileText },
             ]
@@ -271,7 +262,6 @@ const BeeYieldDashboard: React.FC = () => {
                         { id: 'forage-zones', label: 'Forage Zones', icon: Crosshair },
                         { id: 'flight-map', label: 'Flight Map', icon: Navigation },
                         { id: 'bloom-tracking', label: 'Bloom Phenology', icon: Zap },
-                        { id: 'florage-page', label: 'Forage Plant Library', icon: BookOpen },
                     ]
                 },
                 {
@@ -289,23 +279,8 @@ const BeeYieldDashboard: React.FC = () => {
         },
         { id: 'reports-exports', label: 'Reports & Exports', icon: FileBarChart },
         { id: 'label-generator', label: 'Labels & QR Codes', icon: Tag },
-        { id: 'measurement-tools', label: 'Measurement Tools', icon: Activity },
-        { id: 'dataset-import', label: 'Dataset Import', icon: FileInput },
         { id: 'requests', label: 'My Requests', icon: HelpCircle },
         { id: 'buy', label: 'Buy BeeYield Hub', icon: Cpu },
-        {
-            id: 'meters',
-            label: 'Meters',
-            icon: LayoutList,
-            submenuItems: [
-                { id: 'meters-dashboard', label: 'Dashboard', icon: Gauge },
-                { id: 'meters-list', label: 'Meter List', icon: List },
-                { id: 'meters-alarms', label: 'Alarms/Events', icon: Bell },
-                { id: 'meters-payments', label: 'Payments', icon: Banknote },
-                { id: 'meters-reports', label: 'Data Reports', icon: FileText },
-                { id: 'meters-settings', label: 'Meter Configurations', icon: Settings },
-            ]
-        },
         { id: 'integrations', label: 'Integrations', icon: Puzzle },
         { id: 'hardware-ops-ota', label: 'Hardware Ops & OTA', icon: Cpu },
         { id: 'system-diagnostics', label: 'System Diagnostics', icon: Server },
@@ -406,7 +381,6 @@ const BeeYieldDashboard: React.FC = () => {
             case 'moa-viewer':
             case 'moa-compare':
             case 'moa-view': return renderEmbedded(<MOAView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
-            case 'knowledge-search': return renderEmbedded(<KnowledgeSearch isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'forage-zones':
             case 'forage-zones-page': return renderEmbedded(<ForageZonesPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
 
@@ -444,8 +418,6 @@ const BeeYieldDashboard: React.FC = () => {
             case 'blogs': navigate('/blogs'); return null;
             case 'auth': navigate('/beeyield-login'); return null;
 
-            case 'florage-database':
-            case 'florage-page': return renderEmbedded(<FloragePage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'site-map': return renderEmbedded(<HivePlacementMap isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'hpa-optimizer': return <HpaOptimizer embedded={true} />;
             case 'pollination-lookup': return renderEmbedded(<PollinationLookup isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
@@ -455,9 +427,6 @@ const BeeYieldDashboard: React.FC = () => {
             case 'flight-map':
             case 'flight-mapping-tactical':
             case 'flight-tracker': return <FlightMapView />;
-            case 'dataset-import': return renderEmbedded(<DatasetImport isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
-            case 'feeding-schedule': return renderEmbedded(<FeedingSchedule isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
-            case 'apiary-sizing': return renderEmbedded(<ApiarySizing isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'site-reports-tactical': return <PollinationReports />;
             case 'sensor-alerts':
             case 'alerts': return renderEmbedded(<AlertsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
@@ -472,24 +441,11 @@ const BeeYieldDashboard: React.FC = () => {
             case 'reports-exports': return <ReportsExportsView onTabChange={handleTabChange} />;
             case 'label-generator':
             case 'labels': return <LabelGeneratorView onTabChange={handleTabChange} />;
-            case 'data':
-            case 'devices':
-            case 'online':
-            case 'bluetooth':
-            case 'usb':
-            case 'measurement-tools': return renderEmbedded(<MeasurementDataTools isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'notes': return <MyNotesView onTabChange={handleTabChange} />;
             case 'requests': return <MyRequestsView onTabChange={handleTabChange} />;
             case 'tasks':
             case 'task': return renderEmbedded(<TasksPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'buy': return <BuyBeeYieldHubView onTabChange={handleTabChange} />;
-            case 'meters': 
-            case 'meters-dashboard':
-            case 'meters-list':
-            case 'meters-alarms':
-            case 'meters-payments':
-            case 'meters-reports':
-            case 'meters-settings': return <MetersView onTabChange={handleTabChange} activeSubTab={activeTab} />;
             case 'integrations': return renderEmbedded(<IntegrationsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'support': return renderEmbedded(<SupportPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'preferences': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="preferences" />);

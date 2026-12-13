@@ -79,9 +79,7 @@ import { HivePlacementMap } from "./LazyMaps";
 import BeeFlightTracker from "./BeeFlightTracker";
 import BloomPhenology from "./BloomPhenology";
 import { MOAView } from "./LazyMaps";
-import MeasurementDataTools from "./MeasurementDataTools";
 import ToolSidebar, { type ToolGroup } from "./ToolSidebar";
-import FloragePage from "./FloragePage";
 import ActivityCounter from "./ActivityCounter";
 import ActivityForecaster from "./ActivityForecaster";
 import PollinationPlanning from "./PollinationPlanning";
@@ -90,10 +88,6 @@ import AlertsPage from "./AlertsPage";
 import MOACompare from "./MOACompare";
 import BeeyieldCalculators from "./BeeyieldCalculators";
 import VarroaSimulator from "./VarroaSimulator";
-import DatasetImport from "./DatasetImport";
-import FeedingSchedule from "./FeedingSchedule";
-import KnowledgeSearch from "./KnowledgeSearch";
-import ApiarySizing from "./ApiarySizing";
 import ApiariesPage from "./ApiariesPage";
 import YieldProjection from "./YieldProjection";
 import InspectionsPage from "./InspectionsPage";
@@ -265,10 +259,8 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   const [flightTrackerOpen, setFlightTrackerOpen] = useState(false);
   const [bloomPhenologyOpen, setBloomPhenologyOpen] = useState(false);
   const [moaOpen, setMoaOpen] = useState(false);
-  const [floragePageOpen, setFloragePageOpen] = useState(false);
   const [activityCounterOpen, setActivityCounterOpen] = useState(false);
   const [activityForecasterOpen, setActivityForecasterOpen] = useState(false);
-  const [measurementToolsOpen, setMeasurementToolsOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(true);
 
 
@@ -278,10 +270,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   const [moaCompareOpen, setMoaCompareOpen] = useState(false);
   const [calculatorsOpen, setCalculatorsOpen] = useState(false);
   const [varroaSimOpen, setVarroaSimOpen] = useState(false);
-  const [datasetImportOpen, setDatasetImportOpen] = useState(false);
-  const [feedingScheduleOpen, setFeedingScheduleOpen] = useState(false);
-  const [knowledgeSearchOpen, setKnowledgeSearchOpen] = useState(false);
-  const [apiarySizingOpen, setApiarySizingOpen] = useState(false);
   const [apiariesOpen, setApiariesOpen] = useState(false);
   const [yieldProjectionOpen, setYieldProjectionOpen] = useState(false);
   const [inspectionsOpen, setInspectionsOpen] = useState(false);
@@ -592,16 +580,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
         },
         { label: "Alerts", icon: Bug, onClick: () => setAlertsOpen(true) },
         { label: "Hive Placement Map", icon: MapPin, onClick: () => setSiteMapOpen(true) },
-        {
-          label: "Feeding Schedule Timeline",
-          icon: Calculator,
-          onClick: () => setFeedingScheduleOpen(true),
-        },
-        {
-          label: "Apiary & Equipment Sizing",
-          icon: Layers,
-          onClick: () => setApiarySizingOpen(true),
-        },
       ],
     },
     {
@@ -658,7 +636,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           icon: BarChart3,
           onClick: () => setActivityForecasterOpen(true),
         },
-        { label: "Florage Database", icon: Sprout, onClick: () => setFloragePageOpen(true) },
         { label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => setForageZonesOpen(true) },
       ],
     },
@@ -671,12 +648,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           icon: Calculator,
           onClick: () => setCalculatorsOpen(true),
         },
-        { label: "Knowledge Base Search", icon: Info, onClick: () => setKnowledgeSearchOpen(true) },
-        {
-          label: "Dataset Import & Re-index",
-          icon: Download,
-          onClick: () => setDatasetImportOpen(true),
-        },
       ],
     },
     {
@@ -686,11 +657,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           label: "Integrations (Shopify, QuickBooks, eTIMS)",
           icon: Plug,
           onClick: () => setIntegrationsOpen(true),
-        },
-        {
-          label: "My Devices, USB, Bluetooth & Online",
-          icon: Cpu,
-          onClick: () => (user ? setMeasurementToolsOpen(true) : navigate("/auth?next=/")),
         },
         { label: "Support & Tickets", icon: LifeBuoy, onClick: () => setSupportOpen(true) },
         {
@@ -1113,14 +1079,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {flightTrackerOpen && <BeeFlightTracker isOpen={flightTrackerOpen} onClose={() => setFlightTrackerOpen(false)} />}
       {bloomPhenologyOpen && <BloomPhenology isOpen={bloomPhenologyOpen} onClose={() => setBloomPhenologyOpen(false)} />}
       {moaOpen && <MOAView isOpen={moaOpen} onClose={() => setMoaOpen(false)} />}
-      {floragePageOpen && <FloragePage isOpen={floragePageOpen} onClose={() => setFloragePageOpen(false)} />}
       {activityCounterOpen && <ActivityCounter isOpen={activityCounterOpen} onClose={() => setActivityCounterOpen(false)} />}
-      {measurementToolsOpen && (
-        <MeasurementDataTools
-          isOpen={measurementToolsOpen}
-          onClose={() => setMeasurementToolsOpen(false)}
-        />
-      )}
       {activityForecasterOpen && (
         <ActivityForecaster
           isOpen={activityForecasterOpen}
@@ -1143,10 +1102,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {moaCompareOpen && <MOACompare isOpen={moaCompareOpen} onClose={() => setMoaCompareOpen(false)} />}
       {calculatorsOpen && <BeeyieldCalculators isOpen={calculatorsOpen} onClose={() => setCalculatorsOpen(false)} />}
       {varroaSimOpen && <VarroaSimulator isOpen={varroaSimOpen} onClose={() => setVarroaSimOpen(false)} />}
-      {datasetImportOpen && <DatasetImport isOpen={datasetImportOpen} onClose={() => setDatasetImportOpen(false)} />}
-      {feedingScheduleOpen && <FeedingSchedule isOpen={feedingScheduleOpen} onClose={() => setFeedingScheduleOpen(false)} />}
-      {knowledgeSearchOpen && <KnowledgeSearch isOpen={knowledgeSearchOpen} onClose={() => setKnowledgeSearchOpen(false)} />}
-      {apiarySizingOpen && <ApiarySizing isOpen={apiarySizingOpen} onClose={() => setApiarySizingOpen(false)} />}
       {yieldProjectionOpen && <YieldProjection isOpen={yieldProjectionOpen} onClose={() => setYieldProjectionOpen(false)} />}
       {inspectionsOpen && <InspectionsPage isOpen={inspectionsOpen} onClose={() => setInspectionsOpen(false)} />}
       {tasksOpen && <TasksPage isOpen={tasksOpen} onClose={() => setTasksOpen(false)} />}

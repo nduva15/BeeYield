@@ -121,7 +121,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 onTabChange('sensor-vitals');
                 break;
             case 'scale_inspection':
-                onTabChange('feeding-schedule', 'Verify Hive Scale & 2:1 Syrup Reserves');
+                onTabChange('inspections', 'Verify Hive Scale & 2:1 Syrup Reserves');
                 break;
             case 'deploy_hive':
                 onTabChange('site-map');
@@ -193,25 +193,35 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         }
 
         const userHiveIds = new Set(loadedHives.map(hive => hive.id));
-        const userHiveCodes = new Set(loadedHives.map(hive => (hive.hive_code || '').toLowerCase()));
+        const userApiaryIds = new Set(loadedApiaries.map(ap => ap.id));
         return deduped.filter(h => {
-            if ((h as any).user_id && (h as any).user_id === effectiveUser.id) return true;
-            if ((h as any).farmer_id && (h as any).farmer_id === effectiveUser.id) return true;
+            const ownerId = (h as any).user_id;
+            // Strict tenant isolation: never show records explicitly owned by another user
+            if (ownerId && String(ownerId) !== String(effectiveUser.id)) return false;
+            if (ownerId && String(ownerId) === String(effectiveUser.id)) return true;
+            if ((h as any).farmer_id && String((h as any).farmer_id) === String(effectiveUser.id)) return true;
             if (h.hive_id && userHiveIds.has(h.hive_id)) return true;
-            const hCode = String((h as any).hive_label || (h as any).hive_code || '').toLowerCase();
-            if (hCode && userHiveCodes.has(hCode)) return true;
+            if ((h as any).apiary_id && userApiaryIds.has((h as any).apiary_id)) return true;
             return false;
         });
-    }, [harvestsQuery.data, effectiveUser?.id, loadedHives]);
+    }, [harvestsQuery.data, effectiveUser?.id, loadedHives, loadedApiaries]);
 
     const userBatches = React.useMemo(() => {
         if (!effectiveUser?.id) return [];
 
         const raw = batchesQuery.data || [];
+        const userBatchCodes = new Set(
+            userHarvests.map(h => h.batch_code || (h as any).batch).filter(Boolean),
+        );
         const seen = new Set<string>();
         const deduped: BatchView[] = [];
 
         for (const b of raw) {
+            const ownerId = (b as any).user_id;
+            if (ownerId && String(ownerId) !== String(effectiveUser.id)) continue;
+            const ownedDirectly = Boolean(ownerId && String(ownerId) === String(effectiveUser.id));
+            const ownedByHarvest = Boolean(b.batch_code && userBatchCodes.has(b.batch_code));
+            if (!ownedDirectly && !ownedByHarvest) continue;
             const code = getNormalizedHarvestKey(b);
             if (code && !seen.has(code)) {
                 seen.add(code);
@@ -243,8 +253,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             }
         }
 
-        const userBatchCodes = new Set(userHarvests.map(h => h.batch_code || (h as any).batch).filter(Boolean));
-        return deduped.filter(b => userBatchCodes.has(b.batch_code));
+        return deduped;
     }, [batchesQuery.data, userHarvests, effectiveUser?.id]);
 
     const harvests = userHarvests;

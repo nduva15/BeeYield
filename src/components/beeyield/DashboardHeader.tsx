@@ -261,8 +261,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "sound-analysis", label: "Acoustic Audit (Sound Analysis)", icon: AudioLines },
           { id: "sensor-alerts", label: "Alerts", icon: Bug },
           { id: "site-map", label: "Hive Placement Map", icon: MapPin },
-          { id: "feeding-schedule", label: "Feeding Schedule Timeline", icon: Calculator },
-          { id: "apiary-sizing", label: "Apiary & Equipment Sizing", icon: Layers },
         ],
       },
       {
@@ -288,7 +286,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "flight-map", label: "Flight Map (Live Aerial Range)", icon: Navigation },
           { id: "vpm-counter", label: "Activity Counter (IoT Synced)", icon: Camera },
           { id: "bfh-forecast", label: "Bee Activity Forecaster", icon: BarChart3 },
-          { id: "florage-page", label: "Florage Database", icon: Sprout },
           { id: "forage-zones", label: "Forage Zones & Floral Resources", icon: Flower2 },
         ],
       },
@@ -298,8 +295,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
           { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
           { id: "beeyield-calculators", label: "Beeyield Calculators", icon: Calculator },
-          { id: "knowledge-search", label: "Knowledge Base Search", icon: Info },
-          { id: "dataset-import", label: "Dataset Import & Re-index", icon: Download },
         ],
       },
       {
@@ -307,7 +302,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         items: [
           { id: "label-generator", label: "Label Generator & QR Codes", icon: Tag },
           { id: "integrations", label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug },
-          { id: "measurement-tools", label: "My Devices, USB, Bluetooth & Online", icon: Cpu },
           { id: "support", label: "Support & Tickets", icon: LifeBuoy },
           { id: "settings", label: "Settings — Control Center", icon: Settings },
           { id: "auth", label: "Sign in / Sign up", icon: LogIn },

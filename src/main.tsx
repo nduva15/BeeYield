@@ -152,7 +152,6 @@ const AuthCallback = lazy(() => retryLazyImport(() => import('@/pages/AuthCallba
 const VerifyEmail = lazy(() => retryLazyImport(() => import('@/pages/VerifyEmail')))
 const NotFound = lazy(() => retryLazyImport(() => import('@/pages/NotFound')))
 const Receipt = lazy(() => retryLazyImport(() => import('@/pages/Receipt')))
-const MeasurementData = lazy(() => retryLazyImport(() => import('@/pages/MeasurementData')))
 const Privacy = lazy(() => retryLazyImport(() => import('@/pages/Privacy')))
 const Terms = lazy(() => retryLazyImport(() => import('@/pages/Terms')))
 const IntegrationCallback = lazy(() => retryLazyImport(() => import('@/pages/IntegrationCallback')))
@@ -275,7 +274,6 @@ root.render(
                                                         <Route path="/assistant" element={<ProtectedRoute requireBeeYield={true}><ErrorBoundary><BeeYieldDashboard /></ErrorBoundary></ProtectedRoute>} />
                                                         <Route path="/bee-calculator" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
                                                         <Route path="/calculator-suite" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
-                                                        <Route path="/measurements" element={<ProtectedRoute requireBeeYield={true}><MeasurementData /></ProtectedRoute>} />
                                                         <Route path="/ceba" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
                                                         <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
                                                         <Route path="/ceba/content/editor/:id" element={<ProtectedRoute><ContentEditor /></ProtectedRoute>} />

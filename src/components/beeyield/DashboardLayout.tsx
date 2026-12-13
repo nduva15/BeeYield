@@ -78,8 +78,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'sound-analysis', label: "Acoustic Audit (Sound Analysis)", icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
                 { id: 'sensor-alerts', label: "Alerts", icon: Bug, onClick: () => onTabChange('sensor-alerts') },
                 { id: 'site-map', label: "Hive Placement Map", icon: MapPin, onClick: () => onTabChange('site-map') },
-                { id: 'feeding-schedule', label: "Feeding Schedule Timeline", icon: Calculator, onClick: () => onTabChange('feeding-schedule') },
-                { id: 'apiary-sizing', label: "Apiary & Equipment Sizing", icon: Layers, onClick: () => onTabChange('apiary-sizing') },
             ]
         },
         {
@@ -105,7 +103,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'flight-map', label: "Flight Map (Live Aerial Range)", icon: Navigation, onClick: () => onTabChange('flight-map') },
                 { id: 'vpm-counter', label: "Activity Counter (IoT Synced)", icon: Camera, onClick: () => onTabChange('vpm-counter') },
                 { id: 'bfh-forecast', label: "Bee Activity Forecaster", icon: BarChart3, onClick: () => onTabChange('bfh-forecast') },
-                { id: 'florage-page', label: "Florage Database", icon: Sprout, onClick: () => onTabChange('florage-page') },
                 { id: 'forage-zones', label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => onTabChange('forage-zones') },
             ]
         },
@@ -115,8 +112,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'reports-exports', label: "Reports & Exports", icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
                 { id: 'varroa-simulator', label: "Varroa Simulator", icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
                 { id: 'beeyield-calculators', label: "Beeyield Calculators", icon: Calculator, onClick: () => onTabChange('beeyield-calculators') },
-                { id: 'knowledge-search', label: "Knowledge Base Search", icon: Info, onClick: () => onTabChange('knowledge-search') },
-                { id: 'dataset-import', label: "Dataset Import & Re-index", icon: Download, onClick: () => onTabChange('dataset-import') },
             ]
         },
         {
@@ -124,7 +119,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             items: [
                 { id: 'label-generator', label: "Label Generator & QR Codes", icon: Tag, onClick: () => onTabChange('label-generator') },
                 { id: 'integrations', label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug, onClick: () => onTabChange('integrations') },
-                { id: 'measurement-tools', label: "My Devices, USB, Bluetooth & Online", icon: Cpu, onClick: () => onTabChange('measurement-tools') },
                 { id: 'support', label: "Support & Tickets", icon: LifeBuoy, onClick: () => onTabChange('support') },
                 { id: 'settings', label: "Settings — Control Center", icon: Settings, onClick: () => onTabChange('settings') },
                 currentUser ? {
