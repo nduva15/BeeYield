@@ -210,19 +210,19 @@ export const HoneyBrandPartnerSection: React.FC = () => {
   return (
     <div id="honey-partner-program" className="scroll-mt-20">
       {/* 1. Partner Program Hero + Bloom -> Hive -> Jar Chain */}
-      <section className="py-20 lg:py-24 bg-[#FFF9F0] border-t border-neutral-200">
+      <section className="pt-10 sm:pt-16 pb-20 lg:pb-24 bg-[#FFF9F0]">
         <div className="container mx-auto px-4 max-w-6xl">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end mb-14">
             <div className="lg:col-span-8 space-y-4">
               <Badge className="bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">
                 BeeYield Honey Brand Partner Program
               </Badge>
-              <h2 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.06]">
+              <h1 className="text-4xl md:text-5xl lg:text-6xl font-bold tracking-tight text-neutral-900 leading-[1.06]">
                 Bring fresh energy to your brand.{" "}
                 <span className="text-beeyield-green">
                   Build connections through bees.
                 </span>
-              </h2>
+              </h1>
               <p className="text-base md:text-lg text-neutral-600 font-normal max-w-2xl leading-relaxed">
                 Product innovation. Compelling storytelling. Consumer experiences
                 rooted in the field. BeeYield helps food brands, hospitality groups,

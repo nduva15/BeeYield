@@ -99,6 +99,7 @@ const Header = () => {
     isActive("/in-land-pollination") ||
     isActive("/precision-pollination") ||
     isActive("/crops-we-pollinate") ||
+    isActive("/technology") ||
     isActive("/tools");
 
   // Prefetch data helper
@@ -174,7 +175,7 @@ const Header = () => {
                   {[
                     { label: "In Land", to: "/in-land-pollination" },
                     { label: "In Hive", to: "/precision-pollination" },
-                    { label: "Tools", to: "/tools" },
+                    { label: "Technology", to: "/technology" },
                   ].map((item, idx) => {
                     const active = isActive(item.to);
                     return (
@@ -247,7 +248,7 @@ const Header = () => {
                     { label: 'Pollination Intelligence', to: '/crops-we-pollinate' },
                     { label: 'In Land', to: '/in-land-pollination' },
                     { label: 'In Hive', to: '/precision-pollination' },
-                    { label: 'Tools', to: '/tools' },
+                    { label: 'Technology', to: '/technology' },
                     { label: 'Colony Health', to: '/diseases' },
                     { label: 'Partners', to: '/partners' },
                     { label: 'Shop', to: '/shop' },
@@ -338,11 +339,11 @@ const Header = () => {
                   In Hive
                 </Link>
                 <Link
-                  to="/tools"
+                  to="/technology"
                   onClick={() => setIsMenuOpen(false)}
-                  className={menuItemClass(isActive("/tools"), "text-sm px-3 py-2")}
+                  className={menuItemClass(isActive("/technology") || isActive("/tools"), "text-sm px-3 py-2")}
                 >
-                  Tools
+                  Technology
                 </Link>
               </div>
 

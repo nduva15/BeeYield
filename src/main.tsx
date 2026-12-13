@@ -244,6 +244,7 @@ root.render(
                                                         <Route path="/esg" element={<ESG />} />
                                                         <Route path="/commitment" element={<Navigate to="/esg" replace />} />
                                                         <Route path="/sdg" element={<Navigate to="/esg" replace />} />
+                                                        <Route path="/technology" element={<Tools />} />
                                                         <Route path="/tools" element={<Tools />} />
                                                         <Route path="/ourstory" element={<OurStory />} />
                                                         <Route path="/our-story" element={<OurStory />} />

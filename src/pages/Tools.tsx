@@ -112,13 +112,13 @@ const Tools = () => {
   return (
     <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900">
       <SEO
-        title="Technology & Tools | BeeYield — Your Partner in Pollination"
-        description="Explore the BeeYield technology stack: ApiSense in-hive IoT, PLIP cellular hive scales, BeeVision & FrameSense Image AI, Ceba AI copilot, and HoneyTrace QR provenance."
-        keywords="BeeYield tools, ApiSense IoT, PLIP hive scale, BeeVision Image AI, FrameSense, Ceba AI, HoneyTrace QR, precision pollination technology Kenya"
-        url="/tools"
+        title="Technology | BeeYield — Connected Hives, PLIP & ApiSense IoT"
+        description="Explore the BeeYield technology stack: ApiSense in-hive IoT sensors, PLIP cellular hive scales & solar gateways, BeeVision & FrameSense Image AI, Ceba AI copilot, and HoneyTrace QR provenance."
+        keywords="BeeYield technology, ApiSense IoT, PLIP hive scale, BeeVision Image AI, FrameSense, Ceba AI, HoneyTrace QR, precision pollination technology Kenya"
+        url="/technology"
       />
 
-      {/* ═══ HERO: TECHNOLOGY · BEEYIELD TOOLS ═══ */}
+      {/* ═══ HERO: BEEYIELD TECHNOLOGY ═══ */}
       <section className="relative overflow-hidden border-b border-neutral-200/80 bg-[#F9F7F2] pt-14 pb-20 md:pt-20 md:pb-24">
         <div className="container mx-auto max-w-6xl px-4 sm:px-6">
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
@@ -126,7 +126,7 @@ const Tools = () => {
             <div className="lg:col-span-7 space-y-6">
               <div className="inline-flex items-center gap-2 rounded-full border border-beeyield-green/25 bg-beeyield-green/10 px-3.5 py-1.5 text-xs font-semibold tracking-wide text-beeyield-green-dark">
                 <Cpu className="h-3.5 w-3.5 text-beeyield-green" />
-                Technology · BeeYield Tools
+                BeeYield Technology
               </div>
 
               <h1 className="text-4xl sm:text-5xl lg:text-[54px] font-bold tracking-tight text-neutral-900 leading-[1.06]">
@@ -554,19 +554,187 @@ const Tools = () => {
         </div>
       </section>
 
-      {/* ═══ OUR TOOLS: FULL BEEYIELD TECH STACK ═══ */}
+      {/* ═══ DEPLOYED IOT HARDWARE PHOTOS: APISENSE IN-HIVE & PLIP ═══ */}
+      <section
+        id="iot-devices"
+        className="scroll-mt-24 py-20 bg-white border-b border-neutral-200/80"
+      >
+        <div className="container mx-auto max-w-6xl px-4 sm:px-6 space-y-12">
+          <div className="max-w-3xl">
+            <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+              Verified Field Hardware • Makueni County
+            </p>
+            <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
+              Our Deployed IoT Devices: ApiSense In-Hive &amp; PLIP
+            </h2>
+            <p className="text-base text-neutral-600 mt-3 leading-relaxed">
+              Inspect each physical IoT device operating inside our Kenyan colonies and orchard
+              corridors — 20 biocompatible ApiSense VitalSensor in-hive units alongside our PLIP
+              in-land station, precision under-hive load-cell scale, and off-grid solar LTE gateway.
+            </p>
+          </div>
+
+          {/* Group 1: ApiSense In-Hive IoT Photos */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-beeyield-green/10 px-3 py-1 text-xs font-bold text-beeyield-green">
+                  <Radio className="h-3.5 w-3.5" />
+                  ApiSense In-Hive IoT (Poland Partner)
+                </span>
+                <span className="text-xs font-semibold text-neutral-500">
+                  20 Live In-Hive Units • Langstroth &amp; Kenyan Log Hives
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] overflow-hidden shadow-sm">
+                <div className="relative aspect-[16/10] bg-neutral-900 overflow-hidden">
+                  <img
+                    src="/images/story/apisense-bees-closeup-2.png"
+                    alt="ApiSense VitalSensor IoT device mounted inside a working Makueni honey bee colony"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-[#12261E]/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                    In-Hive Device 01 · ApiSense VitalSensor
+                  </span>
+                </div>
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    ApiSense VitalSensor Inside a Live Colony
+                  </h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    Biocompatible in-hive sensor mounted directly in the brood zone, monitoring
+                    brood core temperature (34–36 °C), relative humidity, and internal acoustics
+                    24/7 with zero disruption to comb building.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] overflow-hidden shadow-sm">
+                <div className="relative aspect-[16/10] bg-neutral-900 overflow-hidden">
+                  <img
+                    src="/images/story/apisense-bees-cluster-1.png"
+                    alt="Honey bees clustering naturally across the biocompatible ApiSense in-hive sensor"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-[#12261E]/90 px-3 py-1 text-[11px] font-bold text-emerald-300">
+                    In-Hive Device 02 · Brood Cluster Telemetry
+                  </span>
+                </div>
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    Zero-Disruption Brood Thermoregulation Screening
+                  </h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    Worker bees cluster directly across the sensor enclosure under 38 °C Makueni
+                    dryland heat, delivering up to 95% disease recognition and early heat-stress or
+                    pre-swarming alerts without opening the hive.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Group 2: PLIP In-Land Station, Under-Hive Scale & Solar Gateway Photos */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-1 text-xs font-bold text-amber-900">
+                  <Scale className="h-3.5 w-3.5" />
+                  PLIP &amp; Intelligent Hives Hardware
+                </span>
+                <span className="text-xs font-semibold text-neutral-500">
+                  In-Land Station • 150 kg Load-Cell Scale • Off-Grid Solar LTE
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] overflow-hidden shadow-sm">
+                <div className="relative aspect-[16/10] bg-neutral-900 overflow-hidden">
+                  <img
+                    src="/images/beehub/queen-product-detail.png"
+                    alt="PLIP In-Land Station rugged field hardware enclosure"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-amber-950/90 px-3 py-1 text-[11px] font-bold text-amber-200">
+                    PLIP Device 01 · In-Land Station
+                  </span>
+                </div>
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    PLIP In-Land Field Station
+                  </h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    IP66 weatherproof orchard unit with GPS anti-theft protection and up to 5
+                    months solar + battery autonomy for remote semi-arid farm corridors.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] overflow-hidden shadow-sm">
+                <div className="relative aspect-[16/10] bg-neutral-900 overflow-hidden">
+                  <img
+                    src="/images/pollination/hive-scale-loadcell.png"
+                    alt="PLIP under-hive aluminium load-cell weight scale measuring hive mass"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-amber-950/90 px-3 py-1 text-[11px] font-bold text-amber-200">
+                    PLIP Device 02 · Hive Weight Scale
+                  </span>
+                </div>
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    Under-Hive Load-Cell Scale
+                  </h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    150 kg capacity at 0.1 kg precision with 25-hour Meikle weight detrending to
+                    verify daily nectar flow, swarm exodus drops, and 50/50 honey surplus.
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] overflow-hidden shadow-sm">
+                <div className="relative aspect-[16/10] bg-neutral-900 overflow-hidden">
+                  <img
+                    src="/images/pollination/beeyield-apisense-gateway-field.png"
+                    alt="Off-grid solar LTE apiary gateway with antenna deployed in Makueni drylands"
+                    className="h-full w-full object-cover"
+                  />
+                  <span className="absolute top-3 left-3 rounded-full bg-amber-950/90 px-3 py-1 text-[11px] font-bold text-amber-200">
+                    PLIP Device 03 · Solar LTE Gateway
+                  </span>
+                </div>
+                <div className="p-5 space-y-2">
+                  <h3 className="text-lg font-bold text-neutral-900">
+                    Off-Grid Solar LTE Gateway
+                  </h3>
+                  <p className="text-sm text-neutral-600 leading-relaxed">
+                    Aggregates multi-hive radio telemetry across rural Makueni orchards and streams
+                    encrypted LTE-M / NB-IoT packets directly to BeeYield Cloud with zero Wi-Fi.
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* ═══ OUR TECHNOLOGY: FULL BEEYIELD TECH STACK ═══ */}
       <section className="py-20 bg-[#F9F7F2] border-b border-neutral-200/80">
         <div className="container mx-auto max-w-6xl px-4 sm:px-6">
           <div className="max-w-2xl mb-12">
             <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
-              Our tools
+              Our Technology
             </p>
             <h2 className="text-3xl sm:text-4xl font-bold tracking-tight text-neutral-900">
               Meet the tech stack behind your programme.
             </h2>
             <p className="text-base text-neutral-600 mt-3 leading-relaxed">
-              Every tool supports our field beekeepers and partner farms — from in-hive telemetry
-              and smartphone Image AI to QR-verified honey provenance.
+              Every device and AI layer supports our field beekeepers and partner farms — from
+              in-hive telemetry and smartphone Image AI to QR-verified honey provenance.
             </p>
           </div>
 

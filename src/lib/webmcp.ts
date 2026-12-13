@@ -44,6 +44,7 @@ const VALID_PATHS = new Set([
   "/team",
   "/impact",
   "/esg",
+  "/technology",
   "/tools",
   "/panda-miti",
   "/careers",
