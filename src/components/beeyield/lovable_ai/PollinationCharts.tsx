@@ -1,6 +1,14 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend, AreaChart, Area } from "recharts";
+import { SCIENTIFIC_CROPS } from "@/lib/pollinationScience";
+import {
+  loadSharedPollinationContext,
+  saveSharedPollinationContext,
+  subscribePollinationContext,
+  type SharedPollinationContext,
+} from "@/lib/pollinationPhenologyAndReports";
+import { computeCropYieldCausality } from "@/lib/cropYieldBiophysics";
 
 const CROP_DATA = [
   { crop: "Almonds", dependency: 100, value: 5.6 },
@@ -57,6 +65,7 @@ const COLONY_LOSS = [
 const PIE_COLORS = ["hsl(45, 93%, 47%)", "hsl(30, 90%, 50%)", "hsl(142, 71%, 45%)", "hsl(200, 80%, 50%)", "hsl(280, 60%, 55%)", "hsl(0, 70%, 55%)"];
 
 const tabs = [
+  { id: "biophysics", label: "Crop Weather & VPD Yield" },
   { id: "crops", label: "Crop Dependencies" },
   { id: "regions", label: "Economic Value" },
   { id: "seasonal", label: "Seasonal Patterns" },
@@ -70,7 +79,37 @@ interface PollinationChartsProps {
 }
 
 export default function PollinationCharts({ isOpen, onClose, embedded = false }: PollinationChartsProps) {
-  const [activeTab, setActiveTab] = useState("crops");
+  const [activeTab, setActiveTab] = useState("biophysics");
+  const [ctx, setCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
+  useEffect(() => subscribePollinationContext(setCtx), []);
+
+  const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
+
+  const tempCurve = useMemo(() => {
+    const pts: Array<{ temp: string; yieldKgHa: number; pollenEff: number }> = [];
+    for (let t = 12; t <= 40; t += 2) {
+      const c = computeCropYieldCausality({ ...ctx, ambientTempC: t });
+      pts.push({
+        temp: `${t}°C`,
+        yieldKgHa: c.realizedYieldKgPerHa,
+        pollenEff: Math.round(c.factors.etaPollenTemp * 100),
+      });
+    }
+    return pts;
+  }, [ctx]);
+
+  const rhCurve = useMemo(() => {
+    const pts: Array<{ rh: string; yieldKgHa: number; vpdKpa: number }> = [];
+    for (let rh = 20; rh <= 95; rh += 5) {
+      const c = computeCropYieldCausality({ ...ctx, relativeHumidityPct: rh });
+      pts.push({
+        rh: `${rh}%`,
+        yieldKgHa: c.realizedYieldKgPerHa,
+        vpdKpa: c.vpdKpa,
+      });
+    }
+    return pts;
+  }, [ctx]);
 
   if (!isOpen && !embedded) return null;
 
@@ -105,6 +144,78 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
 
         {/* Chart content */}
         <div className="flex-1 overflow-y-auto custom-scroll p-6">
+          {activeTab === "biophysics" && (
+            <div className="space-y-6">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    {causality.crop.name} — Live Temperature &amp; Humidity/VPD Yield Response
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Realized: <strong className="text-emerald-600">{causality.realizedYieldKgPerHa.toLocaleString()} kg/ha</strong> · VPD {causality.vpdKpa.toFixed(2)} kPa · {causality.profile.physiologyCitation}
+                  </p>
+                </div>
+                <select
+                  value={ctx.cropId}
+                  onChange={(e) => setCtx(saveSharedPollinationContext({ cropId: e.target.value }))}
+                  className="h-9 rounded-lg border border-border bg-background px-3 text-xs font-semibold text-foreground"
+                >
+                  {SCIENTIFIC_CROPS.map((c) => (
+                    <option key={c.id} value={c.id}>{c.name}</option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div className="rounded-xl border border-border p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground">Temperature (°C) vs. Marketable Yield (kg/ha)</div>
+                  <div className="h-[260px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={tempCurve}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="temp" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                        <Legend />
+                        <Line type="monotone" dataKey="yieldKgHa" name="Yield (kg/ha)" stroke="#10b981" strokeWidth={2.5} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border p-4 space-y-2">
+                  <div className="text-xs font-bold text-foreground">Relative Humidity (%) vs. Yield (kg/ha) — VPD Desiccation &amp; Clumping</div>
+                  <div className="h-[260px]">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <AreaChart data={rhCurve}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                        <XAxis dataKey="rh" tick={{ fontSize: 10 }} />
+                        <YAxis tick={{ fontSize: 10 }} />
+                        <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
+                        <Area type="monotone" dataKey="yieldKgHa" name="Yield (kg/ha)" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.2} strokeWidth={2.5} />
+                      </AreaChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border p-4 space-y-2">
+                <div className="text-xs font-bold text-foreground">Counterfactual Yield Loss by Stressor (kg across {ctx.hectares} ha)</div>
+                <div className="h-[220px]">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={causality.attributions} layout="vertical" margin={{ left: 130 }}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                      <XAxis type="number" tick={{ fontSize: 10 }} />
+                      <YAxis type="category" dataKey="driver" tick={{ fontSize: 10 }} width={125} />
+                      <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} formatter={(v: number) => [`${v.toLocaleString()} kg`, "Recoverable Loss"]} />
+                      <Bar dataKey="kgLostTotal" fill="#f59e0b" radius={[0, 4, 4, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+            </div>
+          )}
+
           {activeTab === "crops" && (
             <div className="space-y-4">
               <div>

@@ -10,6 +10,7 @@
 
 import {
   beeyieldService,
+  type Hive,
   type IoTDevice,
   type SensorReading,
 } from "@/services/beeyieldService";
@@ -58,12 +59,24 @@ export interface IoTColonyHealthSummary {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
+function extractNumericMetric(reading: SensorReading, keys: string[]): number | null {
+  const flat = reading as unknown as Record<string, unknown>;
+  const nested = (reading.readings || {}) as unknown as Record<string, unknown>;
+  for (const key of keys) {
+    const v1 = flat[key];
+    if (typeof v1 === "number" && Number.isFinite(v1)) return v1;
+    const v2 = nested[key];
+    if (typeof v2 === "number" && Number.isFinite(v2)) return v2;
+  }
+  return null;
+}
+
 function scoreSingleReadingHealth(reading: SensorReading): number | null {
   const scores: number[] = [];
 
   // 1. Brood nest thermoregulation (Meikle et al. 2016: healthy brood core 33.5–36.0°C)
-  if (typeof reading.temperature === "number" && Number.isFinite(reading.temperature)) {
-    const t = reading.temperature;
+  const t = extractNumericMetric(reading, ["temperature", "brood_temp", "internal_temp", "temp_c"]);
+  if (t !== null) {
     if (t >= 33.5 && t <= 36.2) scores.push(100);
     else if (t >= 31.0 && t <= 37.5) scores.push(80);
     else if (t >= 27.0 && t <= 39.0) scores.push(60);
@@ -71,16 +84,16 @@ function scoreSingleReadingHealth(reading: SensorReading): number | null {
   }
 
   // 2. In-hive relative humidity (optimal 45–68% RH for brood & nectar ripening)
-  if (typeof reading.humidity === "number" && Number.isFinite(reading.humidity)) {
-    const rh = reading.humidity;
+  const rh = extractNumericMetric(reading, ["humidity", "internal_humidity", "humidity_pct"]);
+  if (rh !== null) {
     if (rh >= 45 && rh <= 68) scores.push(100);
     else if (rh >= 35 && rh <= 78) scores.push(82);
     else scores.push(55);
   }
 
   // 3. Colony biomass / hive weight (kg) when load cell is present
-  if (typeof reading.weight === "number" && Number.isFinite(reading.weight) && reading.weight > 0) {
-    const w = reading.weight;
+  const w = extractNumericMetric(reading, ["weight", "weight_kg", "hive_weight"]);
+  if (w !== null && w > 0) {
     if (w >= 22) scores.push(100);
     else if (w >= 16) scores.push(84);
     else if (w >= 11) scores.push(66);
@@ -100,9 +113,14 @@ export function summarizeIoTColonyHealth(
   devices: IoTDevice[],
   readings: SensorReading[],
   defaultFramesPerHive = 8,
+  hives: Hive[] = [],
 ): IoTColonyHealthSummary {
   const safeDevices = Array.isArray(devices) ? devices : [];
   const safeReadings = Array.isArray(readings) ? readings : [];
+  const hiveById = new Map<string, Hive>();
+  for (const h of Array.isArray(hives) ? hives : []) {
+    if (h?.id) hiveById.set(h.id, h);
+  }
 
   if (safeDevices.length === 0) {
     return {
@@ -145,33 +163,39 @@ export function summarizeIoTColonyHealth(
           : score >= 65
             ? "watch"
             : "stressed";
+    const tempVal = latest
+      ? extractNumericMetric(latest, ["temperature", "brood_temp", "internal_temp", "temp_c"])
+      : null;
+    const rhVal = latest
+      ? extractNumericMetric(latest, ["humidity", "internal_humidity", "humidity_pct"])
+      : null;
+    const weightVal = latest
+      ? extractNumericMetric(latest, ["weight", "weight_kg", "hive_weight"])
+      : null;
+    const battVal = latest
+      ? extractNumericMetric(latest, ["battery_level", "battery_pct"])
+      : typeof d.battery_level === "number" && Number.isFinite(d.battery_level)
+        ? d.battery_level
+        : null;
+    const sigVal = latest
+      ? extractNumericMetric(latest, ["signal_strength", "signal_dbm"])
+      : typeof d.signal_strength === "number"
+        ? d.signal_strength
+        : typeof d.signal_dbm === "number"
+          ? d.signal_dbm
+          : null;
 
     return {
       deviceId: d.id,
       deviceCode: d.device_code || d.id.slice(0, 8),
       hiveId: d.hive_id ?? null,
       status: d.status || "inactive",
-      lastReadingAt: latest?.timestamp ?? d.last_seen ?? null,
-      temperatureC:
-        typeof latest?.temperature === "number" && Number.isFinite(latest.temperature)
-          ? Number(latest.temperature.toFixed(1))
-          : null,
-      humidityPct:
-        typeof latest?.humidity === "number" && Number.isFinite(latest.humidity)
-          ? Math.round(latest.humidity)
-          : null,
-      weightKg:
-        typeof latest?.weight === "number" && Number.isFinite(latest.weight)
-          ? Number(latest.weight.toFixed(1))
-          : null,
-      batteryPct:
-        typeof latest?.battery_level === "number" && Number.isFinite(latest.battery_level)
-          ? Math.round(latest.battery_level)
-          : null,
-      signalDbm:
-        typeof latest?.signal_strength === "number" && Number.isFinite(latest.signal_strength)
-          ? Math.round(latest.signal_strength)
-          : null,
+      lastReadingAt: latest?.timestamp ?? d.last_ping ?? null,
+      temperatureC: tempVal !== null ? Number(tempVal.toFixed(1)) : null,
+      humidityPct: rhVal !== null ? Math.round(rhVal) : null,
+      weightKg: weightVal !== null ? Number(weightVal.toFixed(1)) : null,
+      batteryPct: battVal !== null ? Math.round(battVal) : null,
+      signalDbm: sigVal !== null ? Math.round(sigVal) : null,
       colonyHealthScore: score,
       healthTier,
     };
@@ -222,10 +246,26 @@ export function summarizeIoTColonyHealth(
 
   const hiveUnits: HiveUnit[] = withData.map((d) => {
     const score = d.colonyHealthScore ?? 0;
+    const linkedHive = d.hiveId ? hiveById.get(d.hiveId) : undefined;
+    const boxCapacity = Math.max(8, Number((linkedHive as { frame_count?: number } | undefined)?.frame_count) || 10);
+    const beeFrames = Math.min(boxCapacity, Math.max(4, defaultFramesPerHive));
+    const broodFrames = Math.min(beeFrames, Math.max(1, Math.round(beeFrames * (score >= 82 ? 0.55 : score >= 65 ? 0.42 : 0.28))));
+    const foodFrames = Math.min(Math.max(0, boxCapacity - broodFrames), Math.max(1, Math.round(boxCapacity * 0.2)));
+    const emptyFrames = Math.max(0, boxCapacity - Math.min(boxCapacity, beeFrames + Math.max(0, foodFrames - (beeFrames - broodFrames))));
+
     return {
-      frameCount: defaultFramesPerHive,
-      isStrong: score >= 82,
-      isLarge: (d.weightKg ?? 0) >= 24 || defaultFramesPerHive >= 10,
+      hiveId: d.hiveId || d.deviceId,
+      hiveName:
+        (linkedHive as { hive_code?: string; name?: string } | undefined)?.hive_code ||
+        (linkedHive as { hive_code?: string; name?: string } | undefined)?.name ||
+        d.deviceCode,
+      boxCapacityFrames: boxCapacity,
+      frameCount: beeFrames,
+      broodFrames,
+      foodFrames,
+      emptyFrames,
+      isStrong: score >= 82 && beeFrames >= 8,
+      isLarge: (d.weightKg ?? 0) >= 24 || boxCapacity >= 10,
       healthScore: score,
       iotSynced: true,
     };
@@ -262,12 +302,13 @@ export async function fetchLiveIoTColonyHealth(
   defaultFramesPerHive = 8,
 ): Promise<IoTColonyHealthSummary> {
   try {
-    const [devices, readings] = await Promise.all([
-      beeyieldService.getIoTDevices(),
-      beeyieldService.getSensorReadings(undefined, 200),
+    const [devices, readings, hives] = await Promise.all([
+      beeyieldService.getDevices(),
+      beeyieldService.getSensorReadings(undefined, 48),
+      beeyieldService.getHives().catch(() => [] as Hive[]),
     ]);
-    return summarizeIoTColonyHealth(devices || [], readings || [], defaultFramesPerHive);
+    return summarizeIoTColonyHealth(devices || [], readings || [], defaultFramesPerHive, hives || []);
   } catch {
-    return summarizeIoTColonyHealth([], [], defaultFramesPerHive);
+    return summarizeIoTColonyHealth([], [], defaultFramesPerHive, []);
   }
 }

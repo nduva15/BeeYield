@@ -24,7 +24,7 @@ import {
     CheckCircle2, XCircle, Clock, AlertTriangle, LayoutDashboard,
     MessageSquare, Bug, Mail, History, TrendingUp, ChevronRight,
     LogOut, Search, MapPin, Eye, Phone, Leaf, Building2, Share2, CreditCard, FileText, Maximize2, Minus,
-    Briefcase, Globe, ChevronDown
+    Briefcase, Globe, ChevronDown, Sparkles
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -43,6 +43,7 @@ import { AccountsTab } from '@/components/admin/tabs/AccountsTab';
 import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { ReferenceLibraryTab } from '@/components/admin/tabs/ReferenceLibraryTab';
+import { AdminCebaAITab } from '@/components/admin/tabs/AdminCebaAITab';
 import { Container, Grid, Col, Section } from '@/components/ui/layout';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
@@ -1351,6 +1352,7 @@ const AdminDashboard: React.FC = () => {
             icon: LayoutDashboard,
             children: [
                 { id: 'overview', label: 'Overview', icon: LayoutDashboard },
+                { id: 'ceba-ai', label: 'Ceba AI', icon: Sparkles },
                 { id: 'activity', label: 'Activity Log', icon: History },
                 { id: 'tracing', label: 'Tracing History', icon: Search },
             ]
@@ -1416,6 +1418,7 @@ const AdminDashboard: React.FC = () => {
                         <div className="hidden">
                             <TabsList>
                                 <TabsTrigger value="overview">Overview</TabsTrigger>
+                                <TabsTrigger value="ceba-ai">Ceba AI</TabsTrigger>
                                 <TabsTrigger value="orders">Orders</TabsTrigger>
                                 <TabsTrigger value="products">Shop</TabsTrigger>
                                 <TabsTrigger value="batches">Traceability Batches</TabsTrigger>
@@ -1429,6 +1432,16 @@ const AdminDashboard: React.FC = () => {
                                 {isSuperAdmin && <TabsTrigger value="team">Team</TabsTrigger>}
                             </TabsList>
                         </div>
+
+                        <TabsContent value="ceba-ai" className="space-y-5">
+                            <AdminCebaAITab
+                                orders={orders}
+                                contacts={contacts}
+                                subscribers={subscribers}
+                                pollinationRequests={pollinationRequests}
+                                onNavigateTab={setActiveTab}
+                            />
+                        </TabsContent>
 
                         <TabsContent value="overview" className="space-y-5">
                             <PageHeader

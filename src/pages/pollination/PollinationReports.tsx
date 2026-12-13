@@ -38,6 +38,7 @@ import {
   computeEnterprisePollinationMetrics,
   EMPIRICAL_CROP_BENCHMARKS,
 } from "@/lib/pollinationBenchmarks";
+import { computeCropYieldCausality } from "@/lib/cropYieldBiophysics";
 import { CropYieldCausalityPanel } from "@/components/beeyield/CropYieldCausalityPanel";
 
 function downloadTextFile(content: string, filename: string, mime: string) {
@@ -62,9 +63,26 @@ const PollinationReports: React.FC = () => {
 
   const report = useMemo(() => buildExpertPollinationReport(ctx), [ctx]);
   const enterprise = useMemo(() => computeEnterprisePollinationMetrics(report), [report]);
+  const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
+
+  const exportExtras = useMemo(
+    () => ({
+      vpdKpa: causality.vpdKpa,
+      certificateId: enterprise.certificateId,
+      complianceStatus: enterprise.complianceStatus,
+      colonyGrade: enterprise.colonyGrade,
+      deliveredBeeHoursPerHaDay: enterprise.deliveredBeeHoursPerHaDay,
+      targetBeeHoursPerHaDay: enterprise.targetBeeHoursPerHaDay,
+      qualityPackoutScore: enterprise.qualityPackoutScore,
+      realizedYieldKgPerHa: causality.realizedYieldKgPerHa,
+      yieldComponents: causality.yieldComponents,
+      attributions: causality.attributions,
+    }),
+    [causality, enterprise]
+  );
 
   const handlePrintHtml = () => {
-    const html = exportExpertReportHtml(report);
+    const html = exportExpertReportHtml(report, exportExtras);
     const win = window.open("", "_blank");
     if (!win) {
       downloadTextFile(html, `${report.reportId}.html`, "text/html;charset=utf-8;");
@@ -79,7 +97,7 @@ const PollinationReports: React.FC = () => {
   };
 
   const handleExportCsv = () => {
-    const csv = exportExpertReportCsv(report);
+    const csv = exportExpertReportCsv(report, exportExtras);
     downloadTextFile(csv, `${report.reportId}-geodata.csv`, "text/csv;charset=utf-8;");
     toast.success("Exported Expert Pollination Audit & GPS Pad Geodata (.CSV)");
   };

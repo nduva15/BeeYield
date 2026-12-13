@@ -9,6 +9,13 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
 import { useDeviceId } from "@/hooks/use-device-id";
 import MarkdownRenderer from "./MarkdownRenderer";
+import {
+  evaluateBloomPhenologySync,
+  loadSharedPollinationContext,
+  subscribePollinationContext,
+  type SharedPollinationContext,
+} from "@/lib/pollinationPhenologyAndReports";
+import { computeCropYieldCausality } from "@/lib/cropYieldBiophysics";
 
 const CROP_RADIUS: Record<string, number> = {
   Almonds: 800, Apples: 600, Blueberries: 500, Avocado: 700,
@@ -68,6 +75,20 @@ export default function MOAView({ isOpen, onClose, embedded = false, readOnly = 
   const [diagnostics, setDiagnostics] = useState("");
   const [diagLoading, setDiagLoading] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [sharedCtx, setSharedCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
+  useEffect(() => subscribePollinationContext(setSharedCtx), []);
+  const moaCausality = useMemo(() => computeCropYieldCausality(sharedCtx), [sharedCtx]);
+  const moaPheno = useMemo(
+    () =>
+      evaluateBloomPhenologySync({
+        cropIdOrName: sharedCtx.cropId,
+        bbchStage: sharedCtx.bbchStage,
+        ambientTempC: sharedCtx.ambientTempC,
+        windKmh: sharedCtx.windKmh,
+        precipMm: sharedCtx.precipMm,
+      }),
+    [sharedCtx]
+  );
   const mapWrapRef = useRef<HTMLDivElement>(null);
   const panelsRef = useRef<HTMLDivElement>(null);
 
@@ -300,6 +321,23 @@ Required sections:
             <button onClick={onClose} className="w-8 h-8 rounded-md border border-border hover:border-primary/50 flex items-center justify-center"><X className="w-4 h-4" /></button>
           )}
         </div>
+      </div>
+
+      {/* Synced Crop Bloom-Stage Spray-Lockout & Biophysical Readiness Strip */}
+      <div className="px-4 py-2.5 border-b border-border bg-emerald-500/5 flex flex-wrap items-center justify-between gap-2 text-xs">
+        <div className="flex items-center gap-2 flex-wrap">
+          <span className="font-bold text-emerald-700 dark:text-emerald-300">
+            {moaCausality.crop.name} · {moaPheno.stageMeta.code}
+          </span>
+          <span className="text-muted-foreground">
+            Yield: <strong className="text-foreground">{moaCausality.realizedYieldKgPerHa.toLocaleString()} kg/ha</strong> · VPD {moaCausality.vpdKpa.toFixed(2)} kPa · EPP {moaPheno.effectivePollinationPeriodDays}d
+          </span>
+        </div>
+        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+          {sharedCtx.bbchStage >= 61 && sharedCtx.bbchStage <= 65
+            ? "SPRAY LOCKOUT ACTIVE (BBCH 61–65) — Nighttime Only 22:00–04:30"
+            : `Spray Advisory: ${moaPheno.stageMeta.hiveAction}`}
+        </span>
       </div>
 
       {/* Filter bar */}

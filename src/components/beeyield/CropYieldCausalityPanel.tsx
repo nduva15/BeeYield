@@ -10,8 +10,12 @@ import {
   Sprout,
   TrendingUp,
   BookOpen,
+  CloudSun,
+  Loader2,
 } from "lucide-react";
+import { toast } from "sonner";
 import { cn } from "@/lib/utils";
+import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { SCIENTIFIC_CROPS } from "@/lib/pollinationScience";
 import {
   loadSharedPollinationContext,
@@ -34,11 +38,54 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
   const [ctx, setCtx] = useState<SharedPollinationContext>(() =>
     loadSharedPollinationContext()
   );
+  const [syncingWeather, setSyncingWeather] = useState(false);
 
   useEffect(() => subscribePollinationContext(setCtx), []);
 
   const update = (patch: Partial<SharedPollinationContext>) => {
     setCtx(saveSharedPollinationContext(patch));
+  };
+
+  const syncLiveWeather = async () => {
+    setSyncingWeather(true);
+    try {
+      const gps = getLastSyncedGps();
+      const lat = gps?.latitude ?? -2.409;
+      const lng = gps?.longitude ?? 37.967;
+      const url =
+        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
+        `&hourly=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,precipitation` +
+        `&forecast_days=1&timezone=auto`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      const h = data?.hourly;
+      const nowHour = Math.min(23, Math.max(0, new Date().getHours()));
+      const prevHour = Math.max(0, nowHour - 3);
+      const tempC = Math.round(Number(h?.temperature_2m?.[nowHour] ?? ctx.ambientTempC));
+      const rhPct = Math.round(Number(h?.relative_humidity_2m?.[nowHour] ?? ctx.relativeHumidityPct));
+      const pressureNow = Math.round(Number(h?.surface_pressure?.[nowHour] ?? ctx.surfacePressureHpa));
+      const pressurePrev = Number(h?.surface_pressure?.[prevHour] ?? pressureNow);
+      const delta3h = Math.round((pressureNow - pressurePrev) * 10) / 10;
+      const windKmh = Math.round(Number(h?.wind_speed_10m?.[nowHour] ?? ctx.windKmh));
+      const precipMm = Number(h?.precipitation?.[nowHour] ?? 0);
+
+      update({
+        ambientTempC: tempC,
+        relativeHumidityPct: rhPct,
+        surfacePressureHpa: pressureNow,
+        pressureDelta3hHpa: delta3h,
+        windKmh,
+        precipMm,
+      });
+      toast.success(
+        `Synced live weather (${lat.toFixed(2)}, ${lng.toFixed(2)}): ${tempC}°C, ${rhPct}% RH, ${pressureNow} hPa (Δ3h ${delta3h >= 0 ? "+" : ""}${delta3h})`
+      );
+    } catch {
+      toast.error("Live weather fetch failed — adjust microclimate sliders manually.");
+    } finally {
+      setSyncingWeather(false);
+    }
   };
 
   const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
@@ -103,6 +150,19 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
         </div>
 
         <div className="flex items-center gap-2 flex-wrap">
+          <button
+            type="button"
+            onClick={syncLiveWeather}
+            disabled={syncingWeather}
+            className="h-8 px-2.5 rounded-lg border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/20 text-[11px] font-bold text-emerald-700 dark:text-emerald-300 inline-flex items-center gap-1.5 transition"
+          >
+            {syncingWeather ? (
+              <Loader2 className="w-3.5 h-3.5 animate-spin" />
+            ) : (
+              <CloudSun className="w-3.5 h-3.5" />
+            )}
+            Live Weather
+          </button>
           {showCropSelector && (
             <select
               value={ctx.cropId}

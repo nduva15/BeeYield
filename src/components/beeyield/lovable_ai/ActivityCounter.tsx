@@ -44,6 +44,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { cn } from "@/lib/utils";
+import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 
 export interface ActivityCounterProps {
   isOpen: boolean;
@@ -398,7 +399,9 @@ export default function ActivityCounter({
       return;
     }
 
-    toast.success(`Empirical audit saved for ${hiveLabel}: ${manualCount} VPM`);
+    // Push empirical field entrance count into shared Pollination Yield-Causality context
+    saveSharedPollinationContext({ observedBpm: manualCount });
+    toast.success(`Empirical audit saved & synced to Pollination Engine for ${hiveLabel}: ${manualCount} VPM`);
     resetAudit();
     await fetchFlightLogs();
   };

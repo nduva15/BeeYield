@@ -36,6 +36,12 @@ import { useAuth } from "@/hooks/use-auth";
 import { normalizeApiaryName, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
 import { isTimothyUser, CANONICAL_TIMOTHY_HIVES } from "@/lib/user-hives";
 import {
+  loadSharedPollinationContext,
+  subscribePollinationContext,
+  type SharedPollinationContext,
+} from "@/lib/pollinationPhenologyAndReports";
+import { computeCropYieldCausality } from "@/lib/cropYieldBiophysics";
+import {
   AreaChart,
   Area,
   XAxis,
@@ -2306,6 +2312,9 @@ export default function YieldProjection({
           </div>
         )}
       </div>
+
+      {/* Synced Pollination × VPD Nectar Viscosity Dual-Revenue Card */}
+      <DualPollinationHoneyCard />
     </div>
   );
 
@@ -2315,6 +2324,55 @@ export default function YieldProjection({
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
       <div className="bg-card border border-border/60 rounded-2xl w-full max-w-6xl shadow-2xl p-4 sm:p-6 overflow-y-auto max-h-[92vh] my-auto">
         {content}
+      </div>
+    </div>
+  );
+}
+
+function DualPollinationHoneyCard() {
+  const [ctx, setCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
+  useEffect(() => subscribePollinationContext(setCtx), []);
+  const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
+  const vpdAdjustedSurplusHoneyKg = Math.round(
+    causality.crop.surplusHoneyKgPerHa *
+      ctx.hectares *
+      causality.factors.etaNectarViscosity *
+      causality.factors.etaFlightForage
+  );
+
+  return (
+    <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+            Synced Crop Nectar Viscosity (VPD) × Dual Honey &amp; Pollination Economics
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {causality.crop.name} ({ctx.hectares} ha · {ctx.hives} hives) · VPD{" "}
+            <strong className="text-foreground">{causality.vpdKpa.toFixed(2)} kPa</strong> · Nectar Flow Efficiency{" "}
+            <strong className="text-foreground">{Math.round(causality.factors.etaNectarViscosity * 100)}%</strong>
+          </div>
+        </div>
+        <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
+          Crop Pollination Lift: +${causality.realizedGrossRevenueLiftUsd.toLocaleString()} USD
+        </span>
+      </div>
+      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div className="p-2.5 rounded-xl bg-background/80 border border-border">
+          <div className="text-[10px] uppercase text-muted-foreground">VPD-Adjusted Surplus Honey</div>
+          <div className="text-base font-bold text-amber-600">{vpdAdjustedSurplusHoneyKg.toLocaleString()} kg</div>
+          <div className="text-[10px] text-muted-foreground">Base {causality.crop.surplusHoneyKgPerHa} kg/ha × nectar flow</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-background/80 border border-border">
+          <div className="text-[10px] uppercase text-muted-foreground">Crop Harvest Gain</div>
+          <div className="text-base font-bold text-emerald-600">+{causality.realizedIncrementalGainKg.toLocaleString()} kg</div>
+          <div className="text-[10px] text-muted-foreground">{causality.realizedYieldKgPerHa.toLocaleString()} kg/ha realized</div>
+        </div>
+        <div className="p-2.5 rounded-xl bg-background/80 border border-border">
+          <div className="text-[10px] uppercase text-muted-foreground">Recoverable Microclimate Gap</div>
+          <div className="text-base font-bold text-foreground">+${causality.totalRecoverableUsd.toLocaleString()} USD</div>
+          <div className="text-[10px] text-muted-foreground">Fix: {causality.attributions[0]?.driver}</div>
+        </div>
       </div>
     </div>
   );

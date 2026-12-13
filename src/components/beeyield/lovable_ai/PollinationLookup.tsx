@@ -2,6 +2,10 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import { X, Sprout, Flower2, GitCompare, Calculator, FileDown, FileSpreadsheet, Building2, Upload, Trash2 } from "lucide-react";
 import jsPDF from "jspdf";
 import { toast } from "sonner";
+import { getScientificCrop } from "@/lib/pollinationScience";
+import { getCropBiophysicalProfile } from "@/lib/cropYieldBiophysics";
+import { getEmpiricalCropBenchmark } from "@/lib/pollinationBenchmarks";
+import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 
 const BRAND_KEY = "beeyield-farm-brand";
 type Brand = { farmName: string; logoDataUrl: string | null };
@@ -75,6 +79,14 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
   const [compareCrops, setCompareCrops] = useState<string[]>([CROPS[0].name, CROPS[2].name]);
 
   const crop = useMemo(() => CROPS.find((c) => c.name === cropName)!, [cropName]);
+  const sciCrop = useMemo(() => getScientificCrop(cropName), [cropName]);
+  const bioProfile = useMemo(() => getCropBiophysicalProfile(sciCrop.id), [sciCrop.id]);
+  const empBench = useMemo(() => getEmpiricalCropBenchmark(sciCrop.id), [sciCrop.id]);
+
+  useEffect(() => {
+    const hectares = unit === "ha" ? acres : Math.round(acres * 0.404686 * 10) / 10;
+    saveSharedPollinationContext({ cropId: sciCrop.id, hectares: Math.max(0.4, hectares) });
+  }, [sciCrop.id, acres, unit]);
 
   const calc = useCallback(
     (c: Crop) => {
@@ -430,6 +442,44 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
                 <div>→ Visits required ≈ {(result.totalVisits / 1_000_000).toFixed(1)}M (30M / acre target)</div>
                 <div>→ Daily forager-trips at peak = {result.colMax} × 55,000 = <span className="text-foreground">{result.tripsPerDay.toLocaleString()}</span></div>
                 <div>→ Days to PSI = 1.0: <span className="text-honey font-bold">~{result.daysToSaturate} days</span></div>
+              </div>
+            </div>
+
+            {/* Scientific Biophysical & Packout Reference */}
+            <div className="p-5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 mb-6 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="font-display text-sm font-bold text-foreground">
+                  Peer-Reviewed Biophysical &amp; Packout Reference — {sciCrop.name} (<em>{sciCrop.scientificName}</em>)
+                </h3>
+                <span className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                  Klein D = {sciCrop.dependencyD} · {sciCrop.dependencyTier}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+                <div className="p-2.5 rounded-lg bg-background/80 border border-border">
+                  <div className="text-[10px] uppercase text-muted-foreground">Pollen Opt Temp</div>
+                  <div className="font-bold text-foreground">{bioProfile.pollenOptMinC}–{bioProfile.pollenOptMaxC}°C</div>
+                  <div className="text-[10px] text-muted-foreground">Limits: {bioProfile.pollenMinTempC}–{bioProfile.pollenMaxTempC}°C</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-background/80 border border-border">
+                  <div className="text-[10px] uppercase text-muted-foreground">Safe RH &amp; VPD</div>
+                  <div className="font-bold text-foreground">{bioProfile.optRhMinPct}–{bioProfile.optRhMaxPct}% RH</div>
+                  <div className="text-[10px] text-muted-foreground">Max VPD {bioProfile.maxSafeVpdKpa} kPa</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-background/80 border border-border">
+                  <div className="text-[10px] uppercase text-muted-foreground">Target Bee-Hours</div>
+                  <div className="font-bold text-emerald-600">{empBench.targetBeeHoursPerHaDay} /ha/day</div>
+                  <div className="text-[10px] text-muted-foreground">{empBench.targetVisitsPer100FlowersMin} visits/100 flw/min</div>
+                </div>
+                <div className="p-2.5 rounded-lg bg-background/80 border border-border">
+                  <div className="text-[10px] uppercase text-muted-foreground">Optimal Pad Reach</div>
+                  <div className="font-bold text-foreground">≤{bioProfile.optimalForageRadiusM} m</div>
+                  <div className="text-[10px] text-muted-foreground">Storm sens: {Math.round(bioProfile.barometricDropSensitivity * 100)}%</div>
+                </div>
+              </div>
+              <div className="text-xs text-muted-foreground space-y-1">
+                <div><strong className="text-foreground">Published Yield Lift:</strong> {empBench.publishedYieldLiftRange} · <strong className="text-foreground">Packout:</strong> {empBench.qualityPackoutImpact}</div>
+                <div><strong className="text-foreground">Failure Mechanism:</strong> {bioProfile.reproductiveRiskMechanism}</div>
               </div>
             </div>
 

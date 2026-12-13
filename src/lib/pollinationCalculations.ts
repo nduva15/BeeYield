@@ -1,11 +1,56 @@
 export interface HiveUnit {
+    hiveId?: string;
+    hiveName?: string;
+    /** Total frame capacity of the hive box (e.g., 10-frame Langstroth or 12-bar KTBH) */
+    boxCapacityFrames?: number;
+    /** Adult bee-covered frames (active foraging workforce) */
     frameCount: number;
+    /** Capped + open brood frames (drives pollen-foraging urgency; Grade-A >= 4) */
+    broodFrames?: number;
+    /** Honey & pollen food reserve frames */
+    foodFrames?: number;
+    /** Empty / foundation / unusable frames (excluded from active pollination force) */
+    emptyFrames?: number;
     isStrong?: boolean;
     isLarge?: boolean;
     /** Optional IoT-derived colony health score (0-100); healthy bees = full effective frames */
     healthScore?: number;
     /** True when derived from a live connected IoT hive sensor */
     iotSynced?: boolean;
+}
+
+export interface PerHiveFrameLedgerRow {
+    hiveId: string;
+    hiveName: string;
+    boxCapacityFrames: number;
+    beeFrames: number;
+    broodFrames: number;
+    foodFrames: number;
+    emptyFrames: number;
+    healthScore: number | null;
+    effectivePollinatingFrames: number;
+    grade: 'Grade A' | 'Grade B' | 'Hold';
+    iotSynced: boolean;
+}
+
+export interface FrameAccountingLedger {
+    hasData: boolean;
+    hiveCount: number;
+    totalBoxCapacityFrames: number;
+    totalBeeFrames: number;
+    totalBroodFrames: number;
+    totalFoodFrames: number;
+    totalEmptyFrames: number;
+    totalEffectivePollinatingFrames: number;
+    actualFpa: number;
+    effectiveFpa: number;
+    targetTotalFrames: number;
+    frameSurplusOrDeficit: number;
+    gradeAHives: number;
+    belowGradeHives: number;
+    /** Boxes saved by using verified FPA strong colonies vs weak 5-frame boxes */
+    equivalentBoxesSavedVsWeak: number;
+    perHiveRows: PerHiveFrameLedgerRow[];
 }
 
 export interface CalculationInputs {
@@ -115,7 +160,11 @@ export const calculatePollinationMetrics = (inputs: CalculationInputs): Pollinat
             const unitHealthFactor = typeof hive.healthScore === 'number'
                 ? clamp(hive.healthScore >= 90 ? 1.0 + ((hive.healthScore - 90) / 10) * 0.08 : hive.healthScore / 90, 0.35, 1.08)
                 : clamp(inputs.colonyHealthMultiplier ?? 1.0, 0.35, 1.1);
-            totalFrames += hive.frameCount * strengthBoost * sizeBoost * unitHealthFactor;
+            // Brood frames drive pollen-foraging urgency (Delaplane & Mayer 2000: >=4 brood frames = 1.05x pollen demand)
+            const broodDemandBoost = typeof hive.broodFrames === 'number'
+                ? hive.broodFrames >= 4 ? 1.05 : hive.broodFrames >= 2 ? 0.96 : 0.85
+                : 1.0;
+            totalFrames += hive.frameCount * strengthBoost * sizeBoost * unitHealthFactor * broodDemandBoost;
             healthFactorSum += unitHealthFactor;
             hiveCount += 1;
         });
@@ -246,5 +295,129 @@ export const calculateHealthyHiveIndex = (inputs: HealthyHiveInputs): HealthyHiv
         queenStrengthScore,
         deploymentReadiness,
         recommendation,
+    };
+};
+
+/**
+ * Accounts for every single frame in every hive (Bee, Brood, Food, Empty)
+ * and computes exact Frames Per Acre (FPA) benefits and Grade-A compliance.
+ * Enforces strict No-IoT, No-Data when hives is empty.
+ */
+export const computeFrameAccountingLedger = (
+    hives: HiveUnit[],
+    totalAcres: number,
+    targetFpa = 12,
+): FrameAccountingLedger => {
+    if (!hives || hives.length === 0) {
+        return {
+            hasData: false,
+            hiveCount: 0,
+            totalBoxCapacityFrames: 0,
+            totalBeeFrames: 0,
+            totalBroodFrames: 0,
+            totalFoodFrames: 0,
+            totalEmptyFrames: 0,
+            totalEffectivePollinatingFrames: 0,
+            actualFpa: 0,
+            effectiveFpa: 0,
+            targetTotalFrames: Math.round(Math.max(0, totalAcres) * Math.max(0, targetFpa)),
+            frameSurplusOrDeficit: 0,
+            gradeAHives: 0,
+            belowGradeHives: 0,
+            equivalentBoxesSavedVsWeak: 0,
+            perHiveRows: [],
+        };
+    }
+
+    let totalBoxCapacityFrames = 0;
+    let totalBeeFrames = 0;
+    let totalBroodFrames = 0;
+    let totalFoodFrames = 0;
+    let totalEmptyFrames = 0;
+    let totalEffectivePollinatingFrames = 0;
+    let gradeAHives = 0;
+    let belowGradeHives = 0;
+
+    const perHiveRows: PerHiveFrameLedgerRow[] = hives.map((h, idx) => {
+        const boxCap = Math.max(h.frameCount, h.boxCapacityFrames ?? 10);
+        const beeFrames = clamp(Math.round(h.frameCount), 0, boxCap);
+        const broodFrames = clamp(
+            Math.round(h.broodFrames ?? Math.round(beeFrames * 0.5)),
+            0,
+            beeFrames,
+        );
+        const foodFrames = clamp(
+            Math.round(h.foodFrames ?? Math.min(2, Math.max(0, boxCap - broodFrames))),
+            0,
+            Math.max(0, boxCap - broodFrames),
+        );
+        const occupied = Math.min(boxCap, Math.max(beeFrames, broodFrames + foodFrames));
+        const emptyFrames = Math.max(0, h.emptyFrames ?? (boxCap - occupied));
+
+        const healthScore = typeof h.healthScore === 'number' ? Math.round(h.healthScore) : null;
+        const healthMult = healthScore !== null
+            ? clamp(healthScore >= 90 ? 1.0 + ((healthScore - 90) / 10) * 0.08 : healthScore / 90, 0.35, 1.08)
+            : 1.0;
+        const broodBoost = broodFrames >= 4 ? 1.05 : broodFrames >= 2 ? 0.96 : 0.85;
+        const effectivePollinatingFrames = Number((beeFrames * healthMult * broodBoost).toFixed(1));
+
+        const grade: PerHiveFrameLedgerRow['grade'] =
+            beeFrames >= 8 && broodFrames >= 4 && (healthScore === null || healthScore >= 78)
+                ? 'Grade A'
+                : beeFrames >= 6 && broodFrames >= 2 && (healthScore === null || healthScore >= 62)
+                    ? 'Grade B'
+                    : 'Hold';
+
+        if (grade === 'Grade A') gradeAHives += 1;
+        else belowGradeHives += 1;
+
+        totalBoxCapacityFrames += boxCap;
+        totalBeeFrames += beeFrames;
+        totalBroodFrames += broodFrames;
+        totalFoodFrames += foodFrames;
+        totalEmptyFrames += emptyFrames;
+        totalEffectivePollinatingFrames += effectivePollinatingFrames;
+
+        return {
+            hiveId: h.hiveId || `hive-${idx + 1}`,
+            hiveName: h.hiveName || `Hive ${idx + 1}`,
+            boxCapacityFrames: boxCap,
+            beeFrames,
+            broodFrames,
+            foodFrames,
+            emptyFrames,
+            healthScore,
+            effectivePollinatingFrames,
+            grade,
+            iotSynced: Boolean(h.iotSynced),
+        };
+    });
+
+    const acres = Math.max(0, totalAcres);
+    const targetTotalFrames = Math.round(acres * Math.max(0, targetFpa));
+    const actualFpa = acres > 0 ? Number((totalBeeFrames / acres).toFixed(1)) : 0;
+    const effectiveFpa = acres > 0 ? Number((totalEffectivePollinatingFrames / acres).toFixed(1)) : 0;
+    const frameSurplusOrDeficit = Math.round(totalEffectivePollinatingFrames - targetTotalFrames);
+    // Weak 5-frame boxes deliver ~4.5 effective frames each; compare boxes required for same effective force
+    const weakBoxesNeeded = Math.ceil(totalEffectivePollinatingFrames / 4.5);
+    const equivalentBoxesSavedVsWeak = Math.max(0, weakBoxesNeeded - hives.length);
+
+    return {
+        hasData: true,
+        hiveCount: hives.length,
+        totalBoxCapacityFrames,
+        totalBeeFrames,
+        totalBroodFrames,
+        totalFoodFrames,
+        totalEmptyFrames,
+        totalEffectivePollinatingFrames: Number(totalEffectivePollinatingFrames.toFixed(1)),
+        actualFpa,
+        effectiveFpa,
+        targetTotalFrames,
+        frameSurplusOrDeficit,
+        gradeAHives,
+        belowGradeHives,
+        equivalentBoxesSavedVsWeak,
+        perHiveRows,
     };
 };

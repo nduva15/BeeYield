@@ -781,18 +781,63 @@ export function buildExpertPollinationReport(
   };
 }
 
-export function exportExpertReportCsv(report: ExpertPollinationReport): string {
+export interface ExportReportExtras {
+  vpdKpa?: number;
+  certificateId?: string;
+  complianceStatus?: string;
+  colonyGrade?: string;
+  deliveredBeeHoursPerHaDay?: number;
+  targetBeeHoursPerHaDay?: number;
+  qualityPackoutScore?: number;
+  realizedYieldKgPerHa?: number;
+  yieldComponents?: Array<{ label: string; value: string; target: string; explanation: string }>;
+  attributions?: Array<{ driver: string; currentReading: string; kgLostTotal: number; usdLostTotal: number; recoveryAction: string }>;
+}
+
+export function exportExpertReportCsv(
+  report: ExpertPollinationReport,
+  extras?: ExportReportExtras
+): string {
   const rows: string[][] = [
     ["BeeYield Expert Scientific Pollination Audit Report"],
     ["Report ID", report.reportId, "Generated At", report.generatedAtIso],
+    ...(extras?.certificateId
+      ? [["Verification Certificate", extras.certificateId, "Compliance Status", extras.complianceStatus ?? ""]]
+      : []),
     ["Crop", `${report.crop.name} (${report.crop.scientificName})`, "Region", report.context.region],
     ["Area (ha)", String(report.context.hectares), "Deployed Hives", String(report.context.hives)],
-    ["Colony Strength", `${report.context.framesPerHive} frames/hive`, "Readiness Score", `${report.readinessScore}/100 (${report.readinessGrade})`],
+    ["Colony Strength", `${report.context.framesPerHive} frames/hive (${extras?.colonyGrade ?? "Grade A/B"})`, "Readiness Score", `${report.readinessScore}/100 (${report.readinessGrade})`],
+    ["Microclimate", `${report.context.ambientTempC}C | ${report.context.relativeHumidityPct ?? 58}% RH | VPD ${extras?.vpdKpa?.toFixed(2) ?? "—"} kPa | ${report.context.surfacePressureHpa ?? 940} hPa (d3h ${report.context.pressureDelta3hHpa ?? 0})`, "Wind / Forage Reach", `${report.context.windKmh} km/h | ${report.context.forageFlightRadiusM ?? 260} m`],
+    ...(extras?.deliveredBeeHoursPerHaDay != null
+      ? [["Delivered Bee-Hours/ha/day", `${extras.deliveredBeeHoursPerHaDay} / ${extras.targetBeeHoursPerHaDay ?? "—"}`, "Export Packout Score", `${extras.qualityPackoutScore ?? "—"}/100`]]
+      : []),
     ["Bloom Stage", `${report.phenology.stageMeta.code} - ${report.phenology.stageMeta.label}`, "EPP (days)", String(report.phenology.effectivePollinationPeriodDays)],
     ["Bloom-Flight Sync", `${Math.round(report.phenology.syncIndex * 100)}%`, "Overlapping BFH/day", `${report.phenology.overlappingBfhHours} h`],
     ["Stigmatic Saturation", `${Math.round(report.yieldProof.stigmaticSaturation * 100)}%`, "Realized Visits/Flower", String(report.yieldProof.realizedVisitsPerFlower)],
     ["Yield Lift vs Unpollinated", `+${report.yieldProof.yieldLiftPct}% (95% CI: +${report.yieldProof.yieldLiftLowPct}% to +${report.yieldProof.yieldLiftHighPct}%)`, "Total Yield Gain (kg)", String(report.yieldProof.totalYieldGainKg)],
     ["Gross Revenue Lift (USD)", `$${report.yieldProof.grossRevenueLiftUsd}`, "Net ROI Ratio", `${report.yieldProof.netRoiRatio}x`],
+    ...(extras?.yieldComponents?.length
+      ? [
+          [],
+          ["Crop-Specific Commercial Yield Components"],
+          ["Component", "Realized", "Target", "Mechanism"],
+          ...extras.yieldComponents.map((c) => [c.label, c.value, c.target, c.explanation]),
+        ]
+      : []),
+    ...(extras?.attributions?.length
+      ? [
+          [],
+          ["Weather & Forage Yield-Loss Attribution"],
+          ["Driver", "Reading", "Loss (kg)", "Loss (USD)", "Recovery Action"],
+          ...extras.attributions.map((a) => [
+            a.driver,
+            a.currentReading,
+            String(a.kgLostTotal),
+            String(a.usdLostTotal),
+            a.recoveryAction,
+          ]),
+        ]
+      : []),
     [],
     ["CEBA AI Optimal Hive Pad GPS Coordinates"],
     ["Pad Label", "Latitude", "Longitude", "Hives Assigned", "Entrance Bearing (deg)", "Local Saturation %"],
@@ -823,7 +868,10 @@ export function exportExpertReportCsv(report: ExpertPollinationReport): string {
     .join("\n");
 }
 
-export function exportExpertReportHtml(report: ExpertPollinationReport): string {
+export function exportExpertReportHtml(
+  report: ExpertPollinationReport,
+  extras?: ExportReportExtras
+): string {
   const padRows = report.spatialPlacement.pads
     .map(
       (p) =>
@@ -834,6 +882,18 @@ export function exportExpertReportHtml(report: ExpertPollinationReport): string 
     .map(
       (l) =>
         `<tr><td><strong>${l.title}</strong><br/><small>${l.scientificBasis}</small></td><td>${l.currentState} → ${l.targetState}</td><td>+${l.projectedAdditionalKg.toLocaleString()} kg</td><td>+$${l.projectedAdditionalUsd.toLocaleString()}</td></tr>`
+    )
+    .join("");
+  const compRows = (extras?.yieldComponents ?? [])
+    .map(
+      (c) =>
+        `<tr><td><strong>${c.label}</strong></td><td>${c.value}</td><td>${c.target}</td><td>${c.explanation}</td></tr>`
+    )
+    .join("");
+  const attrRows = (extras?.attributions ?? [])
+    .map(
+      (a) =>
+        `<tr><td><strong>${a.driver}</strong><br/><small>${a.currentReading}</small></td><td>-${a.kgLostTotal.toLocaleString()} kg</td><td>-$${a.usdLostTotal.toLocaleString()}</td><td>${a.recoveryAction}</td></tr>`
     )
     .join("");
 
@@ -878,6 +938,18 @@ export function exportExpertReportHtml(report: ExpertPollinationReport): string 
   </div>
 
   <h2>1. Bloom Phenology & Effective Pollination Period (EPP) Audit</h2>
+  ${
+    extras?.certificateId
+      ? `<div class="note" style="background:#ecfdf5;border-color:#a7f3d0;"><strong>Grower Pollination Verification Certificate (${extras.certificateId}):</strong> ${extras.complianceStatus} · Delivered <strong>${extras.deliveredBeeHoursPerHaDay} / ${extras.targetBeeHoursPerHaDay} Bee-Hours/ha/day</strong> · ${extras.colonyGrade} · Export Packout Score: <strong>${extras.qualityPackoutScore}/100</strong> · Microclimate: ${report.context.ambientTempC}°C, ${report.context.relativeHumidityPct ?? 58}% RH (VPD ${extras.vpdKpa?.toFixed(2) ?? "—"} kPa), ${report.context.surfacePressureHpa ?? 940} hPa (Δ3h ${report.context.pressureDelta3hHpa ?? 0} hPa).</div>`
+      : ""
+  }
+  ${
+    compRows
+      ? `<h2>1B. ${report.crop.name} Commercial Yield Components & Weather/Forage Attribution</h2>
+  <table><thead><tr><th>Commercial Component</th><th>Realized</th><th>Target</th><th>Physiological Basis</th></tr></thead><tbody>${compRows}</tbody></table>
+  <table><thead><tr><th>Weather / Forage Driver</th><th>Loss (kg)</th><th>Loss (USD)</th><th>Crop-Specific Recovery Action</th></tr></thead><tbody>${attrRows}</tbody></table>`
+      : ""
+  }
   <p><strong>Current Stage:</strong> ${report.phenology.stageMeta.code} (${report.phenology.stageMeta.label}) · <strong>Daily GDD:</strong> ${report.phenology.dailyGdd} °C·d (T<sub>base</sub> ${report.phenology.phenology.baseTempC}°C) · <strong>EPP:</strong> ${report.phenology.effectivePollinationPeriodDays} days (Ovule ${report.phenology.ovuleLongevityDays}d − Pollen tube ${report.phenology.pollenTubeDays}d).</p>
   <div class="note"><strong>Agronomic Prescription:</strong> ${report.phenology.prescription}</div>
 

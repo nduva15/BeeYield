@@ -9,13 +9,19 @@ import { BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/Bee
 import SEO from '@/components/SEO';
 import { cn } from '@/lib/utils';
 import VarroaWashInterpreter from '@/components/calculators/VarroaWashInterpreter';
-import { calculateHealthyHiveIndex, calculatePollinationMetrics, HealthyHiveInputs } from '@/lib/pollinationCalculations';
+import {
+    calculateHealthyHiveIndex,
+    calculatePollinationMetrics,
+    computeFrameAccountingLedger,
+    HealthyHiveInputs,
+} from '@/lib/pollinationCalculations';
 import {
     fetchLiveIoTColonyHealth,
     summarizeIoTColonyHealth,
     type IoTColonyHealthSummary,
 } from '@/lib/iot-colony-health-sync';
 import { IoTColonyHealthStatusCard } from '@/components/beeyield/IoTColonyHealthStatusCard';
+import { FrameAccountingLedgerCard } from '@/components/beeyield/FrameAccountingLedgerCard';
 
 type FeedRatio = '1:1' | '2:1';
 
@@ -76,6 +82,7 @@ const BeeCalculatorSuite = () => {
         summarizeIoTColonyHealth([], []),
     );
     const [iotLoading, setIotLoading] = React.useState(false);
+    const [frameOverrides, setFrameOverrides] = React.useState<Record<string, { beeFrames?: number; broodFrames?: number }>>({});
 
     const refreshIoTHealth = React.useCallback(async () => {
         setIotLoading(true);
@@ -94,6 +101,42 @@ const BeeCalculatorSuite = () => {
         void refreshIoTHealth();
     }, [refreshIoTHealth]);
 
+    const accountedHives = React.useMemo(
+        () =>
+            iotHealth.hiveUnits.map((h) => {
+                const key = h.hiveId || '';
+                const ov = key ? frameOverrides[key] : undefined;
+                if (!ov) return h;
+                const cap = h.boxCapacityFrames ?? 10;
+                const nextBee = Math.max(0, Math.min(cap, ov.beeFrames ?? h.frameCount));
+                const nextBrood = Math.max(0, Math.min(nextBee, ov.broodFrames ?? h.broodFrames ?? Math.round(nextBee * 0.5)));
+                return { ...h, frameCount: nextBee, broodFrames: nextBrood };
+            }),
+        [iotHealth.hiveUnits, frameOverrides],
+    );
+
+    const handleAdjustHiveFrames = React.useCallback(
+        (hiveId: string, field: 'beeFrames' | 'broodFrames', delta: number) => {
+            const base = accountedHives.find((h) => h.hiveId === hiveId);
+            if (!base) return;
+            const cap = base.boxCapacityFrames ?? 10;
+            const curBee = base.frameCount;
+            const curBrood = base.broodFrames ?? Math.round(curBee * 0.5);
+            const nextBee = field === 'beeFrames' ? Math.max(0, Math.min(cap, curBee + delta)) : curBee;
+            const nextBrood = field === 'broodFrames' ? Math.max(0, Math.min(nextBee, curBrood + delta)) : Math.min(nextBee, curBrood);
+            setFrameOverrides((prev) => ({
+                ...prev,
+                [hiveId]: { beeFrames: nextBee, broodFrames: nextBrood },
+            }));
+        },
+        [accountedHives],
+    );
+
+    const frameLedger = React.useMemo(
+        () => computeFrameAccountingLedger(accountedHives, economicAcres, targetFpa),
+        [accountedHives, economicAcres, targetFpa],
+    );
+
     const economicMetrics = React.useMemo(() => calculatePollinationMetrics({
         totalAcres: economicAcres,
         targetFpa,
@@ -101,10 +144,10 @@ const BeeCalculatorSuite = () => {
         bloomIntensity,
         forageCondition,
         weatherRisk,
-        hives: iotHealth.hiveUnits,
+        hives: accountedHives,
         colonyHealthMultiplier: iotHealth.colonyHealthMultiplier ?? undefined,
         requireIoT: true,
-    }), [bloomIntensity, economicAcres, economicFrames, forageCondition, iotHealth.colonyHealthMultiplier, iotHealth.hiveUnits, targetFpa, weatherRisk]);
+    }), [accountedHives, bloomIntensity, economicAcres, economicFrames, forageCondition, iotHealth.colonyHealthMultiplier, targetFpa, weatherRisk]);
 
     const healthyHiveMetrics = React.useMemo(() => calculateHealthyHiveIndex(healthInputs), [healthInputs]);
 
@@ -139,6 +182,13 @@ const BeeCalculatorSuite = () => {
                 summary={iotHealth}
                 loading={iotLoading}
                 onRefresh={() => void refreshIoTHealth()}
+            />
+
+            <FrameAccountingLedgerCard
+                ledger={frameLedger}
+                targetFpa={targetFpa}
+                totalAcres={economicAcres}
+                onAdjustHiveFrames={handleAdjustHiveFrames}
             />
 
             <Tabs defaultValue="economic" className="w-full">

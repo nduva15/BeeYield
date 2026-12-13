@@ -22,6 +22,9 @@ import { dashboardPollinationCropNames } from '@/data/beePollinationData';
 import { resolveTargetFpa } from '@/lib/pollinationInsights';
 import { cn } from '@/lib/utils';
 import { glass } from './GlassTheme';
+import { CropYieldCausalityPanel } from './CropYieldCausalityPanel';
+import { saveSharedPollinationContext } from '@/lib/pollinationPhenologyAndReports';
+import { getScientificCrop } from '@/lib/pollinationScience';
 
 const framesByGrade: Record<ColonyGrade, number> = {
   'Grade A': 12,
@@ -85,6 +88,16 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
     setAcreage(Math.max(1, Number(activeApiary.size_acres || 0) || 1));
     setVariety((current) => current || String(activeApiary.forage_type || cropRequirements[0]?.crop_name || dashboardPollinationCropNames[0]));
   }, [activeApiary, cropRequirements]);
+
+  React.useEffect(() => {
+    if (!variety) return;
+    const sciCrop = getScientificCrop(variety);
+    saveSharedPollinationContext({
+      cropId: sciCrop.id,
+      hectares: Math.max(0.4, Math.round(acreage * 0.404686 * 10) / 10),
+      framesPerHive: Math.min(10, Math.max(4, framesByGrade[colonyGrade])),
+    });
+  }, [variety, acreage, colonyGrade]);
 
   const selectedRequirement = React.useMemo(() => {
     const normalized = String(variety || '').trim().toLowerCase();
@@ -317,6 +330,11 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
               </BeeYieldBadge>
             </div>
           </div>
+        </div>
+
+        {/* Live Crop-Specific Weather, VPD, Pressure & Forage Yield Causality */}
+        <div className="mt-6">
+          <CropYieldCausalityPanel showCropSelector={true} />
         </div>
       </motion.div>
     </BeeYieldPageShell>

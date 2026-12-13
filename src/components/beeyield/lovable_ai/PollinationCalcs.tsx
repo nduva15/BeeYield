@@ -39,6 +39,8 @@ import {
   type IoTColonyHealthSummary,
 } from "@/lib/iot-colony-health-sync";
 import { IoTColonyHealthStatusCard } from "@/components/beeyield/IoTColonyHealthStatusCard";
+import { computeFrameAccountingLedger } from "@/lib/pollinationCalculations";
+import { FrameAccountingLedgerCard } from "@/components/beeyield/FrameAccountingLedgerCard";
 
 export default function PollinationCalcs({
   isOpen,
@@ -78,6 +80,45 @@ export default function PollinationCalcs({
     summarizeIoTColonyHealth([], []),
   );
   const [iotLoading, setIotLoading] = useState(false);
+  const [frameOverrides, setFrameOverrides] = useState<Record<string, { beeFrames?: number; broodFrames?: number }>>({});
+
+  const accountedHives = useMemo(
+    () =>
+      iotHealth.hiveUnits.map((h) => {
+        const key = h.hiveId || "";
+        const ov = key ? frameOverrides[key] : undefined;
+        if (!ov) return h;
+        const cap = h.boxCapacityFrames ?? 10;
+        const nextBee = Math.max(0, Math.min(cap, ov.beeFrames ?? h.frameCount));
+        const nextBrood = Math.max(0, Math.min(nextBee, ov.broodFrames ?? h.broodFrames ?? Math.round(nextBee * 0.5)));
+        return { ...h, frameCount: nextBee, broodFrames: nextBrood };
+      }),
+    [iotHealth.hiveUnits, frameOverrides],
+  );
+
+  const handleAdjustHiveFrames = (hiveId: string, field: "beeFrames" | "broodFrames", delta: number) => {
+    const base = accountedHives.find((h) => h.hiveId === hiveId);
+    if (!base) return;
+    const cap = base.boxCapacityFrames ?? 10;
+    const curBee = base.frameCount;
+    const curBrood = base.broodFrames ?? Math.round(curBee * 0.5);
+    const nextBee = field === "beeFrames" ? Math.max(0, Math.min(cap, curBee + delta)) : curBee;
+    const nextBrood = field === "broodFrames" ? Math.max(0, Math.min(nextBee, curBrood + delta)) : Math.min(nextBee, curBrood);
+    setFrameOverrides((prev) => ({
+      ...prev,
+      [hiveId]: { beeFrames: nextBee, broodFrames: nextBrood },
+    }));
+  };
+
+  const frameLedger = useMemo(
+    () =>
+      computeFrameAccountingLedger(
+        accountedHives,
+        Number((hectares * 2.47105).toFixed(1)),
+        Math.round(crop.recHivesPerHa * 0.404686 * framesPerHive) || 12,
+      ),
+    [accountedHives, hectares, crop.recHivesPerHa, framesPerHive],
+  );
 
   const refreshIoTHealth = async () => {
     setIotLoading(true);
@@ -460,6 +501,14 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
           summary={iotHealth}
           loading={iotLoading}
           onRefresh={() => void refreshIoTHealth()}
+        />
+
+        {/* Per-Hive Frame-by-Frame Accounting & Frames-Per-Acre Benefits Ledger */}
+        <FrameAccountingLedgerCard
+          ledger={frameLedger}
+          targetFpa={Math.round(crop.recHivesPerHa * 0.404686 * framesPerHive) || 12}
+          totalAcres={calc.acres}
+          onAdjustHiveFrames={handleAdjustHiveFrames}
         />
 
         {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
