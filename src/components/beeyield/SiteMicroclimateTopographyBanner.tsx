@@ -142,10 +142,10 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
   };
 
   return (
-    <div className="rounded-2xl border border-border bg-card p-3.5 sm:p-4 space-y-3">
+    <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="w-8 h-8 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600 shrink-0">
+        <div className="flex items-center gap-2.5 min-w-0">
+          <div className="w-8 h-8 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-[#1B9157] shrink-0">
             <Mountain className="w-4 h-4" />
           </div>
           <div className="min-w-0">
@@ -167,7 +167,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
                 onApplyLiveToModel(snapshot);
                 toast.success("Applied live site Temp, RH, Wind & Topography to model");
               }}
-              className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold"
+              className="px-3 py-1.5 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-[11px] font-semibold transition-colors cursor-pointer"
             >
               Apply Live Weather to Model
             </button>
@@ -175,7 +175,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
           <button
             type="button"
             onClick={handleSyncGps}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-background hover:bg-muted text-[11px] font-semibold"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
           >
             <MapPin className="w-3 h-3 text-amber-600" />
             Sync GPS
@@ -184,7 +184,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
             type="button"
             onClick={() => void loadSnapshot(coords.lat, coords.lng)}
             disabled={loading}
-            className="p-1.5 rounded-lg border border-border bg-background hover:bg-muted text-muted-foreground"
+            className="p-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             title="Refresh site topography & weather"
           >
             {loading ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />}
@@ -194,44 +194,44 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
 
       {snapshot && (
         <>
-          <div className={`grid gap-2 ${compact ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}`}>
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
+          <div className={`grid gap-2.5 ${compact ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}`}>
+            <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
               <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
-                <Mountain className="w-3 h-3 text-emerald-600" />
+                <Mountain className="w-3 h-3 text-[#1B9157]" />
                 Elevation
               </div>
-              <p className="text-sm font-black text-foreground mt-0.5">{snapshot.topography.elevationM} m</p>
+              <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">{snapshot.topography.elevationM} m</p>
               <p className="text-[10px] text-muted-foreground">Lapse {snapshot.topography.lapseRateOffsetC}°C</p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
+            <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
               <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
                 <Compass className="w-3 h-3 text-amber-600" />
                 Slope / Aspect
               </div>
-              <p className="text-sm font-black text-foreground mt-0.5">
+              <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                 {snapshot.topography.slopePct}% · {snapshot.topography.aspectCardinal}
               </p>
               <p className="text-[10px] text-muted-foreground truncate">{snapshot.topography.landformLabel}</p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
+            <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
               <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
                 <Thermometer className="w-3 h-3 text-orange-500" />
                 Temp (Min–Max)
               </div>
-              <p className="text-sm font-black text-foreground mt-0.5">{snapshot.temperatureC}°C</p>
+              <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">{snapshot.temperatureC}°C</p>
               <p className="text-[10px] text-muted-foreground">
                 {snapshot.tempMinTodayC}–{snapshot.tempMaxTodayC}°C
               </p>
             </div>
 
-            <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
+            <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
               <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
-                <Droplets className="w-3 h-3 text-sky-500" />
+                <Droplets className="w-3 h-3 text-sky-600" />
                 RH &amp; VPD
               </div>
-              <p className="text-sm font-black text-foreground mt-0.5">
+              <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                 {snapshot.relativeHumidityPct}% · {snapshot.vpdKpa} kPa
               </p>
               <p className="text-[10px] text-muted-foreground">
@@ -241,12 +241,12 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
 
             {!compact && (
               <>
-                <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
+                <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
                   <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
                     <Wind className="w-3 h-3 text-indigo-500" />
                     Wind / Gusts
                   </div>
-                  <p className="text-sm font-black text-foreground mt-0.5">
+                  <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                     {snapshot.windKmh} / {snapshot.windGustsKmh} km/h
                   </p>
                   <p className="text-[10px] text-muted-foreground">
@@ -254,12 +254,12 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
                   </p>
                 </div>
 
-                <div className="rounded-xl border border-border/70 bg-muted/30 p-2.5">
-                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
-                    <ShieldCheck className="w-3 h-3 text-emerald-600" />
+                <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 p-3">
+                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">
+                    <ShieldCheck className="w-3 h-3 text-[#1B9157]" />
                     Site Factor
                   </div>
-                  <p className="text-sm font-black text-emerald-600 mt-0.5">
+                  <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-0.5">
                     {Math.round(snapshot.combinedSiteMultiplier * 100)}%
                   </p>
                   <p className="text-[10px] text-muted-foreground">
