@@ -275,7 +275,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
                     <div className="min-w-0">
                       <h4 className="text-sm font-semibold text-stone-900 truncate flex items-center gap-1.5">
                         {r.name}
-                        {r.is_default && <span className="text-[9px] px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200 text-stone-500 font-bold uppercase tracking-wider">DEFAULT</span>}
+                        {r.is_default && <span className="text-[11px] px-1.5 py-0.5 rounded bg-stone-100 border border-stone-200 text-stone-500 font-bold uppercase tracking-wider">DEFAULT</span>}
                       </h4>
                       <p className="text-xs text-stone-500 truncate">{r.pathogen} · {r.type}</p>
                     </div>

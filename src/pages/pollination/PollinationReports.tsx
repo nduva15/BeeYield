@@ -156,7 +156,7 @@ const PollinationReports: React.FC = () => {
                             <div className="flex-1 min-w-0">
                                 <div className="flex items-center gap-3 flex-wrap">
                                     <span className="text-[11px] font-bold text-primary tabular-nums">{log.time}</span>
-                                    <span className={cn(glass.badge, "text-[9px]")}>{log.type}</span>
+                                    <span className={cn(glass.badge, "text-[11px]")}>{log.type}</span>
                                 </div>
                                 <p className="text-[12px] font-medium text-foreground mt-1 leading-relaxed">{log.message}</p>
                             </div>

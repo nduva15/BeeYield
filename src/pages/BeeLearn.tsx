@@ -240,7 +240,7 @@ const BeeLearn = () => {
               <div className="w-16 h-16 bg-amber-100 rounded-full flex items-center justify-center mx-auto mb-4">
                 <Download className="h-8 w-8 text-[#F4D03F]" />
               </div>
-              <h3 className="text-2xl font-black text-neutral-900">Get Your Free Guide</h3>
+              <h3 className="text-2xl font-bold text-neutral-900">Get Your Free Guide</h3>
               <p className="text-neutral-500 text-sm mt-2">Enter your email to receive the "Beekeeping Starter Guide" instantly.</p>
             </div>
             <form onSubmit={handleGuideSubmit} className="space-y-4">
@@ -274,7 +274,7 @@ const BeeLearn = () => {
             </button>
             <div className="mb-6">
               <span className="bg-green-100 text-[#1B9157] text-xs font-bold px-2 py-1 rounded-md uppercase">Corporate</span>
-              <h3 className="text-2xl font-black text-neutral-900 mt-2">Request Training Quote</h3>
+              <h3 className="text-2xl font-bold text-neutral-900 mt-2">Request Training Quote</h3>
               <p className="text-neutral-500 text-sm mt-1">Tell us about your organization's needs.</p>
             </div>
             <form onSubmit={handleQuoteSubmit} className="space-y-4">
@@ -320,7 +320,7 @@ const BeeLearn = () => {
                 BeeYield Learn Platform
               </Badge>
 
-              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-black text-neutral-900 mb-6 leading-[1.1] tracking-tight">
+              <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold text-neutral-900 mb-6 leading-[1.1] tracking-tight">
                 Master the Art of{" "}
                 <span className="text-[#1B9157]">Sustainable Beekeeping</span>
               </h1>
@@ -332,7 +332,7 @@ const BeeLearn = () => {
               <div className="flex flex-col sm:flex-row gap-4 justify-center lg:justify-start mb-10">
                 <Button
                   size="lg"
-                  className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl shadow-lg text-xs"
+                  className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl shadow-lg text-xs"
                   asChild
                 >
                   <Link to="#courses">
@@ -343,7 +343,7 @@ const BeeLearn = () => {
                 <Button
                   variant="outline"
                   size="lg"
-                  className="h-14 px-8 border-2 border-[#1B9157]/40 hover:border-[#1B9157] hover:bg-green-50/60 font-black rounded-xl text-neutral-900"
+                  className="h-14 px-8 border-2 border-[#1B9157]/40 hover:border-[#1B9157] hover:bg-green-50/60 font-bold rounded-xl text-neutral-900"
                   asChild
                 >
                   <a href="#training-manual">
@@ -360,7 +360,7 @@ const BeeLearn = () => {
                     <Users className="h-5 w-5 text-[#1B9157]" />
                   </div>
                   <div className="text-left">
-                    <p className="text-xl font-black text-neutral-900">12,500+</p>
+                    <p className="text-xl font-bold text-neutral-900">12,500+</p>
                     <p className="text-xs text-neutral-500 font-medium">Students</p>
                   </div>
                 </div>
@@ -369,7 +369,7 @@ const BeeLearn = () => {
                     <Star className="h-5 w-5 text-[#1B9157] fill-green-700" />
                   </div>
                   <div className="text-left">
-                    <p className="text-xl font-black text-neutral-900">4.9/5</p>
+                    <p className="text-xl font-bold text-neutral-900">4.9/5</p>
                     <p className="text-xs text-neutral-500 font-medium">Rating</p>
                   </div>
                 </div>
@@ -379,9 +379,9 @@ const BeeLearn = () => {
             {/* Right - Phone Mockup with Floating Cards */}
             <div className="relative order-1 lg:order-2 flex justify-center items-center min-h-[400px] lg:min-h-[600px]">
               {/* Phone Mockup */}
-              <div className="relative w-[280px] sm:w-[300px] h-[560px] sm:h-[600px] bg-neutral-900 rounded-[40px] p-3 shadow-2xl z-10">
+              <div className="relative w-[280px] sm:w-[300px] h-[560px] sm:h-[600px] bg-neutral-900 rounded-2xl p-3 shadow-2xl z-10">
                 <div className="absolute top-6 left-1/2 -translate-x-1/2 w-24 h-6 bg-neutral-900 rounded-full z-20" />
-                <div className="w-full h-full bg-neutral-800 rounded-[32px] overflow-hidden relative">
+                <div className="w-full h-full bg-neutral-800 rounded-2xl overflow-hidden relative">
                   {/* Video Player UI */}
                   <img
                     src="https://images.unsplash.com/photo-1558642452-9d2a7deb7f62?auto=format&fit=crop&w=600&q=80"
@@ -393,7 +393,7 @@ const BeeLearn = () => {
                   {/* Video Overlay UI */}
                   <div className="absolute inset-0 flex flex-col justify-between p-4">
                     <div>
-                      <Badge className="bg-amber-600 text-[#1A1A1A] font-bold text-[10px]">
+                      <Badge className="bg-amber-600 text-[#1A1A1A] font-bold text-xs">
                         LESSON 3
                       </Badge>
                     </div>
@@ -430,7 +430,7 @@ const BeeLearn = () => {
                     <GraduationCap className="h-6 w-6 text-[#F4D03F]" />
                   </div>
                   <div>
-                    <p className="text-2xl font-black text-neutral-900">12,500+</p>
+                    <p className="text-2xl font-bold text-neutral-900">12,500+</p>
                     <p className="text-xs text-neutral-500 font-medium">Certified Students</p>
                   </div>
                 </div>
@@ -443,7 +443,7 @@ const BeeLearn = () => {
                     <Star className="h-6 w-6 text-[#F4D03F] fill-amber-600" />
                   </div>
                   <div>
-                    <p className="text-2xl font-black text-neutral-900">4.9/5</p>
+                    <p className="text-2xl font-bold text-neutral-900">4.9/5</p>
                     <p className="text-xs text-neutral-500 font-medium">Instructor Rating</p>
                   </div>
                 </div>
@@ -455,22 +455,22 @@ const BeeLearn = () => {
                   <div className="w-6 h-6 rounded-lg bg-amber-100 p-1 flex items-center justify-center border border-amber-200 flex-shrink-0">
                     <img src={BeeYieldLogo} alt="BeeYield" className="w-full h-full object-contain" />
                   </div>
-                  <p className="text-xs font-black text-neutral-900 leading-tight">Training Manual</p>
+                  <p className="text-xs font-bold text-neutral-900 leading-tight">Training Manual</p>
                 </div>
-                <p className="text-[10px] text-neutral-500 mb-3 font-medium leading-relaxed">
+                <p className="text-xs text-neutral-500 mb-3 font-medium leading-relaxed">
                   16-Page Kenyan Field Guide & SOPs
                 </p>
-                <Button size="sm" variant="outline" className="h-8 text-xs font-black w-full border-amber-300 hover:bg-amber-100 text-[#1B9157]" asChild>
+                <Button size="sm" variant="outline" className="h-8 text-xs font-bold w-full border-amber-300 hover:bg-amber-100 text-[#1B9157]" asChild>
                   <a href="#training-manual">Open Handbook</a>
                 </Button>
               </div>
 
               {/* Floating Product Card - Right Bottom */}
               <div className="absolute right-0 bottom-8 lg:-right-8 lg:bottom-16 bg-[#FFF9F0]/90 backdrop-blur-md rounded-2xl p-4 shadow-xl border border-neutral-100 z-20 max-w-[220px] animate-in slide-in-from-right duration-700 delay-450">
-                <Badge className="mb-2 bg-amber-600 text-[#1A1A1A] text-[10px]">Best Seller</Badge>
+                <Badge className="mb-2 bg-amber-600 text-[#1A1A1A] text-xs">Best Seller</Badge>
                 <p className="font-bold text-neutral-900 text-sm mb-1">{educationProducts.find(p => p.id === 'edu-8')?.name || 'Complete Beekeeper Bundle'}</p>
                 <p className="text-xs text-neutral-500 mb-2">Video Course + PDF Bundle</p>
-                <p className="text-xl font-black text-[#F4D03F]">KES {(educationProducts.find(p => p.id === 'edu-8')?.variants[0]?.price_kes || 15000).toLocaleString()}</p>
+                <p className="text-xl font-bold text-[#F4D03F]">KES {(educationProducts.find(p => p.id === 'edu-8')?.variants[0]?.price_kes || 15000).toLocaleString()}</p>
               </div>
             </div>
           </div>
@@ -482,7 +482,7 @@ const BeeLearn = () => {
         <div className="container mx-auto px-4">
           <div className="flex flex-col md:flex-row md:items-center justify-between mb-8">
             <div>
-              <h2 className="text-2xl font-black text-neutral-900 line-clamp-1">Shop <span className="text-[#1B9157]">BeeLearn</span></h2>
+              <h2 className="text-2xl font-bold text-neutral-900 line-clamp-1">Shop <span className="text-[#1B9157]">BeeLearn</span></h2>
               <p className="text-sm text-neutral-500 font-medium">Digital field guides and technical manuals</p>
             </div>
             <div className="flex items-center gap-4">
@@ -502,8 +502,8 @@ const BeeLearn = () => {
               )
               .slice(0, 4)
               .map((pdf) => (
-              <div key={pdf.id} className="bg-[#FAF9F6] rounded-[40px] p-2 border border-neutral-100 shadow-sm hover:shadow-xl transition-all duration-500 group flex flex-col h-full transform hover:-translate-y-1">
-                <div className="aspect-square rounded-[32px] overflow-hidden bg-[#E8E4D9] relative mb-2">
+              <div key={pdf.id} className="bg-[#FAF9F6] rounded-2xl p-2 border border-neutral-100 shadow-sm hover:shadow-xl transition-all duration-500 group flex flex-col h-full transform hover:-translate-y-1">
+                <div className="aspect-square rounded-2xl overflow-hidden bg-[#E8E4D9] relative mb-2">
                   <BrandedProductImage 
                     src={pdf.images[0]} 
                     alt={pdf.name} 
@@ -511,21 +511,21 @@ const BeeLearn = () => {
                     className="w-full h-full" 
                   />
                   <div className="absolute top-3 right-3 flex flex-col gap-2 items-end z-20">
-                    <Badge className="bg-beeyield-orange text-white text-[8px] font-black border-none px-2 py-0.5 rounded-lg shadow-lg uppercase tracking-wider">PDF GUIDE</Badge>
+                    <Badge className="bg-beeyield-orange text-white text-[11px] font-bold border-none px-2 py-0.5 rounded-lg shadow-lg uppercase tracking-wider">PDF GUIDE</Badge>
                   </div>
                 </div>
                 
                 <div className="px-4 py-2 flex-grow">
-                  <h4 className="text-xs font-black text-neutral-900 mb-1 line-clamp-1 group-hover:text-[#F4D03F] transition-colors uppercase tracking-tight">{pdf.name}</h4>
-                  <p className="text-[9px] text-neutral-500 line-clamp-2 leading-relaxed mb-4 font-medium">{pdf.description}</p>
+                  <h4 className="text-xs font-bold text-neutral-900 mb-1 line-clamp-1 group-hover:text-[#F4D03F] transition-colors uppercase tracking-tight">{pdf.name}</h4>
+                  <p className="text-[11px] text-neutral-500 line-clamp-2 leading-relaxed mb-4 font-medium">{pdf.description}</p>
                 </div>
 
                 <div className="mt-auto px-4 pb-4 flex items-end justify-between">
                   <div className="flex flex-col">
-                    <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Price</span>
+                    <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Price</span>
                     <div className="flex flex-col">
                       <span className="text-[11px] font-bold text-neutral-900">KES</span>
-                      <span className="text-2xl font-black text-neutral-900 leading-none">
+                      <span className="text-2xl font-bold text-neutral-900 leading-none">
                         {pdf.variants[0]?.price_kes?.toLocaleString() || "0"}
                       </span>
                     </div>
@@ -590,7 +590,7 @@ const BeeLearn = () => {
 
               {/* Experience Badge */}
               <div className="absolute bottom-4 left-4 lg:bottom-8 lg:left-8 bg-green-700 text-[#1A1A1A] rounded-2xl p-4 lg:p-6 shadow-xl">
-                <p className="text-4xl lg:text-5xl font-black">254+</p>
+                <p className="text-4xl lg:text-5xl font-bold">254+</p>
                 <p className="text-sm font-medium opacity-90">Years Combined Experience</p>
               </div>
             </div>
@@ -600,7 +600,7 @@ const BeeLearn = () => {
               <Badge variant="outline" className="mb-4 border-green-300 text-[#1B9157] font-semibold">
                 About BeeYield Learn
               </Badge>
-              <h2 className="text-3xl lg:text-5xl font-black text-neutral-900 mb-6 leading-tight">
+              <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 mb-6 leading-tight">
                 Experience & Expertise in{" "}
                 <span className="text-[#1B9157]">Beekeeping</span>
               </h2>
@@ -629,7 +629,7 @@ const BeeLearn = () => {
                 </div>
               </div>
 
-              <Button size="lg" className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl text-xs">
+              <Button size="lg" className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs">
                 Learn More About Our Team
                 <ArrowRight className="ml-2 h-5 w-5" />
               </Button>
@@ -676,7 +676,7 @@ const BeeLearn = () => {
             <Badge variant="outline" className="mb-4 border-green-500 text-[#1B9157] font-semibold">
               Our Programs
             </Badge>
-            <h2 className="text-3xl lg:text-5xl font-black mb-6">
+            <h2 className="text-3xl lg:text-5xl font-bold mb-6">
               Educational Workshops on{" "}
               <span className="text-[#1B9157]">Sustainable Beekeeping</span>
             </h2>
@@ -715,7 +715,7 @@ const BeeLearn = () => {
             <Badge variant="outline" className="mb-4 border-green-300 text-[#1B9157] font-semibold">
               Course Catalog
             </Badge>
-            <h2 className="text-3xl lg:text-5xl font-black text-neutral-900 mb-6">
+            <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 mb-6">
               All Courses & <span className="text-[#1B9157]">Field Guides</span>
             </h2>
             <p className="text-neutral-600 text-lg max-w-2xl mx-auto">
@@ -731,8 +731,8 @@ const BeeLearn = () => {
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-8">
               {educationProducts.map((product) => (
-                <Card key={product.id} className="group border-none shadow-sm bg-[#FAF9F6] rounded-[40px] overflow-hidden hover:shadow-xl transition-all duration-500 flex flex-col h-full p-2">
-                  <div className="relative aspect-[3/4] overflow-hidden bg-[#E8E4D9] rounded-[32px] mx-1 mt-1">
+                <Card key={product.id} className="group border-none shadow-sm bg-[#FAF9F6] rounded-2xl overflow-hidden hover:shadow-xl transition-all duration-500 flex flex-col h-full p-2">
+                  <div className="relative aspect-[3/4] overflow-hidden bg-[#E8E4D9] rounded-2xl mx-1 mt-1">
                     <BrandedProductImage
                       src={product.images[0]}
                       alt={product.name}
@@ -764,7 +764,7 @@ const BeeLearn = () => {
                       
                       <div className="flex items-center gap-1.5 bg-white/80 backdrop-blur-md px-3 py-1 rounded-full border border-amber-100/50 shadow-sm">
                         <CheckCircle className="h-3 w-3 text-[#F4D03F]" />
-                        <span className="text-[10px] font-bold text-neutral-900 whitespace-nowrap">Verified Quality</span>
+                        <span className="text-xs font-bold text-neutral-900 whitespace-nowrap">Verified Quality</span>
                       </div>
                     </div>
 
@@ -775,7 +775,7 @@ const BeeLearn = () => {
                           product.id === 'edu-2' ? 'bg-[#0A4D2E]' : 
                           product.id === 'edu-3' ? 'bg-[#3182CE]' : 
                           'bg-[#1B9157]'} 
-                        text-white border-none font-black text-[9px] px-3 py-1 rounded-lg uppercase tracking-wider
+                        text-white border-none font-bold text-[11px] px-3 py-1 rounded-lg uppercase tracking-wider
                       `}>
                         {product.id === 'edu-1' ? 'DIGITAL' : 
                          product.id === 'edu-2' ? 'PROFESSIONAL' : 
@@ -783,7 +783,7 @@ const BeeLearn = () => {
                          'BESTSELLER'}
                       </Badge>
                       
-                      <div className="bg-[#E2F7ED] text-[#1B9157] text-[10px] font-bold px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
+                      <div className="bg-[#E2F7ED] text-[#1B9157] text-xs font-bold px-3 py-1 rounded-full flex items-center gap-1 shadow-sm">
                         <div className="w-1.5 h-1.5 rounded-full bg-[#1B9157] animate-pulse" />
                         In Stock
                       </div>
@@ -799,7 +799,7 @@ const BeeLearn = () => {
                     </div>
 
                     <div className="flex-grow mb-6">
-                      <h3 className="text-xl font-black text-neutral-900 mb-3 leading-[1.2] tracking-tight truncate">
+                      <h3 className="text-xl font-bold text-neutral-900 mb-3 leading-[1.2] tracking-tight truncate">
                         {product.name}
                       </h3>
                       <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed font-medium">
@@ -808,25 +808,25 @@ const BeeLearn = () => {
                     </div>
 
                     <div className="bg-neutral-50/50 rounded-2xl p-3 mb-6 flex items-center justify-between">
-                      <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest px-1">Edition:</span>
-                      <span className="text-[11px] font-black text-neutral-900 bg-white px-3 py-1 rounded-lg shadow-sm border border-neutral-100">
+                      <span className="text-xs font-bold text-neutral-400 uppercase tracking-wide px-1">Edition:</span>
+                      <span className="text-[11px] font-bold text-neutral-900 bg-white px-3 py-1 rounded-lg shadow-sm border border-neutral-100">
                         {product.variants[0]?.size || "Digital Access"}
                       </span>
                     </div>
 
                     <div className="mt-auto flex items-end justify-between gap-4">
                       <div className="flex flex-col">
-                        <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-wider">Price</span>
+                        <span className="text-xs text-neutral-400 font-bold uppercase tracking-wider">Price</span>
                         <div className="flex flex-col">
                           <span className="text-[11px] font-bold text-neutral-900">KES</span>
-                          <span className="text-2xl font-black text-neutral-900 leading-none">
+                          <span className="text-2xl font-bold text-neutral-900 leading-none">
                             {product.variants[0]?.price_kes?.toLocaleString() || "0"}
                           </span>
                         </div>
                       </div>
                       <Button
                         onClick={() => handleAddToCart(product)}
-                        className="h-14 flex-grow bg-[#F4D03F] hover:bg-amber-400 text-[#1A1A1A] font-black rounded-2xl shadow-[0_8px_20px_-8px_rgba(244,208,63,0.6)] transform active:scale-95 transition-all text-xs"
+                        className="h-14 flex-grow bg-[#F4D03F] hover:bg-amber-400 text-[#1A1A1A] font-bold rounded-2xl shadow-[0_8px_20px_-8px_rgba(244,208,63,0.6)] transform active:scale-95 transition-all text-xs"
                       >
                         <ShoppingCart className="h-5 w-5 mr-2" />
                         ADD TO CART
@@ -858,7 +858,7 @@ const BeeLearn = () => {
                 <div className="h-16 w-16 rounded-2xl bg-[#FFF9F0] shadow-lg flex items-center justify-center mx-auto mb-4">
                   <stat.icon className="h-8 w-8 text-[#F4D03F]" />
                 </div>
-                <p className="text-3xl lg:text-4xl font-black text-neutral-900 mb-2">{stat.value}</p>
+                <p className="text-3xl lg:text-4xl font-bold text-neutral-900 mb-2">{stat.value}</p>
                 <p className="text-neutral-600 font-medium">{stat.label}</p>
               </div>
             ))}
@@ -877,7 +877,7 @@ const BeeLearn = () => {
               <Badge className="mb-6 bg-green-700 text-white font-bold">
                 Join Our Community
               </Badge>
-              <h2 className="text-3xl lg:text-5xl font-black text-[#1A1A1A] mb-6">
+              <h2 className="text-3xl lg:text-5xl font-bold text-[#1A1A1A] mb-6">
                 Trusted Source for{" "}
                 <span className="text-[#1B9157]">Premium Learning</span>
               </h2>
@@ -893,7 +893,7 @@ const BeeLearn = () => {
                   value={newsletterEmail}
                   onChange={e => setNewsletterEmail(e.target.value)}
                 />
-                <Button type="submit" size="lg" disabled={isSubmitting} className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-black rounded-xl text-xs">
+                <Button type="submit" size="lg" disabled={isSubmitting} className="h-14 px-8 bg-primary hover:bg-primary/90 text-primary-foreground font-bold rounded-xl text-xs">
                   {isSubmitting ? "Joining..." : "Get All-Access Pass"}
                 </Button>
               </form>

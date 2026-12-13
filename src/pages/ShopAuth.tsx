@@ -93,10 +93,10 @@ const ShopAuth: React.FC = () => {
                             <ShoppingBag className="h-6 w-6 text-beeyield-green" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-2xl font-black tracking-tight text-gray-900 leading-none">
+                            <span className="text-2xl font-bold tracking-tight text-gray-900 leading-none">
                                 Bee<span className="text-honey">Yield</span>
                             </span>
-                            <span className="text-[10px] font-black text-gray-400 mt-1.5 ml-0.5">Honey Shop</span>
+                            <span className="text-xs font-bold text-gray-400 mt-1.5 ml-0.5">Honey Shop</span>
                         </div>
                     </Link>
 
@@ -117,7 +117,7 @@ const ShopAuth: React.FC = () => {
                         className="max-w-md w-full"
                     >
                         <div className="text-center mb-12 space-y-4">
-                            <h2 className="text-4xl font-black tracking-tight text-gray-900 leading-tight">
+                            <h2 className="text-4xl font-bold tracking-tight text-gray-900 leading-tight">
                                 {authMode === 'login' ? 'Sign in' : authMode === 'register' ? 'Create an account' : 'Reset password'}
                             </h2>
                             <p className="text-gray-500 font-medium text-lg max-w-[85%] mx-auto leading-relaxed">
@@ -129,7 +129,7 @@ const ShopAuth: React.FC = () => {
                             </p>
                         </div>
 
-                        <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] bg-white/80 backdrop-blur-3xl rounded-[2.5rem] overflow-hidden">
+                        <Card className="border-none shadow-[0_32px_64px_-16px_rgba(0,0,0,0.08)] bg-white/80 backdrop-blur-3xl rounded-2xl overflow-hidden">
                             <CardContent className="p-10">
                                 <div className="space-y-8">
                                     {justVerified && (
@@ -181,7 +181,7 @@ const ShopAuth: React.FC = () => {
                             
                             <div className="inline-flex items-center gap-3 px-5 py-2.5 bg-gray-50 border border-gray-100 rounded-2xl">
                                 <div className="w-2 h-2 rounded-full bg-beeyield-green" />
-                                <span className="text-[10px] font-black text-gray-500">
+                                <span className="text-xs font-bold text-gray-500">
                                     Secure checkout
                                 </span>
                             </div>
@@ -190,11 +190,11 @@ const ShopAuth: React.FC = () => {
                 </main>
 
                 <footer className="py-12 border-t border-gray-100 flex flex-col md:flex-row items-center justify-between gap-6">
-                    <div className="flex flex-col gap-1 items-center md:items-start text-[10px] font-black text-gray-400">
+                    <div className="flex flex-col gap-1 items-center md:items-start text-xs font-bold text-gray-400">
                         <p>© 2026 BeeYield Honey Shop. All rights reserved.</p>
                         <p className="opacity-60">Pure honey, delivered</p>
                     </div>
-                    <div className="flex gap-8 text-[10px] font-black">
+                    <div className="flex gap-8 text-xs font-bold">
                         <Link to="/privacy" className="text-gray-400 hover:text-honey transition-colors">Privacy</Link>
                         <Link to="/terms" className="text-gray-400 hover:text-honey transition-colors">Terms</Link>
                         <Link to="/contact" className="text-gray-400 hover:text-honey transition-colors">Support</Link>

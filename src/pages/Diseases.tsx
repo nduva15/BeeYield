@@ -633,7 +633,7 @@ const Diseases = () => {
                             viewport={{ once: true }}
                             className="relative"
                         >
-                            <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
+                            <div className="relative rounded-2xl overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-100 group">
                                 <img
                                     src={HIVE_INSPECTION_2}
                                     alt="Apisense in-hive VitalSensor IoT device deployed inside active BeeYield beehive cluster"
@@ -641,11 +641,11 @@ const Diseases = () => {
                                     style={{ transitionDuration: '2000ms' }}
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-white/95 via-white/40 to-transparent" />
-                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-white/90 backdrop-blur-2xl rounded-[2rem] border border-neutral-200/80 shadow-xl">
+                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-white/90 backdrop-blur-2xl rounded-2xl border border-neutral-200/80 shadow-xl">
                                     <div className="flex items-center gap-3 mb-4">
                                         <Quote className="w-5 h-5 text-emerald-600 shrink-0 fill-emerald-600/20" />
                                         <div className="h-0.5 w-10 bg-emerald-600" />
-                                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder & CEO</span>
+                                        <span className="text-xs sm:text-xs font-bold uppercase tracking-wider text-emerald-700">Timothy Nduva • Founder & CEO</span>
                                     </div>
                                     <p className="text-neutral-900 text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
                                         “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
@@ -655,7 +655,7 @@ const Diseases = () => {
                                       <div>
                                         <div className="font-bold text-neutral-900 text-sm flex items-center gap-2">
                                           Timothy Nduva
-                                          <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder & CEO</span>
+                                          <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-semibold border border-emerald-300">Founder & CEO</span>
                                         </div>
                                         <div className="text-xs text-neutral-500 font-medium">BeeYield Colony Health & Disease Defense</div>
                                       </div>
@@ -669,7 +669,7 @@ const Diseases = () => {
 
                         <div className="space-y-10">
                             <div>
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
                                     BeeYield × Apisense Field Partnership
                                 </Badge>
                                 <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
@@ -728,7 +728,7 @@ const Diseases = () => {
                         viewport={{ once: true }}
                         transition={{ duration: 0.6 }}
                     >
-                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-beeyield-green/10 border border-beeyield-green/20 text-beeyield-green text-[11px] font-bold uppercase tracking-widest mb-8">
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-beeyield-green/10 border border-beeyield-green/20 text-beeyield-green text-[11px] font-bold uppercase tracking-wide mb-8">
                             <Quote className="w-3.5 h-3.5 fill-beeyield-green/20" />
                             Executive Vision • Colony Health & Conservation
                         </div>
@@ -799,9 +799,9 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="bg-white p-10 rounded-[2rem] border border-neutral-200/80 shadow-sm text-center flex flex-col"
+                                className="bg-white p-10 rounded-2xl border border-neutral-200/80 shadow-sm text-center flex flex-col"
                             >
-                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-3">{stat.region}</span>
+                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-3">{stat.region}</span>
                                 <h3 className="text-5xl lg:text-6xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-amber-600 to-amber-800 mb-4 tracking-tight">{stat.figure}</h3>
                                 <p className="text-neutral-600 text-sm leading-relaxed mb-4 flex-1">{stat.label}</p>
                                 <p className="text-xs text-neutral-500 font-medium">Source: {stat.source}</p>
@@ -811,7 +811,7 @@ const Diseases = () => {
 
             {/* THREAT CARDS */}
             <div className="grid md:grid-cols-3 gap-8 max-w-6xl mx-auto">
-                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} className="bg-white p-10 rounded-2xl border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
                     <div className="w-14 h-14 bg-amber-50 text-amber-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
                         <AlertTriangle className="h-7 w-7" />
                     </div>
@@ -819,7 +819,7 @@ const Diseases = () => {
                     <p className="text-neutral-500 leading-relaxed font-medium">Inspecting hives manually takes time and relies on proficiency in detecting signs of disease.</p>
                 </motion.div>
                 
-                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.1 }} className="bg-white p-10 rounded-2xl border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-amber-200 transition-all duration-300 group">
                     <div className="w-14 h-14 bg-amber-50 text-amber-700 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
                         <Activity className="h-7 w-7" />
                     </div>
@@ -827,7 +827,7 @@ const Diseases = () => {
                     <p className="text-neutral-500 leading-relaxed font-medium">Bee diseases are often detected too late, which hinders effective treatment.</p>
                 </motion.div>
 
-                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }} className="bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-violet-200 transition-all duration-300 group">
+                <motion.div initial={{ opacity: 0, y: 20 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }} transition={{ delay: 0.2 }} className="bg-white p-10 rounded-2xl border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-violet-200 transition-all duration-300 group">
                     <div className="w-14 h-14 bg-violet-50 text-violet-600 rounded-2xl flex items-center justify-center mb-8 group-hover:scale-110 transition-transform">
                         <Bug className="h-7 w-7" />
                     </div>
@@ -852,7 +852,7 @@ const Diseases = () => {
                       viewport={{ once: true }}
                       className="space-y-6"
                   >
-                      <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider mb-2 inline-block">
+                      <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider mb-2 inline-block">
                           BeeYield × Apisense Field Mission
                       </Badge>
                       <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight">
@@ -876,9 +876,9 @@ const Diseases = () => {
                       whileInView={{ opacity: 1, y: 0 }}
                       viewport={{ once: true }}
                       transition={{ delay: 0.1 }}
-                      className="space-y-6 bg-neutral-50 p-8 sm:p-10 rounded-[2.5rem] border border-neutral-100 h-full flex flex-col justify-center"
+                      className="space-y-6 bg-neutral-50 p-8 sm:p-10 rounded-2xl border border-neutral-100 h-full flex flex-col justify-center"
                   >
-                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 text-amber-700 text-[10px] font-bold uppercase tracking-wider w-fit">
+                      <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-amber-500/10 text-amber-700 text-xs font-bold uppercase tracking-wider w-fit">
                           <Brain className="h-3.5 w-3.5" />
                           Technology Foundation
                       </div>
@@ -910,7 +910,7 @@ const Diseases = () => {
               {/* FROM INTELLIGENCE TO IMPACT — TWO APPLICATIONS */}
               <div className="max-w-6xl mx-auto mb-20">
                   <div className="text-center mb-10">
-                      <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider mb-3">
+                      <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider mb-3">
                           From Intelligence to Impact
                       </Badge>
                       <h3 className="text-2xl md:text-3xl font-bold text-neutral-900 tracking-tight">
@@ -926,7 +926,7 @@ const Diseases = () => {
                       >
                           <div className="space-y-4">
                               <div className="flex items-center justify-between gap-3">
-                                  <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700 bg-emerald-100/80 px-3 py-1 rounded-full">
+                                  <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-100/80 px-3 py-1 rounded-full">
                                       Protect Colony Health
                                   </span>
                                   <HeartPulse className="h-6 w-6 text-beeyield-green" />
@@ -955,7 +955,7 @@ const Diseases = () => {
                       >
                           <div className="space-y-4">
                               <div className="flex items-center justify-between gap-3">
-                                  <span className="text-[11px] font-bold uppercase tracking-widest text-amber-800 bg-amber-100/80 px-3 py-1 rounded-full">
+                                  <span className="text-[11px] font-bold uppercase tracking-wide text-amber-800 bg-amber-100/80 px-3 py-1 rounded-full">
                                       Measure Pollination Performance
                                   </span>
                                   <Layers className="h-6 w-6 text-amber-600" />
@@ -989,7 +989,7 @@ const Diseases = () => {
                             initial={{ opacity: 0, y: 20 }}
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
-                            className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-[2.5rem] border border-neutral-200/80 shadow-sm flex flex-col justify-between gap-6"
+                            className="lg:col-span-7 bg-white p-8 sm:p-10 rounded-2xl border border-neutral-200/80 shadow-sm flex flex-col justify-between gap-6"
                         >
                             <div className="space-y-5">
                                 <h2 className="text-2xl sm:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
@@ -1032,22 +1032,22 @@ const Diseases = () => {
                         >
                             {/* Accuracy Metrics */}
                             <div className="grid grid-cols-2 gap-4">
-                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                <div className="bg-white p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
                                         Up to
                                     </span>
-                                    <div className="text-4xl sm:text-5xl font-black text-beeyield-green tracking-tighter mb-2">
+                                    <div className="text-4xl sm:text-5xl font-bold text-beeyield-green tracking-tighter mb-2">
                                         95%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
                                         accuracy in disease recognition
                                     </p>
                                 </div>
-                                <div className="bg-white p-6 rounded-[2rem] border border-neutral-200/80 shadow-sm">
+                                <div className="bg-white p-6 rounded-2xl border border-neutral-200/80 shadow-sm">
                                     <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-500 block mb-1">
                                         Up to
                                     </span>
-                                    <div className="text-4xl sm:text-5xl font-black text-amber-500 tracking-tighter mb-2">
+                                    <div className="text-4xl sm:text-5xl font-bold text-amber-500 tracking-tighter mb-2">
                                         85%
                                     </div>
                                     <p className="text-xs sm:text-sm font-semibold text-neutral-700 leading-snug">
@@ -1057,7 +1057,7 @@ const Diseases = () => {
                             </div>
 
                             {/* Real BeeYield Field Device Photo */}
-                            <div className="relative rounded-[2rem] overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[240px]">
+                            <div className="relative rounded-2xl overflow-hidden border border-neutral-200/80 shadow-md flex-1 min-h-[240px]">
                                 <img
                                     src={REAL_DEVICE_FIELD_PHOTO}
                                     alt="Real in-hive VitalSensor device deployed inside a live Kenyan bee colony in BeeYield's apiary"
@@ -1081,7 +1081,7 @@ const Diseases = () => {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-24">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             BeeYield Colony Health Stack
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does BeeYield Protect Bees?</h2>
@@ -1099,7 +1099,7 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="bg-white p-12 rounded-[2.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
+                                className="bg-white p-12 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
                             >
                                 <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                                     {item.icon}
@@ -1134,8 +1134,8 @@ const Diseases = () => {
 
                     {/* Screenshot Container */}
                     <div className="relative mx-auto max-w-5xl mb-14">
-                        <div className="rounded-[2.5rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white p-2 sm:p-4">
-                            <div className="rounded-[2rem] overflow-hidden border border-neutral-100 bg-[#FAF9F5]">
+                        <div className="rounded-2xl overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white p-2 sm:p-4">
+                            <div className="rounded-2xl overflow-hidden border border-neutral-100 bg-[#FAF9F5]">
                                 <img
                                     src="/images/dashboard/dashboard-hive-telemetry.png"
                                     alt="Hive Health and Colony Monitoring dashboard showing active hive biometrics, acoustic audits, and Varroa guard"
@@ -1210,14 +1210,14 @@ const Diseases = () => {
                         </div>
                         <div className="md:w-2/3 grid grid-cols-1 sm:grid-cols-2 gap-10 border-t md:border-t-0 md:border-l border-neutral-200 pt-10 md:pt-0 md:pl-12">
                             <div>
-                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-1">Up to</span>
-                                <h3 className="text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
+                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Up to</span>
+                                <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">95%</h3>
                                 <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease recognition</h4>
                                 <p className="text-neutral-600 text-sm leading-relaxed">Early recognition of risk patterns associated with foulbrood, Nosema, and Varroa across pheromone-related hive signals, bioacoustics, and inspection records.</p>
                             </div>
                             <div>
-                                <span className="text-xs font-bold uppercase tracking-widest text-neutral-500 block mb-1">Up to</span>
-                                <h3 className="text-6xl lg:text-7xl font-black text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</h3>
+                                <span className="text-xs font-bold uppercase tracking-wide text-neutral-500 block mb-1">Up to</span>
+                                <h3 className="text-6xl lg:text-7xl font-bold text-transparent bg-clip-text bg-gradient-to-br from-beeyield-green to-emerald-700 mb-4 tracking-tighter">85%</h3>
                                 <h4 className="text-lg font-bold text-neutral-900 mb-2">Accuracy in disease spread prediction</h4>
                                 <p className="text-neutral-600 text-sm leading-relaxed">Proactive spread forecasting and alerts help beekeepers verify and act before a threat affects more colonies across the apiary.</p>
                             </div>
@@ -1236,7 +1236,7 @@ const Diseases = () => {
                 <div className="container mx-auto px-4">
                     <div className="grid lg:grid-cols-2 gap-20 items-center max-w-6xl mx-auto">
                         <div>
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-[10px]">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-xs">
                                 Instant Alerts & Guidance
                             </Badge>
                             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-8">
@@ -1287,7 +1287,7 @@ const Diseases = () => {
 
                             {/* Desktop Platform Frame Container */}
                             <div className="relative mx-auto w-full">
-                                <div className="rounded-[2rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
+                                <div className="rounded-2xl overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
                                     <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
                                         <div className="flex items-center gap-1.5">
                                             <div className="w-2.5 h-2.5 rounded-full bg-beeyield-orange/80" />
@@ -1297,7 +1297,7 @@ const Diseases = () => {
                                         <div className="text-[11px] font-mono text-neutral-500 font-medium truncate max-w-[220px]">
                                             app.beeyield.com/pathology
                                         </div>
-                                        <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[9px] font-bold px-2 py-0.5">
+                                        <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[11px] font-bold px-2 py-0.5">
                                             Live Platform
                                         </Badge>
                                     </div>
@@ -1317,10 +1317,10 @@ const Diseases = () => {
                                 {/* Active Screen Info Card Overlay */}
                                 <div className="mt-4 p-4 rounded-2xl bg-neutral-50 border border-neutral-200 shadow-sm">
                                     <div className="flex items-center justify-between gap-2 mb-1">
-                                        <Badge className="bg-beeyield-green/10 text-beeyield-green text-[9px] font-bold px-2 py-0.5">
+                                        <Badge className="bg-beeyield-green/10 text-beeyield-green text-[11px] font-bold px-2 py-0.5">
                                             {REAL_APP_SCREENS[activeAppScreenIdx].badge}
                                         </Badge>
-                                        <span className="text-[10px] text-neutral-400 font-mono">Live Data</span>
+                                        <span className="text-xs text-neutral-400 font-mono">Live Data</span>
                                     </div>
                                     <h4 className="font-bold text-neutral-900 text-sm">
                                         {REAL_APP_SCREENS[activeAppScreenIdx].title}
@@ -1351,7 +1351,7 @@ const Diseases = () => {
                     <div className="max-w-7xl mx-auto flex flex-col lg:flex-row items-center gap-16">
                         <div className="lg:w-1/2 space-y-8">
                             <div>
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                                     Satellite Data Monitoring
                                 </Badge>
                                 <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
@@ -1390,7 +1390,7 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, scale: 1 }}
                                 viewport={{ once: true }}
                                 transition={{ duration: 0.6 }}
-                                className="relative rounded-[3rem] overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.15)] border-8 border-white bg-neutral-200 h-full w-full group isolate"
+                                className="relative rounded-2xl overflow-hidden shadow-[0_40px_80px_rgba(0,0,0,0.15)] border-8 border-white bg-neutral-200 h-full w-full group isolate"
                             >
                                 <MapContainer 
                                     center={[-2.4167, 37.9667]} 
@@ -1432,7 +1432,7 @@ const Diseases = () => {
                                             <Popup className="rounded-xl font-sans" autoClose={false}>
                                                 <div className="text-center p-1">
                                                     <strong className="block text-xs mb-1 text-neutral-900">Device {sat.id}</strong>
-                                                    <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-wider block">Status: <span className={sat.status === 'Active' ? 'text-beeyield-green' : 'text-amber-500'}>{sat.status}</span></span>
+                                                    <span className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider block">Status: <span className={sat.status === 'Active' ? 'text-beeyield-green' : 'text-amber-500'}>{sat.status}</span></span>
                                                 </div>
                                             </Popup>
                                         </Marker>
@@ -1477,7 +1477,7 @@ const Diseases = () => {
             <section className="py-32 bg-white relative overflow-hidden">
                 <div className="container mx-auto px-4">
                     <div className="text-center mb-20 max-w-3xl mx-auto">
-                        <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Precision Agriculture
                         </Badge>
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
@@ -1496,13 +1496,13 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, x: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="flex flex-col md:flex-row gap-8 p-10 bg-neutral-50 rounded-[2rem] border border-neutral-100 hover:border-beeyield-green/20 hover:shadow-[0_20px_60px_rgba(0,0,0,0.06)] transition-all duration-500 group"
+                                className="flex flex-col md:flex-row gap-8 p-10 bg-neutral-50 rounded-2xl border border-neutral-100 hover:border-beeyield-green/20 hover:shadow-[0_20px_60px_rgba(0,0,0,0.06)] transition-all duration-500 group"
                             >
                                 <div className="shrink-0 flex flex-col items-center md:items-start gap-4">
                                     <div className="h-16 w-16 rounded-2xl bg-white border border-neutral-100 flex items-center justify-center text-beeyield-green group-hover:bg-beeyield-green group-hover:text-white group-hover:border-beeyield-green transition-all shadow-sm">
                                         {adv.icon}
                                     </div>
-                                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg whitespace-nowrap">
+                                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[11px] font-bold px-3 py-1 rounded-lg whitespace-nowrap">
                                         {adv.badge}
                                     </Badge>
                                 </div>
@@ -1525,7 +1525,7 @@ const Diseases = () => {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-5 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-16 max-w-3xl mx-auto">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Technology × Pollination
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-4 text-neutral-900">
@@ -1536,9 +1536,9 @@ const Diseases = () => {
                     <div className="max-w-6xl mx-auto space-y-4">
                         {/* Table Header */}
                         <div className="hidden md:grid md:grid-cols-3 gap-4 px-8 pb-4 border-b border-neutral-200">
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Feature</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Technology (Apisense + Ceba AI)</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">BeeYield Pollination Benefit</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Feature</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Technology (Apisense + Ceba AI)</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">BeeYield Pollination Benefit</span>
                         </div>
 
                         {advantageTable.map((row, index) => (
@@ -1570,7 +1570,7 @@ const Diseases = () => {
             <section className="py-32 bg-neutral-50/50 border-b border-neutral-100">
                 <div className="container mx-auto px-4">
                     <div className="text-center mb-24">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Operational Benefits
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">
@@ -1588,11 +1588,11 @@ const Diseases = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.06 }}
-                                className="bg-white p-8 rounded-[2rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group relative overflow-hidden"
+                                className="bg-white p-8 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group relative overflow-hidden"
                             >
                                 {/* Numbered corner badge */}
                                 <div className="absolute top-5 right-5 w-8 h-8 rounded-full bg-neutral-50 border border-neutral-100 flex items-center justify-center group-hover:bg-beeyield-green/10 group-hover:border-beeyield-green/20 transition-all">
-                                    <span className="text-[10px] font-bold text-neutral-300 group-hover:text-beeyield-green transition-colors">{String(index + 1).padStart(2, '0')}</span>
+                                    <span className="text-xs font-bold text-neutral-300 group-hover:text-beeyield-green transition-colors">{String(index + 1).padStart(2, '0')}</span>
                                 </div>
                                 <div className={`mb-6 inline-flex items-center justify-center p-4 rounded-2xl transition-colors ${benefit.accent}`}>
                                     {benefit.icon}
@@ -1619,7 +1619,7 @@ const Diseases = () => {
 
                         {/* FAQ */}
                         <div>
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-[10px] rounded-full">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-xs rounded-full">
                                 Questions & Answers
                             </Badge>
                             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-10">We Answer Your Questions</h2>

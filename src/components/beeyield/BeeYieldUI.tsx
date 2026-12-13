@@ -55,7 +55,7 @@ export function BeeYieldSection({
       {title && (
         <div className="flex items-center gap-2 mb-4 border-b border-border/50 pb-2">
           {Icon && <Icon className="w-4 h-4 text-primary" />}
-          <h3 className="text-sm font-black text-foreground tracking-tight uppercase tracking-[0.1em]">{title}</h3>
+          <h3 className="text-sm font-semibold text-foreground tracking-tight">{title}</h3>
         </div>
       )}
       {children}
@@ -162,8 +162,8 @@ export function BeeYieldSectionHeader(props: {
           </div>
         )}
         <div className="space-y-0.5">
-          <h3 className="text-sm font-black text-foreground tracking-tight">{title}</h3>
-          {subtitle && <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wider">{subtitle}</p>}
+          <h3 className="text-sm font-bold text-foreground tracking-tight">{title}</h3>
+          {subtitle && <p className="text-xs font-bold text-muted-foreground uppercase tracking-wider">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}

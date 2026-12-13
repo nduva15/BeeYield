@@ -56,9 +56,9 @@ const MetersMeasurements: React.FC<MetersMeasurementsProps> = ({ onTabChange, ac
                 return <MetricCalendarView />;
             case 'meters-import':
                 return (
-                    <div className={cn(glass.card, "flex flex-col items-center justify-center py-24 bg-muted/ backdrop-blur-xl border-border/ rounded-[2.5rem] shadow-xl")}>
+                    <div className={cn(glass.card, "flex flex-col items-center justify-center py-24 bg-muted/ backdrop-blur-xl border-border/ rounded-2xl shadow-xl")}>
                         <FileText className="w-10 h-10 text-gray-300 mb-4" />
-                        <p className="text-muted-foreground font-black text-[9px]">Data sync interrupted</p>
+                        <p className="text-muted-foreground font-bold text-[11px]">Data sync interrupted</p>
                     </div>
                 );
             default:
@@ -88,7 +88,7 @@ const MetersMeasurements: React.FC<MetersMeasurementsProps> = ({ onTabChange, ac
                             onClick={() => onTabChange(tab.id)}
                             className={cn(
                                 glass.card,
-                                "p-5 cursor-pointer transition-all duration-300 relative overflow-hidden group rounded-[2rem]",
+                                "p-5 cursor-pointer transition-all duration-300 relative overflow-hidden group rounded-2xl",
                                 isActive
                                     ? "bg-muted/ border-border/ ring-2 ring-[#F4D03F]/30 shadow-2xl scale-[1.02]"
                                     : "bg-muted/ border-border/ hover:bg-muted/ hover:shadow-xl"
@@ -102,14 +102,14 @@ const MetersMeasurements: React.FC<MetersMeasurementsProps> = ({ onTabChange, ac
                                     <Icon className="w-4 h-4" />
                                 </div>
                                 <h3 className={cn(
-                                    "font-black text-[11px] transition-colors",
+                                    "font-bold text-[11px] transition-colors",
                                     isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground"
                                 )}>
                                     {tab.label}
                                 </h3>
                             </div>
                             <p className={cn(
-                                "text-[9px] font-bold pl-11",
+                                "text-[11px] font-bold pl-11",
                                 isActive ? "text-foreground/60" : "text-muted-foreground/70 opacity-60"
                             )}>
                                 {tab.subtext}

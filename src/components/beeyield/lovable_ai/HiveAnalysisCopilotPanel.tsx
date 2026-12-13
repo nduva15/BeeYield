@@ -375,7 +375,7 @@ export const HiveAnalysisCopilotPanel: React.FC<HiveAnalysisCopilotPanelProps> =
               }`}
             >
               {msg.offlineFallback && (
-                <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                <span className="inline-block rounded bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600">
                   {t.offlineNotice}
                 </span>
               )}
@@ -383,13 +383,13 @@ export const HiveAnalysisCopilotPanel: React.FC<HiveAnalysisCopilotPanelProps> =
 
               {msg.citations && msg.citations.length > 0 && (
                 <div className="pt-1 border-t border-slate-100 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400">
+                  <span className="text-xs font-semibold uppercase text-slate-400">
                     {t.citationsLabel}:
                   </span>
                   {msg.citations.map((c, idx) => (
                     <span
                       key={`${c.metric}-${idx}`}
-                      className="rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-mono text-slate-700"
+                      className="rounded bg-slate-100 px-1.5 py-0.5 text-xs font-mono text-slate-700"
                     >
                       {c.metric}={c.value}
                     </span>

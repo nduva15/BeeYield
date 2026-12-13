@@ -207,7 +207,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                             {card.trend && (
                                 <div className="flex items-center gap-1.5 rounded-md bg-[#1B9157]/10 px-2 py-0.5 text-[#1B9157]">
                                     <TrendingUp className="h-3 w-3" />
-                                    <span className="text-[10px] font-bold">Live</span>
+                                    <span className="text-xs font-bold">Live</span>
                                 </div>
                             )}
                         </div>
@@ -219,7 +219,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                                 {card.label === 'Strength' && <span className="text-xs font-bold text-muted-foreground/70">%</span>}
                                 {card.label === 'Avg Weight' && <span className="text-xs font-bold text-muted-foreground/70">kg</span>}
                             </div>
-                            <p className="text-[10px] font-bold tracking-wider text-muted-foreground">{card.label}</p>
+                            <p className="text-xs font-bold tracking-wider text-muted-foreground">{card.label}</p>
                         </div>
                     </div>
                 ))}
@@ -232,7 +232,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                             <Activity className="h-4 w-4 text-[#1B9157]" />
                             <h3 className="text-sm font-bold tracking-tight text-foreground">Foraging Activity</h3>
                         </div>
-                        <span className="text-[10px] font-bold tracking-wider text-muted-foreground">Today</span>
+                        <span className="text-xs font-bold tracking-wider text-muted-foreground">Today</span>
                     </div>
                     <div className="min-h-[220px] flex-1 p-4">
                         {(isHistoryLoading || hivesLoading) && !activityData.length ? (
@@ -242,7 +242,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                         ) : !activityData.length ? (
                             <div className="flex h-full flex-col items-center justify-center py-8 text-center opacity-40">
                                 <Activity className="mb-2 h-8 w-8 text-gray-300" />
-                                <p className="text-[10px] font-bold text-muted-foreground/70">Waiting for live sensor stream...</p>
+                                <p className="text-xs font-bold text-muted-foreground/70">Waiting for live sensor stream...</p>
                             </div>
                         ) : (
                             <ResponsiveContainer width="99%" height={220}>
@@ -299,7 +299,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                     </div>
                     <div className="space-y-0.5">
                         <h4 className="text-sm font-bold text-foreground">Schedule Inspection</h4>
-                        <p className="text-[10px] font-medium text-muted-foreground">Check colony health</p>
+                        <p className="text-xs font-medium text-muted-foreground">Check colony health</p>
                     </div>
                 </button>
                 <button
@@ -311,7 +311,7 @@ const OrchardDashboardView: React.FC<OrchardDashboardViewProps> = ({ apiary, onT
                     </div>
                     <div className="space-y-0.5">
                         <h4 className="text-sm font-bold text-foreground">Log Harvest</h4>
-                        <p className="text-[10px] font-medium text-muted-foreground">Record production metrics</p>
+                        <p className="text-xs font-medium text-muted-foreground">Record production metrics</p>
                     </div>
                 </button>
             </div>

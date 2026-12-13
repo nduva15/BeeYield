@@ -253,7 +253,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                                     )}
                                 >
                                     <Icon className="w-3.5 h-3.5" />
-                                    <span className="text-[10px] font-black">{m}</span>
+                                    <span className="text-xs font-bold">{m}</span>
                                 </button>
                             );
                         })}
@@ -264,16 +264,16 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-8 relative z-10">
                 {/* Main Calendar View */}
                 <div className="xl:col-span-8 space-y-6">
-                    <div className={cn(glass.card, "p-8 space-y-10 bg-muted/ backdrop-blur-3xl border-border/ rounded-[2.5rem] shadow-2xl relative overflow-hidden")}>
+                    <div className={cn(glass.card, "p-8 space-y-10 bg-muted/ backdrop-blur-3xl border-border/ rounded-2xl shadow-2xl relative overflow-hidden")}>
                         <div className="absolute top-0 left-0 w-full h-1 bg-gradient-to-r from-transparent via-[#F4D03F]/40 to-transparent opacity-60" />
                         
                         {/* Month Navigation */}
                         <div className="flex items-center justify-between">
                             <div className="flex flex-col">
-                                <h3 className="text-sm font-black text-black tracking-tighter leading-none">
+                                <h3 className="text-sm font-bold text-black tracking-tighter leading-none">
                                     {format(currentDate, "MMMM")} <span className="text-[#F4D03F]">{format(currentDate, "yyyy")}</span>
                                 </h3>
-                                <p className="text-[6px] font-black text-black opacity-50 mt-0.5">Monthly view</p>
+                                <p className="text-[6px] font-bold text-black opacity-50 mt-0.5">Monthly view</p>
                             </div>
                             <div className="flex gap-2">
                                 <button
@@ -301,7 +301,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                         <div className="grid grid-cols-7 gap-3">
                             {['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'].map(d => (
                                 <div key={d} className="text-center py-2">
-                                    <span className="text-[8px] font-black text-black">{d}</span>
+                                    <span className="text-[11px] font-bold text-black">{d}</span>
                                 </div>
                             ))}
                             {days.map((date, i) => {
@@ -328,7 +328,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                                     >
                                         <div className="flex justify-between items-start relative z-10">
                                             <span className={cn(
-                                                "text-[10px] font-black tracking-tight tabular-nums transition-all",
+                                                "text-xs font-bold tracking-tight tabular-nums transition-all",
                                                 isTodayDate ? "text-[#F4D03F]" : "text-black group-hover/day:scale-110"
                                             )}>
                                                 {format(date, 'd')}
@@ -340,7 +340,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
 
                                         <div className="relative z-10 mt-auto">
                                             <p className={cn(
-                                                "text-[8px] font-black tracking-tight tabular-nums transition-all text-black",
+                                                "text-[11px] font-bold tracking-tight tabular-nums transition-all text-black",
                                                 isHovered ? "opacity-100" : "opacity-0"
                                             )}>
                                                 {metric ? metric.value : '—'}
@@ -371,9 +371,9 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                 {/* Sidebar Diagnostics */}
                 <div className="xl:col-span-4 space-y-6">
                     {/* Insights Card */}
-                    <div className={cn(glass.card, "p-8 space-y-6 bg-muted/ backdrop-blur-xl border-border/ rounded-[2.5rem] shadow-xl overflow-hidden group")}>
+                    <div className={cn(glass.card, "p-8 space-y-6 bg-muted/ backdrop-blur-xl border-border/ rounded-2xl shadow-xl overflow-hidden group")}>
                         <div className="flex items-center justify-between mb-4">
-                            <h3 className="text-sm font-black text-foreground">Summary</h3>
+                            <h3 className="text-sm font-bold text-foreground">Summary</h3>
                             <div className="w-10 h-10 rounded-xl bg-muted/ flex items-center justify-center border border-border/ shadow-sm group-hover:scale-110 transition-transform">
                                 <Info className="w-5 h-5 text-[#F4D03F]" />
                             </div>
@@ -381,24 +381,24 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
 
                         <div className="space-y-4">
                             <div className="p-5 rounded-2xl bg-muted/ border border-border/ space-y-2">
-                                <p className="text-[10px] font-black text-muted-foreground/70">Monthly peak</p>
+                                <p className="text-xs font-bold text-muted-foreground/70">Monthly peak</p>
                                 <div className="flex items-end gap-2">
-                                    <span className="text-3xl font-black text-foreground tracking-tighter tabular-nums">{monthStats.max ?? '—'}</span>
-                                    <span className="text-[10px] font-bold text-muted-foreground/70 mb-2">Max ({config.unit})</span>
+                                    <span className="text-3xl font-bold text-foreground tracking-tighter tabular-nums">{monthStats.max ?? '—'}</span>
+                                    <span className="text-xs font-bold text-muted-foreground/70 mb-2">Max ({config.unit})</span>
                                 </div>
                                 <div className="flex items-center gap-1.5 text-muted-foreground/70">
                                     <ArrowUpRight className="w-3 h-3" />
-                                    <span className="text-[9px] font-black">
+                                    <span className="text-[11px] font-bold">
                                         {loading ? 'Loading' : monthStats.max === null ? 'No data yet' : 'Based on recent readings'}
                                     </span>
                                 </div>
                             </div>
 
                             <div className="p-5 rounded-2xl bg-muted/ border border-border/ space-y-2">
-                                <p className="text-[10px] font-black text-muted-foreground/70">Monthly average</p>
+                                <p className="text-xs font-bold text-muted-foreground/70">Monthly average</p>
                                 <div className="flex items-end gap-2">
-                                    <span className="text-3xl font-black text-foreground tracking-tighter tabular-nums">{monthStats.avg ?? '—'}</span>
-                                    <span className="text-[10px] font-bold text-muted-foreground/70 mb-2">Avg ({config.unit})</span>
+                                    <span className="text-3xl font-bold text-foreground tracking-tighter tabular-nums">{monthStats.avg ?? '—'}</span>
+                                    <span className="text-xs font-bold text-muted-foreground/70 mb-2">Avg ({config.unit})</span>
                                 </div>
                             </div>
                         </div>
@@ -424,7 +424,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                                 }}
                                 className={cn(
                                     glass.btnSecondary,
-                                    "w-full h-12 rounded-2xl border-border/ font-black text-[10px] hover:bg-white hover:text-foreground transition-all",
+                                    "w-full h-12 rounded-2xl border-border/ font-bold text-xs hover:bg-white hover:text-foreground transition-all",
                                     (loading || !!error || dayMetrics.size === 0) && "opacity-60 cursor-not-allowed"
                                 )}
                             >
@@ -434,8 +434,8 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                     </div>
 
                     {/* Summary Graph Card */}
-                    <div className={cn(glass.card, "p-8 space-y-6 bg-muted/ backdrop-blur-xl border-border/ rounded-[2.5rem] shadow-xl overflow-hidden")}>
-                        <h3 className="text-[10px] font-black text-foreground mb-4">Trend</h3>
+                    <div className={cn(glass.card, "p-8 space-y-6 bg-muted/ backdrop-blur-xl border-border/ rounded-2xl shadow-xl overflow-hidden")}>
+                        <h3 className="text-xs font-bold text-foreground mb-4">Trend</h3>
                         <div className="h-24 flex items-end gap-1.5 px-2">
                             {Array.from({ length: 12 }).map((_, i) => (
                                 <motion.div
@@ -449,7 +449,7 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
                                 </motion.div>
                             ))}
                         </div>
-                        <p className="text-[9px] font-medium text-muted-foreground/70 italic leading-relaxed pt-4 border-t border-border/">
+                        <p className="text-[11px] font-medium text-muted-foreground/70 italic leading-relaxed pt-4 border-t border-border/">
                             Charts will populate here once sensor data is synchronized.
                         </p>
                     </div>
@@ -457,14 +457,14 @@ const MetricCalendarView: React.FC<MetricCalendarViewProps> = ({ onTabChange }) 
             </div>
 
             {/* Comparison Logic Summary */}
-            <div className={cn(glass.card, "p-8 bg-[#1A1A1A] text-white rounded-[2.5rem] shadow-2xl relative overflow-hidden group")}>
+            <div className={cn(glass.card, "p-8 bg-[#1A1A1A] text-white rounded-2xl shadow-2xl relative overflow-hidden group")}>
                 <div className="absolute top-0 right-0 w-96 h-96 bg-[#F4D03F]/10 rounded-full blur-[100px] pointer-events-none group-hover:bg-[#F4D03F]/15 transition-colors" />
                 <div className="flex flex-col md:flex-row items-center gap-8 relative z-10">
                     <div className="w-16 h-16 rounded-[1.8rem] bg-muted/ flex items-center justify-center shrink-0 border border-border/ shadow-xl group-hover:rotate-12 transition-transform duration-500">
                         <Activity className="w-8 h-8 text-[#F4D03F]" />
                     </div>
                     <div className="space-y-2 text-center md:text-left">
-                        <h4 className="text-2xl font-black tracking-tighter">No issues <span className="text-[#F4D03F]">found</span></h4>
+                        <h4 className="text-2xl font-bold tracking-tighter">No issues <span className="text-[#F4D03F]">found</span></h4>
                         <p className="text-xs font-bold text-muted-foreground/70 leading-relaxed max-w-4xl">
                             {error ? error : "Check the calendar to spot peaks and drops, and compare weeks or months."}
                         </p>

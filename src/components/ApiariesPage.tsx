@@ -1444,7 +1444,7 @@ export function CompanionSensorChart({
                       x="60"
                       y={yPos + 4}
                       textAnchor="end"
-                      className="fill-stone-600 dark:fill-stone-400 text-[10px] font-mono font-medium"
+                      className="fill-stone-600 dark:fill-stone-400 text-xs font-mono font-medium"
                     >
                       {label}
                     </text>
@@ -1564,28 +1564,28 @@ export function CompanionSensorChart({
               })}
 
               {/* X-Axis Time Labels */}
-              <text x="75" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-[10px] font-medium">
+              <text x="75" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-xs font-medium">
                 21:00
               </text>
 
               <g>
-                <text x="140" y="174" textAnchor="middle" className="fill-stone-700 dark:fill-stone-300 text-[10px] font-bold">
+                <text x="140" y="174" textAnchor="middle" className="fill-stone-700 dark:fill-stone-300 text-xs font-bold">
                   01:00
                 </text>
-                <text x="140" y="185" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 text-[9px]">
+                <text x="140" y="185" textAnchor="middle" className="fill-stone-500 dark:fill-stone-400 text-[11px]">
                   30 Sep
                 </text>
               </g>
 
-              <text x="215" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-[10px] font-medium">
+              <text x="215" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-xs font-medium">
                 05:00
               </text>
 
-              <text x="275" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-[10px] font-medium">
+              <text x="275" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-xs font-medium">
                 09:00
               </text>
 
-              <text x="340" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-[10px] font-medium">
+              <text x="340" y="178" textAnchor="middle" className="fill-stone-600 dark:fill-stone-400 text-xs font-medium">
                 13:00
               </text>
             </svg>
@@ -1804,7 +1804,7 @@ function PairVitalSensorModal({
                   <Camera className="w-4 h-4 pointer-events-none select-none" />
                 </button>
               </div>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {isScale
                   ? "Found on the scale load cell base casing or QR barcode sticker."
                   : "Found on the waterproof casing label or QR barcode sticker."}
@@ -2979,7 +2979,7 @@ Provide:
                       <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground truncate">
                         {displayName}
                       </h1>
-                      <span className={`text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
+                      <span className={`text-xs sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${
                         hive.queenPresent
                           ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"
                           : "bg-muted text-muted-foreground border-border"
@@ -2987,12 +2987,12 @@ Provide:
                         {hive.queenPresent ? "Queenright" : "Standby"}
                       </span>
                       {hasDevice ? (
-                        <span className="text-[10px] sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                        <span className="text-xs sm:text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           VitalSensor Synced
                         </span>
                       ) : (
-                        <span className="text-[10px] sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
+                        <span className="text-xs sm:text-[11px] font-medium px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
                           No Sensor Attached
                         </span>
                       )}
@@ -3355,7 +3355,7 @@ Provide:
                                         x="60"
                                         y={tick.y + 4}
                                         textAnchor="end"
-                                        className="fill-stone-600 dark:fill-stone-400 text-[10px] font-mono font-medium"
+                                        className="fill-stone-600 dark:fill-stone-400 text-xs font-mono font-medium"
                                       >
                                         {tick.label}
                                       </text>
@@ -3449,7 +3449,7 @@ Provide:
                                         x={lbl.x}
                                         y={lbl.subText ? 174 : 178}
                                         textAnchor="middle"
-                                        className="fill-stone-600 dark:fill-stone-400 text-[10px] font-medium"
+                                        className="fill-stone-600 dark:fill-stone-400 text-xs font-medium"
                                       >
                                         {lbl.time}
                                       </text>
@@ -3458,7 +3458,7 @@ Provide:
                                           x={lbl.x}
                                           y="185"
                                           textAnchor="middle"
-                                          className="fill-stone-500 dark:fill-stone-400 text-[9px]"
+                                          className="fill-stone-500 dark:fill-stone-400 text-[11px]"
                                         >
                                           {lbl.subText}
                                         </text>
@@ -3524,7 +3524,7 @@ Provide:
                                     <span className="font-bold text-rose-700 dark:text-rose-400">
                                       Min {liveTelemetry.minHumidity > 0 ? `${liveTelemetry.minHumidity}%` : (liveTelemetry.currentHumidity !== null ? `${Math.round(liveTelemetry.currentHumidity)}%` : "...")} · Max {liveTelemetry.maxHumidity > 0 ? `${liveTelemetry.maxHumidity}%` : (liveTelemetry.currentHumidity !== null ? `${Math.round(liveTelemetry.currentHumidity)}%` : "...")} · Measurement: {humidityDisplay} RH
                                     </span>
-                                    <span className="text-[10px] text-muted-foreground font-semibold">Live Stream</span>
+                                    <span className="text-xs text-muted-foreground font-semibold">Live Stream</span>
                                   </div>
                                   <div className="w-full overflow-hidden bg-[#FAF4EE] dark:bg-[#1A1815] rounded-2xl p-2 border border-[#EAE3DA] dark:border-stone-800">
                                     <svg viewBox="0 0 400 160" className="w-full h-auto select-none">
@@ -3556,7 +3556,7 @@ Provide:
                                         <circle key={idx} cx={p.x} cy={p.y} r="3" fill="#DC2626" stroke="#fff" strokeWidth="1" />
                                       ))}
                                       {humidityXLabels.map((lbl, idx) => (
-                                        <text key={idx} x={lbl.x} y="150" textAnchor="middle" className="fill-stone-600 text-[10px]">
+                                        <text key={idx} x={lbl.x} y="150" textAnchor="middle" className="fill-stone-600 text-xs">
                                           {lbl.time}
                                         </text>
                                       ))}
@@ -3646,7 +3646,7 @@ Provide:
                           <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                             <ScanLine className="w-4 h-4 text-amber-500" /> Hardware Sync State
                           </span>
-                          <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full border ${hasDevice ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" : "bg-muted text-muted-foreground border-border"}`}>
+                          <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${hasDevice ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/30" : "bg-muted text-muted-foreground border-border"}`}>
                             {hasDevice ? "VitalSensor Online" : "0 Sensors Active"}
                           </span>
                         </div>
@@ -3753,23 +3753,23 @@ Provide:
                               <Bug className="w-4 h-4" />
                             </div>
                             <div>
-                              <span className="text-[10px] text-muted-foreground uppercase font-bold tracking-wider block">Biohazard & Parasite Defense</span>
+                              <span className="text-xs text-muted-foreground uppercase font-bold tracking-wider block">Biohazard & Parasite Defense</span>
                               <h4 className="text-sm font-bold text-foreground">Varroa Detection & Health</h4>
                             </div>
                           </div>
 
                           {!hasDevice && !isVarroaManual ? (
-                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border flex items-center gap-1">
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border flex items-center gap-1">
                               <AlertCircle className="w-3 h-3" />
                               Device Required
                             </span>
                           ) : isVarroa ? (
-                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1">
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30 flex items-center gap-1">
                               <AlertCircle className="w-3 h-3" />
                               Varroa Alert
                             </span>
                           ) : (
-                            <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                            <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                               <CheckCircle2 className="w-3 h-3" />
                               Sensor Monitored
                             </span>
@@ -3826,7 +3826,7 @@ Provide:
                                   <h5 className="text-xs font-bold text-rose-900 dark:text-rose-100">
                                     Varroa Mite Detection Alert
                                   </h5>
-                                  <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                                  <span className="text-xs font-bold uppercase px-2 py-0.5 rounded-full bg-rose-600 text-white">
                                     High Risk
                                   </span>
                                 </div>
@@ -3861,7 +3861,7 @@ Provide:
                               <div className="space-y-1">
                                 <h5 className="text-xs font-bold text-emerald-950 dark:text-emerald-100 flex items-center gap-2">
                                   Optimal Colony Biosecurity · Varroa Free
-                                  <span className="text-[10px] font-bold px-2 py-0.2 rounded-full bg-emerald-600/20 text-emerald-800 dark:text-emerald-300">
+                                  <span className="text-xs font-bold px-2 py-0.2 rounded-full bg-emerald-600/20 text-emerald-800 dark:text-emerald-300">
                                     Nominal
                                   </span>
                                 </h5>
@@ -4052,7 +4052,7 @@ Provide:
                         <span className="font-bold text-xs flex items-center gap-1.5 text-amber-700 dark:text-amber-400">
                           <Droplets className="w-4 h-4 text-sky-500" /> Record Nutritional Feed to {displayName}
                         </span>
-                        <span className="text-[10px] text-muted-foreground">Persists to Apiary Ledger</span>
+                        <span className="text-xs text-muted-foreground">Persists to Apiary Ledger</span>
                       </div>
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
@@ -4184,8 +4184,8 @@ Provide:
                                 : "border border-[#DCD5CB] dark:border-stone-700 bg-white dark:bg-stone-900 text-[#5C5349] dark:text-stone-300 hover:bg-[#F3ECE3]"
                             }`}
                           >
-                            <span className="text-base font-black">1:1</span>
-                            <span className="text-[10px] font-semibold text-muted-foreground">Spring / Stimulation</span>
+                            <span className="text-base font-bold">1:1</span>
+                            <span className="text-xs font-semibold text-muted-foreground">Spring / Stimulation</span>
                           </button>
                           <button
                             type="button"
@@ -4196,8 +4196,8 @@ Provide:
                                 : "border border-[#DCD5CB] dark:border-stone-700 bg-white dark:bg-stone-900 text-[#5C5349] dark:text-stone-300 hover:bg-[#F3ECE3]"
                             }`}
                           >
-                            <span className="text-base font-black">3:2</span>
-                            <span className="text-[10px] font-semibold text-muted-foreground">Medium / All-Purpose</span>
+                            <span className="text-base font-bold">3:2</span>
+                            <span className="text-xs font-semibold text-muted-foreground">Medium / All-Purpose</span>
                           </button>
                           <button
                             type="button"
@@ -4208,8 +4208,8 @@ Provide:
                                 : "border border-[#DCD5CB] dark:border-stone-700 bg-white dark:bg-stone-900 text-[#5C5349] dark:text-stone-300 hover:bg-[#F3ECE3]"
                             }`}
                           >
-                            <span className="text-base font-black">2:1</span>
-                            <span className="text-[10px] font-semibold text-muted-foreground">Heavy / Storage Feed</span>
+                            <span className="text-base font-bold">2:1</span>
+                            <span className="text-xs font-semibold text-muted-foreground">Heavy / Storage Feed</span>
                           </button>
                         </div>
 
@@ -4267,19 +4267,19 @@ Provide:
                           <span className="text-xs font-semibold text-sky-600 dark:text-sky-400 flex items-center gap-1.5">
                             <Droplets className="w-3.5 h-3.5" /> Pure Water Required
                           </span>
-                          <span className="text-2xl font-black font-mono text-[#2E2A25] dark:text-stone-100 mt-1 block">
+                          <span className="text-2xl font-bold font-mono text-[#2E2A25] dark:text-stone-100 mt-1 block">
                             {syrupCalculation.water} <span className="text-sm font-normal text-muted-foreground">L</span>
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Boil & remove from heat</span>
+                          <span className="text-xs text-muted-foreground">Boil & remove from heat</span>
                         </div>
                         <div className="bg-white dark:bg-stone-900 rounded-2xl p-4 border border-[#EAE3DA] dark:border-stone-800 shadow-sm">
                           <span className="text-xs font-semibold text-amber-600 dark:text-amber-400 flex items-center gap-1.5">
                             <Scale className="w-3.5 h-3.5" /> Granulated White Sugar
                           </span>
-                          <span className="text-2xl font-black font-mono text-[#2E2A25] dark:text-stone-100 mt-1 block">
+                          <span className="text-2xl font-bold font-mono text-[#2E2A25] dark:text-stone-100 mt-1 block">
                             {syrupCalculation.sugar} <span className="text-sm font-normal text-muted-foreground">kg</span>
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Pure white sucrose (100%)</span>
+                          <span className="text-xs text-muted-foreground">Pure white sucrose (100%)</span>
                         </div>
                       </div>
 
@@ -4318,7 +4318,7 @@ Provide:
                         >
                           <h3 className="text-sm font-bold text-[#2E2A25] dark:text-stone-200 flex items-center gap-2">
                             <span>How to prepare sugar syrup safely</span>
-                            <span className="text-[10px] font-semibold text-muted-foreground">8 golden rules</span>
+                            <span className="text-xs font-semibold text-muted-foreground">8 golden rules</span>
                           </h3>
                           {showHowToPrepare ? (
                             <ChevronUp className="w-5 h-5 text-[#2E2A25] dark:text-stone-300" />
@@ -4409,7 +4409,7 @@ Provide:
                                   <span className="font-bold text-foreground text-sm">
                                     {log.amountLiters} L ({log.ratio})
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/50">
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-sky-50 dark:bg-sky-950/40 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-900/50">
                                     {log.ratio} Sugar Syrup
                                   </span>
                                 </div>
@@ -4510,7 +4510,7 @@ Provide:
                             {displayName} Comb Vision Scan
                           </span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                           AI Comb Diagnostics
                         </span>
                       </div>
@@ -4731,7 +4731,7 @@ Provide:
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50">
+                          <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-900/50">
                             {selectedReport.status}
                           </span>
                           <button
@@ -4784,7 +4784,7 @@ Provide:
                           <span className="text-2xl font-bold font-mono text-emerald-600">
                             {selectedReport.queenCells}
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Swarm risk: Low</span>
+                          <span className="text-xs text-muted-foreground">Swarm risk: Low</span>
                         </div>
 
                         <div className="p-4 rounded-2xl bg-[#FAF4EE] dark:bg-[#25221F] border border-[#EAE3DA] dark:border-stone-800 space-y-1 col-span-2 sm:col-span-1">
@@ -4792,7 +4792,7 @@ Provide:
                           <span className="text-2xl font-bold font-mono text-[#2E2A25] dark:text-stone-100">
                             {selectedReport.estimatedBees ? selectedReport.estimatedBees.toLocaleString() : "1,980"}
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Neural hive estimation</span>
+                          <span className="text-xs text-muted-foreground">Neural hive estimation</span>
                         </div>
                       </div>
 
@@ -4803,27 +4803,27 @@ Provide:
                         </span>
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 text-xs">
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Worker Brood Capped</span>
+                            <span className="text-[#8E8880] text-xs block">Worker Brood Capped</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.workerCapped || 56}%</span>
                           </div>
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Eggs & Open Larvae</span>
+                            <span className="text-[#8E8880] text-xs block">Eggs & Open Larvae</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.eggsLarvae || 18}%</span>
                           </div>
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Honey & Nectar Perimeter</span>
+                            <span className="text-[#8E8880] text-xs block">Honey & Nectar Perimeter</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.honeyNectar || 20}%</span>
                           </div>
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Pollen Stores</span>
+                            <span className="text-[#8E8880] text-xs block">Pollen Stores</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.pollenStores || 4}%</span>
                           </div>
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Empty Drawn Cells</span>
+                            <span className="text-[#8E8880] text-xs block">Empty Drawn Cells</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.emptyDrawn || 2}%</span>
                           </div>
                           <div className="p-2 rounded-xl bg-[#FAF4EE] dark:bg-[#1E1B18]">
-                            <span className="text-[#8E8880] text-[10px] block">Drone Comb</span>
+                            <span className="text-[#8E8880] text-xs block">Drone Comb</span>
                             <span className="font-bold font-mono text-foreground">{selectedReport.combTypeDistribution?.droneComb || 0}%</span>
                           </div>
                         </div>
@@ -4980,7 +4980,7 @@ Provide:
                           <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                             <FileText className="w-4 h-4 text-amber-500" /> Log Observation for {displayName}
                           </h3>
-                          <span className="text-[10px] text-muted-foreground">{apiary.name} • Certified Ledger Record</span>
+                          <span className="text-xs text-muted-foreground">{apiary.name} • Certified Ledger Record</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -5142,7 +5142,7 @@ Provide:
                                   <span className="font-bold text-foreground text-sm">
                                     {n.title || n.category}
                                   </span>
-                                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
+                                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-400 border border-amber-500/20">
                                     {n.category}
                                   </span>
                                   <span className="text-[#8E8880] text-[11px]">
@@ -5176,7 +5176,7 @@ Provide:
                                   {n.tags.map((t: string) => (
                                     <span
                                       key={t}
-                                      className="text-[10px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md"
+                                      className="text-xs font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 px-2 py-0.5 rounded-md"
                                     >
                                       {t}
                                     </span>
@@ -5264,7 +5264,7 @@ Provide:
                       >
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 text-xs">
                           <div>
-                            <label className="text-[10px] font-bold text-muted-foreground block">Colony Health</label>
+                            <label className="text-xs font-bold text-muted-foreground block">Colony Health</label>
                             <select
                               value={newInspection.colonyHealth}
                               onChange={(e) => setNewInspection({ ...newInspection, colonyHealth: e.target.value })}
@@ -5277,7 +5277,7 @@ Provide:
                             </select>
                           </div>
                           <div>
-                            <label className="text-[10px] font-bold text-muted-foreground block">Temperament</label>
+                            <label className="text-xs font-bold text-muted-foreground block">Temperament</label>
                             <select
                               value={newInspection.temperament}
                               onChange={(e) => setNewInspection({ ...newInspection, temperament: e.target.value })}
@@ -5290,7 +5290,7 @@ Provide:
                             </select>
                           </div>
                           <div>
-                            <label className="text-[10px] font-bold text-muted-foreground block">Brood Frames</label>
+                            <label className="text-xs font-bold text-muted-foreground block">Brood Frames</label>
                             <input
                               type="number"
                               min="0"
@@ -5302,7 +5302,7 @@ Provide:
                           </div>
                         </div>
                         <div>
-                          <label className="text-[10px] font-bold text-muted-foreground block">Inspection Notes</label>
+                          <label className="text-xs font-bold text-muted-foreground block">Inspection Notes</label>
                           <input
                             type="text"
                             value={newInspection.notes}
@@ -5324,7 +5324,7 @@ Provide:
                             <span className="w-2 h-2 rounded-full bg-emerald-500" />
                             Inspection Date: {hiveInspection.inspected_on}
                           </span>
-                          <span className="px-2 py-0.5 rounded-full font-bold text-[10px] bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <span className="px-2 py-0.5 rounded-full font-bold text-xs bg-emerald-50 text-emerald-700 border border-emerald-200">
                             {hiveInspection.colony_health || "Healthy"}
                           </span>
                         </div>
@@ -5343,7 +5343,7 @@ Provide:
                     ) : (
                       <div className="p-3 rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-border/60 text-xs text-muted-foreground flex items-center justify-between">
                         <span>No physical inspection recorded for {hive.code} yet.</span>
-                        <span className="text-[10px] font-bold text-amber-700 dark:text-amber-400">Regular Cycle</span>
+                        <span className="text-xs font-bold text-amber-700 dark:text-amber-400">Regular Cycle</span>
                       </div>
                     )}
                   </div>
@@ -5367,7 +5367,7 @@ Provide:
                       <form onSubmit={handleSaveHarvest} className="p-3.5 rounded-xl border border-amber-500/30 bg-white dark:bg-stone-900 space-y-3">
                         <div className="grid grid-cols-2 gap-2 text-xs">
                           <div>
-                            <label className="text-[10px] font-bold text-muted-foreground block">Batch Code</label>
+                            <label className="text-xs font-bold text-muted-foreground block">Batch Code</label>
                             <input
                               type="text"
                               required
@@ -5377,7 +5377,7 @@ Provide:
                             />
                           </div>
                           <div>
-                            <label className="text-[10px] font-bold text-muted-foreground block">Quantity (kg)</label>
+                            <label className="text-xs font-bold text-muted-foreground block">Quantity (kg)</label>
                             <input
                               type="number"
                               step="0.5"
@@ -5401,7 +5401,7 @@ Provide:
                           <div key={b.id} className="p-3 rounded-xl bg-white dark:bg-stone-900 border border-[#EAE3DA] dark:border-stone-800 flex items-center justify-between text-xs">
                             <div>
                               <span className="font-mono font-bold text-foreground block">{b.batchCode}</span>
-                              <span className="text-[#8E8880] text-[10px]">{b.date} · {b.honeyType}</span>
+                              <span className="text-[#8E8880] text-xs">{b.date} · {b.honeyType}</span>
                             </div>
                             <div className="flex items-center gap-2">
                               <span className="font-bold text-amber-600">{b.quantityKg.toFixed(1)} kg</span>
@@ -5429,12 +5429,12 @@ Provide:
                         <ScanLine className="w-4 h-4 text-amber-500" /> Sensor Pairing
                       </span>
                       {hive.sensorSerial ? (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 flex items-center gap-1">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                           VitalSensor Active
                         </span>
                       ) : (
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-border">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 border border-border">
                           Unpaired
                         </span>
                       )}
@@ -5445,7 +5445,7 @@ Provide:
                           <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 block">
                             {hive.sensorSerial}
                           </span>
-                          <span className="text-[10px] text-muted-foreground">Paired VitalSensor Hardware</span>
+                          <span className="text-xs text-muted-foreground">Paired VitalSensor Hardware</span>
                         </div>
                         <div className="flex items-center gap-2">
                           <button
@@ -5623,7 +5623,7 @@ function AddDeviceModal({
       >
         <div className="p-4 bg-amber-500 text-stone-950 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Radio className="w-5 h-5 font-black" />
+            <Radio className="w-5 h-5 font-bold" />
             <h3 className="font-bold text-sm">Register & Pair IoT Device — {normalizeApiaryName(apiary.name)}</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-black/10 transition-colors">
@@ -5636,7 +5636,7 @@ function AddDeviceModal({
           <div className="space-y-1.5">
             <label className="text-xs font-bold text-foreground flex items-center justify-between">
               <span>1. Choose Device Category *</span>
-              <span className="text-[10px] text-amber-600 font-semibold">Select deployment context</span>
+              <span className="text-xs text-amber-600 font-semibold">Select deployment context</span>
             </label>
             <div className="grid grid-cols-3 gap-2">
               {DEVICE_CATEGORIES.map((cat) => (
@@ -5652,13 +5652,13 @@ function AddDeviceModal({
                 >
                   <span className="text-lg">{cat.icon}</span>
                   <span className="text-xs font-bold text-foreground leading-tight">{cat.label}</span>
-                  <span className="text-[9px] text-muted-foreground line-clamp-2 leading-tight">
+                  <span className="text-[11px] text-muted-foreground line-clamp-2 leading-tight">
                     {cat.id === "in_land" ? "Weather & Soil" : cat.id === "in_hive" ? "Scales & Vitals" : "Varroa & Disease"}
                   </span>
                 </button>
               ))}
             </div>
-            <p className="text-[10px] text-muted-foreground pt-1">{activeCategoryMeta.description}</p>
+            <p className="text-xs text-muted-foreground pt-1">{activeCategoryMeta.description}</p>
           </div>
 
           {/* STEP 2: Device Specific Type */}
@@ -5693,7 +5693,7 @@ function AddDeviceModal({
             <div className="space-y-1.5">
               <label className="text-xs font-bold text-foreground flex items-center justify-between">
                 <span>Assign To Hive</span>
-                <span className="text-[10px] text-muted-foreground">Target Colony</span>
+                <span className="text-xs text-muted-foreground">Target Colony</span>
               </label>
               <select
                 value={targetHive}
@@ -5767,7 +5767,7 @@ function AddDeviceModal({
               type="submit"
               className="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-stone-950 font-bold text-xs flex items-center gap-1.5 shadow-md shadow-amber-500/20 transition-all"
             >
-              <Check className="w-4 h-4 font-black" />
+              <Check className="w-4 h-4 font-bold" />
               Register Device
             </button>
           </div>
@@ -5924,7 +5924,7 @@ function EditHiveModal({
       >
         <div className="p-4 bg-amber-500 text-stone-950 flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <Pencil className="w-5 h-5 font-black" />
+            <Pencil className="w-5 h-5 font-bold" />
             <h3 className="font-bold text-sm">Edit Hive {hive.code}</h3>
           </div>
           <button type="button" onClick={onClose} className="p-1 rounded-lg hover:bg-black/10 transition-colors">
@@ -5967,7 +5967,7 @@ function EditHiveModal({
               <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                 <Layers className="w-4 h-4 text-amber-500" /> Brood Chamber Frames (Owner Count)
               </span>
-              <span className="text-[10px] font-semibold text-muted-foreground">Optional</span>
+              <span className="text-xs font-semibold text-muted-foreground">Optional</span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
@@ -6003,7 +6003,7 @@ function EditHiveModal({
                 />
               </div>
             </div>
-            <p className="text-[10px] text-muted-foreground leading-normal">
+            <p className="text-xs text-muted-foreground leading-normal">
               Enter the audited brood frames if known. If you haven't counted or added this yet, leave blank and it will not be shown.
             </p>
           </div>
@@ -7388,10 +7388,10 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               <h2 className="text-xl sm:text-2xl font-bold font-display tracking-tight text-foreground">
                 {normalizeApiaryName(apiary.name)}
               </h2>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                 {apiary.status}
               </span>
-              <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/30">
+              <span className="text-xs font-bold px-2.5 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/30">
                 {hivesList.length} User Hives Logged
               </span>
             </div>
@@ -7449,7 +7449,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             >
               <RefreshCw className={`w-3.5 h-3.5 ${loadingWeather ? "animate-spin text-amber-500" : ""}`} />
             </button>
-            <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
               Open-Meteo ({apiary.latitude.toFixed(2)}°, {apiary.longitude.toFixed(2)}°)
             </span>
@@ -7599,7 +7599,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         <span className="font-bold text-foreground block">Varroa Mite Treatment Check</span>
                         <span className="text-muted-foreground">beeyield 001 · Thymol screening</span>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/20 text-[10px]">
+                      <span className="px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-600 dark:text-rose-400 font-bold border border-rose-500/20 text-xs">
                         Due Today
                       </span>
                     </div>
@@ -7608,7 +7608,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         <span className="font-bold text-foreground block">Super Honey Box Addition</span>
                         <span className="text-muted-foreground">beeyield 003 · Acacia blooming flow</span>
                       </div>
-                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-[10px]">
+                      <span className="px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 font-bold border border-emerald-500/20 text-xs">
                         In 2 Days
                       </span>
                     </div>
@@ -8071,7 +8071,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                       <span className="text-base sm:text-lg font-bold tracking-tight text-[#2E2A25] dark:text-stone-100 block">
                                         {hiveTitle}
                                       </span>
-                                      <span className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800">
+                                      <span className="text-xs font-mono font-bold px-2 py-0.5 rounded-full bg-black/5 dark:bg-white/5 text-stone-600 dark:text-stone-300 border border-stone-200 dark:border-stone-800">
                                         {totalFrames} Frames
                                       </span>
                                     </div>
@@ -8080,7 +8080,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                     </span>
                                   </div>
                                 </div>
-                                <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 border ${healthTone(healthStatus)}`}>
+                                <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full flex items-center gap-1 border ${healthTone(healthStatus)}`}>
                                   <ClipboardCheck className="w-3 h-3" />
                                   {healthStatus}
                                 </span>
@@ -8092,7 +8092,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                   <span className="font-semibold text-stone-700 dark:text-stone-300">
                                     {hive.sensorSerial ? `VitalSensor (${hive.sensorSerial})` : "VitalSensor"}
                                   </span>
-                                  <span className={`text-[10px] font-bold px-1.5 py-0.2 rounded ${hive.sensorSerial ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-stone-200/50 dark:bg-stone-800 text-stone-500"}`}>
+                                  <span className={`text-xs font-bold px-1.5 py-0.2 rounded ${hive.sensorSerial ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400" : "bg-stone-200/50 dark:bg-stone-800 text-stone-500"}`}>
                                     {hive.sensorSerial ? "Paired" : "Not Connected"}
                                   </span>
                                 </div>
@@ -8222,28 +8222,28 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                 <div className="border-t border-border pt-3.5 space-y-3 text-xs bg-muted/20 -mx-4 -mb-4 sm:-mx-5 sm:-mb-5 p-4 sm:p-5">
                                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                                     <div className="p-2.5 rounded-lg border border-border bg-card">
-                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Frame Architecture</span>
+                                      <span className="text-muted-foreground block text-xs uppercase font-semibold">Frame Architecture</span>
                                       <strong className="text-foreground text-xs mt-0.5 block">{totalFrames} frames</strong>
-                                      <span className="text-[10px] text-muted-foreground">Langstroth standard</span>
+                                      <span className="text-xs text-muted-foreground">Langstroth standard</span>
                                     </div>
                                     <div className="p-2.5 rounded-lg border border-border bg-card">
-                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Hive Type</span>
+                                      <span className="text-muted-foreground block text-xs uppercase font-semibold">Hive Type</span>
                                       <strong className="text-foreground text-xs mt-0.5 block">{hive.hiveType || "Langstroth 10-Frame"}</strong>
-                                      <span className="text-[10px] text-muted-foreground">Movable frames</span>
+                                      <span className="text-xs text-muted-foreground">Movable frames</span>
                                     </div>
                                     <div className="p-2.5 rounded-lg border border-border bg-card">
-                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Queen Status</span>
+                                      <span className="text-muted-foreground block text-xs uppercase font-semibold">Queen Status</span>
                                       <strong className="text-foreground text-xs mt-0.5 block">
                                         {hive.queenPresent ? `Present (Marked ${hive.queenBreedingYear || 2025})` : "Queenless / Standby"}
                                       </strong>
-                                      <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Laying worker verified</span>
+                                      <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Laying worker verified</span>
                                     </div>
                                     <div className="p-2.5 rounded-lg border border-border bg-card">
-                                      <span className="text-muted-foreground block text-[10px] uppercase font-semibold">Hardware Data</span>
+                                      <span className="text-muted-foreground block text-xs uppercase font-semibold">Hardware Data</span>
                                       <strong className="text-foreground text-xs mt-0.5 block">
                                         {hive.sensorSerial ? `Paired (${hive.sensorSerial})` : "Physical Ledger"}
                                       </strong>
-                                      <span className="text-[10px] text-muted-foreground">{hive.sensorSerial ? "Active Link" : "0 Connected"}</span>
+                                      <span className="text-xs text-muted-foreground">{hive.sensorSerial ? "Active Link" : "0 Connected"}</span>
                                     </div>
                                   </div>
 
@@ -8463,7 +8463,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <div className="overflow-x-auto">
                         <table className="w-full text-left text-xs border-collapse">
                           <thead>
-                            <tr className="bg-muted/50 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                            <tr className="bg-muted/50 border-b border-border text-xs uppercase font-bold text-muted-foreground">
                               <th className="px-4 py-3">Hive Code</th>
                               <th className="px-4 py-3">Architecture</th>
                               <th className="px-4 py-3">Queen Present</th>
@@ -8500,12 +8500,12 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                     <td className="px-4 py-3 text-muted-foreground">{hive.hiveType}</td>
                                     <td className="px-4 py-3">
                                       {hive.queenPresent ? (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                                           Queen Present
                                         </span>
                                       ) : (
-                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">
+                                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-rose-500/10 text-rose-600 dark:text-rose-400 border border-rose-500/30">
                                           <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                                           Queenless
                                         </span>
@@ -8527,7 +8527,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                       )}
                                     </td>
                                     <td className="px-4 py-3">
-                                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold border ${healthTone(healthStatus)}`}>
+                                      <span className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold border ${healthTone(healthStatus)}`}>
                                         <ClipboardCheck className="w-3 h-3" />
                                         {healthStatus}
                                       </span>
@@ -8779,7 +8779,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                     <h3 className="text-base font-bold text-foreground">
                       IoT Hardware Devices & Data Gateways
                     </h3>
-                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">
                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                       Cross-Device Sync Active (Phone · Laptop · Tablet)
                     </span>
@@ -8877,19 +8877,19 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Physical Audits
                       </span>
-                      <p className="text-[10px] text-muted-foreground">Brood frames & queen health manually verified.</p>
+                      <p className="text-xs text-muted-foreground">Brood frames & queen health manually verified.</p>
                     </div>
                     <div className="p-3 rounded-xl border border-border/60 bg-muted/20 space-y-1">
                       <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Acoustic Audits
                       </span>
-                      <p className="text-[10px] text-muted-foreground">Smartphone mic sound analysis supported without hardware.</p>
+                      <p className="text-xs text-muted-foreground">Smartphone mic sound analysis supported without hardware.</p>
                     </div>
                     <div className="p-3 rounded-xl border border-border/60 bg-muted/20 space-y-1">
                       <span className="text-[11px] font-bold text-foreground flex items-center gap-1">
                         <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" /> Zero Ghost Data
                       </span>
-                      <p className="text-[10px] text-muted-foreground">No simulated or false hardware data displayed.</p>
+                      <p className="text-xs text-muted-foreground">No simulated or false hardware data displayed.</p>
                     </div>
                   </div>
                 </div>
@@ -8905,7 +8905,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                           <Radio className="w-4 h-4 text-emerald-600" />
                           <span className="font-mono font-bold text-xs text-foreground">{dev.serial}</span>
                         </div>
-                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                        <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
                           {dev.status}
                         </span>
                       </div>
@@ -8953,7 +8953,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                   <div key={flora.id} className="p-4 rounded-2xl border border-border bg-background space-y-2.5 shadow-sm">
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-bold text-foreground">{flora.name}</span>
-                      <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${flora.tagColor}`}>
+                      <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${flora.tagColor}`}>
                         {flora.role}
                       </span>
                     </div>
@@ -8985,31 +8985,31 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <div className="space-y-4">
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div className="p-4 rounded-2xl border border-border bg-background space-y-1 shadow-sm">
-                  <span className="text-[10px] font-bold uppercase text-muted-foreground">TOTAL HONEY HARVESTED</span>
-                  <p className="text-3xl font-black text-amber-600">{totalHoneyKg.toFixed(1)} kg</p>
-                  <p className="text-[10px] text-emerald-600 font-semibold">Across {harvestsList.length} Verified Harvest Cycles</p>
+                  <span className="text-xs font-bold uppercase text-muted-foreground">TOTAL HONEY HARVESTED</span>
+                  <p className="text-3xl font-bold text-amber-600">{totalHoneyKg.toFixed(1)} kg</p>
+                  <p className="text-xs text-emerald-600 font-semibold">Across {harvestsList.length} Verified Harvest Cycles</p>
                 </div>
                 <div className="p-4 rounded-2xl border border-border bg-background space-y-1 shadow-sm">
-                  <span className="text-[10px] font-bold uppercase text-muted-foreground">AVERAGE MOISTURE CONTENT</span>
-                  <p className="text-3xl font-black text-foreground">17.1%</p>
-                  <p className="text-[10px] text-emerald-600 font-semibold">Export Grade A (&lt; 18.0% Standard)</p>
+                  <span className="text-xs font-bold uppercase text-muted-foreground">AVERAGE MOISTURE CONTENT</span>
+                  <p className="text-3xl font-bold text-foreground">17.1%</p>
+                  <p className="text-xs text-emerald-600 font-semibold">Export Grade A (&lt; 18.0% Standard)</p>
                 </div>
                 <div className="p-4 rounded-2xl border border-border bg-background space-y-1 shadow-sm">
-                  <span className="text-[10px] font-bold uppercase text-muted-foreground">HONEY BOTANICAL CLASS</span>
+                  <span className="text-xs font-bold uppercase text-muted-foreground">HONEY BOTANICAL CLASS</span>
                   <p className="text-base font-bold text-foreground truncate mt-1">Raw Acacia & Wildflower</p>
-                  <p className="text-[10px] text-muted-foreground">Cold Extracted • Unheated</p>
+                  <p className="text-xs text-muted-foreground">Cold Extracted • Unheated</p>
                 </div>
               </div>
 
               <div className="border border-border rounded-2xl overflow-hidden bg-background shadow-sm">
                 <div className="p-3 bg-muted/40 border-b border-border flex items-center justify-between">
                   <span className="text-xs font-bold text-foreground">Certified Harvest Batches</span>
-                  <span className="text-[10px] text-muted-foreground">Traceable to BeeYield Apiary in Kibwezi Kenya</span>
+                  <span className="text-xs text-muted-foreground">Traceable to BeeYield Apiary in Kibwezi Kenya</span>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left text-xs border-collapse">
                     <thead>
-                      <tr className="bg-muted/20 border-b border-border text-[10px] uppercase font-bold text-muted-foreground">
+                      <tr className="bg-muted/20 border-b border-border text-xs uppercase font-bold text-muted-foreground">
                         <th className="px-4 py-2.5">Batch Code</th>
                         <th className="px-4 py-2.5">Harvest Date</th>
                         <th className="px-4 py-2.5">Honey Type</th>
@@ -9026,11 +9026,11 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                           <td className="px-4 py-3 font-mono font-bold text-foreground">{h.batch}</td>
                           <td className="px-4 py-3 text-muted-foreground">{h.harvested_on}</td>
                           <td className="px-4 py-3 font-semibold text-amber-800 dark:text-amber-400">{h.honey_type}</td>
-                          <td className="px-4 py-3 font-black text-foreground">{h.quantity_kg.toFixed(1)} kg</td>
+                          <td className="px-4 py-3 font-bold text-foreground">{h.quantity_kg.toFixed(1)} kg</td>
                           <td className="px-4 py-3 font-mono font-bold text-emerald-600">{h.moisture_pct}%</td>
                           <td className="px-4 py-3 text-muted-foreground">{h.color_grade}</td>
                           <td className="px-4 py-3">
-                            <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold text-[10px]">
+                            <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2 py-0.5 rounded-full font-bold text-xs">
                               {h.quality_grade}
                             </span>
                           </td>
@@ -9229,7 +9229,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
       {/* Top Banner on Hover Cue */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-800 dark:text-amber-400 font-black shadow-sm group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-800 dark:text-amber-400 font-bold shadow-sm group-hover:scale-105 transition-transform">
             <MapPin className="w-5 h-5 text-amber-600 dark:text-amber-400" />
           </div>
           <div>
@@ -9266,7 +9266,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-black tracking-tight text-stone-900 dark:text-stone-100">
+                <span className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
                   {effectiveWeather.currentTemp !== undefined ? `${effectiveWeather.currentTemp}°C` : "—"}
                 </span>
                 <span className="text-xs text-stone-500 dark:text-stone-400 font-medium whitespace-nowrap">
@@ -9287,7 +9287,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
+        <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400">
           <span className="flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {effectiveWeather.source || "Weather API Live"}
@@ -9298,7 +9298,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
 
       {/* Hourly Weather Forecast */}
       <div className="space-y-1.5">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
           Hourly Microclimate Forecast
         </p>
         <div
@@ -9313,9 +9313,9 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
                   key={idx}
                   className="flex flex-col items-center gap-1 text-center flex-1 min-w-[56px] py-1.5 px-1 rounded-xl bg-white/60 dark:bg-stone-900/40 border border-stone-200/60 dark:border-stone-800/60 shrink-0"
                 >
-                  <span className="text-[10px] font-medium text-stone-500 dark:text-stone-400 whitespace-nowrap">{slot.time}</span>
+                  <span className="text-xs font-medium text-stone-500 dark:text-stone-400 whitespace-nowrap">{slot.time}</span>
                   <Icon className="w-4 h-4 text-amber-500 dark:text-amber-400 pointer-events-none select-none shrink-0" />
-                  <span className="text-xs font-black text-stone-800 dark:text-stone-200 whitespace-nowrap">{slot.temp}°</span>
+                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200 whitespace-nowrap">{slot.temp}°</span>
                 </div>
               );
             })}
@@ -9325,7 +9325,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
 
       {/* 5-Day Temperature Forecast */}
       <div className="space-y-2 pt-1 border-t border-stone-200 dark:border-stone-800">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
           5-Day Forecast
         </p>
         {(effectiveWeather.daily || []).map((dayItem, dIdx) => {
@@ -9396,7 +9396,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
               <Trash2 className="w-3 h-3 pointer-events-none select-none" /> Delete
             </button>
           )}
-          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 pointer-events-none select-none">
+          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 pointer-events-none select-none">
             View Details <ChevronRight className="w-3 h-3 pointer-events-none select-none" />
           </span>
         </div>
@@ -10041,7 +10041,7 @@ export default function ApiariesPage({
                     <h1 className="font-display text-lg sm:text-xl font-bold tracking-tight text-foreground">
                       {isTimothy ? "Timothy's BeeYield Apiary Stations" : (authenticatedUserName ? `${authenticatedUserName}'s BeeYield Apiary Stations` : "BeeYield • Apiary Stations")}
                     </h1>
-                    <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
+                    <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-600 dark:text-amber-400 border border-amber-500/20">
                       Open-Meteo Live API
                     </span>
                   </div>
@@ -10107,34 +10107,34 @@ export default function ApiariesPage({
                   <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
                     <MapPin className="w-3.5 h-3.5 text-emerald-500" /> Managed Apiaries
                   </span>
-                  <p className="text-2xl font-black text-foreground">{stats.totalSites}</p>
-                  <p className="text-[10px] text-muted-foreground">Active foraging sites</p>
+                  <p className="text-2xl font-bold text-foreground">{stats.totalSites}</p>
+                  <p className="text-xs text-muted-foreground">Active foraging sites</p>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-border bg-background shadow-sm space-y-1">
                   <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Layers className="w-3.5 h-3.5 text-amber-500" /> Active Hives
                   </span>
-                  <p className="text-2xl font-black text-foreground">{stats.activeHives}</p>
-                  <p className="text-[10px] text-emerald-600 dark:text-emerald-400 font-semibold">{stats.activeHives} Total Logged Capacity</p>
+                  <p className="text-2xl font-bold text-foreground">{stats.activeHives}</p>
+                  <p className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold">{stats.activeHives} Total Logged Capacity</p>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-border bg-background shadow-sm space-y-1">
                   <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Compass className="w-3.5 h-3.5 text-blue-500" /> Total Coverage
                   </span>
-                  <p className="text-2xl font-black text-foreground">{stats.totalAcres} Ac</p>
-                  <p className="text-[10px] text-muted-foreground">Pollination radius</p>
+                  <p className="text-2xl font-bold text-foreground">{stats.totalAcres} Ac</p>
+                  <p className="text-xs text-muted-foreground">Pollination radius</p>
                 </div>
 
                 <div className="p-3.5 rounded-xl border border-border bg-background shadow-sm space-y-1">
                   <span className="text-[11px] font-semibold text-muted-foreground flex items-center gap-1.5">
                     <Sun className="w-3.5 h-3.5 text-amber-500" /> Current Weather
                   </span>
-                  <p className="text-2xl font-black text-amber-600 dark:text-amber-400">
+                  <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">
                     {stats.primaryWeather?.currentTemp !== undefined ? `${stats.primaryWeather.currentTemp}°C` : "26°C"}
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {stats.primaryWeather?.conditionText || "Open-Meteo Synced"}
                   </p>
                 </div>

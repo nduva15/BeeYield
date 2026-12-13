@@ -206,7 +206,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
               {currentData.label}
             </span>
             {currentData.isCurrent && (
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-400 border border-amber-500/30">
                 Active
               </span>
             )}
@@ -221,7 +221,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
         {/* Dropdown Menu for Current and Past Harvest Records */}
         {isSeasonDropdownOpen && (
           <div className="absolute top-full left-0 right-0 mt-1.5 z-30 bg-[#FAF4EE] dark:bg-[#1E1B18] border border-[#EFE8DE] dark:border-stone-800 rounded-2xl p-2 shadow-xl space-y-1">
-            <div className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground border-b border-[#EFE8DE] dark:border-stone-800">
+            <div className="px-3 py-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground border-b border-[#EFE8DE] dark:border-stone-800">
               Select Harvest Season
             </div>
             {Object.keys(seasonsData).map((yearKey) => {
@@ -244,7 +244,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
                   <div className="flex items-center gap-2">
                     <span>{item.label}</span>
                     {item.isCurrent && (
-                      <span className="text-[10px] px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold">
+                      <span className="text-xs px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-800 dark:text-amber-300 font-bold">
                         Live
                       </span>
                     )}
@@ -272,7 +272,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
         <p className="text-xs text-[#8E8880] dark:text-stone-400 font-medium">
           since the start of the {currentData.year} season
         </p>
-        <p className="text-2xl sm:text-3xl font-black text-[#2E2A25] dark:text-stone-100 pt-1">
+        <p className="text-2xl sm:text-3xl font-bold text-[#2E2A25] dark:text-stone-100 pt-1">
           ~{currentData.estimatedHarvestKg.toFixed(1)} <span className="text-base font-bold text-[#8E8880]">kg</span>
         </p>
         <p className="text-xs text-[#8E8880] dark:text-stone-400 font-normal pt-1">
@@ -285,7 +285,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
         <h4 className="text-xs sm:text-sm font-semibold text-[#8E8880] dark:text-stone-400">
           Confirmed honey since the start of the {currentData.year} season
         </h4>
-        <p className="text-2xl sm:text-3xl font-black text-[#2E2A25] dark:text-stone-100">
+        <p className="text-2xl sm:text-3xl font-bold text-[#2E2A25] dark:text-stone-100">
           {currentData.confirmedHarvestKg.toFixed(1)}{" "}
           <span className="text-base font-bold text-[#8E8880]">kg</span>
         </p>
@@ -414,7 +414,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Detected Scale Drop:</span>
-                  <span className="font-black text-amber-600 text-sm">~12.5 kg</span>
+                  <span className="font-bold text-amber-600 text-sm">~12.5 kg</span>
                 </div>
                 <div className="flex justify-between">
                   <span className="text-muted-foreground">Moisture Content:</span>

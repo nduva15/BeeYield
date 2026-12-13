@@ -135,7 +135,7 @@ const BloomPhenology: React.FC = () => {
                     actions={
                         <div className="flex items-center gap-3">
                             <select
-                                className="text-[10px] font-black px-3 py-2 rounded-xl border border-gray-200 bg-white"
+                                className="text-xs font-bold px-3 py-2 rounded-xl border border-gray-200 bg-white"
                                 value={selectedApiaryId || ''}
                                 onChange={(e) => setSelectedApiaryId(e.target.value || null)}
                             >
@@ -162,18 +162,18 @@ const BloomPhenology: React.FC = () => {
                             </div>
 
                             <div className="text-center py-8 bg-[#F9F7F2]/50 rounded-2xl border border-[#F4D03F]/10">
-                                <span className="text-5xl font-black text-[#1A1A1A] tabular-nums tracking-tighter">
+                                <span className="text-5xl font-bold text-[#1A1A1A] tabular-nums tracking-tighter">
                                     {current ? `${Math.round(current.intensity)}%` : '--'}
                                 </span>
-                                <p className="text-[10px] font-bold text-gray-500 mt-2">
+                                <p className="text-xs font-bold text-gray-500 mt-2">
                                     Growth Stage: {stage}
                                 </p>
                             </div>
 
                             <div className="space-y-4">
                                 <div className="flex justify-between items-center">
-                                    <label className="text-[10px] font-bold text-gray-500">Stage Progression</label>
-                                    <span className="text-[10px] font-bold text-[#1B9157]">
+                                    <label className="text-xs font-bold text-gray-500">Stage Progression</label>
+                                    <span className="text-xs font-bold text-[#1B9157]">
                                         {current ? stage : 'Awaiting data'}
                                     </span>
                                 </div>
@@ -183,7 +183,7 @@ const BloomPhenology: React.FC = () => {
                                         style={{ width: `${clamp(current?.intensity || 0, 0, 100)}%` }}
                                     />
                                 </div>
-                                <div className="flex justify-between text-[9px] font-bold text-gray-400">
+                                <div className="flex justify-between text-[11px] font-bold text-gray-400">
                                     <span>Bud</span>
                                     <span className="text-[#F4D03F]">Peak</span>
                                     <span>Petal Fall</span>
@@ -194,7 +194,7 @@ const BloomPhenology: React.FC = () => {
                                 <div className="absolute top-0 right-0 w-32 h-32 bg-[#F4D03F]/10 rounded-full blur-3xl -mr-16 -mt-16 pointer-events-none" />
                                 <div className="flex items-center gap-2 mb-3 relative z-10">
                                     <Flower2 className="w-3.5 h-3.5 text-[#F4D03F]" />
-                                    <span className="text-[10px] font-bold text-[#F4D03F]">Heads up</span>
+                                    <span className="text-xs font-bold text-[#F4D03F]">Heads up</span>
                                 </div>
                                 <p className="text-[11px] font-medium leading-relaxed opacity-80 relative z-10 pl-3 border-l-2 border-[#F4D03F]/40">
                                     {stage === 'Full Bloom'
@@ -214,7 +214,7 @@ const BloomPhenology: React.FC = () => {
                                     </div>
                                     <div className="space-y-0.5">
                                         <h3 className="text-sm font-bold text-[#1A1A1A]">Intensity Curve</h3>
-                                        <p className="text-[10px] text-gray-500">Flowering density from live data</p>
+                                        <p className="text-xs text-gray-500">Flowering density from live data</p>
                                     </div>
                                 </div>
                                 <div className={cn(glass.badge, "bg-[#F4D03F]/10 text-[#1A1A1A] border-[#F4D03F]/20")}>
@@ -260,26 +260,26 @@ const BloomPhenology: React.FC = () => {
                         <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
                             <div className={cn(glass.card, "p-5 space-y-3")}>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Current GDD</span>
+                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Current GDD</span>
                                     <CloudSun className="w-4 h-4 text-[#10b981]" />
                                 </div>
-                                <p className="text-3xl font-black tracking-tight">{current ? current.gdd : '--'} deg</p>
+                                <p className="text-3xl font-bold tracking-tight">{current ? current.gdd : '--'} deg</p>
                                 <p className="text-[11px] text-gray-500">Daily growing degree accumulation</p>
                             </div>
                             <div className={cn(glass.card, "p-5 space-y-3")}>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Avg Temp</span>
+                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Avg Temp</span>
                                     <Filter className="w-4 h-4 text-[#1B9157]" />
                                 </div>
-                                <p className="text-3xl font-black tracking-tight">{current ? `${current.avgTemp} C` : '--'}</p>
+                                <p className="text-3xl font-bold tracking-tight">{current ? `${current.avgTemp} C` : '--'}</p>
                                 <p className="text-[11px] text-gray-500">Across selected data window</p>
                             </div>
                             <div className={cn(glass.card, "p-5 space-y-3")}>
                                 <div className="flex items-center justify-between">
-                                    <span className="text-[10px] font-black text-gray-400 uppercase tracking-widest">Humidity</span>
+                                    <span className="text-xs font-bold text-gray-400 uppercase tracking-wide">Humidity</span>
                                     <Search className="w-4 h-4 text-[#F4D03F]" />
                                 </div>
-                                <p className="text-3xl font-black tracking-tight">{current ? `${current.humidity}%` : '--'}</p>
+                                <p className="text-3xl font-bold tracking-tight">{current ? `${current.humidity}%` : '--'}</p>
                                 <p className="text-[11px] text-gray-500">Helps time hive moves vs. nectar flow</p>
                             </div>
                         </div>

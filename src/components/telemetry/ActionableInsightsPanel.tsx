@@ -79,7 +79,7 @@ export const ActionableInsightsPanel: React.FC<ActionableInsightsPanelProps> = (
                         </p>
                     </div>
                 </div>
-                <span className="px-2.5 py-1 rounded-full text-[10px] font-mono font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                <span className="px-2.5 py-1 rounded-full text-xs font-mono font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                     {insights.length} INSIGHTS
                 </span>
             </div>
@@ -107,7 +107,7 @@ export const ActionableInsightsPanel: React.FC<ActionableInsightsPanelProps> = (
                                             {insight.title}
                                         </h4>
                                     </div>
-                                    <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border", styles.badge)}>
+                                    <span className={cn("px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border", styles.badge)}>
                                         {insight.severity}
                                     </span>
                                 </div>

@@ -9,7 +9,7 @@ const badgeVariants = cva(
     variants: {
       variant: {
         default: "border-transparent bg-beeyield-green text-white shadow-soft",
-        secondary: "border-transparent bg-beeyield-gold text-beeyield-green font-black",
+        secondary: "border-transparent bg-beeyield-gold text-beeyield-green font-bold",
         destructive: "border-transparent bg-beeyield-orange text-white",
         outline: "text-beeyield-green border-beeyield-green/30",
       },

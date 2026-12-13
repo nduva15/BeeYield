@@ -895,7 +895,7 @@ const Media: React.FC = () => {
                             className="w-full h-full object-cover"
                           />
                           <div className="absolute inset-0 bg-black/35" />
-                          <span className="absolute bottom-1 left-1.5 right-1.5 text-[10px] font-bold text-white truncate">
+                          <span className="absolute bottom-1 left-1.5 right-1.5 text-xs font-bold text-white truncate">
                             {item.thumbLabel}
                           </span>
                         </button>

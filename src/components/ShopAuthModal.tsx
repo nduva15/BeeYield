@@ -179,7 +179,7 @@ export default function ShopAuthModal({
             </div>
             <Badge
               variant="outline"
-              className="text-[10px] uppercase font-mono tracking-wider bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+              className="text-xs uppercase font-mono tracking-wider bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
             >
               {isDedicatedBackend ? "Dedicated DB" : "Shop Partition"}
             </Badge>
@@ -309,7 +309,7 @@ export default function ShopAuthModal({
                   }`}
                 >
                   <p className="text-xs font-bold">Retail Buyer</p>
-                  <p className="text-[10px] text-muted-foreground">Honey, jars & supplies</p>
+                  <p className="text-xs text-muted-foreground">Honey, jars & supplies</p>
                 </button>
                 <button
                   type="button"
@@ -321,7 +321,7 @@ export default function ShopAuthModal({
                   }`}
                 >
                   <p className="text-xs font-bold">Wholesale Partner</p>
-                  <p className="text-[10px] text-muted-foreground">Bulk drums & export</p>
+                  <p className="text-xs text-muted-foreground">Bulk drums & export</p>
                 </button>
               </div>
 

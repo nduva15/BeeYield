@@ -12,10 +12,10 @@ const StatCard = ({ icon: Icon, value, label }: { icon: any; value: string; labe
         <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[#1B9157]/10 border border-[#1B9157]/20 flex items-center justify-center mb-2.5 group-hover:scale-105 transition-transform shrink-0">
             <Icon className="w-4 h-4 sm:w-5 sm:h-5 text-[#1B9157]" />
         </div>
-        <div className="text-lg sm:text-xl font-black font-mono tabular-nums text-foreground tracking-tight mb-0.5 truncate max-w-full">
+        <div className="text-lg sm:text-xl font-bold font-mono tabular-nums text-foreground tracking-tight mb-0.5 truncate max-w-full">
             {value}
         </div>
-        <div className="text-[10px] font-semibold text-muted-foreground tracking-wide leading-tight">
+        <div className="text-xs font-semibold text-muted-foreground tracking-wide leading-tight">
             {label}
         </div>
     </div>
@@ -57,7 +57,7 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                         <div className="w-10 h-10 rounded-xl bg-[#1B9157]/10 border border-[#1B9157]/20 p-2 flex items-center justify-center shrink-0">
                             <img src={Logo} alt="BeeYield" className="w-full h-full object-contain" />
                         </div>
-                        <h2 className="text-xl sm:text-2xl font-black text-foreground tracking-tight leading-none">
+                        <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight leading-none">
                             About BeeYield
                         </h2>
                     </div>
@@ -70,7 +70,7 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                 <div className="space-y-4">
                     <div className="flex items-center gap-3">
                         <div className="h-px flex-1 bg-border" />
-                        <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#1B9157]">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B9157]">
                             Live Platform Specs
                         </h3>
                         <div className="h-px flex-1 bg-border" />
@@ -90,7 +90,7 @@ export const AboutBeeYield: React.FC<AboutBeeYieldProps> = ({ onClose }) => {
                 <div className="space-y-4">
                     <div className="flex items-center gap-3">
                         <div className="h-px flex-1 bg-border" />
-                        <h3 className="text-[10px] font-bold uppercase tracking-wider text-[#1B9157]">
+                        <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B9157]">
                             Capabilities
                         </h3>
                         <div className="h-px flex-1 bg-border" />

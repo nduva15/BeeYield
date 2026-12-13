@@ -10,12 +10,12 @@ const OrchardStatus: React.FC = () => {
                 <div className="space-y-1">
                     <div className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-[#1B9157]/10 mb-1">
                         <Leaf className="w-3 h-3 text-[#1B9157]" />
-                        <span className="text-[8px] font-bold text-[#1B9157] uppercase tracking-widest">Primary Variety Audit</span>
+                        <span className="text-[11px] font-bold text-[#1B9157] uppercase tracking-wide">Primary Variety Audit</span>
                     </div>
                     <h2 className="text-lg font-bold tracking-tight text-[#1A1A1A]">
                         Lead <span className="text-[#1B9157]">Variety</span>
                     </h2>
-                    <p className="text-[10px] font-bold text-gray-400 uppercase tracking-widest">
+                    <p className="text-xs font-bold text-gray-400 uppercase tracking-wide">
                         Variety Not Set // Sector Pending
                     </p>
                 </div>
@@ -26,20 +26,20 @@ const OrchardStatus: React.FC = () => {
 
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div className="space-y-1 p-3 rounded-xl bg-[#1A1A1A]/5 border border-[#1A1A1A]/5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Bloom Stage</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Bloom Stage</p>
                     <div className="flex items-end gap-1.5">
-                        <h3 className="text-xl font-bold tracking-tight leading-none text-[#1A1A1A]">—<span className="text-[10px]">%</span></h3>
-                        <div className="px-1.5 py-0.5 rounded-full bg-gray-400 text-white text-[8px] font-bold uppercase tracking-wider mb-0.5">BBCH —</div>
+                        <h3 className="text-xl font-bold tracking-tight leading-none text-[#1A1A1A]">—<span className="text-xs">%</span></h3>
+                        <div className="px-1.5 py-0.5 rounded-full bg-gray-400 text-white text-[11px] font-bold uppercase tracking-wider mb-0.5">BBCH —</div>
                     </div>
                 </div>
 
                 <div className="space-y-1 p-3 rounded-xl bg-[#1A1A1A]/5 border border-[#1A1A1A]/5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">Pollination Window</p>
-                    <h3 className="text-xl font-bold tracking-tight leading-none text-[#F4D03F]">—<span className="text-[10px] font-bold text-[#1A1A1A]"> DAYS</span></h3>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">Pollination Window</p>
+                    <h3 className="text-xl font-bold tracking-tight leading-none text-[#F4D03F]">—<span className="text-xs font-bold text-[#1A1A1A]"> DAYS</span></h3>
                 </div>
 
                 <div className="space-y-1 p-3 rounded-xl bg-[#1A1A1A]/5 border border-[#1A1A1A]/5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-gray-400">GDD Accumulation</p>
+                    <p className="text-xs font-bold uppercase tracking-wider text-gray-400">GDD Accumulation</p>
                     <h3 className="text-xl font-bold tracking-tight leading-none text-[#1A1A1A]">0</h3>
                 </div>
             </div>
@@ -47,9 +47,9 @@ const OrchardStatus: React.FC = () => {
             <div className="pt-4 border-t border-[#F4D03F]/10 flex items-center justify-between">
                 <div className="flex items-center gap-2">
                     <Timer className="w-4 h-4 text-[#1B9157]" />
-                    <p className="text-[9px] font-black uppercase italic">Estimated Peak Bloom: <span className="text-[#1B9157]">Pending Data</span></p>
+                    <p className="text-[11px] font-bold uppercase italic">Estimated Peak Bloom: <span className="text-[#1B9157]">Pending Data</span></p>
                 </div>
-                <button className="flex items-center gap-1.5 text-[8px] font-black uppercase italic tracking-widest text-[#1A1A1A] hover:text-[#1B9157] transition-all group/btn">
+                <button className="flex items-center gap-1.5 text-[11px] font-bold uppercase italic tracking-wide text-[#1A1A1A] hover:text-[#1B9157] transition-all group/btn">
                     Detailed Phenology <ArrowUpRight className="w-3 h-3 group-hover/btn:translate-x-0.5 group-hover/btn:-translate-y-0.5 transition-transform" />
                 </button>
             </div>

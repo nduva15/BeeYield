@@ -1136,78 +1136,78 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
               <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 text-xs">
                 {/* Queen Status */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Crown className="w-3 h-3 text-amber-500" /> Queen Status
                   </p>
                   <p className="font-bold text-foreground truncate">
                     {draft.queen_status ? (draft.queen_seen ? "Sighted" : "Not Sighted") : "Pending Inspection"}
                   </p>
-                  <p className="text-[9px] text-muted-foreground truncate">
+                  <p className="text-[11px] text-muted-foreground truncate">
                     {draft.queen_marking || draft.queen_status || "No historical record"}
                   </p>
                 </div>
 
                 {/* Brood Temp */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Thermometer className="w-3 h-3 text-rose-500" /> Brood Temp
                   </p>
                   <p className="font-bold text-foreground">
                     {draft.temperature_c != null ? `${draft.temperature_c} °C` : "—"}
                   </p>
-                  <p className={`text-[9px] font-medium ${draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
+                  <p className={`text-[11px] font-medium ${draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
                     {draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "Optimal 34.5–35.5 °C" : "Outside core range") : "Awaiting Sensor"}
                   </p>
                 </div>
 
                 {/* Hive Humidity */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Droplets className="w-3 h-3 text-blue-500" /> Hive Humidity
                   </p>
                   <p className="font-bold text-foreground">
                     {draft.humidity_pct != null ? `${draft.humidity_pct} % RH` : "—"}
                   </p>
-                  <p className={`text-[9px] font-medium ${draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
+                  <p className={`text-[11px] font-medium ${draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
                     {draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "Healthy brood nest" : "Venting required") : "Awaiting Sensor"}
                   </p>
                 </div>
 
                 {/* Gross Scale Weight */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Scale className="w-3 h-3 text-amber-600" /> Gross Scale Weight
                   </p>
                   <p className="font-bold text-foreground">
                     {draft.weight_kg != null ? `${draft.weight_kg} kg` : "—"}
                   </p>
-                  <p className="text-[9px] text-muted-foreground font-medium">
+                  <p className="text-[11px] text-muted-foreground font-medium">
                     {draft.weight_kg != null ? "Data Scale" : "No Scale Linked"}
                   </p>
                 </div>
 
                 {/* Prev Weather */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Sun className="w-3 h-3 text-amber-500" /> Prev Weather
                   </p>
                   <p className="font-bold text-foreground truncate">
                     {draft.weather ? draft.weather.split("•")[0].trim() : "—"}
                   </p>
-                  <p className="text-[9px] text-muted-foreground truncate">
+                  <p className="text-[11px] text-muted-foreground truncate">
                     {draft.weather ? (draft.location || "Apiary weather") : "No Weather Data"}
                   </p>
                 </div>
 
                 {/* Varroa Sighting / Optical Sensor Detection */}
                 <div className="p-2.5 rounded-lg bg-card border border-border shadow-sm">
-                  <p className="text-[10px] text-muted-foreground flex items-center gap-1 font-semibold">
+                  <p className="text-xs text-muted-foreground flex items-center gap-1 font-semibold">
                     <Bug className="w-3 h-3 text-purple-500" /> Varroa Sighting
                   </p>
                   <p className="font-bold text-foreground truncate">
                     {draft.varroa_sighting ? draft.varroa_sighting : (draft.temperature_c != null ? "Clean (0 Detected)" : "—")}
                   </p>
-                  <p className="text-[9px] text-muted-foreground truncate">
+                  <p className="text-[11px] text-muted-foreground truncate">
                     {draft.varroa_sighting || draft.temperature_c != null ? "Optical Sensor Data" : "Sensor not paired"}
                   </p>
                 </div>

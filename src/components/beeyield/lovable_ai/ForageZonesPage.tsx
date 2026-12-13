@@ -932,7 +932,7 @@ Zone Notes: ${draft.notes || "None"}`;
                 onChange={(e) => setDraft((prev) => ({ ...prev, radius_km: parseFloat(e.target.value) }))}
                 className="w-full accent-emerald-500"
               />
-              <div className="flex justify-between text-[10px] text-muted-foreground">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>0.5 km (Core)</span>
                 <span>Area: {(Math.PI * Math.pow(draft.radius_km, 2)).toFixed(1)} km² (~{((Math.PI * Math.pow(draft.radius_km, 2)) * 247.1).toFixed(0)} ac)</span>
                 <span>6.0 km (Max)</span>
@@ -956,7 +956,7 @@ Zone Notes: ${draft.notes || "None"}`;
                 onChange={(e) => setDraft((prev) => ({ ...prev, density_score: parseFloat(e.target.value) }))}
                 className="w-full accent-emerald-500"
               />
-              <div className="flex justify-between text-[10px] text-muted-foreground">
+              <div className="flex justify-between text-xs text-muted-foreground">
                 <span>Sparse (10%)</span>
                 <span>Moderate (50%)</span>
                 <span>Surplus (100%)</span>
@@ -1183,7 +1183,7 @@ Zone Notes: ${draft.notes || "None"}`;
                   <div className="space-y-1">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-semibold text-sm text-foreground">{zone.zone_name}</span>
-                      <span className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-full border", density.badge)}>
+                      <span className={cn("text-xs font-semibold px-2 py-0.5 rounded-full border", density.badge)}>
                         {((zone.density_score ?? 0.5) * 100).toFixed(0)}% Density · {density.label}
                       </span>
                     </div>

@@ -3,7 +3,7 @@ import * as React from "react";
 import { cn } from "@/lib/utils";
 
 const Card = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDivElement>>(({ className, ...props }, ref) => (
-  <div ref={ref} className={cn("rounded-[32px] border border-beeyield-green/5 bg-white text-card-foreground shadow-2xl shadow-beeyield-green/[0.02] overflow-hidden", className)} {...props} />
+  <div ref={ref} className={cn("rounded-2xl border border-beeyield-green/5 bg-white text-card-foreground shadow-2xl shadow-beeyield-green/[0.02] overflow-hidden", className)} {...props} />
 ));
 Card.displayName = "Card";
 
@@ -16,7 +16,7 @@ CardHeader.displayName = "CardHeader";
 
 const CardTitle = React.forwardRef<HTMLParagraphElement, React.HTMLAttributes<HTMLHeadingElement>>(
   ({ className, ...props }, ref) => (
-    <h3 ref={ref} className={cn("text-xl font-black leading-none tracking-tight text-beeyield-green uppercase tracking-wider", className)} {...props} />
+    <h3 ref={ref} className={cn("text-xl font-bold leading-none tracking-tight text-beeyield-green uppercase tracking-wider", className)} {...props} />
   ),
 );
 CardTitle.displayName = "CardTitle";

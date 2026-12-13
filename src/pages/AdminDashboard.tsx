@@ -1324,7 +1324,7 @@ const AdminDashboard: React.FC = () => {
         return (
             <BeeYieldPageShell className="flex flex-col justify-center items-center h-screen bg-muted/10 space-y-4 m-0">
                 <Shield className="h-16 w-16 text-destructive animate-pulse" />
-                <h2 className="text-2xl font-black">Restricted Access</h2>
+                <h2 className="text-2xl font-bold">Restricted Access</h2>
                 <p className="text-muted-foreground">You do not have permission to access administration pages.</p>
                 <Button onClick={() => navigate('/')} className="rounded-xl px-8 shadow-lg">Return Home</Button>
             </BeeYieldPageShell>
@@ -1592,7 +1592,7 @@ const AdminDashboard: React.FC = () => {
                                                                         <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                                                                             <span className="truncate max-w-[180px]">{b.email || '—'}</span>
                                                                             {b.provider && (
-                                                                                <span className="px-1.5 py-0.5 rounded bg-muted text-[9px] uppercase font-semibold">
+                                                                                <span className="px-1.5 py-0.5 rounded bg-muted text-[11px] uppercase font-semibold">
                                                                                     {b.provider}
                                                                                 </span>
                                                                             )}
@@ -1603,7 +1603,7 @@ const AdminDashboard: React.FC = () => {
                                                             <td className="px-4 py-3">
                                                                 <span
                                                                     className={cn(
-                                                                        "inline-flex items-center px-2 py-0.5 rounded-md text-[10px] font-semibold uppercase tracking-wide border",
+                                                                        "inline-flex items-center px-2 py-0.5 rounded-md text-xs font-semibold uppercase tracking-wide border",
                                                                         b.occupation === 'farmer'
                                                                             ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
                                                                             : b.occupation === 'apiarist'
@@ -1616,7 +1616,7 @@ const AdminDashboard: React.FC = () => {
                                                                     {b.occupationLabel}
                                                                 </span>
                                                                 {b.heardFrom && (
-                                                                    <div className="text-[10px] text-muted-foreground mt-0.5 truncate max-w-[130px]" title={`Heard via ${b.heardFrom}`}>
+                                                                    <div className="text-xs text-muted-foreground mt-0.5 truncate max-w-[130px]" title={`Heard via ${b.heardFrom}`}>
                                                                         via {b.heardFrom}
                                                                     </div>
                                                                 )}
@@ -1626,7 +1626,7 @@ const AdminDashboard: React.FC = () => {
                                                                     {b.farmName || b.locationDisplay}
                                                                 </div>
                                                                 {b.farmName && b.locationDisplay !== '—' && (
-                                                                    <div className="text-[10px] text-muted-foreground truncate max-w-[180px]">
+                                                                    <div className="text-xs text-muted-foreground truncate max-w-[180px]">
                                                                         {b.locationDisplay}
                                                                     </div>
                                                                 )}
@@ -1786,7 +1786,7 @@ const AdminDashboard: React.FC = () => {
                                                         )}>
                                                             KES {order.total_amount?.toLocaleString() || '0'}
                                                         </span>
-                                                        <span className="text-[10px] text-muted-foreground capitalize">{order.status}</span>
+                                                        <span className="text-xs text-muted-foreground capitalize">{order.status}</span>
                                                     </div>
                                                 </div>
                                             ))}
@@ -1825,7 +1825,7 @@ const AdminDashboard: React.FC = () => {
                                                         <span className="text-xs font-bold text-[#f59e0b] tabular-nums block">
                                                             {Number(batch.quantity_kg || 0).toFixed(1)} kg
                                                         </span>
-                                                        <span className="text-[10px] text-muted-foreground tabular-nums">
+                                                        <span className="text-xs text-muted-foreground tabular-nums">
                                                             {safeFormatDate(batch.harvest_date || batch.h_date)}
                                                         </span>
                                                     </div>
@@ -1874,12 +1874,12 @@ const AdminDashboard: React.FC = () => {
                                                         transform: 'translate(-50%, -50%)'
                                                     }}
                                                 >
-                                                    <div className="relative z-10 w-6 h-6 bg-[#f59e0b] rounded-full border-2 border-card shadow-md flex items-center justify-center text-white font-bold text-[10px] group-hover:scale-125 transition-transform">
+                                                    <div className="relative z-10 w-6 h-6 bg-[#f59e0b] rounded-full border-2 border-card shadow-md flex items-center justify-center text-white font-bold text-xs group-hover:scale-125 transition-transform">
                                                         {idx + 1}
                                                     </div>
                                                     <div className="absolute top-full left-1/2 -translate-x-1/2 mt-1.5 bg-card text-foreground px-2.5 py-1.5 rounded-lg shadow-xl border border-border text-xs font-semibold whitespace-nowrap opacity-0 group-hover:opacity-100 transition-all z-50 pointer-events-none">
                                                         {apiary.name}
-                                                        <span className="block text-[10px] text-muted-foreground font-normal">
+                                                        <span className="block text-xs text-muted-foreground font-normal">
                                                             {apiary.farmer_name || apiary.farmer?.name || 'Partner'} · {siteLoc}
                                                         </span>
                                                     </div>
@@ -1906,7 +1906,7 @@ const AdminDashboard: React.FC = () => {
                                                         className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-muted/30 cursor-pointer transition-colors"
                                                     >
                                                         <div className="flex items-center gap-2.5 min-w-0">
-                                                            <span className="w-5 h-5 rounded-full bg-amber-500/15 text-[#f59e0b] text-[10px] font-bold flex items-center justify-center shrink-0">
+                                                            <span className="w-5 h-5 rounded-full bg-amber-500/15 text-[#f59e0b] text-xs font-bold flex items-center justify-center shrink-0">
                                                                 {idx + 1}
                                                             </span>
                                                             <div className="min-w-0">
@@ -1917,7 +1917,7 @@ const AdminDashboard: React.FC = () => {
                                                                 </p>
                                                             </div>
                                                         </div>
-                                                        <Badge variant="outline" className="text-[10px] font-semibold shrink-0 tabular-nums">
+                                                        <Badge variant="outline" className="text-xs font-semibold shrink-0 tabular-nums">
                                                             {siteHives} hives
                                                         </Badge>
                                                     </div>
@@ -2106,28 +2106,28 @@ const AdminDashboard: React.FC = () => {
                                         <div className="space-y-6">
                                             <div className="grid grid-cols-2 gap-4 text-sm">
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Order ID</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Order ID</p>
                                                     <p className="font-mono font-bold">{selectedOrder.order_number || selectedOrder.id}</p>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Status</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Status</p>
                                                     <Badge variant="outline">{selectedOrder.status}</Badge>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Customer</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Customer</p>
                                                     <p className="font-bold">{selectedOrder.shipping_address?.first_name} {selectedOrder.shipping_address?.last_name}</p>
                                                     <p className="text-muted-foreground">{selectedOrder.customer_email}</p>
                                                     <p className="text-muted-foreground">{selectedOrder.shipping_address?.phone}</p>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Shipping Address</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Shipping Address</p>
                                                     <p className="whitespace-pre-wrap">{selectedOrder.shipping_address?.address}, {selectedOrder.shipping_address?.city}</p>
                                                     <p>{selectedOrder.shipping_address?.postal_code}, {selectedOrder.shipping_address?.country}</p>
                                                 </div>
                                             </div>
 
                                             <div className="border-t border-border/10 pt-4">
-                                                <p className="text-[10px] font-black text-muted-foreground mb-3">Items Manifest</p>
+                                                <p className="text-xs font-bold text-muted-foreground mb-3">Items Manifest</p>
                                                 <div className="space-y-2">
                                                     {selectedOrder.items?.map((item: any, i: number) => (
                                                         <div key={i} className="flex justify-between items-center bg-muted/30 p-2 rounded-lg">
@@ -2149,7 +2149,7 @@ const AdminDashboard: React.FC = () => {
                                                     <p>Payment Method: {selectedOrder.payment_method || 'Stripe'}</p>
                                                 </div>
                                                 <div className="text-right">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Total Value</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Total Value</p>
                                                     <p className="text-xl font-bold text-primary">KES {selectedOrder.total_amount?.toLocaleString()}</p>
                                                 </div>
                                             </div>
@@ -2187,12 +2187,12 @@ const AdminDashboard: React.FC = () => {
                                                     <div className="w-full h-full grid place-items-center text-muted-foreground/30"><ShoppingBag className="w-12 h-12" /></div>
                                                 )}
                                                 <div className="absolute top-3 right-3">
-                                                    <Badge className="bg-background/80 backdrop-blur-md text-foreground border-none px-3 py-1 text-[10px] font-black">{product.category}</Badge>
+                                                    <Badge className="bg-background/80 backdrop-blur-md text-foreground border-none px-3 py-1 text-xs font-bold">{product.category}</Badge>
                                                 </div>
                                             </div>
                                             <div className="space-y-3">
                                                 <div className="flex justify-between items-start gap-2">
-                                                    <h3 className="font-black text-xl leading-none tracking-tight">{product.name}</h3>
+                                                    <h3 className="font-bold text-xl leading-none tracking-tight">{product.name}</h3>
                                                 </div>
                                                 <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed h-8">{product.description}</p>
 
@@ -2203,12 +2203,12 @@ const AdminDashboard: React.FC = () => {
                                                             value={selectedSize}
                                                             onValueChange={(val) => setProductVariantSizes(prev => ({ ...prev, [product.id]: val }))}
                                                         >
-                                                            <SelectTrigger className="w-full h-8 text-[10px] font-black rounded-lg bg-muted/30 border-none">
+                                                            <SelectTrigger className="w-full h-8 text-xs font-bold rounded-lg bg-muted/30 border-none">
                                                                 <SelectValue placeholder="Select Size" />
                                                             </SelectTrigger>
                                                             <SelectContent className="rounded-xl border border-border shadow-lg">
                                                                 {product.variants.map(v => (
-                                                                    <SelectItem key={v.id} value={v.size} className="text-[10px] font-bold">
+                                                                    <SelectItem key={v.id} value={v.size} className="text-xs font-bold">
                                                                         {v.size} {v.batch_code ? `(${v.batch_code})` : ''}
                                                                     </SelectItem>
                                                                 ))}
@@ -2219,7 +2219,7 @@ const AdminDashboard: React.FC = () => {
 
                                                 <div className="flex justify-between items-end pt-2">
                                                     <div>
-                                                        <p className="text-[10px] font-black tracking-tighter text-muted-foreground mb-1">Price</p>
+                                                        <p className="text-xs font-bold tracking-tighter text-muted-foreground mb-1">Price</p>
                                                         <span className="text-xl font-bold text-primary">KES {selectedVariant?.price_kes?.toLocaleString() || 0}</span>
                                                     </div>
                                                     <div className="flex gap-1">
@@ -2227,10 +2227,10 @@ const AdminDashboard: React.FC = () => {
                                                         <Button size="icon" variant="outline" className="rounded-xl w-9 h-9 border-border/50 text-destructive hover:text-destructive hover:bg-destructive/10" onClick={() => handleDeleteProduct(product.id)}><Trash2 className="h-4 w-4" /></Button>
                                                     </div>
                                                 </div>
-                                                <div className="flex items-center gap-2 pt-2 text-[10px] font-bold text-muted-foreground border-t border-border/50 mt-2">
+                                                <div className="flex items-center gap-2 pt-2 text-xs font-bold text-muted-foreground border-t border-border/50 mt-2">
                                                     <Database className="w-3 h-3" />
                                                     <span>Stock: {selectedVariant?.stock_quantity || 0} units</span>
-                                                    {selectedSize && <Badge variant="outline" className="ml-auto text-[8px] h-4 py-0 leading-none">{selectedSize}</Badge>}
+                                                    {selectedSize && <Badge variant="outline" className="ml-auto text-[11px] h-4 py-0 leading-none">{selectedSize}</Badge>}
                                                 </div>
                                             </div>
                                         </div>
@@ -2247,7 +2247,7 @@ const AdminDashboard: React.FC = () => {
                                     </DialogHeader>
                                     <div className="grid gap-5 py-4">
                                         <div className="space-y-2">
-                                            <Label htmlFor="product-name" className=" text-[10px] font-black ml-1">Product Name</Label>
+                                            <Label htmlFor="product-name" className=" text-xs font-bold ml-1">Product Name</Label>
                                             <Input
                                                 id="product-name"
                                                 name="product-name"
@@ -2258,7 +2258,7 @@ const AdminDashboard: React.FC = () => {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="product-description" className=" text-[10px] font-black ml-1">Description</Label>
+                                            <Label htmlFor="product-description" className=" text-xs font-bold ml-1">Description</Label>
                                             <Textarea
                                                 id="product-description"
                                                 name="product-description"
@@ -2270,7 +2270,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="product-category" className=" text-[10px] font-black ml-1">Category</Label>
+                                                <Label htmlFor="product-category" className=" text-xs font-bold ml-1">Category</Label>
                                                 <Input
                                                     id="product-category"
                                                     name="product-category"
@@ -2280,7 +2280,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="product-price" className=" text-[10px] font-black ml-1">Price (KES)</Label>
+                                                <Label htmlFor="product-price" className=" text-xs font-bold ml-1">Price (KES)</Label>
                                                 <Input
                                                     id="product-price"
                                                     name="product-price"
@@ -2293,7 +2293,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="product-stock" className=" text-[10px] font-black ml-1">Stock Quantity</Label>
+                                                <Label htmlFor="product-stock" className=" text-xs font-bold ml-1">Stock Quantity</Label>
                                                 <Input
                                                     id="product-stock"
                                                     name="product-stock"
@@ -2304,7 +2304,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="product-images" className=" text-[10px] font-black ml-1">Image URL</Label>
+                                                <Label htmlFor="product-images" className=" text-xs font-bold ml-1">Image URL</Label>
                                                 <Input
                                                     id="product-images"
                                                     name="product-images"
@@ -2364,7 +2364,7 @@ const AdminDashboard: React.FC = () => {
                                                                 {mov.type}
                                                             </Badge>
                                                         </TableCell>
-                                                        <TableCell className="px-6 text-right font-black">{mov.type === 'addition' ? '+' : '-'}{mov.quantity}</TableCell>
+                                                        <TableCell className="px-6 text-right font-bold">{mov.type === 'addition' ? '+' : '-'}{mov.quantity}</TableCell>
                                                         <TableCell className="px-6 text-sm text-muted-foreground">{mov.reason || 'N/A'}</TableCell>
                                                         <TableCell className="px-6 text-xs font-mono">{new Date(mov.created_at).toLocaleDateString()}</TableCell>
                                                     </TableRow>
@@ -2384,7 +2384,7 @@ const AdminDashboard: React.FC = () => {
                                     </DialogHeader>
                                     <div className="grid gap-5 py-4">
                                         <div className="space-y-2">
-                                            <Label htmlFor="stock-product" className=" text-[10px] font-black ml-1">Product</Label>
+                                            <Label htmlFor="stock-product" className=" text-xs font-bold ml-1">Product</Label>
                                             <Select value={stockForm.product_id} onValueChange={(val) => setStockForm({ ...stockForm, product_id: val })}>
                                                 <SelectTrigger id="stock-product" className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                     <SelectValue placeholder="Select Product" />
@@ -2398,7 +2398,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="stock-type" className=" text-[10px] font-black ml-1">Movement Type</Label>
+                                                <Label htmlFor="stock-type" className=" text-xs font-bold ml-1">Movement Type</Label>
                                                 <Select value={stockForm.type} onValueChange={(val) => setStockForm({ ...stockForm, type: val })}>
                                                     <SelectTrigger id="stock-type" className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                         <SelectValue />
@@ -2410,7 +2410,7 @@ const AdminDashboard: React.FC = () => {
                                                 </Select>
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="stock-quantity" className=" text-[10px] font-black ml-1">Quantity</Label>
+                                                <Label htmlFor="stock-quantity" className=" text-xs font-bold ml-1">Quantity</Label>
                                                 <Input
                                                     id="stock-quantity"
                                                     name="stock-quantity"
@@ -2422,7 +2422,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="stock-reason" className=" text-[10px] font-black ml-1">Reason</Label>
+                                            <Label htmlFor="stock-reason" className=" text-xs font-bold ml-1">Reason</Label>
                                             <Input
                                                 id="stock-reason"
                                                 name="stock-reason"
@@ -2637,7 +2637,7 @@ const AdminDashboard: React.FC = () => {
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3">
-                                                                <Badge variant="outline" className="text-[10px] font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
+                                                                <Badge variant="outline" className="text-xs font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
                                                                     {grp.farmer?.occupationLabel || 'Partner'}
                                                                 </Badge>
                                                                 <div className="text-[11px] text-muted-foreground mt-1 truncate max-w-[180px]">
@@ -2648,7 +2648,7 @@ const AdminDashboard: React.FC = () => {
                                                                 <div className="text-xs font-bold text-amber-600 dark:text-amber-400">
                                                                     {grp.batches.length} {grp.batches.length === 1 ? 'batch' : 'batches'}
                                                                 </div>
-                                                                <div className="text-[10px] font-sans text-muted-foreground">
+                                                                <div className="text-xs font-sans text-muted-foreground">
                                                                     {grp.verifiedCount} verified
                                                                 </div>
                                                             </TableCell>
@@ -2693,7 +2693,7 @@ const AdminDashboard: React.FC = () => {
                             <Dialog open={isBatchModalOpen} onOpenChange={setIsBatchModalOpen}>
                                 <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
-                                        <DialogTitle className="text-2xl font-black">New History Entry</DialogTitle>
+                                        <DialogTitle className="text-2xl font-bold">New History Entry</DialogTitle>
                                         <DialogDescription>Enter the details for this honey batch record.</DialogDescription>
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
@@ -2702,7 +2702,7 @@ const AdminDashboard: React.FC = () => {
                                             <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Batch Details</h4>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Honey Variety</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Honey Variety</Label>
                                                     <Input
                                                         id="batch-honey-type"
                                                         name="batch-honey-type"
@@ -2713,7 +2713,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Harvest Date</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Harvest Date</Label>
                                                     <Input
                                                         id="batch-harvest-date"
                                                         name="batch-harvest-date"
@@ -2724,7 +2724,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Packaged Date</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Packaged Date</Label>
                                                     <Input
                                                         id="batch-packaged-date"
                                                         name="batch-packaged-date"
@@ -2735,7 +2735,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Harvest Quantity (KG)</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Harvest Quantity (KG)</Label>
                                                     <Input
                                                         id="batch-quantity"
                                                         name="batch-quantity"
@@ -2746,7 +2746,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Processing Method</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Processing Method</Label>
                                                     <Select onValueChange={(val) => setBatchForm({ ...batchForm, processing_method: val })} defaultValue={batchForm.processing_method}>
                                                         <SelectTrigger className="rounded-xl h-11 bg-muted/50">
                                                             <SelectValue placeholder="Select Method" />
@@ -2767,7 +2767,7 @@ const AdminDashboard: React.FC = () => {
                                             <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Source Origin</h4>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Farmer Name</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Farmer Name</Label>
                                                     <Input
                                                         id="batch-farmer-name"
                                                         name="batch-farmer-name"
@@ -2778,7 +2778,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Contact Phone</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Contact Phone</Label>
                                                     <Input
                                                         id="batch-farmer-phone"
                                                         name="batch-farmer-phone"
@@ -2789,7 +2789,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Beekeeper Name</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Beekeeper Name</Label>
                                                     <Input
                                                         id="batch-beekeeper-name"
                                                         name="batch-beekeeper-name"
@@ -2800,7 +2800,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Beekeeper ID</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Beekeeper ID</Label>
                                                     <Input
                                                         id="batch-beekeeper-id"
                                                         name="batch-beekeeper-id"
@@ -2811,7 +2811,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">County</Label>
+                                                    <Label className=" text-xs font-bold ml-1">County</Label>
                                                     <Input
                                                         id="batch-county"
                                                         name="batch-county"
@@ -2822,7 +2822,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Region</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Region</Label>
                                                     <Input
                                                         id="batch-region"
                                                         name="batch-region"
@@ -2833,7 +2833,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Apiary Name</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Apiary Name</Label>
                                                     <Input
                                                         id="batch-apiary-name"
                                                         name="batch-apiary-name"
@@ -2845,7 +2845,7 @@ const AdminDashboard: React.FC = () => {
                                                 </div>
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
-                                                        <Label className=" text-[10px] font-black ml-1">Lat</Label>
+                                                        <Label className=" text-xs font-bold ml-1">Lat</Label>
                                                         <Input
                                                             id="batch-latitude"
                                                             name="batch-latitude"
@@ -2857,7 +2857,7 @@ const AdminDashboard: React.FC = () => {
                                                         />
                                                     </div>
                                                     <div className="space-y-2">
-                                                        <Label className=" text-[10px] font-black ml-1">Long</Label>
+                                                        <Label className=" text-xs font-bold ml-1">Long</Label>
                                                         <Input
                                                             id="batch-longitude"
                                                             name="batch-longitude"
@@ -2877,7 +2877,7 @@ const AdminDashboard: React.FC = () => {
                                             <h4 className="font-bold text-xs uppercase tracking-wider text-amber-600 dark:text-amber-400 border-b border-border pb-2">Quality Assurance</h4>
                                             <div className="grid grid-cols-3 gap-4">
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Grade</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Grade</Label>
                                                     <Select onValueChange={(val) => setBatchForm({ ...batchForm, quality_grade: val } as any)} defaultValue="A">
                                                         <SelectTrigger className="rounded-xl h-11 bg-muted/50">
                                                             <SelectValue placeholder="Grade" />
@@ -2890,7 +2890,7 @@ const AdminDashboard: React.FC = () => {
                                                     </Select>
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Moisture Level (%)</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Moisture Level (%)</Label>
                                                     <Input
                                                         id="batch-moisture"
                                                         name="batch-moisture"
@@ -2903,7 +2903,7 @@ const AdminDashboard: React.FC = () => {
                                                     />
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Color Grade</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Color Grade</Label>
                                                     <Select onValueChange={(val) => setBatchForm({ ...batchForm, color_grade: val } as any)}>
                                                         <SelectTrigger className="rounded-xl h-11 bg-muted/50">
                                                             <SelectValue placeholder="Select Color" />
@@ -2932,7 +2932,7 @@ const AdminDashboard: React.FC = () => {
                             <Dialog open={isBatchDetailsOpen} onOpenChange={setIsBatchDetailsOpen}>
                                 <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl max-w-2xl max-h-[90vh] overflow-y-auto">
                                     <DialogHeader>
-                                        <DialogTitle className="text-2xl font-black flex items-center gap-2">
+                                        <DialogTitle className="text-2xl font-bold flex items-center gap-2">
                                             <Shield className="w-6 h-6 text-[#1B9157]" />
                                             Batch Verification
                                         </DialogTitle>
@@ -2946,8 +2946,8 @@ const AdminDashboard: React.FC = () => {
                                             {/* Header Status Card */}
                                             <div className="bg-muted/30 p-4 rounded-2xl flex justify-between items-center border border-border/50">
                                                 <div>
-                                                    <p className="text-[10px] font-black text-muted-foreground">Batch Code</p>
-                                                    <p className="text-xl font-black font-mono text-primary">{selectedBatch.batch_code}</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Batch Code</p>
+                                                    <p className="text-xl font-bold font-mono text-primary">{selectedBatch.batch_code}</p>
                                                 </div>
                                                 <Badge variant="outline" className="bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30 px-3 py-1 rounded-lg text-xs font-bold">
                                                     <CheckCircle2 className="w-3.5 h-3.5 mr-1.5" /> Verified Batch
@@ -2956,45 +2956,45 @@ const AdminDashboard: React.FC = () => {
 
                                             <div className="grid grid-cols-2 gap-8">
                                                 <div className="space-y-4">
-                                                    <h4 className="font-black text-xs border-b border-border/50 pb-2 flex items-center gap-2">
+                                                    <h4 className="font-bold text-xs border-b border-border/50 pb-2 flex items-center gap-2">
                                                         <Package className="w-4 h-4" /> Product Details
                                                     </h4>
                                                     <div className="space-y-3">
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Honey Type</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Honey Type</p>
                                                             <p className="font-semibold">{selectedBatch.honey_type}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Quantity</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Quantity</p>
                                                             <p className="font-semibold">{selectedBatch.quantity_kg} KG</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Processing</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Processing</p>
                                                             <p className="font-semibold">{selectedBatch.processing_method}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Harvest Date</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Harvest Date</p>
                                                             <p className="font-mono text-sm">{selectedBatch.harvest_date}</p>
                                                         </div>
                                                     </div>
                                                 </div>
 
                                                 <div className="space-y-4">
-                                                    <h4 className="font-black text-xs border-b border-border/50 pb-2 flex items-center gap-2">
+                                                    <h4 className="font-bold text-xs border-b border-border/50 pb-2 flex items-center gap-2">
                                                         <Users className="w-4 h-4" /> Origin Source
                                                     </h4>
                                                     <div className="space-y-3">
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Farmer</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Farmer</p>
                                                             <p className="font-semibold">{selectedBatch.farmer_name || 'N/A'}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Beekeeper</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Beekeeper</p>
                                                             <p className="font-semibold">{selectedBatch.beekeeper_name || 'N/A'}</p>
                                                             <p className="text-xs text-muted-foreground">{selectedBatch.beekeeper_id}</p>
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Location</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Location</p>
                                                             <p className="font-semibold">{selectedBatch.location_county || 'N/A'}, {selectedBatch.location_region || ''}</p>
                                                             <p className="text-xs text-muted-foreground">{selectedBatch.apiary_name}</p>
                                                             {selectedBatch.latitude && (
@@ -3002,14 +3002,14 @@ const AdminDashboard: React.FC = () => {
                                                                     href={`https://www.google.com/maps?q=${selectedBatch.latitude},${selectedBatch.longitude}`}
                                                                     target="_blank"
                                                                     rel="noopener noreferrer"
-                                                                    className="text-[10px] text-blue-500 hover:underline flex items-center gap-1 mt-1"
+                                                                    className="text-xs text-blue-500 hover:underline flex items-center gap-1 mt-1"
                                                                 >
                                                                     <MapPin className="w-3 h-3" /> View Map
                                                                 </a>
                                                             )}
                                                         </div>
                                                         <div>
-                                                            <p className="text-[10px] text-muted-foreground font-bold">Contact</p>
+                                                            <p className="text-xs text-muted-foreground font-bold">Contact</p>
                                                             <p className="font-mono text-sm">{selectedBatch.farmer_phone || 'N/A'}</p>
                                                         </div>
                                                     </div>
@@ -3017,21 +3017,21 @@ const AdminDashboard: React.FC = () => {
                                             </div>
 
                                             <div className="space-y-4">
-                                                <h4 className="font-black text-xs border-b border-border/50 pb-2 flex items-center gap-2">
+                                                <h4 className="font-bold text-xs border-b border-border/50 pb-2 flex items-center gap-2">
                                                     <Shield className="w-4 h-4" /> Quality Assurance
                                                 </h4>
                                                 <div className="grid grid-cols-3 gap-4">
                                                     <div className="bg-muted/30 p-3 rounded-xl text-center">
-                                                        <p className="text-[10px] text-muted-foreground font-bold">Grade</p>
-                                                        <p className="text-lg font-black">{selectedBatch.quality_grade || 'A'}</p>
+                                                        <p className="text-xs text-muted-foreground font-bold">Grade</p>
+                                                        <p className="text-lg font-bold">{selectedBatch.quality_grade || 'A'}</p>
                                                     </div>
                                                     <div className="bg-muted/30 p-3 rounded-xl text-center">
-                                                        <p className="text-[10px] text-muted-foreground font-bold">Moisture</p>
-                                                        <p className="text-lg font-black">{selectedBatch.moisture_content || 0}%</p>
+                                                        <p className="text-xs text-muted-foreground font-bold">Moisture</p>
+                                                        <p className="text-lg font-bold">{selectedBatch.moisture_content || 0}%</p>
                                                     </div>
                                                     <div className="bg-muted/30 p-3 rounded-xl text-center">
-                                                        <p className="text-[10px] text-muted-foreground font-bold">Color</p>
-                                                        <p className="text-sm font-black mt-1">{selectedBatch.color_grade || 'N/A'}</p>
+                                                        <p className="text-xs text-muted-foreground font-bold">Color</p>
+                                                        <p className="text-sm font-bold mt-1">{selectedBatch.color_grade || 'N/A'}</p>
                                                     </div>
                                                 </div>
                                             </div>
@@ -3177,7 +3177,7 @@ const AdminDashboard: React.FC = () => {
                                                                         <div className="text-[11px] text-muted-foreground truncate max-w-[200px]">
                                                                             {b.email || 'No email'}
                                                                         </div>
-                                                                        <div className="text-[10px] font-mono text-muted-foreground/80">
+                                                                        <div className="text-xs font-mono text-muted-foreground/80">
                                                                             {b.phone || b.idNumber || (b.userId ? `UID ${b.userId.slice(0, 8)}` : '—')}
                                                                         </div>
                                                                     </div>
@@ -3187,7 +3187,7 @@ const AdminDashboard: React.FC = () => {
                                                                 <Badge
                                                                     variant="outline"
                                                                     className={cn(
-                                                                        "rounded-md text-[10px] font-semibold uppercase",
+                                                                        "rounded-md text-xs font-semibold uppercase",
                                                                         b.occupation === 'farmer'
                                                                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                                                                             : b.occupation === 'apiarist'
@@ -3220,7 +3220,7 @@ const AdminDashboard: React.FC = () => {
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3 text-right tabular-nums">
-                                                                <Badge variant="outline" className="text-[10px] font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                                                                <Badge variant="outline" className="text-xs font-semibold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
                                                                     {b.batches.length}
                                                                 </Badge>
                                                             </TableCell>
@@ -3228,7 +3228,7 @@ const AdminDashboard: React.FC = () => {
                                                                 <Badge
                                                                     variant="outline"
                                                                     className={cn(
-                                                                        "rounded-md text-[10px] font-semibold",
+                                                                        "rounded-md text-xs font-semibold",
                                                                         b.verificationStatus === 'verified' || b.certificationStatus === 'Certified'
                                                                             ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                                                                             : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30'
@@ -3269,7 +3269,7 @@ const AdminDashboard: React.FC = () => {
                                     <div className="grid gap-6 py-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-fullname" className=" text-[10px] font-black ml-1">Full Name</Label>
+                                                <Label htmlFor="farmer-fullname" className=" text-xs font-bold ml-1">Full Name</Label>
                                                 <Input
                                                     id="farmer-fullname"
                                                     name="farmer-fullname"
@@ -3280,7 +3280,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-phone" className=" text-[10px] font-black ml-1">Phone Number</Label>
+                                                <Label htmlFor="farmer-phone" className=" text-xs font-bold ml-1">Phone Number</Label>
                                                 <Input
                                                     id="farmer-phone"
                                                     name="farmer-phone"
@@ -3293,7 +3293,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-email" className=" text-[10px] font-black ml-1">Email Address</Label>
+                                                <Label htmlFor="farmer-email" className=" text-xs font-bold ml-1">Email Address</Label>
                                                 <Input
                                                     id="farmer-email"
                                                     name="farmer-email"
@@ -3305,7 +3305,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-id-number" className=" text-[10px] font-black ml-1">ID Number</Label>
+                                                <Label htmlFor="farmer-id-number" className=" text-xs font-bold ml-1">ID Number</Label>
                                                 <Input
                                                     id="farmer-id-number"
                                                     name="farmer-id-number"
@@ -3318,7 +3318,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-3 gap-4">
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-county" className=" text-[10px] font-black ml-1">County</Label>
+                                                <Label htmlFor="farmer-county" className=" text-xs font-bold ml-1">County</Label>
                                                 <Input
                                                     id="farmer-county"
                                                     name="farmer-county"
@@ -3329,7 +3329,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-region" className=" text-[10px] font-black ml-1">Region</Label>
+                                                <Label htmlFor="farmer-region" className=" text-xs font-bold ml-1">Region</Label>
                                                 <Input
                                                     id="farmer-region"
                                                     name="farmer-region"
@@ -3340,7 +3340,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label htmlFor="farmer-experience" className=" text-[10px] font-black ml-1">Years Experience</Label>
+                                                <Label htmlFor="farmer-experience" className=" text-xs font-bold ml-1">Years Experience</Label>
                                                 <Input
                                                     id="farmer-experience"
                                                     name="farmer-experience"
@@ -3352,7 +3352,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="farmer-location" className=" text-[10px] font-black ml-1">Location Details / Ward</Label>
+                                            <Label htmlFor="farmer-location" className=" text-xs font-bold ml-1">Location Details / Ward</Label>
                                             <Input
                                                 id="farmer-location"
                                                 name="farmer-location"
@@ -3363,7 +3363,7 @@ const AdminDashboard: React.FC = () => {
                                             />
                                         </div>
                                         <div className="space-y-2">
-                                            <Label htmlFor="farmer-story" className=" text-[10px] font-black ml-1">The Beekeeper's Story</Label>
+                                            <Label htmlFor="farmer-story" className=" text-xs font-bold ml-1">The Beekeeper's Story</Label>
                                             <Textarea
                                                 id="farmer-story"
                                                 name="farmer-story"
@@ -3492,7 +3492,7 @@ const AdminDashboard: React.FC = () => {
                                                             <TableCell className="px-4 py-3">
                                                                 <div className="font-bold text-xs text-foreground">{apiary.name}</div>
                                                                 {apiary.apiary_code && (
-                                                                    <div className="text-[10px] font-mono text-muted-foreground">{apiary.apiary_code}</div>
+                                                                    <div className="text-xs font-mono text-muted-foreground">{apiary.apiary_code}</div>
                                                                 )}
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3">
@@ -3505,7 +3505,7 @@ const AdminDashboard: React.FC = () => {
                                                                         {partnerLabel}
                                                                     </div>
                                                                     {(linkedPartner?.email || apiary.farmer_email) && (
-                                                                        <div className="text-[10px] text-muted-foreground truncate max-w-[160px]">
+                                                                        <div className="text-xs text-muted-foreground truncate max-w-[160px]">
                                                                             {linkedPartner?.email || apiary.farmer_email}
                                                                         </div>
                                                                     )}
@@ -3520,19 +3520,19 @@ const AdminDashboard: React.FC = () => {
                                                                         href={`https://www.google.com/maps?q=${apiary.latitude},${apiary.longitude}`}
                                                                         target="_blank"
                                                                         rel="noopener noreferrer"
-                                                                        className="text-[10px] text-sky-600 dark:text-sky-400 hover:underline font-mono"
+                                                                        className="text-xs text-sky-600 dark:text-sky-400 hover:underline font-mono"
                                                                     >
                                                                         {Number(apiary.latitude).toFixed(4)}, {Number(apiary.longitude).toFixed(4)}
                                                                     </a>
                                                                 ) : (
-                                                                    <div className="text-[10px] text-muted-foreground">{apiary.region || ''}</div>
+                                                                    <div className="text-xs text-muted-foreground">{apiary.region || ''}</div>
                                                                 )}
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3 text-right text-xs font-semibold tabular-nums text-muted-foreground">
                                                                 {siteAcres > 0 ? siteAcres.toFixed(1) : '—'}
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3 text-right">
-                                                                <Badge variant="outline" className="rounded-md text-[10px] font-bold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums">
+                                                                <Badge variant="outline" className="rounded-md text-xs font-bold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 tabular-nums">
                                                                     {siteHivesCount} hives
                                                                 </Badge>
                                                             </TableCell>
@@ -3540,7 +3540,7 @@ const AdminDashboard: React.FC = () => {
                                                                 <Badge
                                                                     variant="outline"
                                                                     className={cn(
-                                                                        "rounded-md text-[10px] font-semibold uppercase",
+                                                                        "rounded-md text-xs font-semibold uppercase",
                                                                         String(apiary.status || 'active').toLowerCase() === 'active'
                                                                             ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
                                                                             : "bg-muted text-muted-foreground border-border"
@@ -3577,7 +3577,7 @@ const AdminDashboard: React.FC = () => {
                                     </DialogHeader>
                                     <div className="grid gap-6 py-4">
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Apiary Name</Label>
+                                            <Label className=" text-xs font-bold ml-1">Apiary Name</Label>
                                             <Input
                                                 id="apiary-name"
                                                 name="apiary-name"
@@ -3589,7 +3589,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">County</Label>
+                                                <Label className=" text-xs font-bold ml-1">County</Label>
                                                 <Input
                                                     id="apiary-county"
                                                     name="apiary-county"
@@ -3600,7 +3600,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Region</Label>
+                                                <Label className=" text-xs font-bold ml-1">Region</Label>
                                                 <Input
                                                     id="apiary-region"
                                                     name="apiary-region"
@@ -3612,7 +3612,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Assigned Farmer</Label>
+                                            <Label className=" text-xs font-bold ml-1">Assigned Farmer</Label>
                                             <Select value={apiaryForm.farmer_id} onValueChange={val => setApiaryForm({ ...apiaryForm, farmer_id: val })}>
                                                 <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                     <SelectValue placeholder="Select Partner" />
@@ -3626,7 +3626,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Latitude</Label>
+                                                <Label className=" text-xs font-bold ml-1">Latitude</Label>
                                                 <Input
                                                     id="apiary-latitude"
                                                     name="apiary-latitude"
@@ -3637,7 +3637,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Longitude</Label>
+                                                <Label className=" text-xs font-bold ml-1">Longitude</Label>
                                                 <Input
                                                     id="apiary-longitude"
                                                     name="apiary-longitude"
@@ -3855,7 +3855,7 @@ const AdminDashboard: React.FC = () => {
                                                                     <div className="text-xs font-medium text-foreground truncate max-w-[220px]">
                                                                         {siteList.slice(0, 2).join(', ')}{siteList.length > 2 ? ` +${siteList.length - 2} more` : ''}
                                                                     </div>
-                                                                    <div className="text-[10px] text-muted-foreground">
+                                                                    <div className="text-xs text-muted-foreground">
                                                                         {siteList.length} {siteList.length === 1 ? 'apiary site' : 'apiary sites'}
                                                                     </div>
                                                                 </TableCell>
@@ -3865,7 +3865,7 @@ const AdminDashboard: React.FC = () => {
                                                                     </span>
                                                                 </TableCell>
                                                                 <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
-                                                                    <Badge variant="outline" className="rounded-md text-[10px] font-semibold bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30">
+                                                                    <Badge variant="outline" className="rounded-md text-xs font-semibold bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30">
                                                                         {grp.activeCount} active
                                                                     </Badge>
                                                                 </TableCell>
@@ -3907,7 +3907,7 @@ const AdminDashboard: React.FC = () => {
                                                                                             <span className="text-foreground font-medium truncate">
                                                                                                 {hive.apiaries?.name || hive.apiary?.name || hive.apiary_name || apiaryNameById[hive.apiary_id] || 'Assigned Site'}
                                                                                             </span>
-                                                                                            <Badge variant="outline" className="text-[10px] font-semibold">
+                                                                                            <Badge variant="outline" className="text-xs font-semibold">
                                                                                                 {hive.hive_type || hive.type || 'Langstroth'}
                                                                                             </Badge>
                                                                                         </div>
@@ -3918,7 +3918,7 @@ const AdminDashboard: React.FC = () => {
                                                                                             <Badge
                                                                                                 variant="outline"
                                                                                                 className={cn(
-                                                                                                    "rounded-md text-[10px] font-semibold uppercase",
+                                                                                                    "rounded-md text-xs font-semibold uppercase",
                                                                                                     String(hive.status || 'active').toLowerCase().includes('active')
                                                                                                         ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
                                                                                                         : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
@@ -3959,7 +3959,7 @@ const AdminDashboard: React.FC = () => {
                                     <div className="grid gap-6 py-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Hive Code</Label>
+                                                <Label className=" text-xs font-bold ml-1">Hive Code</Label>
                                                 <Input
                                                     id="hive-code"
                                                     name="hive-code"
@@ -3970,7 +3970,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Hive Type</Label>
+                                                <Label className=" text-xs font-bold ml-1">Hive Type</Label>
                                                 <Select value={hiveForm.type} onValueChange={val => setHiveForm({ ...hiveForm, type: val })}>
                                                     <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                         <SelectValue />
@@ -3984,7 +3984,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Target Apiary</Label>
+                                            <Label className=" text-xs font-bold ml-1">Target Apiary</Label>
                                             <Select value={hiveForm.apiary_id} onValueChange={val => setHiveForm({ ...hiveForm, apiary_id: val })}>
                                                 <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                     <SelectValue placeholder="Select Site" />
@@ -3998,7 +3998,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Installation Date</Label>
+                                                <Label className=" text-xs font-bold ml-1">Installation Date</Label>
                                                 <Input
                                                     id="hive-install-date"
                                                     name="hive-install-date"
@@ -4009,7 +4009,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Health Status</Label>
+                                                <Label className=" text-xs font-bold ml-1">Health Status</Label>
                                                 <Select value={hiveForm.status} onValueChange={val => setHiveForm({ ...hiveForm, status: val })}>
                                                     <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                         <SelectValue />
@@ -4024,7 +4024,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Notes</Label>
+                                            <Label className=" text-xs font-bold ml-1">Notes</Label>
                                             <Textarea
                                                 id="hive-notes"
                                                 name="hive-notes"
@@ -4240,7 +4240,7 @@ const AdminDashboard: React.FC = () => {
                                                                 </div>
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3">
-                                                                <Badge variant="outline" className="text-[10px] font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
+                                                                <Badge variant="outline" className="text-xs font-semibold border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300">
                                                                     {grp.farmer?.occupationLabel || 'Partner'}
                                                                 </Badge>
                                                                 <div className="text-[11px] text-muted-foreground mt-1 truncate max-w-[180px]">
@@ -4253,7 +4253,7 @@ const AdminDashboard: React.FC = () => {
                                                                 </span>
                                                             </TableCell>
                                                             <TableCell className="px-4 py-3 text-right font-mono tabular-nums">
-                                                                <Badge variant="outline" className="text-[10px] font-semibold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
+                                                                <Badge variant="outline" className="text-xs font-semibold border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300">
                                                                     {grp.batches.length}
                                                                 </Badge>
                                                             </TableCell>
@@ -4307,7 +4307,7 @@ const AdminDashboard: React.FC = () => {
                                     <div className="grid gap-6 py-4">
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Target Hive</Label>
+                                                <Label className=" text-xs font-bold ml-1">Target Hive</Label>
                                                 <Select value={harvestForm.hive_id} onValueChange={val => setHarvestForm({ ...harvestForm, hive_id: val })}>
                                                     <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                         <SelectValue placeholder="Select Hive" />
@@ -4320,7 +4320,7 @@ const AdminDashboard: React.FC = () => {
                                                 </Select>
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Harvest Date</Label>
+                                                <Label className=" text-xs font-bold ml-1">Harvest Date</Label>
                                                 <Input
                                                     id="harvest-date"
                                                     name="harvest-date"
@@ -4333,7 +4333,7 @@ const AdminDashboard: React.FC = () => {
                                         </div>
                                         <div className="grid grid-cols-2 gap-4">
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Yield (KG)</Label>
+                                                <Label className=" text-xs font-bold ml-1">Yield (KG)</Label>
                                                 <Input
                                                     id="harvest-weight"
                                                     name="harvest-weight"
@@ -4345,7 +4345,7 @@ const AdminDashboard: React.FC = () => {
                                                 />
                                             </div>
                                             <div className="space-y-2">
-                                                <Label className=" text-[10px] font-black ml-1">Quality Score</Label>
+                                                <Label className=" text-xs font-bold ml-1">Quality Score</Label>
                                                 <Input
                                                     id="harvest-quality"
                                                     name="harvest-quality"
@@ -4359,7 +4359,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Assigned Partner / Farmer</Label>
+                                            <Label className=" text-xs font-bold ml-1">Assigned Partner / Farmer</Label>
                                             <Select value={harvestForm.farmer_id} onValueChange={val => setHarvestForm({ ...harvestForm, farmer_id: val })}>
                                                 <SelectTrigger className="rounded-xl h-12 bg-muted/50 border-border/50">
                                                     <SelectValue placeholder="Select Farmer" />
@@ -4372,7 +4372,7 @@ const AdminDashboard: React.FC = () => {
                                             </Select>
                                         </div>
                                         <div className="space-y-2">
-                                            <Label className=" text-[10px] font-black ml-1">Notes</Label>
+                                            <Label className=" text-xs font-bold ml-1">Notes</Label>
                                             <Textarea
                                                 id="harvest-notes"
                                                 name="harvest-notes"
@@ -4402,7 +4402,7 @@ const AdminDashboard: React.FC = () => {
                                         title="Team Management"
                                         subtitle="Define administrative roles and control system permissions."
                                         actions={
-                                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 rounded-xl font-black text-[10px] tracking-tighter">
+                                            <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 rounded-xl font-bold text-xs tracking-tighter">
                                                 {systemUsers.length} MEMBERS
                                             </Badge>
                                         }
@@ -4414,7 +4414,7 @@ const AdminDashboard: React.FC = () => {
                                                 <div className="p-6 relative">
                                                     <div className="flex justify-between items-start mb-6">
                                                         <div className="flex items-center gap-4">
-                                                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center font-black text-primary text-xl relative shadow-sm">
+                                                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center font-bold text-primary text-xl relative shadow-sm">
                                                                 {userObj.email?.[0].toUpperCase()}
                                                                 {userObj.role === 'super_admin' && (
                                                                     <div className="absolute -top-1 -right-1 bg-[#F4D03F] text-[#1A1A1A] rounded-xl p-0.5 shadow-lg border-2 border-[#1A1A1A]">
@@ -4423,10 +4423,10 @@ const AdminDashboard: React.FC = () => {
                                                                 )}
                                                             </div>
                                                             <div className="flex-1 min-w-0">
-                                                                <div className="text-lg font-black tracking-tighter truncate">{userObj.first_name || 'Anonymous'} {userObj.last_name || ''}</div>
-                                                                <div className="font-mono text-[9px] truncate opacity-50 uppercase tracking-widest">{userObj.email}</div>
+                                                                <div className="text-lg font-bold tracking-tighter truncate">{userObj.first_name || 'Anonymous'} {userObj.last_name || ''}</div>
+                                                                <div className="font-mono text-[11px] truncate opacity-50 uppercase tracking-wide">{userObj.email}</div>
                                                                 {formatBeeYieldOccupation(userObj.occupation || userObj.user_role_type) && (
-                                                                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[9px] font-bold uppercase tracking-wider bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20">
+                                                                    <span className="inline-block mt-1 px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20">
                                                                         {formatBeeYieldOccupation(userObj.occupation || userObj.user_role_type)}
                                                                     </span>
                                                                 )}
@@ -4436,13 +4436,13 @@ const AdminDashboard: React.FC = () => {
 
                                                     <div className="space-y-4 pt-4 border-t border-border/70">
                                                         <div className="flex justify-between items-center">
-                                                            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-widest">Authority</span>
+                                                            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wide">Authority</span>
                                                             <Select
                                                                 defaultValue={userObj.role}
                                                                 onValueChange={(value) => handleUpdateUserRole(userObj.id, value)}
                                                                 disabled={userObj.role === 'super_admin' && userObj.email === user?.email}
                                                             >
-                                                                <SelectTrigger className="w-32 h-8 rounded-xl text-[10px] font-black border-none bg-background/50">
+                                                                <SelectTrigger className="w-32 h-8 rounded-xl text-xs font-bold border-none bg-background/50">
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent className="rounded-xl">
@@ -4456,14 +4456,14 @@ const AdminDashboard: React.FC = () => {
                                                         <div className="flex gap-2 pt-2">
                                                             <Button
                                                                 variant="outline"
-                                                                className="flex-1 rounded-xl h-10 border-border/50 text-[10px] font-black hover:bg-primary/10 hover:text-primary transition-all active:scale-95"
+                                                                className="flex-1 rounded-xl h-10 border-border/50 text-xs font-bold hover:bg-primary/10 hover:text-primary transition-all active:scale-95"
                                                                 onClick={() => handleEditUser(userObj)}
                                                             >
                                                                 <Edit className="h-4 w-4 mr-2" /> Modify
                                                             </Button>
                                                             <Button
                                                                 variant="outline"
-                                                                className="flex-1 rounded-xl h-10 border-border/50 text-[10px] font-black hover:bg-destructive/10 hover:text-destructive group-hover:border-destructive/30 transition-all active:scale-95"
+                                                                className="flex-1 rounded-xl h-10 border-border/50 text-xs font-bold hover:bg-destructive/10 hover:text-destructive group-hover:border-destructive/30 transition-all active:scale-95"
                                                                 onClick={() => handleDeleteUser(userObj.id)}
                                                                 disabled={userObj.email === user?.email}
                                                             >
@@ -4482,8 +4482,8 @@ const AdminDashboard: React.FC = () => {
                                             <div className="p-4 rounded-full bg-[#F4D03F]/10 mb-4 group-hover:scale-110 transition-transform">
                                                 <Users className="h-8 w-8 text-[#F4D03F]/50" />
                                             </div>
-                                            <h3 className="font-black text-xs text-[#F4D03F]">Add Member</h3>
-                                            <p className="text-[10px] font-medium text-center mt-2 opacity-60">Initialize new account parameters</p>
+                                            <h3 className="font-bold text-xs text-[#F4D03F]">Add Member</h3>
+                                            <p className="text-xs font-medium text-center mt-2 opacity-60">Initialize new account parameters</p>
                                         </div>
                                     </div>
 
@@ -4497,7 +4497,7 @@ const AdminDashboard: React.FC = () => {
                                             <div className="grid gap-5 py-4">
                                                 <div className="grid grid-cols-2 gap-4">
                                                     <div className="space-y-2">
-                                                        <Label htmlFor="user-firstname" className=" text-[10px] font-black ml-1">First Name</Label>
+                                                        <Label htmlFor="user-firstname" className=" text-xs font-bold ml-1">First Name</Label>
                                                         <Input
                                                             id="user-firstname"
                                                             name="user-firstname"
@@ -4508,7 +4508,7 @@ const AdminDashboard: React.FC = () => {
                                                         />
                                                     </div>
                                                     <div className="space-y-2">
-                                                        <Label htmlFor="user-lastname" className=" text-[10px] font-black ml-1">Last Name</Label>
+                                                        <Label htmlFor="user-lastname" className=" text-xs font-bold ml-1">Last Name</Label>
                                                         <Input
                                                             id="user-lastname"
                                                             name="user-lastname"
@@ -4520,7 +4520,7 @@ const AdminDashboard: React.FC = () => {
                                                     </div>
                                                 </div>
                                                 <div className="space-y-2">
-                                                    <Label htmlFor="user-email" className=" text-[10px] font-black ml-1">Email Address</Label>
+                                                    <Label htmlFor="user-email" className=" text-xs font-bold ml-1">Email Address</Label>
                                                     <Input
                                                         id="user-email"
                                                         name="user-email"
@@ -4533,7 +4533,7 @@ const AdminDashboard: React.FC = () => {
                                                 </div>
                                                 {!editingUser && (
                                                     <div className="space-y-2">
-                                                        <Label htmlFor="user-password" className=" text-[10px] font-black ml-1">Access Password</Label>
+                                                        <Label htmlFor="user-password" className=" text-xs font-bold ml-1">Access Password</Label>
                                                         <Input
                                                             id="user-password"
                                                             name="user-password"
@@ -4546,7 +4546,7 @@ const AdminDashboard: React.FC = () => {
                                                     </div>
                                                 )}
                                                 <div className="space-y-2">
-                                                    <Label className=" text-[10px] font-black ml-1">Role</Label>
+                                                    <Label className=" text-xs font-bold ml-1">Role</Label>
                                                     <Select value={userForm.role} onValueChange={(val) => setUserForm({ ...userForm, role: val })}>
                                                         <SelectTrigger className="w-full h-12 rounded-xl bg-muted/50 border-border/50">
                                                             <SelectValue placeholder="Select Role" />
@@ -4579,7 +4579,7 @@ const AdminDashboard: React.FC = () => {
                                 title="Pollination Requests"
                                 subtitle="Inbound service requests for crop pollination and hive placement."
                                 actions={
-                                    <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 rounded-xl font-black text-[10px]">
+                                    <Badge className="bg-primary/10 text-primary border-primary/20 px-4 py-1.5 rounded-xl font-bold text-xs">
                                         {pollinationRequests.length} REQUESTS
                                     </Badge>
                                 }
@@ -4609,17 +4609,17 @@ const AdminDashboard: React.FC = () => {
                                                     <TableRow key={req.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0">
                                                         <TableCell className="px-6 font-bold">{req.name || req.first_name}</TableCell>
                                                         <TableCell className="px-6 text-sm">{req.email}</TableCell>
-                                                        <TableCell className="px-6 text-[10px] font-mono tracking-tighter">{req.phone}</TableCell>
+                                                        <TableCell className="px-6 text-xs font-mono tracking-tighter">{req.phone}</TableCell>
                                                         <TableCell className="px-6">
                                                             <Badge variant="outline" className="rounded-lg bg-primary/5 text-primary border-primary/10">
                                                                 {req.crop_type || req.crop}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="px-6">
-                                                            <div className="font-black text-xs">{req.farm_size || req.acreage || req.farm_size_acres} <span className="text-[8px] opacity-70">ACRES</span></div>
+                                                            <div className="font-bold text-xs">{req.farm_size || req.acreage || req.farm_size_acres} <span className="text-[11px] opacity-70">ACRES</span></div>
                                                         </TableCell>
-                                                        <TableCell className="px-6 text-[10px] font-medium text-muted-foreground">{req.location || req.county}</TableCell>
-                                                        <TableCell className="px-6 text-[10px] font-mono opacity-70">
+                                                        <TableCell className="px-6 text-xs font-medium text-muted-foreground">{req.location || req.county}</TableCell>
+                                                        <TableCell className="px-6 text-xs font-mono opacity-70">
                                                             {req.contract_start_date
                                                                 ? `${new Date(req.contract_start_date).toLocaleDateString()} - ${new Date(req.contract_end_date).toLocaleDateString()}`
                                                                 : new Date(req.created_at).toLocaleDateString()
@@ -4627,7 +4627,7 @@ const AdminDashboard: React.FC = () => {
                                                         </TableCell>
                                                         <TableCell className="px-6">
                                                             <Select defaultValue={req.status || 'pending'} onValueChange={(val) => adminService.updatePollinationRequestStatus(req.id, val).then(() => { toast.success('Status updated'); loadAllData(); })}>
-                                                                <SelectTrigger className="h-8 w-[110px] rounded-xl text-[9px] font-black bg-background/50 border-none">
+                                                                <SelectTrigger className="h-8 w-[110px] rounded-xl text-[11px] font-bold bg-background/50 border-none">
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
@@ -4660,7 +4660,7 @@ const AdminDashboard: React.FC = () => {
                             <Dialog open={isPollinationDetailsOpen} onOpenChange={setIsPollinationDetailsOpen}>
                                 <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-md">
                                     <DialogHeader>
-                                        <DialogTitle className="text-2xl font-black flex gap-2 items-center">
+                                        <DialogTitle className="text-2xl font-bold flex gap-2 items-center">
                                             <Bug className="w-6 h-6 text-primary" /> Service Request
                                         </DialogTitle>
                                     </DialogHeader>
@@ -4668,31 +4668,31 @@ const AdminDashboard: React.FC = () => {
                                         <div className="space-y-4">
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Farmer</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Farmer</p>
                                                     <p className="font-bold">{selectedPollination.name || selectedPollination.first_name}</p>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Contact</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Contact</p>
                                                     <p className="text-xs">{selectedPollination.email}</p>
                                                     <p className="text-xs font-mono">{selectedPollination.phone}</p>
                                                 </div>
                                             </div>
                                             <div className="grid grid-cols-2 gap-4">
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Crop</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Crop</p>
                                                     <Badge variant="secondary">{selectedPollination.crop_type || selectedPollination.crop}</Badge>
                                                 </div>
                                                 <div className="space-y-1">
-                                                    <p className="text-[10px] font-black text-muted-foreground">Size</p>
+                                                    <p className="text-xs font-bold text-muted-foreground">Size</p>
                                                     <p className="font-bold">{selectedPollination.farm_size || selectedPollination.acreage} Acres</p>
                                                 </div>
                                             </div>
                                             <div className="space-y-1">
-                                                <p className="text-[10px] font-black text-muted-foreground">Location</p>
+                                                <p className="text-xs font-bold text-muted-foreground">Location</p>
                                                 <p className="font-medium">{selectedPollination.location || selectedPollination.county}</p>
                                             </div>
                                             <div className="space-y-1 pt-2 border-t border-border/10">
-                                                <p className="text-[10px] font-black text-muted-foreground">Additional Notes</p>
+                                                <p className="text-xs font-bold text-muted-foreground">Additional Notes</p>
                                                 <p className="text-sm text-muted-foreground bg-muted/50 p-3 rounded-xl">
                                                     "{selectedPollination.notes || selectedPollination.message || 'No additional notes provided.'}"
                                                 </p>
@@ -4741,23 +4741,23 @@ const AdminDashboard: React.FC = () => {
                                                             <div className="font-bold text-sm tracking-tight">{contact.name || `${contact.first_name} ${contact.last_name}`}</div>
                                                         </TableCell>
                                                         <TableCell className="px-6">
-                                                            <div className="text-[10px] font-medium opacity-80">{contact.email}</div>
-                                                            <div className="text-[9px] font-mono text-muted-foreground">{contact.phone || ''}</div>
+                                                            <div className="text-xs font-medium opacity-80">{contact.email}</div>
+                                                            <div className="text-[11px] font-mono text-muted-foreground">{contact.phone || ''}</div>
                                                         </TableCell>
                                                         <TableCell className="px-6">
-                                                            <Badge variant="outline" className="rounded-lg text-[9px] font-black tracking-widest bg-muted/30">
+                                                            <Badge variant="outline" className="rounded-lg text-[11px] font-bold tracking-wide bg-muted/30">
                                                                 {contact.subject?.toUpperCase() || 'GENERAL'}
                                                             </Badge>
                                                         </TableCell>
                                                         <TableCell className="px-6 text-[11px] text-muted-foreground max-w-md truncate font-medium">
                                                             {contact.message}
                                                         </TableCell>
-                                                        <TableCell className="px-6 text-[10px] font-mono opacity-70">
+                                                        <TableCell className="px-6 text-xs font-mono opacity-70">
                                                             {new Date(contact.created_at).toLocaleDateString()}
                                                         </TableCell>
                                                         <TableCell className="px-6">
                                                             <Select defaultValue={contact.status || 'new'} onValueChange={(val) => adminService.updateContactRequestStatus(contact.id, val).then(() => { toast.success('Status updated'); loadAllData(); })}>
-                                                                <SelectTrigger className="h-8 w-[90px] rounded-xl text-[9px] font-black bg-background/50 border-none">
+                                                                <SelectTrigger className="h-8 w-[90px] rounded-xl text-[11px] font-bold bg-background/50 border-none">
                                                                     <SelectValue />
                                                                 </SelectTrigger>
                                                                 <SelectContent>
@@ -4789,7 +4789,7 @@ const AdminDashboard: React.FC = () => {
                             <Dialog open={isContactDetailsOpen} onOpenChange={setIsContactDetailsOpen}>
                                 <DialogContent className="rounded-2xl border border-border bg-card shadow-2xl sm:max-w-xl max-h-[85vh] overflow-y-auto">
                                     <DialogHeader>
-                                        <DialogTitle className="text-2xl font-black flex gap-2 items-center">
+                                        <DialogTitle className="text-2xl font-bold flex gap-2 items-center">
                                             <MessageSquare className="w-6 h-6 text-primary" /> Message Details
                                         </DialogTitle>
                                     </DialogHeader>
@@ -4813,7 +4813,7 @@ const AdminDashboard: React.FC = () => {
                                                 <div className="text-right">
                                                     <Badge variant="outline" className="mb-2">{new Date(selectedContact.created_at).toLocaleDateString()}</Badge>
                                                     <div className="flex justify-end">
-                                                        <Badge className="bg-primary/10 text-primary border-none text-[10px] tracking-wider">
+                                                        <Badge className="bg-primary/10 text-primary border-none text-xs tracking-wider">
                                                             {selectedContact.inquiry_type || 'General'}
                                                         </Badge>
                                                     </div>
@@ -4824,7 +4824,7 @@ const AdminDashboard: React.FC = () => {
                                             <div className="grid grid-cols-2 gap-4">
                                                 {(selectedContact.city || selectedContact.state || selectedContact.country) && (
                                                     <div className="space-y-1">
-                                                        <p className="text-[10px] font-black text-muted-foreground">Location</p>
+                                                        <p className="text-xs font-bold text-muted-foreground">Location</p>
                                                         <p className="text-sm font-medium">
                                                             {[selectedContact.city, selectedContact.state, selectedContact.country].filter(Boolean).join(', ')}
                                                         </p>
@@ -4832,7 +4832,7 @@ const AdminDashboard: React.FC = () => {
                                                 )}
                                                 {selectedContact.company && (
                                                     <div className="space-y-1">
-                                                        <p className="text-[10px] font-black text-muted-foreground">Company</p>
+                                                        <p className="text-xs font-bold text-muted-foreground">Company</p>
                                                         <p className="text-sm font-medium">{selectedContact.company}</p>
                                                     </div>
                                                 )}
@@ -4841,7 +4841,7 @@ const AdminDashboard: React.FC = () => {
                                             {/* Grower Specifics */}
                                             {(selectedContact.farm_name || selectedContact.crop_type) && (
                                                 <div className="bg-muted/30 p-3 rounded-xl space-y-3">
-                                                    <p className="text-[10px] font-black text-primary flex items-center gap-2">
+                                                    <p className="text-xs font-bold text-primary flex items-center gap-2">
                                                         <Leaf className="w-3 h-3" /> Farm Details
                                                     </p>
                                                     <div className="grid grid-cols-2 gap-4 text-sm">
@@ -4861,7 +4861,7 @@ const AdminDashboard: React.FC = () => {
                                             {/* Beekeeper Specifics */}
                                             {(selectedContact.apiary_name || selectedContact.hive_count) && (
                                                 <div className="bg-muted/30 p-3 rounded-xl space-y-3">
-                                                    <p className="text-[10px] font-black text-primary flex items-center gap-2">
+                                                    <p className="text-xs font-bold text-primary flex items-center gap-2">
                                                         <Database className="w-3 h-3" /> Apiary Details
                                                     </p>
                                                     <div className="grid grid-cols-2 gap-4 text-sm">
@@ -4880,7 +4880,7 @@ const AdminDashboard: React.FC = () => {
 
                                             {/* Message Body */}
                                             <div className="space-y-2">
-                                                <p className="text-[10px] font-black text-muted-foreground">
+                                                <p className="text-xs font-bold text-muted-foreground">
                                                     {selectedContact.topic || selectedContact.subject || 'Message'}
                                                 </p>
                                                 <div className="bg-muted/20 p-4 rounded-xl border border-border/50">
@@ -4928,9 +4928,9 @@ const AdminDashboard: React.FC = () => {
                                                         <div className="font-bold text-primary tracking-tight">{sub.email}</div>
                                                     </TableCell>
                                                     <TableCell className="px-6 font-medium text-muted-foreground">
-                                                        {sub.first_name || <span className="text-[10px] font-black opacity-50">ANONYMOUS</span>}
+                                                        {sub.first_name || <span className="text-xs font-bold opacity-50">ANONYMOUS</span>}
                                                     </TableCell>
-                                                    <TableCell className="px-6 text-[10px] font-mono opacity-70">
+                                                    <TableCell className="px-6 text-xs font-mono opacity-70">
                                                         {new Date(sub.created_at).toLocaleString()}
                                                     </TableCell>
                                                     <TableCell className="px-6 text-right">

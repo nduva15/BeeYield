@@ -24,7 +24,7 @@ export function YouTubeEmbed({
   return (
     <div
       className={cn(
-        "relative overflow-hidden rounded-[2.5rem] border border-neutral-100 bg-neutral-100 shadow-premium",
+        "relative overflow-hidden rounded-2xl border border-neutral-100 bg-neutral-100 shadow-premium",
         wrapperClassName,
       )}
     >

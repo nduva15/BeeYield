@@ -905,7 +905,7 @@ Provide:
             >
               <ChevronLeft className="w-6 h-6 stroke-[2.2] pointer-events-none select-none" />
             </button>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-sans">
               Notes
             </h2>
           </div>
@@ -1078,7 +1078,7 @@ Provide:
                     <h2 className="font-display text-sm font-bold text-white tracking-wide">
                       {editingId ? "Edit Observation Note" : "New Observation Note"}
                     </h2>
-                    <p className="text-[10px] text-emerald-100">
+                    <p className="text-xs text-emerald-100">
                       {editingId ? `Editing note for ${formHiveId ? (userHives.find((h) => h.id === formHiveId)?.hive_code || "Hive") : "selected hive"}` : "Log colony observation with voice dictation & AI"}
                     </p>
                   </div>
@@ -1100,14 +1100,14 @@ Provide:
                     <span className="font-bold text-[11px] text-foreground flex items-center gap-1">
                       <MapPin className="w-3 h-3 text-emerald-500" /> Target Hive & Apiary
                     </span>
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       <strong className="text-honey">{userHives.find((h) => h.id === formHiveId)?.hive_code || hiveDisplayName}</strong>
                     </span>
                   </div>
 
                   <div className="grid grid-cols-2 gap-2 text-xs">
                     <label className="space-y-0.5">
-                      <span className="text-muted-foreground text-[10px] font-semibold flex items-center gap-1">
+                      <span className="text-muted-foreground text-xs font-semibold flex items-center gap-1">
                         <CalendarDays className="w-3 h-3 text-honey" /> Date
                       </span>
                       <input
@@ -1119,7 +1119,7 @@ Provide:
                     </label>
 
                     <label className="space-y-0.5">
-                      <span className="text-muted-foreground text-[10px] font-semibold flex items-center gap-1">
+                      <span className="text-muted-foreground text-xs font-semibold flex items-center gap-1">
                         <Tag className="w-3 h-3 text-blue-500" /> Category
                       </span>
                       <select
@@ -1192,7 +1192,7 @@ Provide:
                           key={tag}
                           type="button"
                           onClick={() => toggleTag(tag)}
-                          className={`px-2 py-0.5 rounded-md text-[10px] font-medium transition-all cursor-pointer border ${
+                          className={`px-2 py-0.5 rounded-md text-xs font-medium transition-all cursor-pointer border ${
                             active
                               ? "bg-emerald-600 text-white font-bold border-emerald-500/40 shadow-xs"
                               : "bg-card border-border text-muted-foreground hover:border-honey/40"
@@ -1327,7 +1327,7 @@ Provide:
               ].map((s) => (
                 <div key={s.label} className="rounded-xl border border-border bg-card p-2.5">
                   <div className="flex items-center justify-between">
-                    <span className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</span>
+                    <span className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</span>
                     <s.icon className={`w-3.5 h-3.5 ${s.tone}`} />
                   </div>
                   <p className={`mt-1 font-display text-xl font-bold ${s.tone}`}>{s.value}</p>
@@ -1417,7 +1417,7 @@ Provide:
                     <div className="flex items-start justify-between gap-2">
                       <div className="space-y-0.5">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-honey/15 text-honey border border-honey/30">
+                          <span className="px-2 py-0.2 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30">
                             {note.category}
                           </span>
                           <span className="font-bold text-xs text-foreground">
@@ -1427,7 +1427,7 @@ Provide:
                             {note.date}
                           </span>
                           {note.synced_to_db && (
-                            <span className="text-[9px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.2 rounded-full flex items-center gap-0.5">
+                            <span className="text-[11px] font-bold text-emerald-500 bg-emerald-500/10 px-1.5 py-0.2 rounded-full flex items-center gap-0.5">
                               <span className="w-1 h-1 rounded-full bg-emerald-500 animate-pulse" />
                               Live DB
                             </span>
@@ -1480,7 +1480,7 @@ Provide:
                         {note.tags.map((tag) => (
                           <span
                             key={tag}
-                            className="px-1.5 py-0.2 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border/40"
+                            className="px-1.5 py-0.2 rounded text-xs font-medium bg-muted text-muted-foreground border border-border/40"
                           >
                             {tag}
                           </span>

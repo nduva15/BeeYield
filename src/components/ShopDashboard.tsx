@@ -1112,7 +1112,7 @@ function ShopDashboardInner({
                 <div className="space-y-3">
                   {filteredShopCategories.map((category) => (
                     <div key={category.title} className="space-y-1">
-                      <p className="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
+                      <p className="px-2.5 mb-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
                         {category.title}
                       </p>
                       <div className="space-y-0.5">
@@ -1138,10 +1138,10 @@ function ShopDashboardInner({
                               <ItemIcon className="w-4 h-4 flex-shrink-0 text-amber-600 dark:text-amber-400 pointer-events-none" />
                               <div className="truncate flex-1 pointer-events-none select-none">
                                 <span className="font-medium">{item.label}</span>
-                                <p className="text-[10px] text-muted-foreground line-clamp-1">{item.description}</p>
+                                <p className="text-xs text-muted-foreground line-clamp-1">{item.description}</p>
                               </div>
                               {item.badge !== undefined && item.badge > 0 && (
-                                <span className="px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
+                                <span className="px-1.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300 shrink-0">
                                   {item.badge}
                                 </span>
                               )}
@@ -1166,7 +1166,7 @@ function ShopDashboardInner({
               </h1>
               <Badge
                 variant="outline"
-                className="hidden sm:inline-flex text-[10px] uppercase font-mono tracking-wider bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
+                className="hidden sm:inline-flex text-xs uppercase font-mono tracking-wider bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
               >
                 {isDedicatedBackend ? "Dedicated Shop DB" : "Shop Partition"}
               </Badge>
@@ -1194,7 +1194,7 @@ function ShopDashboardInner({
             <ShoppingBag className="w-4 h-4 text-honey" />
             <span className="hidden sm:inline">Cart</span>
             {cart.length > 0 && (
-              <span className="px-1.5 py-0.2 rounded-full text-[10px] font-bold bg-honey text-primary-foreground">
+              <span className="px-1.5 py-0.2 rounded-full text-xs font-bold bg-honey text-primary-foreground">
                 {cart.length}
               </span>
             )}
@@ -1225,7 +1225,7 @@ function ShopDashboardInner({
                       <span className="text-xs font-bold text-foreground truncate max-w-[120px]">{shopUser.full_name}</span>
                       <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" title="Store Account Active" />
                     </div>
-                    <p className="text-[10px] text-muted-foreground truncate max-w-[130px] font-mono">{shopUser.email || "Shop Customer"}</p>
+                    <p className="text-xs text-muted-foreground truncate max-w-[130px] font-mono">{shopUser.email || "Shop Customer"}</p>
                   </div>
                   <ChevronDown className="w-3.5 h-3.5 text-muted-foreground ml-0.5" />
                 </button>
@@ -1234,12 +1234,12 @@ function ShopDashboardInner({
                 <DropdownMenuLabel className="p-2">
                   <div className="flex items-center justify-between">
                     <p className="text-xs font-bold text-foreground truncate">{shopUser.full_name}</p>
-                    <Badge variant="outline" className="text-[9px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30 uppercase">
+                    <Badge variant="outline" className="text-[11px] bg-emerald-500/10 text-emerald-400 border-emerald-500/30 uppercase">
                       {shopUser.role || "Customer"}
                     </Badge>
                   </div>
                   <p className="text-[11px] text-muted-foreground truncate font-mono mt-0.5">{shopUser.email}</p>
-                  <div className="flex items-center gap-1 mt-1.5 text-[10px] text-emerald-400 font-mono">
+                  <div className="flex items-center gap-1 mt-1.5 text-xs text-emerald-400 font-mono">
                     <CheckCircle2 className="w-3 h-3" />
                     <span>Shop Account · Active</span>
                   </div>
@@ -1433,7 +1433,7 @@ function ShopDashboardInner({
                   >
                     <div className="space-y-2">
                       <div className="flex items-start justify-between gap-2">
-                        <span className="px-2 py-0.5 rounded-full border border-honey/30 bg-honey/10 text-[10px] font-bold text-honey">
+                        <span className="px-2 py-0.5 rounded-full border border-honey/30 bg-honey/10 text-xs font-bold text-honey">
                           {p.badge || "Acacia Honey"}
                         </span>
                         <button
@@ -1455,7 +1455,7 @@ function ShopDashboardInner({
 
                     <div className="pt-3 border-t border-border/50 mt-3 flex items-center justify-between">
                       <div>
-                        <span className="text-[10px] text-muted-foreground">{firstVar.size}</span>
+                        <span className="text-xs text-muted-foreground">{firstVar.size}</span>
                         <p className="font-display font-bold text-base text-foreground">
                           KES {firstVar.price_kes.toLocaleString()}
                         </p>
@@ -1503,7 +1503,7 @@ function ShopDashboardInner({
                     className="p-3.5 rounded-xl border border-border bg-card flex flex-wrap items-center justify-between gap-3 text-xs"
                   >
                     <div className="flex items-center gap-3">
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${isOrderPaid(o) ? getStatusBadge(o.status) : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"}`}>
+                      <span className={`px-2 py-0.5 rounded-full border text-xs font-bold ${isOrderPaid(o) ? getStatusBadge(o.status) : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/30"}`}>
                         {isOrderPaid(o) ? `PAID · ${o.status.toUpperCase()}` : "PAYMENT PENDING"}
                       </span>
                       <span className="font-mono font-bold text-foreground">
@@ -1534,7 +1534,7 @@ function ShopDashboardInner({
                             });
                             setShowMpesaModal(true);
                           }}
-                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-[10px] shadow-xs transition-colors"
+                          className="px-2.5 py-1 rounded-lg bg-amber-500 hover:bg-amber-600 text-white font-bold text-xs shadow-xs transition-colors"
                         >
                           Pay Now
                         </button>
@@ -1674,29 +1674,29 @@ function ShopDashboardInner({
                             <div className="p-2 rounded-lg bg-card border border-border">
                               <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
                               <p className="font-bold">Order Confirmed</p>
-                              <p className="text-[9px] text-muted-foreground">{o.created_at?.slice(0, 10)}</p>
+                              <p className="text-[11px] text-muted-foreground">{o.created_at?.slice(0, 10)}</p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
                               <CheckCircle2 className="w-4 h-4 text-emerald-500 mx-auto mb-1" />
                               <p className="font-bold">Order Packed</p>
-                              <p className="text-[9px] text-muted-foreground">Kibwezi Depot</p>
+                              <p className="text-[11px] text-muted-foreground">Kibwezi Depot</p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
                               <Clock className={`w-4 h-4 mx-auto mb-1 ${["shipped", "delivered"].includes(o.status) ? "text-emerald-500" : "text-amber-500"}`} />
                               <p className="font-bold">In Transit</p>
-                              <p className="text-[9px] text-muted-foreground">Makueni Express</p>
+                              <p className="text-[11px] text-muted-foreground">Makueni Express</p>
                             </div>
                             <div className="p-2 rounded-lg bg-card border border-border">
                               <Package className={`w-4 h-4 mx-auto mb-1 ${o.status === "delivered" ? "text-emerald-500" : "text-muted-foreground"}`} />
                               <p className="font-bold">Delivered</p>
-                              <p className="text-[9px] text-muted-foreground">{o.status === "delivered" ? "Completed" : "Pending"}</p>
+                              <p className="text-[11px] text-muted-foreground">{o.status === "delivered" ? "Completed" : "Pending"}</p>
                             </div>
                           </div>
                         </div>
 
                         {/* Order Line Items */}
                         <div className="space-y-2">
-                          <h5 className="font-semibold text-muted-foreground uppercase text-[10px] tracking-wider">
+                          <h5 className="font-semibold text-muted-foreground uppercase text-xs tracking-wider">
                             Purchased Honey & Hardware Line Items
                           </h5>
                           <div className="rounded-lg border border-border bg-card divide-y divide-border">
@@ -1704,12 +1704,12 @@ function ShopDashboardInner({
                               o.items.map((it, idx) => (
                                 <div key={idx} className="p-2.5 flex items-center justify-between text-xs">
                                   <div className="flex items-center gap-2">
-                                    <div className="w-7 h-7 rounded-md bg-honey/10 flex items-center justify-center text-honey font-bold text-[10px]">
+                                    <div className="w-7 h-7 rounded-md bg-honey/10 flex items-center justify-center text-honey font-bold text-xs">
                                       {it.quantity}x
                                     </div>
                                     <div>
                                       <p className="font-bold text-foreground">{it.product_name}</p>
-                                      <p className="text-[10px] text-muted-foreground">{it.variant_size || "Standard"}</p>
+                                      <p className="text-xs text-muted-foreground">{it.variant_size || "Standard"}</p>
                                     </div>
                                   </div>
                                   <p className="font-bold text-foreground">
@@ -1729,7 +1729,7 @@ function ShopDashboardInner({
                         {/* Shipping & Payment Meta */}
                         <div className="grid md:grid-cols-2 gap-3 pt-2">
                           <div className="p-3 rounded-lg border border-border bg-card space-y-1">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
+                            <span className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-1">
                               <MapPin className="w-3 h-3 text-rose-500" /> Delivery Address
                             </span>
                             <p className="font-bold text-foreground">{o.shipping_address?.name || "—"}</p>
@@ -1739,7 +1739,7 @@ function ShopDashboardInner({
                           </div>
 
                           <div className="p-3 rounded-lg border border-border bg-card space-y-1">
-                            <span className="text-[10px] uppercase font-bold text-muted-foreground flex items-center gap-1">
+                            <span className="text-xs uppercase font-bold text-muted-foreground flex items-center gap-1">
                               <CreditCard className="w-3 h-3 text-honey" /> Payment & Billing
                             </span>
                             <p className="font-bold text-foreground">Method: {(o.payment_method || "mpesa").toUpperCase()}</p>
@@ -1861,7 +1861,7 @@ function ShopDashboardInner({
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
-                      <span className="px-2 py-0.5 rounded-full border border-honey/30 bg-honey/10 text-[10px] font-bold text-honey">
+                      <span className="px-2 py-0.5 rounded-full border border-honey/30 bg-honey/10 text-xs font-bold text-honey">
                         {p.category.toUpperCase()} {p.badge ? `· ${p.badge}` : ""}
                       </span>
                       <button
@@ -1885,14 +1885,14 @@ function ShopDashboardInner({
                     {/* Variant Selector */}
                     {p.variants && p.variants.length > 1 && (
                       <div className="pt-1">
-                        <label className="text-[10px] text-muted-foreground font-semibold">Select Size / Model:</label>
+                        <label className="text-xs text-muted-foreground font-semibold">Select Size / Model:</label>
                         <div className="flex flex-wrap gap-1 mt-1">
                           {p.variants.map((v, idx) => (
                             <button
                               key={v.id}
                               type="button"
                               onClick={() => setSelectedVariants((prev) => ({ ...prev, [p.id]: idx }))}
-                              className={`px-2 py-0.5 rounded-md text-[10px] font-semibold border ${
+                              className={`px-2 py-0.5 rounded-md text-xs font-semibold border ${
                                 selectedVarIndex === idx
                                   ? "bg-honey text-white border-honey"
                                   : "bg-background border-border text-muted-foreground"
@@ -1908,7 +1908,7 @@ function ShopDashboardInner({
 
                   <div className="pt-3 border-t border-border/50 flex items-center justify-between">
                     <div>
-                      <span className="text-[10px] text-muted-foreground">{variant.size}</span>
+                      <span className="text-xs text-muted-foreground">{variant.size}</span>
                       <p className="font-display font-bold text-base text-foreground">
                         KES {variant.price_kes.toLocaleString()}
                       </p>
@@ -2054,7 +2054,7 @@ function ShopDashboardInner({
                           }`}
                         >
                           <span>Direct Delivery (Kenya)</span>
-                          <span className="text-[10px] font-normal">{cartSubtotal >= 5000 ? "FREE" : "KES 350"}</span>
+                          <span className="text-xs font-normal">{cartSubtotal >= 5000 ? "FREE" : "KES 350"}</span>
                         </button>
 
                         <button
@@ -2067,7 +2067,7 @@ function ShopDashboardInner({
                           }`}
                         >
                           <span>Kibwezi Apiary Pickup</span>
-                          <span className="text-[10px] font-normal">FREE</span>
+                          <span className="text-xs font-normal">FREE</span>
                         </button>
                       </div>
                     </div>
@@ -2163,7 +2163,7 @@ function ShopDashboardInner({
                           }`}
                         >
                           <span>M-Pesa STK Push</span>
-                          <span className="text-[10px]">Instant</span>
+                          <span className="text-xs">Instant</span>
                         </button>
                         <button
                           type="button"
@@ -2175,7 +2175,7 @@ function ShopDashboardInner({
                           }`}
                         >
                           <span>Credit / Debit Card</span>
-                          <span className="text-[10px]">Card</span>
+                          <span className="text-xs">Card</span>
                         </button>
                       </div>
 
@@ -2239,13 +2239,13 @@ function ShopDashboardInner({
                                         <p className="font-bold text-foreground text-xs">
                                           {card.brand || "Card"} •••• {card.last4}
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground">
                                           {card.card_holder_name || "Cardholder"} · Exp {card.expiry || "12/28"}
                                         </p>
                                       </div>
                                     </div>
                                     {card.is_default && (
-                                      <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-honey/10 text-honey border border-honey/20">
+                                      <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-honey/10 text-honey border border-honey/20">
                                         Default
                                       </span>
                                     )}
@@ -2356,7 +2356,7 @@ function ShopDashboardInner({
                   </span>
                 </button>
 
-                <p className="text-[10px] text-center text-muted-foreground">
+                <p className="text-xs text-center text-muted-foreground">
                   🔒 Secure SSL 256-bit encryption · Official Kibwezi Honey Guarantee
                 </p>
               </div>
@@ -2475,7 +2475,7 @@ function ShopDashboardInner({
                   <div className="flex items-center justify-between">
                     <span className="font-bold text-foreground text-sm">{a.name}</span>
                     {a.is_default && (
-                      <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
+                      <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20">
                         Default
                       </span>
                     )}
@@ -2623,31 +2623,31 @@ function ShopDashboardInner({
                               <div className="w-4 h-3 border-r border-l border-amber-800/40" />
                             </div>
                           </div>
-                          <span className="text-[10px] font-mono tracking-widest text-emerald-400 font-bold uppercase">
+                          <span className="text-xs font-mono tracking-wide text-emerald-400 font-bold uppercase">
                             BeeYield Vault
                           </span>
                         </div>
                         <div className="text-right">
-                          <span className="px-2.5 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-xs font-mono font-black tracking-wider uppercase">
+                          <span className="px-2.5 py-0.5 rounded-md bg-white/10 backdrop-blur-md border border-white/20 text-xs font-mono font-bold tracking-wider uppercase">
                             {cardDraft.brand || "VISA"}
                           </span>
                         </div>
                       </div>
 
                       <div className="relative z-10 space-y-4">
-                        <div className="font-mono text-lg sm:text-xl font-bold tracking-widest drop-shadow text-slate-100">
+                        <div className="font-mono text-lg sm:text-xl font-bold tracking-wide drop-shadow text-slate-100">
                           {cardDraft.cardNumber || "•••• •••• •••• ••••"}
                         </div>
 
                         <div className="flex items-end justify-between text-xs pt-1">
                           <div>
-                            <span className="block text-[9px] uppercase tracking-wider text-slate-400">Cardholder</span>
+                            <span className="block text-[11px] uppercase tracking-wider text-slate-400">Cardholder</span>
                             <span className="font-semibold tracking-wide uppercase truncate max-w-[180px] block">
                               {cardDraft.card_holder_name || profile?.full_name || "YOUR NAME"}
                             </span>
                           </div>
                           <div className="text-right">
-                            <span className="block text-[9px] uppercase tracking-wider text-slate-400">Expires</span>
+                            <span className="block text-[11px] uppercase tracking-wider text-slate-400">Expires</span>
                             <span className="font-mono font-bold tracking-wider">
                               {cardDraft.expiry || "MM/YY"}
                             </span>
@@ -2667,7 +2667,7 @@ function ShopDashboardInner({
                     <label className="block space-y-1">
                       <span className="text-muted-foreground font-semibold flex items-center justify-between">
                         <span>Card Number</span>
-                        <span className="text-[10px] text-honey font-bold uppercase">{cardDraft.brand}</span>
+                        <span className="text-xs text-honey font-bold uppercase">{cardDraft.brand}</span>
                       </span>
                       <div className="relative">
                         <input
@@ -2712,7 +2712,7 @@ function ShopDashboardInner({
                       <label className="space-y-1">
                         <span className="text-muted-foreground font-semibold flex items-center justify-between">
                           <span>Security Code</span>
-                          <span className="text-[10px] text-muted-foreground">CVV / CVC</span>
+                          <span className="text-xs text-muted-foreground">CVV / CVC</span>
                         </span>
                         <input
                           value={cardDraft.cvv}
@@ -2853,7 +2853,7 @@ function ShopDashboardInner({
                           : `${p.brand || "Card"} •••• ${p.last4}`}
                       </p>
                       {p.is_default && (
-                        <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-honey/10 text-honey border border-honey/20">
+                        <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-honey/10 text-honey border border-honey/20">
                           Default
                         </span>
                       )}
@@ -2877,7 +2877,7 @@ function ShopDashboardInner({
                           toast.error("Failed to update default payment method");
                         }
                       }}
-                      className="px-2 py-1 rounded-lg border border-border text-[10px] text-muted-foreground hover:text-emerald-500 hover:border-emerald-500/30 font-semibold transition-colors"
+                      className="px-2 py-1 rounded-lg border border-border text-xs text-muted-foreground hover:text-emerald-500 hover:border-emerald-500/30 font-semibold transition-colors"
                       title="Set as default"
                     >
                       Make Default
@@ -2970,7 +2970,7 @@ function ShopDashboardInner({
                             <Package className="w-8 h-8 opacity-40" />
                           </div>
                         )}
-                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-[10px] font-bold bg-background/90 backdrop-blur-sm text-foreground border border-border/60 uppercase">
+                        <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full text-xs font-bold bg-background/90 backdrop-blur-sm text-foreground border border-border/60 uppercase">
                           {w.category || "Apiculture"}
                         </span>
                         <button
@@ -3036,7 +3036,7 @@ function ShopDashboardInner({
                     <h3 className="font-display text-lg font-bold text-foreground">
                       {customerProfile?.full_name || profile?.full_name || "Customer"}
                     </h3>
-                    <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-honey/15 text-honey border border-honey/30">
+                    <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30">
                       Apiary Gold Member
                     </span>
                   </div>
@@ -3082,7 +3082,7 @@ function ShopDashboardInner({
                 <p className="font-mono font-bold text-foreground text-sm">
                   {customerProfile?.phone || profile?.phone || "+254 712 345 678"}
                 </p>
-                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> STK Push Verified
                 </p>
               </div>
@@ -3092,7 +3092,7 @@ function ShopDashboardInner({
                 <p className="font-bold text-foreground text-sm">
                   {customerProfile?.county || "Makueni County"}
                 </p>
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Town: {customerProfile?.delivery_town || "Kibwezi"}
                 </p>
               </div>
@@ -3102,7 +3102,7 @@ function ShopDashboardInner({
                 <p className="font-bold text-foreground text-sm line-clamp-1">
                   {customerProfile?.apiary_affiliation || "Kibwezi Forest Apiary"}
                 </p>
-                <p className="text-[10px] text-honey font-medium">184 Managed Hives</p>
+                <p className="text-xs text-honey font-medium">184 Managed Hives</p>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border/60 bg-muted/20 space-y-1">
@@ -3110,7 +3110,7 @@ function ShopDashboardInner({
                 <p className="font-mono font-bold text-foreground text-xs truncate">
                   {user?.id ? user.id.slice(0, 18) + "..." : "BY-CUST-001"}
                 </p>
-                <p className="text-[10px] text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+                <p className="text-xs text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
                   <CheckCircle2 className="w-3 h-3" /> Member Profile Active
                 </p>
               </div>
@@ -3241,11 +3241,11 @@ function ShopDashboardInner({
                         <h5 className="font-bold text-sm text-foreground">{tkt.subject}</h5>
                       </div>
                       <div className="flex items-center gap-2">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-muted text-muted-foreground uppercase">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-muted text-muted-foreground uppercase">
                           {tkt.category}
                         </span>
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                             tkt.status === "resolved"
                               ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20"
                               : (tkt.status as string) === "investigating" || tkt.status === "in_review"
@@ -3255,7 +3255,7 @@ function ShopDashboardInner({
                         >
                           {tkt.status.toUpperCase()}
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground font-mono">
                           {new Date(tkt.created_at).toLocaleDateString()}
                         </span>
                       </div>
@@ -3269,7 +3269,7 @@ function ShopDashboardInner({
                       <div className="p-3 rounded-lg border border-emerald-500/30 bg-emerald-500/5 space-y-1">
                         <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400">
                           <CheckCircle2 className="w-3.5 h-3.5" /> Official Support Response
-                          <span className="text-[10px] font-mono text-muted-foreground font-normal">
+                          <span className="text-xs font-mono text-muted-foreground font-normal">
                             — {(tkt as any).responded_at ? new Date((tkt as any).responded_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : "Recently"}
                           </span>
                         </div>
@@ -3604,7 +3604,7 @@ function ShopDashboardInner({
                   <h4 className="font-bold text-foreground text-xs">Consignment Route & Waypoint Status</h4>
                   <div className="space-y-3 relative pl-6 before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-border">
                     <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-[10px]">
+                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-emerald-500 text-white flex items-center justify-center text-xs">
                         ✓
                       </div>
                       <p className="font-bold text-foreground">Kibwezi Drylands Depot (Origin)</p>
@@ -3612,7 +3612,7 @@ function ShopDashboardInner({
                     </div>
 
                     <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-honey text-black flex items-center justify-center text-[10px] animate-pulse">
+                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-honey text-black flex items-center justify-center text-xs animate-pulse">
                         ●
                       </div>
                       <p className="font-bold text-foreground">In Transit — Mombasa-Nairobi Highway</p>
@@ -3622,7 +3622,7 @@ function ShopDashboardInner({
                     </div>
 
                     <div className="relative">
-                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-muted border border-border flex items-center justify-center text-[10px] text-muted-foreground">
+                      <div className="absolute -left-6 top-0.5 w-4 h-4 rounded-full bg-muted border border-border flex items-center justify-center text-xs text-muted-foreground">
                         ○
                       </div>
                       <p className="font-bold text-muted-foreground">Recipient Delivery Location</p>

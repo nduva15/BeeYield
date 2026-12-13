@@ -172,7 +172,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
                     )}
                     {filtered.map((group) => (
                         <div key={group.label}>
-                            <p className="px-2 mb-1 text-[10px] uppercase font-bold tracking-wider text-[#f59e0b]">
+                            <p className="px-2 mb-1 text-xs uppercase font-bold tracking-wider text-[#f59e0b]">
                                 {group.label}
                             </p>
                             <div className="space-y-0.5">

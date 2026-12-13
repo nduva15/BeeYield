@@ -98,7 +98,7 @@ const PollinationServices = () => {
                         transition={{ duration: 0.8 }}
                         className="absolute left-8 top-1/2 -translate-y-1/2 hidden xl:block pointer-events-none"
                     >
-                        <span className="text-[100px] font-black text-neutral-200/50 tracking-tighter leading-none select-none" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>
+                        <span className="text-[100px] font-bold text-neutral-200/50 tracking-tighter leading-none select-none" style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}>
                             Your Partner in Pollination
                         </span>
                     </motion.div>
@@ -147,7 +147,7 @@ const PollinationServices = () => {
                                     { label: "Uptime", value: "99.9%", color: "text-[#1B9157]" }
                                 ].map((stat, i) => (
                                     <div key={i}>
-                                        <p className={`text-4xl font-black ${stat.color} tracking-tighter`}>{stat.value}</p>
+                                        <p className={`text-4xl font-bold ${stat.color} tracking-tighter`}>{stat.value}</p>
                                         <p className="text-xs font-semibold text-neutral-600">{stat.label}</p>
                                     </div>
                                 ))}
@@ -160,11 +160,11 @@ const PollinationServices = () => {
                             transition={{ duration: 1, delay: 0.3 }}
                             className="relative"
                         >
-                            <div className="relative aspect-[4/5] sm:aspect-video lg:aspect-square rounded-[3rem] overflow-hidden shadow-2xl group bg-white">
+                            <div className="relative aspect-[4/5] sm:aspect-video lg:aspect-square rounded-2xl overflow-hidden shadow-2xl group bg-white">
                                 <YouTubeEmbed
                                     title="BeeYield Hero Video"
                                     loading="eager"
-                                    wrapperClassName="h-full w-full rounded-[3rem] border border-neutral-200 bg-white shadow-none"
+                                    wrapperClassName="h-full w-full rounded-2xl border border-neutral-200 bg-white shadow-none"
                                     iframeClassName="opacity-100"
                                 />
                                 <div className="absolute inset-x-0 bottom-0 h-28 bg-gradient-to-t from-neutral-950/55 via-neutral-950/10 to-transparent pointer-events-none" />
@@ -173,9 +173,9 @@ const PollinationServices = () => {
                                 <div className="absolute bottom-10 left-10 text-white pointer-events-none">
                                     <div className="flex items-center gap-3 mb-2">
                                         <div className="h-2 w-2 rounded-full bg-green-500 animate-pulse" />
-                                        <span className="text-[10px] font-black text-[#F4D03F]">Live video</span>
+                                        <span className="text-xs font-bold text-[#F4D03F]">Live video</span>
                                     </div>
-                                    <p className="text-2xl font-black tracking-tighter">BeeYield In Motion</p>
+                                    <p className="text-2xl font-bold tracking-tighter">BeeYield In Motion</p>
                                 </div>
                             </div>
 
@@ -183,14 +183,14 @@ const PollinationServices = () => {
                             <motion.div
                                 animate={{ y: [0, -10, 0] }}
                                 transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                                className="absolute top-3 right-3 sm:-top-10 sm:-right-10 bg-[#FFF9F0]/95 backdrop-blur-md p-3 sm:p-6 rounded-2xl sm:rounded-[2.5rem] shadow-2xl border border-amber-100/50 flex flex-col items-center justify-center gap-1.5 sm:gap-2"
+                                className="absolute top-3 right-3 sm:-top-10 sm:-right-10 bg-[#FFF9F0]/95 backdrop-blur-md p-3 sm:p-6 rounded-2xl sm:rounded-2xl shadow-2xl border border-amber-100/50 flex flex-col items-center justify-center gap-1.5 sm:gap-2"
                             >
                                 <div className="relative w-12 h-12 bg-[#1B9157] rounded-2xl flex items-center justify-center shadow-lg">
                                     <Shield className="w-6 h-6 text-white" />
                                 </div>
                                 <div className="text-center">
-                                    <span className="block text-xl font-black text-neutral-900">Verified</span>
-                                    <span className="block text-[9px] font-black text-[#F4D03F]">Pollination Partner</span>
+                                    <span className="block text-xl font-bold text-neutral-900">Verified</span>
+                                    <span className="block text-[11px] font-bold text-[#F4D03F]">Pollination Partner</span>
                                 </div>
                             </motion.div>
                         </motion.div>
@@ -262,7 +262,7 @@ const PollinationServices = () => {
                                             <item.icon className="w-4 h-4" />
                                             {item.label}
                                         </span>
-                                        <span className="text-sm font-black text-neutral-300 tabular-nums">
+                                        <span className="text-sm font-bold text-neutral-300 tabular-nums">
                                             {item.number}
                                         </span>
                                     </div>
@@ -334,11 +334,11 @@ const PollinationServices = () => {
 
                 <div className="container mx-auto px-4 sm:px-6 relative z-10">
                     <div className="max-w-4xl mx-auto text-center mb-16 space-y-4">
-                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-black uppercase tracking-widest shadow-xs">
+                        <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-amber-100/90 border border-amber-300 text-amber-900 text-xs font-bold uppercase tracking-wide shadow-xs">
                             <AlertTriangle className="w-3.5 h-3.5 text-amber-700" />
                             Continental Ecological &amp; Agricultural Emergency
                         </div>
-                        <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-black text-stone-950 tracking-tight leading-tight">
+                        <h2 className="text-3xl sm:text-4xl md:text-5xl lg:text-6xl font-bold text-stone-950 tracking-tight leading-tight">
                             The Decline of African Bees: <br />
                             <span className="text-transparent bg-clip-text bg-gradient-to-r from-amber-600 via-emerald-700 to-teal-800">
                                 An Ecological &amp; Agricultural Emergency
@@ -358,7 +358,7 @@ const PollinationServices = () => {
                                     <TrendingDown className="w-5 h-5 text-amber-600" />
                                 </div>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-stone-950 mb-2 tracking-tight">21.3%</div>
+                            <div className="text-4xl sm:text-5xl font-bold text-stone-950 mb-2 tracking-tight">21.3%</div>
                             <h3 className="text-sm font-bold text-stone-900 mb-1">Managed Colony Loss Rate</h3>
                             <p className="text-xs text-stone-600 leading-relaxed font-medium">
                                 Baseline annual mortality for managed honeybee colonies across Sub-Saharan Africa.
@@ -372,7 +372,7 @@ const PollinationServices = () => {
                                     <AlertTriangle className="w-5 h-5 text-amber-600" />
                                 </div>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-amber-700 mb-2 tracking-tight">42%–45%</div>
+                            <div className="text-4xl sm:text-5xl font-bold text-amber-700 mb-2 tracking-tight">42%–45%</div>
                             <h3 className="text-sm font-bold text-stone-900 mb-1">Kenya &amp; Uganda Seasonal Losses</h3>
                             <p className="text-xs text-stone-600 leading-relaxed font-medium">
                                 Devastating seasonal die-offs in East African agricultural basins driven by forage deficits and pathogens.
@@ -386,7 +386,7 @@ const PollinationServices = () => {
                                     <ShieldAlert className="w-5 h-5 text-emerald-600" />
                                 </div>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-emerald-800 mb-2 tracking-tight">~40%</div>
+                            <div className="text-4xl sm:text-5xl font-bold text-emerald-800 mb-2 tracking-tight">~40%</div>
                             <h3 className="text-sm font-bold text-stone-900 mb-1">Pollinators At Risk</h3>
                             <p className="text-xs text-stone-600 leading-relaxed font-medium">
                                 Proportion of native and managed African insect pollinator species currently facing critical population threats.
@@ -400,7 +400,7 @@ const PollinationServices = () => {
                                     <Leaf className="w-5 h-5 text-teal-600" />
                                 </div>
                             </div>
-                            <div className="text-4xl sm:text-5xl font-black text-teal-800 mb-2 tracking-tight">75%+</div>
+                            <div className="text-4xl sm:text-5xl font-bold text-teal-800 mb-2 tracking-tight">75%+</div>
                             <h3 className="text-sm font-bold text-stone-900 mb-1">Crops Pollinator-Dependent</h3>
                             <p className="text-xs text-stone-600 leading-relaxed font-medium">
                                 Commercial crops—including mango, oranges and other citrus, sunflower, beans and vegetables—requiring bee visitation for fruit set.
@@ -409,10 +409,10 @@ const PollinationServices = () => {
                     </div>
 
                     {/* Empirically Grounded Narrative & Precision Defense Card */}
-                    <div className="bg-white/95 border border-stone-200/90 rounded-[2.5rem] p-8 sm:p-12 max-w-5xl mx-auto shadow-sm backdrop-blur-md">
+                    <div className="bg-white/95 border border-stone-200/90 rounded-2xl p-8 sm:p-12 max-w-5xl mx-auto shadow-sm backdrop-blur-md">
                         <div className="grid md:grid-cols-2 gap-8 lg:gap-12 items-center">
                             <div className="space-y-4">
-                                <h3 className="text-xl sm:text-2xl font-black text-stone-950 tracking-tight leading-snug">
+                                <h3 className="text-xl sm:text-2xl font-bold text-stone-950 tracking-tight leading-snug">
                                     Why Traditional Beekeeping Can No Longer Stop Colony Loss
                                 </h3>
                                 <p className="text-sm text-stone-600 leading-relaxed font-medium">
@@ -423,11 +423,11 @@ const PollinationServices = () => {
                                 </p>
                             </div>
                             <div className="bg-gradient-to-br from-emerald-50/80 via-white to-emerald-50/40 rounded-2xl p-6 sm:p-8 border border-emerald-200/90 space-y-4 shadow-xs">
-                                <div className="flex items-center gap-2.5 text-emerald-800 text-xs font-black uppercase tracking-wider">
+                                <div className="flex items-center gap-2.5 text-emerald-800 text-xs font-bold uppercase tracking-wider">
                                     <CheckCircle2 className="w-4 h-4 text-emerald-600" />
                                     The BeeYield Precision Response
                                 </div>
-                                <h4 className="text-lg font-black text-stone-900">From Blind Assumptions to Empirical Hive Defense</h4>
+                                <h4 className="text-lg font-bold text-stone-900">From Blind Assumptions to Empirical Hive Defense</h4>
                                 <ul className="space-y-3 text-xs sm:text-sm text-stone-700">
                                     <li className="flex items-start gap-2.5">
                                         <div className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-2 shrink-0" />
@@ -461,10 +461,10 @@ const PollinationServices = () => {
                 <div className="container mx-auto px-4 sm:px-6 max-w-6xl">
                     {/* Header */}
                     <div className="text-center max-w-3xl mx-auto mb-12">
-                        <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-none mb-4 px-4 py-1.5 font-bold text-[10px] uppercase tracking-wider rounded-full">
+                        <Badge className="bg-[#1B9157]/10 text-[#1B9157] border-none mb-4 px-4 py-1.5 font-bold text-xs uppercase tracking-wider rounded-full">
                             Clear, Measurable Pollination
                         </Badge>
-                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight mb-4">
+                        <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-4">
                             Our Solution &amp; <span className="text-[#1B9157]">What Sets Us Apart</span>
                         </h2>
                         <p className="text-base sm:text-lg text-neutral-600 font-medium leading-relaxed">
@@ -476,10 +476,10 @@ const PollinationServices = () => {
                     <div className="grid gap-6 mb-8">
 
                         <div className="p-7 sm:p-8 rounded-3xl bg-emerald-50/90 border border-emerald-200 shadow-xs">
-                            <span className="inline-block text-[10px] font-black uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
+                            <span className="inline-block text-xs font-bold uppercase tracking-wider text-emerald-800 bg-emerald-100 px-3 py-1 rounded-full mb-4">
                                 The BeeYield Solution
                             </span>
-                            <h3 className="text-xl sm:text-2xl font-black text-neutral-900 mb-3 tracking-tight">
+                            <h3 className="text-xl sm:text-2xl font-bold text-neutral-900 mb-3 tracking-tight">
                                 Live in-hive &amp; field data throughout the bloom window.
                             </h3>
                             <p className="text-sm text-neutral-700 leading-relaxed">
@@ -491,7 +491,7 @@ const PollinationServices = () => {
                     {/* 2. USP — 3 Simple Pillars */}
                     <div className="mb-8">
                         <div className="flex items-center justify-between flex-wrap gap-2 mb-4 px-1">
-                            <span className="inline-flex items-center gap-2 text-xs font-black uppercase tracking-wider text-[#1B9157]">
+                            <span className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-[#1B9157]">
                                 <ShieldCheck className="w-4 h-4" /> Our USP: Precision Pollination
                             </span>
                             <div className="flex items-center gap-4 text-xs font-bold">
@@ -538,12 +538,12 @@ const PollinationServices = () => {
                         <div className="grid lg:grid-cols-[1fr_auto] gap-6 items-center">
                             <div className="space-y-3">
                                 <div className="flex flex-wrap items-center gap-3">
-                                    <span className="inline-flex items-center gap-1.5 text-[10px] font-black uppercase tracking-wider text-amber-900 bg-amber-100 px-3 py-1 rounded-full">
+                                    <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-amber-900 bg-amber-100 px-3 py-1 rounded-full">
                                         <Handshake className="w-3.5 h-3.5" /> Official Global Field Partner
                                     </span>
                                     <span className="text-xs font-semibold text-neutral-500">Signed June 2026 • Kenya × Poland</span>
                                 </div>
-                                <h3 className="text-2xl font-black text-neutral-900 tracking-tight">
+                                <h3 className="text-2xl font-bold text-neutral-900 tracking-tight">
                                     BeeYield × Apisense Partnership
                                 </h3>
                                 <p className="text-sm sm:text-base text-neutral-600 leading-relaxed max-w-3xl">
@@ -579,7 +579,7 @@ const PollinationServices = () => {
                                 key={dp.label}
                                 className="rounded-2xl bg-white border border-neutral-200/80 px-4 py-4 text-center shadow-xs"
                             >
-                                <div className="text-2xl sm:text-3xl font-black text-[#1B9157] tracking-tight">{dp.value}</div>
+                                <div className="text-2xl sm:text-3xl font-bold text-[#1B9157] tracking-tight">{dp.value}</div>
                                 <div className="text-[11px] font-bold text-neutral-500 mt-1">{dp.label}</div>
                             </div>
                         ))}
@@ -601,7 +601,7 @@ const PollinationServices = () => {
             <section className="py-20 sm:py-32 bg-[#FFF9F0]">
                 <div className="container mx-auto px-4 sm:px-6">
                     <div className="max-w-4xl mb-12 sm:mb-16">
-                        <h2 className="text-2xl md:text-4xl font-black text-neutral-900 mb-6 leading-tight tracking-tighter">
+                        <h2 className="text-2xl md:text-4xl font-bold text-neutral-900 mb-6 leading-tight tracking-tighter">
                             BeeYield is Africa's Leading <br />
                             Provider of Pollination Services
                         </h2>
@@ -613,10 +613,10 @@ const PollinationServices = () => {
 
                     <div className="grid md:grid-cols-3 gap-6">
                         {/* Acres Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                        <div className="bg-[#FAEFC8] rounded-2xl p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
                             <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Acres</h3>
-                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">105<sup className="text-3xl sm:text-4xl">+</sup></p>
+                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Acres</h3>
+                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">105<sup className="text-3xl sm:text-4xl">+</sup></p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
                                 105 and counting acres pollinated by BeeYield Precision Pollination solutions across East Africa.
@@ -624,10 +624,10 @@ const PollinationServices = () => {
                         </div>
 
                         {/* Hives Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                        <div className="bg-[#FAEFC8] rounded-2xl p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
                             <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Hives</h3>
-                                <p className="text-5xl sm:text-6xl font-black text-neutral-900">184</p>
+                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Hives</h3>
+                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">184</p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
                                 BeeYield manages a growing network of intelligent hives in the region.
@@ -635,10 +635,10 @@ const PollinationServices = () => {
                         </div>
 
                         {/* Data Points Card */}
-                        <div className="bg-[#FAEFC8] rounded-[2.5rem] p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
+                        <div className="bg-[#FAEFC8] rounded-2xl p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
                             <div className="relative z-10">
-                                <h3 className="text-sm font-black text-neutral-800 mb-4">Data Points</h3>
-                                <p className="text-4xl sm:text-5xl font-black text-neutral-900 leading-tight">2,000<sup className="text-2xl sm:text-3xl font-black">+</sup> <br /> Daily</p>
+                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Data Points</h3>
+                                <p className="text-4xl sm:text-5xl font-bold text-neutral-900 leading-tight">2,000<sup className="text-2xl sm:text-3xl font-bold">+</sup> <br /> Daily</p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
                                 Over 2,000 data points daily and growing, collected by BeeYield sensors for colony health and activity.
@@ -656,7 +656,7 @@ const PollinationServices = () => {
                         <Badge variant="outline" className="text-[#F4D03F] border-amber-300 px-3 sm:px-4 py-1">
                             Success Stories
                         </Badge>
-                        <h2 className="text-2xl md:text-4xl font-black text-neutral-900 tracking-tighter leading-tight">
+                        <h2 className="text-2xl md:text-4xl font-bold text-neutral-900 tracking-tighter leading-tight">
                             BeeYield Pollination Stories
                         </h2>
                         <p className="text-xl md:text-2xl text-neutral-600 font-medium leading-relaxed">
@@ -686,11 +686,11 @@ const PollinationServices = () => {
                 <div className="container mx-auto px-4 sm:px-6">
                     {/* Header */}
                     <div className="max-w-4xl mx-auto text-center mb-16 space-y-4">
-                        <Badge className="bg-[#1B9157]/15 text-[#1B9157] border-[#1B9157]/30 rounded-full px-4 py-1.5 text-xs font-black uppercase tracking-wider">
+                        <Badge className="bg-[#1B9157]/15 text-[#1B9157] border-[#1B9157]/30 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider">
                             <Sparkles className="w-3.5 h-3.5 mr-1.5 inline" />
                             105 Acres and Counting • Makueni County
                         </Badge>
-                        <h2 className="text-3xl md:text-5xl font-black text-neutral-900 tracking-tight leading-tight">
+                        <h2 className="text-3xl md:text-5xl font-bold text-neutral-900 tracking-tight leading-tight">
                             Crops We Pollinate: <br />
                             <span className="text-[#1B9157]">Voices From The Field</span>
                         </h2>
@@ -702,7 +702,7 @@ const PollinationServices = () => {
                                 </p>
                                 <div className="flex items-center gap-2 mt-1">
                                     <span className="text-xs font-bold text-[#1B9157]">Timothy Nduva</span>
-                                    <span className="text-[10px] text-neutral-500">• Founder & CEO</span>
+                                    <span className="text-xs text-neutral-500">• Founder & CEO</span>
                                 </div>
                             </div>
                         </div>
@@ -715,7 +715,7 @@ const PollinationServices = () => {
                     {/* Crops Grid (Using Authentic Photos from the Media Page) */}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 max-w-7xl mx-auto mb-20">
                         {/* Crop 1: Mangoes */}
-                        <div className="bg-card rounded-[2rem] overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
+                        <div className="bg-card rounded-2xl overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
                             <div className="relative aspect-[4/3] overflow-hidden">
                                 <img
                                     src="/images/pollination/mango-panicles-close-bloom.png"
@@ -736,7 +736,7 @@ const PollinationServices = () => {
                             </div>
                             <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                                 <div>
-                                    <h3 className="text-lg font-black text-foreground tracking-tight">Mangoes (Apple & Ngowe)</h3>
+                                    <h3 className="text-lg font-bold text-foreground tracking-tight">Mangoes (Apple & Ngowe)</h3>
                                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                                         Over 2,000 florets per panicle pollinated during morning anthesis to prevent premature flower drop.
                                     </p>
@@ -751,7 +751,7 @@ const PollinationServices = () => {
                         </div>
 
                         {/* Crop 2: Citrus & Oranges */}
-                        <div className="bg-card rounded-[2rem] overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
+                        <div className="bg-card rounded-2xl overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
                             <div className="relative aspect-[4/3] overflow-hidden">
                                 <img
                                     src="/images/pollination/orange-heavy-fruiting-branches.jpg"
@@ -772,7 +772,7 @@ const PollinationServices = () => {
                             </div>
                             <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                                 <div>
-                                    <h3 className="text-lg font-black text-foreground tracking-tight">Citrus & Orange Groves</h3>
+                                    <h3 className="text-lg font-bold text-foreground tracking-tight">Citrus & Orange Groves</h3>
                                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                                         High nectar flowers visited continuously to guarantee uniform fruit circumference and high sugar Brix.
                                     </p>
@@ -787,7 +787,7 @@ const PollinationServices = () => {
                         </div>
 
                         {/* Crop 3: Maize */}
-                        <div className="bg-card rounded-[2rem] overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
+                        <div className="bg-card rounded-2xl overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
                             <div className="relative aspect-[4/3] overflow-hidden">
                                 <img
                                     src="/images/pollination/maize-field-panorama-mountain.png"
@@ -808,7 +808,7 @@ const PollinationServices = () => {
                             </div>
                             <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                                 <div>
-                                    <h3 className="text-lg font-black text-foreground tracking-tight">Maize Anthesis & Tasseling</h3>
+                                    <h3 className="text-lg font-bold text-foreground tracking-tight">Maize Anthesis & Tasseling</h3>
                                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                                         Active pollen gathering during tasseling induces complete silk coverage and 100% cob tip kernel filling.
                                     </p>
@@ -823,7 +823,7 @@ const PollinationServices = () => {
                         </div>
 
                         {/* Crop 4: Mixed Fruit & Ecosystem Restoration */}
-                        <div className="bg-card rounded-[2rem] overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
+                        <div className="bg-card rounded-2xl overflow-hidden border border-border/70 shadow-md hover:shadow-xl transition-all duration-300 flex flex-col group">
                             <div className="relative aspect-[4/3] overflow-hidden">
                                 <img
                                     src="/images/pollination/mango-orange-farm-wide.jpg"
@@ -844,7 +844,7 @@ const PollinationServices = () => {
                             </div>
                             <div className="p-5 flex-1 flex flex-col justify-between space-y-3">
                                 <div>
-                                    <h3 className="text-lg font-black text-foreground tracking-tight">Restoration & Vegetables</h3>
+                                    <h3 className="text-lg font-bold text-foreground tracking-tight">Restoration & Vegetables</h3>
                                     <p className="text-xs text-muted-foreground mt-1 leading-relaxed">
                                         Drip-irrigated horticulture and agroforestry corridors supporting native biodiversity and year-round forage.
                                     </p>
@@ -862,7 +862,7 @@ const PollinationServices = () => {
                     {/* Verified Farmer Quotes */}
                     <div className="max-w-6xl mx-auto mb-16">
                         <div className="text-center mb-10">
-                            <h3 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+                            <h3 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                                 What Our Partner Farmers Say
                             </h3>
                             <p className="text-sm text-muted-foreground font-medium mt-1">
@@ -878,7 +878,7 @@ const PollinationServices = () => {
                                     "Being the first receiver of BeeYield's IoT disease and pollination devices in Kibarani has helped me truly understand bees. Seeing real-time colony health allowed us to time hive placement with bloom. Our mangoes, oranges, and citrus have never had such dense fruit set."
                                 </p>
                                 <div className="flex items-center gap-3 pt-4 border-t border-border/60">
-                                    <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-700 font-black text-sm shrink-0">
+                                    <div className="w-10 h-10 rounded-full bg-amber-500/15 border border-amber-400/30 flex items-center justify-center text-amber-700 font-bold text-sm shrink-0">
                                         FC
                                     </div>
                                     <div className="min-w-0">
@@ -912,7 +912,7 @@ const PollinationServices = () => {
                                     "Bees are very dear to my heart. Seeing them return and thrive across our 14 acres in Kavita has brought genuine ecological restoration to our land. Partnering with BeeYield has made me so happy—our soil is reviving, fruit set is up, and nature is flourishing."
                                 </p>
                                 <div className="flex items-center gap-3 pt-4 border-t border-border/60">
-                                    <div className="w-10 h-10 rounded-full bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-teal-700 font-black text-sm shrink-0">
+                                    <div className="w-10 h-10 rounded-full bg-teal-500/15 border border-teal-400/30 flex items-center justify-center text-teal-700 font-bold text-sm shrink-0">
                                         GK
                                     </div>
                                     <div className="min-w-0">
@@ -926,13 +926,13 @@ const PollinationServices = () => {
 
                     {/* Section CTAs */}
                     <div className="flex flex-col sm:flex-row justify-center items-center gap-4 w-full max-w-2xl mx-auto">
-                        <Button size="lg" className="w-full sm:w-auto max-w-full bg-[#1B9157] hover:bg-[#157746] text-white font-black rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 shadow-lg text-xs sm:text-sm whitespace-normal text-center" asChild>
+                        <Button size="lg" className="w-full sm:w-auto max-w-full bg-[#1B9157] hover:bg-[#157746] text-white font-bold rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 shadow-lg text-xs sm:text-sm whitespace-normal text-center" asChild>
                             <Link to="/media" className="flex items-center justify-center gap-2">
                                 <span>View All 105 Acres Photo Gallery & Media</span>
                                 <ArrowRight className="w-4 h-4 shrink-0" />
                             </Link>
                         </Button>
-                        <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border-2 border-neutral-300 text-neutral-900 hover:bg-neutral-50 font-black rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
+                        <Button size="lg" variant="outline" className="w-full sm:w-auto max-w-full border-2 border-neutral-300 text-neutral-900 hover:bg-neutral-50 font-bold rounded-2xl px-5 sm:px-8 h-auto min-h-12 sm:h-14 py-3 text-xs sm:text-sm whitespace-normal text-center" asChild>
                             <Link to="/contact">Request Pollination Assessment</Link>
                         </Button>
                     </div>
@@ -945,13 +945,13 @@ const PollinationServices = () => {
                 <div className="container mx-auto px-4">
                     <div className="text-center mb-20 space-y-4">
                         <Badge variant="outline" className="text-[#1B9157] border-green-300">FAQ</Badge>
-                        <h2 className="text-4xl md:text-6xl font-black tracking-tighter">Common <span className="text-[#1B9157]">Questions</span></h2>
+                        <h2 className="text-4xl md:text-6xl font-bold tracking-tighter">Common <span className="text-[#1B9157]">Questions</span></h2>
                     </div>
 
                     <div className="max-w-4xl mx-auto">
                         <Accordion type="single" collapsible className="w-full space-y-4">
                             <AccordionItem value="item-1" className="border-none bg-muted/30 px-8 rounded-3xl">
-                                <AccordionTrigger className="text-xl font-black hover:no-underline py-6">
+                                <AccordionTrigger className="text-xl font-bold hover:no-underline py-6">
                                     How does precision pollination differ from traditional beekeeping?
                                 </AccordionTrigger>
                                 <AccordionContent className="text-muted-foreground leading-relaxed font-medium text-base pb-6">
@@ -960,7 +960,7 @@ const PollinationServices = () => {
                             </AccordionItem>
 
                             <AccordionItem value="item-2" className="border-none bg-muted/30 px-8 rounded-3xl">
-                                <AccordionTrigger className="text-xl font-black hover:no-underline py-6">
+                                <AccordionTrigger className="text-xl font-bold hover:no-underline py-6">
                                     What results can farmers expect with BeeYield?
                                 </AccordionTrigger>
                                 <AccordionContent className="text-muted-foreground leading-relaxed font-medium text-base pb-6">
@@ -969,7 +969,7 @@ const PollinationServices = () => {
                             </AccordionItem>
 
                             <AccordionItem value="item-3" className="border-none bg-muted/30 px-8 rounded-3xl">
-                                <AccordionTrigger className="text-xl font-black hover:no-underline py-6">
+                                <AccordionTrigger className="text-xl font-bold hover:no-underline py-6">
                                     How many hives do I need for my crop?
                                 </AccordionTrigger>
                                 <AccordionContent className="text-muted-foreground leading-relaxed font-medium text-base pb-6">
@@ -978,7 +978,7 @@ const PollinationServices = () => {
                             </AccordionItem>
 
                             <AccordionItem value="item-4" className="border-none bg-muted/30 px-8 rounded-3xl">
-                                <AccordionTrigger className="text-xl font-black hover:no-underline py-6">
+                                <AccordionTrigger className="text-xl font-bold hover:no-underline py-6">
                                     Is BeeYield available in my region?
                                 </AccordionTrigger>
                                 <AccordionContent className="text-muted-foreground leading-relaxed font-medium text-base pb-6">
@@ -1031,7 +1031,7 @@ const PollinationServices = () => {
                 </div>
 
                 <div className="container mx-auto px-4 relative z-10 text-center space-y-12">
-                    <h2 className="text-4xl md:text-6xl font-black tracking-tighter leading-none text-neutral-900">
+                    <h2 className="text-4xl md:text-6xl font-bold tracking-tighter leading-none text-neutral-900">
                         Ready for <br /> Real <span className="text-[#1B9157]">Results?</span>
                     </h2>
                     <p className="text-2xl text-neutral-600 max-w-3xl mx-auto font-medium">
@@ -1040,7 +1040,7 @@ const PollinationServices = () => {
                     </p>
                     <div className="flex flex-wrap justify-center gap-6 w-full px-4">
                         <Link to="/contact" className="w-full sm:w-auto">
-                            <Button size="default" className="w-full sm:w-auto max-w-full bg-green-700 text-[#1A1A1A] hover:bg-green-800 text-base sm:text-xl font-black h-auto min-h-14 sm:h-16 py-4 px-6 sm:px-8 rounded-[2rem] shadow-2xl whitespace-normal text-center">
+                            <Button size="default" className="w-full sm:w-auto max-w-full bg-green-700 text-[#1A1A1A] hover:bg-green-800 text-base sm:text-xl font-bold h-auto min-h-14 sm:h-16 py-4 px-6 sm:px-8 rounded-2xl shadow-2xl whitespace-normal text-center">
                                 Get Your Custom Plan
                             </Button>
                         </Link>

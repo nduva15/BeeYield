@@ -55,7 +55,7 @@ export const CalibratedAlertsList: React.FC<CalibratedAlertsListProps> = ({
                     </div>
                     <div className="flex-1">
                         <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider bg-red-600 text-white">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider bg-red-600 text-white">
                                 EMERGENCY LEVEL 1
                             </span>
                             <span className="text-xs font-mono font-bold text-red-700 dark:text-red-300">
@@ -111,7 +111,7 @@ export const CalibratedAlertsList: React.FC<CalibratedAlertsListProps> = ({
                     className={cn(
                         "px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all border flex items-center gap-1.5",
                         selectedTier === 'tier2_warning'
-                            ? "bg-amber-500 text-black border-amber-600 shadow-xs font-black"
+                            ? "bg-amber-500 text-black border-amber-600 shadow-xs font-bold"
                             : "bg-card text-amber-700 dark:text-amber-400 border-amber-200 dark:border-amber-900/40 hover:bg-amber-50/50"
                     )}
                 >
@@ -180,7 +180,7 @@ export const CalibratedAlertsList: React.FC<CalibratedAlertsListProps> = ({
                                     <div className="space-y-1">
                                         <div className="flex items-center gap-2 flex-wrap">
                                             <span className={cn(
-                                                "px-2 py-0.5 rounded-full text-[9px] font-black uppercase tracking-wider",
+                                                "px-2 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider",
                                                 isCritical
                                                     ? "bg-red-600 text-white"
                                                     : isWarning

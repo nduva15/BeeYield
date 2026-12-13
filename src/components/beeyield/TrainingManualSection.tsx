@@ -463,14 +463,14 @@ export const TrainingManualSection: React.FC = () => {
               <div className="w-6 h-6 rounded-full bg-amber-100 flex items-center justify-center p-1">
                 <img src={BeeYieldLogo} alt="BeeYield Logo" className="w-full h-full object-contain" />
               </div>
-              <span className="text-xs font-black uppercase tracking-wider text-[#1B9157]">
+              <span className="text-xs font-bold uppercase tracking-wider text-[#1B9157]">
                 Official BeeYield Academy Resource
               </span>
               <span className="text-neutral-300">•</span>
               <span className="text-xs font-bold text-amber-700">Kenyan Apiculture Handbook</span>
             </div>
 
-            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black text-neutral-900 tracking-tight leading-[1.15] mb-6">
+            <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight leading-[1.15] mb-6">
               Modern Apiculture <span className="text-[#1B9157]">Training Manual</span> & Field Handbook
             </h2>
 
@@ -503,11 +503,11 @@ export const TrainingManualSection: React.FC = () => {
                             <img src={BeeYieldLogo} alt="BeeYield Full Logo" className="w-full h-full object-contain" />
                           </div>
                           <div>
-                            <span className="text-[10px] font-black uppercase tracking-widest text-[#F4D03F]">BeeYield</span>
+                            <span className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">BeeYield</span>
                             <p className="text-xs font-bold text-white/80">Apiculture Extension</p>
                           </div>
                         </div>
-                        <Badge className="bg-[#F4D03F] text-[#1A1A1A] font-black text-[10px] uppercase border-none px-2.5 py-1">
+                        <Badge className="bg-[#F4D03F] text-[#1A1A1A] font-bold text-xs uppercase border-none px-2.5 py-1">
                           2026 Edition
                         </Badge>
                       </div>
@@ -515,7 +515,7 @@ export const TrainingManualSection: React.FC = () => {
                       <span className="text-[11px] font-bold uppercase tracking-wider text-green-300">
                         Kenyan Field Guide
                       </span>
-                      <h3 className="text-2xl sm:text-3xl font-black text-white leading-tight tracking-tight mt-1 mb-3">
+                      <h3 className="text-2xl sm:text-3xl font-bold text-white leading-tight tracking-tight mt-1 mb-3">
                         Modern Beekeeping <span className="text-[#F4D03F]">Training Manual</span>
                       </h3>
                       <p className="text-xs text-white/70 leading-relaxed font-medium">
@@ -527,11 +527,11 @@ export const TrainingManualSection: React.FC = () => {
                     <div className="pt-6 border-t border-white/10 mt-6 space-y-3">
                       <div className="grid grid-cols-2 gap-2 text-[11px]">
                         <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
-                          <span className="text-white/40 block text-[9px] uppercase font-bold">Length</span>
+                          <span className="text-white/40 block text-[11px] uppercase font-bold">Length</span>
                           <span className="font-bold text-white">16 Master Pages</span>
                         </div>
                         <div className="bg-white/5 rounded-xl p-2.5 border border-white/10">
-                          <span className="text-white/40 block text-[9px] uppercase font-bold">Standard</span>
+                          <span className="text-white/40 block text-[11px] uppercase font-bold">Standard</span>
                           <span className="font-bold text-amber-300">KEBS & ISO 12824</span>
                         </div>
                       </div>
@@ -559,7 +559,7 @@ export const TrainingManualSection: React.FC = () => {
                     </Badge>
                   </div>
 
-                  <h3 className="text-2xl sm:text-3xl font-black text-neutral-900 leading-snug tracking-tight mb-4">
+                  <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 leading-snug tracking-tight mb-4">
                     The Definitive Field Reference for East African Beekeepers
                   </h3>
 
@@ -574,7 +574,7 @@ export const TrainingManualSection: React.FC = () => {
                         <Layers className="w-4 h-4 text-amber-700" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-neutral-900">Langstroth Hive Blueprint</h4>
+                        <h4 className="text-xs font-bold text-neutral-900">Langstroth Hive Blueprint</h4>
                         <p className="text-[11px] text-neutral-500 font-medium leading-relaxed">
                           Dimensions, queen excluder (4.2 mm), and clearer board bee escapes.
                         </p>
@@ -586,7 +586,7 @@ export const TrainingManualSection: React.FC = () => {
                         <Flower2 className="w-4 h-4 text-green-700" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-neutral-900">Toxic Flora Avoidance</h4>
+                        <h4 className="text-xs font-bold text-neutral-900">Toxic Flora Avoidance</h4>
                         <p className="text-[11px] text-neutral-500 font-medium leading-relaxed">
                           Crucial alerts on *Ricinus communis* & *Acokanthera schimperii*.
                         </p>
@@ -598,7 +598,7 @@ export const TrainingManualSection: React.FC = () => {
                         <ShieldCheck className="w-4 h-4 text-amber-700" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-neutral-900">Inspection & Smoker SOP</h4>
+                        <h4 className="text-xs font-bold text-neutral-900">Inspection & Smoker SOP</h4>
                         <p className="text-[11px] text-neutral-500 font-medium leading-relaxed">
                           Step-by-step frame inspection order and cool white smoke handling.
                         </p>
@@ -610,7 +610,7 @@ export const TrainingManualSection: React.FC = () => {
                         <Beaker className="w-4 h-4 text-green-700" />
                       </div>
                       <div>
-                        <h4 className="text-xs font-black text-neutral-900">KEBS Quality Standards</h4>
+                        <h4 className="text-xs font-bold text-neutral-900">KEBS Quality Standards</h4>
                         <p className="text-[11px] text-neutral-500 font-medium leading-relaxed">
                           Moisture &le;20%, Reducing Sugars &ge;65%, HMF &le;40 mg/kg limits.
                         </p>
@@ -624,7 +624,7 @@ export const TrainingManualSection: React.FC = () => {
                   <Button
                     size="lg"
                     onClick={() => setIsModalOpen(true)}
-                    className="h-14 px-7 bg-[#1B9157] hover:bg-green-700 text-white font-black rounded-2xl shadow-lg shadow-green-700/20 text-xs sm:text-sm flex items-center justify-center gap-2 group flex-1"
+                    className="h-14 px-7 bg-[#1B9157] hover:bg-green-700 text-white font-bold rounded-2xl shadow-lg shadow-green-700/20 text-xs sm:text-sm flex items-center justify-center gap-2 group flex-1"
                   >
                     <BookOpen className="w-4 h-4 text-amber-300 group-hover:scale-110 transition-transform" />
                     Read Interactive Handbook
@@ -634,7 +634,7 @@ export const TrainingManualSection: React.FC = () => {
                     size="lg"
                     asChild
                     variant="outline"
-                    className="h-14 px-6 border-2 border-neutral-200 hover:border-amber-400 hover:bg-amber-50/60 font-black rounded-2xl text-xs sm:text-sm text-neutral-800 flex items-center justify-center gap-2 flex-1"
+                    className="h-14 px-6 border-2 border-neutral-200 hover:border-amber-400 hover:bg-amber-50/60 font-bold rounded-2xl text-xs sm:text-sm text-neutral-800 flex items-center justify-center gap-2 flex-1"
                   >
                     <a
                       href={pdfUrl}
@@ -669,7 +669,7 @@ export const TrainingManualSection: React.FC = () => {
       {/* ========================================================================= */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-md p-2 sm:p-4 md:p-6 animate-in fade-in duration-300">
-          <div className="bg-[#FFF9F0] rounded-[28px] sm:rounded-[36px] w-full max-w-6xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden border border-amber-200/70">
+          <div className="bg-[#FFF9F0] rounded-2xl sm:rounded-[36px] w-full max-w-6xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden border border-amber-200/70">
             {/* Modal Top Header with Full BeeYield Logo */}
             <div className="px-5 sm:px-8 py-4 sm:py-5 bg-white border-b border-amber-100 flex items-center justify-between flex-shrink-0">
               <div className="flex items-center gap-3.5">
@@ -678,14 +678,14 @@ export const TrainingManualSection: React.FC = () => {
                 </div>
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-[#1B9157]">
+                    <span className="text-xs font-bold uppercase tracking-wider text-[#1B9157]">
                       BeeYield Apiculture Academy
                     </span>
-                    <Badge className="bg-amber-100 text-amber-800 text-[10px] font-bold border-none px-2 py-0.5">
+                    <Badge className="bg-amber-100 text-amber-800 text-xs font-bold border-none px-2 py-0.5">
                       Kenyan Handbook
                     </Badge>
                   </div>
-                  <h2 className="text-base sm:text-lg font-black text-neutral-900 tracking-tight line-clamp-1">
+                  <h2 className="text-base sm:text-lg font-bold text-neutral-900 tracking-tight line-clamp-1">
                     Modern Apiculture Training Manual & Field Guide
                   </h2>
                 </div>
@@ -754,7 +754,7 @@ export const TrainingManualSection: React.FC = () => {
                       <button
                         key={cat}
                         onClick={() => setActiveCategory(cat)}
-                        className={`text-[10px] font-bold px-2.5 py-1 rounded-lg transition-all whitespace-nowrap ${
+                        className={`text-xs font-bold px-2.5 py-1 rounded-lg transition-all whitespace-nowrap ${
                           activeCategory === cat
                             ? "bg-[#1B9157] text-white shadow-sm"
                             : "bg-neutral-100 text-neutral-600 hover:bg-neutral-200"
@@ -785,22 +785,22 @@ export const TrainingManualSection: React.FC = () => {
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span
-                            className={`text-[10px] font-black uppercase tracking-wider ${
+                            className={`text-xs font-bold uppercase tracking-wider ${
                               isSelected ? "text-[#1B9157]" : "text-neutral-400"
                             }`}
                           >
                             Module 0{chap.number} • {chap.category}
                           </span>
-                          <span className="text-[9px] font-mono text-neutral-400">{chap.pdfPages}</span>
+                          <span className="text-[11px] font-mono text-neutral-400">{chap.pdfPages}</span>
                         </div>
                         <h4
-                          className={`text-xs font-black leading-snug line-clamp-1 ${
+                          className={`text-xs font-bold leading-snug line-clamp-1 ${
                             isSelected ? "text-neutral-900" : "text-neutral-700"
                           }`}
                         >
                           {chap.title}
                         </h4>
-                        <p className="text-[10px] text-neutral-500 font-medium line-clamp-1 mt-0.5">
+                        <p className="text-xs text-neutral-500 font-medium line-clamp-1 mt-0.5">
                           {chap.shortDesc}
                         </p>
                       </div>
@@ -814,7 +814,7 @@ export const TrainingManualSection: React.FC = () => {
                 {/* Chapter Header */}
                 <div className="pb-6 border-b border-amber-200/60 mb-6">
                   <div className="flex items-center justify-between gap-2 mb-2">
-                    <Badge className="bg-[#1B9157] text-white text-[10px] font-black uppercase tracking-wider px-3 py-1">
+                    <Badge className="bg-[#1B9157] text-white text-xs font-bold uppercase tracking-wider px-3 py-1">
                       Module 0{currentChapter.number} • {currentChapter.category}
                     </Badge>
                     <span className="text-xs font-mono font-bold text-neutral-400">
@@ -822,7 +822,7 @@ export const TrainingManualSection: React.FC = () => {
                     </span>
                   </div>
 
-                  <h3 className="text-2xl sm:text-3xl font-black text-neutral-900 tracking-tight leading-tight mb-3">
+                  <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight leading-tight mb-3">
                     {currentChapter.title}
                   </h3>
 
@@ -830,7 +830,7 @@ export const TrainingManualSection: React.FC = () => {
                   <div className="p-4 rounded-2xl bg-amber-100/70 border border-amber-200 flex items-start gap-3">
                     <Sparkles className="w-5 h-5 text-amber-700 flex-shrink-0 mt-0.5" />
                     <div>
-                      <span className="text-[10px] font-black uppercase tracking-wider text-amber-800 block">
+                      <span className="text-xs font-bold uppercase tracking-wider text-amber-800 block">
                         Core Field Principle
                       </span>
                       <p className="text-xs sm:text-sm font-bold text-neutral-800 leading-snug">
@@ -848,7 +848,7 @@ export const TrainingManualSection: React.FC = () => {
 
                   {currentChapter.content.subsections.map((subsec, idx) => (
                     <div key={idx} className="space-y-4 bg-white rounded-3xl p-5 sm:p-6 border border-neutral-100 shadow-sm">
-                      <h4 className="text-base sm:text-lg font-black text-neutral-900 flex items-center gap-2">
+                      <h4 className="text-base sm:text-lg font-bold text-neutral-900 flex items-center gap-2">
                         <span className="w-2 h-2 rounded-full bg-[#1B9157]" />
                         {subsec.heading}
                       </h4>
@@ -898,7 +898,7 @@ export const TrainingManualSection: React.FC = () => {
                       {subsec.table && (
                         <div className="overflow-x-auto rounded-2xl border border-neutral-200 mt-4">
                           <table className="w-full text-left text-xs">
-                            <thead className="bg-neutral-100 text-neutral-700 uppercase font-black tracking-wider text-[10px]">
+                            <thead className="bg-neutral-100 text-neutral-700 uppercase font-bold tracking-wider text-xs">
                               <tr>
                                 {subsec.table.headers.map((th, thIdx) => (
                                   <th key={thIdx} className="py-3 px-4">
@@ -914,7 +914,7 @@ export const TrainingManualSection: React.FC = () => {
                                     <td
                                       key={cIdx}
                                       className={`py-3 px-4 ${
-                                        cIdx === 1 ? "font-black text-[#1B9157]" : "text-neutral-700"
+                                        cIdx === 1 ? "font-bold text-[#1B9157]" : "text-neutral-700"
                                       }`}
                                     >
                                       {cell}

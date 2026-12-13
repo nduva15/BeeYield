@@ -21,11 +21,11 @@ import { Badge } from '@/components/ui/badge';
 
 const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { label: string; value?: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void }) => (
     <label className="space-y-2">
-        <span className="text-[10px] font-black uppercase tracking-widest text-[#1A1A1A]">{label}</span>
+        <span className="text-xs font-bold uppercase tracking-wide text-[#1A1A1A]">{label}</span>
         <div className={cn(glass.input, "px-4 py-3 border-transparent bg-white/50")}>
             <div className="flex items-center justify-between gap-3">
-                <input type="number" value={value ?? ''} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-lg font-black text-[#1A1A1A] outline-none" />
-                {suffix && <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{suffix}</span>}
+                <input type="number" value={value ?? ''} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-lg font-bold text-[#1A1A1A] outline-none" />
+                {suffix && <span className="text-xs font-bold uppercase tracking-wide text-gray-400">{suffix}</span>}
             </div>
         </div>
     </label>
@@ -34,8 +34,8 @@ const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { l
 const RangeField = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => (
     <label className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-            <span className="text-[10px] font-black uppercase tracking-widest text-[#1A1A1A]">{label}</span>
-            <span className="text-[10px] font-black text-[#1B9157]">{Math.round(value * 100)}%</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-[#1A1A1A]">{label}</span>
+            <span className="text-xs font-bold text-[#1B9157]">{Math.round(value * 100)}%</span>
         </div>
         <input type="range" min="0.1" max="1" step="0.05" value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-[#1B9157]" />
     </label>
@@ -71,7 +71,7 @@ const PollinationCalcs: React.FC = () => {
                 {/* Parameters Panel */}
                 <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-primary/10')}>
                     <CardHeader className="border-b border-white/20">
-                        <CardTitle className="text-sm font-black text-[#1A1A1A] flex items-center gap-2">
+                        <CardTitle className="text-sm font-bold text-[#1A1A1A] flex items-center gap-2">
                             <Calculator className="w-4 h-4 text-primary" />
                             Parameters
                         </CardTitle>
@@ -110,8 +110,8 @@ const PollinationCalcs: React.FC = () => {
                             />
                             <label className="space-y-3">
                                 <div className="flex items-center justify-between gap-3">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-[#1A1A1A]">Weather Risk</span>
-                                    <span className="text-[10px] font-black text-[#1B9157]">{Math.round((calcInputs.weatherRisk || 0) * 100)}%</span>
+                                    <span className="text-xs font-bold uppercase tracking-wide text-[#1A1A1A]">Weather Risk</span>
+                                    <span className="text-xs font-bold text-[#1B9157]">{Math.round((calcInputs.weatherRisk || 0) * 100)}%</span>
                                 </div>
                                 <input type="range" min="0.05" max="0.6" step="0.05" value={calcInputs.weatherRisk} onChange={(event) => setCalcInputs(prev => ({ ...prev, weatherRisk: Number(event.target.value) }))} className="w-full accent-amber-500" />
                             </label>
@@ -127,8 +127,8 @@ const PollinationCalcs: React.FC = () => {
                                 <span className={glass.microLabel}>Effective Frames (Adjusted)</span>
                                 <Zap className="w-4 h-4 text-primary" />
                             </div>
-                            <p className="text-4xl font-black tracking-tighter text-primary">{metrics.effectiveFrames}</p>
-                            <p className="text-[10px] text-muted-foreground font-bold pt-1 border-t border-black/5 mt-2">
+                            <p className="text-4xl font-bold tracking-tighter text-primary">{metrics.effectiveFrames}</p>
+                            <p className="text-xs text-muted-foreground font-bold pt-1 border-t border-black/5 mt-2">
                                 Base frames: {metrics.totalFrames}
                             </p>
                         </CardContent>
@@ -141,7 +141,7 @@ const PollinationCalcs: React.FC = () => {
                                 <Activity className="w-4 h-4 text-[#1B9157]" />
                             </div>
                             <div className="flex items-end gap-2">
-                                <p className="text-4xl font-black tracking-tighter text-[#1B9157]">{metrics.effectiveFPA}</p>
+                                <p className="text-4xl font-bold tracking-tighter text-[#1B9157]">{metrics.effectiveFPA}</p>
                                 <p className="text-sm font-bold text-muted-foreground pb-1">/ {metrics.framesPerAcre} raw</p>
                             </div>
                         </CardContent>
@@ -156,7 +156,7 @@ const PollinationCalcs: React.FC = () => {
                         <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-primary/10')}>
                             <CardContent className="p-5 space-y-3">
                                 <div className="flex items-center justify-between"><span className={glass.microLabel}>{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                <p className={cn('text-3xl font-black tracking-tighter', item.tone)}>{item.value}</p>
+                                <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
                             </CardContent>
                         </Card>
                     ))}
@@ -165,8 +165,8 @@ const PollinationCalcs: React.FC = () => {
                         <CardContent className="p-6 space-y-4">
                             <div className="flex items-center justify-between gap-4">
                                 <div>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-primary">Recommendation</p>
-                                    <h3 className="mt-2 text-xl font-black tracking-tight">{metrics.recommendation}</h3>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-primary">Recommendation</p>
+                                    <h3 className="mt-2 text-xl font-bold tracking-tight">{metrics.recommendation}</h3>
                                 </div>
                                 {metrics.pollinationEfficacy < 60 ? <AlertTriangle className="w-8 h-8 text-amber-500" /> : <CheckCircle2 className="w-8 h-8 text-primary" />}
                             </div>
@@ -182,13 +182,13 @@ const PollinationCalcs: React.FC = () => {
             {/* Hive Inventory */}
             <div className="space-y-4 pt-6">
                 <div className="flex items-center justify-between">
-                    <h3 className="text-xl font-black tracking-tighter">Colony Inventory & Logic</h3>
+                    <h3 className="text-xl font-bold tracking-tighter">Colony Inventory & Logic</h3>
                     <button
                         onClick={() => setCalcInputs(prev => ({
                             ...prev,
                             hives: [...(prev.hives || []), { frameCount: 8, isStrong: true, isLarge: false }]
                         }))}
-                        className={cn(glass.btnSecondary, "text-[10px]")}
+                        className={cn(glass.btnSecondary, "text-xs")}
                     >
                         <Plus className="w-3.5 h-3.5 mr-1" /> Add Unit
                     </button>
@@ -206,8 +206,8 @@ const PollinationCalcs: React.FC = () => {
                             </button>
                             <CardContent className="p-4 space-y-3">
                                 <div className={glass.microLabel}>Unit #{idx + 1}</div>
-                                <div className="font-black text-2xl flex items-end gap-1">
-                                    {hive.frameCount} <span className="text-[10px] text-muted-foreground pb-1">FR</span>
+                                <div className="font-bold text-2xl flex items-end gap-1">
+                                    {hive.frameCount} <span className="text-xs text-muted-foreground pb-1">FR</span>
                                 </div>
                                 <div className="flex flex-col gap-2 pt-2">
                                     <button
@@ -217,7 +217,7 @@ const PollinationCalcs: React.FC = () => {
                                             if (newHives[idx]) newHives[idx].isStrong = !newHives[idx].isStrong;
                                             setCalcInputs(prev => ({ ...prev, hives: newHives }));
                                         }}
-                                        className={cn("w-full py-1.5 rounded-lg text-[9px] font-bold border transition-colors", hive.isStrong ? "bg-[#1B9157]/10 border-[#1B9157]/30 text-[#1B9157]" : "bg-transparent border-black/10 text-muted-foreground")}
+                                        className={cn("w-full py-1.5 rounded-lg text-[11px] font-bold border transition-colors", hive.isStrong ? "bg-[#1B9157]/10 border-[#1B9157]/30 text-[#1B9157]" : "bg-transparent border-black/10 text-muted-foreground")}
                                     >
                                         Strong Flight
                                     </button>
@@ -228,7 +228,7 @@ const PollinationCalcs: React.FC = () => {
                                             if (newHives[idx]) newHives[idx].isLarge = !newHives[idx].isLarge;
                                             setCalcInputs(prev => ({ ...prev, hives: newHives }));
                                         }}
-                                        className={cn("w-full py-1.5 rounded-lg text-[9px] font-bold border transition-colors", hive.isLarge ? "bg-[#1A1A1A] border-[#1A1A1A] text-white" : "bg-transparent border-black/10 text-muted-foreground")}
+                                        className={cn("w-full py-1.5 rounded-lg text-[11px] font-bold border transition-colors", hive.isLarge ? "bg-[#1A1A1A] border-[#1A1A1A] text-white" : "bg-transparent border-black/10 text-muted-foreground")}
                                     >
                                         Large Box
                                     </button>

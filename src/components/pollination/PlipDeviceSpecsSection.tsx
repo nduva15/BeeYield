@@ -125,7 +125,7 @@ export const PlipDeviceSpecsSection = () => {
             <div className="container mx-auto px-4">
                 {/* Header */}
                 <div className="text-center max-w-3xl mx-auto mb-16">
-                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                         BeeYield PLIP Device
                     </Badge>
                     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
@@ -159,7 +159,7 @@ export const PlipDeviceSpecsSection = () => {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: i * 0.08 }}
-                            className="rounded-[2rem] border border-neutral-100 bg-white p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:border-beeyield-green/20 transition-colors"
+                            className="rounded-2xl border border-neutral-100 bg-white p-7 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:border-beeyield-green/20 transition-colors"
                         >
                             <div className="inline-flex p-4 rounded-2xl bg-beeyield-green/10 text-beeyield-green mb-5">
                                 <Icon className="h-6 w-6" />
@@ -171,7 +171,7 @@ export const PlipDeviceSpecsSection = () => {
                 </div>
 
                 {/* Dashboard callout */}
-                <div className="max-w-5xl mx-auto mb-16 rounded-[2rem] bg-neutral-900 text-white p-8 md:p-10 grid md:grid-cols-3 gap-6">
+                <div className="max-w-5xl mx-auto mb-16 rounded-2xl bg-neutral-900 text-white p-8 md:p-10 grid md:grid-cols-3 gap-6">
                     <div className="md:col-span-1">
                         <LayoutDashboard className="h-7 w-7 text-beeyield-green mb-4" />
                         <h3 className="text-xl font-bold mb-2">Data & App</h3>

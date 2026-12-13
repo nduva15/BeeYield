@@ -42,7 +42,7 @@ class ErrorBoundary extends Component<Props, State> {
             Try Again
           </button>
           {this.state.error && (
-            <pre className="mt-6 p-4 bg-background border border-border rounded-lg text-[10px] text-muted-foreground text-left overflow-auto max-w-full max-h-[150px]">
+            <pre className="mt-6 p-4 bg-background border border-border rounded-lg text-xs text-muted-foreground text-left overflow-auto max-w-full max-h-[150px]">
               {this.state.error.message}
             </pre>
           )}

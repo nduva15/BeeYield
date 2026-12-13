@@ -126,7 +126,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
     return (
         <Dialog open={open} onOpenChange={handleOpenChange}>
             <DialogContent
-                className="max-w-4xl border border-border/ bg-card p-0 overflow-hidden rounded-[2rem] shadow-2xl outline-none"
+                className="max-w-4xl border border-border/ bg-card p-0 overflow-hidden rounded-2xl shadow-2xl outline-none"
                 onEscapeKeyDown={(event) => {
                     if (preventClose) event.preventDefault();
                 }}
@@ -141,11 +141,11 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                     <DialogHeader className="space-y-3 pr-8">
                         <div className="inline-flex items-center gap-2 px-3 py-1.5 bg-[#F4D03F]/10 rounded-xl border border-border/ w-fit">
                             <Cpu className="w-4 h-4 text-[#F4D03F]" />
-                            <span className="text-[11px] font-black tracking-wider text-[#F4D03F] uppercase">
+                            <span className="text-[11px] font-bold tracking-wider text-[#F4D03F] uppercase">
                                 {device ? 'Device update' : 'Device setup'}
                             </span>
                         </div>
-                        <DialogTitle className="text-3xl font-black tracking-tight text-foreground">
+                        <DialogTitle className="text-3xl font-bold tracking-tight text-foreground">
                             {device ? 'Refine device record' : 'Register new device'}
                         </DialogTitle>
                         <DialogDescription className="max-w-2xl text-xs font-bold text-muted-foreground leading-relaxed">
@@ -165,7 +165,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-2">
-                                        <Label htmlFor="add-device-code" className="text-[10px] font-black text-muted-foreground/70 ml-2">Hardware ID*</Label>
+                                        <Label htmlFor="add-device-code" className="text-xs font-bold text-muted-foreground/70 ml-2">Hardware ID*</Label>
                                         <div className="relative">
                                             <Network className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#F4D03F]/50" />
                                             <Input
@@ -175,13 +175,13 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                                                 placeholder="HUB-KIB-001"
                                                 value={deviceCode}
                                                 onChange={(e) => setDeviceCode(e.target.value)}
-                                                className={cn(glass.input, "h-11 pl-10 font-black tracking-wide")}
+                                                className={cn(glass.input, "h-11 pl-10 font-bold tracking-wide")}
                                             />
                                         </div>
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-black text-muted-foreground/70 ml-2">Device type</Label>
+                                        <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Device type</Label>
                                         <Select value={deviceType} onValueChange={(value: 'infield' | 'inland' | 'disease') => setDeviceType(value)}>
                                             <SelectTrigger id="add-device-type" aria-label="Device type" className={cn(glass.select, "h-11 bg-muted/")}>
                                                 <div className="flex items-center gap-2">
@@ -199,7 +199,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                                 </div>
 
                                 <div className="space-y-2">
-                                    <Label htmlFor="device-name" className="text-[10px] font-black text-muted-foreground/70 ml-2">Display name</Label>
+                                    <Label htmlFor="device-name" className="text-xs font-bold text-muted-foreground/70 ml-2">Display name</Label>
                                     <div className="relative">
                                         <Binary className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-[#F4D03F]/50" />
                                         <Input
@@ -212,7 +212,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                                             className={cn(glass.input, "h-11 pl-10")}
                                         />
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground px-2">
+                                    <p className="text-xs text-muted-foreground px-2">
                                         Leave blank to auto-name it from the hardware ID.
                                     </p>
                                 </div>
@@ -226,7 +226,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
 
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-black text-muted-foreground/70 ml-2">Location*</Label>
+                                        <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Location*</Label>
                                         <Select value={selectedApiaryId} onValueChange={setSelectedApiaryId}>
                                             <SelectTrigger id="add-device-apiary" aria-label="Location" className={cn(glass.select, "h-11 bg-muted/")}>
                                                 <div className="flex items-center gap-2">
@@ -245,7 +245,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                                     </div>
 
                                     <div className="space-y-2">
-                                        <Label className="text-[10px] font-black text-muted-foreground/70 ml-2">Hive</Label>
+                                        <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Hive</Label>
                                         <Select
                                             value={selectedHiveId}
                                             onValueChange={setSelectedHiveId}
@@ -279,19 +279,19 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
 
                                 <div className="space-y-3">
                                     <div className="rounded-2xl border border-border/ bg-card p-4">
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/70">Device</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70">Device</p>
                                         <p className="mt-1 text-sm font-bold text-foreground break-all">
                                             {deviceName.trim() || deviceCode.trim() || 'Unnamed device'}
                                         </p>
                                     </div>
                                     <div className="rounded-2xl border border-border/ bg-card p-4">
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/70">Type</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70">Type</p>
                                         <p className="mt-1 text-sm font-bold text-foreground capitalize">
                                             {deviceType === 'inland' ? 'Gateway' : deviceType === 'infield' ? 'Sensor' : 'Health monitor'}
                                         </p>
                                     </div>
                                     <div className="rounded-2xl border border-border/ bg-card p-4">
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground/70">Location</p>
+                                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground/70">Location</p>
                                         <div className="mt-1 flex items-start gap-2">
                                             <MapPin className="w-4 h-4 text-[#F4D03F] mt-0.5 shrink-0" />
                                             <p className="text-sm font-bold text-foreground">
@@ -327,7 +327,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                         <button
                             type="button"
                             onClick={() => handleOpenChange(false)}
-                            className={cn(glass.btnSecondary, "h-11 px-6 text-[11px] font-black")}
+                            className={cn(glass.btnSecondary, "h-11 px-6 text-[11px] font-bold")}
                             disabled={preventClose}
                         >
                             Cancel
@@ -335,7 +335,7 @@ const AddDeviceModal: React.FC<AddDeviceModalProps> = ({ open, onOpenChange, onS
                         <button
                             type="submit"
                             disabled={isSubmitting || !deviceCode.trim() || !selectedApiaryId}
-                            className={cn(glass.btnPrimary, "h-11 px-8 text-[11px] font-black shadow-xl shadow-[#F4D03F]/10")}
+                            className={cn(glass.btnPrimary, "h-11 px-8 text-[11px] font-bold shadow-xl shadow-[#F4D03F]/10")}
                         >
                             {isSubmitting ? (
                                 <RefreshCw className="w-4 h-4 animate-spin" />

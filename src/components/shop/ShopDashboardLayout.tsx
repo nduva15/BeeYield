@@ -93,7 +93,7 @@ const ShopDashboardLayout: React.FC<ShopDashboardLayoutProps> = ({
                         )}>
                             <LayoutGrid className="w-4 h-4 pointer-events-none" />
                         </div>
-                        <span className="text-[10px] mt-0.5 tracking-tight pointer-events-none select-none">Overview</span>
+                        <span className="text-xs mt-0.5 tracking-tight pointer-events-none select-none">Overview</span>
                     </button>
 
                     <button
@@ -110,7 +110,7 @@ const ShopDashboardLayout: React.FC<ShopDashboardLayoutProps> = ({
                         )}>
                             <Package className="w-4 h-4 pointer-events-none" />
                         </div>
-                        <span className="text-[10px] mt-0.5 tracking-tight pointer-events-none select-none">Orders</span>
+                        <span className="text-xs mt-0.5 tracking-tight pointer-events-none select-none">Orders</span>
                     </button>
 
                     <button
@@ -127,7 +127,7 @@ const ShopDashboardLayout: React.FC<ShopDashboardLayoutProps> = ({
                         <div className="p-1.5 rounded-lg bg-[#F4D03F] text-[#1A1A1A] shadow-xs group-hover:scale-105 transition-transform pointer-events-none">
                             <ShoppingBag className="w-4 h-4 pointer-events-none" />
                         </div>
-                        <span className="text-[10px] font-black mt-0.5 text-[#1A1A1A] tracking-tight pointer-events-none select-none">Shop</span>
+                        <span className="text-xs font-bold mt-0.5 text-[#1A1A1A] tracking-tight pointer-events-none select-none">Shop</span>
                     </button>
 
                     <button
@@ -144,7 +144,7 @@ const ShopDashboardLayout: React.FC<ShopDashboardLayoutProps> = ({
                         )}>
                             <Heart className="w-4 h-4 pointer-events-none" />
                         </div>
-                        <span className="text-[10px] mt-0.5 tracking-tight pointer-events-none select-none">Saved</span>
+                        <span className="text-xs mt-0.5 tracking-tight pointer-events-none select-none">Saved</span>
                     </button>
 
                     <button
@@ -161,7 +161,7 @@ const ShopDashboardLayout: React.FC<ShopDashboardLayoutProps> = ({
                         )}>
                             <Menu className="w-4 h-4 pointer-events-none" />
                         </div>
-                        <span className="text-[10px] mt-0.5 tracking-tight pointer-events-none select-none">Menu</span>
+                        <span className="text-xs mt-0.5 tracking-tight pointer-events-none select-none">Menu</span>
                     </button>
                 </nav>
             </main>

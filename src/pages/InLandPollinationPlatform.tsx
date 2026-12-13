@@ -51,7 +51,7 @@ const FeatureShowcaseSection = () => {
             <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-100 to-transparent" />
             <div className="container mx-auto px-4">
                 <div className="text-center max-w-3xl mx-auto mb-20">
-                    <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                    <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                         BeeYield PLIP Platform
                     </Badge>
                     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-6">
@@ -92,7 +92,7 @@ const FeatureShowcaseSection = () => {
                         transition={{ duration: 0.5 }}
                         className="relative"
                     >
-                        <div className="rounded-[2rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
+                        <div className="rounded-2xl overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
                             <div className="px-4 py-2.5 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
                                 <div className="flex items-center gap-1.5">
                                     <div className="w-2.5 h-2.5 rounded-full bg-beeyield-orange/80" />
@@ -102,7 +102,7 @@ const FeatureShowcaseSection = () => {
                                 <div className="text-[11px] font-mono text-neutral-500 font-medium truncate max-w-[220px]">
                                     app.beeyield.com/in-land
                                 </div>
-                                <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[9px] font-bold px-2 py-0.5">
+                                <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[11px] font-bold px-2 py-0.5">
                                     Live Platform
                                 </Badge>
                             </div>
@@ -124,7 +124,7 @@ const FeatureShowcaseSection = () => {
                             animate={{ opacity: 1, x: 0 }}
                             transition={{ duration: 0.4 }}
                         >
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-[10px]">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-4 py-1.5 font-semibold text-xs">
                                 {current.title}
                             </Badge>
                             <h3 className="text-2xl lg:text-3xl font-bold text-neutral-900 tracking-tight mb-6">
@@ -295,7 +295,7 @@ const InLandPollination = () => {
                             alt="BeeYield Logo"
                             className="h-24 md:h-36 w-auto mb-12 drop-shadow-2xl"
                         />
-                        <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-[10px] rounded-full backdrop-blur-sm">
+                        <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
                             In-Land Technology
                         </Badge>
                         <motion.h1
@@ -354,7 +354,7 @@ const InLandPollination = () => {
                             viewport={{ once: true }}
                             className="relative"
                         >
-                            <div className="relative rounded-[3rem] overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-900 group">
+                            <div className="relative rounded-2xl overflow-hidden shadow-[0_32px_64px_-16px_rgba(0,0,0,0.12)] aspect-square bg-neutral-900 group">
                                 <img
                                     src={BEEHUB_DEPLOYED}
                                     alt="BeeYield PLIP device deployed on active hive with bees"
@@ -362,11 +362,11 @@ const InLandPollination = () => {
                                     style={{ transitionDuration: '2000ms' }}
                                 />
                                 <div className="absolute inset-0 bg-gradient-to-t from-neutral-900 via-neutral-900/20 to-transparent" />
-                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-neutral-950/80 backdrop-blur-2xl rounded-[2rem] border border-white/15 shadow-2xl">
+                                <div className="absolute bottom-6 left-6 right-6 sm:bottom-10 sm:left-10 sm:right-10 p-6 sm:p-8 bg-neutral-950/80 backdrop-blur-2xl rounded-2xl border border-white/15 shadow-2xl">
                                     <div className="flex items-center gap-3 mb-4">
                                         <Quote className="w-5 h-5 text-beeyield-green shrink-0 fill-beeyield-green/20" />
                                         <div className="h-0.5 w-10 bg-beeyield-green" />
-                                        <span className="text-[10px] sm:text-xs font-bold uppercase tracking-wider text-beeyield-green">Timothy Nduva • Founder & CEO</span>
+                                        <span className="text-xs sm:text-xs font-bold uppercase tracking-wider text-beeyield-green">Timothy Nduva • Founder & CEO</span>
                                     </div>
                                     <p className="text-white text-base sm:text-lg md:text-xl font-bold leading-relaxed tracking-tight italic">
                                         “Pollination is mission-critical to fruit production, but it is still too often managed through assumption. Our goal is to make precision pollination scalable across crops and useful as a day-to-day production tool.”
@@ -376,7 +376,7 @@ const InLandPollination = () => {
                                         <div>
                                             <div className="font-bold text-white text-sm flex items-center gap-2">
                                                 Timothy Nduva
-                                                <span className="inline-flex items-center text-[10px] px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">Founder & CEO</span>
+                                                <span className="inline-flex items-center text-xs px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 font-semibold border border-emerald-500/30">Founder & CEO</span>
                                             </div>
                                             <div className="text-xs text-white/60">BeeYield Precision Pollination</div>
                                         </div>
@@ -390,7 +390,7 @@ const InLandPollination = () => {
 
                         <div className="space-y-12">
                             <div>
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-[10px]">
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-8 px-4 py-1.5 font-semibold text-xs">
                                     In-Land Solution
                                 </Badge>
                                 <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-8">
@@ -439,7 +439,7 @@ const InLandPollination = () => {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/carbon-fibre.png')] opacity-[0.02] pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-24">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Core Technology
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How Does PLIP Work?</h2>
@@ -455,13 +455,13 @@ const InLandPollination = () => {
                             initial={{ opacity: 0, y: 20 }}
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
-                            className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
+                            className="rounded-2xl overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
                                 <img src={BEEHUB_QUEEN_DETAIL} alt="BeeYield PLIP device with sensors and cables" className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield PLIP Device</Badge>
+                                <Badge className="bg-beeyield-green/10 text-beeyield-green border-none text-[11px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield PLIP Device</Badge>
                                 <p className="text-sm text-neutral-500 font-medium">Smart hive scale with LTE Cat-M1 / NB-IoT modem, 2×18650 batteries with solar MPPT charging, and up to 5 months autonomy.</p>
                             </div>
                         </motion.div>
@@ -470,13 +470,13 @@ const InLandPollination = () => {
                             whileInView={{ opacity: 1, y: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: 0.1 }}
-                            className="rounded-[2rem] overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
+                            className="rounded-2xl overflow-hidden border border-neutral-100 shadow-[0_20px_60px_rgba(0,0,0,0.08)] group"
                         >
                             <div className="aspect-[4/3] overflow-hidden bg-neutral-100">
                                 <img src={BEEHUB_SENSE_UNIT} alt="PLIP Sense expansion module" className="w-full h-full object-contain group-hover:scale-105 transition-transform duration-700 p-6 bg-neutral-50" />
                             </div>
                             <div className="p-6 bg-white">
-                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[9px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
+                                <Badge className="bg-amber-500/10 text-amber-700 border-amber-200 text-[11px] font-bold px-3 py-1 rounded-lg mb-3">BeeYield Sense · Coming Soon</Badge>
                                 <p className="text-sm text-neutral-500 font-medium">Upcoming BeeYield expansion module with extra T/RH sensors, industrial inputs, and flexible field add-ons.</p>
                             </div>
                         </motion.div>
@@ -490,7 +490,7 @@ const InLandPollination = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: index * 0.1 }}
-                                className="bg-white p-12 rounded-[2.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
+                                className="bg-white p-12 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group"
                             >
                                 <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                                     {item.icon}
@@ -523,7 +523,7 @@ const InLandPollination = () => {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-16 max-w-3xl mx-auto">
-                        <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Dashboard Features
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold tracking-tight mb-4 text-neutral-900">
@@ -534,9 +534,9 @@ const InLandPollination = () => {
                     <div className="max-w-6xl mx-auto space-y-4">
                         {/* Table Header */}
                         <div className="hidden md:grid md:grid-cols-3 gap-4 px-8 pb-4 border-b border-neutral-200">
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Metric</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">Technology Tracking</span>
-                            <span className="text-[10px] font-bold text-neutral-500 uppercase tracking-widest">In-Land Benefit</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Metric</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Technology Tracking</span>
+                            <span className="text-xs font-bold text-neutral-500 uppercase tracking-wide">In-Land Benefit</span>
                         </div>
 
                         {advantageTable.map((row, index) => (
@@ -569,7 +569,7 @@ const InLandPollination = () => {
             <section className="py-24 bg-white border-b border-neutral-100">
                 <div className="container mx-auto px-4 max-w-6xl">
                     <div className="text-center max-w-3xl mx-auto mb-14">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
                             Interactive Field Data
                         </Badge>
                         <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 tracking-tight mb-6">
@@ -604,7 +604,7 @@ const InLandPollination = () => {
                         transition={{ duration: 0.4 }}
                         className="relative mx-auto max-w-5xl mb-14"
                     >
-                        <div className="rounded-[2.5rem] overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
+                        <div className="rounded-2xl overflow-hidden shadow-[0_32px_64px_rgba(0,0,0,0.12)] border border-neutral-200/90 bg-white">
                             <div className="px-5 py-3 bg-neutral-100/80 border-b border-neutral-200/70 flex items-center justify-between">
                                 <div className="flex items-center gap-2">
                                     <div className="w-3 h-3 rounded-full bg-beeyield-orange/80" />
@@ -614,7 +614,7 @@ const InLandPollination = () => {
                                 <div className="text-xs font-mono text-neutral-500 font-medium">
                                     {currentInlandScreen.url}
                                 </div>
-                                <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-[10px] font-bold px-2.5 py-0.5">
+                                <Badge className="bg-beeyield-green/15 text-beeyield-green border-none text-xs font-bold px-2.5 py-0.5">
                                     {currentInlandScreen.badge}
                                 </Badge>
                             </div>
@@ -695,7 +695,7 @@ const InLandPollination = () => {
             <section className="py-32 bg-neutral-50 relative overflow-hidden" id="in-land-form">
                 <div className="absolute top-0 left-0 w-full h-px bg-gradient-to-r from-transparent via-neutral-200 to-transparent" />
                 <div className="container mx-auto px-4">
-                    <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-[3rem] shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
+                    <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
                         <PollinationContactForm
                             type="in_land"
                             title="Try BeeYield In-Land in your fields"
@@ -717,7 +717,7 @@ const InLandPollination = () => {
                         viewport={{ once: true }}
                         className="text-center mb-12"
                     >
-                        <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             The BeeYield Difference
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900">
@@ -731,9 +731,9 @@ const InLandPollination = () => {
                             whileInView={{ opacity: 1, scale: 1 }}
                             viewport={{ once: true }}
                             transition={{ delay: 0.1 }}
-                            className="bg-white/90 backdrop-blur-xl rounded-[2.5rem] border border-neutral-200 shadow-sm p-12 text-center group hover:shadow-md transition-all"
+                            className="bg-white/90 backdrop-blur-xl rounded-2xl border border-neutral-200 shadow-sm p-12 text-center group hover:shadow-md transition-all"
                         >
-                            <div className="text-7xl md:text-8xl font-black text-beeyield-green mb-4 tracking-tighter flex items-center justify-center">
+                            <div className="text-7xl md:text-8xl font-bold text-beeyield-green mb-4 tracking-tighter flex items-center justify-center">
                                 <Calculator className="h-20 w-20 text-beeyield-green" />
                             </div>
                             <div className="h-1 w-16 bg-beeyield-green/30 mx-auto mb-6 rounded-full" />
@@ -748,9 +748,9 @@ const InLandPollination = () => {
                             whileInView={{ opacity: 1, scale: 1 }}
                             viewport={{ once: true }}
                             transition={{ delay: 0.2 }}
-                            className="bg-white/90 backdrop-blur-xl rounded-[2.5rem] border border-neutral-200 shadow-sm p-12 text-center group hover:shadow-md transition-all"
+                            className="bg-white/90 backdrop-blur-xl rounded-2xl border border-neutral-200 shadow-sm p-12 text-center group hover:shadow-md transition-all"
                         >
-                            <div className="text-7xl md:text-8xl font-black text-amber-400 mb-4 tracking-tighter flex items-center justify-center">
+                            <div className="text-7xl md:text-8xl font-bold text-amber-400 mb-4 tracking-tighter flex items-center justify-center">
                                 <Shield className="h-20 w-20 text-amber-400" />
                             </div>
                             <div className="h-1 w-16 bg-amber-400/30 mx-auto mb-6 rounded-full" />
@@ -796,7 +796,7 @@ const InLandPollination = () => {
             <section className="py-24 lg:py-32 bg-gradient-to-b from-[#f0f7f0] to-[#e8f4e8] text-center relative overflow-hidden border-t border-emerald-100">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] opacity-10 pointer-events-none" />
                 <div className="container mx-auto px-4 max-w-3xl relative z-10">
-                    <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-[10px] rounded-full">
+                    <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-8 px-5 py-2 font-semibold text-xs rounded-full">
                         Ready to Transform Your Land?
                     </Badge>
                     <h2 className="text-4xl lg:text-5xl font-bold mb-8 text-neutral-900 tracking-tight">Ready to get more from your land?</h2>

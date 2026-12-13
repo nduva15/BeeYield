@@ -159,40 +159,40 @@ const Impact = () => {
               >
                 <div className="bg-[#14532d] text-white px-6 py-4 flex items-center justify-between gap-4">
                   <div className="flex items-center gap-3">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-black">
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-bold">
                       {pillar.number}
                     </span>
                     <h3 className="text-base md:text-lg font-bold tracking-tight">{pillar.category}</h3>
                   </div>
-                  <span className="hidden sm:inline-block text-[10px] font-bold uppercase tracking-widest text-emerald-200">
+                  <span className="hidden sm:inline-block text-xs font-bold uppercase tracking-wide text-emerald-200">
                     Category {pillar.number}
                   </span>
                 </div>
 
                 <CardContent className="p-6 grid md:grid-cols-2 lg:grid-cols-4 gap-5">
                   <div className="rounded-2xl bg-orange-50/70 border border-orange-200/70 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-orange-800 mb-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-orange-800 mb-2">
                       1. The Problem
                     </p>
                     <p className="text-xs text-neutral-700 leading-relaxed">{pillar.problem}</p>
                   </div>
 
                   <div className="rounded-2xl bg-neutral-50 border border-neutral-200/70 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-neutral-800 mb-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-neutral-800 mb-2">
                       2. Our Solution
                     </p>
                     <p className="text-xs text-neutral-700 leading-relaxed">{pillar.solution}</p>
                   </div>
 
                   <div className="rounded-2xl bg-sky-50/60 border border-sky-200/70 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-sky-900 mb-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-sky-900 mb-2">
                       3. Technology Deployed
                     </p>
                     <p className="text-xs text-neutral-700 leading-relaxed">{pillar.technology}</p>
                   </div>
 
                   <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-wider text-emerald-900 mb-2">
+                    <p className="text-xs font-bold uppercase tracking-wider text-emerald-900 mb-2">
                       4. What We Have Achieved
                     </p>
                     <p className="text-xs text-emerald-950 font-medium leading-relaxed">{pillar.achieved}</p>
@@ -242,7 +242,7 @@ const Impact = () => {
                 >
                   <div className="bg-[#14532d] text-white px-5 py-3.5 flex items-center justify-between gap-3">
                     <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-black">
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-bold">
                         {mod.number}
                       </span>
                       <span className="text-xs font-bold uppercase tracking-wider text-emerald-100 truncate">
@@ -260,7 +260,7 @@ const Impact = () => {
                       </div>
                       <p className="text-xs text-neutral-700 leading-relaxed">{mod.description}</p>
                       <div className="rounded-2xl bg-sky-50/70 border border-sky-200/70 p-3.5">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-sky-900 mb-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-sky-900 mb-1">
                           Technical Specifications
                         </p>
                         <p className="text-[11px] text-sky-950 leading-relaxed">{mod.specs}</p>
@@ -330,17 +330,17 @@ const Impact = () => {
               <div className="grid sm:grid-cols-3 gap-3">
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Radio className="h-5 w-5 text-beeyield-green mb-2" />
-                  <p className="text-xl font-black text-foreground">20</p>
+                  <p className="text-xl font-bold text-foreground">20</p>
                   <p className="text-xs text-muted-foreground font-medium">Apisense In-Hive IoT Devices (Temp, Humidity, Acoustics)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Sprout className="h-5 w-5 text-amber-600 mb-2" />
-                  <p className="text-xl font-black text-foreground">1</p>
+                  <p className="text-xl font-bold text-foreground">1</p>
                   <p className="text-xs text-muted-foreground font-medium">In-Land PLIP Field Station (Ambient &amp; Bloom)</p>
                 </div>
                 <div className="bg-card p-4 rounded-2xl border border-border shadow-xs">
                   <Scale className="h-5 w-5 text-blue-600 mb-2" />
-                  <p className="text-xl font-black text-foreground">2</p>
+                  <p className="text-xl font-bold text-foreground">2</p>
                   <p className="text-xs text-muted-foreground font-medium">Weight Scales</p>
                 </div>
               </div>

@@ -74,11 +74,11 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-bold uppercase tracking-wider text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
+              <span className="text-xs font-bold uppercase tracking-wider text-amber-600 bg-amber-500/10 px-2 py-0.5 rounded-full border border-amber-500/20">
                 Scanned Hardware Readings
               </span>
-              <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping" />
+              <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
                 Live Data Synced
               </span>
             </div>
@@ -125,7 +125,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-xl font-bold font-mono text-amber-600">
               {reading.temperature_c}°C
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               {reading.tempStatus}
             </p>
           </div>
@@ -141,7 +141,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-xl font-bold font-mono text-blue-600">
               {reading.humidity_pct}%
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               {reading.humidityStatus}
             </p>
           </div>
@@ -157,7 +157,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-xl font-bold font-mono text-emerald-600">
               {reading.weight_kg > 0 ? `${reading.weight_kg} kg` : "Ambient"}
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               {reading.weight_kg > 0 ? "Honey + Stores Net" : "No Load Cell"}
             </p>
           </div>
@@ -173,7 +173,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-xl font-bold font-mono text-purple-600">
               {reading.acoustic_hz} Hz
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               {reading.acousticStatus}
             </p>
           </div>
@@ -189,7 +189,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-xl font-bold font-mono text-foreground">
               {reading.battery_pct}%
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               Li-Po Solar Float: Nominal
             </p>
           </div>
@@ -205,7 +205,7 @@ export const RecentDeviceReadingsView: React.FC<RecentDeviceReadingsViewProps> =
             <span className="text-sm font-bold font-mono uppercase text-foreground">
               {reading.link_type} ({reading.signal_dbm} dBm)
             </span>
-            <p className="text-[10px] text-muted-foreground font-medium mt-0.5 leading-tight truncate">
+            <p className="text-xs text-muted-foreground font-medium mt-0.5 leading-tight truncate">
               Varroa: {reading.varroa_count} mite / 100 bees
             </p>
           </div>

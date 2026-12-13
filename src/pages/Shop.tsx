@@ -436,7 +436,7 @@ const ProductCard = memo(({
         }
       }}
       className={cn(
-        "group relative overflow-hidden border-none transition-all duration-500 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-[2.5rem] cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+        "group relative overflow-hidden border-none transition-all duration-500 shadow-premium hover:shadow-glow hover:shadow-primary/5 rounded-2xl cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
         "bg-card hover:bg-[#F9F7F2]"
       )}
     >
@@ -447,13 +447,13 @@ const ProductCard = memo(({
           category={product.category}
           badge={product.badge}
           className={cn(
-            "aspect-square m-2 rounded-[2rem] transition-all duration-700 group-hover:scale-105 group-hover:rotate-1",
+            "aspect-square m-2 rounded-2xl transition-all duration-700 group-hover:scale-105 group-hover:rotate-1",
             "bg-muted"
           )}
         />
 
         <div className="absolute top-8 right-8 z-30 animate-in fade-in zoom-in duration-1000 delay-300">
-          <Badge className="bg-[#FFF9F0]/90 backdrop-blur-sm text-primary border-primary/20 shadow-sm hover:bg-[#FFF9F0] transition-all flex items-center gap-1.5 px-3 py-1.5 rounded-full font-black text-[10px] tracking-wider">
+          <Badge className="bg-[#FFF9F0]/90 backdrop-blur-sm text-primary border-primary/20 shadow-sm hover:bg-[#FFF9F0] transition-all flex items-center gap-1.5 px-3 py-1.5 rounded-full font-bold text-xs tracking-wider">
             <ShieldCheck className="h-3.5 w-3.5" />
             Verified Quality
           </Badge>
@@ -463,7 +463,7 @@ const ProductCard = memo(({
         <div className="absolute bottom-8 right-8 z-30">
           <Badge
             className={cn(
-              "backdrop-blur-sm shadow-sm font-black text-[10px] tracking-wider px-3 py-1.5 rounded-full border",
+              "backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
               inStock
                 ? "bg-emerald-50/90 text-emerald-700 border-emerald-200"
                 : "bg-amber-50/90 text-amber-800 border-amber-200"
@@ -495,7 +495,7 @@ const ProductCard = memo(({
           {renderStars(product.rating, product.review_count)}
         </div>
 
-        <h3 className="text-2xl font-black text-foreground mb-2 group-hover:text-primary transition-colors line-clamp-1 flex items-center gap-2">
+        <h3 className="text-2xl font-bold text-foreground mb-2 group-hover:text-primary transition-colors line-clamp-1 flex items-center gap-2">
           {product.name}
         </h3>
         <p className="text-sm text-muted-foreground font-medium mb-3 line-clamp-2 leading-relaxed h-10">
@@ -506,7 +506,7 @@ const ProductCard = memo(({
         <div className="space-y-4">
           {!product.variants || product.variants.length === 0 ? (
             <div className="h-12 flex items-center px-4 bg-muted/30 rounded-xl">
-              <span className="text-[10px] font-black text-muted-foreground">No variants available</span>
+              <span className="text-xs font-bold text-muted-foreground">No variants available</span>
             </div>
           ) : product.variants.length > 1 ? (
             <div onClick={(e) => e.stopPropagation()}>
@@ -516,7 +516,7 @@ const ProductCard = memo(({
             >
               <SelectTrigger
                 type="button"
-                className="w-full h-12 bg-muted/30 border-none rounded-xl font-black text-[10px]"
+                className="w-full h-12 bg-muted/30 border-none rounded-xl font-bold text-xs"
                 aria-label={`Select edition for ${product.name}`}
               >
                 <SelectValue />
@@ -526,7 +526,7 @@ const ProductCard = memo(({
                   <SelectItem
                     key={v.id}
                     value={v.size}
-                    className="font-black text-[10px] focus:bg-primary focus:text-primary-foreground"
+                    className="font-bold text-xs focus:bg-primary focus:text-primary-foreground"
                   >
                     {v.size} · {formatPrice(v.price_kes)}
                   </SelectItem>
@@ -536,15 +536,15 @@ const ProductCard = memo(({
             </div>
           ) : (
             <div className="h-12 flex items-center px-4 bg-muted/30 rounded-xl">
-              <span className="text-[10px] font-black text-muted-foreground mr-2">Edition:</span>
-              <span className="text-xs font-black">{product.variants[0]?.size}</span>
+              <span className="text-xs font-bold text-muted-foreground mr-2">Edition:</span>
+              <span className="text-xs font-bold">{product.variants[0]?.size}</span>
             </div>
           )}
 
           <div className="flex items-center gap-3">
             <div className="flex-1">
-              <p className="text-[10px] font-black text-muted-foreground mb-0.5">Price</p>
-              <p className="text-2xl font-black text-foreground">
+              <p className="text-xs font-bold text-muted-foreground mb-0.5">Price</p>
+              <p className="text-2xl font-bold text-foreground">
                 {formatPrice(currentPrice)}
               </p>
             </div>
@@ -553,7 +553,7 @@ const ProductCard = memo(({
               <Button
                 type="button"
                 className={cn(
-                  "w-full h-12 rounded-2xl font-black text-[10px] transition-all duration-300 shadow-lg px-6",
+                  "w-full h-12 rounded-2xl font-bold text-xs transition-all duration-300 shadow-lg px-6",
                   !inStock
                     ? "bg-[#F9F7F2] text-slate-400 border border-slate-200 cursor-not-allowed shadow-none"
                     : "bg-primary text-primary-foreground hover:scale-[1.02] active:scale-[0.98] shadow-primary/20"
@@ -786,7 +786,7 @@ const Shop = () => {
         <div className="flex items-end justify-between gap-6 flex-wrap mb-8">
           <div className="space-y-1">
             <p className="text-sm font-semibold text-muted-foreground">BeeYield Shop</p>
-            <h1 className="text-3xl md:text-4xl font-black tracking-tighter text-foreground">
+            <h1 className="text-3xl md:text-4xl font-bold tracking-tighter text-foreground">
               Traceable <span className="text-[#F4D03F]">Honey</span>
             </h1>
             <p className="text-sm text-muted-foreground max-w-xl">
@@ -816,7 +816,7 @@ const Shop = () => {
               <ShoppingBag className="h-4 w-4 text-primary" />
               <span>Cart</span>
               {totalItems > 0 && (
-                <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-br from-beeyield-orange to-beeyield-gold text-[#17210d] text-[11px] font-black">
+                <span className="ml-0.5 inline-flex items-center justify-center min-w-[20px] h-5 px-1.5 rounded-full bg-gradient-to-br from-beeyield-orange to-beeyield-gold text-[#17210d] text-[11px] font-bold">
                   {totalItems}
                 </span>
               )}
@@ -857,7 +857,7 @@ const Shop = () => {
               type="button"
               onClick={() => setActiveCategory(cat.id)}
               className={cn(
-                "flex items-center gap-2 px-6 py-3 rounded-2xl font-black text-xs transition-all duration-300 border whitespace-nowrap",
+                "flex items-center gap-2 px-6 py-3 rounded-2xl font-bold text-xs transition-all duration-300 border whitespace-nowrap",
                 activeCategory === cat.id
                   ? "bg-primary text-primary-foreground border-primary shadow-lg shadow-primary/20 scale-105"
                   : "bg-card text-muted-foreground border-border/50 hover:bg-muted/50"
@@ -913,7 +913,7 @@ const Shop = () => {
 
         return (
           <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && handleCloseProduct()}>
-            <DialogContent className="max-w-4xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-0 rounded-[2rem] border border-border/60 shadow-2xl">
+            <DialogContent className="max-w-4xl w-[calc(100%-1.5rem)] max-h-[90vh] overflow-y-auto p-0 rounded-2xl border border-border/60 shadow-2xl">
               <div className="grid md:grid-cols-12 gap-0">
                 {/* Left Column — Product Image & Badges */}
                 <div className="md:col-span-5 bg-muted/30 p-5 sm:p-6 flex flex-col justify-between gap-4 relative">
@@ -943,7 +943,7 @@ const Shop = () => {
                     <div className="absolute bottom-4 right-4 z-20">
                       <Badge
                         className={cn(
-                          "backdrop-blur-sm shadow-sm font-black text-[10px] tracking-wider px-3 py-1.5 rounded-full border",
+                          "backdrop-blur-sm shadow-sm font-bold text-xs tracking-wider px-3 py-1.5 rounded-full border",
                           modalInStock
                             ? "bg-emerald-50/95 text-emerald-700 border-emerald-200"
                             : "bg-amber-50/95 text-amber-800 border-amber-200"
@@ -958,7 +958,7 @@ const Shop = () => {
 
                   {/* Quick Origin & Purity Summary */}
                   <div className="space-y-2 rounded-2xl bg-card/90 border border-border/60 p-4">
-                    <div className="flex items-center gap-2 text-xs font-black text-foreground">
+                    <div className="flex items-center gap-2 text-xs font-bold text-foreground">
                       <ShieldCheck className="h-4 w-4 text-emerald-600 shrink-0" />
                       <span>BeeYield Authenticity Guarantee</span>
                     </div>
@@ -976,7 +976,7 @@ const Shop = () => {
                         {selectedProduct.traceability_features.map((feat) => (
                           <span
                             key={feat}
-                            className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            className="inline-flex items-center gap-1 text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
                           >
                             <Check className="h-2.5 w-2.5" />
                             {feat}
@@ -993,12 +993,12 @@ const Shop = () => {
                     <div className="flex items-center gap-2 flex-wrap">
                       {renderStars(selectedProduct.rating, selectedProduct.review_count)}
                       {selectedProduct.badge && (
-                        <Badge variant="secondary" className="text-[10px] font-black rounded-full">
+                        <Badge variant="secondary" className="text-xs font-bold rounded-full">
                           {selectedProduct.badge}
                         </Badge>
                       )}
                     </div>
-                    <DialogTitle className="text-2xl sm:text-3xl font-black tracking-tight text-foreground">
+                    <DialogTitle className="text-2xl sm:text-3xl font-bold tracking-tight text-foreground">
                       {selectedProduct.name}
                     </DialogTitle>
                     <DialogDescription className="text-sm text-muted-foreground leading-relaxed">
@@ -1009,7 +1009,7 @@ const Shop = () => {
                   {/* Variant Selector + Price & Quantity */}
                   <div className="grid sm:grid-cols-2 gap-4 p-4 rounded-2xl bg-muted/30 border border-border/50">
                     <div className="space-y-1.5">
-                      <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">
+                      <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                         Size / Edition
                       </p>
                       {selectedProduct.variants && selectedProduct.variants.length > 1 ? (
@@ -1037,10 +1037,10 @@ const Shop = () => {
 
                     <div className="flex items-end justify-between gap-3">
                       <div>
-                        <p className="text-[10px] font-black uppercase tracking-wider text-muted-foreground mb-1">
+                        <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground mb-1">
                           Price
                         </p>
-                        <p className="text-2xl font-black text-foreground leading-none">
+                        <p className="text-2xl font-bold text-foreground leading-none">
                           {formatPrice(unitPrice * modalQuantity)}
                         </p>
                         {modalQuantity > 1 && (
@@ -1059,7 +1059,7 @@ const Shop = () => {
                         >
                           <Minus className="h-3.5 w-3.5" />
                         </button>
-                        <span className="w-7 text-center text-xs font-black">{modalQuantity}</span>
+                        <span className="w-7 text-center text-xs font-bold">{modalQuantity}</span>
                         <button
                           type="button"
                           onClick={() =>
@@ -1082,7 +1082,7 @@ const Shop = () => {
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-2">
                           <QrCode className="h-4 w-4 text-emerald-600" />
-                          <h4 className="text-sm font-black text-foreground">
+                          <h4 className="text-sm font-bold text-foreground">
                             Verify Product Before Purchase
                           </h4>
                         </div>
@@ -1098,7 +1098,7 @@ const Shop = () => {
                         size="sm"
                         onClick={handleVerifySelectedProduct}
                         disabled={verifyingProduct}
-                        className="rounded-xl bg-[#F4D03F] hover:bg-[#e8c330] text-[#17210d] font-black text-xs px-4 shadow-sm gap-1.5"
+                        className="rounded-xl bg-[#F4D03F] hover:bg-[#e8c330] text-[#17210d] font-bold text-xs px-4 shadow-sm gap-1.5"
                       >
                         {verifyingProduct ? (
                           <>
@@ -1124,11 +1124,11 @@ const Shop = () => {
                       {verifyBatchCode ? (
                         <>
                           <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
-                            <span className="text-muted-foreground block text-[10px]">Batch Code</span>
+                            <span className="text-muted-foreground block text-xs">Batch Code</span>
                             <span className="font-mono font-bold text-foreground">{verifyBatchCode}</span>
                           </div>
                           <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
-                            <span className="text-muted-foreground block text-[10px]">Hive / Jar Code</span>
+                            <span className="text-muted-foreground block text-xs">Hive / Jar Code</span>
                             <span className="font-mono font-bold text-foreground truncate block">
                               {variantBatchCode || selectedProduct.hive_code || "Kibwezi Verified"}
                             </span>
@@ -1146,13 +1146,13 @@ const Shop = () => {
                       ) : (
                         <>
                           <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
-                            <span className="text-muted-foreground block text-[10px]">Catalog SKU</span>
+                            <span className="text-muted-foreground block text-xs">Catalog SKU</span>
                             <span className="font-mono font-bold text-foreground">
                               BY-{selectedProduct.id.toUpperCase()}
                             </span>
                           </div>
                           <div className="rounded-xl bg-background/80 border border-border/50 px-3 py-2">
-                            <span className="text-muted-foreground block text-[10px]">Verification</span>
+                            <span className="text-muted-foreground block text-xs">Verification</span>
                             <span className="font-bold text-emerald-700 dark:text-emerald-400">
                               Official BeeYield Direct
                             </span>
@@ -1165,12 +1165,12 @@ const Shop = () => {
                     {verifiedTrace && (
                       <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-2.5 animate-in fade-in duration-200">
                         <div className="flex items-center justify-between gap-2 flex-wrap">
-                          <span className="inline-flex items-center gap-1.5 text-xs font-black text-emerald-800 dark:text-emerald-300">
+                          <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                             <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                             Authenticity Confirmed · {verifiedTrace.batch_code}
                           </span>
                           {verifiedTrace.blockchain_verified && (
-                            <Badge className="bg-emerald-600 text-white border-none text-[10px] font-bold">
+                            <Badge className="bg-emerald-600 text-white border-none text-xs font-bold">
                               Ledger Verified
                             </Badge>
                           )}
@@ -1221,7 +1221,7 @@ const Shop = () => {
 
                     {verifiedCatalogOnly && !verifiedTrace && (
                       <div className="rounded-xl bg-emerald-50/90 dark:bg-emerald-950/40 border border-emerald-300/70 dark:border-emerald-700/60 p-3.5 space-y-1.5 animate-in fade-in duration-200">
-                        <div className="flex items-center gap-1.5 text-xs font-black text-emerald-800 dark:text-emerald-300">
+                        <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                           <CheckCircle2 className="h-4 w-4 text-emerald-600" />
                           Verified Authentic BeeYield Product (SKU: BY-{selectedProduct.id.toUpperCase()})
                         </div>
@@ -1259,7 +1259,7 @@ const Shop = () => {
                       variant="outline"
                       disabled={!modalInStock}
                       onClick={() => handleAddToCart(selectedProduct, modalSize, modalQuantity)}
-                      className="h-12 rounded-2xl font-black text-xs border-primary/40 hover:bg-primary/10 gap-2"
+                      className="h-12 rounded-2xl font-bold text-xs border-primary/40 hover:bg-primary/10 gap-2"
                     >
                       <ShoppingCart className="h-4 w-4" />
                       <span>{modalInStock ? "Add to Cart" : "Sold Out"}</span>
@@ -1270,7 +1270,7 @@ const Shop = () => {
                       size="lg"
                       disabled={!modalInStock}
                       onClick={() => handleBuyNow(selectedProduct, modalSize, modalQuantity)}
-                      className="h-12 rounded-2xl font-black text-xs bg-beeyield-green hover:bg-emerald-700 text-white shadow-lg shadow-beeyield-green/25 gap-2"
+                      className="h-12 rounded-2xl font-bold text-xs bg-beeyield-green hover:bg-emerald-700 text-white shadow-lg shadow-beeyield-green/25 gap-2"
                     >
                       <CreditCard className="h-4 w-4" />
                       <span>Buy &amp; Checkout</span>
@@ -1310,7 +1310,7 @@ const Shop = () => {
             <div className="flex items-center gap-3">
               <div className="h-10 w-10 rounded-xl bg-beeyield-gold/20 text-beeyield-gold flex items-center justify-center relative shrink-0">
                 <ShoppingBag className="h-5 w-5" />
-                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-beeyield-gold text-[#17210d] text-[10px] font-black flex items-center justify-center">
+                <span className="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-beeyield-gold text-[#17210d] text-xs font-bold flex items-center justify-center">
                   {totalItems}
                 </span>
               </div>
@@ -1318,7 +1318,7 @@ const Shop = () => {
                 <p className="text-xs text-white/70 font-medium">
                   {totalItems} {totalItems === 1 ? "item" : "items"} in your cart
                 </p>
-                <p className="text-base font-black text-white leading-tight">
+                <p className="text-base font-bold text-white leading-tight">
                   {formatPrice(totalPrice)}
                 </p>
               </div>

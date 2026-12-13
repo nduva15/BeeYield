@@ -1261,12 +1261,12 @@ export default function YieldProjection({
 
           <div className="flex items-center gap-2">
             {isDeviceSynced ? (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">
                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                 Hardware Synced ({linkedDevice?.label || linkedDevice?.serial || "Active IoT Device"})
               </span>
             ) : (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold bg-muted text-muted-foreground border border-border">
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-muted text-muted-foreground border border-border">
                 <span className="w-1.5 h-1.5 rounded-full bg-gray-400" />
                 No Hardware Synced (Manual Data Mode)
               </span>
@@ -1364,12 +1364,12 @@ export default function YieldProjection({
                     : "No scale synced on this hive (Manual)"}
               </span>
               {isDeviceSynced ? (
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/10 text-emerald-600 border border-emerald-500/20 flex items-center gap-1">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                   SCALE SYNCED
                 </span>
               ) : (
-                <span className="px-2 py-0.5 rounded-full text-[9px] font-bold bg-muted text-muted-foreground border border-border">
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
                   MANUAL
                 </span>
               )}
@@ -1395,7 +1395,7 @@ export default function YieldProjection({
           <div>
             <label className="text-xs font-medium text-foreground mb-1 flex items-center justify-between">
               <span>Colony Available Date</span>
-              <span className="text-[10px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Date colonies enter site
               </span>
             </label>
@@ -1411,7 +1411,7 @@ export default function YieldProjection({
           <div>
             <label className="text-xs font-medium text-foreground mb-1 flex items-center justify-between">
               <span>Target Harvest / Pull Date</span>
-              <span className="text-[10px] text-muted-foreground font-mono">
+              <span className="text-xs text-muted-foreground font-mono">
                 Super pulling window
               </span>
             </label>
@@ -1447,7 +1447,7 @@ export default function YieldProjection({
                 {calc.effectiveFlowDays} days
               </span>
             </div>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Colonies on-site for {calc.daysAvailable} days during a {bloomDays}-day bloom window.
               Flow capture index: <strong>{(calc.availabilityFactor * 100).toFixed(0)}%</strong>.
             </p>
@@ -1485,7 +1485,7 @@ export default function YieldProjection({
                 onChange={(e) => setColonyStrength(Number(e.target.value))}
                 className="w-full accent-honey"
               />
-              <div className="flex justify-between text-[10px] text-muted-foreground mt-0.5">
+              <div className="flex justify-between text-xs text-muted-foreground mt-0.5">
                 <span>Weak (20%)</span>
                 <span>Standard (80%)</span>
                 <span>Hyper-Colony (120%)</span>
@@ -1498,7 +1498,7 @@ export default function YieldProjection({
                 <span className="font-semibold text-foreground flex items-center gap-1.5">
                   <Scale className="w-3.5 h-3.5 text-emerald-600" /> Net Scale Honey Surplus:
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Load Cell ({scaleWeightKg.toFixed(1)} kg) − Tare ({tareWeightKg.toFixed(1)} kg)
                 </span>
               </div>
@@ -1506,7 +1506,7 @@ export default function YieldProjection({
                 <span className="font-mono font-bold text-emerald-600 text-sm block">
                   {calc.currentSurplusKg.toFixed(1)} kg Net
                 </span>
-                <span className="text-[10px] text-emerald-700/80 dark:text-emerald-300 font-mono">
+                <span className="text-xs text-emerald-700/80 dark:text-emerald-300 font-mono">
                   +{calc.dailyDynamicsGainKg.toFixed(2)} kg/d influx
                 </span>
               </div>
@@ -1542,7 +1542,7 @@ export default function YieldProjection({
               onChange={(e) => setTempC(Number(e.target.value))}
               className="w-full accent-orange-500"
             />
-            <div className="flex justify-between text-[10px] text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>Too Cold (10°C)</span>
               <span className="text-emerald-600 font-semibold">Optimal Brood (34.5°C)</span>
               <span>Heat Stress (40°C)</span>
@@ -1565,7 +1565,7 @@ export default function YieldProjection({
               onChange={(e) => setHumidityPct(Number(e.target.value))}
               className="w-full accent-blue-500"
             />
-            <div className="flex justify-between text-[10px] text-muted-foreground">
+            <div className="flex justify-between text-xs text-muted-foreground">
               <span>Arid (20%)</span>
               <span className="text-emerald-600 font-semibold">Optimal Ripening (55-65%)</span>
               <span>Humid (95%)</span>
@@ -1591,7 +1591,7 @@ export default function YieldProjection({
               onChange={(e) => setScaleWeightKg(Number(e.target.value))}
               className="w-full accent-emerald-600"
             />
-            <div className="grid grid-cols-2 gap-2 pt-1 text-[10px]">
+            <div className="grid grid-cols-2 gap-2 pt-1 text-xs">
               <div>
                 <label className="text-muted-foreground block mb-0.5">Equipment Tare (kg)</label>
                 <input
@@ -1603,7 +1603,7 @@ export default function YieldProjection({
                   onChange={(e) => setTareWeightKg(Number(e.target.value))}
                   className="w-full h-7 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold"
                 />
-                <span className="text-[9px] text-muted-foreground">Boxes + brood cluster tare</span>
+                <span className="text-[11px] text-muted-foreground">Boxes + brood cluster tare</span>
               </div>
               <div>
                 <label className="text-muted-foreground block mb-0.5">Diurnal Influx (kg/d)</label>
@@ -1616,14 +1616,14 @@ export default function YieldProjection({
                   onChange={(e) => setScaleDailyGainKg(Number(e.target.value))}
                   className="w-full h-7 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold text-emerald-600"
                 />
-                <span className="text-[9px] text-muted-foreground">Load cell net daily delta</span>
+                <span className="text-[11px] text-muted-foreground">Load cell net daily delta</span>
               </div>
             </div>
           </div>
 
           {/* Barometric Pressure (hPa) */}
           <div className="pt-1">
-            <label className="text-[10px] text-muted-foreground mb-1 block flex items-center gap-1">
+            <label className="text-xs text-muted-foreground mb-1 block flex items-center gap-1">
               <Gauge className="w-3 h-3 text-honey" /> Barometric Pressure (hPa)
             </label>
             <input
@@ -1632,7 +1632,7 @@ export default function YieldProjection({
               onChange={(e) => setPressureHpa(Number(e.target.value))}
               className="w-full h-8 rounded-lg border border-border bg-background px-2.5 text-xs font-mono font-semibold text-foreground"
             />
-            <span className="text-[9px] text-muted-foreground mt-0.5 block">
+            <span className="text-[11px] text-muted-foreground mt-0.5 block">
               {pressureHpa >= 1012 ? "High (Clear Flight Window)" : pressureHpa >= 1007 ? "Normal Pressure" : "Low (Storm Risk)"}
             </span>
           </div>
@@ -1657,7 +1657,7 @@ export default function YieldProjection({
           {/* Secondary Weather (Wind & Rain) */}
           <div className="grid grid-cols-2 gap-3 pt-2">
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">
+              <label className="text-xs text-muted-foreground mb-1 block">
                 Wind Velocity (km/h)
               </label>
               <input
@@ -1668,7 +1668,7 @@ export default function YieldProjection({
               />
             </div>
             <div>
-              <label className="text-[10px] text-muted-foreground mb-1 block">
+              <label className="text-xs text-muted-foreground mb-1 block">
                 Precipitation (mm/d)
               </label>
               <input
@@ -1728,7 +1728,7 @@ export default function YieldProjection({
               <h3 className="text-sm font-display font-bold text-honey flex items-center gap-1.5">
                 <Sparkles className="w-4 h-4" /> Projected Crop Outcomes
               </h3>
-              <span className="text-[10px] font-bold text-muted-foreground">
+              <span className="text-xs font-bold text-muted-foreground">
                 {hivesCount} {hivesCount === 1 ? "Colony" : "Colonies"}
               </span>
             </div>
@@ -1736,46 +1736,46 @@ export default function YieldProjection({
             {/* 4 Stat Cards */}
             <div className="grid grid-cols-2 gap-2.5 mb-4">
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Harvest per Hive
                 </span>
                 <span className="text-2xl font-display font-bold text-emerald-600 block my-0.5">
                   {calc.seasonKg.toFixed(1)} <span className="text-xs font-bold">kg</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   {calc.currentSurplusKg.toFixed(1)}kg on scale + flow
                 </span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Total Apiary Crop
                 </span>
                 <span className="text-2xl font-display font-bold text-honey block my-0.5">
                   {Math.round(calc.totalKg).toLocaleString()}{" "}
                   <span className="text-xs font-bold">kg</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground">{hivesCount} hives total</span>
+                <span className="text-xs text-muted-foreground">{hivesCount} hives total</span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Scale Inflow Rate
                 </span>
                 <span className="text-xl font-display font-bold text-emerald-600 block my-0.5">
                   +{calc.dailyDynamicsGainKg.toFixed(2)} <span className="text-xs font-bold">kg/d</span>
                 </span>
-                <span className="text-[10px] text-muted-foreground">Diurnal data influx</span>
+                <span className="text-xs text-muted-foreground">Diurnal data influx</span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">
                   Gross Revenue
                 </span>
                 <span className="text-xl font-display font-bold text-emerald-600 block my-0.5">
                   KES {Math.round(calc.revenue).toLocaleString()}
                 </span>
-                <span className="text-[10px] text-muted-foreground">@ KES {pricePerKg}/kg</span>
+                <span className="text-xs text-muted-foreground">@ KES {pricePerKg}/kg</span>
               </div>
             </div>
 
@@ -1786,7 +1786,7 @@ export default function YieldProjection({
                   <Scale className="w-3.5 h-3.5 text-emerald-600" />
                   Cumulative Scale Honey Accumulation (kg)
                 </span>
-                <span className="text-[10px] text-muted-foreground font-mono">
+                <span className="text-xs text-muted-foreground font-mono">
                   Base Surplus: {calc.currentSurplusKg.toFixed(1)}kg → D{calc.effectiveFlowDays} ({calc.seasonKg.toFixed(1)}kg)
                 </span>
               </div>
@@ -1830,7 +1830,7 @@ export default function YieldProjection({
             <p className="leading-relaxed text-foreground/90">
               <strong>Scale Projection</strong> = <strong>Current Scale Surplus</strong> ({calc.currentSurplusKg.toFixed(1)} kg) + (<strong>Diurnal Scale Influx</strong> +{calc.dailyDynamicsGainKg.toFixed(2)} kg/d × <strong>{calc.effectiveFlowDays} Flow Days</strong>) = <strong>{calc.seasonKg.toFixed(1)} kg / colony</strong> (<strong>{Math.round(calc.totalKg).toLocaleString()} kg Apiary Total</strong>).
             </p>
-            <p className="text-[10px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Direct data from weight scales: Gross scale mass ({scaleWeightKg.toFixed(1)} kg) minus hardware tare ({tareWeightKg.toFixed(1)} kg). Completely driven by load-cell sensor measurements and diurnal hive dynamics with zero synthetic multipliers.
             </p>
           </div>
@@ -1865,7 +1865,7 @@ export default function YieldProjection({
             >
               <Boxes className="w-3.5 h-3.5 text-honey" />
               Apiaries & Device-Linked Hives
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-honey/15 text-honey font-bold">
+              <span className="text-xs px-1.5 py-0.5 rounded-full bg-honey/15 text-honey font-bold">
                 {apiaryHistoryList.length}
               </span>
             </button>
@@ -1881,7 +1881,7 @@ export default function YieldProjection({
             >
               <Clock className="w-3.5 h-3.5 text-muted-foreground" />
               Saved Projection Scenarios
-              <span className="text-[10px] px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-bold">
+              <span className="text-xs px-1.5 py-0.5 rounded-full bg-muted text-muted-foreground font-bold">
                 {runs.length}
               </span>
             </button>
@@ -2041,12 +2041,12 @@ export default function YieldProjection({
                                 <h5 className="text-xs font-bold text-foreground flex items-center gap-1.5">
                                   {hive.name}
                                   {hive.hive_code && (
-                                    <span className="font-mono text-[10px] text-muted-foreground font-normal">
+                                    <span className="font-mono text-xs text-muted-foreground font-normal">
                                       [{hive.hive_code}]
                                     </span>
                                   )}
                                 </h5>
-                                <div className="flex flex-wrap items-center gap-1.5 text-[10px] text-muted-foreground mt-0.5">
+                                <div className="flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground mt-0.5">
                                   <span>{hive.max_brood_frames} Brood Frames</span>
                                   {hive.queen_breeding_year && (
                                     <span>· {hive.queen_breeding_year} Queen</span>
@@ -2077,13 +2077,13 @@ export default function YieldProjection({
                                         {hive.device?.label || "Connected Hardware"}
                                       </span>
                                     </div>
-                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold bg-emerald-500/10 text-emerald-600">
+                                    <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[11px] font-bold bg-emerald-500/10 text-emerald-600">
                                       <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                       ONLINE
                                     </span>
                                   </div>
 
-                                  <div className="flex flex-wrap items-center justify-between text-[10px] text-muted-foreground pt-0.5">
+                                  <div className="flex flex-wrap items-center justify-between text-xs text-muted-foreground pt-0.5">
                                     <span className="font-mono">S/N: {hive.device?.serial}</span>
                                     <span className="capitalize">
                                       {hive.device?.link_type || "IoT Bus"}
@@ -2103,7 +2103,7 @@ export default function YieldProjection({
                                     <WifiOff className="w-3.5 h-3.5 text-muted-foreground" />
                                     <span>No hardware device synced</span>
                                   </div>
-                                  <span className="text-[10px] text-muted-foreground">
+                                  <span className="text-xs text-muted-foreground">
                                     Manual Data
                                   </span>
                                 </div>
@@ -2115,7 +2115,7 @@ export default function YieldProjection({
                               <div className="mb-2.5">
                                 <div className="grid grid-cols-4 gap-1.5 text-center">
                                   <div className="p-1.5 rounded-lg bg-background border border-border/70">
-                                    <span className="text-[9px] text-muted-foreground block">
+                                    <span className="text-[11px] text-muted-foreground block">
                                       Temp
                                     </span>
                                     <span className="text-xs font-mono font-bold text-foreground">
@@ -2126,7 +2126,7 @@ export default function YieldProjection({
                                   </div>
 
                                   <div className="p-1.5 rounded-lg bg-background border border-border/70">
-                                    <span className="text-[9px] text-muted-foreground block">
+                                    <span className="text-[11px] text-muted-foreground block">
                                       Humidity
                                     </span>
                                     <span className="text-xs font-mono font-bold text-foreground">
@@ -2137,7 +2137,7 @@ export default function YieldProjection({
                                   </div>
 
                                   <div className="p-1.5 rounded-lg bg-background border border-border/70">
-                                    <span className="text-[9px] text-muted-foreground block">
+                                    <span className="text-[11px] text-muted-foreground block">
                                       Pressure
                                     </span>
                                     <span className="text-xs font-mono font-bold text-foreground">
@@ -2148,7 +2148,7 @@ export default function YieldProjection({
                                   </div>
 
                                   <div className="p-1.5 rounded-lg bg-background border border-border/70">
-                                    <span className="text-[9px] text-muted-foreground block">
+                                    <span className="text-[11px] text-muted-foreground block">
                                       Scale Wt
                                     </span>
                                     <span className="text-xs font-mono font-bold text-emerald-600">
@@ -2158,7 +2158,7 @@ export default function YieldProjection({
                                     </span>
                                   </div>
                                 </div>
-                                <span className="text-[9px] text-muted-foreground block mt-1 text-right">
+                                <span className="text-[11px] text-muted-foreground block mt-1 text-right">
                                   Data recorded:{" "}
                                   {formatTimestamp(hive.latestMeasurement.recorded_at)}
                                 </span>
@@ -2167,7 +2167,7 @@ export default function YieldProjection({
 
                             {/* Past Extraction & Harvest History */}
                             {hive.harvestSummary && hive.harvestSummary.totalKg > 0 && (
-                              <div className="p-2 rounded-lg bg-honey/5 border border-honey/20 text-[10px] flex items-center justify-between text-muted-foreground mb-2">
+                              <div className="p-2 rounded-lg bg-honey/5 border border-honey/20 text-xs flex items-center justify-between text-muted-foreground mb-2">
                                 <span className="flex items-center gap-1 font-semibold text-honey">
                                   <Package className="w-3 h-3" /> Past Extractions:
                                 </span>
@@ -2189,7 +2189,7 @@ export default function YieldProjection({
                                   onClick={() =>
                                     setExpandedHiveHistoryId(isExpanded ? null : hive.id)
                                   }
-                                  className="w-full text-[10px] text-muted-foreground hover:text-foreground flex items-center justify-between py-0.5"
+                                  className="w-full text-xs text-muted-foreground hover:text-foreground flex items-center justify-between py-0.5"
                                 >
                                   <span>
                                     {isExpanded
@@ -2206,7 +2206,7 @@ export default function YieldProjection({
 
                                 {isExpanded && (
                                   <div className="mt-2 space-y-1 max-h-36 overflow-y-auto pr-1">
-                                    <table className="w-full text-[10px]">
+                                    <table className="w-full text-xs">
                                       <thead className="text-muted-foreground border-b border-border/40">
                                         <tr>
                                           <th className="text-left py-1">Time</th>

@@ -450,7 +450,7 @@ export function AddApiaryModal({
                 <h2 className="font-display text-base sm:text-lg font-bold text-white tracking-wide">
                   {initialApiary ? "Edit Apiary Site" : "Add Apiary Site"}
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider">
                   Step {step} of 3
                 </span>
               </div>
@@ -508,7 +508,7 @@ export function AddApiaryModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               1
             </span>
             <span>Station & Mode</span>
@@ -531,7 +531,7 @@ export function AddApiaryModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               2
             </span>
             <span>Location & GPS</span>
@@ -554,7 +554,7 @@ export function AddApiaryModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
             }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               3
             </span>
             <span>Flora & Capacity</span>
@@ -593,7 +593,7 @@ export function AddApiaryModal({
                     required
                     className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                   />
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     The canonical name identifying this apiary across weather hubs, hive registries,
                     and harvest manifests.
                   </p>
@@ -607,7 +607,7 @@ export function AddApiaryModal({
                     <Radio className="w-3.5 h-3.5 text-emerald-500" /> Operational Deployment Mode
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${
                       addMode === "with_devices"
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                         : "bg-stone-500/15 text-stone-500"
@@ -636,7 +636,7 @@ export function AddApiaryModal({
                       <div className="flex items-center justify-between">
                         <p className="font-bold text-xs text-foreground">With IoT Data</p>
                         {addMode === "with_devices" && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-emerald-600 text-white">
+                          <span className="text-[11px] font-bold px-1.5 py-0.2 rounded-full bg-emerald-600 text-white">
                             Active
                           </span>
                         )}
@@ -666,7 +666,7 @@ export function AddApiaryModal({
                       <div className="flex items-center justify-between">
                         <p className="font-bold text-xs text-foreground">Digital Journal Mode</p>
                         {addMode === "without_devices" && (
-                          <span className="text-[9px] font-black px-1.5 py-0.2 rounded-full bg-stone-700 text-white">
+                          <span className="text-[11px] font-bold px-1.5 py-0.2 rounded-full bg-stone-700 text-white">
                             Active
                           </span>
                         )}
@@ -1020,7 +1020,7 @@ export function AddApiaryModal({
                               });
                             }
                           }}
-                          className={`px-2.5 py-1 rounded-lg text-[10px] font-semibold transition-all border ${
+                          className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all border ${
                             isIncluded
                               ? "bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border-emerald-500/40 font-bold"
                               : "bg-card text-muted-foreground border-border hover:border-border/80"

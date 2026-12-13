@@ -75,16 +75,16 @@ function MetricCard(props: {
         <div className="flex h-full flex-col justify-between rounded-xl border border-border bg-card p-4 shadow-sm transition-all duration-300 hover:border-primary/40 group">
             <div className="flex items-start justify-between gap-3">
                 <div className="space-y-1">
-                    <p className={cn(glass.microLabel, "uppercase tracking-[0.1em]")}>{label}</p>
-                    <p className="text-2xl font-black tracking-tight text-foreground">{value}</p>
-                    {detail && <p className="text-[10px] font-bold text-muted-foreground/70 leading-tight">{detail}</p>}
+                    <p className={cn(glass.microLabel, "uppercase tracking-wide")}>{label}</p>
+                    <p className="text-2xl font-bold tracking-tight text-foreground">{value}</p>
+                    {detail && <p className="text-xs font-bold text-muted-foreground/70 leading-tight">{detail}</p>}
                 </div>
                 <div className={cn('rounded-xl p-2.5 transition-colors', accent || 'bg-muted/30 text-muted-foreground')}>
                     {React.cloneElement(icon as React.ReactElement, { className: 'w-4 h-4' })}
                 </div>
             </div>
             <div className="mt-4 flex items-center justify-between">
-                <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-[9px] font-black uppercase tracking-wider', sourceTone(source))}>
+                <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider', sourceTone(source))}>
                     {sourceLabel(source)}
                 </span>
                 <div className="h-1 w-1 rounded-full bg-border group-hover:bg-primary/40 transition-colors" />
@@ -182,12 +182,12 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                         <CloudSun className="w-4 h-4 text-primary" />
                     </div>
                     <div>
-                        <h3 className="text-[10px] font-black text-foreground uppercase tracking-widest">{title}</h3>
-                        <p className="text-[8px] font-bold text-primary">Operational Environmental Scan</p>
+                        <h3 className="text-xs font-bold text-foreground uppercase tracking-wide">{title}</h3>
+                        <p className="text-[11px] font-bold text-primary">Operational Environmental Scan</p>
                     </div>
                 </div>
                 <div className="hidden sm:flex items-center gap-2">
-                    <Badge variant="outline" className="bg-muted/30 text-[9px] font-bold py-0 h-6 border-border/">
+                    <Badge variant="outline" className="bg-muted/30 text-[11px] font-bold py-0 h-6 border-border/">
                         Open-Meteo Live Weather API
                     </Badge>
                 </div>
@@ -196,12 +196,12 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
             <div className="p-5 space-y-6">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
                     <div className="flex items-end gap-4 shrink-0">
-                        <p className="text-5xl font-black tracking-tighter text-foreground tabular-nums">
+                        <p className="text-5xl font-bold tracking-tighter text-foreground tabular-nums">
                             {formatTemperature(current?.temperature_c)}
                         </p>
                         <div className="mb-1.5 space-y-0.5">
-                            <p className="text-sm font-black text-foreground tracking-tight leading-none uppercase">{current?.condition || 'Analyzing...'}</p>
-                            <p className="text-[10px] font-bold text-muted-foreground/70">
+                            <p className="text-sm font-bold text-foreground tracking-tight leading-none uppercase">{current?.condition || 'Analyzing...'}</p>
+                            <p className="text-xs font-bold text-muted-foreground/70">
                                 Observed {formatTime(current?.last_observed_at)}
                             </p>
                         </div>
@@ -214,9 +214,9 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                                     key={`${point?.timestamp || 'hour'}-${index}`}
                                     className="min-w-[80px] rounded-xl border border-border bg-muted/10 p-2.5 text-center transition-all hover:bg-muted/20"
                                 >
-                                    <p className="text-[10px] font-bold text-muted-foreground/80 uppercase">{formatHour(point?.timestamp)}</p>
-                                    <p className="mt-1 text-lg font-black text-foreground tabular-nums">{formatTemperature(point?.temperature_c)}</p>
-                                    <p className="mt-1 text-[9px] font-black text-primary/70 uppercase truncate">{point?.condition || '---'}</p>
+                                    <p className="text-xs font-bold text-muted-foreground/80 uppercase">{formatHour(point?.timestamp)}</p>
+                                    <p className="mt-1 text-lg font-bold text-foreground tabular-nums">{formatTemperature(point?.temperature_c)}</p>
+                                    <p className="mt-1 text-[11px] font-bold text-primary/70 uppercase truncate">{point?.condition || '---'}</p>
                                 </div>
                             ))}
                         </div>
@@ -297,21 +297,21 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                     <div className="rounded-xl border border-border bg-muted/10 p-4 border-dashed">
                         <div className="flex items-center gap-2 text-foreground">
                             <Activity className="h-3.5 w-3.5 text-primary" />
-                            <p className="text-[10px] font-black uppercase tracking-widest">Ground-Truth Network</p>
+                            <p className="text-xs font-bold uppercase tracking-wide">Ground-Truth Network</p>
                         </div>
                         <div className="mt-3 flex flex-wrap gap-2">
                             {(summary?.linked_device_meta || []).length > 0 ? (
                                 summary?.linked_device_meta?.map((device) => (
                                     <span
                                         key={device.device_id}
-                                        className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-[10px] font-bold text-foreground shadow-sm"
+                                        className="inline-flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-1.5 text-xs font-bold text-foreground shadow-sm"
                                     >
                                         <div className={cn("w-1.5 h-1.5 rounded-full animate-pulse", device.status?.toLowerCase() === 'active' ? 'bg-primary' : 'bg-muted-foreground/30')} />
                                         {device.device_name}
                                     </span>
                                 ))
                             ) : (
-                                <span className="text-[10px] font-bold text-muted-foreground/50 italic">Edge IoT device data pending.</span>
+                                <span className="text-xs font-bold text-muted-foreground/50 italic">Edge IoT device data pending.</span>
                             )}
                         </div>
                     </div>

@@ -620,7 +620,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                 Private Harvest Ledger
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black font-display text-foreground tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground tracking-tight">
               Harvest Batches & Production Ledger
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
@@ -1081,13 +1081,13 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                       onClick={() => setExpanded(expanded === r.id ? null : r.id)}
                       className="flex flex-wrap items-center gap-3 text-left flex-1 min-w-0"
                     >
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
+                      <span className={`px-2 py-0.5 rounded-full border text-xs font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
                         {r.moisture_pct}% moisture
                       </span>
                       <span className="font-bold text-xs sm:text-sm text-foreground">{r.hive_label}</span>
                       <span className="text-xs text-muted-foreground font-mono">{r.batch}</span>
                       <span className="text-xs text-muted-foreground">{r.harvested_on}</span>
-                      <span className="text-xs text-honey font-black">{r.quantity_kg} kg</span>
+                      <span className="text-xs text-honey font-bold">{r.quantity_kg} kg</span>
                       <span className="text-xs text-muted-foreground hidden sm:inline">{r.honey_type}</span>
                     </button>
 
@@ -1126,32 +1126,32 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                     <div className="px-4 pb-4 pt-2 border-t border-border/60 bg-muted/20 space-y-3 text-xs">
                       <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
                         <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
+                          <span className="text-xs uppercase text-muted-foreground">Beekeeper</span>
                           <p className="font-bold text-foreground">{r.beekeeper || "Registered Beekeeper"}</p>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
+                          <span className="text-xs uppercase text-muted-foreground">Quality Grade</span>
                           <p className="font-bold text-foreground">{r.quality_grade}</p>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Color Classification</span>
+                          <span className="text-xs uppercase text-muted-foreground">Color Classification</span>
                           <p className="font-bold text-foreground">{r.color_grade}</p>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Botanical Florage</span>
+                          <span className="text-xs uppercase text-muted-foreground">Botanical Florage</span>
                           <p className="font-bold text-emerald-600 dark:text-emerald-400 truncate" title="Acacia, Neem, Maize, Mango & Forest Multifloral">
                             {(r as any).florage_type || (r as any).nectar_source || "Acacia, Neem, Maize, Mango & Forest Multifloral"}
                           </p>
                         </div>
                         <div>
-                          <span className="text-[10px] uppercase text-muted-foreground">Traceability Code</span>
+                          <span className="text-xs uppercase text-muted-foreground">Traceability Code</span>
                           <p className="font-mono font-bold text-honey">{r.traceability_code}</p>
                         </div>
                       </div>
 
                       {r.notes && (
                         <div className="p-3 rounded-lg bg-background border border-border">
-                          <span className="text-[10px] uppercase text-muted-foreground block mb-1">Extraction Notes</span>
+                          <span className="text-xs uppercase text-muted-foreground block mb-1">Extraction Notes</span>
                           <p className="text-foreground">{r.notes}</p>
                         </div>
                       )}
@@ -1159,7 +1159,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                       {r.actions && r.actions.length > 0 && (
                         <div className="flex flex-wrap gap-1.5">
                           {r.actions.map(act => (
-                            <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground flex items-center gap-1">
+                            <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-xs text-muted-foreground flex items-center gap-1">
                               <Check className="w-2.5 h-2.5 text-emerald-500" /> {act}
                             </span>
                           ))}
@@ -1218,7 +1218,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                     <div>
                       <div className="flex items-center gap-2">
                         <span className="font-bold text-sm text-foreground">{h.code}</span>
-                        <span className={`text-[10px] px-1.5 py-0.5 rounded font-semibold ${
+                        <span className={`text-xs px-1.5 py-0.5 rounded font-semibold ${
                           h.hasColony ? "bg-muted text-muted-foreground" : "bg-amber-500/10 text-amber-500 border border-amber-500/30"
                         }`}>
                           {h.hasColony ? `Rank #${idx + 1}` : "Standby Stand"}
@@ -1229,8 +1229,8 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                       </p>
                     </div>
                     <div className="text-right">
-                      <p className="font-mono font-black text-sm text-honey">{h.kg} kg</p>
-                      <p className="text-[10px] text-muted-foreground">{h.batches} batches</p>
+                      <p className="font-mono font-bold text-sm text-honey">{h.kg} kg</p>
+                      <p className="text-xs text-muted-foreground">{h.batches} batches</p>
                     </div>
                   </div>
 
@@ -1294,9 +1294,9 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                       <td className="py-3 px-3 font-bold text-foreground">{item.year} Season</td>
                       <td className="py-3 px-3 text-foreground">{item.honeyType}</td>
                       <td className="py-3 px-3 font-mono">{item.batches} extraction lots</td>
-                      <td className="py-3 px-3 font-mono font-black text-honey">{item.actualKg || item.kg} kg</td>
+                      <td className="py-3 px-3 font-mono font-bold text-honey">{item.actualKg || item.kg} kg</td>
                       <td className="py-3 px-3">
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                           Export Grade A (&lt;18%)
                         </span>
                       </td>
@@ -1319,7 +1319,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                     <td className="py-3 px-3 text-foreground">Cumulative Total</td>
                     <td className="py-3 px-3 text-foreground">Acacia, Neem, Maize, Mango & Forest Multifloral</td>
                     <td className="py-3 px-3 font-mono">{isTimothy ? "423 extraction lots" : `${stats.totalBatches} extraction lots`}</td>
-                    <td className="py-3 px-3 font-mono font-black text-honey text-sm">{isTimothy ? "843.0 kg" : `${stats.totalYield} kg`}</td>
+                    <td className="py-3 px-3 font-mono font-bold text-honey text-sm">{isTimothy ? "843.0 kg" : `${stats.totalYield} kg`}</td>
                     <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">100% KEBS Certified</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">{isTimothy ? "Timothy Nduva" : (profile?.full_name || "Apiary Ledger")}</td>
                   </tr>

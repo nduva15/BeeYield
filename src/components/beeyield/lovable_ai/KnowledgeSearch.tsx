@@ -127,7 +127,7 @@ export default function KnowledgeSearch({ isOpen, onClose, embedded = false }: {
             <div key={f.id} className="p-4 rounded-xl border border-border bg-card">
               <div className="flex items-start justify-between mb-1">
                 <div>
-                  <span className="text-[10px] uppercase text-muted-foreground mr-2">{f.category}</span>
+                  <span className="text-xs uppercase text-muted-foreground mr-2">{f.category}</span>
                   <span className="font-display text-base font-bold text-honey">{f.topic}</span>
                 </div>
                 <ConfBadge value={f.confidence} />
@@ -135,7 +135,7 @@ export default function KnowledgeSearch({ isOpen, onClose, embedded = false }: {
               <p className="text-sm text-foreground mb-2">{f.fact}</p>
               {f.citation && <p className="text-xs text-muted-foreground italic">— {f.citation}</p>}
               <div className="flex items-center justify-between mt-2">
-                <div className="flex gap-1 flex-wrap">{f.tags.map((t) => <span key={t} className="text-[10px] px-2 py-0.5 rounded-full bg-muted/50 text-muted-foreground">#{t}</span>)}</div>
+                <div className="flex gap-1 flex-wrap">{f.tags.map((t) => <span key={t} className="text-xs px-2 py-0.5 rounded-full bg-muted/50 text-muted-foreground">#{t}</span>)}</div>
                 <div className="flex gap-2 items-center">
                   {f.source_url && <a href={f.source_url} target="_blank" rel="noreferrer" className="text-xs text-primary flex items-center gap-1"><ExternalLink className="w-3 h-3" />source</a>}
                   {!f.is_default && <button onClick={() => del(f.id)} className="text-destructive"><Trash2 className="w-3 h-3" /></button>}
@@ -161,5 +161,5 @@ export default function KnowledgeSearch({ isOpen, onClose, embedded = false }: {
 
 function ConfBadge({ value }: { value: number }) {
   const tone = value >= 0.9 ? "text-emerald-500 border-emerald-500/40" : value >= 0.8 ? "text-honey border-honey/40" : "text-muted-foreground border-border";
-  return <span className={`text-[10px] px-2 py-0.5 rounded-full border ${tone}`}>conf {value.toFixed(2)}</span>;
+  return <span className={`text-xs px-2 py-0.5 rounded-full border ${tone}`}>conf {value.toFixed(2)}</span>;
 }

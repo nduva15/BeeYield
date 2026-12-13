@@ -191,7 +191,7 @@ export default function BlogsPage() {
                       : "bg-background/60 hover:bg-muted/80 border-border/50 text-muted-foreground hover:text-foreground"
                   }`}
                 >
-                  <span className="text-[10px] opacity-70">Article #{idx + 1}</span>
+                  <span className="text-xs opacity-70">Article #{idx + 1}</span>
                   <span className="line-clamp-2 leading-tight font-medium text-[11px]">{p.title}</span>
                 </button>
               ))}
@@ -213,7 +213,7 @@ export default function BlogsPage() {
               </span>
             </div>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-black text-foreground tracking-tight leading-tight">
+            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold text-foreground tracking-tight leading-tight">
               {activePost.title}
             </h1>
             <p className="text-lg sm:text-xl text-muted-foreground leading-relaxed font-normal">
@@ -250,7 +250,7 @@ export default function BlogsPage() {
                   key={idx}
                   className="bg-muted/40 border border-border/50 rounded-2xl p-4 text-center space-y-1 hover:border-emerald-500/30 transition-colors"
                 >
-                  <div className="text-2xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 tracking-tight">
+                  <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
                     {stat.value}
                   </div>
                   <div className="text-xs font-bold text-foreground">{stat.label}</div>
@@ -276,7 +276,7 @@ export default function BlogsPage() {
           </div>
 
           {/* Article Markdown Content */}
-          <article className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-black prose-headings:tracking-tight prose-a:text-emerald-500 hover:prose-a:underline prose-img:rounded-2xl">
+          <article className="prose prose-lg dark:prose-invert max-w-none prose-headings:font-bold prose-headings:tracking-tight prose-a:text-emerald-500 hover:prose-a:underline prose-img:rounded-2xl">
             <MarkdownRenderer content={activePost.content} />
           </article>
 
@@ -377,12 +377,12 @@ export default function BlogsPage() {
                         alt={post.title}
                         className="w-full h-full object-cover transition-transform group-hover:scale-105"
                       />
-                      <Badge className="absolute top-2 left-2 bg-black/70 text-white text-[10px] font-bold border-none">
+                      <Badge className="absolute top-2 left-2 bg-black/70 text-white text-xs font-bold border-none">
                         {post.category}
                       </Badge>
                     </div>
                     <div>
-                      <span className="text-[10px] text-muted-foreground">{post.readTime}</span>
+                      <span className="text-xs text-muted-foreground">{post.readTime}</span>
                       <h4 className="text-xs font-bold text-foreground line-clamp-2 group-hover:text-emerald-500 transition-colors mt-1">
                         {post.title}
                       </h4>
@@ -406,7 +406,7 @@ export default function BlogsPage() {
             <Badge className="bg-emerald-500/10 text-emerald-700 border-emerald-500/20 px-3 py-1 rounded-full text-[11px] sm:text-xs font-bold whitespace-normal text-center leading-snug">
               🌿 BeeYield Field Agronomy &amp; Pollination Journal
             </Badge>
-            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-black text-foreground tracking-tight leading-tight">
+            <h1 className="text-2xl sm:text-4xl lg:text-5xl font-bold text-foreground tracking-tight leading-tight">
               The Science of Precision{" "}
               <span className="text-emerald-600">Crop Pollination in Kenya</span>
             </h1>
@@ -457,7 +457,7 @@ export default function BlogsPage() {
                     className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-105"
                   />
                   <div className="absolute top-4 left-4">
-                    <Badge className="bg-amber-500 text-black font-black text-xs px-3 py-1 shadow-md">
+                    <Badge className="bg-amber-500 text-black font-bold text-xs px-3 py-1 shadow-md">
                       ⭐ Featured Dispatch
                     </Badge>
                   </div>
@@ -474,7 +474,7 @@ export default function BlogsPage() {
                     <span className="text-xs text-muted-foreground">• {filteredPosts[0].readTime}</span>
                   </div>
 
-                  <h2 className="text-2xl sm:text-3xl font-black text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors leading-tight">
+                  <h2 className="text-2xl sm:text-3xl font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors leading-tight">
                     {filteredPosts[0].title}
                   </h2>
 
@@ -495,7 +495,7 @@ export default function BlogsPage() {
                       />
                       <div>
                         <div className="text-xs font-bold text-foreground">{filteredPosts[0].author.name}</div>
-                        <div className="text-[10px] text-muted-foreground">{filteredPosts[0].displayDate}</div>
+                        <div className="text-xs text-muted-foreground">{filteredPosts[0].displayDate}</div>
                       </div>
                     </div>
 
@@ -536,7 +536,7 @@ export default function BlogsPage() {
                           {post.category}
                         </Badge>
                       </div>
-                      <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded text-[10px] font-medium">
+                      <div className="absolute bottom-3 right-3 bg-black/60 backdrop-blur-sm text-white px-2 py-0.5 rounded text-xs font-medium">
                         {post.readTime}
                       </div>
                     </div>
@@ -545,7 +545,7 @@ export default function BlogsPage() {
                       <div className="text-[11px] text-muted-foreground flex items-center gap-1.5">
                         <Calendar className="w-3 h-3" /> {post.displayDate}
                       </div>
-                      <h4 className="text-base font-black text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-2 leading-snug">
+                      <h4 className="text-base font-bold text-foreground group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors line-clamp-2 leading-snug">
                         {post.title}
                       </h4>
                       <p className="text-xs text-muted-foreground line-clamp-3 leading-relaxed">
@@ -593,7 +593,7 @@ export default function BlogsPage() {
               <Leaf className="w-7 h-7" />
             </div>
             <div className="space-y-2 max-w-2xl mx-auto">
-              <h2 className="text-2xl sm:text-3xl font-black text-foreground tracking-tight">
+              <h2 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
                 Ready to Maximize Fruit Set on Your Orchard?
               </h2>
               <p className="text-sm text-muted-foreground leading-relaxed">

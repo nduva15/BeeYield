@@ -1284,7 +1284,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                       />
                     )}
                   </svg>
-                  <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-[10px] font-mono text-amber-300">
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 rounded bg-black/70 px-1.5 py-0.5 text-xs font-mono text-amber-300">
                     IN: {inwardSide.toUpperCase()}
                   </span>
                 </div>
@@ -1362,7 +1362,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
                       {trackResult.in_count ?? 0}
                     </p>
-                    <p className="text-[10px] font-mono text-muted-foreground">
+                    <p className="text-xs font-mono text-muted-foreground">
                       {(trackResult.in_rate_bpm ?? 0).toFixed(1)} bees/min
                     </p>
                   </div>
@@ -1371,7 +1371,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     <p className="text-2xl font-bold text-sky-700 dark:text-sky-400">
                       {trackResult.out_count ?? 0}
                     </p>
-                    <p className="text-[10px] font-mono text-muted-foreground">
+                    <p className="text-xs font-mono text-muted-foreground">
                       {(trackResult.out_rate_bpm ?? 0).toFixed(1)} bees/min
                     </p>
                   </div>
@@ -1382,14 +1382,14 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                         ? `${Math.round(trackResult.pollen_foraging_ratio * 100)}%`
                         : 'N/A'}
                     </p>
-                    <p className="text-[10px] font-mono text-muted-foreground">
+                    <p className="text-xs font-mono text-muted-foreground">
                       {trackResult.pollen_carriers} pollen tracks
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-muted/20">
                     <p className="text-[11px] text-muted-foreground">Confirmed Tracks</p>
                     <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
-                    <p className="text-[10px] font-mono text-muted-foreground">
+                    <p className="text-xs font-mono text-muted-foreground">
                       {trackResult.guard_fanning_tracks ?? 0} guard/fan
                     </p>
                   </div>

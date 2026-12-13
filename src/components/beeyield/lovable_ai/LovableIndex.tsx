@@ -735,7 +735,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                 <History className="w-4 h-4" />
                 <span className="text-xs font-medium">History</span>
                 {conversations.length > 0 && (
-                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[#f59e0b] text-[10px] font-bold leading-none">
+                  <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-[#f59e0b] text-xs font-bold leading-none">
                     {conversations.length}
                   </span>
                 )}
@@ -1079,7 +1079,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
               science
             </p>
             <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground/80">
-              <span className="text-amber-400 font-semibold uppercase tracking-wider text-[10px]">Partners:</span>
+              <span className="text-amber-400 font-semibold uppercase tracking-wider text-xs">Partners:</span>
               <span className="text-foreground/80">Farmers</span>
               <span>•</span>
               <a href="https://apisense.ai/en" target="_blank" rel="noopener noreferrer" className="hover:text-amber-400 transition-colors">Apisense</a>

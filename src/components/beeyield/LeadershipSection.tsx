@@ -60,7 +60,7 @@ export const LeadershipSection: React.FC = () => (
           <Sparkles className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
           Press &amp; Media Contacts
         </Badge>
-        <h2 className="text-3xl md:text-5xl font-black text-foreground tracking-tight mt-4">
+        <h2 className="text-3xl md:text-5xl font-bold text-foreground tracking-tight mt-4">
           Our Leadership
         </h2>
         <p className="mt-3 text-base text-muted-foreground leading-relaxed">
@@ -72,10 +72,10 @@ export const LeadershipSection: React.FC = () => (
         {LEADERS.map((member) => (
           <div
             key={member.name}
-            className="group flex flex-col h-full bg-card rounded-[2.5rem] border border-border/80 hover:border-amber-500/40 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 overflow-hidden"
+            className="group flex flex-col h-full bg-card rounded-2xl border border-border/80 hover:border-amber-500/40 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 overflow-hidden"
           >
             {/* Media / Portrait View */}
-            <div className="relative aspect-[4/5] m-3.5 rounded-[2rem] overflow-hidden bg-muted/60 shadow-inner">
+            <div className="relative aspect-[4/5] m-3.5 rounded-2xl overflow-hidden bg-muted/60 shadow-inner">
               {member.image ? (
                 <img
                   src={member.image}
@@ -84,7 +84,7 @@ export const LeadershipSection: React.FC = () => (
                 />
               ) : (
                 <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-400 to-beeyield-green">
-                  <span className="text-6xl font-black text-white">
+                  <span className="text-6xl font-bold text-white">
                     {member.name.split(" ").map((n) => n[0]).join("")}
                   </span>
                 </div>
@@ -94,7 +94,7 @@ export const LeadershipSection: React.FC = () => (
 
               {/* Top Corner Pill Badges */}
               <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-                <Badge className="bg-background/90 text-foreground backdrop-blur-md border border-border/40 font-bold text-[10px] tracking-wider px-3 py-1 rounded-full shadow-sm">
+                <Badge className="bg-background/90 text-foreground backdrop-blur-md border border-border/40 font-bold text-xs tracking-wider px-3 py-1 rounded-full shadow-sm">
                   {member.department}
                 </Badge>
                 <span className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md text-white flex items-center justify-center shadow-sm opacity-90 group-hover:scale-110 transition-transform">
@@ -104,11 +104,11 @@ export const LeadershipSection: React.FC = () => (
 
               {/* Bottom Micro-Badge on Image */}
               <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-white text-[11px] font-medium pointer-events-none">
-                <span className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/95 font-semibold text-[10px] flex items-center gap-1.5 shadow-sm">
+                <span className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/95 font-semibold text-xs flex items-center gap-1.5 shadow-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   Active Co-Founder
                 </span>
-                <span className="text-[10px] font-bold text-white/90 bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full">
+                <span className="text-xs font-bold text-white/90 bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full">
                   Kibwezi, Kenya
                 </span>
               </div>
@@ -117,11 +117,11 @@ export const LeadershipSection: React.FC = () => (
             {/* Content Details Section Below Portrait */}
             <div className="p-6 pt-3 flex flex-col flex-1 justify-between">
               <div>
-                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-widest mb-1.5">
+                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide mb-1.5">
                   {member.role}
                 </p>
 
-                <h3 className="text-2xl font-black text-foreground tracking-tight group-hover:text-primary transition-colors flex items-center justify-between">
+                <h3 className="text-2xl font-bold text-foreground tracking-tight group-hover:text-primary transition-colors flex items-center justify-between">
                   <span>{member.name}</span>
                   <ArrowRight className="w-4 h-4 text-primary opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
                 </h3>
@@ -139,7 +139,7 @@ export const LeadershipSection: React.FC = () => (
                     <Badge
                       key={tag}
                       variant="secondary"
-                      className="text-[10px] font-semibold py-0.5 px-2.5 rounded-lg bg-muted text-muted-foreground border-none"
+                      className="text-xs font-semibold py-0.5 px-2.5 rounded-lg bg-muted text-muted-foreground border-none"
                     >
                       {tag}
                     </Badge>

@@ -41,7 +41,7 @@ export const PartnersMarquee = () => {
       <div className="absolute inset-0 bg-[radial-gradient(circle_at_top,_rgba(245,158,11,0.12),_transparent_55%)] pointer-events-none" />
       <div className="container mx-auto px-4 relative z-10">
         <div className="flex flex-col items-center text-center gap-3 mb-10 sm:mb-12">
-          <span className="text-[10px] md:text-xs uppercase tracking-[0.35em] text-muted-foreground">
+          <span className="text-xs md:text-xs uppercase tracking-wide text-muted-foreground">
             Partners
           </span>
           <h3 className="text-2xl md:text-3xl font-bold tracking-tight">

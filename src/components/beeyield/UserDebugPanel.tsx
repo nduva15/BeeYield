@@ -85,7 +85,7 @@ const UserDebugPanel: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">User ID:</span>
                             <div className="flex items-center gap-2">
-                                <code className="text-[10px] bg-muted/20 border border-slate-100 px-3 py-1 rounded-lg font-mono text-slate-600">
+                                <code className="text-xs bg-muted/20 border border-slate-100 px-3 py-1 rounded-lg font-mono text-slate-600">
                                     {user.id}
                                 </code>
                                 <Button
@@ -102,7 +102,7 @@ const UserDebugPanel: React.FC = () => {
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-slate-400 uppercase tracking-wider">Email:</span>
                             <div className="flex items-center gap-2">
-                                <code className="text-[10px] bg-muted/20 border border-slate-100 px-3 py-1 rounded-lg font-mono text-slate-600">
+                                <code className="text-xs bg-muted/20 border border-slate-100 px-3 py-1 rounded-lg font-mono text-slate-600">
                                     {user.email || 'Not set'}
                                 </code>
                                 {user.email && (
@@ -160,12 +160,12 @@ const UserDebugPanel: React.FC = () => {
 
                             {apiaries.length > 0 && (
                                 <div className="mt-6 pt-6 border-t border-slate-100">
-                                    <h4 className="text-[10px] font-bold text-slate-400 tracking-wider mb-4">Linked Apiaries:</h4>
+                                    <h4 className="text-xs font-bold text-slate-400 tracking-wider mb-4">Linked Apiaries:</h4>
                                     <div className="grid gap-2">
                                         {apiaries.map((apiary) => (
                                             <div key={apiary.id} className="text-sm font-bold text-slate-700 flex items-center justify-between p-3 bg-card border border-slate-50 rounded-lg">
                                                 <span>{apiary.name}</span>
-                                                <span className="text-[10px] text-slate-400">{apiary.hive_count || 0} Hives</span>
+                                                <span className="text-xs text-slate-400">{apiary.hive_count || 0} Hives</span>
                                             </div>
                                         ))}
                                     </div>
@@ -218,7 +218,7 @@ const UserDebugPanel: React.FC = () => {
                                                 setLoading(false);
                                             }
                                         }}
-                                        className="w-full bg-[#F4D03F] hover:bg-amber-600 text-foreground font-bold h-12 rounded-xl shadow-lg shadow-amber-500/20 tracking-wider text-[10px]"
+                                        className="w-full bg-[#F4D03F] hover:bg-amber-600 text-foreground font-bold h-12 rounded-xl shadow-lg shadow-amber-500/20 tracking-wider text-xs"
                                     >
                                         Claim BeeYield Apiary in Kibwezi Kenya
                                     </Button>

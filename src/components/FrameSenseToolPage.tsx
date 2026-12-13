@@ -412,7 +412,7 @@ export function FrameSenseToolPage({
             >
               <ChevronLeft className="w-6 h-6 stroke-[2.2] pointer-events-none select-none" />
             </button>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-sans">
               FrameSense
             </h2>
           </div>
@@ -837,7 +837,7 @@ export function FrameSenseToolPage({
             )}
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="font-black text-base sm:text-lg text-foreground">
+                <h3 className="font-bold text-base sm:text-lg text-foreground">
                   Comb Analysis Report
                 </h3>
                 <p className="text-xs text-muted-foreground font-mono">
@@ -856,32 +856,32 @@ export function FrameSenseToolPage({
             {/* Diagnostic Metrics 4-Box Grid matching NotesPage stats */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Worker Brood</span>
-                <span className="text-xl sm:text-2xl font-black text-honey">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Worker Brood</span>
+                <span className="text-xl sm:text-2xl font-bold text-honey">
                   {selectedReport.broodPct}%
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Concentric layout</span>
+                <span className="text-xs text-muted-foreground block">Concentric layout</span>
               </div>
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Honey Stores</span>
-                <span className="text-xl sm:text-2xl font-black text-blue-500">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Honey Stores</span>
+                <span className="text-xl sm:text-2xl font-bold text-blue-500">
                   {selectedReport.storesPct}%
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Capped nectar ring</span>
+                <span className="text-xs text-muted-foreground block">Capped nectar ring</span>
               </div>
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Comb Drawn</span>
-                <span className="text-xl sm:text-2xl font-black text-emerald-500">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Comb Drawn</span>
+                <span className="text-xl sm:text-2xl font-bold text-emerald-500">
                   {selectedReport.combSurfacePct}%
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Foundation coverage</span>
+                <span className="text-xs text-muted-foreground block">Foundation coverage</span>
               </div>
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Queen Cells</span>
-                <span className="text-xl sm:text-2xl font-black text-foreground">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Queen Cells</span>
+                <span className="text-xl sm:text-2xl font-bold text-foreground">
                   {selectedReport.queenCells}
                 </span>
-                <span className="text-[10px] text-emerald-500 font-semibold block">
+                <span className="text-xs text-emerald-500 font-semibold block">
                   Zero swarming risk
                 </span>
               </div>
@@ -1016,7 +1016,7 @@ export function FrameSenseToolPage({
                         {item.timestamp}
                       </span>
                       <div className="flex items-center gap-2">
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-[10px] font-bold">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-500 border border-emerald-500/30 text-xs font-bold">
                           <CheckCircle2 className="w-3 h-3 text-emerald-500" />
                           {item.status}
                         </span>
@@ -1033,15 +1033,15 @@ export function FrameSenseToolPage({
 
                     <div className="grid grid-cols-3 gap-2 text-center text-xs bg-muted/40 p-2 rounded-xl border border-border/50">
                       <div>
-                        <span className="text-muted-foreground text-[10px] block">Brood</span>
+                        <span className="text-muted-foreground text-xs block">Brood</span>
                         <span className="font-bold text-honey">{item.broodPct}%</span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground text-[10px] block">Honey</span>
+                        <span className="text-muted-foreground text-xs block">Honey</span>
                         <span className="font-bold text-blue-500">{item.storesPct}%</span>
                       </div>
                       <div>
-                        <span className="text-muted-foreground text-[10px] block">Comb Drawn</span>
+                        <span className="text-muted-foreground text-xs block">Comb Drawn</span>
                         <span className="font-bold text-emerald-500">{item.combSurfacePct}%</span>
                       </div>
                     </div>

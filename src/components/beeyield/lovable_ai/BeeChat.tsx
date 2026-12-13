@@ -544,7 +544,7 @@ export default function BeeChat() {
                 <History className="w-3.5 h-3.5 text-amber-500" />
                 <span className="hidden sm:inline">{copy.history}</span>
                 {sessions.length > 0 && (
-                  <span className="text-[10px] font-bold px-1.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <span className="text-xs font-bold px-1.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-400">
                     {sessions.length}
                   </span>
                 )}
@@ -593,7 +593,7 @@ export default function BeeChat() {
                         >
                           <div className="flex-1 min-w-0">
                             <p className="truncate">{s.title}</p>
-                            <p className="text-[10px] text-muted-foreground/80">
+                            <p className="text-xs text-muted-foreground/80">
                               {new Date(s.updatedAt).toLocaleDateString()} · {s.messages.length} msgs
                             </p>
                           </div>
@@ -722,7 +722,7 @@ export default function BeeChat() {
                     onClick={() => void send(s.prompt)}
                     className="group p-3.5 rounded-xl border border-border/80 bg-card hover:border-amber-500/50 hover:bg-amber-500/5 transition-all shadow-xs"
                   >
-                    <span className="block text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
+                    <span className="block text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400 mb-1">
                       {s.category}
                     </span>
                     <span className="block text-xs text-foreground/85 group-hover:text-foreground leading-snug">

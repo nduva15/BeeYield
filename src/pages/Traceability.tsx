@@ -570,12 +570,12 @@ const Traceability = () => {
       <div className="py-20 bg-[#FAF9F5] relative z-20 border-b border-neutral-100">
         <div className="container mx-auto px-6 lg:px-12">
           <div className="mx-auto max-w-5xl">
-            <Card className="border-none shadow-2xl overflow-hidden bg-[#FFF9F0]/95 backdrop-blur-md rounded-[2.5rem]">
+            <Card className="border-none shadow-2xl overflow-hidden bg-[#FFF9F0]/95 backdrop-blur-md rounded-2xl">
               <CardContent className="p-0">
                 {showScanner ? (
                   <div className="p-10">
                     <div className="mb-6 flex items-center justify-between">
-                      <h3 className="text-2xl font-black tracking-tight">Scan Honey QR</h3>
+                      <h3 className="text-2xl font-bold tracking-tight">Scan Honey QR</h3>
                       <Button variant="ghost" size="sm" onClick={() => setShowScanner(false)} className="rounded-full">
                         <X className="h-5 w-5" />
                       </Button>
@@ -588,7 +588,7 @@ const Traceability = () => {
                 ) : (
                   <div className="grid md:grid-cols-2">
                     <div className="p-10 flex flex-col justify-center border-b md:border-b-0 md:border-r border-slate-100">
-                      <h2 className="mb-4 text-3xl font-black tracking-tight">Verify Your Honey</h2>
+                      <h2 className="mb-4 text-3xl font-bold tracking-tight">Verify Your Honey</h2>
                       <p className="mb-8 text-muted-foreground">
                         Enter the unique batch code found on your jar label to inspect authenticated harvest records.
                       </p>
@@ -609,7 +609,7 @@ const Traceability = () => {
                         <Button
                           type="submit"
                           disabled={loading || !qrCode.trim()}
-                          className="w-full h-16 bg-amber-600 hover:bg-amber-700 text-white text-lg font-black rounded-2xl shadow-xl hover:shadow-amber-500/20 transition-all"
+                          className="w-full h-16 bg-amber-600 hover:bg-amber-700 text-white text-lg font-bold rounded-2xl shadow-xl hover:shadow-amber-500/20 transition-all"
                         >
                           {loading ? <Loader2 className="h-6 w-6 animate-spin" /> : "Verify Batch"}
                         </Button>
@@ -640,13 +640,13 @@ const Traceability = () => {
                       <div className="mb-6 w-20 h-20 bg-amber-100 rounded-3xl flex items-center justify-center">
                         <QrCode className="h-10 w-10 text-[#F4D03F]" />
                       </div>
-                      <h3 className="text-2xl font-black tracking-tight mb-4 text-[#1A1A1A]">Quick Scan</h3>
+                      <h3 className="text-2xl font-bold tracking-tight mb-4 text-[#1A1A1A]">Quick Scan</h3>
                       <p className="text-muted-foreground mb-8 text-sm">
                         Use your smartphone camera to instantly verify your honey's authenticity and see its full origin story.
                       </p>
                       <Button
                         variant="outline"
-                        className="w-full h-16 border-2 border-amber-500/20 hover:border-amber-500 text-[#F4D03F] font-black rounded-2xl transition-all"
+                        className="w-full h-16 border-2 border-amber-500/20 hover:border-amber-500 text-[#F4D03F] font-bold rounded-2xl transition-all"
                         onClick={() => setShowScanner(true)}
                       >
                         <Zap className="mr-2 h-5 w-5 fill-amber-500" />
@@ -678,7 +678,7 @@ const Traceability = () => {
                       <div className="absolute inset-0 bg-[#F4D03F] rounded-full blur-[120px] opacity-60"></div>
 
                       {/* High-Tech Scanner Visual */}
-                      <div className="relative h-56 w-56 mx-auto bg-neutral-900 rounded-[3rem] shadow-2xl flex items-center justify-center border border-[#F4D03F]/20 overflow-hidden group">
+                      <div className="relative h-56 w-56 mx-auto bg-neutral-900 rounded-2xl shadow-2xl flex items-center justify-center border border-[#F4D03F]/20 overflow-hidden group">
                         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,#15803d_0%,transparent_70%)] opacity-20"></div>
 
                         {/* Scanning Line */}
@@ -717,24 +717,24 @@ const Traceability = () => {
                     </div>
 
                     <div className="space-y-4">
-                      <h3 className="text-3xl font-black tracking-tight text-[#1A1A1A] italic">Verifying</h3>
-                      <p className="text-neutral-500 font-black text-[10px]">
+                      <h3 className="text-3xl font-bold tracking-tight text-[#1A1A1A] italic">Verifying</h3>
+                      <p className="text-neutral-500 font-bold text-xs">
                         Checking this batch
                       </p>
 
                       <div className="flex items-center justify-center gap-3 py-4">
                         <div className="h-px flex-1 bg-[#F4D03F]/10" />
-                        <span className="text-[10px] font-mono text-[#1B9157]">Checking…</span>
+                        <span className="text-xs font-mono text-[#1B9157]">Checking…</span>
                         <div className="h-px flex-1 bg-[#F4D03F]/10" />
                       </div>
 
                       <div className="grid grid-cols-2 gap-4">
                         <div className="bg-[#F9F7F2] backdrop-blur-md p-4 rounded-3xl border border-[#F4D03F]/20 text-left">
-                          <p className="text-[8px] font-black text-neutral-500 mb-1">Status</p>
+                          <p className="text-[11px] font-bold text-neutral-500 mb-1">Status</p>
                           <p className="text-xs font-mono font-bold text-[#1A1A1A]">Verifying</p>
                         </div>
                         <div className="bg-[#F9F7F2] backdrop-blur-md p-4 rounded-3xl border border-[#F4D03F]/20 text-left">
-                          <p className="text-[8px] font-black text-neutral-500 mb-1">Batch Key</p>
+                          <p className="text-[11px] font-bold text-neutral-500 mb-1">Batch Key</p>
                           <p className="text-xs font-mono font-bold text-[#1A1A1A]">{qrCode || "Pending"}</p>
                         </div>
                       </div>
@@ -743,7 +743,7 @@ const Traceability = () => {
                         <motion.div
                           animate={{ opacity: [0.5, 1, 0.5] }}
                           transition={{ duration: 1.5, repeat: Infinity }}
-                          className="flex items-center justify-center gap-3 text-[#1B9157] font-black text-[11px]"
+                          className="flex items-center justify-center gap-3 text-[#1B9157] font-bold text-[11px]"
                         >
                           <ShieldCheck className="h-4 w-4" />
                           Verified
@@ -756,7 +756,7 @@ const Traceability = () => {
             </AnimatePresence>
 
             <Dialog open={isModalOpen} onOpenChange={setIsModalOpen}>
-              <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0 bg-[#FFF9F0] rounded-[2rem] border-none shadow-2xl">
+              <DialogContent className="max-w-5xl max-h-[90vh] overflow-y-auto p-0 bg-[#FFF9F0] rounded-2xl border-none shadow-2xl">
                 <div className="sticky top-0 right-0 z-50 flex justify-end p-4">
                   <Button variant="ghost" size="icon" onClick={() => setIsModalOpen(false)} className="rounded-full bg-[#FFF9F0]/80 backdrop-blur-md hover:bg-[#FFF9F0] text-[#1A1A1A] shadow-lg">
                     <X className="h-5 w-5" />
@@ -777,7 +777,6 @@ const Traceability = () => {
 
                     <div className="flex flex-col md:flex-row items-center justify-center gap-8 md:gap-16 mb-12 relative z-10">
                       <div className="relative group scale-110">
-                        <div className="absolute -inset-6 bg-[#F4D03F] rounded-full blur-3xl opacity-0 group-hover:opacity-100 transition-opacity animate-pulse"></div>
                         <img src={LOGO} alt="BeeYield Logo" className="h-32 md:h-40 object-contain relative z-10 hover:scale-110 transition-transform duration-500 filter drop-shadow-2xl" />
                       </div>
 
@@ -797,7 +796,7 @@ const Traceability = () => {
                       <ShieldCheck className="mr-1.5 h-4 w-4" /> {textOrMissing(traceData?.verification_status, "Verification pending")}
                     </Badge>
 
-                    <h2 className="text-3xl font-black text-neutral-900 tracking-tight">BeeYield Trace Report</h2>
+                    <h2 className="text-3xl font-bold text-neutral-900 tracking-tight">BeeYield Trace Report</h2>
                     <p className="text-neutral-600 font-medium">Batch: <span className="text-[#1B9157] font-bold">{traceData?.batch_code}</span> • <span className="text-amber-700 font-bold text-xs uppercase tracking-wider">2026 60 kg Season • Verified Pure Honey</span></p>
                     {traceData && (
                       <div className="mt-4 flex justify-center">
@@ -834,12 +833,12 @@ const Traceability = () => {
                   </div>
 
                   {/* Mission Story Section */}
-                  <div className="bg-[#F9F7F2] rounded-[2.5rem] p-8 md:p-10 mb-12">
+                  <div className="bg-[#F9F7F2] rounded-2xl p-8 md:p-10 mb-12">
                     <div className="flex items-center gap-3 mb-6">
                       <div className="h-12 w-12 rounded-2xl bg-orange-100 flex items-center justify-center">
                         <Leaf className="h-6 w-6 text-orange-600" />
                       </div>
-                      <h3 className="text-2xl font-black tracking-tight">The BeeYield Story</h3>
+                      <h3 className="text-2xl font-bold tracking-tight">The BeeYield Story</h3>
                     </div>
 
                     <div className="hidden space-y-4 text-lg text-neutral-800 leading-relaxed font-medium">
@@ -865,7 +864,7 @@ const Traceability = () => {
 
                     <div className="grid gap-4 md:grid-cols-3 pt-6 border-t border-slate-200 mt-6 md:mt-8">
                       <div className="rounded-3xl border border-emerald-200 bg-white/80 p-5">
-                        <p className="text-[10px] font-black tracking-[0.18em] text-[#1B9157] uppercase mb-2">50/50 Harvest</p>
+                        <p className="text-xs font-bold tracking-wide text-[#1B9157] uppercase mb-2">50/50 Harvest</p>
                         <p className="text-sm text-slate-700 leading-relaxed">
                           {(() => {
                             const val = conservationFacts.find((item) => item.label.toLowerCase().includes("reserve") || item.label.toLowerCase().includes("50/50"))?.value;
@@ -876,12 +875,12 @@ const Traceability = () => {
                         </p>
                       </div>
                       <div className="rounded-3xl border border-amber-200 bg-white/80 p-5">
-                        <p className="text-[10px] font-black tracking-[0.18em] text-[#A16207] uppercase mb-2">Flora Stewardship</p>
-                        <p className="text-2xl font-black text-[#1A1A1A]">Protected</p>
+                        <p className="text-xs font-bold tracking-wide text-[#A16207] uppercase mb-2">Flora Stewardship</p>
+                        <p className="text-2xl font-bold text-[#1A1A1A]">Protected</p>
                         <p className="text-xs font-semibold text-slate-500">Indigenous acacia & wild flowering forage corridor</p>
                       </div>
                       <div className="rounded-3xl border border-sky-200 bg-white/80 p-5">
-                        <p className="text-[10px] font-black tracking-[0.18em] text-sky-700 uppercase mb-2">ESG Commitment</p>
+                        <p className="text-xs font-bold tracking-wide text-sky-700 uppercase mb-2">ESG Commitment</p>
                         <p className="text-sm text-slate-700 leading-relaxed">
                           {esgHighlights.length
                             ? esgHighlights.map((metric) => `${metric.metric_name}: ${metric.metric_value} ${metric.metric_unit}`.trim()).join(" | ")
@@ -909,7 +908,7 @@ const Traceability = () => {
                   {/* Real-time Hive Metrics (Dashboard Data) */}
                   <div className="hidden mb-12">
                     <div className="flex items-center justify-between mb-6">
-                      <h3 className="text-2xl font-black text-neutral-900 tracking-tighter">Hive Conditions</h3>
+                      <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Hive Conditions</h3>
                       <Badge variant="outline" className="bg-green-50 text-[#1B9157] border-green-200 font-bold gap-1.5 py-1 px-3">
                         <Activity className="h-3 w-3 animate-pulse" /> Verified Data
                       </Badge>
@@ -919,7 +918,7 @@ const Traceability = () => {
                         <div className="mx-auto h-10 w-10 bg-orange-100 rounded-full flex items-center justify-center mb-2">
                           <Thermometer className="h-5 w-5 text-orange-600" />
                         </div>
-                        <p className="text-2xl font-black text-[#1A1A1A]">
+                        <p className="text-2xl font-bold text-[#1A1A1A]">
                           {typeof traceData?.sensor_snapshot?.avg_temp === 'number' ? `${traceData.sensor_snapshot.avg_temp.toFixed(1)}°C` : missingDataLabel}
                         </p>
                         <p className="text-xs font-bold text-slate-500">Temperature</p>
@@ -928,7 +927,7 @@ const Traceability = () => {
                         <div className="mx-auto h-10 w-10 bg-blue-100 rounded-full flex items-center justify-center mb-2">
                           <Droplets className="h-5 w-5 text-blue-600" />
                         </div>
-                        <p className="text-2xl font-black text-[#1A1A1A]">
+                        <p className="text-2xl font-bold text-[#1A1A1A]">
                           {typeof traceData?.sensor_snapshot?.avg_humidity === 'number' ? `${traceData.sensor_snapshot.avg_humidity.toFixed(1)}%` : missingDataLabel}
                         </p>
                         <p className="text-xs font-bold text-slate-500">Humidity</p>
@@ -937,14 +936,14 @@ const Traceability = () => {
                         <div className="mx-auto h-10 w-10 bg-amber-100 rounded-full flex items-center justify-center mb-2">
                           <Box className="h-5 w-5 text-[#F4D03F]" />
                         </div>
-                        <p className="text-2xl font-black text-[#1A1A1A]">{typeof traceData?.sensor_snapshot?.weight_kg === 'number' ? `${traceData.sensor_snapshot.weight_kg}kg` : missingDataLabel}</p>
+                        <p className="text-2xl font-bold text-[#1A1A1A]">{typeof traceData?.sensor_snapshot?.weight_kg === 'number' ? `${traceData.sensor_snapshot.weight_kg}kg` : missingDataLabel}</p>
                         <p className="text-xs font-bold text-slate-500">Hive Weight</p>
                       </Card>
                       <Card className="border-none bg-indigo-50/50 shadow-sm p-4 text-center">
                         <div className="mx-auto h-10 w-10 bg-indigo-100 rounded-full flex items-center justify-center mb-2">
                           <Zap className="h-5 w-5 text-indigo-600" />
                         </div>
-                        <p className="text-2xl font-black text-[#1A1A1A]">{textOrMissing(traceData?.sensor_snapshot?.acoustics_status)}</p>
+                        <p className="text-2xl font-bold text-[#1A1A1A]">{textOrMissing(traceData?.sensor_snapshot?.acoustics_status)}</p>
                         <p className="text-xs font-bold text-slate-500">Colony Status</p>
                       </Card>
                     </div>
@@ -953,13 +952,13 @@ const Traceability = () => {
                   {/* Main Grid: Origin & Beekeeper */}
                   <div className="hidden grid md:grid-cols-2 gap-8 mb-12">
                     {/* Origin Details Card */}
-                    <Card className="border-none shadow-xl rounded-[2.5rem] p-8 bg-[#FFF9F0] h-full relative overflow-hidden group">
+                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0] h-full relative overflow-hidden group">
                       <div className="absolute top-0 right-0 p-8 opacity-10 group-hover:opacity-20 transition-opacity pointer-events-none">
                         <Globe className="h-24 w-24 text-[#F4D03F]" />
                       </div>
 
                       <div className="flex justify-between items-start mb-8 relative z-10">
-                        <h3 className="text-2xl font-black text-neutral-900 tracking-tighter">Origin Details</h3>
+                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Origin Details</h3>
                         <div className="h-10 w-10 rounded-full bg-amber-100 flex items-center justify-center">
                           <Globe className="h-5 w-5 text-[#F4D03F]" />
                         </div>
@@ -968,14 +967,14 @@ const Traceability = () => {
                       <div className="grid grid-cols-2 gap-x-6 gap-y-8 relative z-10">
                         {/* Batch Identifier */}
                         <div className="col-span-2 sm:col-span-1">
-                          <p className="text-[10px] font-black text-slate-400 mb-1">Batch Identifier</p>
-                          <p className="text-xl font-black text-[#1A1A1A] leading-none">{traceData?.batch_code}</p>
+                          <p className="text-xs font-bold text-slate-400 mb-1">Batch Identifier</p>
+                          <p className="text-xl font-bold text-[#1A1A1A] leading-none">{traceData?.batch_code}</p>
                         </div>
 
                         {/* Harvest Date */}
                         <div className="col-span-2 sm:col-span-1">
-                          <p className="text-[10px] font-black text-slate-400 mb-1">Harvest Date</p>
-                          <p className="text-xl font-black text-[#1A1A1A] leading-none">
+                          <p className="text-xs font-bold text-slate-400 mb-1">Harvest Date</p>
+                          <p className="text-xl font-bold text-[#1A1A1A] leading-none">
                             {textOrMissing(traceData?.timeline?.find(s => s.title === "Harvest Day")?.date || traceData?.harvest_date)}
                           </p>
                         </div>
@@ -985,28 +984,28 @@ const Traceability = () => {
                           <div className="bg-[#F9F7F2] rounded-2xl p-4 border border-slate-100">
                             <div className="flex items-center gap-2 mb-3">
                               <Home className="h-4 w-4 text-[#F4D03F]" />
-                              <span className="font-black text-[#1A1A1A] tracking-wide text-xs">Harvest Context</span>
+                              <span className="font-bold text-[#1A1A1A] tracking-wide text-xs">Harvest Context</span>
                             </div>
                             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                               <div>
-                                <p className="text-[10px] font-bold text-slate-400">Selected Hives</p>
-                                <p className="text-lg font-black text-[#1A1A1A]">
+                                <p className="text-xs font-bold text-slate-400">Selected Hives</p>
+                                <p className="text-lg font-bold text-[#1A1A1A]">
                                   <span className="text-[#1B9157]">{textOrMissing(traceData?.impact_stats?.harvested_hives, "—")}</span> <span className="text-slate-400 text-sm">/ {textOrMissing(traceData?.impact_stats?.hive_count?.replace(/\D/g, ''), "—")}</span>
                                 </p>
                               </div>
                               <div>
-                                <p className="text-[10px] font-bold text-slate-400">Total Harvest</p>
-                                <p className="text-lg font-black text-[#1A1A1A]">
+                                <p className="text-xs font-bold text-slate-400">Total Harvest</p>
+                                <p className="text-lg font-bold text-[#1A1A1A]">
                                   {textOrMissing(traceData?.impact_stats?.total_honey_kg, "—")} kg
                                 </p>
                               </div>
                               <div className="col-span-2 md:col-span-1 border-t md:border-t-0 md:border-l border-slate-200 pt-3 md:pt-0 md:pl-4">
-                                <p className="text-[10px] font-bold text-primary">Your Jar</p>
-                                <p className="text-lg font-black text-[#1A1A1A]">{textOrMissing(traceData?.extra_metadata?.production_lot_size)}</p>
+                                <p className="text-xs font-bold text-primary">Your Jar</p>
+                                <p className="text-lg font-bold text-[#1A1A1A]">{textOrMissing(traceData?.extra_metadata?.production_lot_size)}</p>
                               </div>
                             </div>
                             <div className="mt-3 pt-3 border-t border-slate-200">
-                              <p className="text-[10px] text-slate-500 font-medium italic">
+                              <p className="text-xs text-slate-500 font-medium italic">
                                 {textOrMissing(traceData?.extra_metadata?.harvest_context)}
                               </p>
                             </div>
@@ -1015,14 +1014,14 @@ const Traceability = () => {
 
                         {/* Apiary Site */}
                         <div className="col-span-2">
-                          <p className="text-[10px] font-black text-slate-400 mb-1">Apiary Location</p>
-                          <p className="text-lg font-black text-[#1A1A1A] leading-tight mb-0.5">{textOrMissing(traceData?.apiary?.name)}</p>
+                          <p className="text-xs font-bold text-slate-400 mb-1">Apiary Location</p>
+                          <p className="text-lg font-bold text-[#1A1A1A] leading-tight mb-0.5">{textOrMissing(traceData?.apiary?.name)}</p>
                           <p className="text-xs font-semibold text-slate-500">{textOrMissing(traceData?.apiary?.location_name)}, Kenya</p>
                         </div>
 
                         {/* Flora Sources */}
                         <div className="col-span-2">
-                          <p className="text-[10px] font-black text-slate-400 mb-2">Flower Sources</p>
+                          <p className="text-xs font-bold text-slate-400 mb-2">Flower Sources</p>
                           <div className="flex flex-wrap gap-2">
                             {traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.map((flora: string) => (
                               <Badge key={flora} className="bg-green-100 text-[#1B9157] border-green-200 text-xs font-bold px-3 py-1 rounded-lg">
@@ -1036,7 +1035,7 @@ const Traceability = () => {
 
                         {/* Water Source */}
                         <div className="col-span-2 sm:col-span-1">
-                          <p className="text-[10px] font-black text-slate-400 mb-1">Water Source</p>
+                          <p className="text-xs font-bold text-slate-400 mb-1">Water Source</p>
                           <div className="flex items-center gap-2">
                             <Droplets className="h-4 w-4 text-blue-500" />
                             <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.water_source)}</span>
@@ -1047,15 +1046,15 @@ const Traceability = () => {
                         {traceData?.hive && (
                           <div className="col-span-2 pt-6 border-t border-slate-100 mt-2">
                             <div className="flex items-center justify-between mb-4">
-                              <p className="text-[10px] font-black text-[#1B9157] flex items-center gap-1.5">
+                              <p className="text-xs font-bold text-[#1B9157] flex items-center gap-1.5">
                                 <Zap className="h-3 w-3" /> Hive Sensor Data
                               </p>
-                              <Badge variant="outline" className="border-emerald-200 text-[#1B9157] text-[10px] font-bold px-2 py-0.5 bg-emerald-50 flex items-center gap-1">
+                              <Badge variant="outline" className="border-emerald-200 text-[#1B9157] text-xs font-bold px-2 py-0.5 bg-emerald-50 flex items-center gap-1">
                                 <Activity className="h-2.5 w-2.5" /> Updated: {formatSyncTime(traceData.sensor_snapshot?.sync_time)}
                               </Badge>
                             </div>
 
-                            <div className="bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 rounded-[2rem] p-6 overflow-hidden relative border border-emerald-200 shadow-2xl">
+                            <div className="bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 rounded-2xl p-6 overflow-hidden relative border border-emerald-200 shadow-2xl">
                               {/* Background Pattern */}
                               <div className="absolute inset-0 opacity-[0.05] pointer-events-none">
                                 <svg className="w-full h-full" viewBox="0 0 100 100">
@@ -1075,38 +1074,38 @@ const Traceability = () => {
                                       <div className="h-14 w-14 bg-white backdrop-blur-md rounded-2xl border border-emerald-200 flex items-center justify-center relative z-10 shadow-lg">
                                         <div className="text-center">
                                           <Cpu className="h-5 w-5 text-amber-600 mb-0.5 mx-auto" />
-                                          <p className="text-[10px] font-black text-neutral-900 leading-none">{traceData.hive.hive_code}</p>
+                                          <p className="text-xs font-bold text-neutral-900 leading-none">{traceData.hive.hive_code}</p>
                                         </div>
                                       </div>
                                     </div>
                                     <div>
-                                      <h4 className="text-lg font-black leading-tight tracking-tight flex items-center gap-2 text-neutral-900">
-                                        Hive <span className="px-2 py-0.5 bg-emerald-500 text-[10px] rounded text-neutral-950 font-black font-mono">{traceData.hive.hive_code.replace(/\D/g, '')}</span>
+                                      <h4 className="text-lg font-bold leading-tight tracking-tight flex items-center gap-2 text-neutral-900">
+                                        Hive <span className="px-2 py-0.5 bg-emerald-500 text-xs rounded text-neutral-950 font-bold font-mono">{traceData.hive.hive_code.replace(/\D/g, '')}</span>
                                       </h4>
                                       <div className="flex items-center gap-2 mt-1">
                                         {traceData.sensor_snapshot?.queen_status === 'present' ? (
                                           <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-500/20 border border-emerald-400/30 rounded-full">
-                                            <span className="text-[10px] leading-none">🛡️</span>
-                                            <span className="text-[9px] font-black text-emerald-700">Queen Present</span>
+                                            <span className="text-xs leading-none">🛡️</span>
+                                            <span className="text-[11px] font-bold text-emerald-700">Queen Present</span>
                                           </div>
                                         ) : traceData.sensor_snapshot?.queen_status === 'absent' ? (
                                           <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-amber-500/15 border border-amber-500/30 rounded-full">
-                                            <span className="text-[10px] leading-none">⚠️</span>
-                                            <span className="text-[9px] font-black text-amber-800">Colony Alert</span>
+                                            <span className="text-xs leading-none">⚠️</span>
+                                            <span className="text-[11px] font-bold text-amber-800">Colony Alert</span>
                                           </div>
                                         ) : (
                                           <div className="flex items-center gap-1.5 px-2.5 py-0.5 bg-white border border-emerald-200 rounded-full">
-                                            <span className="text-[10px] leading-none text-neutral-500">?</span>
-                                            <span className="text-[9px] font-black text-neutral-500">State Unknown</span>
+                                            <span className="text-xs leading-none text-neutral-500">?</span>
+                                            <span className="text-[11px] font-bold text-neutral-500">State Unknown</span>
                                           </div>
                                         )}
                                       </div>
                                     </div>
                                   </div>
                                   <div className="text-right p-2.5 rounded-xl bg-white border border-emerald-100">
-                                    <p className="text-[9px] font-black text-emerald-700 mb-0.5">Hive Location</p>
-                                    <p className="text-[10px] font-mono font-bold text-neutral-900 mb-0.5">{textOrMissing(traceData.sensor_snapshot?.latitude)}</p>
-                                    <p className="text-[10px] font-mono font-bold text-neutral-900">{textOrMissing(traceData.sensor_snapshot?.longitude)}</p>
+                                    <p className="text-[11px] font-bold text-emerald-700 mb-0.5">Hive Location</p>
+                                    <p className="text-xs font-mono font-bold text-neutral-900 mb-0.5">{textOrMissing(traceData.sensor_snapshot?.latitude)}</p>
+                                    <p className="text-xs font-mono font-bold text-neutral-900">{textOrMissing(traceData.sensor_snapshot?.longitude)}</p>
                                   </div>
                                 </div>
 
@@ -1114,74 +1113,74 @@ const Traceability = () => {
                                 <div className="grid grid-cols-2 gap-4 mb-6">
                                   {/* Acoustics */}
                                   <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Hive Sound Level</p>
+                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Hive Sound Level</p>
                                     <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-black">{renderMetricValue(traceData.sensor_snapshot?.colony_acoustics, "Hz")}</span>
-                                      <span className="text-[10px] text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.acoustics_status)}</span>
+                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.colony_acoustics, "Hz")}</span>
+                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.acoustics_status)}</span>
                                     </div>
                                   </div>
 
                                   {/* Flight Activity */}
                                   <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Bee Activity</p>
+                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Bee Activity</p>
                                     <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-black">{renderMetricValue(traceData.sensor_snapshot?.flight_activity, " visits/min")}</span>
-                                      <span className="text-[10px] text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.activity_status)}</span>
+                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.flight_activity, " visits/min")}</span>
+                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.activity_status)}</span>
                                     </div>
                                   </div>
 
                                   {/* Brood Temp */}
                                   <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Nursery Temperature</p>
+                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Nursery Temperature</p>
                                     <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-black">{renderMetricValue(traceData.sensor_snapshot?.brood_temp, "°C")}</span>
+                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.brood_temp, "°C")}</span>
                                       <div className="flex items-center gap-1.5">
-                                        <span className="text-[10px] text-amber-600 font-bold flex items-center italic">Live</span>
-                                        <span className="text-[10px] text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.temp_trend)}</span>
+                                        <span className="text-xs text-amber-600 font-bold flex items-center italic">Live</span>
+                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.temp_trend)}</span>
                                       </div>
                                     </div>
                                   </div>
 
                                   {/* Nest Humidity */}
                                   <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Inside Humidity</p>
+                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Inside Humidity</p>
                                     <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-black">{renderMetricValue(traceData.sensor_snapshot?.nest_humidity, "%")}</span>
+                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.nest_humidity, "%")}</span>
                                       <div className="flex items-center gap-1.5">
-                                        <span className="text-[10px] text-amber-600 font-bold flex items-center italic">Live</span>
-                                        <span className="text-[10px] text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.humidity_trend)}</span>
+                                        <span className="text-xs text-amber-600 font-bold flex items-center italic">Live</span>
+                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.humidity_trend)}</span>
                                       </div>
                                     </div>
                                   </div>
 
                                   {/* Vibration Index */}
                                   <div className="space-y-1">
-                                    <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Hive Movement</p>
+                                    <p className="text-xs font-bold text-[#1B9157] tracking-wide">Hive Movement</p>
                                     <div className="flex items-baseline gap-2">
-                                      <span className="text-xl font-black">{renderMetricValue(traceData.sensor_snapshot?.vibration_index, "m/s²")}</span>
-                                      <span className="text-[10px] text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.vibration_status)}</span>
+                                      <span className="text-xl font-bold">{renderMetricValue(traceData.sensor_snapshot?.vibration_index, "m/s²")}</span>
+                                      <span className="text-xs text-[#1B9157] font-bold flex items-center">• {textOrMissing(traceData.sensor_snapshot?.vibration_status)}</span>
                                     </div>
                                   </div>
 
                                   {/* Queen Pheromone */}
                                   <div className="space-y-1">
                                     <div className="space-y-1">
-                                      <p className="text-[10px] font-bold text-[#1B9157] tracking-wide">Queen Health Signal</p>
+                                      <p className="text-xs font-bold text-[#1B9157] tracking-wide">Queen Health Signal</p>
                                       <div className="flex items-baseline gap-2">
-                                        <span className="text-xl font-black">{textOrMissing(traceData.sensor_snapshot?.queen_pheromone)}</span>
-                                        <span className="text-[10px] text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.pheromone_trend)}</span>
+                                        <span className="text-xl font-bold">{textOrMissing(traceData.sensor_snapshot?.queen_pheromone)}</span>
+                                        <span className="text-xs text-amber-600 font-bold flex items-center">▲ {textOrMissing(traceData.sensor_snapshot?.pheromone_trend)}</span>
                                       </div>
                                     </div>
                                   </div>
 
                                   <div className="space-y-2">
-                                    <p className="text-[10px] font-black text-[#1B9157]">Forage and Weather</p>
+                                    <p className="text-xs font-bold text-[#1B9157]">Forage and Weather</p>
                                     <div className="rounded-2xl bg-white border border-[#1B9157] p-4 space-y-4">
                                       <div>
-                                        <p className="text-[10px] font-bold text-[#1B9157] tracking-wide mb-2">Flower Sources</p>
+                                        <p className="text-xs font-bold text-[#1B9157] tracking-wide mb-2">Flower Sources</p>
                                         <div className="flex flex-wrap gap-2">
                                           {traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.map((flora: string) => (
-                                            <Badge key={`forage-${flora}`} className="bg-[#1B9157]/15 text-neutral-900 border border-[#1B9157]/40 text-[10px] font-bold px-2.5 py-1 rounded-full">
+                                            <Badge key={`forage-${flora}`} className="bg-[#1B9157]/15 text-neutral-900 border border-[#1B9157]/40 text-xs font-bold px-2.5 py-1 rounded-full">
                                               {flora}
                                             </Badge>
                                           )) : (
@@ -1191,27 +1190,27 @@ const Traceability = () => {
                                       </div>
                                       <div className="grid grid-cols-2 gap-3 text-sm">
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Weather Status</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Weather Status</p>
                                           <p className="font-semibold text-neutral-900">{textOrMissing(apiaryWeather?.current?.condition || traceData?.extra_metadata?.weather_conditions)}</p>
                                         </div>
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Apiary Terrain</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Apiary Terrain</p>
                                           <p className="font-semibold text-neutral-900">{textOrMissing(traceData?.apiary?.environment_type)}</p>
                                         </div>
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Air Temperature</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Air Temperature</p>
                                           <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.temperature_c, "°C", 1)}</p>
                                         </div>
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Humidity</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Humidity</p>
                                           <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.humidity_pct, "%", 0)}</p>
                                         </div>
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Wind Speed</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Wind Speed</p>
                                           <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.current?.wind_speed_kmh, " km/h", 1)}</p>
                                         </div>
                                         <div>
-                                          <p className="text-[10px] font-black text-[#1B9157] mb-1">Rainfall</p>
+                                          <p className="text-xs font-bold text-[#1B9157] mb-1">Rainfall</p>
                                           <p className="font-semibold text-neutral-900">{numberOrMissing(apiaryWeather?.daily_summary?.precipitation_mm, " mm", 1)}</p>
                                         </div>
                                       </div>
@@ -1219,7 +1218,7 @@ const Traceability = () => {
                                   </div>
 
                                   <div className="space-y-2 flex flex-col">
-                                    <p className="text-[10px] font-black text-[#1B9157]">Harvest Verification</p>
+                                    <p className="text-xs font-bold text-[#1B9157]">Harvest Verification</p>
                                     <div className="bg-white rounded-2xl p-5 border border-[#1B9157] flex-1 flex flex-col justify-between">
                                       <div className="space-y-4">
                                         <div className="flex items-center gap-3 p-3 bg-emerald-50 rounded-xl border border-[#1B9157]/40">
@@ -1227,19 +1226,19 @@ const Traceability = () => {
                                             <ShieldCheck className="h-4 w-4 text-[#1B9157]" />
                                           </div>
                                           <div>
-                                            <p className="text-[10px] font-bold text-[#1A1A1A] leading-tight">Digital Batch Proof</p>
-                                            <p className="text-[9px] font-medium text-[#1B9157]/80">{textOrMissing(traceData?.blockchain_status?.overall, "verification pending")}</p>
+                                            <p className="text-xs font-bold text-[#1A1A1A] leading-tight">Digital Batch Proof</p>
+                                            <p className="text-[11px] font-medium text-[#1B9157]/80">{textOrMissing(traceData?.blockchain_status?.overall, "verification pending")}</p>
                                           </div>
                                         </div>
 
                                         <div className="grid grid-cols-2 gap-4">
                                           <div>
                                             <p className="text-xs font-semibold text-[#1B9157] mb-1">Bee Farm Registry</p>
-                                            <p className="text-sm font-black text-neutral-900">{(traceData?.blockchain_status?.beeyield_ledger?.verified ?? traceData?.blockchain_status?.honeychain?.verified) ? "Verified" : "Not verified"}</p>
+                                            <p className="text-sm font-bold text-neutral-900">{(traceData?.blockchain_status?.beeyield_ledger?.verified ?? traceData?.blockchain_status?.honeychain?.verified) ? "Verified" : "Not verified"}</p>
                                           </div>
                                           <div className="text-right">
                                             <p className="text-xs font-semibold text-[#1B9157] mb-1">Permanent Record</p>
-                                            <p className="text-sm font-black text-neutral-900">{traceData?.blockchain_status?.polygon?.verified ? "Verified" : "Not verified"}</p>
+                                            <p className="text-sm font-bold text-neutral-900">{traceData?.blockchain_status?.polygon?.verified ? "Verified" : "Not verified"}</p>
                                           </div>
                                         </div>
 
@@ -1264,11 +1263,11 @@ const Traceability = () => {
                                   <div className="flex items-center gap-6 pt-5 border-t border-[#F4D03F]/20">
                                   <div className="flex items-center gap-2 bg-[#F9F7F2] px-3 py-1.5 rounded-full border border-[#F4D03F]/10">
                                     <span className="text-[11px] font-semibold text-[#1B9157]">Hive quality:</span>
-                                    <span className="text-xs font-black text-[#1A1A1A]">{renderMetricValue(traceData.sensor_snapshot?.fob, "/10")}</span>
+                                    <span className="text-xs font-bold text-[#1A1A1A]">{renderMetricValue(traceData.sensor_snapshot?.fob, "/10")}</span>
                                   </div>
                                   <div className="flex items-center gap-2 bg-[#F9F7F2] px-3 py-1.5 rounded-full border border-[#F4D03F]/10">
                                     <span className="text-[11px] font-semibold text-[#1B9157]">Tracking:</span>
-                                    <span className="text-xs font-black text-[#1B9157]">Hive to Jar</span>
+                                    <span className="text-xs font-bold text-[#1B9157]">Hive to Jar</span>
                                   </div>
                                   <div className="flex-1 text-right">
                                     <p className="text-[11px] font-semibold text-[#D4AC0D]">Hive: {textOrMissing(traceData?.hive?.hive_code)}</p>
@@ -1282,7 +1281,7 @@ const Traceability = () => {
                     </Card>
 
                     {/* Master Beekeeper Card */}
-                    <Card className="shadow-xl rounded-[2.5rem] bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100 p-8 relative overflow-hidden h-full">
+                    <Card className="shadow-xl rounded-2xl bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100 p-8 relative overflow-hidden h-full">
                       <h3 className="text-sm font-bold tracking-wider uppercase text-emerald-700 mb-8">Your Beekeeper</h3>
 
                       <div className="flex gap-6 items-start relative z-10 mb-8">
@@ -1296,7 +1295,7 @@ const Traceability = () => {
                             </div>
                             <div className="relative flex flex-col items-center gap-2 group">
                               <img src={LOGO} alt="BeeYield" className="h-20 w-20 md:h-24 md:w-24 object-contain transition-transform group-hover:scale-110 duration-500 drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" />
-                              <span className="text-[10px] font-black text-amber-600">Verified</span>
+                              <span className="text-xs font-bold text-amber-600">Verified</span>
                             </div>
                           </div>
 
@@ -1305,8 +1304,8 @@ const Traceability = () => {
 
                       {/* Info */}
                       <div className="space-y-3">
-                        <div className="text-2xl font-black tracking-tight text-neutral-900">{traceData?.farmer?.name || "Timothy Nduva"}</div>
-                        <Badge className="bg-[#F4D03F] text-neutral-900 border-none font-bold text-[10px] px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
+                        <div className="text-2xl font-bold tracking-tight text-neutral-900">{traceData?.farmer?.name || "Timothy Nduva"}</div>
+                        <Badge className="bg-[#F4D03F] text-neutral-900 border-none font-bold text-xs px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
                           <Award className="h-3.5 w-3.5 text-neutral-900" /> Head Beekeeper
                         </Badge>
                         <div className="space-y-1.5 pt-2">
@@ -1315,14 +1314,14 @@ const Traceability = () => {
                             <span className="text-xs font-semibold text-neutral-900">{traceData?.farmer?.location_name || "Makueni"}, Kenya</span>
                           </div>
                           <div className="flex items-center gap-2 text-emerald-700">
-                            <div className="h-4 w-4 flex items-center justify-center font-bold bg-emerald-500/30 text-emerald-700 rounded-full text-[10px]">✓</div>
+                            <div className="h-4 w-4 flex items-center justify-center font-bold bg-emerald-500/30 text-emerald-700 rounded-full text-xs">✓</div>
                             <span className="text-xs font-semibold text-neutral-900">{traceData?.farmer?.experience_years || "6"}+ Years Beekeeping</span>
                           </div>
                         </div>
                       </div>
 
                       <div className="pt-8 border-t border-emerald-100 relative z-10">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-3">Our Promise</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Our Promise</p>
                         <div className="bg-white rounded-2xl p-4 mb-6 backdrop-blur-sm border border-emerald-500/30">
                           <div className="flex items-center gap-3 mb-2">
                             <div className="h-8 w-8 rounded-full bg-emerald-500/20 flex items-center justify-center">
@@ -1337,7 +1336,7 @@ const Traceability = () => {
                           </p>
                         </div>
 
-                        <p className="text-[10px] font-black uppercase tracking-wider text-emerald-700 mb-3">Beekeeper Story</p>
+                        <p className="text-xs font-bold uppercase tracking-wider text-emerald-700 mb-3">Beekeeper Story</p>
                         <div className="space-y-3">
                           {traceStoryParagraphs.slice(0, 2).map((paragraph) => (
                             <p key={paragraph} className="text-sm font-medium text-neutral-600 leading-relaxed">
@@ -1348,14 +1347,13 @@ const Traceability = () => {
                       </div>
 
                       {/* Decorative BG Blob */}
-                      <div className="absolute -bottom-20 -right-20 w-64 h-64 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none" />
                     </Card>
                   </div>
 
                   <div className="grid gap-8 mb-12 md:grid-cols-2">
-                    <Card className="border-none shadow-xl rounded-[2.5rem] p-8 bg-[#FFF9F0]">
+                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
                       <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-black text-neutral-900 tracking-tighter">Origin Details</h3>
+                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Origin Details</h3>
                         <Badge className="bg-slate-100 text-slate-700 border-slate-200 font-bold">
                           {textOrMissing(traceData?.completeness?.status)}
                         </Badge>
@@ -1368,16 +1366,16 @@ const Traceability = () => {
                           { label: "Experience", value: hasValue(traceData?.farmer?.experience_years) ? `${traceData?.farmer?.experience_years} years` : missingDataLabel },
                         ].map((item) => (
                           <div key={item.label}>
-                            <p className="text-[10px] font-black text-slate-400 mb-1">{item.label}</p>
+                            <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
                             <p className="font-semibold text-[#1A1A1A]">{item.value}</p>
                           </div>
                         ))}
                       </div>
                     </Card>
 
-                    <Card className="shadow-xl rounded-[2.5rem] p-6 sm:p-8 bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100">
+                    <Card className="shadow-xl rounded-2xl p-6 sm:p-8 bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100">
                       <div className="flex items-center justify-between gap-3 mb-6">
-                        <h3 className="text-2xl font-black tracking-tighter">Hive & Harvest Details</h3>
+                        <h3 className="text-2xl font-bold tracking-tighter">Hive & Harvest Details</h3>
                         <Badge className="bg-white text-neutral-900 border-emerald-200 font-bold">
                           {textOrMissing(traceData?.verification_status)}
                         </Badge>
@@ -1385,7 +1383,7 @@ const Traceability = () => {
 
                       {/* Record */}
                       <div className="rounded-2xl bg-white/80 border border-emerald-100 p-4 mb-4 space-y-3">
-                        <p className="text-[10px] font-black tracking-[0.18em] uppercase text-emerald-700 flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5" /> Record</p>
+                        <p className="text-xs font-bold tracking-wide uppercase text-emerald-700 flex items-center gap-1.5"><ShieldCheck className="h-3.5 w-3.5" /> Record</p>
                         <div className="flex justify-between gap-4 text-sm">
                           <span className="text-neutral-500 font-semibold">Status</span>
                           <span className="font-bold text-right">{textOrMissing(traceData?.blockchain_status?.overall)}</span>
@@ -1403,13 +1401,13 @@ const Traceability = () => {
                       {/* In-hive sensors */}
                       <div className="rounded-2xl bg-white/80 border border-slate-200 p-4 mb-4">
                         <div className="flex items-center justify-between mb-3">
-                          <p className="text-[10px] font-black tracking-[0.18em] uppercase text-slate-600 flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5" /> In-hive sensors</p>
-                          <Badge variant="outline" className="text-[10px] font-bold border-slate-300 text-slate-500">No devices yet</Badge>
+                          <p className="text-xs font-bold tracking-wide uppercase text-slate-600 flex items-center gap-1.5"><Cpu className="h-3.5 w-3.5" /> In-hive sensors</p>
+                          <Badge variant="outline" className="text-xs font-bold border-slate-300 text-slate-500">No devices yet</Badge>
                         </div>
                         <div className="grid grid-cols-2 gap-3">
                           {sensorFacts.map((item) => (
                             <div key={item.label} className="rounded-xl bg-slate-50 border border-dashed border-slate-200 p-3">
-                              <p className="text-[10px] font-black text-slate-400 mb-1">{item.label}</p>
+                              <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
                               <p className="text-xs font-semibold text-slate-500">{item.value}</p>
                             </div>
                           ))}
@@ -1418,11 +1416,11 @@ const Traceability = () => {
 
                       {/* Today's in-land weather */}
                       <div className="rounded-2xl bg-white/80 border border-sky-100 p-4 mb-4">
-                        <p className="text-[10px] font-black tracking-[0.18em] uppercase text-sky-700 mb-3 flex items-center gap-1.5"><Thermometer className="h-3.5 w-3.5" /> Today's in-land weather</p>
+                        <p className="text-xs font-bold tracking-wide uppercase text-sky-700 mb-3 flex items-center gap-1.5"><Thermometer className="h-3.5 w-3.5" /> Today's in-land weather</p>
                         <div className="grid grid-cols-2 gap-3">
                           {weatherFacts.map((item) => (
                             <div key={item.label} className={item.label === "Weather checked" ? "col-span-2" : ""}>
-                              <p className="text-[10px] font-black text-slate-400 mb-0.5">{item.label}</p>
+                              <p className="text-xs font-bold text-slate-400 mb-0.5">{item.label}</p>
                               <p className="text-sm font-bold text-neutral-900">{item.value}</p>
                             </div>
                           ))}
@@ -1441,47 +1439,47 @@ const Traceability = () => {
                   </div>
 
                   <div className="grid gap-8 mb-12 md:grid-cols-2">
-                    <Card className="border-none shadow-xl rounded-[2.5rem] p-8 bg-[#FFF9F0]">
+                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
                       <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-black text-neutral-900 tracking-tighter">Conservation and ESG</h3>
+                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Conservation and ESG</h3>
                         <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 font-bold">BeeYield Commitment</Badge>
                       </div>
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         {conservationFacts.map((item) => (
                           <div key={item.label}>
-                            <p className="text-[10px] font-black text-slate-400 mb-1">{item.label}</p>
+                            <p className="text-xs font-bold text-slate-400 mb-1">{item.label}</p>
                             <p className="font-semibold text-[#1A1A1A]">{item.value}</p>
                           </div>
                         ))}
                       </div>
                     </Card>
 
-                    <Card className="border-none shadow-xl rounded-[2.5rem] p-8 bg-[#FFF9F0]">
+                    <Card className="border-none shadow-xl rounded-2xl p-8 bg-[#FFF9F0]">
                       <div className="flex items-center justify-between mb-6">
-                        <h3 className="text-2xl font-black text-neutral-900 tracking-tighter">Harvest Story</h3>
+                        <h3 className="text-2xl font-bold text-neutral-900 tracking-tighter">Harvest Story</h3>
                         <Badge className="bg-amber-100 text-amber-700 border-amber-200 font-bold">Field to Jar</Badge>
                       </div>
                       <div className="space-y-4 text-sm text-slate-700">
                         <p>
-                          Farmer <span className="font-black text-[#1A1A1A]">{traceData?.farmer?.name || "Timothy Nduva"}</span> harvested batch <span className="font-black text-[#1A1A1A]">{textOrMissing(traceData?.batch_code)}</span> from hive <span className="font-black text-[#1A1A1A]">{textOrMissing(traceData?.hive?.hive_code)}</span> at apiary <span className="font-black text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.name)}</span> on <span className="font-black text-[#1A1A1A]">{dateOrMissing(traceData?.harvest_date || traceData?.timeline?.find(s => s.title === "Harvest Day")?.date)}</span>.
+                          Farmer <span className="font-bold text-[#1A1A1A]">{traceData?.farmer?.name || "Timothy Nduva"}</span> harvested batch <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.batch_code)}</span> from hive <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.hive?.hive_code)}</span> at apiary <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.name)}</span> on <span className="font-bold text-[#1A1A1A]">{dateOrMissing(traceData?.harvest_date || traceData?.timeline?.find(s => s.title === "Harvest Day")?.date)}</span>.
                         </p>
                         <p>
-                          Flowers for this batch: <span className="font-black text-[#1A1A1A]">{traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.join(", ") : textOrMissing(traceData?.florage_type)}</span>.
+                          Flowers for this batch: <span className="font-bold text-[#1A1A1A]">{traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.join(", ") : textOrMissing(traceData?.florage_type)}</span>.
                         </p>
                         <p>
-                          Today's weather at the apiary: <span className="font-black text-[#1A1A1A]">{weatherFacts.find((item) => item.label === "Today's weather")?.value || missingDataLabel}</span>.
+                          Today's weather at the apiary: <span className="font-bold text-[#1A1A1A]">{weatherFacts.find((item) => item.label === "Today's weather")?.value || missingDataLabel}</span>.
                         </p>
                         <p>
-                          In-hive sensors: <span className="font-black text-[#1A1A1A]">No device installed yet</span>.
+                          In-hive sensors: <span className="font-bold text-[#1A1A1A]">No device installed yet</span>.
                         </p>
                       </div>
                     </Card>
                   </div>
 
                   {/* Journey Timeline */}
-                  <div className="space-y-8 mb-8 bg-[#FFF9F0] rounded-[2.5rem] p-8 shadow-xl">
+                  <div className="space-y-8 mb-8 bg-[#FFF9F0] rounded-2xl p-8 shadow-xl">
                     <div className="flex items-center justify-between mb-8">
-                      <h3 className="text-3xl font-black text-neutral-900 tracking-tighter">The Honey Journey</h3>
+                      <h3 className="text-3xl font-bold text-neutral-900 tracking-tighter">The Honey Journey</h3>
                       <Badge variant="outline" className="bg-[#F9F7F2] text-slate-500 border-slate-200 font-bold gap-1.5 py-1.5 pl-2 pr-3 hidden sm:flex">
                         <LockIcon className="h-3 w-3" /> Permanently Recorded
                       </Badge>
@@ -1511,24 +1509,24 @@ const Traceability = () => {
                           <div className="relative z-10 shrink-0">
                             <motion.div
                               whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                              className="h-16 w-16 sm:h-20 sm:w-20 rounded-[2rem] bg-[#FFF9F0] border-4 border-beeyield-gold flex items-center justify-center text-beeyield-gold shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
+                              className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-beeyield-gold flex items-center justify-center text-beeyield-gold shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
                             >
                               <Home className="h-8 w-8 sm:h-10 sm:w-10" />
                             </motion.div>
-                            <div className="mt-3 text-center text-[10px] font-black text-beeyield-gold">
+                            <div className="mt-3 text-center text-xs font-bold text-beeyield-gold">
                               Origin
                             </div>
                           </div>
                           <div className="flex-1 pb-12 border-b border-slate-50">
                             <div className="flex flex-wrap items-center gap-3 mb-4">
-                              <h4 className="font-black text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Hive #{traceData.hive.hive_code}</h4>
-                              <Badge className="bg-amber-100 text-[#F4D03F] border-none font-black text-[10px] px-3 py-1">Start</Badge>
+                              <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Hive #{traceData.hive.hive_code}</h4>
+                              <Badge className="bg-amber-100 text-[#F4D03F] border-none font-bold text-xs px-3 py-1">Start</Badge>
                             </div>
                             <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                              Deep within the <span className="text-[#1A1A1A] font-black italic">{traceData.apiary?.name}</span>, a resilient colony of <span className="text-beeyield-gold font-bold">{traceData.hive.bee_type}</span> began their harvest.
+                              Deep within the <span className="text-[#1A1A1A] font-bold italic">{traceData.apiary?.name}</span>, a resilient colony of <span className="text-beeyield-gold font-bold">{traceData.hive.bee_type}</span> began their harvest.
                             </p>
                             <div className="flex items-center gap-4">
-                              <div className="bg-[#F4D03F]/10 text-slate-500 px-4 py-2 rounded-2xl text-xs font-black flex items-center gap-2 border border-slate-200">
+                              <div className="bg-[#F4D03F]/10 text-slate-500 px-4 py-2 rounded-2xl text-xs font-bold flex items-center gap-2 border border-slate-200">
                                 <Globe className="h-3.5 w-3.5" /> {traceData.apiary?.location_name}
                               </div>
                             </div>
@@ -1541,21 +1539,21 @@ const Traceability = () => {
                         <div className="relative z-10 shrink-0">
                           <motion.div
                             whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-[2rem] bg-[#FFF9F0] border-4 border-beeyield-green flex items-center justify-center text-beeyield-green shadow-glow-green group-hover:scale-110 transition-transform duration-500"
+                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-beeyield-green flex items-center justify-center text-beeyield-green shadow-glow-green group-hover:scale-110 transition-transform duration-500"
                           >
                             <Leaf className="h-8 w-8 sm:h-10 sm:w-10" />
                           </motion.div>
-                          <div className="mt-3 text-center text-[10px] font-black text-beeyield-green">
+                          <div className="mt-3 text-center text-xs font-bold text-beeyield-green">
                             Flora
                           </div>
                         </div>
                         <div className="flex-1 pb-12 border-b border-slate-50">
                           <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-black text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Botanical Record</h4>
-                            <Badge className="bg-green-100 text-[#1B9157] border-none font-black text-[10px] px-3 py-1">BIO-VERIFIED</Badge>
+                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Botanical Record</h4>
+                            <Badge className="bg-green-100 text-[#1B9157] border-none font-bold text-xs px-3 py-1">BIO-VERIFIED</Badge>
                           </div>
                           <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Nectar sourced from <span className="text-beeyield-green font-black">{traceData?.apiary?.flora_types?.join(' & ') || 'Mixed Wildflowers'}</span> during peak blooming cycles.
+                            Nectar sourced from <span className="text-beeyield-green font-bold">{traceData?.apiary?.flora_types?.join(' & ') || 'Mixed Wildflowers'}</span> during peak blooming cycles.
                           </p>
                           <p className="text-sm text-slate-400 font-medium italic">Verified by ecosystem acoustic patterns and environmental sensor snapshots.</p>
                         </div>
@@ -1566,21 +1564,21 @@ const Traceability = () => {
                         <div className="relative z-10 shrink-0">
                           <motion.div
                             whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-[2rem] bg-[#FFF9F0] border-4 border-amber-600 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
+                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-amber-600 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
                           >
                             <Scale className="h-8 w-8 sm:h-10 sm:w-10" />
                           </motion.div>
-                          <div className="mt-3 text-center text-[10px] font-black text-[#F4D03F]">
+                          <div className="mt-3 text-center text-xs font-bold text-[#F4D03F]">
                             Ethics
                           </div>
                         </div>
                         <div className="flex-1 pb-12 border-b border-slate-50">
                           <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-black text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Harvest steps</h4>
-                            <Badge className="bg-beeyield-gold text-[#1A1A1A] border-none font-black text-[10px] px-3 py-1 shadow-lg">50/50 PROMISE</Badge>
+                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Harvest steps</h4>
+                            <Badge className="bg-beeyield-gold text-[#1A1A1A] border-none font-bold text-xs px-3 py-1 shadow-lg">50/50 PROMISE</Badge>
                           </div>
                           <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Precision harvest of <span className="text-[#1A1A1A] font-black">{hasValue(traceData?.impact_stats?.total_honey_kg) ? `${traceData?.impact_stats?.total_honey_kg}kg` : missingDataLabel}</span>. Exactly half remains for colony vitality.
+                            Precision harvest of <span className="text-[#1A1A1A] font-bold">{hasValue(traceData?.impact_stats?.total_honey_kg) ? `${traceData?.impact_stats?.total_honey_kg}kg` : missingDataLabel}</span>. Exactly half remains for colony vitality.
                           </p>
                           <div className="inline-flex items-center gap-2 p-3 bg-[#FFF9F0] rounded-2xl border border-beeyield-gold/30 shadow-glow-amber-small">
                             <div className="relative">
@@ -1601,7 +1599,7 @@ const Traceability = () => {
                         <div className="relative z-10 shrink-0">
                           <motion.div
                             whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-[2.5rem] bg-[#FFF9F0] border-4 border-amber-400 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
+                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-amber-400 flex items-center justify-center text-[#F4D03F] shadow-glow-amber group-hover:scale-110 transition-transform duration-500"
                           >
                             <Box className="h-8 w-8 sm:h-10 sm:w-10" />
                           </motion.div>
@@ -1611,11 +1609,11 @@ const Traceability = () => {
                         </div>
                         <div className="flex-1 pb-12 border-b border-slate-50">
                           <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-black text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Packaging & Quality Seal</h4>
-                            <Badge className="bg-amber-100 text-amber-800 border-none font-black text-[10px] px-3 py-1">500g Glass Jar</Badge>
+                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Packaging & Quality Seal</h4>
+                            <Badge className="bg-amber-100 text-amber-800 border-none font-bold text-xs px-3 py-1">500g Glass Jar</Badge>
                           </div>
                           <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Hand-bottled and assigned to batch <span className="text-beeyield-gold font-black underline underline-offset-4 decoration-2">{traceData?.batch_code}</span> with tamper-evident seal and registered on the HoneyTrace verification ledger.
+                            Hand-bottled and assigned to batch <span className="text-beeyield-gold font-bold underline underline-offset-4 decoration-2">{traceData?.batch_code}</span> with tamper-evident seal and registered on the HoneyTrace verification ledger.
                           </p>
                         </div>
                       </div>
@@ -1625,7 +1623,7 @@ const Traceability = () => {
                         <div className="relative z-10 shrink-0">
                           <motion.div
                             whileInView={{ scale: [0.9, 1], opacity: [0, 1] }}
-                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-[2.5rem] bg-[#FFF9F0] border-4 border-emerald-500 flex items-center justify-center text-emerald-600 shadow-glow-green group-hover:scale-110 transition-transform duration-500"
+                            className="h-16 w-16 sm:h-20 sm:w-20 rounded-2xl bg-[#FFF9F0] border-4 border-emerald-500 flex items-center justify-center text-emerald-600 shadow-glow-green group-hover:scale-110 transition-transform duration-500"
                           >
                             <Truck className="h-8 w-8 sm:h-10 sm:w-10" />
                           </motion.div>
@@ -1635,11 +1633,11 @@ const Traceability = () => {
                         </div>
                         <div className="flex-1 last:pb-0">
                           <div className="flex flex-wrap items-center gap-3 mb-4">
-                            <h4 className="font-black text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Distribution & Retail Hub</h4>
-                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-black text-[10px] px-3 py-1">2026 DISPATCHED</Badge>
+                            <h4 className="font-bold text-2xl sm:text-3xl text-[#1A1A1A] tracking-tighter">Distribution & Retail Hub</h4>
+                            <Badge className="bg-emerald-100 text-emerald-800 border-emerald-200 font-bold text-xs px-3 py-1">2026 DISPATCHED</Badge>
                           </div>
                           <p className="text-lg sm:text-xl text-slate-600 leading-relaxed font-medium mb-4">
-                            Distributed to <span className="text-emerald-800 font-black underline underline-offset-4 decoration-2">{traceData?.distribution?.destination || (traceData?.extra_metadata as any)?.distribution_destination || "Nairobi Organic Farmers Market & Retail Hub"}</span>.
+                            Distributed to <span className="text-emerald-800 font-bold underline underline-offset-4 decoration-2">{traceData?.distribution?.destination || (traceData?.extra_metadata as any)?.distribution_destination || "Nairobi Organic Farmers Market & Retail Hub"}</span>.
                           </p>
                           <div className="flex flex-wrap items-center gap-3 text-xs text-slate-600 font-medium mb-3">
                             <span className="bg-emerald-50 text-emerald-800 px-3 py-1 rounded-full border border-emerald-200 font-bold">
@@ -1654,7 +1652,7 @@ const Traceability = () => {
                           <motion.div
                             animate={{ opacity: [0.5, 1, 0.5] }}
                             transition={{ duration: 2, repeat: Infinity }}
-                            className="flex items-center gap-2 text-emerald-700 font-black text-[10px]"
+                            className="flex items-center gap-2 text-emerald-700 font-bold text-xs"
                           >
                             <div className="h-1.5 w-1.5 rounded-full bg-emerald-600" />
                             Retail authenticity verified
@@ -1674,14 +1672,14 @@ const Traceability = () => {
                         className="w-full sm:flex-1"
                       >
                         {({ loading }) => (
-                          <Button className="w-full bg-amber-600 hover:bg-amber-700 text-white font-black h-14 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
+                          <Button className="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold h-14 rounded-2xl shadow-lg transition-all flex items-center justify-center gap-2">
                             {loading ? <Loader2 className="h-5 w-5 animate-spin" /> : <FileDown className="h-5 w-5" />}
                             Download Certificate
                           </Button>
                         )}
                       </PDFDownloadLink>
                     )}
-                    <Button variant="outline" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto h-14 rounded-2xl font-black px-8">
+                    <Button variant="outline" onClick={() => setIsModalOpen(false)} className="w-full sm:w-auto h-14 rounded-2xl font-bold px-8">
                       Close
                     </Button>
                   </div>
@@ -1803,7 +1801,7 @@ const Traceability = () => {
           </div>
 
           {/* Principle Card: One Step Forward, One Step Backward */}
-          <div className="max-w-5xl mx-auto bg-white rounded-[2.5rem] border border-neutral-200/80 p-8 sm:p-12 shadow-sm mb-12">
+          <div className="max-w-5xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-8 sm:p-12 shadow-sm mb-12">
             <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8 pb-8 border-b border-neutral-100">
               <div className="flex items-center gap-4">
                 <div className="h-14 w-14 rounded-2xl bg-emerald-50 text-beeyield-green flex items-center justify-center shrink-0">
@@ -1862,12 +1860,12 @@ const Traceability = () => {
           {/* Two Pillars: Swift Problem Isolation & Provenance vs Spot Testing */}
           <div className="grid md:grid-cols-2 gap-8 max-w-5xl mx-auto">
             {/* Pillar A: Swiftly Isolating Problems */}
-            <div className="bg-white rounded-[2.5rem] border border-neutral-200/80 p-8 sm:p-10 shadow-sm flex flex-col justify-between">
+            <div className="bg-white rounded-2xl border border-neutral-200/80 p-8 sm:p-10 shadow-sm flex flex-col justify-between">
               <div>
                 <div className="h-12 w-12 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mb-6">
                   <ShieldCheck className="h-6 w-6 text-amber-700" />
                 </div>
-                <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-[10px] font-bold mb-3">
+                <Badge className="bg-amber-50 text-amber-800 border-amber-200 text-xs font-bold mb-3">
                   Rapid Incident Response
                 </Badge>
                 <h3 className="text-2xl font-bold text-neutral-900 mb-4 tracking-tight">
@@ -1883,12 +1881,12 @@ const Traceability = () => {
             </div>
 
             {/* Pillar B: Proving Authenticity vs. Spot Testing Alone */}
-            <div className="bg-white rounded-[2.5rem] border border-neutral-200/80 p-8 sm:p-10 shadow-sm flex flex-col justify-between">
+            <div className="bg-white rounded-2xl border border-neutral-200/80 p-8 sm:p-10 shadow-sm flex flex-col justify-between">
               <div>
                 <div className="h-12 w-12 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mb-6">
                   <Award className="h-6 w-6 text-emerald-700" />
                 </div>
-                <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-[10px] font-bold mb-3">
+                <Badge className="bg-emerald-50 text-emerald-800 border-emerald-200 text-xs font-bold mb-3">
                   Combatting Fake Honey
                 </Badge>
                 <h3 className="text-2xl font-bold text-neutral-900 mb-4 tracking-tight">
@@ -1926,7 +1924,7 @@ const Traceability = () => {
 
           {/* 4 Feature Pillars */}
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
-            <div className="bg-[#FAF9F5] p-8 rounded-[2rem] border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
+            <div className="bg-[#FAF9F5] p-8 rounded-2xl border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
               <div>
                 <div className="h-14 w-14 rounded-2xl bg-amber-100 text-amber-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <MapPin className="h-7 w-7 text-amber-700" />
@@ -1942,7 +1940,7 @@ const Traceability = () => {
               </div>
             </div>
 
-            <div className="bg-[#FAF9F5] p-8 rounded-[2rem] border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
+            <div className="bg-[#FAF9F5] p-8 rounded-2xl border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
               <div>
                 <div className="h-14 w-14 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Activity className="h-7 w-7 text-emerald-700" />
@@ -1958,7 +1956,7 @@ const Traceability = () => {
               </div>
             </div>
 
-            <div className="bg-[#FAF9F5] p-8 rounded-[2rem] border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
+            <div className="bg-[#FAF9F5] p-8 rounded-2xl border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
               <div>
                 <div className="h-14 w-14 rounded-2xl bg-blue-100 text-blue-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Layers className="h-7 w-7 text-blue-700" />
@@ -1974,7 +1972,7 @@ const Traceability = () => {
               </div>
             </div>
 
-            <div className="bg-[#FAF9F5] p-8 rounded-[2rem] border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
+            <div className="bg-[#FAF9F5] p-8 rounded-2xl border border-neutral-200/70 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group">
               <div>
                 <div className="h-14 w-14 rounded-2xl bg-purple-100 text-purple-800 flex items-center justify-center mb-6 group-hover:scale-110 transition-transform">
                   <Clock className="h-7 w-7 text-purple-700" />
@@ -2044,14 +2042,14 @@ const Traceability = () => {
                   initial={{ opacity: 0, y: 20 }}
                   whileInView={{ opacity: 1, y: 0 }}
                   viewport={{ once: true }}
-                  className="bg-white rounded-[2.5rem] border border-neutral-200/80 p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
+                  className="bg-white rounded-2xl border border-neutral-200/80 p-8 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between group"
                 >
                   <div>
                     <div className="flex items-center justify-between mb-6">
                       <div className="h-14 w-14 rounded-2xl bg-neutral-50 flex items-center justify-center group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                         <stakeholder.icon className="h-7 w-7" />
                       </div>
-                      <Badge className={cn("text-[10px] font-bold px-3 py-1 rounded-full", stakeholder.accent)}>
+                      <Badge className={cn("text-xs font-bold px-3 py-1 rounded-full", stakeholder.accent)}>
                         {stakeholder.badge}
                       </Badge>
                     </div>
@@ -2109,14 +2107,14 @@ const Traceability = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: idx * 0.1 }}
-                className="bg-neutral-50/70 rounded-[2.5rem] border border-neutral-200/80 p-8 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group"
+                className="bg-neutral-50/70 rounded-2xl border border-neutral-200/80 p-8 shadow-sm hover:shadow-lg hover:border-beeyield-green/30 transition-all flex flex-col justify-between group"
               >
                 <div>
                   <div className="flex items-center justify-between mb-6">
                     <div className="h-14 w-14 rounded-2xl bg-white border border-neutral-200 shadow-sm flex items-center justify-center text-beeyield-green group-hover:scale-110 transition-transform">
                       <feature.icon className="h-7 w-7" />
                     </div>
-                    <Badge className="bg-neutral-200/70 text-neutral-700 text-[10px] font-bold px-3 py-1 rounded-full">
+                    <Badge className="bg-neutral-200/70 text-neutral-700 text-xs font-bold px-3 py-1 rounded-full">
                       {feature.tag}
                     </Badge>
                   </div>
@@ -2132,14 +2130,14 @@ const Traceability = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.5 }}
-              className="bg-gradient-to-br from-emerald-50 to-amber-50 border border-emerald-100 rounded-[2.5rem] p-8 text-neutral-900 shadow-xl flex flex-col justify-between"
+              className="bg-gradient-to-br from-emerald-50 to-amber-50 border border-emerald-100 rounded-2xl p-8 text-neutral-900 shadow-xl flex flex-col justify-between"
             >
               <div>
                 <div className="flex items-center justify-between mb-6">
                   <div className="h-14 w-14 rounded-2xl bg-emerald-100 border border-emerald-500/30 flex items-center justify-center text-beeyield-gold">
                     <ShieldCheck className="h-7 w-7" />
                   </div>
-                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-[10px] font-bold px-3 py-1 rounded-full">
+                  <Badge className="bg-emerald-100 text-emerald-700 border-emerald-200 text-xs font-bold px-3 py-1 rounded-full">
                     Global Export Standards
                   </Badge>
                 </div>
@@ -2214,7 +2212,7 @@ const Traceability = () => {
       <section className="py-24 bg-white relative overflow-hidden border-b border-neutral-100">
         <div className="container mx-auto px-4 relative z-10">
           <div className="text-center mb-20">
-            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">Built for Field Reality</Badge>
+            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">Built for Field Reality</Badge>
             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">
               Traceability Built for <span className="text-beeyield-green">Real</span> Beekeeping
             </h2>
@@ -2233,7 +2231,7 @@ const Traceability = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
-                className="group bg-white p-10 rounded-[2rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-beeyield-green/20 transition-all duration-500"
+                className="group bg-white p-10 rounded-2xl border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl hover:border-beeyield-green/20 transition-all duration-500"
               >
                 <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green">
                   <feature.icon className="h-7 w-7" />
@@ -2250,7 +2248,7 @@ const Traceability = () => {
       <section className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
         <div className="container mx-auto px-4 relative z-10">
           <div className="text-center mb-24">
-            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
               Traceability Process
             </Badge>
             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">How It Works</h2>
@@ -2271,11 +2269,11 @@ const Traceability = () => {
                 whileInView={{ opacity: 1, y: 0 }}
                 viewport={{ once: true }}
                 transition={{ delay: index * 0.1 }}
-                className="bg-white p-12 rounded-[2.5rem] border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group text-center"
+                className="bg-white p-12 rounded-2xl border border-neutral-100 shadow-[0_4px_24px_rgba(0,0,0,0.03)] hover:shadow-[0_20px_60px_rgba(0,0,0,0.08)] hover:border-beeyield-green/20 transition-all duration-500 group text-center"
               >
                 <div className="mb-10 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-3xl group-hover:bg-beeyield-green/10 transition-colors text-beeyield-green relative">
                   <item.icon className="h-7 w-7" />
-                  <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-neutral-900 text-white text-[10px] font-bold flex items-center justify-center shadow-md">
+                  <div className="absolute -top-2 -right-2 h-7 w-7 rounded-full bg-neutral-900 text-white text-xs font-bold flex items-center justify-center shadow-md">
                     {item.step}
                   </div>
                 </div>

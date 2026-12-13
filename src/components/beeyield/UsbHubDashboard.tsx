@@ -226,7 +226,7 @@ export function UsbHubDashboard() {
                                 "w-1.5 h-1.5 rounded-full",
                                 connectionStatus === 'connected' ? 'bg-[#1B9157] shadow-sm shadow-[#1B9157]/50 animate-pulse' : 'bg-gray-400/50'
                             )} />
-                            <span className={cn("text-[9px] font-black", connectionStatus === 'connected' ? 'text-[#1B9157]' : 'text-muted-foreground/70')}>
+                            <span className={cn("text-[11px] font-bold", connectionStatus === 'connected' ? 'text-[#1B9157]' : 'text-muted-foreground/70')}>
                                 {connectionStatus === 'connected' ? 'Handshake Established' : 'Link Offline'}
                             </span>
                         </div>
@@ -262,12 +262,12 @@ export function UsbHubDashboard() {
                         <div className="mb-4 rounded-xl border border-destructive/20 bg-destructive/5 p-4">
                             <div className="flex items-start justify-between gap-4">
                                 <div className="space-y-1">
-                                    <p className="text-[10px] font-black text-destructive">USB Error</p>
+                                    <p className="text-xs font-bold text-destructive">USB Error</p>
                                     <p className="text-sm font-semibold text-foreground break-words">{lastError}</p>
                                 </div>
                                 <button
                                     type="button"
-                                    className={cn(glass.btnSecondary, "h-9 px-4 text-[10px] font-black")}
+                                    className={cn(glass.btnSecondary, "h-9 px-4 text-xs font-bold")}
                                     onClick={() => {
                                         setLastError(null);
                                         setConnectionStatus('disconnected');
@@ -369,7 +369,7 @@ export function UsbHubDashboard() {
                                                 setManifestError('Manifest JSON is invalid.');
                                             }
                                         }}
-                                        className="w-full h-full min-h-[180px] p-4 font-mono text-[9px] leading-relaxed resize-none bg-transparent border-none focus:ring-0 text-foreground/70 font-bold"
+                                        className="w-full h-full min-h-[180px] p-4 font-mono text-[11px] leading-relaxed resize-none bg-transparent border-none focus:ring-0 text-foreground/70 font-bold"
                                         spellCheck={false}
                                     />
                                 </div>
@@ -390,8 +390,8 @@ export function UsbHubDashboard() {
                                         className="space-y-4"
                                     >
                                         <div className="flex justify-between items-end">
-                                            <span className="text-[9px] font-black text-[#F4D03F] animate-pulse">Writing data...</span>
-                                            <span className="text-2xl font-black text-[#F4D03F] tracking-tighter tabular-nums">{syncProgress}%</span>
+                                            <span className="text-[11px] font-bold text-[#F4D03F] animate-pulse">Writing data...</span>
+                                            <span className="text-2xl font-bold text-[#F4D03F] tracking-tighter tabular-nums">{syncProgress}%</span>
                                         </div>
                                         <div className="h-2 w-full bg-muted/ rounded-full overflow-hidden p-0.5 border border-border/ shadow-inner">
                                             <motion.div
@@ -407,8 +407,8 @@ export function UsbHubDashboard() {
                                             <ShieldCheck className="w-5 h-5 text-[#1B9157]" />
                                         </div>
                                         <div>
-                                            <span className="text-[9px] font-black text-[#1B9157]">System Standby</span>
-                                            <p className="text-[8px] font-black text-muted-foreground/70 mt-0.5">Verified For Overwrite</p>
+                                            <span className="text-[11px] font-bold text-[#1B9157]">System Standby</span>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-0.5">Verified For Overwrite</p>
                                         </div>
                                     </div>
                                 )}

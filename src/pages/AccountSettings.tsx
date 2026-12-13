@@ -95,14 +95,14 @@ const AccountSettings = () => {
                                     <button
                                         type="button"
                                         onClick={() => setAuthMode('login')}
-                                        className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md font-bold text-[10px] transition-all ${authMode === 'login' ? 'bg-white text-[#1A1A1A] shadow-sm border border-gray-200' : 'text-gray-400 hover:text-gray-600'}`}
+                                        className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md font-bold text-xs transition-all ${authMode === 'login' ? 'bg-white text-[#1A1A1A] shadow-sm border border-gray-200' : 'text-gray-400 hover:text-gray-600'}`}
                                     >
                                         Sign in
                                     </button>
                                     <button
                                         type="button"
                                         onClick={() => setAuthMode('register')}
-                                        className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md font-bold text-[10px] transition-all ${authMode === 'register' ? 'bg-white text-[#1A1A1A] shadow-sm border border-gray-200' : 'text-gray-400 hover:text-gray-600'}`}
+                                        className={`flex items-center justify-center gap-2 px-3 py-2 rounded-md font-bold text-xs transition-all ${authMode === 'register' ? 'bg-white text-[#1A1A1A] shadow-sm border border-gray-200' : 'text-gray-400 hover:text-gray-600'}`}
                                     >
                                         Create account
                                     </button>
@@ -138,9 +138,9 @@ const AccountSettings = () => {
                 <div className="grid lg:grid-cols-3 gap-8">
                     {/* Profile Section */}
                     <div className="lg:col-span-2 space-y-8">
-                        <div className="flex flex-col md:flex-row gap-8 items-start bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm">
+                        <div className="flex flex-col md:flex-row gap-8 items-start bg-white p-8 rounded-2xl border border-gray-100 shadow-sm">
                             <div className="relative group">
-                                <div className="w-32 h-32 rounded-[2rem] bg-gray-100 overflow-hidden border-4 border-white shadow-xl">
+                                <div className="w-32 h-32 rounded-2xl bg-gray-100 overflow-hidden border-4 border-white shadow-xl">
                                     {user.user_metadata?.avatar_url ? (
                                         <img src={user.user_metadata.avatar_url} alt="Profile" className="w-full h-full object-cover" />
                                     ) : (
@@ -168,8 +168,8 @@ const AccountSettings = () => {
                                     </p>
                                 </div>
                                 <div className="flex items-center gap-2">
-                                    <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 px-3 py-1 text-[10px] uppercase font-black">Verified Account</Badge>
-                                    <Badge className="bg-amber-50 text-amber-600 border-amber-100 px-3 py-1 text-[10px] uppercase font-black">Pro Member</Badge>
+                                    <Badge className="bg-emerald-50 text-emerald-600 border-emerald-100 px-3 py-1 text-xs uppercase font-bold">Verified Account</Badge>
+                                    <Badge className="bg-amber-50 text-amber-600 border-amber-100 px-3 py-1 text-xs uppercase font-bold">Pro Member</Badge>
                                 </div>
                             </div>
                         </div>
@@ -188,7 +188,7 @@ const AccountSettings = () => {
 
                     {/* Danger Zone / Sidebar */}
                     <div className="space-y-8">
-                        <div className="bg-red-50/50 p-8 rounded-[2.5rem] border border-red-100 space-y-6">
+                        <div className="bg-red-50/50 p-8 rounded-2xl border border-red-100 space-y-6">
                             <div className="flex items-center gap-3">
                                 <div className="w-10 h-10 rounded-xl bg-red-100 flex items-center justify-center shadow-sm">
                                     <LogOut className="h-5 w-5 text-red-600" />
@@ -198,17 +198,17 @@ const AccountSettings = () => {
                             <p className="text-sm text-red-600 leading-relaxed font-medium">Protect your account integrity. Sign out from this device to end your current session.</p>
                             <Button 
                                 variant="destructive" 
-                                className="w-full h-12 rounded-xl font-bold text-xs uppercase tracking-widest shadow-xl shadow-red-200"
+                                className="w-full h-12 rounded-xl font-bold text-xs uppercase tracking-wide shadow-xl shadow-red-200"
                                 onClick={handleSignOut}
                             >
                                 Logout Securely
                             </Button>
                         </div>
 
-                        <div className="bg-white p-8 rounded-[2.5rem] border border-gray-100 shadow-sm space-y-4">
+                        <div className="bg-white p-8 rounded-2xl border border-gray-100 shadow-sm space-y-4">
                             <h4 className="font-bold text-gray-900">Need Help?</h4>
                             <p className="text-xs text-gray-500 font-medium leading-relaxed">If you're having trouble with your account or two-factor authentication, contact our support team in Kibwezi.</p>
-                            <Button variant="outline" className="w-full h-10 rounded-lg text-[10px] font-bold border-gray-200">Support Center</Button>
+                            <Button variant="outline" className="w-full h-10 rounded-lg text-xs font-bold border-gray-200">Support Center</Button>
                         </div>
                     </div>
                 </div>

@@ -288,7 +288,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                     Go back
                 </button>
                 <div className="flex-1">
-                    <h1 className="text-2xl font-black text-foreground tracking-tight">{hive?.hive_code || 'Hive'}</h1>
+                    <h1 className="text-2xl font-bold text-foreground tracking-tight">{hive?.hive_code || 'Hive'}</h1>
                     <p className="text-sm text-[#F4D03F] font-semibold">{apiary?.name || 'BeeYield Apiary'}</p>
                 </div>
             </div>
@@ -342,16 +342,16 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                         <ChevronRight className="w-4 h-4 text-muted-foreground" />
                                     </button>
                                 </div>
-                                <h3 className="text-lg font-black text-foreground">{MONTHS[calMonth]} {calYear}</h3>
+                                <h3 className="text-lg font-bold text-foreground">{MONTHS[calMonth]} {calYear}</h3>
                                 <div className="flex bg-[#F4D03F]/5 p-0.5 rounded-lg border border-border/">
-                                    <span className="px-3 py-1 rounded-md bg-white text-[10px] font-bold text-foreground shadow-sm">Month</span>
-                                    <span className="px-3 py-1 text-[10px] font-bold text-muted-foreground/70">Agenda</span>
+                                    <span className="px-3 py-1 rounded-md bg-white text-xs font-bold text-foreground shadow-sm">Month</span>
+                                    <span className="px-3 py-1 text-xs font-bold text-muted-foreground/70">Agenda</span>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-7 gap-0">
                                 {DAYS.map(d => (
-                                    <div key={d} className="text-center py-2 text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">{d}</div>
+                                    <div key={d} className="text-center py-2 text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">{d}</div>
                                 ))}
                                 {calendarDays.map((cell, i) => (
                                     <div
@@ -359,7 +359,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                         className={cn(
                                             "text-center py-3 text-sm font-semibold rounded-lg transition-colors cursor-default",
                                             cell.current ? 'text-foreground' : 'text-gray-300',
-                                            cell.isToday && 'bg-[#FEF3C7] text-foreground font-black outline-none ring-0',
+                                            cell.isToday && 'bg-[#FEF3C7] text-foreground font-bold outline-none ring-0',
                                             // Show inspection dates in red
                                             cell.current && detail?.inspections?.some(ins => {
                                                 const d = new Date(ins.inspection_date);
@@ -381,7 +381,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                     </div>
 
                     <div className={cn(glass.section)}>\n                        <div className="p-5">
-                            <h3 className="text-lg font-black text-foreground italic mb-1">The Queen's Rearing Calendar</h3>
+                            <h3 className="text-lg font-bold text-foreground italic mb-1">The Queen's Rearing Calendar</h3>
                             <p className="text-sm text-muted-foreground font-medium mb-5">Plan a batch, track milestones, and confirm progress directly from the hive view.</p>
 
                             <div className="flex items-center gap-3 mb-6">
@@ -429,9 +429,9 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                         <ShieldCheck className="w-4 h-4 text-amber-700" />
                                     </div>
                                     <div>
-                                        <h3 className="text-base font-black text-foreground flex items-center gap-2 flex-wrap">
+                                        <h3 className="text-base font-bold text-foreground flex items-center gap-2 flex-wrap">
                                             Hive-to-Honey Traceability Protocol
-                                            <span className="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
+                                            <span className="text-xs uppercase font-bold tracking-wider px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200">
                                                 FAO & EU DPP Compliant
                                             </span>
                                         </h3>
@@ -459,14 +459,14 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     <div>
                                         <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
                                             <MapPin className="w-3.5 h-3.5 text-amber-600" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Box Geo-Tag</span>
+                                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Box Geo-Tag</span>
                                         </div>
-                                        <p className="text-sm font-black text-foreground font-mono">{hive?.hive_code || '—'}</p>
+                                        <p className="text-sm font-bold text-foreground font-mono">{hive?.hive_code || '—'}</p>
                                         <p className="text-[11px] text-muted-foreground font-mono mt-0.5">
                                             {hive?.latitude ? `${hive.latitude.toFixed(4)}° S, ${hive.longitude?.toFixed(4)}° E` : '-2.4167° S, 37.9667° E'}
                                         </p>
                                     </div>
-                                    <span className="mt-2 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 w-fit">
+                                    <span className="mt-2 text-xs font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-100 w-fit">
                                         GeoJSON Verified
                                     </span>
                                 </div>
@@ -476,16 +476,16 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     <div>
                                         <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
                                             <Sparkles className="w-3.5 h-3.5 text-amber-600" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Floral Corridor</span>
+                                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Floral Corridor</span>
                                         </div>
-                                        <p className="text-sm font-black text-foreground truncate" title={apiary?.forage_type || 'Monofloral Acacia'}>
+                                        <p className="text-sm font-bold text-foreground truncate" title={apiary?.forage_type || 'Monofloral Acacia'}>
                                             {apiary?.forage_type || 'Acacia & Wildflora'}
                                         </p>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
                                             Peak bloom synchronized
                                         </p>
                                     </div>
-                                    <span className="mt-2 text-[10px] font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 w-fit">
+                                    <span className="mt-2 text-xs font-bold text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 w-fit">
                                         &gt;80% Pollen Density
                                     </span>
                                 </div>
@@ -495,14 +495,14 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     <div>
                                         <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
                                             <Droplets className="w-3.5 h-3.5 text-cyan-600" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Cold Extraction</span>
+                                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Cold Extraction</span>
                                         </div>
-                                        <p className="text-sm font-black text-foreground">Centrifugal (&lt;35°C)</p>
+                                        <p className="text-sm font-bold text-foreground">Centrifugal (&lt;35°C)</p>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
                                             Moisture: {harvests[0]?.moisture_content_percent ? `${harvests[0].moisture_content_percent}%` : '< 18.0% Target'}
                                         </p>
                                     </div>
-                                    <span className="mt-2 text-[10px] font-bold text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200 w-fit">
+                                    <span className="mt-2 text-xs font-bold text-cyan-800 bg-cyan-50 px-2 py-0.5 rounded border border-cyan-200 w-fit">
                                         Raw Enzyme Preserved
                                     </span>
                                 </div>
@@ -512,14 +512,14 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     <div>
                                         <div className="flex items-center gap-1.5 text-muted-foreground mb-1">
                                             <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider text-muted-foreground">Purity Guarantee</span>
+                                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Purity Guarantee</span>
                                         </div>
-                                        <p className="text-sm font-black text-foreground">0% Adulteration</p>
+                                        <p className="text-sm font-bold text-foreground">0% Adulteration</p>
                                         <p className="text-[11px] text-muted-foreground mt-0.5">
                                             Zero sugar or syrup added
                                         </p>
                                     </div>
-                                    <span className="mt-2 text-[10px] font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 w-fit">
+                                    <span className="mt-2 text-xs font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 w-fit">
                                         C4 Isotope Cleared
                                     </span>
                                 </div>
@@ -537,7 +537,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     <div className="p-4 rounded-xl bg-white/90 border border-amber-200/70">
                                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-2.5">
                                             <div>
-                                                <span className="text-xs font-black text-foreground flex items-center gap-1.5">
+                                                <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                                                     🐝 BeeYield 50/50 Harvest & Conservation Balance
                                                 </span>
                                                 <p className="text-[11px] text-muted-foreground">
@@ -554,14 +554,14 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                         {/* Dual Progress Bar */}
                                         <div className="h-3 w-full rounded-full bg-slate-100 flex overflow-hidden border border-slate-200">
                                             <div
-                                                className="bg-gradient-to-r from-emerald-500 to-emerald-400 h-full transition-all flex items-center justify-center text-[9px] font-bold text-white"
+                                                className="bg-gradient-to-r from-emerald-500 to-emerald-400 h-full transition-all flex items-center justify-center text-[11px] font-bold text-white"
                                                 style={{ width: `${beesPercent}%` }}
                                                 title={`Colony Reserve: ${beesPercent}%`}
                                             >
                                                 {beesPercent >= 20 ? `${beesPercent}% Bees` : ''}
                                             </div>
                                             <div
-                                                className="bg-gradient-to-r from-amber-400 to-[#F4D03F] h-full transition-all flex items-center justify-center text-[9px] font-bold text-amber-950"
+                                                className="bg-gradient-to-r from-amber-400 to-[#F4D03F] h-full transition-all flex items-center justify-center text-[11px] font-bold text-amber-950"
                                                 style={{ width: `${humanPercent}%` }}
                                                 title={`Harvested Volume: ${humanPercent}%`}
                                             >
@@ -569,7 +569,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                             </div>
                                         </div>
 
-                                        <div className="flex items-center justify-between text-[10px] text-muted-foreground mt-2">
+                                        <div className="flex items-center justify-between text-xs text-muted-foreground mt-2">
                                             <span className="flex items-center gap-1">
                                                 <span className="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
                                                 Colony Reserve (Comb Honey & Brood Care)
@@ -592,10 +592,10 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                 icon={Wheat}
                                 actions={
                                     <div className="flex items-center gap-2">
-                                        <button onClick={() => setShowHarvestForm(true)} className={cn(glass.btnPrimary, 'h-8 px-3 text-[10px]')}>
+                                        <button onClick={() => setShowHarvestForm(true)} className={cn(glass.btnPrimary, 'h-8 px-3 text-xs')}>
                                             <Plus className="w-3.5 h-3.5" /> Add harvest
                                         </button>
-                                        <button onClick={() => onTabChange('harvests')} className={cn(glass.btnSecondary, 'h-8 px-3 text-[10px]')}>
+                                        <button onClick={() => onTabChange('harvests')} className={cn(glass.btnSecondary, 'h-8 px-3 text-xs')}>
                                             <ExternalLink className="w-3 h-3" /> All harvests
                                         </button>
                                     </div>
@@ -613,20 +613,20 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                 return (
                                     <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                         <div className="p-3 rounded-xl bg-[#F4D03F]/5 border border-border/ text-center">
-                                            <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Total Yield</p>
-                                            <p className="text-lg font-black text-foreground tabular-nums">{totalKg.toFixed(1)}<span className="text-xs font-bold text-muted-foreground/70 ml-0.5">kg</span></p>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Total Yield</p>
+                                            <p className="text-lg font-bold text-foreground tabular-nums">{totalKg.toFixed(1)}<span className="text-xs font-bold text-muted-foreground/70 ml-0.5">kg</span></p>
                                         </div>
                                         <div className="p-3 rounded-xl bg-[#F4D03F]/5 border border-border/ text-center">
-                                            <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Batches</p>
-                                            <p className="text-lg font-black text-foreground tabular-nums">{harvests.length}</p>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Batches</p>
+                                            <p className="text-lg font-bold text-foreground tabular-nums">{harvests.length}</p>
                                         </div>
                                         <div className="p-3 rounded-xl bg-[#F4D03F]/5 border border-border/ text-center">
-                                            <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Linked Codes</p>
-                                            <p className="text-lg font-black text-foreground tabular-nums">{linkedBatchCount}</p>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Linked Codes</p>
+                                            <p className="text-lg font-bold text-foreground tabular-nums">{linkedBatchCount}</p>
                                         </div>
                                         <div className="p-3 rounded-xl bg-[#F4D03F]/5 border border-border/ text-center">
-                                            <p className="text-[9px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Last Harvest</p>
-                                            <p className="text-sm font-black text-foreground">{latestDate ? new Date(latestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : '—'}</p>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Last Harvest</p>
+                                            <p className="text-sm font-bold text-foreground">{latestDate ? new Date(latestDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: '2-digit' }) : '—'}</p>
                                         </div>
                                     </div>
                                 );
@@ -636,8 +636,8 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             {hive?.hive_type && (
                                 <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-[#1A1A1A]/3 border border-border/ w-fit">
                                     <Hexagon className="w-3.5 h-3.5 text-[#F4D03F]" />
-                                    <span className="text-[10px] font-black text-foreground tracking-wide uppercase">{hive.hive_type}</span>
-                                    <span className="text-[10px] text-muted-foreground/70 font-medium">hive type</span>
+                                    <span className="text-xs font-bold text-foreground tracking-wide uppercase">{hive.hive_type}</span>
+                                    <span className="text-xs text-muted-foreground/70 font-medium">hive type</span>
                                 </div>
                             )}
 
@@ -660,23 +660,23 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                                         <Wheat className="w-3.5 h-3.5 text-[#D97706]" />
                                                     </div>
                                                     <div>
-                                                        <p className="text-sm font-black text-foreground tabular-nums">
+                                                        <p className="text-sm font-bold text-foreground tabular-nums">
                                                             {parseFloat(h.quantity_kg || 0).toFixed(1)} kg
-                                                            <span className="ml-2 text-[10px] font-bold text-[#D97706] bg-[#F4D03F]/10 px-2 py-0.5 rounded-md">{h.honey_type || 'Multi-flower'}</span>
+                                                            <span className="ml-2 text-xs font-bold text-[#D97706] bg-[#F4D03F]/10 px-2 py-0.5 rounded-md">{h.honey_type || 'Multi-flower'}</span>
                                                         </p>
-                                                        <p className="text-[10px] font-semibold text-muted-foreground/70">
+                                                        <p className="text-xs font-semibold text-muted-foreground/70">
                                                             {new Date(h.harvest_date).toLocaleDateString('en-US', { weekday: 'short', year: 'numeric', month: 'short', day: 'numeric' })}
                                                         </p>
                                                     </div>
                                                 </div>
                                                 <div className="flex items-center gap-2">
                                                     {h.batch_code && (
-                                                        <span className="px-2.5 py-1 rounded-lg bg-[#1A1A1A]/5 border border-border/ text-[9px] font-black text-muted-foreground tracking-widest font-mono">
+                                                        <span className="px-2.5 py-1 rounded-lg bg-[#1A1A1A]/5 border border-border/ text-[11px] font-bold text-muted-foreground tracking-wide font-mono">
                                                             {h.batch_code}
                                                         </span>
                                                     )}
                                                     {h.is_verified && (
-                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[9px] font-black text-emerald-600">
+                                                        <span className="flex items-center gap-1 px-2 py-1 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] font-bold text-emerald-600">
                                                             <ShieldCheck className="w-3 h-3" /> Verified
                                                         </span>
                                                     )}
@@ -692,7 +692,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                                     { label: 'Extraction', value: h.extraction_method || '—' },
                                                 ].map(({ label, value }) => (
                                                     <div key={label} className="px-3 py-2.5 flex flex-col gap-0.5">
-                                                        <p className="text-[8px] font-black text-muted-foreground/70 uppercase tracking-wider">{label}</p>
+                                                        <p className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider">{label}</p>
                                                         <p className="text-[11px] font-bold text-foreground truncate" title={value}>{value}</p>
                                                     </div>
                                                 ))}
@@ -700,8 +700,8 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
 
                                             {(h.batch_code || h.traceability_code || h.batch?.batch_code) && (
                                                 <div className="px-4 py-2.5 border-t border-border/ bg-white/60 flex items-center justify-between gap-3">
-                                                    <span className="text-[8px] font-black text-muted-foreground/70 uppercase tracking-wider">Hive to batch traceability</span>
-                                                    <span className="text-[10px] font-black text-foreground font-mono truncate" title={h.traceability_code || h.batch?.batch_code || h.batch_code}>
+                                                    <span className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wider">Hive to batch traceability</span>
+                                                    <span className="text-xs font-bold text-foreground font-mono truncate" title={h.traceability_code || h.batch?.batch_code || h.batch_code}>
                                                         {h.traceability_code || h.batch?.batch_code || h.batch_code}
                                                     </span>
                                                 </div>
@@ -710,9 +710,9 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                             {/* Notes row */}
                                             {(h.notes || h.forage_type || h.weather_conditions) && (
                                                 <div className="px-4 py-2.5 border-t border-border/ bg-[#FFFBF0]/40 flex items-start gap-3 flex-wrap">
-                                                    {h.forage_type && <span className="text-[10px] text-muted-foreground"><span className="font-bold text-muted-foreground/70">Flora:</span> {h.forage_type}</span>}
-                                                    {h.weather_conditions && <span className="text-[10px] text-muted-foreground"><span className="font-bold text-muted-foreground/70">Weather:</span> {h.weather_conditions}</span>}
-                                                    {h.notes && <span className="text-[10px] text-muted-foreground italic">{h.notes}</span>}
+                                                    {h.forage_type && <span className="text-xs text-muted-foreground"><span className="font-bold text-muted-foreground/70">Flora:</span> {h.forage_type}</span>}
+                                                    {h.weather_conditions && <span className="text-xs text-muted-foreground"><span className="font-bold text-muted-foreground/70">Weather:</span> {h.weather_conditions}</span>}
+                                                    {h.notes && <span className="text-xs text-muted-foreground italic">{h.notes}</span>}
                                                 </div>
                                             )}
                                         </motion.div>
@@ -748,7 +748,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                     {lastInspection.health_status && (
                                         <div className="flex justify-between">
                                             <span className="text-xs text-muted-foreground">Health</span>
-                                            <span className={cn(glass.badge, 'text-[10px]')}>{lastInspection.health_status}</span>
+                                            <span className={cn(glass.badge, 'text-xs')}>{lastInspection.health_status}</span>
                                         </div>
                                     )}
                                     {lastInspection.queen_seen !== undefined && (
@@ -789,14 +789,14 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                         <Printer className="w-3 h-3" /> Print
                                     </button>
                                 </div>
-                                <p className="text-[10px] text-muted-foreground/70 text-center leading-relaxed">Print and stick a QR code on the hive to quickly find the hive in the BeeYield webapp or app.</p>
+                                <p className="text-xs text-muted-foreground/70 text-center leading-relaxed">Print and stick a QR code on the hive to quickly find the hive in the BeeYield webapp or app.</p>
                                 <div className="w-full mt-3 pt-3 border-t border-border/ space-y-1.5 text-center">
                                     <div className="flex items-center justify-center gap-1.5">
-                                        <span className="text-[10px] font-black text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-widest font-mono">
+                                        <span className="text-xs font-bold text-amber-700 bg-amber-50 px-2 py-0.5 rounded border border-amber-200 uppercase tracking-wide font-mono">
                                             Box Tag: #{hive?.hive_code || '—'}
                                         </span>
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground font-mono">
+                                    <p className="text-xs text-muted-foreground font-mono">
                                         {hive?.latitude ? `${hive.latitude.toFixed(4)}° S, ${hive.longitude?.toFixed(4)}° E` : '-2.4167° S, 37.9667° E'}
                                     </p>
                                     <a
@@ -833,7 +833,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                             <p className="text-xs text-muted-foreground/70 font-medium mb-2">No queen assigned to this hive.</p>
                                             <button
                                                 onClick={() => setShowQueenForm(true)}
-                                                className="text-[11px] font-black text-red-500 hover:text-red-600 mt-1 uppercase tracking-widest bg-red-50 px-3 py-1.5 rounded-full border border-red-100 transition-colors"
+                                                className="text-[11px] font-bold text-red-500 hover:text-red-600 mt-1 uppercase tracking-wide bg-red-50 px-3 py-1.5 rounded-full border border-red-100 transition-colors"
                                             >
                                                 CLICK TO ADD
                                             </button>
@@ -859,7 +859,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                         >
                             <div className="px-5 py-4 border-b border-border/ bg-white flex items-center justify-between rounded-t-2xl">
                                 <div>
-                                    <h2 className="text-lg font-black text-foreground">Assign Queen</h2>
+                                    <h2 className="text-lg font-bold text-foreground">Assign Queen</h2>
                                     <p className="text-xs text-muted-foreground font-medium">Add queen information for {hive?.hive_code}</p>
                                 </div>
                                 <button onClick={() => setShowQueenForm(false)} className="w-8 h-8 rounded-lg border border-border/ flex items-center justify-center hover:bg-red-50 transition-colors">
@@ -934,22 +934,22 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                         {/* Highlights Strip */}
                         <div className="flex bg-muted/ rounded-xl p-3 border border-border/ gap-4">
                             <div className="flex-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Yield</p>
-                                <p className="text-xl font-black text-foreground">{parseFloat(selectedHarvest.quantity_kg || 0).toFixed(1)} <span className="text-sm text-muted-foreground/70">kg</span></p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Yield</p>
+                                <p className="text-xl font-bold text-foreground">{parseFloat(selectedHarvest.quantity_kg || 0).toFixed(1)} <span className="text-sm text-muted-foreground/70">kg</span></p>
                             </div>
                             <div className="w-px bg-[#F4D03F]/20" />
                             <div className="flex-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider mb-0.5">Date</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider mb-0.5">Date</p>
                                 <p className="text-sm font-bold text-foreground mt-1">{new Date(selectedHarvest.harvest_date).toLocaleDateString()}</p>
                             </div>
                             <div className="w-px bg-[#F4D03F]/20" />
                             <div className="flex-1 text-right flex flex-col items-end justify-center">
                                 {selectedHarvest.is_verified ? (
-                                    <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[10px] font-black text-emerald-600">
+                                    <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-xs font-bold text-emerald-600">
                                         <ShieldCheck className="w-3.5 h-3.5" /> Verified
                                     </span>
                                 ) : (
-                                    <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-[10px] font-black text-muted-foreground">
+                                    <span className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-gray-50 border border-gray-200 text-xs font-bold text-muted-foreground">
                                         Unverified
                                     </span>
                                 )}
@@ -959,53 +959,53 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                         {/* Data Grid */}
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Honey Type</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Honey Type</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.honey_type || '—'}</p>
                             </div>
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Color Grade</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Color Grade</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.color_grade || '—'}</p>
                             </div>
                             
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Moisture Content</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Moisture Content</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.moisture_content_percent ? `${selectedHarvest.moisture_content_percent}%` : '—'}</p>
                             </div>
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Extraction Method</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Extraction Method</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.extraction_method || '—'}</p>
                             </div>
 
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Left for Bees</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Left for Bees</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.quantity_left_for_bees_kg ? `${selectedHarvest.quantity_left_for_bees_kg} kg` : '—'}</p>
                             </div>
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Forage Type (Flora)</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Forage Type (Flora)</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.forage_type || selectedHarvest.florage_type || '—'}</p>
                             </div>
 
                             <div className="space-y-1 col-span-2">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Weather Conditions</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Weather Conditions</p>
                                 <p className="text-sm font-bold text-foreground">{selectedHarvest.weather_conditions || '—'}</p>
                             </div>
 
                             <div className="space-y-1 col-span-2 pt-3 border-t border-border/">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Traceability Code</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Traceability Code</p>
                                 <p className="text-sm font-bold text-foreground font-mono break-all">{selectedHarvest.traceability_code || selectedHarvest.batch?.batch_code || selectedHarvest.batch_code || '-'}</p>
                             </div>
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Linked Batch ID</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Linked Batch ID</p>
                                 <p className="text-sm font-bold text-foreground font-mono truncate" title={selectedHarvest.honey_batch_id || selectedHarvest.batch?.id || ''}>{selectedHarvest.honey_batch_id || selectedHarvest.batch?.id || '-'}</p>
                             </div>
                             <div className="space-y-1">
-                                <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Block Hash</p>
+                                <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Block Hash</p>
                                 <p className="text-sm font-bold text-foreground font-mono truncate" title={selectedHarvest.blockchain_hash || selectedHarvest.batch?.block_hash || ''}>{selectedHarvest.blockchain_hash || selectedHarvest.batch?.block_hash || '-'}</p>
                             </div>
 
                             {selectedHarvest.notes && (
                                 <div className="space-y-1 col-span-2 pt-3 border-t border-border/">
-                                    <p className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">Notes</p>
+                                    <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">Notes</p>
                                     <p className="text-sm text-muted-foreground/90 bg-[#FFFBF0]/50 p-3 rounded-lg border border-border/ leading-relaxed">{selectedHarvest.notes}</p>
                                 </div>
                             )}
@@ -1030,7 +1030,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                 <div className="space-y-4">
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Harvest Date*</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Harvest Date*</label>
                             <input
                                 type="date"
                                 value={harvestForm.harvest_date}
@@ -1040,7 +1040,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Yield (KG)*</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Yield (KG)*</label>
                             <input
                                 type="number"
                                 step="0.1"
@@ -1052,7 +1052,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Honey Type</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Honey Type</label>
                             <select
                                 value={harvestForm.honey_type}
                                 onChange={(e) => setHarvestForm({ ...harvestForm, honey_type: e.target.value })}
@@ -1066,7 +1066,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             </select>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Color Grade</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Color Grade</label>
                             <select
                                 value={harvestForm.color_grade}
                                 onChange={(e) => setHarvestForm({ ...harvestForm, color_grade: e.target.value })}
@@ -1079,7 +1079,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             </select>
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Left for Bees (KG)</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Left for Bees (KG)</label>
                             <input
                                 type="number"
                                 step="0.1"
@@ -1090,7 +1090,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Moisture (%)</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Moisture (%)</label>
                             <input
                                 type="number"
                                 step="0.1"
@@ -1101,7 +1101,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Florage Type</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Florage Type</label>
                             <input
                                 placeholder="e.g. Wildflower"
                                 value={harvestForm.florage_type || ''}
@@ -1110,7 +1110,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Batch Code</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Batch Code</label>
                             <input
                                 placeholder="Auto-generated"
                                 value={harvestForm.batch_code || ''}
@@ -1119,7 +1119,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             />
                         </div>
                         <div className="space-y-2">
-                            <label className="text-[10px] font-black uppercase text-muted-foreground/70">Weather</label>
+                            <label className="text-xs font-bold uppercase text-muted-foreground/70">Weather</label>
                             <input
                                 placeholder="e.g. Sunny, 25°C"
                                 value={harvestForm.weather_conditions || ''}
@@ -1135,13 +1135,13 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                                 onChange={(e) => setHarvestForm({ ...harvestForm, is_verified: e.target.checked })}
                                 className="rounded bg-black/40 border-border/ text-[#F4D03F] focus:ring-[#F4D03F]/50 w-4 h-4"
                             />
-                            <label htmlFor="modal-harvest-verified" className="text-[10px] font-black uppercase text-muted-foreground/70 cursor-pointer">
+                            <label htmlFor="modal-harvest-verified" className="text-xs font-bold uppercase text-muted-foreground/70 cursor-pointer">
                                 Verified Record
                             </label>
                         </div>
                     </div>
                     <div className="space-y-2">
-                        <label className="text-[10px] font-black uppercase text-muted-foreground/70">Notes</label>
+                        <label className="text-xs font-bold uppercase text-muted-foreground/70">Notes</label>
                         <textarea
                             placeholder="Observations..."
                             value={harvestForm.notes || ''}
@@ -1173,7 +1173,7 @@ const HiveDetailView: React.FC<HiveDetailViewProps> = ({ hiveId, onBack, onTabCh
                             onClick={e => e.stopPropagation()}
                         >
                             <div className="px-5 py-4 border-b border-border/ bg-[#F4D03F]/[0.02]">
-                                <h2 className="text-lg font-black text-foreground">New Queen Rearing Batch</h2>
+                                <h2 className="text-lg font-bold text-foreground">New Queen Rearing Batch</h2>
                                 <p className="text-xs text-muted-foreground font-medium">Plan a batch for {hive?.hive_code}</p>
                             </div>
                             <div className="p-5 space-y-4">

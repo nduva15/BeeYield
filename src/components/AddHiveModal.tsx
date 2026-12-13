@@ -521,7 +521,7 @@ export function AddHiveModal({
                 <h2 className="font-display text-base sm:text-lg font-bold text-white tracking-wide">
                   Add Hive Colony
                 </h2>
-                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-[10px] font-black uppercase tracking-wider">
+                <span className="px-2 py-0.5 rounded-full bg-white/20 text-white text-xs font-bold uppercase tracking-wider">
                   Step {step} of 3
                 </span>
               </div>
@@ -574,7 +574,7 @@ export function AddHiveModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
               }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               1
             </span>
             <span>Architecture & Apiary</span>
@@ -596,7 +596,7 @@ export function AddHiveModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
               }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               2
             </span>
             <span>Queen Genetics</span>
@@ -618,7 +618,7 @@ export function AddHiveModal({
                 : "text-muted-foreground hover:text-foreground hover:bg-card"
               }`}
           >
-            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-[10px]">
+            <span className="w-5 h-5 rounded-full bg-black/10 flex items-center justify-center text-xs">
               3
             </span>
             <span>Sensor Data</span>
@@ -704,7 +704,7 @@ export function AddHiveModal({
                       required
                       className="w-full bg-card border border-border rounded-lg px-3 py-2 text-xs font-bold text-foreground focus:outline-none focus:ring-2 focus:ring-emerald-500/20 focus:border-emerald-500"
                     />
-                    <p className="text-[10px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Standardized to KIB- prefix format across audits
                     </p>
                   </div>
@@ -757,7 +757,7 @@ export function AddHiveModal({
                         />
                         Hygienic Bottom Board
                       </p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Mesh screened floor for natural Varroa debris drop
                       </p>
                     </div>
@@ -785,7 +785,7 @@ export function AddHiveModal({
                     <Crown className="w-3.5 h-3.5 text-amber-500" /> Queen Bee Colony Status
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${queenPresent
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${queenPresent
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                         : "bg-red-500/15 text-red-500"
                       }`}
@@ -806,7 +806,7 @@ export function AddHiveModal({
                     <Crown className="w-4 h-4 text-amber-500 shrink-0" />
                     <div>
                       <p className="font-bold text-xs">Active Laying Queen</p>
-                      <p className="text-[10px] text-muted-foreground">Brood producing colony</p>
+                      <p className="text-xs text-muted-foreground">Brood producing colony</p>
                     </div>
                   </button>
 
@@ -821,7 +821,7 @@ export function AddHiveModal({
                     <Info className="w-4 h-4 text-red-500 shrink-0" />
                     <div>
                       <p className="font-bold text-xs">No Queen (Standby)</p>
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Empty stand awaiting swarm
                       </p>
                     </div>
@@ -944,7 +944,7 @@ export function AddHiveModal({
                     Integration
                   </span>
                   <span
-                    className={`text-[10px] font-black px-2 py-0.5 rounded-full uppercase ${pairingMode === "with_device"
+                    className={`text-xs font-bold px-2 py-0.5 rounded-full uppercase ${pairingMode === "with_device"
                         ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-400"
                         : "bg-stone-500/15 text-stone-500"
                       }`}
@@ -1011,7 +1011,7 @@ export function AddHiveModal({
                       <Cpu className="w-3.5 h-3.5 text-emerald-500" /> Sensor Category & Hardware
                       Serial Code
                     </span>
-                    <span className="text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
+                    <span className="text-xs font-bold text-emerald-700 dark:text-emerald-300">
                       Camera QR Scanner Ready
                     </span>
                   </div>
@@ -1054,7 +1054,7 @@ export function AddHiveModal({
                             <dev.icon className="w-4 h-4 mx-auto mb-1" />
                             <p className="text-xs font-bold leading-tight">{dev.name}</p>
                             <p
-                              className={`text-[9px] mt-0.5 ${sensorCategory === dev.id ? "text-emerald-100" : "text-muted-foreground"}`}
+                              className={`text-[11px] mt-0.5 ${sensorCategory === dev.id ? "text-emerald-100" : "text-muted-foreground"}`}
                             >
                               {dev.desc}
                             </p>

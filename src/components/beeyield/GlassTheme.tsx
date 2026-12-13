@@ -18,60 +18,60 @@ export const glass = {
     page: 'bg-background min-h-screen p-3 sm:p-5 md:p-6 space-y-4 sm:space-y-6 pb-16 sm:pb-20 animate-in fade-in duration-300 relative overflow-hidden',
 
     /** Primary Card */
-    card: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] hover:shadow-md hover:border-amber-500/40 transition-all duration-200 overflow-hidden relative group',
+    card: 'rounded-xl border border-border bg-card shadow-xs hover:border-foreground/20 transition-colors duration-200 overflow-hidden relative group',
 
     /** Section wrapper */
-    section: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden relative',
+    section: 'rounded-xl border border-border bg-card shadow-xs overflow-hidden relative',
 
     /** Section Header Area */
-    sectionHeader: 'px-5 py-4 border-b border-border/70 bg-muted/35 flex flex-wrap justify-between items-center gap-3',
+    sectionHeader: 'px-5 py-3.5 border-b border-border bg-muted/30 flex flex-wrap justify-between items-center gap-3',
 
     /** Filter Bar */
-    filterBar: 'rounded-2xl border border-border/80 bg-card/95 shadow-xs p-2.5 sm:p-3.5 transition-all duration-200 flex flex-wrap items-center gap-2 sm:gap-3 w-full max-w-full',
+    filterBar: 'rounded-xl border border-border bg-card shadow-xs p-2.5 sm:p-3 transition-colors duration-200 flex flex-wrap items-center gap-2 sm:gap-3 w-full max-w-full',
 
     /** Stat Card */
-    statCard: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] transition-all duration-200 group overflow-hidden relative hover:border-[#1B9157]/50 hover:shadow-md',
+    statCard: 'rounded-xl border border-border bg-card shadow-xs transition-colors duration-200 group overflow-hidden relative hover:border-foreground/20',
 
     /** Modal overlay */
-    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-background/40 backdrop-blur-sm',
+    modalOverlay: 'fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-background/50 backdrop-blur-xs',
 
     /** Modal body */
-    modalCard: 'rounded-2xl border border-border bg-card shadow-2xl overflow-hidden max-w-2xl w-full relative',
+    modalCard: 'rounded-xl border border-border bg-card shadow-lg overflow-hidden max-w-2xl w-full relative',
 
     /** Primary Button */
-    btnPrimary: 'h-9 px-3.5 sm:px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] active:bg-[#11653b] text-white text-xs sm:text-sm font-bold shadow-sm hover:shadow-md transition-all active:scale-[0.98] gap-2 inline-flex items-center justify-center border border-[#1B9157]/40 whitespace-nowrap max-w-full select-none',
+    btnPrimary: 'h-9 px-3.5 sm:px-4 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-medium shadow-xs transition-colors gap-2 inline-flex items-center justify-center border border-[#1B9157]/30 whitespace-nowrap max-w-full select-none',
 
     /** Secondary Button */
-    btnSecondary: 'h-9 px-3 sm:px-4 rounded-xl bg-card border border-border/80 text-foreground hover:bg-muted/60 hover:border-[#1B9157]/40 transition-all text-xs sm:text-sm font-semibold inline-flex items-center gap-2 justify-center whitespace-nowrap max-w-full select-none shadow-xs',
+    btnSecondary: 'h-9 px-3 sm:px-4 rounded-lg bg-card border border-border text-foreground hover:bg-muted/60 transition-colors text-sm font-medium inline-flex items-center gap-2 justify-center whitespace-nowrap max-w-full select-none shadow-xs',
 
     /** Form Input */
-    input: 'h-9 rounded-xl border border-border/80 bg-background text-sm text-foreground transition-all focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/60 px-3 placeholder:text-muted-foreground/50 shadow-xs',
+    input: 'h-9 rounded-lg border border-border bg-background text-sm text-foreground transition-colors focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3 placeholder:text-muted-foreground/60',
 
     /** Select Trigger */
-    select: 'h-9 rounded-xl border border-border/80 bg-background text-sm text-foreground focus:ring-2 focus:ring-amber-500/30 focus:border-amber-500/60 px-3 shadow-xs',
+    select: 'h-9 rounded-lg border border-border bg-background text-sm text-foreground focus:ring-2 focus:ring-ring/40 focus:border-foreground/30 px-3',
 
     /** Select Dropdown */
-    selectContent: 'rounded-xl border border-neutral-200/90 bg-white text-neutral-900 shadow-2xl p-1.5 min-w-[180px]',
+    selectContent: 'rounded-xl border border-border bg-popover text-popover-foreground shadow-lg p-1.5 min-w-[180px]',
 
     /** Table styles */
-    table: 'rounded-2xl border border-border/80 bg-card/95 shadow-[0_1px_3px_rgba(0,0,0,0.04)] overflow-hidden relative',
-    tableHead: 'bg-amber-500/[0.07] dark:bg-amber-500/10 text-[11px] font-bold uppercase tracking-wider text-muted-foreground h-10 px-4 border-b border-border/80',
-    tableRow: 'even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group/row text-foreground h-12',
+    table: 'rounded-xl border border-border bg-card shadow-xs overflow-hidden relative',
+    tableHead: 'bg-muted/40 text-xs font-medium text-muted-foreground h-10 px-4 border-b border-border',
+    tableRow: 'even:bg-muted/15 hover:bg-muted/35 transition-colors duration-150 border-b border-border/60 last:border-0 group/row text-foreground h-11',
 
     /** Compact status badge */
-    badge: 'px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wide border border-amber-500/30 bg-amber-500/10 text-foreground',
+    badge: 'px-2.5 py-0.5 rounded-md text-xs font-medium border border-border bg-muted/50 text-foreground',
 
     /** Micro label */
-    microLabel: 'text-[11px] font-bold uppercase tracking-wider text-muted-foreground/85',
+    microLabel: 'text-xs font-medium text-muted-foreground',
 
     /** Section Title */
-    sectionTitle: 'text-lg sm:text-xl font-extrabold font-display text-foreground tracking-tight',
+    sectionTitle: 'text-base sm:text-lg font-semibold text-foreground tracking-tight',
 
     /** Loading skeleton */
-    skeleton: 'bg-muted/70 animate-pulse rounded-2xl overflow-hidden',
+    skeleton: 'bg-muted/70 animate-pulse rounded-xl overflow-hidden',
 
     /** Empty state container */
-    emptyState: 'flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-3 rounded-2xl border border-dashed border-border bg-muted/15',
+    emptyState: 'flex flex-col items-center justify-center p-6 sm:p-10 text-center space-y-3 rounded-xl border border-dashed border-border bg-muted/15',
 } as const;
 
 
@@ -210,8 +210,8 @@ export const GlassModal: React.FC<GlassModalProps> = ({
                                     <div className="w-4 h-4 text-primary"><Hexagon className="w-full h-full" /></div>
                                 </div>
                                 <div className="space-y-0.5">
-                                    <h2 className="text-[10px] font-black text-foreground uppercase tracking-widest">{title}</h2>
-                                    {subtitle && <p className="text-[8px] font-bold text-primary">{subtitle}</p>}
+                                    <h2 className="text-xs font-bold text-foreground uppercase tracking-wide">{title}</h2>
+                                    {subtitle && <p className="text-[11px] font-bold text-primary">{subtitle}</p>}
                                 </div>
                             </div>
                             {!hideClose && (
@@ -304,7 +304,7 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
                 <div className="flex justify-end gap-3 pt-4 border-t border-border">
                     <button
                         onClick={onClose}
-                        className={cn(glass.btnSecondary, "h-11 px-6 text-[9px] font-black")}
+                        className={cn(glass.btnSecondary, "h-11 px-6 text-[11px] font-bold")}
                         disabled={isLoading}
                     >
                         {cancelLabel}
@@ -313,7 +313,7 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
                         onClick={onConfirm}
                         disabled={isLoading}
                         className={cn(
-                            "h-11 px-8 rounded-xl font-black text-[9px] transition-all flex items-center gap-2 shadow-xl",
+                            "h-11 px-8 rounded-xl font-bold text-[11px] transition-all flex items-center gap-2 shadow-xl",
                             config.btnClass,
                             isLoading && "opacity-50 cursor-not-allowed"
                         )}

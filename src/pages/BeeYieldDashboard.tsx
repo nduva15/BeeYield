@@ -495,7 +495,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'preferences': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="preferences" />);
             case 'settings': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             default: return (
-                <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 bg-muted/30 rounded-[2.5rem] border border-dashed border-primary/20">
+                <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 bg-muted/30 rounded-2xl border border-dashed border-primary/20">
                     <h3 className="text-lg font-medium text-foreground">{navItems.find(i => i.id === activeTab)?.label || t('view_content')}</h3>
                     <p className="text-muted-foreground mt-1 max-w-sm font-medium">{t('under_development')}</p>
                 </div>
@@ -514,15 +514,15 @@ const BeeYieldDashboard: React.FC = () => {
                     <div className="w-20 h-20 rounded-3xl bg-card border border-border/40 flex items-center justify-center mx-auto shadow-sm">
                         <div className="flex flex-col text-center">
                             <span className="text-2xl font-bold text-foreground tracking-tighter leading-none">BeeYield <span className="text-primary">Dashboard</span></span>
-                            <span className="text-[9px] font-bold text-primary mt-1 uppercase tracking-widest">Operational OS</span>
+                            <span className="text-[11px] font-bold text-primary mt-1 uppercase tracking-wide">Operational OS</span>
                         </div>
                     </div>
                     <div className="space-y-3">
-                        <h1 className="text-3xl sm:text-4xl font-black tracking-tight leading-tight text-foreground">Sign in to continue</h1>
+                        <h1 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-foreground">Sign in to continue</h1>
                         <p className="text-sm text-muted-foreground font-medium leading-relaxed">You need an account to access the BeeYield Dashboard.</p>
                     </div>
                     <div className="flex flex-col sm:flex-row gap-3 justify-center">
-                        <button onClick={() => navigate('/beeyield-login')} className="h-12 px-8 rounded-xl bg-beeyield-green text-foreground font-black text-sm tracking-tight hover:bg-beeyield-green/90 transition-colors flex items-center justify-center gap-2"><LockIcon className="w-4 h-4" />Sign in</button>
+                        <button onClick={() => navigate('/beeyield-login')} className="h-12 px-8 rounded-xl bg-beeyield-green text-foreground font-bold text-sm tracking-tight hover:bg-beeyield-green/90 transition-colors flex items-center justify-center gap-2"><LockIcon className="w-4 h-4" />Sign in</button>
                         <button onClick={() => navigate('/')} className="h-12 px-8 rounded-xl bg-card border border-border/40 text-foreground font-bold text-sm hover:bg-muted/50 transition-colors">Back home</button>
                     </div>
                 </div>

@@ -78,7 +78,7 @@ export function ActivityLogTab() {
             deleted: 'bg-destructive/10 text-destructive border-destructive/30',
         };
         return (
-            <Badge variant="outline" className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-md capitalize", styles[action] || 'bg-muted/50 text-muted-foreground border-border')}>
+            <Badge variant="outline" className={cn("text-xs font-semibold px-2 py-0.5 rounded-md capitalize", styles[action] || 'bg-muted/50 text-muted-foreground border-border')}>
                 {action || 'event'}
             </Badge>
         );

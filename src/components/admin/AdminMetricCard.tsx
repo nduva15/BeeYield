@@ -37,7 +37,7 @@ const AdminMetricCard: React.FC<MetricCardProps> = ({
                 {trend ? (
                     <div
                         className={cn(
-                            'flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border',
+                            'flex items-center gap-1 text-xs font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border',
                             trendDirection === 'up'
                                 ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20'
                                 : 'bg-destructive/10 text-destructive border-destructive/20',

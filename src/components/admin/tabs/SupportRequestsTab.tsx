@@ -166,7 +166,7 @@ export const SupportRequestsTab: React.FC = () => {
                                             <div className="text-[11px] text-muted-foreground truncate">{req.description}</div>
                                         </TableCell>
                                         <TableCell className="px-4">
-                                            <Badge variant="outline" className={cn("text-[10px] px-2 py-0.5 capitalize rounded-full", getPriorityColor(req.priority))}>
+                                            <Badge variant="outline" className={cn("text-xs px-2 py-0.5 capitalize rounded-full", getPriorityColor(req.priority))}>
                                                 {req.priority}
                                             </Badge>
                                         </TableCell>
@@ -198,7 +198,7 @@ export const SupportRequestsTab: React.FC = () => {
                         <>
                             <DialogHeader className="p-6 border-b border-border/50 bg-muted/30">
                                 <div className="flex items-center justify-between mb-2">
-                                    <Badge variant="outline" className="font-mono text-[10px]">{requestReference(selectedRequest)}</Badge>
+                                    <Badge variant="outline" className="font-mono text-xs">{requestReference(selectedRequest)}</Badge>
                                     <Badge variant="outline" className={cn("capitalize", getPriorityColor(selectedRequest.priority))}>
                                         {selectedRequest.priority} Priority
                                     </Badge>
@@ -213,14 +213,14 @@ export const SupportRequestsTab: React.FC = () => {
 
                             <div className="p-6 space-y-6">
                                 <div className="bg-muted/50 rounded-2xl p-4 border border-border/50">
-                                    <div className="flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-widest text-muted-foreground">
+                                    <div className="flex items-center gap-2 mb-2 text-xs font-bold uppercase tracking-wide text-muted-foreground">
                                         <AlertTriangle className="h-3 w-3" /> Issue Description
                                     </div>
                                     <p className="text-sm leading-relaxed text-foreground/80">{selectedRequest.description}</p>
                                 </div>
 
                                 <div className="space-y-4">
-                                    <h4 className="text-xs font-bold uppercase tracking-widest text-muted-foreground flex items-center gap-2">
+                                    <h4 className="text-xs font-bold uppercase tracking-wide text-muted-foreground flex items-center gap-2">
                                         <History className="h-3 w-3" /> Communication Thread
                                     </h4>
 
@@ -248,7 +248,7 @@ export const SupportRequestsTab: React.FC = () => {
                                                     )}>
                                                         {comment.message || (comment as any).comment_text}
                                                     </div>
-                                                    <div className="flex items-center gap-2 text-[10px] text-muted-foreground px-1">
+                                                    <div className="flex items-center gap-2 text-xs text-muted-foreground px-1">
                                                         <span>{comment.is_internal || comment.author_id !== selectedRequest.user_id ? 'BeeYield Support' : 'Farmer'}</span>
                                                         <span>•</span>
                                                         <span>{format(new Date(comment.created_at), 'p')}</span>

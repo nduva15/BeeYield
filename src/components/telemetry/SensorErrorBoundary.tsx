@@ -55,13 +55,13 @@ export class SensorErrorBoundary extends Component<Props, State> {
                                 </p>
                             </div>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-amber-500/20 text-amber-700 dark:text-amber-300">
                             DEGRADED
                         </span>
                     </div>
 
                     <div className="mt-3 pt-3 border-t border-amber-200/60 dark:border-amber-800/40 flex items-center justify-between">
-                        <span className="text-[10px] text-muted-foreground font-mono">
+                        <span className="text-xs text-muted-foreground font-mono">
                             Safe degradation active
                         </span>
                         <button

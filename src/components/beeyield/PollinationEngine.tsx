@@ -208,11 +208,11 @@ const CircularGauge: React.FC<{ value: number; max: number; label: string; accen
           strokeLinecap="round"
           transform="rotate(-90 50 50)"
         />
-        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="20" fill="#E2E8F0" className="font-black">
+        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="20" fill="#E2E8F0" className="font-bold">
           {Math.round(pct * 100)}%
         </text>
       </svg>
-      <p className="text-[9px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">{label}</p>
+      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">{label}</p>
     </div>
   );
 };
@@ -230,7 +230,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 
 const KPI = ({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) => (
   <div className={`p-3 rounded-lg border ${highlight ? 'border-honey/40 bg-honey/5' : 'border-border bg-card'}`}>
-    <div className="text-[10px] uppercase text-muted-foreground tracking-wide">{label}</div>
+    <div className="text-xs uppercase text-muted-foreground tracking-wide">{label}</div>
     <div className={`font-display text-xl font-bold ${highlight ? 'text-honey' : 'text-foreground'}`}>{value}</div>
   </div>
 );
@@ -601,7 +601,7 @@ Required sections:
                   <control.icon className="h-4 w-4 text-foreground/70" />
                   <span className={glass.microLabel}>{control.label}</span>
                 </div>
-                <span className="text-base font-black text-foreground">
+                <span className="text-base font-bold text-foreground">
                   {control.display || control.value}
                 </span>
               </div>
@@ -627,7 +627,7 @@ Required sections:
               <Zap className="h-4 w-4 text-honey" />
               <span className={glass.microLabel}>Expected colony activity: {expectedBpm} bees/min</span>
             </div>
-            <span className="text-base font-black text-honey">{florageCalcs.activityMult.toFixed(2)}×</span>
+            <span className="text-base font-bold text-honey">{florageCalcs.activityMult.toFixed(2)}×</span>
           </div>
           <input type="range" min={20} max={300} value={expectedBpm} onChange={(e) => setExpectedBpm(+e.target.value)} className="w-full h-2 cursor-pointer accent-honey" />
         </div>
@@ -642,7 +642,7 @@ Required sections:
           <div className="flex items-center gap-2">
             <Leaf className="h-4 w-4 text-emerald-500" />
             <h3 className="text-sm font-bold text-foreground">Surrounding Florage</h3>
-            <span className="text-[10px] text-muted-foreground ml-1">({selectedFlorage.length} selected · {florageCalcs.florageMult.toFixed(2)}× multiplier)</span>
+            <span className="text-xs text-muted-foreground ml-1">({selectedFlorage.length} selected · {florageCalcs.florageMult.toFixed(2)}× multiplier)</span>
           </div>
           {showFlorage ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
         </button>
@@ -698,7 +698,7 @@ Required sections:
             <div className="flex items-center gap-2">
               <Target className="h-4 w-4 text-primary" />
               <h3 className="text-sm font-bold text-foreground">Scenario Comparison</h3>
-              <span className="text-[10px] text-muted-foreground ml-1">Scheme A vs B · FPA analysis</span>
+              <span className="text-xs text-muted-foreground ml-1">Scheme A vs B · FPA analysis</span>
             </div>
             {showScenarios ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
           </button>
@@ -718,7 +718,7 @@ Required sections:
                     <div key={scenario.label} className={cn(glass.section, 'p-6 space-y-6')}>
                       <div className="flex items-center justify-between border-b border-border pb-4">
                         <div>
-                          <h3 className="text-sm font-black tracking-tight text-foreground">{scenario.label}</h3>
+                          <h3 className="text-sm font-bold tracking-tight text-foreground">{scenario.label}</h3>
                           <p className={cn(glass.microLabel, 'mt-1')}>
                             {effectiveCrop}
                           </p>
@@ -732,7 +732,7 @@ Required sections:
                         <div>
                           <div className="mb-2 flex items-center justify-between">
                             <label className={glass.microLabel}>Hives per acre</label>
-                            <span className={cn('text-xl font-black tabular-nums', muted)}>{scenario.hivesPerAcre.toFixed(2)}</span>
+                            <span className={cn('text-xl font-bold tabular-nums', muted)}>{scenario.hivesPerAcre.toFixed(2)}</span>
                           </div>
                           <input
                             type="range"
@@ -748,7 +748,7 @@ Required sections:
                         <div>
                           <div className="mb-2 flex items-center justify-between">
                             <label className={glass.microLabel}>Frames per hive</label>
-                            <span className={cn('text-xl font-black tabular-nums', muted)}>{scenario.framesPerHive}</span>
+                            <span className={cn('text-xl font-bold tabular-nums', muted)}>{scenario.framesPerHive}</span>
                           </div>
                           <input
                             type="range"
@@ -771,11 +771,11 @@ Required sections:
                         <CircularGauge value={stats.successProb} max={100} label="Success" accent={accent} />
                         <div className="rounded-2xl border border-border bg-muted/30 p-4 text-center">
                           <p className={glass.microLabel}>FPA</p>
-                          <p className="mt-2 text-2xl font-black text-foreground">{stats.fpa.toFixed(1)}</p>
+                          <p className="mt-2 text-2xl font-bold text-foreground">{stats.fpa.toFixed(1)}</p>
                         </div>
                         <div className="rounded-2xl border border-border bg-muted/30 p-4 text-center">
                           <p className={glass.microLabel}>Yield loss</p>
-                          <p className="mt-2 text-2xl font-black text-red-500">-{stats.yieldLoss.toFixed(1)}%</p>
+                          <p className="mt-2 text-2xl font-bold text-red-500">-{stats.yieldLoss.toFixed(1)}%</p>
                         </div>
                       </div>
 
@@ -797,7 +797,7 @@ Required sections:
                   <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                     <div className="space-y-2">
                       <p className={glass.microLabel}>Plan comparison</p>
-                      <h3 className="text-2xl font-black tracking-tight text-foreground">
+                      <h3 className="text-2xl font-bold tracking-tight text-foreground">
                         Best projected result: <span className="text-primary">{betterPlan.label}</span>
                       </h3>
                       <p className="text-sm text-muted-foreground max-w-xl">
@@ -808,13 +808,13 @@ Required sections:
                     <div className="grid grid-cols-2 gap-4 lg:min-w-[320px]">
                       <div className="rounded-2xl border border-border bg-muted/10 p-4">
                         <p className={glass.microLabel}>Yield delta</p>
-                        <p className="mt-2 text-2xl font-black text-foreground">
+                        <p className="mt-2 text-2xl font-bold text-foreground">
                           {Math.abs(statsA.yieldLoss - statsB.yieldLoss).toFixed(1)}%
                         </p>
                       </div>
                       <div className="rounded-2xl border border-border bg-muted/10 p-4">
                         <p className={glass.microLabel}>Cost delta</p>
-                        <p className="mt-2 text-2xl font-black text-foreground">
+                        <p className="mt-2 text-2xl font-bold text-foreground">
                           ${Math.abs(statsA.costPerAcre - statsB.costPerAcre).toFixed(0)}
                         </p>
                       </div>
@@ -843,7 +843,7 @@ Required sections:
           <div className="flex items-center gap-2">
             <Sparkles className="h-4 w-4 text-honey" />
             <h3 className="text-sm font-bold text-foreground">AI Deployment Plan</h3>
-            <span className="text-[10px] text-muted-foreground ml-1">Generate a full deployment strategy with ROI estimates</span>
+            <span className="text-xs text-muted-foreground ml-1">Generate a full deployment strategy with ROI estimates</span>
           </div>
           {showAI ? <ChevronUp className="w-4 h-4 text-muted-foreground" /> : <ChevronDown className="w-4 h-4 text-muted-foreground" />}
         </button>

@@ -157,7 +157,7 @@ export function TracingHistoryTab() {
                                                 {getDeviceIcon(trace.device_type)}
                                                 <span>{trace.device_type || 'Web Browser'}</span>
                                                 {trace.is_authenticated && (
-                                                    <Badge variant="outline" className="ml-1 text-[10px] bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
+                                                    <Badge variant="outline" className="ml-1 text-xs bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30">
                                                         Verified
                                                     </Badge>
                                                 )}

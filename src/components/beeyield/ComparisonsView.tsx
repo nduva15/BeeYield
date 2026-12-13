@@ -241,11 +241,11 @@ const ComparisonsView: React.FC = () => {
                     <div className="space-y-2">
                         <label className={cn(glass.microLabel, "pl-1 opacity-70 text-[#F4D03F]")}>Export Data</label>
                         <div className="flex gap-2">
-                            <button className={cn(glass.btnSecondary, "flex-1 h-14 justify-center text-[10px] font-bold")} aria-label="Export as CSV">
+                            <button className={cn(glass.btnSecondary, "flex-1 h-14 justify-center text-xs font-bold")} aria-label="Export as CSV">
                                 <FileSpreadsheet className="w-4 h-4 mr-2" />
                                 CSV
                             </button>
-                            <button className={cn(glass.btnSecondary, "flex-1 h-14 justify-center text-[10px] font-bold")} aria-label="Export as Excel">
+                            <button className={cn(glass.btnSecondary, "flex-1 h-14 justify-center text-xs font-bold")} aria-label="Export as Excel">
                                 <FileText className="w-4 h-4 mr-2" />
                                 XLS
                             </button>
@@ -281,7 +281,7 @@ const ComparisonsView: React.FC = () => {
                                 key={tab}
                                 onClick={() => setSelectedComparisonTab(tab)}
                                 className={cn(
-                                    "px-6 py-2.5 rounded-xl text-[10px] font-bold transition-all",
+                                    "px-6 py-2.5 rounded-xl text-xs font-bold transition-all",
                                     selectedComparisonTab === tab
                                         ? "bg-white text-[#F1C40F] shadow-sm ring-1 ring-border"
                                         : "text-muted-foreground/70 hover:text-muted-foreground/90 hover:bg-gray-100/50"

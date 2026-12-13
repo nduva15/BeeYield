@@ -285,7 +285,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                     <div className="absolute inset-0 bg-muted/ backdrop-blur-sm flex flex-col items-center justify-center z-10">
                                         {realtimeCount > 0 ? (
                                             <>
-                                                <div className="text-6xl font-black text-[#F4D03F] drop-shadow-sm">{realtimeCount}</div>
+                                                <div className="text-6xl font-bold text-[#F4D03F] drop-shadow-sm">{realtimeCount}</div>
                                                 <div className={cn(glass.badge, "mt-2")}>Detected</div>
                                             </>
                                         ) : (
@@ -314,7 +314,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                         <div className="flex-1 h-2 rounded-full bg-muted/ overflow-hidden border border-border/">
                                             <div className="h-full bg-gradient-to-r from-[#F4D03F] to-[#1B9157]" style={{ width: `${results.overallConfidence}%` }} />
                                         </div>
-                                        <span className="text-[10px] font-black text-foreground">{results.overallConfidence}%</span>
+                                        <span className="text-xs font-bold text-foreground">{results.overallConfidence}%</span>
                                     </div>
 
                                     {results.health_probabilities && Object.keys(results.health_probabilities).length > 0 && (
@@ -407,7 +407,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                     </p>
                                 </div>
                                 <div className="w-full max-w-[240px] h-1.5 rounded-full bg-muted/ overflow-hidden">
-                                    <div className="h-full bg-[#F4D03F] w-1/3 animate-ping" />
+                                    <div className="h-full bg-[#F4D03F] w-1/3" />
                                 </div>
                             </BeeYieldCard>
                         ) : error ? (
@@ -441,7 +441,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                         <div className="space-y-4">
                                             <div className="flex items-center justify-between">
                                                 <Label className={glass.microLabel}>Confidence Threshold</Label>
-                                                <span className="text-[10px] font-black text-foreground tabular-nums">{confidenceThreshold}%</span>
+                                                <span className="text-xs font-bold text-foreground tabular-nums">{confidenceThreshold}%</span>
                                             </div>
                                             <Slider value={confidenceThreshold} onValueChange={setConfidenceThreshold} max={100} step={1} className="py-2" />
                                         </div>
@@ -449,7 +449,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                         <div className="space-y-4">
                                             <div className="flex items-center justify-between">
                                                 <Label className={glass.microLabel}>Overlap Suppression</Label>
-                                                <span className="text-[10px] font-black text-foreground tabular-nums">{overlapThreshold}%</span>
+                                                <span className="text-xs font-bold text-foreground tabular-nums">{overlapThreshold}%</span>
                                             </div>
                                             <Slider value={overlapThreshold} onValueChange={setOverlapThreshold} max={100} step={1} className="py-2" />
                                         </div>
@@ -457,7 +457,7 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
                                         <div className="space-y-2">
                                             <Label className={glass.microLabel}>Display</Label>
                                             <Select value={displayMode} onValueChange={setDisplayMode}>
-                                                <SelectTrigger className={cn(glass.select, "h-9 border-border/ bg-muted/ text-[10px] font-black")}>
+                                                <SelectTrigger className={cn(glass.select, "h-9 border-border/ bg-muted/ text-xs font-bold")}>
                                                     <SelectValue placeholder="Select display mode…" />
                                                 </SelectTrigger>
                                                 <SelectContent className={glass.selectContent}>
@@ -470,13 +470,13 @@ const ImageAnalysisView: React.FC<ImageAnalysisViewProps> = ({ onTabChange }) =>
 
                                 <div className="pt-4 border-t border-border/">
                                     <div className="rounded-xl border border-border/ overflow-hidden bg-muted/ backdrop-blur-sm shadow-sm">
-                                        <table className="w-full text-[9px] font-black border-collapse">
+                                        <table className="w-full text-[11px] font-bold border-collapse">
                                             <thead>
                                                 <tr className="bg-muted/ border-b border-border/ text-muted-foreground">
-                                                    <th className="px-3 py-2.5 text-left font-black">#</th>
-                                                    <th className="px-3 py-2.5 text-left font-black">Confidence</th>
-                                                    <th className="px-3 py-2.5 text-left font-black">Label</th>
-                                                    <th className="px-3 py-2.5 text-left font-black">Position</th>
+                                                    <th className="px-3 py-2.5 text-left font-bold">#</th>
+                                                    <th className="px-3 py-2.5 text-left font-bold">Confidence</th>
+                                                    <th className="px-3 py-2.5 text-left font-bold">Label</th>
+                                                    <th className="px-3 py-2.5 text-left font-bold">Position</th>
                                                 </tr>
                                             </thead>
                                             <tbody className="divide-y divide-white/20">

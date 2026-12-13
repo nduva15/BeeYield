@@ -194,24 +194,24 @@ const DirectSecureCardForm: React.FC<StripeCardFormProps> = ({
                         </svg>
                     </div>
                     <div className="flex items-center gap-2">
-                        <span className="font-sans font-black tracking-tight text-white text-xs lowercase px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20">card</span>
-                        <span className="font-mono font-bold text-[9px] px-1.5 py-0.5 rounded bg-black/40 text-white/90 uppercase border border-white/10">{brand}</span>
+                        <span className="font-sans font-bold tracking-tight text-white text-xs lowercase px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20">card</span>
+                        <span className="font-mono font-bold text-[11px] px-1.5 py-0.5 rounded bg-black/40 text-white/90 uppercase border border-white/10">{brand}</span>
                     </div>
                 </div>
                 <div className="my-auto py-1 relative z-10">
-                    <p className="font-mono text-lg sm:text-xl font-black tracking-[0.2em] text-white drop-shadow">
+                    <p className="font-mono text-lg sm:text-xl font-bold tracking-wide text-white drop-shadow">
                         {cardNumber ? cardNumber.padEnd(19, "•") : "•••• •••• •••• ••••"}
                     </p>
                 </div>
                 <div className="relative z-10 pt-1.5 border-t border-white/15 flex items-end justify-between">
                     <div>
-                        <span className="text-[8px] uppercase tracking-wider text-white/60 font-mono block">Cardholder</span>
+                        <span className="text-[11px] uppercase tracking-wider text-white/60 font-mono block">Cardholder</span>
                         <span className="font-mono font-bold text-xs text-white tracking-wider truncate max-w-[170px] block">
                             {(cardName.trim() || "CARDHOLDER NAME").toUpperCase()}
                         </span>
                     </div>
                     <div className="text-right">
-                        <span className="text-[8px] uppercase tracking-wider text-white/60 font-mono block">Expires</span>
+                        <span className="text-[11px] uppercase tracking-wider text-white/60 font-mono block">Expires</span>
                         <span className="font-mono font-bold text-xs text-white tracking-wider block">
                             {expiry || "MM/YY"}
                         </span>
@@ -235,7 +235,7 @@ const DirectSecureCardForm: React.FC<StripeCardFormProps> = ({
             <div className="space-y-1.5">
                 <div className="flex justify-between items-center">
                     <Label className="text-xs font-bold">Card Number</Label>
-                    <span className="text-[10px] uppercase font-bold text-muted-foreground">
+                    <span className="text-xs uppercase font-bold text-muted-foreground">
                         {brand === 'visa' && 'VISA'}
                         {brand === 'mastercard' && 'MASTERCARD'}
                         {brand === 'amex' && 'AMEX'}

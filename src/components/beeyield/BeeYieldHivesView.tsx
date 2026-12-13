@@ -1743,7 +1743,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                               <span className="font-mono font-bold text-xs text-foreground">
                                 Apisense Sensor {apisenseDev.serial_number}
                               </span>
-                              <span className="inline-flex items-center gap-1.5 text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm animate-pulse">
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm animate-pulse">
                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
                                 Active Sync Status: Fully Synced
                               </span>
@@ -1778,21 +1778,21 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
 
                           <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                             <div className="p-2.5 rounded-xl bg-card border border-border/50">
-                              <span className="text-[10px] text-muted-foreground block">Battery Level</span>
+                              <span className="text-xs text-muted-foreground block">Battery Level</span>
                               <strong className="text-foreground text-sm font-bold">{apisenseDev.battery_percentage}%</strong>
-                              <span className="text-[10px] text-muted-foreground block">Mobile app: 42%</span>
+                              <span className="text-xs text-muted-foreground block">Mobile app: 42%</span>
                             </div>
                             <div className="p-2.5 rounded-xl bg-card border border-border/50">
-                              <span className="text-[10px] text-muted-foreground block">Signal Strength</span>
+                              <span className="text-xs text-muted-foreground block">Signal Strength</span>
                               <strong className="text-foreground text-sm font-bold">{apisenseDev.rssi_dbm} dBm</strong>
-                              <span className="text-[10px] text-emerald-600 dark:text-emerald-400 block font-medium">Optimal BLE Range</span>
+                              <span className="text-xs text-emerald-600 dark:text-emerald-400 block font-medium">Optimal BLE Range</span>
                             </div>
                             <div className="p-2.5 rounded-xl bg-card border border-border/50">
-                              <span className="text-[10px] text-muted-foreground block">Hardware / Firmware</span>
+                              <span className="text-xs text-muted-foreground block">Hardware / Firmware</span>
                               <strong className="text-foreground font-mono text-xs block">v{apisenseDev.hardware_version} / v{apisenseDev.software_version}</strong>
                             </div>
                             <div className="p-2.5 rounded-xl bg-card border border-border/50">
-                              <span className="text-[10px] text-muted-foreground block">Last Report</span>
+                              <span className="text-xs text-muted-foreground block">Last Report</span>
                               <strong className="text-foreground text-xs block font-mono">
                                 {apisenseDev.last_report ? new Date(apisenseDev.last_report).toLocaleString() : "30.09.2026 19:50"}
                               </strong>
@@ -1827,7 +1827,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                           <strong className="text-foreground font-mono font-bold">
                             {outsideTemp != null ? `${outsideTemp}°C` : "—"}
                           </strong>
-                          <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">(Weather API)</span>
+                          <span className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">(Weather API)</span>
                         </p>
                         <p className="flex items-center gap-1.5">
                           <Radio className="w-3.5 h-3.5 text-stone-500 shrink-0" />
@@ -1938,7 +1938,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               <div>
                 <div className="flex items-center gap-2 flex-wrap">
                   <h3 className="text-sm font-bold text-foreground">IoT Data Hardware Registry</h3>
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                     <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                     Cross-Device Real-time Sync Active (Phone · Laptop · Tablet)
                   </span>

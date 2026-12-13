@@ -68,8 +68,8 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                             <img src={Logo} alt="BeeYield" className="w-full h-full object-contain" />
                         </div>
                         <div className="flex flex-col min-w-0">
-                            <span className="text-base font-black text-foreground tracking-tight leading-none truncate">BeeYield <span className="text-[#F4D03F]">Dashboard</span></span>
-                            <span className="text-[10px] text-muted-foreground font-semibold mt-0.5 tracking-wider uppercase">Operational OS</span>
+                            <span className="text-base font-bold text-foreground tracking-tight leading-none truncate">BeeYield <span className="text-[#F4D03F]">Dashboard</span></span>
+                            <span className="text-xs text-muted-foreground font-semibold mt-0.5 tracking-wider uppercase">Operational OS</span>
                         </div>
                     </button>
                     {mobileOpen && (
@@ -93,7 +93,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                             {avatarUrl ? (
                                 <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                             ) : (
-                                <div className="w-full h-full flex items-center justify-center bg-[#F4D03F]/15 text-[#F4D03F] font-black text-sm">
+                                <div className="w-full h-full flex items-center justify-center bg-[#F4D03F]/15 text-[#F4D03F] font-bold text-sm">
                                     {fullName.charAt(0).toUpperCase()}
                                 </div>
                             )}
@@ -101,9 +101,9 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs font-bold text-foreground truncate group-hover:text-[#F4D03F] transition-colors">{fullName}</span>
-                                <span className="text-[9px] font-bold text-[#F4D03F] bg-[#F4D03F]/10 border border-[#F4D03F]/25 px-1.5 py-0.2 rounded-full shrink-0">Operator</span>
+                                <span className="text-[11px] font-bold text-[#F4D03F] bg-[#F4D03F]/10 border border-[#F4D03F]/25 px-1.5 py-0.2 rounded-full shrink-0">Operator</span>
                             </div>
-                            <span className="text-[10px] text-muted-foreground truncate font-mono block mt-0.5">{user?.email || 'Signed-in Operator'}</span>
+                            <span className="text-xs text-muted-foreground truncate font-mono block mt-0.5">{user?.email || 'Signed-in Operator'}</span>
                         </div>
                     </button>
                 </div>
@@ -151,7 +151,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
 
                                     <div className="flex items-center gap-1.5 shrink-0 ml-2">
                                         {isFolder && subCount > 0 && (
-                                            <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-neutral-700 group-hover:border-amber-300/40">
+                                            <span className="text-xs font-bold px-1.5 py-0.5 rounded-md bg-neutral-100 border border-neutral-200 text-neutral-700 group-hover:border-amber-300/40">
                                                 {subCount}
                                             </span>
                                         )}
@@ -180,7 +180,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                                                 if ('title' in sub) {
                                                     return (
                                                         <div key={idx} className="space-y-1 pt-1.5 first:pt-0">
-                                                            <div className="flex items-center gap-1.5 px-2.5 py-1 text-[10px] font-bold text-amber-700 uppercase tracking-wider border-b border-neutral-100">
+                                                            <div className="flex items-center gap-1.5 px-2.5 py-1 text-xs font-bold text-amber-700 uppercase tracking-wider border-b border-neutral-100">
                                                                 <Layers className="w-3 h-3 text-amber-600" />
                                                                 <span>{sub.title}</span>
                                                             </div>
@@ -266,14 +266,14 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                                 {avatarUrl ? (
                                     <img src={avatarUrl} alt={fullName} className="w-full h-full object-cover" />
                                 ) : (
-                                    <div className="w-full h-full flex items-center justify-center bg-[#F4D03F]/15 text-[#F4D03F] font-black text-sm">
+                                    <div className="w-full h-full flex items-center justify-center bg-[#F4D03F]/15 text-[#F4D03F] font-bold text-sm">
                                         {fullName.charAt(0).toUpperCase()}
                                     </div>
                                 )}
                             </div>
                             <div className="min-w-0 flex-1">
                                 <h3 className="text-xs font-bold text-foreground truncate">{fullName}</h3>
-                                <p className="text-[10px] text-muted-foreground truncate">Authentication Active</p>
+                                <p className="text-xs text-muted-foreground truncate">Authentication Active</p>
                             </div>
                         </div>
                         
@@ -297,7 +297,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                 </div>
 
                 <div className="py-2 text-center border-t border-border/40 bg-card/20">
-                    <span className="text-[10px] text-muted-foreground font-medium">© 2026 BeeYield Systems</span>
+                    <span className="text-xs text-muted-foreground font-medium">© 2026 BeeYield Systems</span>
                 </div>
 
                 <style>{`

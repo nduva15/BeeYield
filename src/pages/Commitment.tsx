@@ -417,7 +417,7 @@ const CommitmentPage = () => {
                     <span className="font-bold text-neutral-900 block">
                       2,500+
                     </span>
-                    <span className="text-neutral-600 text-[10px]">
+                    <span className="text-neutral-600 text-xs">
                       3.0 t/yr CO₂
                     </span>
                   </div>
@@ -426,7 +426,7 @@ const CommitmentPage = () => {
                     <span className="font-bold text-neutral-900 block">
                       2.4M+
                     </span>
-                    <span className="text-neutral-600 text-[10px]">
+                    <span className="text-neutral-600 text-xs">
                       Bees protected
                     </span>
                   </div>
@@ -435,7 +435,7 @@ const CommitmentPage = () => {
                     <span className="font-bold text-neutral-900 block">
                       105+
                     </span>
-                    <span className="text-neutral-600 text-[10px]">
+                    <span className="text-neutral-600 text-xs">
                       Makueni acres
                     </span>
                   </div>

@@ -325,7 +325,7 @@ export default function BeeVisionDotCanvas({
             </span>
           </div>
           {scientificMetrics.sample_size_warning && (
-            <p className="text-[10px] text-amber-600 dark:text-amber-400 leading-snug">
+            <p className="text-xs text-amber-600 dark:text-amber-400 leading-snug">
               {scientificMetrics.sample_size_warning}
             </p>
           )}
@@ -333,7 +333,7 @@ export default function BeeVisionDotCanvas({
             COLOSS Tier: <span className="text-amber-500">{scientificMetrics.coloss_tier}</span> —{' '}
             <span className="font-normal text-muted-foreground">{scientificMetrics.coloss_protocol}</span>
           </p>
-          <p className="text-[10px] text-muted-foreground leading-snug border-t border-border/60 pt-1.5">
+          <p className="text-xs text-muted-foreground leading-snug border-t border-border/60 pt-1.5">
             {scientificMetrics.clinical_disclosure}
           </p>
         </div>

@@ -178,11 +178,11 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
         <div className="space-y-6 animate-in fade-in duration-500 pb-12">
 
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <h1 className="text-xl font-black tracking-tighter italic text-foreground">
+                <h1 className="text-xl font-bold tracking-tighter italic text-foreground">
                     Meter Registry <span style={{ color: colors.primary }} className="ml-2">— {title}</span>
                 </h1>
                 <div className="flex gap-2">
-                    <button className={cn(glass.btnPrimary, "h-8 px-5 rounded-xl text-[9px] font-black shadow-sm flex items-center gap-2")}>
+                    <button className={cn(glass.btnPrimary, "h-8 px-5 rounded-xl text-[11px] font-bold shadow-sm flex items-center gap-2")}>
                         <Plus className="w-3.5 h-3.5" /> Add Sensor
                     </button>
                 </div>
@@ -193,14 +193,14 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                 <div className={cn(glass.card, "p-0 bg-muted/ border-border/ shadow-xl overflow-hidden")}>
                     <div className="p-5 flex items-center justify-between border-b border-border/">
                         <div>
-                            <h2 className="text-[11px] font-black text-foreground flex items-center gap-2">
+                            <h2 className="text-[11px] font-bold text-foreground flex items-center gap-2">
                                 <Building2 className="w-4 h-4 text-muted-foreground/70" />
                                 Apiaries
                             </h2>
-                            <p className="text-[9px] font-black text-muted-foreground/70 mt-1">Overview Of Addresses With Sensor Counts</p>
+                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-1">Overview Of Addresses With Sensor Counts</p>
                         </div>
                         <CollapsibleTrigger asChild>
-                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-black text-[9px] rounded-xl border-border/ flex items-center gap-2")}>
+                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-bold text-[11px] rounded-xl border-border/ flex items-center gap-2")}>
                                 {isBuildingsOpen ? <><ChevronUp className="w-3.5 h-3.5" />Collapse</> : <><ChevronDown className="w-3.5 h-3.5" />Expand</>}
                             </button>
                         </CollapsibleTrigger>
@@ -210,20 +210,20 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5 gap-4">
                                 {buildings.map((building, i) => (
                                     <div key={i} className="bg-muted/ border border-border/ rounded-2xl p-4 shadow-sm hover:bg-muted/ transition-all group">
-                                        <h4 className="text-[10px] font-black text-foreground mb-1">{building.name}</h4>
-                                        <p className="text-[9px] font-bold text-muted-foreground/70 leading-tight mb-3 min-h-[2.5em]">{building.address}</p>
+                                        <h4 className="text-xs font-bold text-foreground mb-1">{building.name}</h4>
+                                        <p className="text-[11px] font-bold text-muted-foreground/70 leading-tight mb-3 min-h-[2.5em]">{building.address}</p>
 
                                         <div className="flex gap-2 mb-3">
-                                            <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[8px] px-2 py-0.5 font-black border border-border/ rounded-lg">
+                                            <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[11px] px-2 py-0.5 font-bold border border-border/ rounded-lg">
                                                 Sensors: {building.meters}
                                             </Badge>
-                                            <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[8px] px-2 py-0.5 font-black border border-border/ rounded-lg">
+                                            <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[11px] px-2 py-0.5 font-bold border border-border/ rounded-lg">
                                                 Hives: {building.apartments}
                                             </Badge>
                                         </div>
 
                                         <div className="space-y-1 mt-4 pt-3 border-t border-border/">
-                                            <p className="text-[8px] text-muted-foreground/70 font-black">Coordinates: {building.coords}</p>
+                                            <p className="text-[11px] text-muted-foreground/70 font-bold">Coordinates: {building.coords}</p>
                                         </div>
                                     </div>
                                 ))}
@@ -238,14 +238,14 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                 <div className={cn(glass.card, "p-0 bg-muted/ border-border/ shadow-xl overflow-hidden")}>
                     <div className="p-5 flex items-center justify-between border-b border-border/">
                         <div>
-                            <h2 className="text-[11px] font-black text-foreground flex items-center gap-2">
+                            <h2 className="text-[11px] font-bold text-foreground flex items-center gap-2">
                                 <Home className="w-4 h-4 text-muted-foreground/70" />
                                 Hives & Units
                             </h2>
-                            <p className="text-[9px] font-black text-muted-foreground/70 mt-1">Hive List With Assigned Sensors</p>
+                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-1">Hive List With Assigned Sensors</p>
                         </div>
                         <CollapsibleTrigger asChild>
-                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-black text-[9px] rounded-xl border-border/ flex items-center gap-2")}>
+                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-bold text-[11px] rounded-xl border-border/ flex items-center gap-2")}>
                                 {isApartmentsOpen ? <><ChevronUp className="w-3.5 h-3.5" />Collapse</> : <><ChevronDown className="w-3.5 h-3.5" />Expand</>}
                             </button>
                         </CollapsibleTrigger>
@@ -256,10 +256,10 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                                 {apartments.map((apt) => (
                                     <div key={apt.id} className="p-4 px-5 flex items-center justify-between hover:bg-muted/ transition-colors">
                                         <div>
-                                            <h4 className="text-[10px] font-black text-foreground">{apt.name}</h4>
-                                            <p className="text-[9px] font-bold text-muted-foreground/70 mt-0.5">{apt.location}</p>
+                                            <h4 className="text-xs font-bold text-foreground">{apt.name}</h4>
+                                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-0.5">{apt.location}</p>
                                         </div>
-                                        <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[8px] px-2 py-0.5 font-black border border-border/ rounded-lg">
+                                        <Badge variant="secondary" className="bg-muted/ text-foreground/60 text-[11px] px-2 py-0.5 font-bold border border-border/ rounded-lg">
                                             Sensors: {apt.meters}
                                         </Badge>
                                     </div>
@@ -274,7 +274,7 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
             <div className={cn(glass.card, "p-5 bg-muted/ border-border/ shadow-sm")}>
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Type</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Type</label>
                         <div className="flex gap-2 p-1 bg-muted/ border border-border/ rounded-xl h-9">
                             <button className={cn("rounded-lg h-7 w-8 flex items-center justify-center transition-all", type === 'heat' && "bg-white shadow-sm")} onClick={() => onTabChange('meters-heat')}>
                                 <Flame className={cn("w-3.5 h-3.5", type === 'heat' ? "text-orange-500" : "text-muted-foreground/70")} />
@@ -289,54 +289,54 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Apiary</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Apiary</label>
                         <div className="relative">
                             <Building2 className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
-                            <select id="filter-apiary" name="apiary" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[9px] font-black appearance-none cursor-pointer")}>
+                            <select id="filter-apiary" name="apiary" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[11px] font-bold appearance-none cursor-pointer")}>
                                 <option value="">All Apiaries</option>
                             </select>
                         </div>
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Hive</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Hive</label>
                         <div className="relative">
                             <Home className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
-                            <select id="filter-hive" name="hive" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[9px] font-black appearance-none cursor-pointer")}>
+                            <select id="filter-hive" name="hive" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[11px] font-bold appearance-none cursor-pointer")}>
                                 <option value="">All Hives</option>
                             </select>
                         </div>
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Health</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Health</label>
                         <div className="relative">
                             <Activity className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
-                            <select id="filter-status" name="status" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[9px] font-black appearance-none cursor-pointer")}>
+                            <select id="filter-status" name="status" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[11px] font-bold appearance-none cursor-pointer")}>
                                 <option value="">All Statuses</option>
                             </select>
                         </div>
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Level</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Level</label>
                         <div className="relative">
                             <Clock className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
-                            <select id="filter-level" name="reading-level" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[9px] font-black appearance-none cursor-pointer")}>
+                            <select id="filter-level" name="reading-level" className={cn(glass.select, "w-full h-9 pl-9 pr-4 bg-muted/ border-border/ focus:bg-white rounded-xl text-[11px] font-bold appearance-none cursor-pointer")}>
                                 <option value="">All Levels</option>
                             </select>
                         </div>
                     </div>
 
                     <div className="space-y-1.5">
-                        <label className="text-[9px] text-foreground/50 font-black">Search</label>
+                        <label className="text-[11px] text-foreground/50 font-bold">Search</label>
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
                             <input
                                 id="meter-search"
                                 name="meter-search"
                                 placeholder="Sensor ID..."
-                                className={cn(glass.input, "w-full h-9 pl-9 bg-muted/ border-border/ focus:bg-white rounded-xl text-[9px] font-black placeholder:text-muted-foreground/70")}
+                                className={cn(glass.input, "w-full h-9 pl-9 bg-muted/ border-border/ focus:bg-white rounded-xl text-[11px] font-bold placeholder:text-muted-foreground/70")}
                                 value={searchQuery}
                                 onChange={(e) => setSearchQuery(e.target.value)}
                             />
@@ -350,14 +350,14 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                 <div className={cn(glass.card, "p-0 bg-muted/ border-border/ shadow-xl overflow-hidden")}>
                     <div className="p-5 flex items-center justify-between border-b border-border/">
                         <div>
-                            <h2 className="text-[11px] font-black text-foreground flex items-center gap-2">
+                            <h2 className="text-[11px] font-bold text-foreground flex items-center gap-2">
                                 <FileText className="w-4 h-4 text-muted-foreground/70" />
                                 Export List
                             </h2>
-                            <p className="text-[9px] font-black text-muted-foreground/70 mt-1">Download Filtered Dataset</p>
+                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-1">Download Filtered Dataset</p>
                         </div>
                         <CollapsibleTrigger asChild>
-                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-black text-[9px] rounded-xl border-border/ flex items-center gap-2")}>
+                            <button className={cn(glass.btnSecondary, "h-8 px-4 font-bold text-[11px] rounded-xl border-border/ flex items-center gap-2")}>
                                 {isExportOpen ? <><ChevronUp className="w-3.5 h-3.5" />Collapse</> : <><ChevronDown className="w-3.5 h-3.5" />Expand</>}
                             </button>
                         </CollapsibleTrigger>
@@ -366,7 +366,7 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                         <div className="p-6 bg-muted/">
                             <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
                                 <div>
-                                    <h4 className="text-[9px] font-black text-muted-foreground/70 mb-4">Data Columns</h4>
+                                    <h4 className="text-[11px] font-bold text-muted-foreground/70 mb-4">Data Columns</h4>
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-y-4 gap-x-2">
                                         {columns.map(col => (
                                             <div key={col.id} className="flex items-center space-x-2">
@@ -376,7 +376,7 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                                                     onCheckedChange={() => toggleColumn(col.id)}
                                                     className="data-[state=checked]:bg-[#1A1A1A] data-[state=checked]:border-[#1A1A1A] border-gray-300 pointer-events-auto"
                                                 />
-                                                <label htmlFor={col.id} className="text-[9px] font-black text-foreground leading-none cursor-pointer">
+                                                <label htmlFor={col.id} className="text-[11px] font-bold text-foreground leading-none cursor-pointer">
                                                     {col.label}
                                                 </label>
                                             </div>
@@ -384,16 +384,16 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                                     </div>
                                 </div>
                                 <div className="space-y-6">
-                                    <h4 className="text-[9px] font-black text-muted-foreground/70">Output Formats</h4>
+                                    <h4 className="text-[11px] font-bold text-muted-foreground/70">Output Formats</h4>
                                     <div className="flex flex-wrap gap-4">
-                                        <button onClick={exportToPDF} className={cn(glass.btnPrimary, "h-10 flex-1 min-w-[150px] font-black text-[9px] rounded-xl")}>
+                                        <button onClick={exportToPDF} className={cn(glass.btnPrimary, "h-10 flex-1 min-w-[150px] font-bold text-[11px] rounded-xl")}>
                                             <FileText className="w-3.5 h-3.5 mr-2" /> Portable Document Format
                                         </button>
-                                        <button onClick={exportToXLS} className={cn(glass.btnSecondary, "h-10 flex-1 min-w-[150px] font-black text-[9px] rounded-xl border-border/ bg-muted/ hover:bg-white")}>
+                                        <button onClick={exportToXLS} className={cn(glass.btnSecondary, "h-10 flex-1 min-w-[150px] font-bold text-[11px] rounded-xl border-border/ bg-muted/ hover:bg-white")}>
                                             <Layers className="w-3.5 h-3.5 mr-2 text-[#1B9157]" /> Excel Spreadsheet
                                         </button>
                                     </div>
-                                    <p className="text-[8px] font-bold text-slate-400">* All reports generated via client filter</p>
+                                    <p className="text-[11px] font-bold text-slate-400">* All reports generated via client filter</p>
                                 </div>
                             </div>
                         </div>
@@ -407,14 +407,14 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                     <table className="w-full text-left">
                         <thead>
                             <tr className="border-b border-border/ bg-muted/">
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Sensor Type</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Apiary Zone</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Hive Unit</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Sensor Id</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Last Reading</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Health</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70">Alert</th>
-                                <th className="px-5 py-4 text-[8px] font-black text-muted-foreground/70 text-right">Actions</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Sensor Type</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Apiary Zone</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Hive Unit</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Sensor Id</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Last Reading</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Health</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70">Alert</th>
+                                <th className="px-5 py-4 text-[11px] font-bold text-muted-foreground/70 text-right">Actions</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-white/10">
@@ -422,29 +422,29 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                                 <tr key={meter.id} className="hover:bg-muted/ transition-colors group">
                                     <td className="px-5 py-3">
                                         <Badge variant="outline" className={cn(
-                                            "border-0 rounded-lg gap-1.5 pl-1.5 pr-2.5 py-1 text-[8px] font-black",
+                                            "border-0 rounded-lg gap-1.5 pl-1.5 pr-2.5 py-1 text-[11px] font-bold",
                                             colors.bg, colors.text
                                         )}>
                                             <Icon className="w-3 h-3" /> {title}
                                         </Badge>
                                     </td>
                                     <td className="px-5 py-3">
-                                        <p className="text-[10px] font-black tracking-wider text-foreground">{meter.building}</p>
-                                        <p className="text-[8px] font-bold text-muted-foreground/70 mt-0.5">{meter.location}</p>
+                                        <p className="text-xs font-bold tracking-wider text-foreground">{meter.building}</p>
+                                        <p className="text-[11px] font-bold text-muted-foreground/70 mt-0.5">{meter.location}</p>
                                     </td>
                                     <td className="px-5 py-3">
-                                        <p className="text-[10px] font-black tracking-wider text-muted-foreground/90">{meter.apartment}</p>
+                                        <p className="text-xs font-bold tracking-wider text-muted-foreground/90">{meter.apartment}</p>
                                     </td>
                                     <td className="px-5 py-3">
-                                        <p className="text-[10px] font-black tracking-wider text-gray-700">{meter.serial}</p>
-                                        <p className="text-[8px] font-black text-[#1B9157] mt-0.5">{meter.code}</p>
+                                        <p className="text-xs font-bold tracking-wider text-gray-700">{meter.serial}</p>
+                                        <p className="text-[11px] font-bold text-[#1B9157] mt-0.5">{meter.code}</p>
                                     </td>
                                     <td className="px-5 py-3">
-                                        <p className="text-[10px] font-black tracking-wider">{meter.readings}</p>
+                                        <p className="text-xs font-bold tracking-wider">{meter.readings}</p>
                                     </td>
                                     <td className="px-5 py-3">
                                         <Badge className={cn(
-                                            "border-0 text-[8px] font-black px-2.5 rounded-full shadow-sm",
+                                            "border-0 text-[11px] font-bold px-2.5 rounded-full shadow-sm",
                                             meter.status === 'OK' ? "bg-green-100 text-[#1B9157]" : "bg-red-100 text-red-700"
                                         )}>
                                             {meter.status}
@@ -454,24 +454,24 @@ const MetersListView: React.FC<MetersListViewProps> = ({ type, onTabChange }) =>
                                         {meter.alarm ? (
                                             <AlertTriangle className="w-4 h-4 text-red-500 animate-pulse" />
                                         ) : (
-                                            <span className="text-gray-300 font-black text-[9px]">-</span>
+                                            <span className="text-gray-300 font-bold text-[11px]">-</span>
                                         )}
                                     </td>
                                     <td className="px-5 py-3 text-right">
                                         <div className="flex flex-col items-end gap-2">
                                             <div className="flex items-center gap-3">
-                                                <button className="flex items-center gap-1.5 text-[8px] font-black text-muted-foreground hover:text-[#1B9157] transition-colors">
+                                                <button className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-[#1B9157] transition-colors">
                                                     <Info className="w-3 h-3" /> DATA
                                                 </button>
-                                                <button className="flex items-center gap-1.5 text-[8px] font-black text-muted-foreground hover:text-[#1B9157] transition-colors">
+                                                <button className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-[#1B9157] transition-colors">
                                                     <BarChart3 className="w-3 h-3" /> CHARTS
                                                 </button>
                                             </div>
                                             <div className="flex items-center gap-3">
-                                                <button className="flex items-center gap-1.5 text-[8px] font-black text-muted-foreground hover:text-[#1B9157] transition-colors">
+                                                <button className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-[#1B9157] transition-colors">
                                                     <FileText className="w-3 h-3" /> PDF
                                                 </button>
-                                                <button className="flex items-center gap-1.5 text-[8px] font-black text-muted-foreground hover:text-[#1B9157] transition-colors">
+                                                <button className="flex items-center gap-1.5 text-[11px] font-bold text-muted-foreground hover:text-[#1B9157] transition-colors">
                                                     <Settings className="w-3 h-3" /> CONFIG
                                                 </button>
                                             </div>

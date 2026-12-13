@@ -94,10 +94,10 @@ const AdminAuth = () => {
                             <Shield className="h-5 w-5 text-[#1B9157]" />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-xl font-black tracking-tight text-stone-900 leading-none">
+                            <span className="text-xl font-bold tracking-tight text-stone-900 leading-none">
                                 Bee<span className="text-[#1B9157]">Yield</span>
                             </span>
-                            <span className="text-[10px] font-bold uppercase tracking-wider text-stone-400 mt-1">
+                            <span className="text-xs font-bold uppercase tracking-wider text-stone-400 mt-1">
                                 Admin Console
                             </span>
                         </div>
@@ -124,7 +124,7 @@ const AdminAuth = () => {
                                 <Shield className="w-3.5 h-3.5" />
                                 Authorized Personnel
                             </div>
-                            <h1 className="text-3xl sm:text-4xl font-black tracking-tight text-stone-900 leading-tight">
+                            <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 leading-tight">
                                 {authMode === 'login' ? 'Admin Sign In' : authMode === 'register' ? 'Request Admin Access' : 'Reset Password'}
                             </h1>
                             <p className="text-stone-500 font-medium text-sm max-w-sm mx-auto leading-relaxed">

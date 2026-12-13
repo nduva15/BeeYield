@@ -162,7 +162,7 @@ const VerifyEmail: React.FC = () => {
                     <div className="w-11 h-11 bg-white rounded-2xl shadow-sm flex items-center justify-center border border-gray-100">
                         <Sprout className="h-5 w-5 text-beeyield-green" />
                     </div>
-                    <span className="text-2xl font-black tracking-tight text-gray-900">
+                    <span className="text-2xl font-bold tracking-tight text-gray-900">
                         Bee<span className="text-honey">Yield</span>
                     </span>
                 </Link>
@@ -177,7 +177,7 @@ const VerifyEmail: React.FC = () => {
                                     <Loader2 className="w-8 h-8 animate-spin" />
                                 </div>
                                 <div className="space-y-2">
-                                    <h1 className="text-2xl font-black text-gray-900">Verifying your email</h1>
+                                    <h1 className="text-2xl font-bold text-gray-900">Verifying your email</h1>
                                     <p className="text-sm text-gray-500">{message}</p>
                                 </div>
                             </>
@@ -189,7 +189,7 @@ const VerifyEmail: React.FC = () => {
                                     <CheckCircle2 className="w-8 h-8" />
                                 </div>
                                 <div className="space-y-2">
-                                    <h1 className="text-2xl font-black text-gray-900">Email Verified!</h1>
+                                    <h1 className="text-2xl font-bold text-gray-900">Email Verified!</h1>
                                     <p className="text-sm text-gray-600 leading-relaxed">
                                         {verifiedEmail ? (
                                             <>
@@ -217,7 +217,7 @@ const VerifyEmail: React.FC = () => {
                                     <AlertCircle className="w-8 h-8" />
                                 </div>
                                 <div className="space-y-2">
-                                    <h1 className="text-2xl font-black text-gray-900">Verification Link Expired</h1>
+                                    <h1 className="text-2xl font-bold text-gray-900">Verification Link Expired</h1>
                                     <p className="text-sm text-gray-600 leading-relaxed">{message}</p>
                                 </div>
 

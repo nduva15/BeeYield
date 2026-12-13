@@ -291,7 +291,7 @@ function Result({ children }: { children: React.ReactNode }) {
 }
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: "ok" | "warn" }) {
   const cls = accent === "ok" ? "text-emerald-500" : accent === "warn" ? "text-destructive" : "text-honey";
-  return <div><div className="text-[10px] uppercase text-muted-foreground">{label}</div><div className={`text-lg font-display font-bold ${cls}`}>{value}</div></div>;
+  return <div><div className="text-xs uppercase text-muted-foreground">{label}</div><div className={`text-lg font-display font-bold ${cls}`}>{value}</div></div>;
 }
 function SaveBtn({ onClick }: { onClick: () => void }) {
   return <button onClick={onClick} className="mt-3 px-3 py-2 rounded-lg border border-honey/40 text-honey text-xs flex items-center gap-1.5"><Save className="w-3.5 h-3.5" />Save run to history</button>;

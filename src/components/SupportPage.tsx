@@ -511,7 +511,7 @@ export default function SupportPage({
                           {t.category}
                         </span>
                         <span
-                          className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${
+                          className={`text-xs font-bold uppercase px-2 py-0.5 rounded-full ${
                             t.priority === "urgent" || t.priority === "critical"
                               ? "bg-red-500/20 text-red-400 border border-red-500/30"
                               : t.priority === "high"

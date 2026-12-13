@@ -368,8 +368,8 @@ const OurStory = () => {
               className="grid gap-10 lg:grid-cols-2 lg:gap-16 items-center"
             >
               <div className={`relative group ${i % 2 === 1 ? "lg:order-2" : ""}`}>
-                <div className="absolute -inset-2 bg-gradient-to-r from-beeyield-green/20 to-amber-400/20 rounded-[3rem] blur-xl opacity-60 group-hover:opacity-100 transition-opacity" />
-                <div className="relative rounded-[2.5rem] overflow-hidden shadow-2xl border border-neutral-200 bg-neutral-950 aspect-[4/3]">
+                <div className="absolute -inset-2 bg-gradient-to-r from-beeyield-green/20 to-amber-400/20 rounded-2xl blur-xl opacity-60 group-hover:opacity-100 transition-opacity" />
+                <div className="relative rounded-2xl overflow-hidden shadow-2xl border border-neutral-200 bg-neutral-950 aspect-[4/3]">
                   <img
                     src={ch.image}
                     alt={ch.alt}
@@ -403,7 +403,7 @@ const OurStory = () => {
       <section className="bg-neutral-50/70 py-20 sm:py-28 border-y border-neutral-100">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <motion.div {...fadeUp} className="mx-auto max-w-3xl text-center mb-14">
-            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
               Where we are today
             </Badge>
             <h2 className="text-3xl font-bold text-foreground sm:text-5xl tracking-tight mb-4">
@@ -429,7 +429,7 @@ const OurStory = () => {
                     <div className="mx-auto mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-primary/10 text-primary">
                       <stat.icon className="h-5 w-5" />
                     </div>
-                    <p className="text-4xl font-black text-primary mb-1 tracking-tight">{stat.value}</p>
+                    <p className="text-4xl font-bold text-primary mb-1 tracking-tight">{stat.value}</p>
                     <p className="text-base font-bold text-foreground">{stat.label}</p>
                     <p className="text-xs text-muted-foreground mt-1">{stat.desc}</p>
                   </CardContent>
@@ -444,18 +444,16 @@ const OurStory = () => {
           4. THE UNCOMFORTABLE TRUTH
       ═══════════════════════════════════════════════════════════════ */}
       <section className="relative overflow-hidden py-20 sm:py-28 bg-white border-b border-neutral-100">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-beeyield-green/10 rounded-full blur-3xl -mr-40 -mt-40" />
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-amber-300/20 rounded-full blur-3xl -ml-40 -mb-40" />
         <div className="absolute top-16 left-1/2 text-primary/5 hidden lg:block">
           <Hexagon size={140} strokeWidth={1} />
         </div>
         <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
           <div className="grid gap-12 lg:grid-cols-2 lg:gap-20 items-start">
             <motion.div {...fadeUp}>
-              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+              <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
                 Here is the uncomfortable truth
               </Badge>
-              <h2 className="text-3xl sm:text-5xl font-black tracking-tight leading-tight text-foreground">
+              <h2 className="text-3xl sm:text-5xl font-bold tracking-tight leading-tight text-foreground">
                 We are not only losing bees. <span className="text-primary">We are losing beekeepers.</span>
               </h2>
             </motion.div>
@@ -478,7 +476,7 @@ const OurStory = () => {
                   “That is the company we set out to build.”
                 </blockquote>
                 <figcaption className="mt-4 flex items-center gap-3">
-                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-beeyield-green text-white font-black text-sm">
+                  <span className="flex h-10 w-10 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-beeyield-green text-white font-bold text-sm">
                     TN
                   </span>
                   <span className="leading-tight">
@@ -525,7 +523,7 @@ const OurStory = () => {
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div>
-                          <p className="text-xs font-black uppercase tracking-wider text-primary">{m.year}</p>
+                          <p className="text-xs font-bold uppercase tracking-wider text-primary">{m.year}</p>
                           <h3 className="text-lg sm:text-xl font-bold text-foreground mt-1">{m.title}</h3>
                           <p className="text-sm text-muted-foreground mt-1">{m.subtitle}</p>
                         </div>
@@ -549,8 +547,8 @@ const OurStory = () => {
                           <div className="mt-5 grid grid-cols-2 sm:grid-cols-4 gap-3">
                             {m.stats.map((s) => (
                               <div key={s.label} className="rounded-2xl bg-neutral-50 border border-neutral-100 p-3">
-                                <p className="text-sm font-black text-foreground">{s.value}</p>
-                                <p className="text-[10px] uppercase tracking-wide text-muted-foreground">{s.label}</p>
+                                <p className="text-sm font-bold text-foreground">{s.value}</p>
+                                <p className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</p>
                               </div>
                             ))}
                           </div>
@@ -589,10 +587,10 @@ const OurStory = () => {
       <section className="py-24 bg-[#FAFAF8] text-neutral-900 border-y border-neutral-200/80">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
           <div className="max-w-3xl mx-auto text-center mb-16">
-            <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+            <Badge className="bg-beeyield-green/20 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
               100% Authentic Field Archive
             </Badge>
-            <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4 text-neutral-900">
+            <h2 className="text-3xl md:text-5xl font-bold tracking-tight mb-4 text-neutral-900">
               Our Story <span className="text-beeyield-green">in Photos</span>
             </h2>
             <p className="text-neutral-600 text-base">
@@ -817,10 +815,8 @@ const OurStory = () => {
       ═══════════════════════════════════════════════════════════════ */}
       <section className="py-20 sm:py-24 bg-white">
         <div className="container mx-auto px-4 sm:px-6 lg:px-8">
-          <Card className="bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100 shadow-xl rounded-[3rem] overflow-hidden">
+          <Card className="bg-gradient-to-br from-emerald-50 via-white to-amber-50 text-neutral-900 border border-emerald-100 shadow-xl rounded-2xl overflow-hidden">
             <CardContent className="p-8 sm:p-14 text-center relative">
-              <div className="absolute top-0 right-0 w-64 h-64 bg-[#1B9157] rounded-full blur-3xl -mr-32 -mt-32 opacity-10" />
-              <div className="absolute bottom-0 left-0 w-64 h-64 bg-[#F4D03F] rounded-full blur-3xl -ml-32 -mb-32 opacity-20" />
 
               <h2 className="text-3xl font-bold sm:text-5xl mb-6 relative z-10 text-neutral-900">
                 Help shape <span className="text-[#1B9157]">what comes next</span>

@@ -214,7 +214,7 @@ export default function ChatHistory({
                 <>
                   <div className="flex-1 min-w-0">
                     <span className="block truncate text-xs font-medium">{c.title}</span>
-                    <span className="block text-[10px] text-muted-foreground/70">{formatDate(c.updated_at)}</span>
+                    <span className="block text-xs text-muted-foreground/70">{formatDate(c.updated_at)}</span>
                   </div>
                   <div className="flex items-center gap-0.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all">
                     <button

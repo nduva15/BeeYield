@@ -52,7 +52,7 @@ const ShopDashboardHeader: React.FC<ShopDashboardHeaderProps> = ({ onLogout, onT
                 )}
 
                 <div className="min-w-0 flex-1 pointer-events-none select-none">
-                    <h2 className="text-sm sm:text-lg md:text-2xl font-black text-[#1A1A1A] tracking-tight truncate leading-tight">
+                    <h2 className="text-sm sm:text-lg md:text-2xl font-bold text-[#1A1A1A] tracking-tight truncate leading-tight">
                         Welcome back, <span className="text-[#B78103]">{firstName}</span>!
                     </h2>
                     <p className="text-[10.5px] sm:text-[12px] text-gray-500 font-medium truncate hidden sm:block">Ready to explore our harvest?</p>

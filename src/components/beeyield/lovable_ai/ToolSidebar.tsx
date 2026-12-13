@@ -82,7 +82,7 @@ export default function ToolSidebar({
           )}
           {filtered.map((g) => (
             <div key={g.label}>
-              <p className="px-2 mb-1 text-[10px] uppercase font-bold tracking-wider text-[#f59e0b]">{g.label}</p>
+              <p className="px-2 mb-1 text-xs uppercase font-bold tracking-wider text-[#f59e0b]">{g.label}</p>
               <div className="space-y-0.5">
                 {g.items.map((item) => {
                   const isActive = Boolean(

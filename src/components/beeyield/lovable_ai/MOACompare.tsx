@@ -148,18 +148,18 @@ export default function MOACompare({ isOpen, onClose, embedded = false }: { isOp
                 <DiffStat label="Field vertices" a={diff.fieldVerts.a} b={diff.fieldVerts.b} delta={diff.fieldVerts.delta} suffix="" />
                 <DiffStat label="Local estimate" a={diff.kg.a} b={diff.kg.b} delta={diff.kg.delta} suffix=" kg" />
                 <div>
-                  <div className="text-[10px] uppercase text-muted-foreground">Crop</div>
+                  <div className="text-xs uppercase text-muted-foreground">Crop</div>
                   <div className="text-sm">{diff.crop.a} → <b className="text-foreground">{diff.crop.b}</b></div>
                 </div>
                 <div>
-                  <div className="text-[10px] uppercase text-muted-foreground">Prompt variant</div>
+                  <div className="text-xs uppercase text-muted-foreground">Prompt variant</div>
                   <div className="text-sm">{diff.promptVariant.a} → <b className="text-foreground">{diff.promptVariant.b}</b></div>
                 </div>
               </div>
 
               {diff.filterDiffs.length > 0 && (
                 <div className="mt-4 pt-3 border-t border-honey/20">
-                  <div className="text-[10px] uppercase text-muted-foreground mb-2">MOA filter changes ({diff.filterDiffs.length})</div>
+                  <div className="text-xs uppercase text-muted-foreground mb-2">MOA filter changes ({diff.filterDiffs.length})</div>
                   <div className="space-y-1 text-xs font-mono">
                     {diff.filterDiffs.map((k) => (
                       <div key={k} className="grid grid-cols-3 gap-2">
@@ -201,9 +201,9 @@ function VersionPanel({ side, v }: { side: "A" | "B"; v: Version }) {
       </div>
       <div className="text-xs text-muted-foreground mb-3">{v.version_label}</div>
       <div className="grid grid-cols-3 gap-2 text-center">
-        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{hives}</div><div className="text-[10px] text-muted-foreground">hives</div></div>
-        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{verts}</div><div className="text-[10px] text-muted-foreground">field verts</div></div>
-        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-honey">{v.local_estimate_kg ? Math.round(Number(v.local_estimate_kg)) : "—"}</div><div className="text-[10px] text-muted-foreground">kg est.</div></div>
+        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{hives}</div><div className="text-xs text-muted-foreground">hives</div></div>
+        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-foreground">{verts}</div><div className="text-xs text-muted-foreground">field verts</div></div>
+        <div className="p-2 rounded bg-muted/30"><div className="text-lg font-bold text-honey">{v.local_estimate_kg ? Math.round(Number(v.local_estimate_kg)) : "—"}</div><div className="text-xs text-muted-foreground">kg est.</div></div>
       </div>
     </div>
   );
@@ -214,7 +214,7 @@ function DiffStat({ label, a, b, delta, suffix }: { label: string; a: number; b:
   const arrow = delta > 0 ? "↑" : delta < 0 ? "↓" : "→";
   return (
     <div>
-      <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+      <div className="text-xs uppercase text-muted-foreground">{label}</div>
       <div className="text-sm">{a}{suffix} → <b className="text-foreground">{b}{suffix}</b> <span className={`ml-1 ${color}`}>{arrow} {delta > 0 ? "+" : ""}{delta}{suffix}</span></div>
     </div>
   );

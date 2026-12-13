@@ -476,13 +476,13 @@ export default function ActivityCounter({
               </span>
               <div>
                 <div className="flex items-center gap-2">
-                  <h1 className="text-xl sm:text-2xl font-black tracking-tight text-foreground">
+                  <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                     Bee Activity Counter
                   </h1>
                   <Badge
                     variant="outline"
                     className={cn(
-                      "text-[10px] font-bold py-0.5",
+                      "text-xs font-bold py-0.5",
                       fleetMetrics.activeSensors > 0
                         ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
                         : "bg-muted text-muted-foreground border-border"
@@ -552,17 +552,17 @@ export default function ActivityCounter({
               <span className="flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-amber-500" /> Total Entrance Traffic
               </span>
-              <span className="text-[10px] text-muted-foreground font-medium">
+              <span className="text-xs text-muted-foreground font-medium">
                 {fleetMetrics.hasAnyData ? "Verified Data" : "No Data"}
               </span>
             </div>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-black text-foreground tracking-tight font-mono">
+              <span className="text-3xl font-bold text-foreground tracking-tight font-mono">
                 {fleetMetrics.hasAnyData ? fleetMetrics.totalVpm.toLocaleString() : "0"}
               </span>
               <span className="text-xs text-muted-foreground font-medium">bees / min</span>
             </div>
-            <div className="text-[10px] text-muted-foreground mt-2 flex justify-between">
+            <div className="text-xs text-muted-foreground mt-2 flex justify-between">
               {fleetMetrics.hasAnyData ? (
                 <>
                   <span>Departing: ~{fleetMetrics.totalOutflow}/min</span>
@@ -580,17 +580,17 @@ export default function ActivityCounter({
               <span className="flex items-center gap-1.5">
                 <TrendingUp className="w-3.5 h-3.5 text-emerald-500" /> Avg Activity Index
               </span>
-              <Badge variant="outline" className={cn("text-[9px] px-1.5 py-0", activeBand.badgeColor)}>
+              <Badge variant="outline" className={cn("text-[11px] px-1.5 py-0", activeBand.badgeColor)}>
                 {fleetMetrics.hasAnyData ? activeBand.band : "Unmonitored"}
               </Badge>
             </div>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-black text-foreground tracking-tight font-mono">
+              <span className="text-3xl font-bold text-foreground tracking-tight font-mono">
                 {fleetMetrics.averageVpm !== null ? fleetMetrics.averageVpm : "—"}
               </span>
               <span className="text-xs text-muted-foreground font-medium">VPM / colony</span>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-2 truncate">
+            <p className="text-xs text-muted-foreground mt-2 truncate">
               {fleetMetrics.hasAnyData
                 ? `Based on ${fleetMetrics.auditedCount} audited colonies`
                 : "Record 60s counts to establish baseline"}
@@ -603,19 +603,19 @@ export default function ActivityCounter({
               <span className="flex items-center gap-1.5">
                 <Radio className="w-3.5 h-3.5 text-teal-500" /> Synced IoT Devices
               </span>
-              <span className={cn("text-[10px] font-bold", fleetMetrics.activeSensors > 0 ? "text-emerald-600" : "text-stone-500")}>
+              <span className={cn("text-xs font-bold", fleetMetrics.activeSensors > 0 ? "text-emerald-600" : "text-stone-500")}>
                 {fleetMetrics.activeSensors > 0 ? `${fleetMetrics.activeSensors} Online` : "0 Online"}
               </span>
             </div>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-black text-foreground tracking-tight font-mono">
+              <span className="text-3xl font-bold text-foreground tracking-tight font-mono">
                 {fleetMetrics.activeSensors}
               </span>
               <span className="text-xs text-muted-foreground font-medium">
                 / {monitoredHivesList.length} hives paired
               </span>
             </div>
-            <div className="text-[10px] text-muted-foreground mt-2 flex items-center gap-2">
+            <div className="text-xs text-muted-foreground mt-2 flex items-center gap-2">
               <span className="flex items-center gap-1">
                 {fleetMetrics.activeSensors > 0 ? (
                   <Wifi className="w-3 h-3 text-emerald-500" />
@@ -635,12 +635,12 @@ export default function ActivityCounter({
               <span className="flex items-center gap-1.5">
                 <Flower2 className="w-3.5 h-3.5 text-amber-500" /> Pollen Trapping Rate
               </span>
-              <span className="text-[10px] font-bold text-muted-foreground">
+              <span className="text-xs font-bold text-muted-foreground">
                 {fleetMetrics.averagePollen !== null ? "Empirical" : "No Records"}
               </span>
             </div>
             <div className="flex items-baseline gap-1 mt-1">
-              <span className="text-3xl font-black text-amber-500 tracking-tight font-mono">
+              <span className="text-3xl font-bold text-amber-500 tracking-tight font-mono">
                 {fleetMetrics.averagePollen !== null ? `${fleetMetrics.averagePollen}%` : "—"}
               </span>
               <span className="text-xs text-muted-foreground font-medium">carriers</span>
@@ -746,7 +746,7 @@ export default function ActivityCounter({
                       {/* Card Header: Hive Name & Status */}
                       <div className="flex items-start justify-between gap-2 mb-2">
                         <div>
-                          <h3 className="font-black text-sm text-foreground flex items-center gap-1.5">
+                          <h3 className="font-bold text-sm text-foreground flex items-center gap-1.5">
                             {hive.name}
                           </h3>
                           <span className="text-[11px] text-muted-foreground block truncate">
@@ -756,7 +756,7 @@ export default function ActivityCounter({
                         <Badge
                           variant="outline"
                           className={cn(
-                            "text-[9px] font-bold px-2 py-0.5",
+                            "text-[11px] font-bold px-2 py-0.5",
                             hive.hasRealReading
                               ? cn(band.bgColor, band.color)
                               : hive.hasColony
@@ -774,7 +774,7 @@ export default function ActivityCounter({
 
                       {/* Synced Device Meta Pill */}
                       {hive.hasDevice ? (
-                        <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-[10px] text-emerald-700 dark:text-emerald-300 mb-3 flex items-center justify-between">
+                        <div className="p-2 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300 mb-3 flex items-center justify-between">
                           <span className="flex items-center gap-1 font-mono font-medium truncate">
                             <Cpu className="w-3 h-3 text-emerald-500 shrink-0" />
                             {hive.deviceName || "Hardware IoT Device"}
@@ -785,12 +785,12 @@ export default function ActivityCounter({
                           </div>
                         </div>
                       ) : (
-                        <div className="p-2 rounded-xl bg-muted/40 border border-border/50 text-[10px] text-muted-foreground mb-3 flex items-center justify-between">
+                        <div className="p-2 rounded-xl bg-muted/40 border border-border/50 text-xs text-muted-foreground mb-3 flex items-center justify-between">
                           <span className="flex items-center gap-1 font-mono truncate">
                             <Radio className="w-3 h-3 text-stone-400 shrink-0" />
                             No IoT Sensor Paired
                           </span>
-                          <span className="text-[9px] font-semibold text-stone-500">
+                          <span className="text-[11px] font-semibold text-stone-500">
                             Manual
                           </span>
                         </div>
@@ -800,20 +800,20 @@ export default function ActivityCounter({
                       {hive.currentVpm !== null ? (
                         <div className="text-center py-3 px-2 rounded-2xl bg-background/80 border border-border/60 mb-3 shadow-inner">
                           <div className="flex items-center justify-center gap-1.5">
-                            <span className="text-3xl font-black text-foreground tabular-nums font-mono">
+                            <span className="text-3xl font-bold text-foreground tabular-nums font-mono">
                               {hive.currentVpm}
                             </span>
                           </div>
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground block">
+                          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground block">
                             Bees / Minute (Audited)
                           </span>
                         </div>
                       ) : (
                         <div className="text-center py-3 px-2 rounded-2xl bg-muted/20 border border-dashed border-border/70 mb-3">
-                          <span className="text-2xl font-black text-muted-foreground/50 tabular-nums font-mono">
+                          <span className="text-2xl font-bold text-muted-foreground/50 tabular-nums font-mono">
                             —
                           </span>
-                          <span className="text-[10px] uppercase font-bold tracking-wider text-muted-foreground/70 block mt-0.5">
+                          <span className="text-xs uppercase font-bold tracking-wider text-muted-foreground/70 block mt-0.5">
                             Pending 60s Count
                           </span>
                         </div>
@@ -845,7 +845,7 @@ export default function ActivityCounter({
                     </div>
 
                     {/* Footer Actions */}
-                    <div className="pt-3 mt-3 border-t border-border/50 flex items-center justify-between text-[10px]">
+                    <div className="pt-3 mt-3 border-t border-border/50 flex items-center justify-between text-xs">
                       <span className="text-muted-foreground flex items-center gap-1 truncate max-w-[130px]">
                         <Clock className="w-3 h-3 text-muted-foreground/60 shrink-0" /> {hive.lastSyncTime}
                       </span>
@@ -878,7 +878,7 @@ export default function ActivityCounter({
                     <Badge
                       variant="outline"
                       className={cn(
-                        "font-bold text-[10px] px-2.5 py-0.5 shadow-sm",
+                        "font-bold text-xs px-2.5 py-0.5 shadow-sm",
                         activeSelectedHive?.hasDevice
                           ? "bg-emerald-500 text-white"
                           : "bg-muted text-muted-foreground border-border"
@@ -929,14 +929,14 @@ export default function ActivityCounter({
               <div className="lg:col-span-5 space-y-4">
                 <div className="p-5 rounded-3xl bg-card border border-border/80 space-y-4 shadow-sm">
                   <div className="flex items-center justify-between">
-                    <h3 className="font-black text-base text-foreground">Verified Activity Records</h3>
+                    <h3 className="font-bold text-base text-foreground">Verified Activity Records</h3>
                     <Badge variant="outline" className={cn("text-xs font-bold", activeBand.bgColor, activeBand.color)}>
                       {activeSelectedHive?.hasRealReading ? activeBand.band : "Unmonitored"}
                     </Badge>
                   </div>
 
                   <div className="p-4 rounded-2xl bg-muted/30 border border-border/60 text-center">
-                    <span className="text-4xl font-black text-foreground font-mono">
+                    <span className="text-4xl font-bold text-foreground font-mono">
                       {activeSelectedHive?.currentVpm !== null ? activeSelectedHive.currentVpm : "—"}
                     </span>
                     <span className="text-xs text-muted-foreground block mt-1 font-semibold uppercase tracking-wider">
@@ -990,7 +990,7 @@ export default function ActivityCounter({
         {activeTab === "audit" && (
           <div className="py-4 space-y-6 max-w-2xl mx-auto">
             <div className="text-center space-y-1">
-              <h2 className="text-lg font-black text-foreground">
+              <h2 className="text-lg font-bold text-foreground">
                 Empirical Field Audit (60-Second Count)
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -1034,7 +1034,7 @@ export default function ActivityCounter({
             <div className="text-center py-6 px-4 rounded-3xl bg-muted/30 border border-border/80 shadow-inner space-y-2">
               <div className="flex items-center justify-center gap-6">
                 <div>
-                  <span className="text-6xl font-black text-foreground font-mono tabular-nums">
+                  <span className="text-6xl font-bold text-foreground font-mono tabular-nums">
                     {manualCount}
                   </span>
                   <span className="text-xs text-muted-foreground font-semibold block mt-1">
@@ -1043,7 +1043,7 @@ export default function ActivityCounter({
                 </div>
                 <div className="h-12 w-[1px] bg-border" />
                 <div>
-                  <span className="text-4xl font-black text-amber-500 font-mono tabular-nums">
+                  <span className="text-4xl font-bold text-amber-500 font-mono tabular-nums">
                     {auditSecondsLeft}s
                   </span>
                   <span className="text-xs text-muted-foreground font-semibold block mt-1">
@@ -1068,7 +1068,7 @@ export default function ActivityCounter({
             <button
               onClick={() => isAuditRunning && setManualCount((c) => c + 1)}
               disabled={!isAuditRunning}
-              className="w-full py-6 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-emerald-600 hover:from-amber-600 hover:to-emerald-700 text-white text-2xl font-black shadow-lg shadow-amber-500/20 active:scale-98 transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer select-none"
+              className="w-full py-6 rounded-2xl bg-gradient-to-r from-amber-500 via-amber-600 to-emerald-600 hover:from-amber-600 hover:to-emerald-700 text-white text-2xl font-bold shadow-lg shadow-amber-500/20 active:scale-98 transition-all disabled:opacity-40 flex items-center justify-center gap-2 cursor-pointer select-none"
             >
               <Plus className="w-7 h-7" /> +1 Bee Exiting / Entering
             </button>
@@ -1120,7 +1120,7 @@ export default function ActivityCounter({
             <Button
               onClick={saveAuditLog}
               disabled={manualCount === 0 && auditSecondsLeft === 60}
-              className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-black h-12 shadow-md gap-2"
+              className="w-full rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold h-12 shadow-md gap-2"
             >
               <Check className="w-4 h-4" /> Save Verified Field Audit to Database
             </Button>

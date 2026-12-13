@@ -443,7 +443,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <div className="space-y-3">
                 {filteredCategories.map((category) => (
                   <div key={category.title} className="space-y-1">
-                    <p className="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
+                    <p className="px-2.5 mb-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
                       {category.title}
                     </p>
                     <div className="space-y-0.5">
@@ -493,7 +493,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             placeholder="Search..."
             className="bg-transparent border-none outline-none text-xs text-stone-900 dark:text-white placeholder:text-stone-400 w-full"
           />
-          <kbd className="hidden md:inline text-[10px] text-stone-400 bg-stone-200/60 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
+          <kbd className="hidden md:inline text-xs text-stone-400 bg-stone-200/60 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
             ⌘K
           </kbd>
         </div>
@@ -553,7 +553,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       className="w-full h-full object-cover rounded-[10px]"
                     />
                   ) : (
-                    <div className="w-full h-full rounded-[10px] flex items-center justify-center bg-amber-500 text-white font-black text-[11px]">
+                    <div className="w-full h-full rounded-[10px] flex items-center justify-center bg-amber-500 text-white font-bold text-[11px]">
                       {userName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -595,7 +595,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                         className="w-full h-full rounded-[14px] object-cover"
                       />
                     ) : (
-                      <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-black text-sm">
+                      <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-bold text-sm">
                         {userName.charAt(0).toUpperCase()}
                       </div>
                     )}
@@ -610,7 +610,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white truncate">
                       {userFullName || userName}
                     </p>
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase tracking-wider">
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold uppercase tracking-wider">
                       Owner
                     </span>
                   </div>
@@ -642,7 +642,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     Change Avatar / Photo
                     <Sparkles className="w-3 h-3 text-amber-500" />
                   </p>
-                  <p className="text-[10px] text-amber-700 dark:text-amber-300 truncate">
+                  <p className="text-xs text-amber-700 dark:text-amber-300 truncate">
                     Choose avatar or upload portrait
                   </p>
                 </div>
@@ -660,7 +660,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   <p className="font-semibold text-stone-900 dark:text-white text-xs">
                     Language & Units
                   </p>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                     {language} • {tempUnitLabel} • {weightUnitLabel}
                   </p>
                 </div>
@@ -677,7 +677,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   <p className="font-semibold text-stone-900 dark:text-white text-xs">
                     Settings & Profile
                   </p>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                     Apiary controls & security
                   </p>
                 </div>
@@ -694,7 +694,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   <p className="font-semibold text-stone-900 dark:text-white text-xs">
                     Apiaries & Live Weather
                   </p>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                     Location microclimates & hives
                   </p>
                 </div>
@@ -711,7 +711,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   <p className="font-semibold text-stone-900 dark:text-white text-xs">
                     {t("nav_support") || "Support & Tickets"}
                   </p>
-                  <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                     Documentation & help desk
                   </p>
                 </div>
@@ -734,7 +734,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     e.stopPropagation();
                     setTheme(theme === "dark" ? "light" : "dark");
                   }}
-                  className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 shadow-xs hover:border-amber-400 transition-all flex items-center gap-1 cursor-pointer"
+                  className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 shadow-xs hover:border-amber-400 transition-all flex items-center gap-1 cursor-pointer"
                 >
                   {theme === "dark" ? "🌙 Dark Mode" : "☀️ Light Mode"}
                 </button>
@@ -753,7 +753,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               </div>
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-rose-600 dark:text-rose-400 text-xs">Sign Out</p>
-                <p className="text-[10px] text-rose-500/80 dark:text-rose-400/70 truncate">
+                <p className="text-xs text-rose-500/80 dark:text-rose-400/70 truncate">
                   End active session securely
                 </p>
               </div>

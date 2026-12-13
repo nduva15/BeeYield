@@ -252,7 +252,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
 
           <div className="flex items-center justify-between mb-3">
             <div className="flex items-center gap-2">
-              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white text-[#1B9157] font-black text-sm shadow">
+              <span className="inline-flex items-center justify-center w-8 h-8 rounded-full bg-white text-[#1B9157] font-bold text-sm shadow">
                 M
               </span>
               <span className="font-extrabold text-xl tracking-tight">M-PESA Express</span>
@@ -262,7 +262,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
             </Badge>
           </div>
 
-          <h2 className="text-2xl font-black tracking-tight">
+          <h2 className="text-2xl font-bold tracking-tight">
             {isConfirmed ? 'Payment Confirmed!' : 'Check Your Phone'}
           </h2>
           <p className="text-white/80 text-sm mt-1">
@@ -282,7 +282,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
                 <div className="flex items-center justify-between border-b border-border/60 pb-3 mb-4">
                   <div className="flex items-center gap-3">
                     <div className="relative flex items-center justify-center">
-                      <span className="animate-ping absolute inline-flex h-8 w-8 rounded-full bg-[#1B9157] opacity-40"></span>
+                      <span className=" absolute inline-flex h-8 w-8 rounded-full bg-[#1B9157] opacity-40"></span>
                       <div className="w-8 h-8 rounded-full bg-[#1B9157] text-white flex items-center justify-center shadow">
                         <Smartphone className="w-4 h-4" />
                       </div>
@@ -320,7 +320,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
 
                   <div className="text-right">
                     <span className="text-xs font-bold text-muted-foreground">Amount</span>
-                    <p className="font-black text-emerald-600 dark:text-emerald-400 text-base">
+                    <p className="font-bold text-emerald-600 dark:text-emerald-400 text-base">
                       KES {amount.toLocaleString()}
                     </p>
                   </div>
@@ -369,21 +369,21 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
                     1
                   </div>
                   <span className="font-bold text-foreground">Unlock Phone</span>
-                  <span className="text-muted-foreground text-[10px] mt-0.5">Look for M-Pesa prompt</span>
+                  <span className="text-muted-foreground text-xs mt-0.5">Look for M-Pesa prompt</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-muted/40 border border-border flex flex-col items-center">
                   <div className="w-6 h-6 rounded-full bg-emerald-500/10 text-[#1B9157] flex items-center justify-center font-bold mb-1">
                     2
                   </div>
                   <span className="font-bold text-foreground">Enter M-Pesa PIN</span>
-                  <span className="text-muted-foreground text-[10px] mt-0.5">Press Send</span>
+                  <span className="text-muted-foreground text-xs mt-0.5">Press Send</span>
                 </div>
                 <div className="p-2.5 rounded-xl bg-muted/40 border border-border flex flex-col items-center">
                   <div className="w-6 h-6 rounded-full bg-emerald-500/10 text-[#1B9157] flex items-center justify-center font-bold mb-1">
                     3
                   </div>
                   <span className="font-bold text-foreground">Confirmation</span>
-                  <span className="text-muted-foreground text-[10px] mt-0.5">Auto-verifies instantly</span>
+                  <span className="text-muted-foreground text-xs mt-0.5">Auto-verifies instantly</span>
                 </div>
               </div>
 
@@ -403,7 +403,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
                       <Receipt className="w-3.5 h-3.5 text-[#1B9157]" />
                       Enter M-Pesa SMS Code
                     </label>
-                    <span className="text-[10px] text-muted-foreground">e.g. QAF93KD812</span>
+                    <span className="text-xs text-muted-foreground">e.g. QAF93KD812</span>
                   </div>
                   <div className="flex gap-2">
                     <Input
@@ -483,7 +483,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
             /* ================= CONFIRMATION SUCCESS VIEW ================= */
             <div className="text-center space-y-6 py-4 animate-in fade-in zoom-in-95 duration-300">
               <div className="relative mx-auto w-24 h-24 flex items-center justify-center">
-                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-20"></span>
+                <span className=" absolute inline-flex h-full w-full rounded-full bg-emerald-500 opacity-20"></span>
                 <div className="w-20 h-20 rounded-full bg-gradient-to-tr from-[#1B9157] to-emerald-400 text-white flex items-center justify-center shadow-xl">
                   <CheckCircle2 className="w-10 h-10" />
                 </div>
@@ -494,7 +494,7 @@ export const MpesaPaymentModal: React.FC<MpesaPaymentModalProps> = ({
                   <Sparkles className="w-3.5 h-3.5 mr-1 inline" />
                   M-Pesa Payment Verified
                 </Badge>
-                <h3 className="text-2xl font-black text-foreground">KES {amount.toLocaleString()} Received</h3>
+                <h3 className="text-2xl font-bold text-foreground">KES {amount.toLocaleString()} Received</h3>
                 <p className="text-sm text-muted-foreground mt-1">
                   Thank you! Your payment has been received and verified by Safaricom.
                 </p>

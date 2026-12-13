@@ -165,7 +165,7 @@ export default function DatasetImport({ isOpen, onClose, embedded = false }: { i
                       ? <span className="text-emerald-500 flex items-center gap-1 text-xs"><CheckCircle2 className="w-3 h-3" />OK</span>
                       : <span className="text-destructive flex items-center gap-1 text-xs" title={JSON.stringify(i.validation_errors)}><AlertTriangle className="w-3 h-3" />{Array.isArray(i.validation_errors) ? (i.validation_errors as unknown[]).length : 0} errors</span>}
                     </td>
-                    <td className="px-3 py-2"><span className={`text-[10px] px-2 py-0.5 rounded-full border ${i.reindex_status === "indexed" ? "border-emerald-500/40 text-emerald-500" : i.reindex_status === "blocked" ? "border-destructive/40 text-destructive" : "border-honey/40 text-honey"}`}>{i.reindex_status}</span></td>
+                    <td className="px-3 py-2"><span className={`text-xs px-2 py-0.5 rounded-full border ${i.reindex_status === "indexed" ? "border-emerald-500/40 text-emerald-500" : i.reindex_status === "blocked" ? "border-destructive/40 text-destructive" : "border-honey/40 text-honey"}`}>{i.reindex_status}</span></td>
                     <td className="px-3 py-2 text-right">
                       {i.schema_valid && i.reindex_status !== "indexing" && <button onClick={() => reindex(i.id)} className="text-xs text-honey mr-2">Re-index</button>}
                       <button onClick={() => del(i.id)} className="text-xs text-destructive"><Trash2 className="w-3 h-3 inline" /></button>
@@ -184,7 +184,7 @@ export default function DatasetImport({ isOpen, onClose, embedded = false }: { i
 
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: "ok" }) {
   return <div className="p-2 rounded-lg bg-muted/40 border border-border">
-    <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+    <div className="text-xs uppercase text-muted-foreground">{label}</div>
     <div className={`text-lg font-display font-bold ${accent === "ok" ? "text-emerald-500" : "text-honey"}`}>{value}</div>
   </div>;
 }

@@ -312,10 +312,10 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
                                             <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                                                 <div className="space-y-2 min-w-0">
                                                     <div className="flex items-center gap-2 flex-wrap">
-                                                        <span className="text-[10px] font-black tracking-[0.18em] text-[#F4D03F]">
+                                                        <span className="text-xs font-bold tracking-wide text-[#F4D03F]">
                                                             #{request.id.slice(0, 8).toUpperCase()}
                                                         </span>
-                                                        <Badge className="bg-slate-100 text-slate-600 border-transparent text-[10px]">
+                                                        <Badge className="bg-slate-100 text-slate-600 border-transparent text-xs">
                                                             {request.category || 'General'}
                                                         </Badge>
                                                     </div>
@@ -327,12 +327,12 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
                                                     </div>
                                                 </div>
                                                 <div className="flex flex-col items-start lg:items-end gap-2">
-                                                    <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-bold', statusClasses(normalizedStatus))}>
+                                                    <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-bold', statusClasses(normalizedStatus))}>
                                                         <StatusIcon className="w-3 h-3" />
                                                         {normalizedStatus}
                                                     </div>
-                                                    <div className="text-[10px] font-semibold text-muted-foreground">{request.priority}</div>
-                                                    <div className="text-[10px] text-muted-foreground/70">
+                                                    <div className="text-xs font-semibold text-muted-foreground">{request.priority}</div>
+                                                    <div className="text-xs text-muted-foreground/70">
                                                         {new Date(request.created_at).toLocaleDateString()}
                                                     </div>
                                                 </div>
@@ -355,13 +355,13 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
                             <div className="space-y-4">
                                 <div className="flex items-start justify-between gap-3">
                                     <div className="space-y-1">
-                                        <div className="text-[10px] font-black tracking-[0.18em] text-[#F4D03F]">
+                                        <div className="text-xs font-bold tracking-wide text-[#F4D03F]">
                                             #{selectedRequest.id.slice(0, 8).toUpperCase()}
                                         </div>
                                         <h3 className="text-lg font-bold text-foreground">{selectedRequest.subject}</h3>
                                         <p className="text-sm text-muted-foreground">{selectedRequest.category || 'General'}</p>
                                     </div>
-                                    <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-[10px] font-bold', statusClasses(selectedRequest.status))}>
+                                    <div className={cn('inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border text-xs font-bold', statusClasses(selectedRequest.status))}>
                                         {React.createElement(statusIcon(selectedRequest.status), { className: 'w-3 h-3' })}
                                         {normalizeStatus(selectedRequest.status)}
                                     </div>
@@ -369,11 +369,11 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
 
                                 <div className="grid grid-cols-2 gap-3">
                                     <div className="rounded-xl border border-border/ bg-muted/ p-3">
-                                        <div className="text-[10px] font-bold text-muted-foreground/70">Priority</div>
+                                        <div className="text-xs font-bold text-muted-foreground/70">Priority</div>
                                         <div className="text-sm font-semibold text-foreground">{selectedRequest.priority}</div>
                                     </div>
                                     <div className="rounded-xl border border-border/ bg-muted/ p-3">
-                                        <div className="text-[10px] font-bold text-muted-foreground/70">Created</div>
+                                        <div className="text-xs font-bold text-muted-foreground/70">Created</div>
                                         <div className="text-sm font-semibold text-foreground">
                                             {new Date(selectedRequest.created_at).toLocaleDateString()}
                                         </div>
@@ -381,19 +381,19 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
                                 </div>
 
                                 <div className="rounded-xl border border-border/ bg-muted/ p-4 space-y-2">
-                                    <div className="text-[10px] font-bold text-muted-foreground/70">Description</div>
+                                    <div className="text-xs font-bold text-muted-foreground/70">Description</div>
                                     <p className="text-sm text-gray-700 whitespace-pre-wrap">{selectedRequest.description}</p>
                                 </div>
 
                                 <div className="rounded-xl border border-border/ bg-muted/ p-4 space-y-2">
-                                    <div className="text-[10px] font-bold text-muted-foreground/70">Linked entities</div>
+                                    <div className="text-xs font-bold text-muted-foreground/70">Linked entities</div>
                                     <div className="text-sm text-gray-700">{getApiaryName(selectedRequest.apiary_id)}</div>
                                     <div className="text-sm text-muted-foreground">{getHiveName(selectedRequest.hive_id)}</div>
                                 </div>
 
                                 <div className="rounded-xl border border-border/ bg-muted/ p-4 space-y-3">
                                     <div className="flex items-center justify-between gap-3">
-                                        <div className="text-[10px] font-bold text-muted-foreground/70">Comments</div>
+                                        <div className="text-xs font-bold text-muted-foreground/70">Comments</div>
                                         {requestComments.isLoading && <Loader2 className="w-4 h-4 animate-spin text-muted-foreground/70" />}
                                     </div>
                                     <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
@@ -402,7 +402,7 @@ const MyRequestsView: React.FC<{ onTabChange: (tab: string) => void }> = ({ onTa
                                         ) : (
                                             (requestComments.data || []).map((comment) => (
                                                 <div key={comment.id} className="rounded-xl border border-border/ bg-card px-3 py-2">
-                                                    <div className="text-[10px] font-black text-[#F4D03F]">
+                                                    <div className="text-xs font-bold text-[#F4D03F]">
                                                         {new Date(comment.created_at).toLocaleString()}
                                                     </div>
                                                     <div className="text-sm text-gray-700 whitespace-pre-wrap">{comment.message}</div>

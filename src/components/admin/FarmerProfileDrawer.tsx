@@ -125,7 +125,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                 <Badge
                                     variant="outline"
                                     className={cn(
-                                        'text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md',
+                                        'text-xs font-semibold uppercase tracking-wider px-2 py-0.5 rounded-md',
                                         occupationBadgeClass(farmer.occupation),
                                     )}
                                 >
@@ -134,14 +134,14 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                 {farmer.verificationStatus === 'verified' ? (
                                     <Badge
                                         variant="outline"
-                                        className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
                                     >
                                         <ShieldCheck className="w-3 h-3 mr-1" /> Verified
                                     </Badge>
                                 ) : (
                                     <Badge
                                         variant="outline"
-                                        className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                                        className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
                                     >
                                         <Clock className="w-3 h-3 mr-1" /> Pending
                                     </Badge>
@@ -187,31 +187,31 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                 {/* Linked KPI Strip */}
                 <div className="grid grid-cols-3 sm:grid-cols-6 gap-2 px-6 py-3.5 border-b border-border bg-background/60 shrink-0">
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Apiaries</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Apiaries</p>
                         <p className="text-base font-bold text-foreground tabular-nums mt-0.5">{farmer.apiaries.length}</p>
                     </div>
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Hives</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Hives</p>
                         <p className="text-base font-bold text-foreground tabular-nums mt-0.5">{farmer.hives.length}</p>
                     </div>
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Yield</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Yield</p>
                         <p className="text-base font-bold text-[#f59e0b] tabular-nums mt-0.5">
                             {farmer.totalHarvestKg.toFixed(1)} kg
                         </p>
                     </div>
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Harvests</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Harvests</p>
                         <p className="text-base font-bold text-foreground tabular-nums mt-0.5">{farmer.harvests.length}</p>
                     </div>
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Batches</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Batches</p>
                         <p className="text-base font-bold text-emerald-600 dark:text-emerald-400 tabular-nums mt-0.5">
                             {farmer.batches.length}
                         </p>
                     </div>
                     <div className="rounded-lg border border-border bg-card px-2.5 py-2">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Acres</p>
+                        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Acres</p>
                         <p className="text-base font-bold text-foreground tabular-nums mt-0.5">
                             {farmer.acres > 0 ? farmer.acres : '—'}
                         </p>
@@ -240,7 +240,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                 {t.count !== null && (
                                     <span
                                         className={cn(
-                                            'px-1.5 py-0.2 rounded-md text-[10px] tabular-nums font-bold',
+                                            'px-1.5 py-0.2 rounded-md text-xs tabular-nums font-bold',
                                             active ? 'bg-amber-500/20 text-[#f59e0b]' : 'bg-muted text-muted-foreground',
                                         )}
                                     >
@@ -262,48 +262,48 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                 </h3>
                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Account ID</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Account ID</p>
                                         <p className="font-mono text-[11px] text-foreground truncate mt-0.5" title={farmer.userId || farmer.id}>
                                             {farmer.userId || farmer.id}
                                         </p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Auth Provider & Role</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Auth Provider & Role</p>
                                         <p className="font-semibold text-foreground mt-0.5 capitalize">
                                             {farmer.provider} · {farmer.role}
                                         </p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Farm / Operation Name</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Farm / Operation Name</p>
                                         <p className="font-semibold text-foreground mt-0.5">{farmer.farmName || '—'}</p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Location / Region</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Location / Region</p>
                                         <p className="font-semibold text-foreground mt-0.5">{farmer.locationDisplay}</p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">National ID / Partner Code</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">National ID / Partner Code</p>
                                         <p className="font-mono text-foreground mt-0.5">
                                             {farmer.idNumber || farmer.farmerCode || '—'}
                                         </p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Referral / Heard From</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Referral / Heard From</p>
                                         <p className="font-semibold text-foreground mt-0.5">{farmer.heardFrom || '—'}</p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Joined Platform</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Joined Platform</p>
                                         <p className="font-semibold text-foreground tabular-nums mt-0.5 flex items-center gap-1">
                                             <Calendar className="w-3 h-3 text-muted-foreground" />
                                             {safeFormatDate(farmer.createdAt)}
                                         </p>
                                     </div>
                                     <div className="p-2.5 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase">Last Sign-In & Onboarding</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase">Last Sign-In & Onboarding</p>
                                         <p className="font-semibold text-foreground tabular-nums mt-0.5">
                                             {farmer.lastSignInAt ? safeFormatDateTime(farmer.lastSignInAt) : '—'}
                                         </p>
-                                        <span className="text-[10px] text-muted-foreground">
+                                        <span className="text-xs text-muted-foreground">
                                             Onboarding: {farmer.onboardingCompleted ? 'Completed' : 'In progress'}
                                         </span>
                                     </div>
@@ -311,7 +311,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
 
                                 {farmer.story && (
                                     <div className="p-3 rounded-lg bg-card border border-border">
-                                        <p className="text-[10px] text-muted-foreground font-semibold uppercase mb-1">Partner Story / Bio</p>
+                                        <p className="text-xs text-muted-foreground font-semibold uppercase mb-1">Partner Story / Bio</p>
                                         <p className="text-xs text-foreground/90 leading-relaxed">{farmer.story}</p>
                                     </div>
                                 )}
@@ -352,7 +352,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                     <p className="font-bold text-foreground tabular-nums">
                                                         KES {Number(o.total_amount ?? o.total_kes ?? 0).toLocaleString()}
                                                     </p>
-                                                    <Badge variant="outline" className="text-[10px] capitalize mt-0.5">
+                                                    <Badge variant="outline" className="text-xs capitalize mt-0.5">
                                                         {o.status || 'pending'}
                                                     </Badge>
                                                 </div>
@@ -388,7 +388,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                     <Badge
                                                         variant="outline"
                                                         className={cn(
-                                                            'text-[10px] uppercase font-semibold',
+                                                            'text-xs uppercase font-semibold',
                                                             String(ap.status || 'active').toLowerCase() === 'active'
                                                                 ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                                                                 : 'bg-muted text-muted-foreground',
@@ -445,7 +445,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                             ) : (
                                 <div className="rounded-xl border border-border overflow-hidden">
                                     <table className="w-full text-xs text-left">
-                                        <thead className="bg-muted/40 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+                                        <thead className="bg-muted/40 border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
                                             <tr>
                                                 <th className="px-3.5 py-2.5 font-semibold">Hive Code</th>
                                                 <th className="px-3.5 py-2.5 font-semibold">Apiary</th>
@@ -470,7 +470,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                         <Badge
                                                             variant="outline"
                                                             className={cn(
-                                                                'text-[10px] font-semibold uppercase',
+                                                                'text-xs font-semibold uppercase',
                                                                 String(h.status || 'active').toLowerCase().includes('active')
                                                                     ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
                                                                     : 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30',
@@ -504,7 +504,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                             ) : (
                                 <div className="rounded-xl border border-border overflow-hidden">
                                     <table className="w-full text-xs text-left">
-                                        <thead className="bg-muted/40 border-b border-border text-[10px] uppercase tracking-wider text-muted-foreground">
+                                        <thead className="bg-muted/40 border-b border-border text-xs uppercase tracking-wider text-muted-foreground">
                                             <tr>
                                                 <th className="px-3.5 py-2.5 font-semibold">Date</th>
                                                 <th className="px-3.5 py-2.5 font-semibold">Hive / Apiary</th>
@@ -523,13 +523,13 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                             {hr.hive_code || hr.hive?.hive_code || '—'}
                                                         </p>
                                                         {hr.apiary_name && (
-                                                            <p className="text-[10px] text-muted-foreground">{hr.apiary_name}</p>
+                                                            <p className="text-xs text-muted-foreground">{hr.apiary_name}</p>
                                                         )}
                                                     </td>
                                                     <td className="px-3.5 py-2.5">
                                                         <p className="text-foreground font-medium">{hr.honey_type || 'Raw Honey'}</p>
                                                         {hr.batch_code && (
-                                                            <span className="font-mono text-[10px] text-[#f59e0b]">
+                                                            <span className="font-mono text-xs text-[#f59e0b]">
                                                                 {hr.batch_code}
                                                             </span>
                                                         )}
@@ -568,7 +568,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                 <span className="font-mono font-bold text-xs text-foreground truncate">
                                                     {b.batch_code || 'BATCH'}
                                                 </span>
-                                                <Badge variant="outline" className="text-[10px]">
+                                                <Badge variant="outline" className="text-xs">
                                                     {b.honey_type || 'Raw Honey'}
                                                 </Badge>
                                             </div>

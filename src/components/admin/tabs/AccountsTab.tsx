@@ -632,7 +632,7 @@ export function AccountsTab({
                                                             {acc.email || '—'}
                                                         </p>
                                                         {acc.phone && (
-                                                            <p className="text-[10px] font-mono text-muted-foreground/80 inline-flex items-center gap-1 mt-0.5">
+                                                            <p className="text-xs font-mono text-muted-foreground/80 inline-flex items-center gap-1 mt-0.5">
                                                                 <Phone className="w-2.5 h-2.5 text-[#1B9157]/70" />
                                                                 {acc.phone}
                                                             </p>
@@ -644,7 +644,7 @@ export function AccountsTab({
                                                 <Badge
                                                     variant="outline"
                                                     className={cn(
-                                                        "text-[10px] font-semibold px-2 py-0.5 rounded-md",
+                                                        "text-xs font-semibold px-2 py-0.5 rounded-md",
                                                         occupationBadgeStyle(rawOcc),
                                                     )}
                                                 >
@@ -680,7 +680,7 @@ export function AccountsTab({
                                                         />
                                                     </div>
                                                 )}
-                                                <div className="text-[10px] font-sans text-muted-foreground mt-0.5">
+                                                <div className="text-xs font-sans text-muted-foreground mt-0.5">
                                                     {row.harvestsCount} harvests · {row.batchesCount} batches
                                                 </div>
                                             </TableCell>
@@ -688,7 +688,7 @@ export function AccountsTab({
                                                 <Badge
                                                     variant="outline"
                                                     className={cn(
-                                                        "text-[10px] font-semibold px-2 py-0.5 rounded-md",
+                                                        "text-xs font-semibold px-2 py-0.5 rounded-md",
                                                         isVerified
                                                             ? "bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300 border-[#1B9157]/30"
                                                             : "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30",

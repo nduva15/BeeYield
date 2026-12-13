@@ -272,7 +272,7 @@ Required sections:
           <Layers className="w-5 h-5 text-honey" />
           <div>
             <h1 className="font-display text-base font-bold text-honey leading-tight">Multi-Objective Apiary View</h1>
-            <p className="text-[10px] text-muted-foreground">Map · bloom · flight · coverage · diagnostics — synced per version</p>
+            <p className="text-xs text-muted-foreground">Map · bloom · flight · coverage · diagnostics — synced per version</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
@@ -320,7 +320,7 @@ Required sections:
           </label>
         ))}
         {filters.selectedHive != null && (
-          <span className="ml-auto px-2 py-0.5 rounded-full bg-honey/15 text-honey text-[10px] font-semibold">
+          <span className="ml-auto px-2 py-0.5 rounded-full bg-honey/15 text-honey text-xs font-semibold">
             Synced to Hive {filters.selectedHive + 1} · <button onClick={() => setFilters({ ...filters, selectedHive: null })} className="underline">clear</button>
           </span>
         )}

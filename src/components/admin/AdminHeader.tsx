@@ -192,7 +192,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                             <div className="space-y-3">
                                 {filteredCategories.map((category) => (
                                     <div key={category.title} className="space-y-1">
-                                        <p className="px-2.5 mb-1 text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
+                                        <p className="px-2.5 mb-1 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-500">
                                             {category.title}
                                         </p>
                                         <div className="space-y-0.5">
@@ -287,7 +287,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                             className="w-full h-full object-cover rounded-[10px]"
                                         />
                                     ) : (
-                                        <div className="w-full h-full rounded-[10px] bg-amber-500 flex items-center justify-center text-white font-black text-[11px]">
+                                        <div className="w-full h-full rounded-[10px] bg-amber-500 flex items-center justify-center text-white font-bold text-[11px]">
                                             {initials || 'AD'}
                                         </div>
                                     )}
@@ -316,7 +316,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                                 className="w-full h-full rounded-[14px] object-cover"
                                             />
                                         ) : (
-                                            <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-black text-sm">
+                                            <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-bold text-sm">
                                                 {initials || 'AD'}
                                             </div>
                                         )}
@@ -328,7 +328,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                         <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white truncate">
                                             {displayName}
                                         </p>
-                                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[9px] font-black uppercase tracking-wider inline-flex items-center gap-0.5">
+                                        <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold uppercase tracking-wider inline-flex items-center gap-0.5">
                                             <ShieldCheck className="w-2.5 h-2.5" />
                                             Admin
                                         </span>
@@ -352,7 +352,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                     <p className="font-semibold text-stone-900 dark:text-white text-xs">
                                         BeeYield Dashboard
                                     </p>
-                                    <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate">
+                                    <p className="text-xs text-stone-500 dark:text-stone-400 truncate">
                                         Hives, Ceba AI &amp; field tools
                                     </p>
                                 </div>
@@ -374,7 +374,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                                         e.stopPropagation();
                                         setTheme(isDark ? 'light' : 'dark');
                                     }}
-                                    className="px-2.5 py-1 rounded-lg text-[10px] font-bold bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 shadow-xs hover:border-amber-400 transition-all flex items-center gap-1 cursor-pointer"
+                                    className="px-2.5 py-1 rounded-lg text-xs font-bold bg-white dark:bg-stone-800 text-stone-800 dark:text-stone-200 border border-stone-200 dark:border-stone-700 shadow-xs hover:border-amber-400 transition-all flex items-center gap-1 cursor-pointer"
                                 >
                                     {isDark ? '🌙 Dark Mode' : '☀️ Light Mode'}
                                 </button>
@@ -394,7 +394,7 @@ const AdminHeader: React.FC<AdminHeaderProps> = ({
                             </div>
                             <div className="flex-1 min-w-0">
                                 <p className="font-bold text-rose-600 dark:text-rose-400 text-xs">Sign Out</p>
-                                <p className="text-[10px] text-rose-500/80 dark:text-rose-400/70 truncate">
+                                <p className="text-xs text-rose-500/80 dark:text-rose-400/70 truncate">
                                     End admin session securely
                                 </p>
                             </div>

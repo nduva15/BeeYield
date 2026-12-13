@@ -960,15 +960,15 @@ Provide concise, bulleted steps:
                           {t.title}
                         </h4>
 
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${statusTone(t.status)}`}>
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase border ${statusTone(t.status)}`}>
                           {t.status.replace("_", " ")}
                         </span>
 
-                        <span className={`px-2 py-0.5 rounded text-[10px] font-bold uppercase border ${priorityTone(t.priority)}`}>
+                        <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase border ${priorityTone(t.priority)}`}>
                           {t.priority}
                         </span>
 
-                        <span className="px-2 py-0.5 rounded bg-muted/60 text-muted-foreground text-[10px] font-medium border border-border">
+                        <span className="px-2 py-0.5 rounded bg-muted/60 text-muted-foreground text-xs font-medium border border-border">
                           {t.category}
                         </span>
                       </div>
@@ -1019,7 +1019,7 @@ Provide concise, bulleted steps:
                         title="View AI Instructions"
                       >
                         <Sparkles className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline text-[10px]">SOP</span>
+                        <span className="hidden sm:inline text-xs">SOP</span>
                       </button>
                     )}
 

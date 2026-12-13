@@ -93,7 +93,6 @@ const HeroSection = () => {
       />
       {/* Dynamic Background Elements */}
       <div className="absolute top-0 right-0 w-1/2 h-full bg-beeyield-green/[0.02] -skew-x-12 translate-x-32 pointer-events-none" />
-      <div className="absolute -top-24 -left-24 w-96 h-96 bg-beeyield-gold/5 rounded-full blur-3xl pointer-events-none animate-pulse" />
 
       <div className="container mx-auto px-4 sm:px-6 relative z-10">
         <div className="grid lg:grid-cols-2 gap-12 items-center">
@@ -102,11 +101,11 @@ const HeroSection = () => {
             animate={{ opacity: 1, x: 0 }}
             transition={{ duration: 0.8, ease: "easeOut" }}
           >
-            <Badge className="bg-beeyield-green/10 text-beeyield-green mb-6 hover:bg-beeyield-green/20 transition-colors font-black text-[10px] px-4 py-1.5 rounded-full border border-beeyield-green/20">
+            <Badge className="bg-beeyield-green/10 text-beeyield-green mb-6 hover:bg-beeyield-green/20 transition-colors font-bold text-xs px-4 py-1.5 rounded-full border border-beeyield-green/20">
               100% Raw Honey • Direct From The Hive
             </Badge>
 
-            <h1 className="text-5xl md:text-7xl lg:text-8xl font-black text-neutral-900 leading-[0.85] tracking-tighter mb-6 drop-shadow-sm">
+            <h1 className="text-5xl md:text-7xl lg:text-8xl font-bold text-neutral-900 leading-[0.85] tracking-tighter mb-6 drop-shadow-sm">
               Real, Pure <span className="text-beeyield-green block">Honey</span>
             </h1>
 
@@ -118,7 +117,7 @@ const HeroSection = () => {
             <div className="flex flex-wrap gap-4 mb-12">
               <Button
                 size="lg"
-                className="bg-neutral-900 hover:bg-beeyield-green text-white hover:text-neutral-900 font-black rounded-2xl px-10 h-16 shadow-2xl shadow-neutral-900/20 transition-all hover:scale-105 active:scale-95 text-xs"
+                className="bg-neutral-900 hover:bg-beeyield-green text-white hover:text-neutral-900 font-bold rounded-2xl px-10 h-16 shadow-2xl shadow-neutral-900/20 transition-all hover:scale-105 active:scale-95 text-xs"
                 onClick={() => navigate("/shop")}
               >
                 Buy Honey
@@ -126,7 +125,7 @@ const HeroSection = () => {
               <Button
                 size="lg"
                 variant="outline"
-                className="border-2 border-neutral-300 text-neutral-900 font-black rounded-2xl px-10 h-16 hover:bg-neutral-100 transition-all text-xs"
+                className="border-2 border-neutral-300 text-neutral-900 font-bold rounded-2xl px-10 h-16 hover:bg-neutral-100 transition-all text-xs"
                 onClick={() => navigate("/traceability")}
               >
                 Check Your Jar
@@ -136,13 +135,13 @@ const HeroSection = () => {
             {/* Impact Stats */}
             <div className="flex items-center gap-8 border-t border-neutral-100 pt-8">
               <div className="flex flex-col">
-                <span className="text-2xl font-black text-beeyield-green">{liveStats?.bees_protected || "2.4M"}</span>
-                <span className="text-[10px] font-black text-neutral-400">Bees Protected</span>
+                <span className="text-2xl font-bold text-beeyield-green">{liveStats?.bees_protected || "2.4M"}</span>
+                <span className="text-xs font-bold text-neutral-400">Bees Protected</span>
               </div>
               <div className="w-px h-8 bg-neutral-100" />
               <div className="flex flex-col">
-                <span className="text-2xl font-black text-beeyield-gold">{liveStats?.hive_count || "184"}</span>
-                <span className="text-[10px] font-black text-neutral-400">Active Hives</span>
+                <span className="text-2xl font-bold text-beeyield-gold">{liveStats?.hive_count || "184"}</span>
+                <span className="text-xs font-bold text-neutral-400">Active Hives</span>
               </div>
             </div>
           </motion.div>
@@ -173,14 +172,14 @@ const HeroSection = () => {
               <motion.div
                 animate={{ y: [0, -15, 0] }}
                 transition={{ duration: 5, repeat: Infinity, ease: "easeInOut", delay: 1 }}
-                className="absolute top-10 -right-4 lg:-right-12 z-20 bg-[#FFF9F0]/90 backdrop-blur-xl p-6 rounded-[2rem] shadow-2xl border border-[#F4D03F]/100 flex flex-col items-center gap-2"
+                className="absolute top-10 -right-4 lg:-right-12 z-20 bg-[#FFF9F0]/90 backdrop-blur-xl p-6 rounded-2xl shadow-2xl border border-[#F4D03F]/100 flex flex-col items-center gap-2"
               >
                 <div className="w-12 h-12 bg-beeyield-green rounded-2xl flex items-center justify-center shadow-lg">
                   <ShieldCheck className="w-6 h-6 text-white" />
                 </div>
                 <div className="text-center">
-                  <span className="block text-sm font-black text-neutral-900">Verified</span>
-                  <span className="block text-[8px] font-black text-beeyield-gold">Origin</span>
+                  <span className="block text-sm font-bold text-neutral-900">Verified</span>
+                  <span className="block text-[11px] font-bold text-beeyield-gold">Origin</span>
                 </div>
               </motion.div>
             </div>
@@ -205,16 +204,16 @@ const FeaturedProductsSection = ({ handleAddToCart, formatPrice, products }: {
       <div className="container mx-auto px-4 sm:px-6">
         <div className="flex flex-col md:flex-row md:items-end justify-between mb-16 gap-6">
           <div className="max-w-xl">
-            <Badge className="bg-beeyield-gold/10 text-beeyield-gold border border-beeyield-gold/20 mb-6 hover:bg-beeyield-gold/20 transition-colors font-black text-[10px] px-4 py-1.5 rounded-full">
+            <Badge className="bg-beeyield-gold/10 text-beeyield-gold border border-beeyield-gold/20 mb-6 hover:bg-beeyield-gold/20 transition-colors font-bold text-xs px-4 py-1.5 rounded-full">
               Our Best Honey
             </Badge>
-            <h2 className="text-4xl md:text-5xl font-black text-beeyield-green tracking-tighter leading-tight">
+            <h2 className="text-4xl md:text-5xl font-bold text-beeyield-green tracking-tighter leading-tight">
               Popular <span className="text-beeyield-gold">Honey Jars</span>
             </h2>
           </div>
           <Button
             variant="ghost"
-            className="text-beeyield-green hover:text-beeyield-gold hover:bg-beeyield-green/5 font-black text-[10px] group transition-all rounded-xl h-12 px-6"
+            className="text-beeyield-green hover:text-beeyield-gold hover:bg-beeyield-green/5 font-bold text-xs group transition-all rounded-xl h-12 px-6"
             asChild
           >
             <Link to="/shop">
@@ -235,14 +234,14 @@ const FeaturedProductsSection = ({ handleAddToCart, formatPrice, products }: {
               className="group"
             >
               <Card
-                className="bg-[#FFF9F0] border-none rounded-[2rem] overflow-hidden shadow-soft group-hover:shadow-2xl transition-all duration-500 h-full flex flex-col relative"
+                className="bg-[#FFF9F0] border-none rounded-2xl overflow-hidden shadow-soft group-hover:shadow-2xl transition-all duration-500 h-full flex flex-col relative"
               >
                 {/* Product Image Area */}
                 <div className="relative h-64 bg-gradient-to-br from-neutral-50 to-neutral-100/50 p-6 flex items-center justify-center overflow-hidden group-hover:bg-amber-50/30 transition-colors">
                   {/* Floating Tags */}
                   {product.badge && (
                     <div className="absolute top-4 left-4 z-10">
-                      <Badge className="bg-beeyield-gold text-[#1A1A1A] font-black text-[9px] px-3 py-1 shadow-md border-none">
+                      <Badge className="bg-beeyield-gold text-[#1A1A1A] font-bold text-[11px] px-3 py-1 shadow-md border-none">
                         {product.badge}
                       </Badge>
                     </div>
@@ -284,9 +283,9 @@ const FeaturedProductsSection = ({ handleAddToCart, formatPrice, products }: {
                 <CardContent className="p-6 flex flex-col flex-grow bg-[#FFF9F0] relative z-20">
                   <div className="mb-3">
                     <div className="flex items-center justify-between gap-1 mb-1">
-                      <span className="text-[10px] font-black text-beeyield-gold uppercase tracking-wider">{product.floral_source || 'Single Origin'}</span>
+                      <span className="text-xs font-bold text-beeyield-gold uppercase tracking-wider">{product.floral_source || 'Single Origin'}</span>
                       {product.batch_code && (
-                        <span className="text-[9px] font-mono font-bold bg-amber-100/70 text-amber-800 px-1.5 py-0.5 rounded border border-amber-200">
+                        <span className="text-[11px] font-mono font-bold bg-amber-100/70 text-amber-800 px-1.5 py-0.5 rounded border border-amber-200">
                           {product.batch_code}
                         </span>
                       )}
@@ -313,8 +312,8 @@ const FeaturedProductsSection = ({ handleAddToCart, formatPrice, products }: {
 
                   <div className="flex items-end justify-between gap-4 pt-4 border-t border-dashed border-neutral-100">
                     <div className="flex flex-col">
-                      <span className="text-[10px] font-bold text-neutral-400">Price</span>
-                      <span className="text-xl font-black text-beeyield-green">{formatPrice(product.variants[0].price_kes)}</span>
+                      <span className="text-xs font-bold text-neutral-400">Price</span>
+                      <span className="text-xl font-bold text-beeyield-green">{formatPrice(product.variants[0].price_kes)}</span>
                     </div>
 
                     <Button
@@ -380,8 +379,6 @@ const TestimonialSection = () => {
   return (
     <section className="py-24 bg-neutral-50 overflow-hidden relative">
       {/* Background accents */}
-      <div className="absolute top-0 left-1/4 w-96 h-96 bg-beeyield-gold/5 rounded-full blur-3xl pointer-events-none" />
-      <div className="absolute bottom-0 right-1/4 w-96 h-96 bg-beeyield-green/5 rounded-full blur-3xl pointer-events-none" />
 
       <div className="container mx-auto px-4 sm:px-6 relative z-10">
         <motion.div
@@ -390,16 +387,16 @@ const TestimonialSection = () => {
           viewport={{ once: true }}
           className="text-center mb-16"
         >
-          <Badge className="bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 mb-6 hover:bg-beeyield-green/20 transition-colors font-black text-[10px] px-4 py-1.5 rounded-full">
+          <Badge className="bg-beeyield-green/10 text-beeyield-green border border-beeyield-green/20 mb-6 hover:bg-beeyield-green/20 transition-colors font-bold text-xs px-4 py-1.5 rounded-full">
             What Customers Say
           </Badge>
-          <h2 className="text-4xl md:text-5xl font-black leading-none tracking-tighter text-beeyield-green">
+          <h2 className="text-4xl md:text-5xl font-bold leading-none tracking-tighter text-beeyield-green">
             Loved By <span className="text-beeyield-gold">Honey Lovers</span>
           </h2>
         </motion.div>
 
         <div className="max-w-6xl mx-auto">
-          <div className="relative bg-[#FFF9F0] rounded-[3rem] p-8 md:p-16 shadow-xl border border-[#F4D03F]/100 backdrop-blur-sm">
+          <div className="relative bg-[#FFF9F0] rounded-2xl p-8 md:p-16 shadow-xl border border-[#F4D03F]/100 backdrop-blur-sm">
             <AnimatePresence mode="wait">
               <motion.div
                 key={currentIndex}
@@ -411,7 +408,7 @@ const TestimonialSection = () => {
               >
                 {/* Visual side */}
                 <div className="relative order-2 md:order-1">
-                  <div className="aspect-[4/5] md:aspect-square rounded-[2rem] overflow-hidden relative group shadow-2xl">
+                  <div className="aspect-[4/5] md:aspect-square rounded-2xl overflow-hidden relative group shadow-2xl">
                     <img
                       src={testimonials[currentIndex].image}
                       alt={testimonials[currentIndex].imageAlt}
@@ -422,7 +419,7 @@ const TestimonialSection = () => {
                     {/* Badge on Image */}
                     <div className="absolute bottom-6 left-6 bg-[#FFF9F0]/90 backdrop-blur-md px-4 py-2 rounded-xl flex items-center gap-2 shadow-lg">
                       <ShieldCheck className="w-4 h-4 text-beeyield-green" />
-                      <span className="text-xs font-black text-beeyield-green tracking-wider">Verified Purchase</span>
+                      <span className="text-xs font-bold text-beeyield-green tracking-wider">Verified Purchase</span>
                     </div>
                   </div>
                 </div>
@@ -440,7 +437,7 @@ const TestimonialSection = () => {
                   </blockquote>
 
                   <div>
-                    <p className="text-xl font-black text-neutral-900">{testimonials[currentIndex].name}</p>
+                    <p className="text-xl font-bold text-neutral-900">{testimonials[currentIndex].name}</p>
                     <div className="flex items-center gap-2 mt-1">
                       <p className="text-beeyield-gold font-bold text-xs">{testimonials[currentIndex].title}</p>
                       <span className="w-1 h-1 rounded-full bg-neutral-300" />
@@ -496,7 +493,7 @@ const HeritageSection = () => {
                 whileInView={{ opacity: 1, scale: 1, rotate: 6 }}
                 viewport={{ once: true }}
                 transition={{ duration: 0.8, delay: 0.2 }}
-                className="absolute -bottom-10 -right-8 w-44 h-44 md:w-60 md:h-60 rounded-[2.5rem] overflow-hidden shadow-2xl border-[12px] border-white transform group-hover:rotate-0 transition-transform duration-700 bg-amber-50"
+                className="absolute -bottom-10 -right-8 w-44 h-44 md:w-60 md:h-60 rounded-2xl overflow-hidden shadow-2xl border-[12px] border-white transform group-hover:rotate-0 transition-transform duration-700 bg-amber-50"
               >
                 <img src="/images/products/beeyield_honey_250g.png" alt="Our Impact" className="w-full h-full object-cover p-6" />
               </motion.div>
@@ -505,10 +502,10 @@ const HeritageSection = () => {
               <motion.div
                 animate={{ rotate: [-12, -8, -12] }}
                 transition={{ duration: 4, repeat: Infinity }}
-                className="absolute -top-8 -left-8 bg-beeyield-green text-[#1A1A1A] p-6 rounded-[2rem] shadow-2xl font-black text-sm leading-none text-center"
+                className="absolute -top-8 -left-8 bg-beeyield-green text-[#1A1A1A] p-6 rounded-2xl shadow-2xl font-bold text-sm leading-none text-center"
               >
                 50 / 50<br />
-                <span className="text-[10px] opacity-70">Promise</span>
+                <span className="text-xs opacity-70">Promise</span>
               </motion.div>
             </div>
           </motion.div>
@@ -519,10 +516,10 @@ const HeritageSection = () => {
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
           >
-            <Badge className="bg-beeyield-green/10 text-beeyield-green mb-6 hover:bg-beeyield-green/20 transition-colors font-black text-[10px] px-4 py-1">
+            <Badge className="bg-beeyield-green/10 text-beeyield-green mb-6 hover:bg-beeyield-green/20 transition-colors font-bold text-xs px-4 py-1">
               Our Farm Story
             </Badge>
-            <h2 className="text-4xl md:text-5xl font-black text-neutral-900 mb-8 tracking-tighter leading-[0.9]">
+            <h2 className="text-4xl md:text-5xl font-bold text-neutral-900 mb-8 tracking-tighter leading-[0.9]">
               Real Honey From <span className="text-beeyield-green block">Kibwezi, Kenya</span>
             </h2>
             <div className="space-y-6">
@@ -590,17 +587,17 @@ const FeaturesSection = () => {
               viewport={{ once: true }}
               transition={{ duration: 0.5, delay: index * 0.1 }}
               whileHover={{ y: -10 }}
-              className="bg-neutral-50 rounded-[2.5rem] p-8 text-left hover:bg-[#FFF9F0] hover:shadow-2xl transition-all flex flex-col items-start border border-transparent hover:border-neutral-100 group"
+              className="bg-neutral-50 rounded-2xl p-8 text-left hover:bg-[#FFF9F0] hover:shadow-2xl transition-all flex flex-col items-start border border-transparent hover:border-neutral-100 group"
             >
               <div className={`w-14 h-14 mb-6 ${feature.color} rounded-2xl flex items-center justify-center shadow-sm group-hover:scale-110 transition-transform duration-500`}>
                 <feature.icon className="h-7 w-7" />
               </div>
-              <h3 className="text-lg font-black text-neutral-900 mb-3 tracking-tight group-hover:text-beeyield-green transition-colors">{feature.title}</h3>
+              <h3 className="text-lg font-bold text-neutral-900 mb-3 tracking-tight group-hover:text-beeyield-green transition-colors">{feature.title}</h3>
               <p className="text-sm text-neutral-500 mb-6 leading-relaxed font-medium flex-grow">{feature.description}</p>
 
               <Button
                 variant="link"
-                className="text-beeyield-green font-black p-0 h-auto gap-1.5 text-xs group/btn"
+                className="text-beeyield-green font-bold p-0 h-auto gap-1.5 text-xs group/btn"
                 onClick={() => navigate(feature.ctaLink)}
               >
                 {feature.cta} <ArrowRight className="h-3 w-3 transition-transform group-hover/btn:translate-x-1" />
@@ -640,18 +637,17 @@ const FlashSaleSection = () => {
           whileInView={{ opacity: 1, scale: 1 }}
           viewport={{ once: true }}
           transition={{ duration: 0.8 }}
-          className="bg-gradient-to-br from-amber-50 via-white to-emerald-50 border border-amber-100 rounded-[3rem] p-10 md:p-20 relative overflow-hidden shadow-xl"
+          className="bg-gradient-to-br from-amber-50 via-white to-emerald-50 border border-amber-100 rounded-2xl p-10 md:p-20 relative overflow-hidden shadow-xl"
         >
           {/* Decorative Elements */}
           <div className="absolute top-0 right-0 w-1/2 h-full bg-gradient-to-l from-beeyield-gold/20 to-transparent pointer-events-none" />
-          <div className="absolute -bottom-32 -left-32 w-96 h-96 bg-beeyield-green/10 rounded-full blur-3xl pointer-events-none" />
 
           <div className="relative z-10 grid lg:grid-cols-2 gap-12 items-center">
             <div className="text-center lg:text-left">
-              <Badge className="bg-beeyield-gold text-neutral-900 border-none mb-8 px-6 py-2 font-black text-[10px] shadow-glow">
+              <Badge className="bg-beeyield-gold text-neutral-900 border-none mb-8 px-6 py-2 font-bold text-xs shadow-glow">
                 Special Welcome Gift
               </Badge>
-              <h2 className="text-4xl md:text-6xl font-black text-neutral-900 mb-8 leading-[0.9] tracking-tighter">
+              <h2 className="text-4xl md:text-6xl font-bold text-neutral-900 mb-8 leading-[0.9] tracking-tighter">
                 Get <span className="text-amber-600">20% Off</span> Your First Jar
               </h2>
               <p className="text-neutral-600 text-lg mb-10 max-w-lg leading-relaxed font-medium mx-auto lg:mx-0">
@@ -677,9 +673,9 @@ const FlashSaleSection = () => {
                 <div key={i} className="flex flex-col items-center group">
                   <div className="bg-white backdrop-blur-xl rounded-3xl w-24 h-24 sm:w-32 sm:h-32 flex items-center justify-center border border-[#F4D03F]/40 mb-3 shadow-lg group-hover:border-beeyield-gold/70 transition-colors duration-500 relative overflow-hidden">
                     <div className="absolute inset-0 bg-beeyield-gold/0 group-hover:bg-beeyield-gold/5 transition-colors duration-500" />
-                    <span className="text-4xl sm:text-5xl font-black text-neutral-900 tabular-nums relative z-10">{String(time.value).padStart(2, "0")}</span>
+                    <span className="text-4xl sm:text-5xl font-bold text-neutral-900 tabular-nums relative z-10">{String(time.value).padStart(2, "0")}</span>
                   </div>
-                  <span className="text-[10px] text-neutral-500 font-black group-hover:text-beeyield-gold transition-colors">{time.label}</span>
+                  <span className="text-xs text-neutral-500 font-bold group-hover:text-beeyield-gold transition-colors">{time.label}</span>
                 </div>
               ))}
             </div>
@@ -739,10 +735,10 @@ const FAQSection = () => {
     <section className="py-24 bg-[#FFF9F0]">
       <div className="container mx-auto px-4 sm:px-6">
         <div className="max-w-3xl mx-auto">
-          <Badge className="bg-neutral-100 text-neutral-600 border-none mb-6 px-4 py-1.5 font-black text-[10px] mx-auto block w-fit">
+          <Badge className="bg-neutral-100 text-neutral-600 border-none mb-6 px-4 py-1.5 font-bold text-xs mx-auto block w-fit">
             Questions & Answers
           </Badge>
-          <h2 className="text-3xl md:text-5xl font-black text-neutral-900 text-center mb-12 tracking-tight">
+          <h2 className="text-3xl md:text-5xl font-bold text-neutral-900 text-center mb-12 tracking-tight">
             Simple Answers About <span className="text-beeyield-green">Our Honey</span>
           </h2>
 
@@ -807,15 +803,14 @@ const NewsletterSection = () => {
           viewport={{ once: true }}
           className="max-w-4xl mx-auto"
         >
-          <div className="bg-[#F4D03F]/10 backdrop-blur-2xl rounded-[3rem] p-8 md:p-20 border border-[#F4D03F]/40 text-center relative overflow-hidden shadow-2xl">
-            <div className="absolute -top-32 -right-32 w-80 h-80 bg-beeyield-gold/20 rounded-full blur-3xl mix-blend-overlay" />
+          <div className="bg-[#F4D03F]/10 backdrop-blur-2xl rounded-2xl p-8 md:p-20 border border-[#F4D03F]/40 text-center relative overflow-hidden shadow-2xl">
 
             <div className="relative z-10">
               <div className="w-20 h-20 mx-auto mb-8 bg-gray-200 rounded-2xl flex items-center justify-center backdrop-blur-md shadow-inner border border-[#F4D03F]/40">
                 <Mail className="w-8 h-8 text-[#1A1A1A]" />
               </div>
 
-              <h2 className="text-4xl md:text-6xl font-black text-white mb-6 tracking-tighter">
+              <h2 className="text-4xl md:text-6xl font-bold text-white mb-6 tracking-tighter">
                 Stay in <span className="text-beeyield-gold">Touch</span>
               </h2>
               <p className="text-neutral-100 text-lg mb-12 max-w-lg mx-auto leading-relaxed font-medium">
@@ -833,7 +828,7 @@ const NewsletterSection = () => {
                 />
                 <Button
                   type="submit"
-                  className="h-14 bg-beeyield-gold hover:bg-[#FFF9F0] text-beeyield-green font-black rounded-2xl px-10 text-xs shadow-lg transition-all hover:scale-105"
+                  className="h-14 bg-beeyield-gold hover:bg-[#FFF9F0] text-beeyield-green font-bold rounded-2xl px-10 text-xs shadow-lg transition-all hover:scale-105"
                   disabled={status === "loading"}
                 >
                   {status === "loading" ? "Joining..." : "Join"}
@@ -867,10 +862,10 @@ const AllProductsSection = ({
     <section className="py-24 bg-neutral-50 border-t border-neutral-100">
       <div className="container mx-auto px-4 sm:px-6">
         <div className="text-center mb-16">
-          <Badge className="bg-beeyield-green/10 text-beeyield-green mb-4 hover:bg-beeyield-green/20 transition-colors font-black text-[10px] px-4 py-1.5 rounded-full border border-beeyield-green/20">
+          <Badge className="bg-beeyield-green/10 text-beeyield-green mb-4 hover:bg-beeyield-green/20 transition-colors font-bold text-xs px-4 py-1.5 rounded-full border border-beeyield-green/20">
             Fresh From The Farm
           </Badge>
-          <h2 className="text-4xl md:text-5xl font-black text-neutral-900 leading-none tracking-tighter mb-6">
+          <h2 className="text-4xl md:text-5xl font-bold text-neutral-900 leading-none tracking-tighter mb-6">
             Choose Your <span className="text-beeyield-green">Honey</span>
           </h2>
           <p className="text-neutral-600 text-base max-w-xl mx-auto font-medium leading-relaxed">
@@ -888,7 +883,7 @@ const AllProductsSection = ({
             return (
               <Card
                 key={product.id}
-                className="group bg-[#FFF9F0] border border-neutral-100 rounded-[2rem] overflow-hidden hover:shadow-2xl transition-all duration-500 flex flex-col h-full hover:-translate-y-2"
+                className="group bg-[#FFF9F0] border border-neutral-100 rounded-2xl overflow-hidden hover:shadow-2xl transition-all duration-500 flex flex-col h-full hover:-translate-y-2"
               >
                 <div className="relative aspect-square overflow-hidden bg-neutral-50 p-6 flex items-center justify-center group-hover:bg-amber-50/30 transition-colors">
                   <BrandedProductImage
@@ -898,7 +893,7 @@ const AllProductsSection = ({
                     className="w-full h-full object-contain drop-shadow-md group-hover:scale-110 group-hover:rotate-3 transition-all duration-700 ease-out"
                   />
                   {product.badge && (
-                    <Badge className="absolute top-4 left-4 bg-beeyield-gold text-[#1A1A1A] font-black text-[9px] px-3 py-1 rounded-full shadow-lg border-none">
+                    <Badge className="absolute top-4 left-4 bg-beeyield-gold text-[#1A1A1A] font-bold text-[11px] px-3 py-1 rounded-full shadow-lg border-none">
                       {product.badge}
                     </Badge>
                   )}
@@ -906,7 +901,7 @@ const AllProductsSection = ({
 
                 <CardContent className="p-6 flex flex-col flex-grow">
                   <div className="flex-grow space-y-3 mb-6">
-                    <h3 className="text-lg font-black text-neutral-900 leading-tight group-hover:text-beeyield-green transition-colors line-clamp-1">
+                    <h3 className="text-lg font-bold text-neutral-900 leading-tight group-hover:text-beeyield-green transition-colors line-clamp-1">
                       {product.name}
                     </h3>
                     <p className="text-xs text-neutral-500 line-clamp-2 leading-relaxed font-medium">
@@ -917,7 +912,7 @@ const AllProductsSection = ({
                   <div className="space-y-4">
                     <div className="flex items-center justify-between">
                       <div className="bg-neutral-50 px-3 py-1 rounded-lg border border-neutral-100">
-                        <span className="text-beeyield-green font-black text-lg">{formatPrice(variant.price_kes)}</span>
+                        <span className="text-beeyield-green font-bold text-lg">{formatPrice(variant.price_kes)}</span>
                       </div>
                       <Select
                         value={selectedSize}
@@ -982,7 +977,7 @@ const MissionStatementSection = () => {
             initial={{ opacity: 0, scale: 0.9 }}
             whileInView={{ opacity: 1, scale: 1 }}
             viewport={{ once: true }}
-            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-900 text-white text-[10px] font-black mb-12 shadow-2xl"
+            className="inline-flex items-center gap-2 px-6 py-2.5 rounded-full bg-neutral-900 text-white text-xs font-bold mb-12 shadow-2xl"
           >
             <Sparkles className="w-3.5 h-3.5 text-beeyield-gold" />
             Our Simple Promise
@@ -993,7 +988,7 @@ const MissionStatementSection = () => {
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
             transition={{ duration: 0.8 }}
-            className="text-3xl md:text-5xl lg:text-6xl font-black text-neutral-900 tracking-tighter leading-[1.1] mb-12"
+            className="text-3xl md:text-5xl lg:text-6xl font-bold text-neutral-900 tracking-tighter leading-[1.1] mb-12"
           >
             We take care of our bees, protect nature, and show you exactly where your honey came from.
           </motion.h2>
@@ -1136,21 +1131,21 @@ const HoneyLanding = () => {
               <div className="p-3 bg-[#FFF9F0] rounded-full shadow-sm mb-1">
                 <ShieldCheck className="h-6 w-6 text-beeyield-green" />
               </div>
-              <span className="font-black text-xs text-neutral-900">100% Pure Honey</span>
+              <span className="font-bold text-xs text-neutral-900">100% Pure Honey</span>
               <span className="text-[11px] text-neutral-600 font-medium max-w-[220px]">Zero added sugar, zero syrup, and never boiled.</span>
             </div>
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 bg-[#FFF9F0] rounded-full shadow-sm mb-1">
                 <Zap className="h-6 w-6 text-beeyield-gold" />
               </div>
-              <span className="font-black text-xs text-neutral-900">Straight From The Hive</span>
+              <span className="font-bold text-xs text-neutral-900">Straight From The Hive</span>
               <span className="text-[11px] text-neutral-600 font-medium max-w-[220px]">Bottled on our farm in clean, food-grade glass jars.</span>
             </div>
             <div className="flex flex-col items-center gap-3">
               <div className="p-3 bg-[#FFF9F0] rounded-full shadow-sm mb-1">
                 <Leaf className="h-6 w-6 text-beeyield-green" />
               </div>
-              <span className="font-black text-xs text-neutral-900">We Leave Half For The Bees</span>
+              <span className="font-bold text-xs text-neutral-900">We Leave Half For The Bees</span>
               <span className="text-[11px] text-neutral-600 font-medium max-w-[220px]">We only harvest extra honey so our bees never go hungry.</span>
             </div>
           </div>

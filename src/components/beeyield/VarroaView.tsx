@@ -304,12 +304,12 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                     <section className={cn(glass.card, 'p-6')}>
                         <div className="flex flex-col lg:flex-row justify-between gap-6">
                             <div className="space-y-4">
-                                <div className="inline-flex items-center gap-2 rounded-full border border-red-500/15 bg-red-500/[0.08] px-3 py-1 text-[10px] font-black tracking-[0.18em] text-red-500 uppercase">
+                                <div className="inline-flex items-center gap-2 rounded-full border border-red-500/15 bg-red-500/[0.08] px-3 py-1 text-xs font-bold tracking-wide text-red-500 uppercase">
                                     <AlertTriangle className="w-3.5 h-3.5" />
                                     Active Pressure Analysis
                                 </div>
                                 <div className="space-y-2">
-                                    <h2 className="text-3xl md:text-4xl font-black tracking-tight">
+                                    <h2 className="text-3xl md:text-4xl font-bold tracking-tight">
                                         {priorityHive ? `${priorityHive.infestation}% peak pressure detected` : 'No varroa readings available'}
                                     </h2>
                                     <p className="max-w-2xl text-base text-foreground/70">
@@ -333,23 +333,23 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                             </div>
 
                             <div className="lg:w-[280px] rounded-3xl border border-border/ bg-muted/40 p-5 shadow-sm">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground/40 mb-4">Response Score</p>
+                                <p className="text-xs font-bold uppercase tracking-wide text-foreground/40 mb-4">Response Score</p>
                                 <div className="space-y-4">
                                     <div className="flex items-end gap-2">
-                                        <span className="text-5xl font-black tracking-tighter">{stats.avg}%</span>
-                                        <span className="pb-1.5 text-[10px] font-bold uppercase text-foreground/40 tracking-widest leading-none">Apiary impact</span>
+                                        <span className="text-5xl font-bold tracking-tighter">{stats.avg}%</span>
+                                        <span className="pb-1.5 text-xs font-bold uppercase text-foreground/40 tracking-wide leading-none">Apiary impact</span>
                                     </div>
                                     <div className="h-2 w-full rounded-full bg-muted/50 overflow-hidden">
                                         <div className="h-full rounded-full bg-gradient-to-r from-green-500 via-yellow-400 to-red-500" style={{ width: `${Math.min(100, stats.avg * 10)}%` }} />
                                     </div>
                                     <div className="grid grid-cols-2 gap-2">
                                         <div className="rounded-2xl bg-white/50 p-3">
-                                            <p className="text-[9px] font-black uppercase tracking-widest text-foreground/40">Recent</p>
-                                            <p className="text-lg font-black">{stats.sampledThisWeek}</p>
+                                            <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/40">Recent</p>
+                                            <p className="text-lg font-bold">{stats.sampledThisWeek}</p>
                                         </div>
                                         <div className="rounded-2xl bg-white/50 p-3">
-                                            <p className="text-[9px] font-black uppercase tracking-widest text-foreground/40">Spikes</p>
-                                            <p className="text-lg font-black">{risingHives}</p>
+                                            <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/40">Spikes</p>
+                                            <p className="text-lg font-bold">{risingHives}</p>
                                         </div>
                                     </div>
                                 </div>
@@ -363,17 +363,17 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                         <section className={cn(glass.card, 'p-6')}>
                             <div className="flex items-center justify-between mb-6">
                                 <div>
-                                    <h3 className="text-lg font-black tracking-tight">Mite Population</h3>
-                                    <p className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">Total simulation load</p>
+                                    <h3 className="text-lg font-bold tracking-tight">Mite Population</h3>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-foreground/50">Total simulation load</p>
                                 </div>
                                 <div className="flex gap-4">
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
-                                        <span className="text-[10px] font-bold uppercase text-foreground/40">Mites</span>
+                                        <span className="text-xs font-bold uppercase text-foreground/40">Mites</span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2.5 h-2.5 rounded-full bg-orange-400" />
-                                        <span className="text-[10px] font-bold uppercase text-foreground/40">Brood</span>
+                                        <span className="text-xs font-bold uppercase text-foreground/40">Brood</span>
                                     </div>
                                 </div>
                             </div>
@@ -395,17 +395,17 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                         <section className={cn(glass.card, 'p-6')}>
                             <div className="flex items-center justify-between mb-6">
                                 <div>
-                                    <h3 className="text-lg font-black tracking-tight">Infestation Index</h3>
-                                    <p className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">Risk % vs Exposure</p>
+                                    <h3 className="text-lg font-bold tracking-tight">Infestation Index</h3>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-foreground/50">Risk % vs Exposure</p>
                                 </div>
                                 <div className="flex gap-4">
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2.5 h-2.5 rounded-full bg-red-500" />
-                                        <span className="text-[10px] font-bold uppercase text-foreground/40">Risk</span>
+                                        <span className="text-xs font-bold uppercase text-foreground/40">Risk</span>
                                     </div>
                                     <div className="flex items-center gap-1.5">
                                         <div className="w-2.5 h-2.5 rounded-full bg-purple-500" />
-                                        <span className="text-[10px] font-bold uppercase text-foreground/40">Infection</span>
+                                        <span className="text-xs font-bold uppercase text-foreground/40">Infection</span>
                                     </div>
                                 </div>
                             </div>
@@ -428,8 +428,8 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                         <section className={cn(glass.card, 'p-6')}>
                             <div className="flex items-center justify-between mb-6">
                                 <div>
-                                    <h3 className="text-lg font-black tracking-tight">Daily Mite Fall</h3>
-                                    <p className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">Sticky board proxy</p>
+                                    <h3 className="text-lg font-bold tracking-tight">Daily Mite Fall</h3>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-foreground/50">Sticky board proxy</p>
                                 </div>
                                 <div className="p-2 rounded-xl bg-orange-500/10 text-orange-600">
                                     <History className="w-4 h-4" />
@@ -458,8 +458,8 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                         <section className={cn(glass.card, 'p-6')}>
                             <div className="flex items-center justify-between mb-6">
                                 <div>
-                                    <h3 className="text-lg font-black tracking-tight">Colony Vitality</h3>
-                                    <p className="text-[10px] font-bold uppercase tracking-widest text-foreground/50">Adult bee population</p>
+                                    <h3 className="text-lg font-bold tracking-tight">Colony Vitality</h3>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-foreground/50">Adult bee population</p>
                                 </div>
                                 <div className="p-2 rounded-xl bg-[#1B9157]/10 text-[#1B9157]">
                                     <Activity className="w-4 h-4" />
@@ -486,12 +486,12 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                             <div className="p-2.5 rounded-2xl bg-primary/10 text-primary">
                                 <Settings className="w-5 h-5" />
                             </div>
-                            <h3 className="text-xl font-black tracking-tight">Simulator Inputs</h3>
+                            <h3 className="text-xl font-bold tracking-tight">Simulator Inputs</h3>
                         </div>
 
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
                             <div className="space-y-1.5">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground/40 px-1">Colony strength</p>
+                                <p className="text-xs font-bold uppercase tracking-wide text-foreground/40 px-1">Colony strength</p>
                                 <select
                                     value={simInputs.colonyStrength}
                                     onChange={(e) => setSimInputs({ ...simInputs, colonyStrength: e.target.value as any })}
@@ -503,7 +503,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                 </select>
                             </div>
                             <div className="space-y-1.5">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground/40 px-1">Initial mites</p>
+                                <p className="text-xs font-bold uppercase tracking-wide text-foreground/40 px-1">Initial mites</p>
                                 <input
                                     type="number"
                                     value={simInputs.initialMiteCount}
@@ -512,7 +512,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                 />
                             </div>
                             <div className="space-y-1.5">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground/40 px-1">Treatment type</p>
+                                <p className="text-xs font-bold uppercase tracking-wide text-foreground/40 px-1">Treatment type</p>
                                 <select
                                     value={simInputs.treatmentType}
                                     onChange={(e) => setSimInputs({ ...simInputs, treatmentType: e.target.value })}
@@ -526,7 +526,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                 </select>
                             </div>
                             <div className="space-y-1.5">
-                                <p className="text-[10px] font-black uppercase tracking-widest text-foreground/40 px-1">Day of treatment</p>
+                                <p className="text-xs font-bold uppercase tracking-wide text-foreground/40 px-1">Day of treatment</p>
                                 <input
                                     type="number"
                                     value={simInputs.treatmentDay}
@@ -546,35 +546,35 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                             <div className="p-2.5 rounded-2xl bg-orange-500/10 text-orange-500">
                                 <Zap className="w-5 h-5" />
                             </div>
-                            <h3 className="text-lg font-black tracking-tight">Smart Advisor</h3>
+                            <h3 className="text-lg font-bold tracking-tight">Smart Advisor</h3>
                         </div>
 
                         <div className="space-y-4">
                             <div className="p-4 rounded-3xl bg-muted/40 border border-border/40">
-                                <p className="text-[9px] font-black uppercase tracking-widest text-foreground/40 mb-2">Formic Suitability</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/40 mb-2">Formic Suitability</p>
                                 <div className="flex items-center justify-between">
                                     <span className="text-sm font-bold">{simInputs.temperature}°C ambient</span>
                                     {simInputs.temperature >= 10 && simInputs.temperature <= 29 ? (
                                         <div className="flex items-center gap-2 text-green-600">
                                             <ThumbsUp className="w-4 h-4" />
-                                            <span className="text-xs font-black uppercase">Optimal</span>
+                                            <span className="text-xs font-bold uppercase">Optimal</span>
                                         </div>
                                     ) : (
                                         <div className="flex items-center gap-2 text-red-500">
                                             <ThumbsDown className="w-4 h-4" />
-                                            <span className="text-xs font-black uppercase">Unsafe</span>
+                                            <span className="text-xs font-bold uppercase">Unsafe</span>
                                         </div>
                                     )}
                                 </div>
                             </div>
 
                             <div className="p-4 rounded-3xl bg-muted/40 border border-border/40">
-                                <p className="text-[9px] font-black uppercase tracking-widest text-foreground/40 mb-2">Optimal Windows</p>
+                                <p className="text-[11px] font-bold uppercase tracking-wide text-foreground/40 mb-2">Optimal Windows</p>
                                 <div className="space-y-2">
                                     {treatmentWindows.slice(0, 2).map((win, idx) => (
                                         <div key={idx} className="flex items-center justify-between text-xs">
                                             <span className="font-bold text-foreground/60">Day {win.day}</span>
-                                            <span className="font-black text-primary">{win.score}% Score</span>
+                                            <span className="font-bold text-primary">{win.score}% Score</span>
                                         </div>
                                     ))}
                                 </div>
@@ -585,8 +585,8 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                     {/* Quick Watchlist */}
                     <section className={cn(glass.card, 'p-5')}>
                          <div className="flex items-center justify-between mb-5">
-                            <h3 className="text-lg font-black tracking-tight">Top Hives</h3>
-                            <div className="px-2 py-1 rounded-lg bg-muted text-[9px] font-black uppercase tracking-widest text-foreground/40">By Mite Count</div>
+                            <h3 className="text-lg font-bold tracking-tight">Top Hives</h3>
+                            <div className="px-2 py-1 rounded-lg bg-muted text-[11px] font-bold uppercase tracking-wide text-foreground/40">By Mite Count</div>
                         </div>
                         <div className="space-y-3">
                             {hives.slice(0, 5).map(hive => (
@@ -594,15 +594,15 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                                     <div className="flex items-center gap-3">
                                         <div className={cn("w-1.5 h-8 rounded-full", hive.status === 'critical' ? 'bg-red-500' : hive.status === 'warning' ? 'bg-yellow-400' : 'bg-green-500')} />
                                         <div>
-                                            <p className="text-xs font-black">Hive {hive.id}</p>
-                                            <p className="text-[10px] text-foreground/50 font-medium">{hive.method}</p>
+                                            <p className="text-xs font-bold">Hive {hive.id}</p>
+                                            <p className="text-xs text-foreground/50 font-medium">{hive.method}</p>
                                         </div>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-sm font-black">{hive.infestation}%</p>
+                                        <p className="text-sm font-bold">{hive.infestation}%</p>
                                         <div className="flex items-center gap-1 justify-end">
                                             {hive.trend === 'up' ? <TrendingUp className="w-2.5 h-2.5 text-red-500" /> : <TrendingDown className="w-2.5 h-2.5 text-green-500" />}
-                                            <span className={cn("text-[8px] font-bold", hive.trend === 'up' ? 'text-red-500' : 'text-green-500')}>{Math.abs(hive.trendDelta)}%</span>
+                                            <span className={cn("text-[11px] font-bold", hive.trend === 'up' ? 'text-red-500' : 'text-green-500')}>{Math.abs(hive.trendDelta)}%</span>
                                         </div>
                                     </div>
                                 </div>
@@ -612,12 +612,12 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
 
                     {/* Intervention History */}
                     <section className={cn(glass.card, 'p-5')}>
-                        <h3 className="text-lg font-black tracking-tight mb-5">Recent Actions</h3>
+                        <h3 className="text-lg font-bold tracking-tight mb-5">Recent Actions</h3>
                         <div className="space-y-3">
                             {treatments.map(t => (
                                 <div key={t.id} className="p-3 rounded-2xl bg-muted/30 border border-border/30">
-                                    <p className="text-xs font-black mb-1">{t.title}</p>
-                                    <div className="flex items-center justify-between text-[10px] text-foreground/50">
+                                    <p className="text-xs font-bold mb-1">{t.title}</p>
+                                    <div className="flex items-center justify-between text-xs text-foreground/50">
                                         <span>{formatDate(t.date)}</span>
                                         <span className="font-bold text-primary uppercase">{t.status}</span>
                                     </div>
@@ -631,7 +631,7 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
             {/* Readings Table Section */}
             <section className={cn(glass.card, 'p-6')}>
                 <div className="flex items-center justify-between mb-6">
-                    <h3 className="text-xl font-black tracking-tight">Detailed Reading History</h3>
+                    <h3 className="text-xl font-bold tracking-tight">Detailed Reading History</h3>
                     <div className="flex items-center gap-2">
                         <div className="relative">
                             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-foreground/30" />
@@ -648,30 +648,30 @@ const VarroaView: React.FC<VarroaViewProps> = ({ embedded = false }) => {
                     <table className="w-full text-left">
                         <thead>
                             <tr className="border-b border-border/10">
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Hive ID</th>
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Date</th>
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Method</th>
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Infestation</th>
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Status</th>
-                                <th className="pb-4 text-[10px] font-black uppercase tracking-widest text-foreground/40 px-2">Trend</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Hive ID</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Date</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Method</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Infestation</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Status</th>
+                                <th className="pb-4 text-xs font-bold uppercase tracking-wide text-foreground/40 px-2">Trend</th>
                             </tr>
                         </thead>
                         <tbody className="divide-y divide-border/5">
                             {hives.map(hive => (
                                 <tr key={hive.id} className="group hover:bg-muted/10 transition-colors">
-                                    <td className="py-4 px-2 font-black text-sm">{hive.id}</td>
+                                    <td className="py-4 px-2 font-bold text-sm">{hive.id}</td>
                                     <td className="py-4 px-2 text-xs text-foreground/60">{formatDate(hive.date, true)}</td>
                                     <td className="py-4 px-2 text-xs font-bold text-foreground/70">{hive.method}</td>
-                                    <td className="py-4 px-2 font-black text-sm">{hive.infestation}%</td>
+                                    <td className="py-4 px-2 font-bold text-sm">{hive.infestation}%</td>
                                     <td className="py-4 px-2">
-                                        <span className={cn("px-2.5 py-1 rounded-lg text-[9px] font-black uppercase", statusStyles[hive.status])}>
+                                        <span className={cn("px-2.5 py-1 rounded-lg text-[11px] font-bold uppercase", statusStyles[hive.status])}>
                                             {hive.status}
                                         </span>
                                     </td>
                                     <td className="py-4 px-2">
                                         <div className="flex items-center gap-1.5">
                                             {hive.trend === 'up' ? <TrendingUp className="w-3.5 h-3.5 text-red-500" /> : hive.trend === 'down' ? <TrendingDown className="w-3.5 h-3.5 text-green-500" /> : <History className="w-3.5 h-3.5 text-foreground/20" />}
-                                            <span className={cn("text-[10px] font-bold", hive.trend === 'up' ? 'text-red-500' : 'text-green-500')}>{hive.trendDelta === 0 ? '' : hive.trendDelta}%</span>
+                                            <span className={cn("text-xs font-bold", hive.trend === 'up' ? 'text-red-500' : 'text-green-500')}>{hive.trendDelta === 0 ? '' : hive.trendDelta}%</span>
                                         </div>
                                     </td>
                                 </tr>

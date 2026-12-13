@@ -125,7 +125,7 @@ export function RecruitmentTab() {
             rejected: 'bg-destructive/10 text-destructive border-destructive/20',
         };
         return (
-            <Badge variant="outline" className={cn("font-black text-[9px] px-2 py-0.5 rounded-lg uppercase tracking-widest", styles[status] || 'bg-muted/50 text-muted-foreground')}>
+            <Badge variant="outline" className={cn("font-bold text-[11px] px-2 py-0.5 rounded-lg uppercase tracking-wide", styles[status] || 'bg-muted/50 text-muted-foreground')}>
                 {status}
             </Badge>
         );
@@ -150,7 +150,7 @@ export function RecruitmentTab() {
                                     setJobForm({ title: '', location: '', type: 'full_time', department: '', description_html: '', is_active: true });
                                     setIsJobModalOpen(true);
                                 }}
-                                className="h-10 px-4 rounded-xl bg-primary text-black font-black text-[11px] tracking-widest uppercase hover:bg-primary/90 transition-all active:scale-95 shadow-lg shadow-primary/20"
+                                className="h-10 px-4 rounded-xl bg-primary text-black font-bold text-[11px] tracking-wide uppercase hover:bg-primary/90 transition-all active:scale-95 shadow-lg shadow-primary/20"
                             >
                                 <Plus className="h-4 w-4 mr-2" />
                                 Initiate Listing
@@ -181,11 +181,11 @@ export function RecruitmentTab() {
 
             <Tabs value={activeSubTab} onValueChange={setActiveSubTab} className="w-full">
                 <TabsList className="bg-muted/20 p-1 border border-border/70 rounded-xl mb-8">
-                    <TabsTrigger value="applications" className="flex items-center gap-2 rounded-lg px-6 py-2 transition-all data-[state=active]:bg-primary data-[state=active]:text-black font-black text-[10px] tracking-widest uppercase">
+                    <TabsTrigger value="applications" className="flex items-center gap-2 rounded-lg px-6 py-2 transition-all data-[state=active]:bg-primary data-[state=active]:text-black font-bold text-xs tracking-wide uppercase">
                         <Users className="h-4 w-4" />
                         Applications
                     </TabsTrigger>
-                    <TabsTrigger value="jobs" className="flex items-center gap-2 rounded-lg px-6 py-2 transition-all data-[state=active]:bg-primary data-[state=active]:text-black font-black text-[10px] tracking-widest uppercase">
+                    <TabsTrigger value="jobs" className="flex items-center gap-2 rounded-lg px-6 py-2 transition-all data-[state=active]:bg-primary data-[state=active]:text-black font-bold text-xs tracking-wide uppercase">
                         <Briefcase className="h-4 w-4" />
                         Operations Board
                     </TabsTrigger>
@@ -208,7 +208,7 @@ export function RecruitmentTab() {
                                     <TableRow>
                                         <TableCell colSpan={5} className="py-24 text-center">
                                             <Loader2 className="h-10 w-10 animate-spin text-primary mx-auto opacity-50" />
-                                            <p className="mt-4 font-black text-[10px] tracking-widest text-muted-foreground uppercase">Accessing talent registry...</p>
+                                            <p className="mt-4 font-bold text-xs tracking-wide text-muted-foreground uppercase">Accessing talent registry...</p>
                                         </TableCell>
                                     </TableRow>
                                 ) : applications.length === 0 ? (
@@ -217,7 +217,7 @@ export function RecruitmentTab() {
                                             <div className="p-4 rounded-full bg-muted/50 w-fit mx-auto mb-4">
                                                 <Users className="h-8 w-8 text-muted-foreground/30" />
                                             </div>
-                                            <p className="font-black text-[10px] tracking-widest text-muted-foreground uppercase">No applications received yet</p>
+                                            <p className="font-bold text-xs tracking-wide text-muted-foreground uppercase">No applications received yet</p>
                                         </TableCell>
                                     </TableRow>
                                 ) : (
@@ -225,15 +225,15 @@ export function RecruitmentTab() {
                                         <TableRow key={app.id} className="even:bg-muted/20 hover:bg-amber-500/[0.06] transition-colors duration-150 border-b border-border/50 last:border-0 group">
                                             <TableCell className="px-6 py-5">
                                                 <div className="flex flex-col">
-                                                    <span className="font-black text-[11px] tracking-tighter uppercase text-primary/80">{app.full_name}</span>
-                                                    <span className="font-mono text-[9px] opacity-40 uppercase tracking-widest">{app.email}</span>
+                                                    <span className="font-bold text-[11px] tracking-tighter uppercase text-primary/80">{app.full_name}</span>
+                                                    <span className="font-mono text-[11px] opacity-40 uppercase tracking-wide">{app.email}</span>
                                                     <span className="font-mono text-[11px] text-muted-foreground mt-0.5">{app.phone}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-6 py-5">
                                                 <div className="inline-flex items-center gap-2 rounded-lg px-2 py-1 bg-primary/5 border border-primary/20">
                                                     <Building2 className="h-3 w-3 text-primary/60" />
-                                                    <span className="font-black text-[9px] uppercase tracking-widest">{app.jobs?.title || 'GENERAL_QUERY'}</span>
+                                                    <span className="font-bold text-[11px] uppercase tracking-wide">{app.jobs?.title || 'GENERAL_QUERY'}</span>
                                                 </div>
                                             </TableCell>
                                             <TableCell className="px-6 py-5 text-center">
@@ -255,7 +255,7 @@ export function RecruitmentTab() {
                                                             href={app.linkedin_url}
                                                             target="_blank"
                                                             rel="noreferrer"
-                                                            className="flex items-center gap-1 font-black text-[7px] tracking-widest uppercase opacity-40 hover:opacity-100 transition-opacity"
+                                                            className="flex items-center gap-1 font-bold text-[11px] tracking-wide uppercase opacity-40 hover:opacity-100 transition-opacity"
                                                         >
                                                             <ExternalLink className="h-2.5 w-2.5" />
                                                             SOCIAL_AUTH
@@ -268,14 +268,14 @@ export function RecruitmentTab() {
                                                     value={app.status}
                                                     onValueChange={(val) => handleUpdateAppStatus(app.id, val)}
                                                 >
-                                                    <SelectTrigger className="w-[120px] h-8 rounded-lg border-border/50 text-black font-black text-[9px] tracking-widest uppercase bg-primary hover:bg-primary/90 transition-all ml-auto">
+                                                    <SelectTrigger className="w-[120px] h-8 rounded-lg border-border/50 text-black font-bold text-[11px] tracking-wide uppercase bg-primary hover:bg-primary/90 transition-all ml-auto">
                                                         <SelectValue placeholder="ACTION" />
                                                     </SelectTrigger>
                                                     <SelectContent className="rounded-xl border border-border/70">
-                                                        <SelectItem value="reviewing" className="font-black text-[9px] uppercase tracking-widest">Protocol Review</SelectItem>
-                                                        <SelectItem value="interviewed" className="font-black text-[9px] uppercase tracking-widest">Interview Gate</SelectItem>
-                                                        <SelectItem value="hired" className="font-black text-[9px] uppercase tracking-widest text-emerald-500">Authorize Hire</SelectItem>
-                                                        <SelectItem value="rejected" className="font-black text-[9px] uppercase tracking-widest text-destructive">Decline Asset</SelectItem>
+                                                        <SelectItem value="reviewing" className="font-bold text-[11px] uppercase tracking-wide">Protocol Review</SelectItem>
+                                                        <SelectItem value="interviewed" className="font-bold text-[11px] uppercase tracking-wide">Interview Gate</SelectItem>
+                                                        <SelectItem value="hired" className="font-bold text-[11px] uppercase tracking-wide text-emerald-500">Authorize Hire</SelectItem>
+                                                        <SelectItem value="rejected" className="font-bold text-[11px] uppercase tracking-wide text-destructive">Decline Asset</SelectItem>
                                                     </SelectContent>
                                                 </Select>
                                             </TableCell>
@@ -302,7 +302,7 @@ export function RecruitmentTab() {
                                 )}>
                                     <div className="flex justify-between items-start mb-4">
                                         <Badge variant="outline" className={cn(
-                                            "font-semibold text-[10px] px-2 py-0.5 rounded-md capitalize",
+                                            "font-semibold text-xs px-2 py-0.5 rounded-md capitalize",
                                             job.is_active ? "bg-emerald-500/10 text-emerald-500 border-emerald-500/20" : "bg-muted/50 text-muted-foreground border-border/50"
                                         )}>
                                             {job.is_active ? 'DEPLOYED' : 'QUARANTINE'}
@@ -338,20 +338,20 @@ export function RecruitmentTab() {
                                         </div>
                                     </div>
 
-                                    <h3 className="font-black text-xl tracking-tighter uppercase mb-1 leading-tight">{job.title}</h3>
-                                    <div className="flex items-center gap-2 font-mono text-[9px] opacity-40 uppercase tracking-widest mb-6">
+                                    <h3 className="font-bold text-xl tracking-tighter uppercase mb-1 leading-tight">{job.title}</h3>
+                                    <div className="flex items-center gap-2 font-mono text-[11px] opacity-40 uppercase tracking-wide mb-6">
                                         <Calendar className="h-3 w-3" />
                                         <span>ESTD: {format(new Date(job.created_at), 'yyyy.MM.dd')}</span>
                                     </div>
 
                                     <div className="space-y-4">
                                         <div className="flex flex-wrap gap-2">
-                                            <Badge variant="outline" className="font-semibold text-[10px] rounded-md border-border">{job.department}</Badge>
-                                            <Badge variant="outline" className="font-semibold text-[10px] rounded-md border-border capitalize">{job.type.replace('_', ' ')}</Badge>
+                                            <Badge variant="outline" className="font-semibold text-xs rounded-md border-border">{job.department}</Badge>
+                                            <Badge variant="outline" className="font-semibold text-xs rounded-md border-border capitalize">{job.type.replace('_', ' ')}</Badge>
                                         </div>
                                         <div className="flex items-center gap-2 pt-2 text-muted-foreground">
                                             <MapPin className="h-3.5 w-3.5 opacity-40" />
-                                            <span className="font-black text-[9px] uppercase tracking-widest">{job.location}</span>
+                                            <span className="font-bold text-[11px] uppercase tracking-wide">{job.location}</span>
                                         </div>
                                     </div>
 
@@ -373,13 +373,13 @@ export function RecruitmentTab() {
                                     <Plus className="h-6 w-6 text-primary" />
                                 </div>
                                 <div>
-                                    <div className="font-black text-[10px] uppercase tracking-widest text-[#F4D03F] mb-1 opacity-80">Operational Sync</div>
-                                    <DialogTitle className="font-black text-2xl tracking-tighter uppercase leading-none">
+                                    <div className="font-bold text-xs uppercase tracking-wide text-[#F4D03F] mb-1 opacity-80">Operational Sync</div>
+                                    <DialogTitle className="font-bold text-2xl tracking-tighter uppercase leading-none">
                                         {editingJob ? 'Refactor Listing' : 'Initiate Opportunity'}
                                     </DialogTitle>
                                 </div>
                             </div>
-                            <DialogDescription className="font-bold text-xs uppercase tracking-widest opacity-60">
+                            <DialogDescription className="font-bold text-xs uppercase tracking-wide opacity-60">
                                 Define the parameters for the talent acquisition protocol.
                             </DialogDescription>
                         </DialogHeader>
@@ -387,19 +387,19 @@ export function RecruitmentTab() {
                         <div className="grid gap-6">
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-2.5">
-                                    <Label className="font-black text-[10px] uppercase tracking-widest opacity-50 ml-1">Protocol Title</Label>
+                                    <Label className="font-bold text-xs uppercase tracking-wide opacity-50 ml-1">Protocol Title</Label>
                                     <Input
                                         placeholder="e.g. SENIOR BEEKEEPER"
-                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-black text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
+                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-bold text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
                                         value={jobForm.title}
                                         onChange={(e) => setJobForm({ ...jobForm, title: e.target.value })}
                                     />
                                 </div>
                                 <div className="space-y-2.5">
-                                    <Label className="font-black text-[10px] uppercase tracking-widest opacity-50 ml-1">Entity Department</Label>
+                                    <Label className="font-bold text-xs uppercase tracking-wide opacity-50 ml-1">Entity Department</Label>
                                     <Input
                                         placeholder="e.g. OPERATIONS"
-                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-black text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
+                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-bold text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
                                         value={jobForm.department}
                                         onChange={(e) => setJobForm({ ...jobForm, department: e.target.value })}
                                     />
@@ -408,38 +408,38 @@ export function RecruitmentTab() {
 
                             <div className="grid grid-cols-2 gap-6">
                                 <div className="space-y-2.5">
-                                    <Label className="font-black text-[10px] uppercase tracking-widest opacity-50 ml-1">Geospatial Marker</Label>
+                                    <Label className="font-bold text-xs uppercase tracking-wide opacity-50 ml-1">Geospatial Marker</Label>
                                     <Input
                                         placeholder="e.g. NAIROBI, KENYA"
-                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-black text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
+                                        className="h-12 bg-white/5 border-border/50 rounded-xl font-bold text-xs uppercase focus:ring-primary focus:border-primary transition-all px-4"
                                         value={jobForm.location}
                                         onChange={(e) => setJobForm({ ...jobForm, location: e.target.value })}
                                     />
                                 </div>
                                 <div className="space-y-2.5">
-                                    <Label className="font-black text-[10px] uppercase tracking-widest opacity-50 ml-1">Engagement Model</Label>
+                                    <Label className="font-bold text-xs uppercase tracking-wide opacity-50 ml-1">Engagement Model</Label>
                                     <Select
                                         value={jobForm.type}
                                         onValueChange={(val) => setJobForm({ ...jobForm, type: val })}
                                     >
-                                        <SelectTrigger className="h-12 bg-white/5 border-border/50 rounded-xl font-black text-xs uppercase focus:ring-primary transition-all px-4">
+                                        <SelectTrigger className="h-12 bg-white/5 border-border/50 rounded-xl font-bold text-xs uppercase focus:ring-primary transition-all px-4">
                                             <SelectValue placeholder="Select type" />
                                         </SelectTrigger>
                                         <SelectContent className="rounded-xl border border-border/70">
-                                            <SelectItem value="full_time" className="font-black text-[10px] uppercase tracking-widest">Full-Spectrum</SelectItem>
-                                            <SelectItem value="part_time" className="font-black text-[10px] uppercase tracking-widest">Partial Sync</SelectItem>
-                                            <SelectItem value="contract" className="font-black text-[10px] uppercase tracking-widest">Fixed Protocol</SelectItem>
-                                            <SelectItem value="internship" className="font-black text-[10px] uppercase tracking-widest text-primary">Bridge Program</SelectItem>
+                                            <SelectItem value="full_time" className="font-bold text-xs uppercase tracking-wide">Full-Spectrum</SelectItem>
+                                            <SelectItem value="part_time" className="font-bold text-xs uppercase tracking-wide">Partial Sync</SelectItem>
+                                            <SelectItem value="contract" className="font-bold text-xs uppercase tracking-wide">Fixed Protocol</SelectItem>
+                                            <SelectItem value="internship" className="font-bold text-xs uppercase tracking-wide text-primary">Bridge Program</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
                             </div>
 
                             <div className="space-y-2.5">
-                                <Label className="font-black text-[10px] uppercase tracking-widest opacity-50 ml-1">Mission briefing (RAW_HTML)</Label>
+                                <Label className="font-bold text-xs uppercase tracking-wide opacity-50 ml-1">Mission briefing (RAW_HTML)</Label>
                                 <Textarea
                                     placeholder="<h3>Requirements</h3><ul><li>3 years experience</li></ul>"
-                                    className="h-48 bg-white/5 border-border/50 rounded-xl font-mono text-[10px] focus:ring-primary focus:border-primary transition-all p-4 resize-none"
+                                    className="h-48 bg-white/5 border-border/50 rounded-xl font-mono text-xs focus:ring-primary focus:border-primary transition-all p-4 resize-none"
                                     value={jobForm.description_html}
                                     onChange={(e) => setJobForm({ ...jobForm, description_html: e.target.value })}
                                 />
@@ -453,15 +453,15 @@ export function RecruitmentTab() {
                                     onChange={(e) => setJobForm({ ...jobForm, is_active: e.target.checked })}
                                     className="h-5 w-5 rounded-lg accent-primary cursor-pointer"
                                 />
-                                <Label htmlFor="job-active-modal" className="font-black text-[11px] uppercase tracking-widest cursor-pointer">Authorize Public Deployment</Label>
+                                <Label htmlFor="job-active-modal" className="font-bold text-[11px] uppercase tracking-wide cursor-pointer">Authorize Public Deployment</Label>
                             </div>
                         </div>
 
                         <DialogFooter className="pt-4 gap-3 flex flex-row">
-                            <Button variant="outline" onClick={() => setIsJobModalOpen(false)} className="h-12 px-8 rounded-xl border-border/50 font-black text-[11px] tracking-widest uppercase transition-all flex-1">
+                            <Button variant="outline" onClick={() => setIsJobModalOpen(false)} className="h-12 px-8 rounded-xl border-border/50 font-bold text-[11px] tracking-wide uppercase transition-all flex-1">
                                 Abort
                             </Button>
-                            <Button onClick={handleSaveJob} className="h-12 px-8 rounded-xl bg-primary text-black font-black text-[11px] tracking-widest uppercase hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 flex-1">
+                            <Button onClick={handleSaveJob} className="h-12 px-8 rounded-xl bg-primary text-black font-bold text-[11px] tracking-wide uppercase hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 flex-1">
                                 {editingJob ? 'Update Protocol' : 'Finalize Deployment'}
                             </Button>
                         </DialogFooter>

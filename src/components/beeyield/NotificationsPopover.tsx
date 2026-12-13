@@ -269,7 +269,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
         >
           <Bell className="w-4 h-4 transition-transform duration-150" />
           {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white font-noti text-[10px] font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-stone-950 shadow-xs">
+            <span className="absolute -top-1 -right-1 min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white font-noti text-xs font-bold tabular-nums flex items-center justify-center ring-2 ring-white dark:ring-stone-950 shadow-xs">
               {unreadCount > 9 ? "9+" : unreadCount}
             </span>
           )}
@@ -330,7 +330,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                 <div className="grid grid-cols-3 gap-2">
                   {selectedItem.apiaryCount !== undefined && (
                     <div className="rounded-xl bg-[#FAF8F4] dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 px-3 py-2">
-                      <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Apiaries</p>
+                      <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Apiaries</p>
                       <p className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">
                         {selectedItem.apiaryCount}
                       </p>
@@ -338,7 +338,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   )}
                   {selectedItem.hiveCount !== undefined && (
                     <div className="rounded-xl bg-[#FAF8F4] dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 px-3 py-2">
-                      <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Hives</p>
+                      <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Hives</p>
                       <p className="text-sm font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">
                         {selectedItem.hiveCount}
                       </p>
@@ -346,14 +346,14 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   )}
                   {selectedItem.weather ? (
                     <div className="rounded-xl bg-[#FAF8F4] dark:bg-stone-900/70 border border-stone-200/70 dark:border-stone-800 px-3 py-2">
-                      <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Flight</p>
+                      <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Flight</p>
                       <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 mt-1">
                         {selectedItem.weather.flightStatus}
                       </p>
                     </div>
                   ) : (
                     <div className="rounded-xl bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/70 dark:border-amber-800/40 px-3 py-2">
-                      <p className="text-[10px] font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wider">Weather</p>
+                      <p className="text-xs font-medium text-amber-700 dark:text-amber-400 uppercase tracking-wider">Weather</p>
                       <p className="text-xs font-semibold text-amber-900 dark:text-amber-200 mt-1">
                         Needs GPS
                       </p>
@@ -365,19 +365,19 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
               {selectedItem.weather && (
                 <div className="grid grid-cols-3 gap-2">
                   <div className="rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800 px-3 py-2">
-                    <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Temp</p>
+                    <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Temp</p>
                     <p className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">
                       {selectedItem.weather.tempC ?? "—"}°C
                     </p>
                   </div>
                   <div className="rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800 px-3 py-2">
-                    <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Wind</p>
+                    <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Wind</p>
                     <p className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">
                       {selectedItem.weather.windKmh ?? "—"} km/h
                     </p>
                   </div>
                   <div className="rounded-xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800 px-3 py-2">
-                    <p className="text-[10px] font-medium text-stone-400 uppercase tracking-wider">Humidity</p>
+                    <p className="text-xs font-medium text-stone-400 uppercase tracking-wider">Humidity</p>
                     <p className="text-xs font-bold font-mono tabular-nums text-stone-900 dark:text-white mt-0.5">
                       {selectedItem.weather.humidityPct ?? "—"}%
                     </p>
@@ -397,7 +397,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                         key={idx}
                         className="flex items-start gap-2.5 text-[12.5px] text-stone-700 dark:text-stone-300 leading-relaxed rounded-xl bg-stone-50/80 dark:bg-stone-900/50 px-3 py-2 border border-stone-100 dark:border-stone-800/80"
                       >
-                        <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 text-[10px] font-bold font-mono flex items-center justify-center shrink-0 mt-0.5">
+                        <span className="w-4 h-4 rounded-full bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-400 text-xs font-bold font-mono flex items-center justify-center shrink-0 mt-0.5">
                           {idx + 1}
                         </span>
                         <span>{step}</span>
@@ -510,7 +510,7 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
                   >
                     <span>{tab.label}</span>
                     {tab.count > 0 && (
-                      <span className="text-[10px] font-mono tabular-nums opacity-70">
+                      <span className="text-xs font-mono tabular-nums opacity-70">
                         {tab.count}
                       </span>
                     )}

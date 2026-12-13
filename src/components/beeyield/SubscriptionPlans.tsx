@@ -268,7 +268,7 @@ const SubscriptionPlans: React.FC<{ currentTier: string; onUpgrade?: (tier: stri
                         key={plan.id}
                         className={cn(
                             glass.card,
-                            "flex flex-col h-full rounded-[2.5rem] p-0 overflow-hidden backdrop-blur-md transition-all duration-500",
+                            "flex flex-col h-full rounded-2xl p-0 overflow-hidden backdrop-blur-md transition-all duration-500",
                             plan.color,
                             isCurrent ? "scale-[1.02] border-[#F4D03F] shadow-2xl shadow-honey/20 ring-1 ring-[#F4D03F]/50" : "hover:border-foreground/20 hover:shadow-xl"
                         )}
@@ -279,7 +279,7 @@ const SubscriptionPlans: React.FC<{ currentTier: string; onUpgrade?: (tier: stri
                                     <Icon className="w-8 h-8" />
                                 </div>
                                 {isCurrent && (
-                                    <Badge className="bg-[#F4D03F] text-white rounded-full px-4 py-1.5 text-[10px] font-black shadow-lg shadow-honey/20">
+                                    <Badge className="bg-[#F4D03F] text-white rounded-full px-4 py-1.5 text-xs font-bold shadow-lg shadow-honey/20">
                                         Current Plan
                                     </Badge>
                                 )}

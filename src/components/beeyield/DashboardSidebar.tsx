@@ -70,7 +70,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             return (
                 <div key={item.title} className="mt-6 mb-2">
                     <div className="px-8 py-2">
-                        <span className="text-[9px] font-black text-primary/40 uppercase tracking-widest">{item.title}</span>
+                        <span className="text-[11px] font-bold text-primary/40 uppercase tracking-wide">{item.title}</span>
                     </div>
                     {item.items.map(subItem => renderNavItem(subItem, depth + 1))}
                 </div>
@@ -97,7 +97,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                     <div className="flex items-center gap-3">
                         <item.icon className={cn("w-4 h-4", isActive ? "text-primary" : "text-muted-foreground/70 group-hover:text-muted-foreground/90")} />
                         <span className={cn(
-                            "text-[10px] font-bold",
+                            "text-xs font-bold",
                             isActive ? "text-foreground" : "text-muted-foreground group-hover:text-foreground/80"
                         )}>
                             {item.label}
@@ -142,17 +142,17 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         </div>
                         <div className="flex flex-col">
                             <span className="text-2xl font-bold text-foreground tracking-tighter leading-none">BeeYield <span className="text-primary">Dashboard</span></span>
-                            <span className="text-[9px] font-bold text-primary mt-1 uppercase tracking-widest">Operational Intelligence OS</span>
+                            <span className="text-[11px] font-bold text-primary mt-1 uppercase tracking-wide">Operational Intelligence OS</span>
                         </div>
                     </div>
                 </div>
 
                 <div className="flex-1 overflow-hidden flex flex-col">
                     <div className="h-10 flex items-center justify-between border-b border-border bg-muted/10 px-8">
-                        <span className="text-[8px] font-bold text-muted-foreground/70 tracking-wider">WORKSPACE</span>
+                        <span className="text-[11px] font-bold text-muted-foreground/70 tracking-wider">WORKSPACE</span>
                         <div className="flex items-center gap-2">
                             <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                            <span className="text-[8px] font-bold text-green-500 uppercase tracking-tighter">Synchronized</span>
+                            <span className="text-[11px] font-bold text-green-500 uppercase tracking-tighter">Synchronized</span>
                         </div>
                     </div>
                     <ScrollArea className="flex-1">
@@ -168,17 +168,17 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         className="w-full h-11 rounded-xl border border-border bg-card flex items-center gap-3 px-6 hover:bg-muted/40 transition-all shadow-sm"
                     >
                         <Settings className="w-4 h-4 text-muted-foreground/70" />
-                        <span className="text-[10px] font-bold text-muted-foreground/90">Preferences</span>
+                        <span className="text-xs font-bold text-muted-foreground/90">Preferences</span>
                     </button>
                     <button
                         onClick={onLogout}
                         className="w-full h-11 rounded-xl bg-foreground text-background flex items-center gap-3 px-6 hover:bg-primary hover:text-primary-foreground transition-all shadow-md group"
                     >
                         <LogOut className="w-4 h-4 shrink-0 group-hover:translate-x-1 transition-transform" />
-                        <span className="text-[10px] font-bold">Sign Out</span>
+                        <span className="text-xs font-bold">Sign Out</span>
                     </button>
                     <div className="pt-2 flex justify-center">
-                        <span className="text-[8px] font-bold text-muted-foreground/40">© 2026 BeeYield Dashboard Platform</span>
+                        <span className="text-[11px] font-bold text-muted-foreground/40">© 2026 BeeYield Dashboard Platform</span>
                     </div>
                 </div>
             </aside>

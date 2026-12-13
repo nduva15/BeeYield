@@ -235,7 +235,7 @@ const CropsWePollinate = () => {
 
                   {/* Kenya marker (Nairobi) */}
                   <Marker coordinates={[36.8219, -1.2921]}>
-                    <g className="animate-ping opacity-75">
+                    <g className=" opacity-75">
                       <circle r={8} fill="hsl(var(--primary-foreground))" />
                     </g>
                     <circle r={6} fill="hsl(var(--primary-foreground))" />
@@ -301,11 +301,11 @@ const CropsWePollinate = () => {
                 <Card key={index} className="overflow-hidden border-none shadow-lg hover:shadow-2xl transition-all group bg-[#FFF9F0] flex flex-col justify-between">
                   <div className="relative h-64 overflow-hidden">
                     <div className="absolute top-4 right-4 z-20 flex flex-col items-end gap-1.5">
-                      <Badge className="bg-[#1B9157] text-white backdrop-blur-md border-none px-3 py-1 font-black">
+                      <Badge className="bg-[#1B9157] text-white backdrop-blur-md border-none px-3 py-1 font-bold">
                         {crop.beeDependence}
                       </Badge>
                       {isSpotlightCrop && (
-                        <Badge className="bg-amber-500/95 text-white backdrop-blur-md border-none px-2.5 py-0.5 text-[10px] font-bold shadow">
+                        <Badge className="bg-amber-500/95 text-white backdrop-blur-md border-none px-2.5 py-0.5 text-xs font-bold shadow">
                           ⭐ Authentic Dispatch
                         </Badge>
                       )}
@@ -317,7 +317,7 @@ const CropsWePollinate = () => {
                     />
                     <div className="absolute inset-0 bg-gradient-to-t from-[#0A2612]/90 via-[#0A2612]/25 to-transparent" />
                     <div className="absolute bottom-5 left-5 right-5 space-y-1">
-                      <h3 className="text-[2.2rem] font-black text-white leading-none tracking-tighter drop-shadow-md">{crop.cropName}</h3>
+                      <h3 className="text-[2.2rem] font-bold text-white leading-none tracking-tighter drop-shadow-md">{crop.cropName}</h3>
                       <p className="text-xs text-white/80 line-clamp-1">{crop.beeyieldAdvantage}</p>
                     </div>
                   </div>
@@ -329,7 +329,7 @@ const CropsWePollinate = () => {
                         <span className="text-[11px] font-bold text-neutral-800 flex items-center gap-1">
                           <Camera className="w-3 h-3 text-[#1B9157]" /> Plantation Photos
                         </span>
-                        <span className="text-[10px] font-bold text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full">
+                        <span className="text-xs font-bold text-amber-800 bg-amber-200/60 px-2 py-0.5 rounded-full">
                           {crop.galleryImages.length} Field Photos
                         </span>
                       </div>
@@ -354,7 +354,7 @@ const CropsWePollinate = () => {
                     </span>
                     <Link
                       to={`/media#${targetHash}`}
-                      className="inline-flex items-center gap-1.5 text-[#1B9157] hover:text-[#157746] text-xs font-black transition-colors"
+                      className="inline-flex items-center gap-1.5 text-[#1B9157] hover:text-[#157746] text-xs font-bold transition-colors"
                     >
                       View Media Case Study <ArrowRight className="w-3.5 h-3.5" />
                     </Link>

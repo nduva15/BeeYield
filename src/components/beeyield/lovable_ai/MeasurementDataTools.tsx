@@ -821,7 +821,7 @@ function AddDeviceWizard({
                       <p className="text-[11px] text-muted-foreground mt-1 leading-snug">{cat.subtitle}</p>
                     </div>
                   </div>
-                  <div className="mt-3 pt-2 border-t border-border/40 text-[10px] font-semibold text-muted-foreground">
+                  <div className="mt-3 pt-2 border-t border-border/40 text-xs font-semibold text-muted-foreground">
                     {cat.kinds.length} hardware models
                   </div>
                 </div>
@@ -851,8 +851,8 @@ function AddDeviceWizard({
                   }`}
                 >
                   <p className="text-xs font-bold text-foreground leading-tight">{k.name}</p>
-                  <p className="text-[10px] text-muted-foreground mt-1 line-clamp-2">{k.description}</p>
-                  <span className="inline-block mt-2 px-1.5 py-0.5 rounded text-[9px] font-mono bg-background border border-border">
+                  <p className="text-xs text-muted-foreground mt-1 line-clamp-2">{k.description}</p>
+                  <span className="inline-block mt-2 px-1.5 py-0.5 rounded text-[11px] font-mono bg-background border border-border">
                     {k.telemetryType}
                   </span>
                 </button>
@@ -965,7 +965,7 @@ function AddDeviceWizard({
                 >
                   <opt.icon className="w-4 h-4 text-honey" />
                   <span className="text-xs">{opt.label}</span>
-                  <span className="text-[10px] text-muted-foreground">{opt.sub}</span>
+                  <span className="text-xs text-muted-foreground">{opt.sub}</span>
                 </button>
               ))}
             </div>
@@ -980,7 +980,7 @@ function AddDeviceWizard({
         <div className="space-y-5">
           <div className="p-3.5 rounded-xl border border-border bg-muted/30 flex items-center justify-between text-xs">
             <div className="flex items-center gap-2">
-              <span className={`px-2 py-0.5 rounded text-[10px] font-bold ${activeCategoryConfig.badgeBg} ${activeCategoryConfig.badgeText}`}>
+              <span className={`px-2 py-0.5 rounded text-xs font-bold ${activeCategoryConfig.badgeBg} ${activeCategoryConfig.badgeText}`}>
                 {activeCategoryConfig.name}
               </span>
               <span className="font-bold text-foreground">{activeKindConfig.name}</span>
@@ -1040,7 +1040,7 @@ function AddDeviceWizard({
                   <button
                     type="button"
                     onClick={() => handleCategoryChange(validation.detectedCategory as DeviceCategory)}
-                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border border-amber-500/40 text-[10px] font-bold whitespace-nowrap transition-colors"
+                    className="px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-amber-900 dark:text-amber-200 border border-amber-500/40 text-xs font-bold whitespace-nowrap transition-colors"
                   >
                     Switch to {validation.detectedCategoryName}
                   </button>
@@ -1648,10 +1648,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                               </div>
                               <div className="min-w-0">
                                 <div className="flex items-center gap-1.5 flex-wrap">
-                                  <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${catConfig.badgeBg} ${catConfig.badgeBorder} ${catConfig.badgeText}`}>
+                                  <span className={`text-xs font-bold px-2 py-0.5 rounded-full border ${catConfig.badgeBg} ${catConfig.badgeBorder} ${catConfig.badgeText}`}>
                                     {catConfig.name}
                                   </span>
-                                  <span className="text-[10px] font-mono text-muted-foreground font-semibold">
+                                  <span className="text-xs font-mono text-muted-foreground font-semibold">
                                     {d.serial}
                                   </span>
                                 </div>
@@ -1694,7 +1694,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                               )}
                             </div>
 
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
                               ● {d.status || "active"}
                             </span>
                           </div>
@@ -1813,7 +1813,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                                 <p className="font-bold text-sm text-foreground">{h.name}</p>
                               </div>
 
-                              <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                              <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
                                 ● Synced ({pairedDevices.length})
                               </span>
                             </div>
@@ -1836,10 +1836,10 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
                                   >
                                     <div className="flex items-center gap-1.5 truncate">
                                       <IconComp className={`w-3.5 h-3.5 ${catConfig.colorClass} shrink-0`} />
-                                      <span className={`text-[10px] font-bold ${catConfig.badgeText} truncate pointer-events-none select-none`}>
+                                      <span className={`text-xs font-bold ${catConfig.badgeText} truncate pointer-events-none select-none`}>
                                         {catConfig.name}:
                                       </span>
-                                      <span className="font-mono text-[10px] font-bold truncate pointer-events-none select-none">
+                                      <span className="font-mono text-xs font-bold truncate pointer-events-none select-none">
                                         {pd.serial}
                                       </span>
                                     </div>
@@ -1856,7 +1856,7 @@ export default function MeasurementDataTools({ isOpen, onClose, embedded = false
 
                               {/* Live Telemetry Pill if available */}
                               {pairedDevices[0]?.temperature_c != null && (
-                                <div className="flex items-center gap-2 text-[10px] font-mono text-muted-foreground bg-background/80 p-1.5 rounded border border-border/60">
+                                <div className="flex items-center gap-2 text-xs font-mono text-muted-foreground bg-background/80 p-1.5 rounded border border-border/60">
                                   <span className="text-amber-600 font-bold">🌡️ {pairedDevices[0].temperature_c}°C</span>
                                   {pairedDevices[0].humidity_pct != null && <span>💧 {pairedDevices[0].humidity_pct}%</span>}
                                   {pairedDevices[0].weight_kg != null && <span>⚖️ {pairedDevices[0].weight_kg}kg</span>}

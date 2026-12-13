@@ -65,7 +65,7 @@ export const FieldTimezoneIndicator: React.FC = () => {
                         }`}
                     >
                         <span>{tz.label}</span>
-                        <span className="text-[10px] font-mono text-muted-foreground">
+                        <span className="text-xs font-mono text-muted-foreground">
                             {tz.solarNoonApprox} noon
                         </span>
                     </DropdownMenuItem>

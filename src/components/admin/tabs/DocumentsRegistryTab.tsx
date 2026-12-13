@@ -125,7 +125,7 @@ export function DocumentsRegistryTab() {
                                                 </div>
                                                 <div className="min-w-0">
                                                     <div className="text-xs font-semibold text-foreground truncate max-w-[240px]">{doc.document_name}</div>
-                                                    <div className="text-[10px] font-mono uppercase text-muted-foreground">{doc.file_format || 'file'}</div>
+                                                    <div className="text-xs font-mono uppercase text-muted-foreground">{doc.file_format || 'file'}</div>
                                                 </div>
                                             </div>
                                         </TableCell>
@@ -133,7 +133,7 @@ export function DocumentsRegistryTab() {
                                             {(doc.document_type || '').replace(/_/g, ' ')}
                                         </TableCell>
                                         <TableCell className="px-4 py-3">
-                                            <Badge variant="outline" className="text-[10px] font-semibold px-2 py-0.5 rounded-md border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 capitalize">
+                                            <Badge variant="outline" className="text-xs font-semibold px-2 py-0.5 rounded-md border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300 capitalize">
                                                 {doc.category || 'General'}
                                             </Badge>
                                         </TableCell>

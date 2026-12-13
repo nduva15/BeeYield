@@ -480,7 +480,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                             </div>
                                             <div className="min-w-0">
                                                 <p className="text-xs font-bold text-foreground truncate">{item.label}</p>
-                                                <p className="text-[10px] text-muted-foreground truncate">{item.desc}</p>
+                                                <p className="text-xs text-muted-foreground truncate">{item.desc}</p>
                                             </div>
                                         </button>
                                     );
@@ -539,7 +539,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                         {editingScheduleId ? 'Edit Recurring Schedule' : 'Automated Schedule'}
                                     </h3>
                                 </div>
-                                <span className="text-[10px] uppercase font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                                <span className="text-xs uppercase font-bold text-emerald-600 dark:text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded-full border border-emerald-500/20">
                                     Background Sync
                                 </span>
                             </div>
@@ -595,7 +595,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                         />
                                         <Mail className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-3" />
                                     </div>
-                                    <p className="text-[10px] text-muted-foreground">Comma or semicolon separated email addresses</p>
+                                    <p className="text-xs text-muted-foreground">Comma or semicolon separated email addresses</p>
                                 </div>
                             </div>
                         </div>
@@ -673,13 +673,13 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                                             {report.report_type.replace(/_/g, ' ').toUpperCase()}
                                                         </span>
                                                         <span className={cn(
-                                                            "text-[9px] font-extrabold uppercase px-1.5 py-0.5 rounded border",
+                                                            "text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded border",
                                                             isPdf ? "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300" : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                                                         )}>
                                                             {report.file_format || (isPdf ? 'PDF' : 'XLSX')}
                                                         </span>
                                                     </div>
-                                                    <p className="text-[10px] text-muted-foreground mt-0.5">
+                                                    <p className="text-xs text-muted-foreground mt-0.5">
                                                         Created on {new Date(report.created_at).toLocaleDateString()} at {new Date(report.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                                                     </p>
                                                 </div>
@@ -741,7 +741,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                             <div className="flex items-center gap-2">
                                                 <p className="text-xs font-bold text-foreground truncate">{schedule.name}</p>
                                                 <span className={cn(
-                                                    "text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full border",
+                                                    "text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full border",
                                                     schedule.is_active
                                                         ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                                                         : "bg-muted border-border text-muted-foreground"
@@ -749,7 +749,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                                     {schedule.is_active ? 'Active' : 'Paused'}
                                                 </span>
                                             </div>
-                                            <p className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1.5 truncate">
+                                            <p className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1.5 truncate">
                                                 <span className="font-semibold text-foreground/80 capitalize">{schedule.frequency}</span>
                                                 <span>•</span>
                                                 <span className="truncate">{schedule.recipients?.join(', ') || 'No recipients assigned'}</span>

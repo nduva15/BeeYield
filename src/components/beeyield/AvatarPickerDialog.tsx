@@ -154,7 +154,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
             <div>
               <h2 className="text-base sm:text-lg font-bold font-display text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 Profile Avatar & Photo
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                   Backend Synced
                 </span>
               </h2>
@@ -184,7 +184,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
                     className="w-full h-full object-cover rounded-[14px]"
                   />
                 ) : (
-                  <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-black text-xl">
+                  <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-bold text-xl">
                     {userName.charAt(0).toUpperCase()}
                   </div>
                 )}
@@ -294,7 +294,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
                       <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate w-full">
                         {preset.name}
                       </p>
-                      <p className="text-[10px] text-stone-500 dark:text-stone-400 truncate w-full mt-0.5">
+                      <p className="text-xs text-stone-500 dark:text-stone-400 truncate w-full mt-0.5">
                         {preset.role}
                       </p>
 

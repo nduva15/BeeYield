@@ -392,7 +392,7 @@ const LoginForm: React.FC<LoginFormProps> = ({
 
             {isAdminVariant && (
                 <div className="pt-4 flex justify-center">
-                    <p className="text-[10px] font-bold text-gray-400 flex items-center gap-2">
+                    <p className="text-xs font-bold text-gray-400 flex items-center gap-2">
                         <Shield className="w-3 h-3 text-beeyield-green" /> 
                         Authorized Admin Access
                     </p>

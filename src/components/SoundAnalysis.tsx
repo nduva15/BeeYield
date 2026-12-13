@@ -173,7 +173,7 @@ function ModelCard() {
         <span className="flex items-center gap-1.5">
           <Cpu className="w-3.5 h-3.5" /> Model card &amp; BEE-SOUND-ANALYSIS edge pipeline
         </span>
-        <span className="text-[10px] text-muted-foreground flex items-center gap-1 font-mono">
+        <span className="text-xs text-muted-foreground flex items-center gap-1 font-mono">
           <GitBranch className="w-3 h-3 text-honey" /> nduva15/BEE-SOUND-ANALYSIS
         </span>
       </summary>
@@ -206,7 +206,7 @@ function ModelCard() {
               <Database className="w-4 h-4 text-amber-400" />
               <span>Calibration corpora &amp; provenance</span>
             </div>
-            <span className="text-[10px] px-2 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
+            <span className="text-xs px-2 py-0.5 rounded-full font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40">
               Corpus-calibrated · not benchmarked
             </span>
           </div>
@@ -217,22 +217,22 @@ function ModelCard() {
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 pt-1">
             <div className="rounded-md border border-border/60 bg-background/80 p-2 text-center">
-              <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Features</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Features</p>
               <p className="text-xs font-bold text-foreground">{MODEL_META.featureDim}</p>
             </div>
             <div className="rounded-md border border-border/60 bg-background/80 p-2 text-center">
-              <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Classes</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Classes</p>
               <p className="text-xs font-bold text-foreground">{MODEL_META.classes.length}</p>
             </div>
             <div className="rounded-md border border-border/60 bg-background/80 p-2 text-center col-span-2 sm:col-span-1">
-              <p className="text-[9px] uppercase tracking-wider text-muted-foreground">Held-out F1</p>
+              <p className="text-[11px] uppercase tracking-wider text-muted-foreground">Held-out F1</p>
               <p className="text-xs font-bold text-amber-400">Not yet measured</p>
             </div>
           </div>
 
           {/* Corpora List */}
           <div className="space-y-1.5 pt-1">
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">Source corpora (public)</p>
+            <p className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">Source corpora (public)</p>
             <div className="grid sm:grid-cols-2 gap-1.5">
               {CORPUS_MANIFEST.corpora.map((c) => (
                 <a
@@ -240,17 +240,17 @@ function ModelCard() {
                   href={c.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="p-2 rounded-md border border-border/70 bg-background/90 hover:border-amber-500/50 transition-colors block text-[10px]"
+                  className="p-2 rounded-md border border-border/70 bg-background/90 hover:border-amber-500/50 transition-colors block text-xs"
                 >
                   <div className="flex items-center justify-between font-semibold text-foreground">
                     <span className="truncate max-w-[170px] pointer-events-none select-none">{c.name.split(" (")[0]}</span>
                     <span className="text-amber-400 font-mono">{c.samples === null ? "n/r" : `${c.samples.toLocaleString()} w`}</span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 line-clamp-1">{c.role}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5 line-clamp-1">{c.role}</p>
                 </a>
               ))}
             </div>
-            <p className="text-[9px] text-muted-foreground">n/r = window count not recorded in this repository.</p>
+            <p className="text-[11px] text-muted-foreground">n/r = window count not recorded in this repository.</p>
           </div>
         </div>
 
@@ -266,7 +266,7 @@ function ModelCard() {
             ["OSBH Rule", MODEL_META.osbhEngine.queenlessThreshold],
           ].map(([k, v]) => (
             <div key={k} className="rounded-lg border border-border bg-background p-2">
-              <p className="text-[10px] uppercase tracking-wide text-muted-foreground/70">{k}</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground/70">{k}</p>
               <p className="text-foreground">{v}</p>
             </div>
           ))}
@@ -287,9 +287,9 @@ function ModelCard() {
                   <span className="font-semibold text-foreground group-hover:text-honey flex items-center gap-1">
                     {m.name} <ExternalLink className="w-2.5 h-2.5 opacity-60" />
                   </span>
-                  <span className="text-[9px] font-mono text-muted-foreground">{m.path.split("/").pop()}</span>
+                  <span className="text-[11px] font-mono text-muted-foreground">{m.path.split("/").pop()}</span>
                 </div>
-                <p className="text-[10px] text-muted-foreground mt-0.5">{m.desc}</p>
+                <p className="text-xs text-muted-foreground mt-0.5">{m.desc}</p>
               </a>
             ))}
           </div>
@@ -811,10 +811,10 @@ export default function SoundAnalysis({
             <div>
               <div className="flex items-center gap-2 flex-wrap">
                 <h1 className="font-display text-2xl font-bold text-honey">Acoustic Audit</h1>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                   <Cpu className="w-3 h-3" /> On-Device DSP
                 </span>
-                <span className="px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1">
+                <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/30 flex items-center gap-1">
                   <Sparkles className="w-3 h-3" /> Corpus-calibrated · not yet benchmarked
                 </span>
               </div>
@@ -854,7 +854,7 @@ export default function SoundAnalysis({
                   <button
                     type="button"
                     onClick={() => setSyncedOnly((prev) => !prev)}
-                    className={`text-[10px] px-2 py-0.5 rounded-full font-bold transition-colors border ${
+                    className={`text-xs px-2 py-0.5 rounded-full font-bold transition-colors border ${
                       syncedOnly
                         ? "bg-emerald-500/15 text-emerald-500 border-emerald-500/30 hover:bg-emerald-500/25"
                         : "bg-muted text-muted-foreground border-border hover:text-foreground"
@@ -955,7 +955,7 @@ export default function SoundAnalysis({
                 <span className="text-xs font-semibold text-foreground">
                   Official BEE-SOUND-ANALYSIS Reference Audio Samples
                 </span>
-                <span className="text-[10px] px-2 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/20 font-mono">
+                <span className="text-xs px-2 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/20 font-mono">
                   data/raw_audio/osbh_reference
                 </span>
               </div>
@@ -999,7 +999,7 @@ export default function SoundAnalysis({
                         <span className="truncate pointer-events-none select-none">{clip.name}</span>
                       </span>
                       <span
-                        className={`px-1.5 py-0.5 rounded text-[9px] uppercase font-bold border flex-shrink-0 ${
+                        className={`px-1.5 py-0.5 rounded text-[11px] uppercase font-bold border flex-shrink-0 ${
                           clip.expectedState === "Healthy"
                             ? "text-emerald-400 border-emerald-500/30 bg-emerald-500/10"
                             : clip.expectedState === "Swarming"
@@ -1010,7 +1010,7 @@ export default function SoundAnalysis({
                         {clip.expectedState}
                       </span>
                     </div>
-                    <p className="text-[10px] text-muted-foreground line-clamp-2">
+                    <p className="text-xs text-muted-foreground line-clamp-2">
                       {clip.description}
                     </p>
                   </button>
@@ -1072,7 +1072,7 @@ export default function SoundAnalysis({
                 href={`${BEE_SOUND_REPO_URL}/tree/main/data/raw_audio/osbh_reference`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-[10px] text-honey hover:underline flex items-center gap-1 font-mono"
+                className="text-xs text-honey hover:underline flex items-center gap-1 font-mono"
               >
                 <span>Browse repo audio</span>
                 <ExternalLink className="w-2.5 h-2.5" />
@@ -1100,7 +1100,7 @@ export default function SoundAnalysis({
                       )}
                       <span className="truncate pointer-events-none select-none">{clip.name}</span>
                     </span>
-                    <span className={`text-[9px] px-1.5 py-0.5 rounded font-mono shrink-0 ${
+                    <span className={`text-[11px] px-1.5 py-0.5 rounded font-mono shrink-0 ${
                       clip.expectedState === "Healthy" ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20" :
                       clip.expectedState === "Queenless" ? "text-orange-400 bg-orange-500/10 border border-orange-500/20" :
                       "text-honey bg-honey/10 border border-honey/20"
@@ -1108,7 +1108,7 @@ export default function SoundAnalysis({
                       {clip.expectedState}
                     </span>
                   </div>
-                  <p className="text-[10px] text-muted-foreground line-clamp-2 leading-tight">
+                  <p className="text-xs text-muted-foreground line-clamp-2 leading-tight">
                     {clip.description}
                   </p>
                 </button>
@@ -1155,7 +1155,7 @@ export default function SoundAnalysis({
                     ? `Tentative: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%)`
                     : `${(result.health.confidence * 100).toFixed(1)}% confidence`}
                 </p>
-                <p className="mt-1 text-[10px] opacity-70">
+                <p className="mt-1 text-xs opacity-70">
                   Gain-invariant 13-D STFT/MFCC · {result.health.windowsAnalyzed} window(s) scored
                   {result.health.windowsRejected > 0 ? `, ${result.health.windowsRejected} rejected` : ""} · bee
                   presence {(result.health.beeConfidence * 100).toFixed(0)}%
@@ -1170,7 +1170,7 @@ export default function SoundAnalysis({
                     href="https://github.com/nduva15/BEE-SOUND-ANALYSIS/blob/main/BeeSound_Analysis/modules/osbh_engine.py"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="text-[9px] font-mono text-muted-foreground hover:text-honey flex items-center gap-0.5"
+                    className="text-[11px] font-mono text-muted-foreground hover:text-honey flex items-center gap-0.5"
                     title="View osbh_engine.py in repository"
                   >
                     <span>osbh_engine</span>
@@ -1188,7 +1188,7 @@ export default function SoundAnalysis({
                 </p>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>500/250Hz: <strong className="text-foreground">{result.osbh.ratio.toFixed(2)}</strong></span>
-                  <span className="text-[10px] opacity-75">alert: ≥ 0.60</span>
+                  <span className="text-xs opacity-75">alert: ≥ 0.60</span>
                 </div>
                 <div className="mt-1.5 h-1.5 rounded-full bg-border overflow-hidden">
                   <div
@@ -1206,7 +1206,7 @@ export default function SoundAnalysis({
                   {result.piping.tootingEvents} toot · {result.piping.quackingEvents} quack · {(result.piping.confidence * 100).toFixed(0)}%
                 </p>
                 {result.piping.peakHarmonicHz && (
-                  <p className="text-[10px] text-honey/80 mt-0.5">Harmonic peak {result.piping.peakHarmonicHz} Hz</p>
+                  <p className="text-xs text-honey/80 mt-0.5">Harmonic peak {result.piping.peakHarmonicHz} Hz</p>
                 )}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
@@ -1228,7 +1228,7 @@ export default function SoundAnalysis({
                 <p className="text-[11px] text-muted-foreground">
                   SNR {result.quality.snrDb.toFixed(1)} dB · HNR {result.quality.hnrDb.toFixed(1)} dB
                 </p>
-                <p className="text-[10px] text-muted-foreground/80 mt-0.5">
+                <p className="text-xs text-muted-foreground/80 mt-0.5">
                   {result.durationSec}s · {result.segments.length} windows @ {result.sampleRate} Hz
                 </p>
               </div>
@@ -1249,11 +1249,11 @@ export default function SoundAnalysis({
                   </p>
                   <div className="flex items-center gap-1.5">
                     {baselineDrift.diurnalMatched && (
-                      <span className="text-[10px] px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
+                      <span className="text-xs px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400">
                         Diurnal ±3h matched
                       </span>
                     )}
-                    <span className="text-[10px] px-2 py-0.5 rounded-full border border-border bg-background text-muted-foreground font-mono">
+                    <span className="text-xs px-2 py-0.5 rounded-full border border-border bg-background text-muted-foreground font-mono">
                       {baselineDrift.status === "ready"
                         ? `${baselineDrift.driftScore.toFixed(2)}σ · ${baselineDrift.scansUsed} scans`
                         : `${baselineDrift.scansUsed}/${baselineDrift.minScansRequired} scans`}
@@ -1265,11 +1265,11 @@ export default function SoundAnalysis({
                   <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
                     {baselineDrift.metrics.map((m) => (
                       <div key={m.metric} className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px]">
-                        <p className="text-[10px] text-muted-foreground truncate">{m.metric}</p>
+                        <p className="text-xs text-muted-foreground truncate">{m.metric}</p>
                         <p className="font-semibold text-foreground">
-                          {m.current}{m.unit} <span className="text-[10px] font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
+                          {m.current}{m.unit} <span className="text-xs font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
                         </p>
-                        <p className={`text-[10px] font-mono ${Math.abs(m.zScore) >= 2 ? "text-amber-400" : "text-emerald-400"}`}>
+                        <p className={`text-xs font-mono ${Math.abs(m.zScore) >= 2 ? "text-amber-400" : "text-emerald-400"}`}>
                           {m.zScore > 0 ? "+" : ""}{m.zScore}σ
                         </p>
                       </div>
@@ -1288,7 +1288,7 @@ export default function SoundAnalysis({
                     className="flex-1 rounded-t bg-honey/70" />
                 ))}
               </div>
-              <div className="flex justify-between text-[10px] text-muted-foreground mt-1">
+              <div className="flex justify-between text-xs text-muted-foreground mt-1">
                 <span>100 Hz</span><span>2 kHz</span><span>4 kHz</span><span>8 kHz</span>
               </div>
             </div>
@@ -1315,7 +1315,7 @@ export default function SoundAnalysis({
                 <p className="text-sm font-semibold text-honey flex items-center gap-1.5">
                   <ShieldAlert className="w-4 h-4" /> Bioacoustic findings &amp; inspection advisories
                 </p>
-                <span className="text-[10px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Peer-reviewed acoustic markers separated from physical-inspection advisories
                 </span>
               </div>
@@ -1324,13 +1324,13 @@ export default function SoundAnalysis({
                   <div key={d.name} className="rounded-lg border border-border bg-background p-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="text-sm font-medium text-foreground">{d.name}</span>
-                      <span className={`px-2 py-0.5 rounded-full border text-[10px] uppercase ${sevTone(d.severity)}`}>{d.severity}</span>
+                      <span className={`px-2 py-0.5 rounded-full border text-xs uppercase ${sevTone(d.severity)}`}>{d.severity}</span>
                       {d.evidenceTier === "validated-acoustic" ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 text-xs">
                           <CheckCircle2 className="w-2.5 h-2.5" /> Validated acoustic
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 text-[10px]">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 text-xs">
                           <ClipboardCheck className="w-2.5 h-2.5" /> Correlative — physical check required
                         </span>
                       )}
@@ -1340,7 +1340,7 @@ export default function SoundAnalysis({
                       <div className="h-full bg-honey" style={{ width: `${d.score * 100}%` }} />
                     </div>
                     <p className="mt-2 text-[11px] text-muted-foreground">{d.rationale}</p>
-                    <p className="text-[10px] text-muted-foreground/70 mt-0.5">Marker — {d.acousticMarker}</p>
+                    <p className="text-xs text-muted-foreground/70 mt-0.5">Marker — {d.acousticMarker}</p>
                   </div>
                 ))}
               </div>

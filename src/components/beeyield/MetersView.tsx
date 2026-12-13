@@ -176,12 +176,12 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                 <div className={cn(glass.card, "p-4 border border-red-200 bg-red-50/60")}>
                     <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
                         <div>
-                            <div className="text-[10px] font-black text-red-600">Live data issue</div>
+                            <div className="text-xs font-bold text-red-600">Live data issue</div>
                             <div className="text-sm font-semibold text-slate-700 mt-1">{errorMessage}</div>
                         </div>
                         <Button
                             variant="outline"
-                            className="h-10 rounded-xl text-[10px] font-black"
+                            className="h-10 rounded-xl text-xs font-bold"
                             onClick={() => {
                                 void refetch();
                             }}
@@ -211,14 +211,14 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                                 <div className={cn("w-9 h-9 rounded-xl flex items-center justify-center border border-border/ bg-white shadow-sm group-hover:scale-105 transition-transform", colors[medium])}>
                                     <Icon className="w-4 h-4" />
                                 </div>
-                                <Badge className={cn("text-[8px] px-1.5 py-0.5 rounded-md border-none font-bold", alertCount > 0 ? "bg-red-500/10 text-red-500" : "bg-beeyield-green/10 text-beeyield-green")}>
+                                <Badge className={cn("text-[11px] px-1.5 py-0.5 rounded-md border-none font-bold", alertCount > 0 ? "bg-red-500/10 text-red-500" : "bg-beeyield-green/10 text-beeyield-green")}>
                                     {alertCount > 0 ? `${alertCount} Alarms` : 'Optimized'}
                                 </Badge>
                             </div>
                             <div>
-                                <p className="text-[8px] font-black text-muted-foreground/70">{medium} LOAD</p>
-                                <p className="text-lg font-black text-foreground tracking-tighter tabular-nums">
-                                     {total} <span className="text-[9px] font-medium opacity-30 tracking-normal font-sans">{unit}</span>
+                                <p className="text-[11px] font-bold text-muted-foreground/70">{medium} LOAD</p>
+                                <p className="text-lg font-bold text-foreground tracking-tighter tabular-nums">
+                                     {total} <span className="text-[11px] font-medium opacity-30 tracking-normal font-sans">{unit}</span>
                                 </p>
                             </div>
                         </div>
@@ -230,11 +230,11 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                         <div className="w-9 h-9 rounded-xl flex items-center justify-center border border-red-500/20 bg-white shadow-sm text-red-500 group-hover:scale-105 transition-transform">
                             <AlertTriangle className="w-4 h-4 animate-pulse" />
                         </div>
-                        <Badge className="bg-red-500 text-white border-none px-1.5 py-0.5 rounded-md font-bold text-[8px] animate-pulse">Action</Badge>
+                        <Badge className="bg-red-500 text-white border-none px-1.5 py-0.5 rounded-md font-bold text-[11px] animate-pulse">Action</Badge>
                     </div>
                     <div>
-                        <p className="text-[8px] font-black text-red-500/60">Alerts</p>
-                        <p className="text-lg font-black text-red-600 tracking-tighter tabular-nums">{activeAlarmsCount}</p>
+                        <p className="text-[11px] font-bold text-red-500/60">Alerts</p>
+                        <p className="text-lg font-bold text-red-600 tracking-tighter tabular-nums">{activeAlarmsCount}</p>
                     </div>
                 </div>
             </div>
@@ -244,8 +244,8 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                 <div className={cn(glass.card, "lg:col-span-2 p-5 space-y-4 bg-muted/ border-border/ shadow-xl")}>
                     <div className="flex justify-between items-center border-b border-border/ pb-4">
                         <div className="space-y-0.5">
-                            <h3 className="text-[11px] font-black text-foreground">Usage patterns</h3>
-                            <p className="text-[8px] font-black text-muted-foreground/70">Daily monitoring trend</p>
+                            <h3 className="text-[11px] font-bold text-foreground">Usage patterns</h3>
+                            <p className="text-[11px] font-bold text-muted-foreground/70">Daily monitoring trend</p>
                         </div>
                         <div className="flex bg-muted/ p-1 rounded-xl border border-border/ gap-1 backdrop-blur-sm">
                             {(['Water', 'Heat', 'Energy'] as const).map(m => (
@@ -253,7 +253,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                                     key={m}
                                     onClick={() => setUsageFilter(m)}
                                     className={cn(
-                                        "h-7 px-4 rounded-lg text-[8px] font-black transition-all",
+                                        "h-7 px-4 rounded-lg text-[11px] font-bold transition-all",
                                         usageFilter === m ? "bg-white text-foreground shadow-sm border border-border/" : "text-muted-foreground/70 hover:text-foreground/60"
                                     )}
                                 >
@@ -266,7 +266,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                         {trendData.length < 2 ? (
                             <div className="h-full w-full flex items-center justify-center text-center">
                                 <div className="space-y-2">
-                                    <div className="text-[10px] font-black text-muted-foreground/70">Not enough readings</div>
+                                    <div className="text-xs font-bold text-muted-foreground/70">Not enough readings</div>
                                     <div className="text-sm font-semibold text-muted-foreground/90">Connect devices to populate trends.</div>
                                 </div>
                             </div>
@@ -299,8 +299,8 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                             <Bot className="w-5 h-5 text-foreground" />
                         </div>
                         <div className="space-y-0.5">
-                            <h3 className="text-[11px] font-black text-foreground">Assistant</h3>
-                            <p className="text-[8px] font-black text-muted-foreground/70">Colony health advisor</p>
+                            <h3 className="text-[11px] font-bold text-foreground">Assistant</h3>
+                            <p className="text-[11px] font-bold text-muted-foreground/70">Colony health advisor</p>
                         </div>
                     </div>
 
@@ -308,7 +308,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                         {chatMessages.map((msg, idx) => (
                             <div key={idx} className={cn("flex", msg.role === 'user' ? "justify-end" : "justify-start")}>
                                 <div className={cn(
-                                    "px-4 py-2.5 rounded-2xl max-w-[90%] text-[10px] font-black tracking-wider leading-relaxed shadow-sm",
+                                    "px-4 py-2.5 rounded-2xl max-w-[90%] text-xs font-bold tracking-wider leading-relaxed shadow-sm",
                                     msg.role === 'user' ? "bg-foreground text-white rounded-tr-none" : "bg-white border border-border/ text-muted-foreground rounded-tl-none"
                                 )}>
                                     {msg.content}
@@ -323,7 +323,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                             value={aiMessage}
                             onChange={e => setAiMessage(e.target.value)}
                             onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
-                            className="w-full h-10 bg-white border border-border/ rounded-xl pl-4 pr-12 text-[9px] font-black outline-none focus:ring-1 focus:ring-[#1A1A1A]/10 shadow-sm"
+                            className="w-full h-10 bg-white border border-border/ rounded-xl pl-4 pr-12 text-[11px] font-bold outline-none focus:ring-1 focus:ring-[#1A1A1A]/10 shadow-sm"
                         />
                         <button
                             onClick={handleSendMessage}
@@ -342,9 +342,9 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                 <div className="p-4 border-b border-border/ bg-muted/ flex justify-between items-center backdrop-blur-sm">
                     <div className="flex items-center gap-3">
                         <TrendingUp className="w-4 h-4 text-beeyield-green" />
-                        <h3 className="text-[11px] font-black text-foreground">Activity log</h3>
+                        <h3 className="text-[11px] font-bold text-foreground">Activity log</h3>
                     </div>
-                    <Button onClick={() => onTabChange('meters-alarms')} variant="ghost" className="text-[8px] font-black text-muted-foreground hover:text-foreground hover:bg-muted/ rounded-xl px-3 h-7">
+                    <Button onClick={() => onTabChange('meters-alarms')} variant="ghost" className="text-[11px] font-bold text-muted-foreground hover:text-foreground hover:bg-muted/ rounded-xl px-3 h-7">
                         Full history <ChevronRight className="w-3" />
                     </Button>
                 </div>
@@ -357,15 +357,15 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                                     event.severity === 'Critical' ? "bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)] animate-pulse" : "bg-beeyield-green"
                                 )} />
                                 <div>
-                                    <p className={cn("text-[11px] font-black tracking-tight italic", event.severity === 'Critical' ? "text-red-500" : "text-foreground")}>
+                                    <p className={cn("text-[11px] font-bold tracking-tight italic", event.severity === 'Critical' ? "text-red-500" : "text-foreground")}>
                                         {event.event_type}
                                     </p>
-                                    <p className="text-[10px] text-foreground/40 font-medium italic mt-0.5 truncate max-w-[400px]">
+                                    <p className="text-xs text-foreground/40 font-medium italic mt-0.5 truncate max-w-[400px]">
                                         {event.reason} · Meter: {event.meter_id || 'System'}
                                     </p>
                                 </div>
                             </div>
-                            <span className="text-[10px] font-black text-foreground/30 tabular-nums">
+                            <span className="text-xs font-bold text-foreground/30 tabular-nums">
                                 {new Date(event.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </span>
                         </div>
@@ -373,7 +373,7 @@ const MetersView: React.FC<MetersViewProps> = ({ onTabChange, activeSubTab = 'me
                     {events.length === 0 && (
                         <div className="p-20 text-center opacity-30 italic">
                             <Activity className="w-10 h-10 mx-auto mb-4 opacity-20" />
-                            <p className="text-[10px] font-black">Everything is currently running smoothly</p>
+                            <p className="text-xs font-bold">Everything is currently running smoothly</p>
                         </div>
                     )}
                 </div>

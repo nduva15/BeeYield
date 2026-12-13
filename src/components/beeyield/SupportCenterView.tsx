@@ -155,7 +155,7 @@ const SupportCenterView: React.FC<SupportCenterViewProps> = ({ onTabChange, isOp
                         { label: 'Last Contact', value: stats.lastRequest },
                     ].map((stat, i) => (
                         <div key={i} className="bg-white border border-[#E7E5E4] rounded-2xl p-4 shadow-sm">
-                            <p className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">{stat.label}</p>
+                            <p className="text-xs font-bold tracking-wider text-muted-foreground uppercase">{stat.label}</p>
                             <p className="text-2xl font-bold tracking-tight text-foreground mt-2 truncate">{stat.value}</p>
                         </div>
                     ))}

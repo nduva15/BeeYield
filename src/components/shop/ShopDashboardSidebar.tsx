@@ -72,7 +72,7 @@ const ShopDashboardSidebar: React.FC<SidebarProps> = ({
                         <span className="text-base sm:text-lg font-bold text-[#1A1A1A] tracking-tight leading-none">
                             BeeYield <span className="text-[#F4D03F]">Shop</span>
                         </span>
-                        <span className="text-[10px] sm:text-[11px] text-gray-500 font-medium mt-1">Customer Portal</span>
+                        <span className="text-xs sm:text-[11px] text-gray-500 font-medium mt-1">Customer Portal</span>
                     </div>
                 </button>
 
@@ -171,7 +171,7 @@ const ShopDashboardSidebar: React.FC<SidebarProps> = ({
                 </button>
                 
                 <div className="pt-2 text-center">
-                   <p className="text-[10px] text-gray-400 font-medium">BEE YIELD SHOP v2.1.0</p>
+                   <p className="text-xs text-gray-400 font-medium">BEE YIELD SHOP v2.1.0</p>
                 </div>
             </div>
         </div>

@@ -107,11 +107,11 @@ const ChartsView: React.FC = () => {
                     <div className="space-y-2">
                         <label className={cn(glass.microLabel, "pl-1 opacity-70 text-[#F4D03F]")}>Archival Export</label>
                         <div className="flex gap-2">
-                            <button className={cn(glass.btnSecondary, "flex-1 h-12 justify-center text-[10px] font-bold")}>
+                            <button className={cn(glass.btnSecondary, "flex-1 h-12 justify-center text-xs font-bold")}>
                                 <FileSpreadsheet className="w-4 h-4 mr-2" />
                                 CSV
                             </button>
-                            <button className={cn(glass.btnSecondary, "flex-1 h-12 justify-center text-[10px] font-bold")}>
+                            <button className={cn(glass.btnSecondary, "flex-1 h-12 justify-center text-xs font-bold")}>
                                 <FileText className="w-4 h-4 mr-2" />
                                 XLS
                             </button>
@@ -158,7 +158,7 @@ const ChartsView: React.FC = () => {
                                     <div className="w-16 h-16 rounded-full bg-[#F4D03F]/10 flex items-center justify-center">
                                         <Activity className="w-8 h-8 text-[#F4D03F]" />
                                     </div>
-                                    <h3 className="text-sm font-black text-foreground tracking-tighter uppercase opacity-60">Awaiting signal…</h3>
+                                    <h3 className="text-sm font-bold text-foreground tracking-tighter uppercase opacity-60">Awaiting signal…</h3>
                                 </motion.div>
                             </div>
                         )}

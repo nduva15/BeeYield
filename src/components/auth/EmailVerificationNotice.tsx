@@ -69,7 +69,7 @@ export const VerificationSentPanel: React.FC<VerificationSentPanelProps> = ({
             </div>
 
             <div className="space-y-2">
-                <h3 className="text-xl font-black text-gray-900 tracking-tight">
+                <h3 className="text-xl font-bold text-gray-900 tracking-tight">
                     Verify your email address
                 </h3>
                 <p className="text-sm text-gray-600 leading-relaxed">

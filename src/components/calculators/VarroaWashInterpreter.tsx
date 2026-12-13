@@ -38,8 +38,8 @@ const VarroaWashInterpreter: React.FC = () => {
                                 <History className="w-4 h-4 text-[#F4D03F]" />
                             </div>
                             <div className="space-y-0.5">
-                                <CardTitle className="text-[10px] font-black tracking-widest uppercase text-[#1A1A1A]">Wash Parameters</CardTitle>
-                                <p className="text-[8px] font-bold text-gray-400 uppercase tracking-widest">Normalize field data for analysis</p>
+                                <CardTitle className="text-xs font-bold tracking-wide uppercase text-[#1A1A1A]">Wash Parameters</CardTitle>
+                                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wide">Normalize field data for analysis</p>
                             </div>
                         </div>
                     </CardHeader>
@@ -51,7 +51,7 @@ const VarroaWashInterpreter: React.FC = () => {
                                     type="number"
                                     value={miteCount}
                                     onChange={(e) => setMiteCount(e.target.value)}
-                                    className={cn(glass.input, "h-10 text-base font-black")}
+                                    className={cn(glass.input, "h-10 text-base font-bold")}
                                 />
                             </div>
                             <div className="space-y-2">
@@ -60,7 +60,7 @@ const VarroaWashInterpreter: React.FC = () => {
                                     type="number"
                                     value={sampleSize}
                                     onChange={(e) => setSampleSize(e.target.value)}
-                                    className={cn(glass.input, "h-10 text-base font-black")}
+                                    className={cn(glass.input, "h-10 text-base font-bold")}
                                 />
                             </div>
                         </div>
@@ -68,7 +68,7 @@ const VarroaWashInterpreter: React.FC = () => {
                         <div className="space-y-3 pt-2">
                             <div className="flex justify-between items-center">
                                 <label className={glass.microLabel}>Seasonal Threshold</label>
-                                <span className="text-[10px] font-black text-red-500">LATE SUMMER: 3.0%</span>
+                                <span className="text-xs font-bold text-red-500">LATE SUMMER: 3.0%</span>
                             </div>
                             <div className="h-2 w-full bg-[#1A1A1A]/5 rounded-full relative overflow-hidden border border-[#F4D03F]/10">
                                 <div className="absolute top-0 left-0 bottom-0 bg-[#F4D03F] w-[3%]" />
@@ -77,7 +77,7 @@ const VarroaWashInterpreter: React.FC = () => {
                             </div>
                         </div>
 
-                        <button className={cn(glass.btnPrimary, "w-full h-10 text-[10px] tracking-[0.2em]")}>
+                        <button className={cn(glass.btnPrimary, "w-full h-10 text-xs tracking-wide")}>
                             <Save className="w-4 h-4" />
                             Serialize to Hive History
                         </button>
@@ -93,13 +93,13 @@ const VarroaWashInterpreter: React.FC = () => {
                     )}>
                         <h4 className={glass.microLabel}>Calculated Infestation</h4>
                         <div className="flex items-end gap-1 my-2">
-                            <span className={cn("text-7xl font-black tabular-nums tracking-tighter", isCritical ? "text-red-500" : "text-[#1B9157]")}>
+                            <span className={cn("text-7xl font-bold tabular-nums tracking-tighter", isCritical ? "text-red-500" : "text-[#1B9157]")}>
                                 {infestationRate.toFixed(1)}
                             </span>
-                            <span className="text-2xl font-black mb-2">%</span>
+                            <span className="text-2xl font-bold mb-2">%</span>
                         </div>
                         <div className={cn(
-                            "px-4 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-widest shadow-sm",
+                            "px-4 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wide shadow-sm",
                             isCritical ? "bg-red-500 text-white" : "bg-[#1B9157] text-white"
                         )}>
                             {isCritical ? "ALERT: OVER THRESHOLD" : "SECURE: UNDER THRESHOLD"}
@@ -112,10 +112,10 @@ const VarroaWashInterpreter: React.FC = () => {
                                 <Zap className="w-5 h-5 text-[#F4D03F]" />
                             </div>
                             <div className="space-y-0.5">
-                                <h3 className="text-xs font-black uppercase tracking-widest text-[#F4D03F]">BeeYield Protocol Suggestion</h3>
+                                <h3 className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">BeeYield Protocol Suggestion</h3>
                                 <div className="flex items-center gap-2">
                                     <div className="w-2 h-2 rounded-full bg-[#1B9157] animate-pulse" />
-                                    <span className="text-[9px] font-black text-gray-400 tracking-widest uppercase">Recommendation Active</span>
+                                    <span className="text-[11px] font-bold text-gray-400 tracking-wide uppercase">Recommendation Active</span>
                                 </div>
                             </div>
                         </div>
@@ -128,9 +128,9 @@ const VarroaWashInterpreter: React.FC = () => {
                         <div className="mt-6 pt-5 border-t border-white/10 flex items-center justify-between">
                             <div className="flex items-center gap-2">
                                 <ShieldCheck className="w-4 h-4 text-[#1B9157]" />
-                                <span className="text-[8px] font-black uppercase tracking-widest text-gray-500">Confidence: 99.8%</span>
+                                <span className="text-[11px] font-bold uppercase tracking-wide text-gray-500">Confidence: 99.8%</span>
                             </div>
-                            <button className={cn(glass.btnSecondary, "h-8 bg-white border-transparent text-[#1A1A1A] hover:bg-gray-100 px-4 text-[9px] font-black tracking-widest")}>
+                            <button className={cn(glass.btnSecondary, "h-8 bg-white border-transparent text-[#1A1A1A] hover:bg-gray-100 px-4 text-[11px] font-bold tracking-wide")}>
                                 Order Kit
                             </button>
                         </div>

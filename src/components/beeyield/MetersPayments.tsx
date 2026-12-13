@@ -175,12 +175,12 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
             />
 
             {/* Consumption Summary */}
-            <div className={cn(glass.card, "p-0 shadow-xl overflow-hidden bg-muted/ backdrop-blur-xl border-border/ rounded-[2.5rem]")}>
+            <div className={cn(glass.card, "p-0 shadow-xl overflow-hidden bg-muted/ backdrop-blur-xl border-border/ rounded-2xl")}>
                 <div className="p-5 border-b border-border/ bg-muted/ flex items-center gap-3">
                     <div className="w-8 h-8 rounded-xl bg-muted/ flex items-center justify-center border border-border/">
                         <CreditCard className="w-4 h-4 text-[#1B9157]" />
                     </div>
-                    <h3 className="text-[11px] font-black text-foreground">Resource usage summary</h3>
+                    <h3 className="text-[11px] font-bold text-foreground">Resource usage summary</h3>
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-white/10">
@@ -195,18 +195,18 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                             <div className={cn("w-10 h-10 rounded-xl flex items-center justify-center mb-4 shadow-sm border border-border/ group-hover:scale-110 transition-transform duration-300 bg-muted/", item.color)}>
                                 <item.icon className="w-5 h-5" />
                             </div>
-                            <p className="text-[9px] font-black text-muted-foreground mb-1">{item.label}</p>
-                            <h3 className="text-2xl font-black text-foreground tracking-tighter tabular-nums">
-                                {item.value} <span className="text-[10px] font-bold text-muted-foreground/70">{item.unit}</span>
+                            <p className="text-[11px] font-bold text-muted-foreground mb-1">{item.label}</p>
+                            <h3 className="text-2xl font-bold text-foreground tracking-tighter tabular-nums">
+                                {item.value} <span className="text-xs font-bold text-muted-foreground/70">{item.unit}</span>
                             </h3>
-                            <p className="text-[8px] font-black text-muted-foreground/70 mt-2">{item.subtext}</p>
+                            <p className="text-[11px] font-bold text-muted-foreground/70 mt-2">{item.subtext}</p>
                         </motion.div>
                     ))}
                 </div>
             </div>
 
             {/* Export to billing system */}
-            <div className={cn(glass.card, "p-6 shadow-xl bg-muted/ backdrop-blur-xl border-border/ relative overflow-hidden group rounded-[2.5rem]")}>
+            <div className={cn(glass.card, "p-6 shadow-xl bg-muted/ backdrop-blur-xl border-border/ relative overflow-hidden group rounded-2xl")}>
                 <div className="absolute top-0 right-0 w-48 h-48 bg-[#1B9157]/10 rounded-full blur-3xl -mr-20 -mt-20 pointer-events-none transition-transform group-hover:scale-110" />
 
                 <div className="flex flex-col md:flex-row items-center justify-between gap-6 relative z-10">
@@ -215,14 +215,14 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                             <FileText className="w-6 h-6 text-[#1B9157]" />
                         </div>
                         <div className="space-y-0.5">
-                            <h3 className="text-[11px] font-black text-foreground">All reports export</h3>
-                            <p className="text-[9px] font-bold text-muted-foreground">Export all billing data for your records</p>
+                            <h3 className="text-[11px] font-bold text-foreground">All reports export</h3>
+                            <p className="text-[11px] font-bold text-muted-foreground">Export all billing data for your records</p>
                         </div>
                     </div>
 
                     <button
                         onClick={exportRatesCsv}
-                        className={cn(glass.btnPrimary, "w-full md:w-auto h-10 px-6 font-black text-[10px]")}
+                        className={cn(glass.btnPrimary, "w-full md:w-auto h-10 px-6 font-bold text-xs")}
                     >
                         Export report
                     </button>
@@ -230,28 +230,28 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
             </div>
 
             {/* Sample billing rates */}
-            <div className={cn(glass.card, "p-0 shadow-xl overflow-hidden bg-muted/ backdrop-blur-xl border-border/ rounded-[2.5rem]")}>
+            <div className={cn(glass.card, "p-0 shadow-xl overflow-hidden bg-muted/ backdrop-blur-xl border-border/ rounded-2xl")}>
                 <div className="p-5 border-b border-border/ bg-muted/">
-                    <h3 className="text-[11px] font-black text-foreground">Billing rates</h3>
-                    <p className="text-[9px] font-bold text-muted-foreground mt-1">Set standard rates for your resources</p>
+                    <h3 className="text-[11px] font-bold text-foreground">Billing rates</h3>
+                    <p className="text-[11px] font-bold text-muted-foreground mt-1">Set standard rates for your resources</p>
                 </div>
 
                 <div className="p-5 space-y-4">
                     {loading ? (
                         <div className="flex flex-col items-center justify-center py-10">
                             <Loader2 className="w-6 h-6 animate-spin text-[#F4D03F]" />
-                            <p className="text-[9px] font-black text-muted-foreground mt-4 animate-pulse">Updating rates...</p>
+                            <p className="text-[11px] font-bold text-muted-foreground mt-4 animate-pulse">Updating rates...</p>
                         </div>
                     ) : error ? (
                         <div className="flex flex-col items-center justify-center py-10 text-center">
                             <FileText className="w-8 h-8 text-red-300 mb-4" />
-                            <p className="text-[9px] font-black text-red-600">Load Failed</p>
-                            <p className="text-[10px] font-semibold text-muted-foreground mt-2 max-w-md">{error}</p>
+                            <p className="text-[11px] font-bold text-red-600">Load Failed</p>
+                            <p className="text-xs font-semibold text-muted-foreground mt-2 max-w-md">{error}</p>
                         </div>
                     ) : rates.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-10">
                             <FileText className="w-8 h-8 text-gray-300 mb-4" />
-                            <p className="text-[9px] font-black text-muted-foreground">No billing rates found</p>
+                            <p className="text-[11px] font-bold text-muted-foreground">No billing rates found</p>
                         </div>
                     ) : (
                         <div className="space-y-3">
@@ -270,21 +270,21 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                                             {item.meter_type === 'Energy' && <Zap className="w-4 h-4 text-[#1B9157]" />}
                                         </div>
                                         <div>
-                                            <h4 className="text-[10px] font-black text-foreground">{item.meter_type} Rate</h4>
-                                            <p className="text-[8px] font-bold text-muted-foreground mt-0.5">{item.description || 'Standard billing rate'}</p>
+                                            <h4 className="text-xs font-bold text-foreground">{item.meter_type} Rate</h4>
+                                            <p className="text-[11px] font-bold text-muted-foreground mt-0.5">{item.description || 'Standard billing rate'}</p>
                                         </div>
                                     </div>
                                     <div className="text-left md:text-right">
-                                        <p className="text-lg font-black text-foreground tracking-tighter tabular-nums">
-                                            {item.rate_per_unit.toFixed(2)} <span className="text-[9px] font-bold text-muted-foreground/70">{item.currency} / {item.unit}</span>
+                                        <p className="text-lg font-bold text-foreground tracking-tighter tabular-nums">
+                                            {item.rate_per_unit.toFixed(2)} <span className="text-[11px] font-bold text-muted-foreground/70">{item.currency} / {item.unit}</span>
                                         </p>
                                         <div className="flex items-center md:justify-end gap-2 mt-1">
-                                            {item.is_active && <div className="bg-[#1B9157]/10 text-[#1B9157] border border-[#1B9157]/20 px-2 py-0.5 rounded-md text-[8px] font-black">Active</div>}
-                                            <p className="text-[8px] font-bold text-muted-foreground/70">EFF: {new Date(item.effective_from).toLocaleDateString()}</p>
+                                            {item.is_active && <div className="bg-[#1B9157]/10 text-[#1B9157] border border-[#1B9157]/20 px-2 py-0.5 rounded-md text-[11px] font-bold">Active</div>}
+                                            <p className="text-[11px] font-bold text-muted-foreground/70">EFF: {new Date(item.effective_from).toLocaleDateString()}</p>
                                             <button
                                                 type="button"
                                                 onClick={() => deleteRate(item.id)}
-                                                className={cn(glass.btnSecondary, 'h-7 px-2.5 text-[8px] font-black')}
+                                                className={cn(glass.btnSecondary, 'h-7 px-2.5 text-[11px] font-bold')}
                                                 aria-label={`Delete ${item.meter_type} rate`}
                                             >
                                                 <Trash2 className="w-3 h-3" />
@@ -300,7 +300,7 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                 <div className="p-5 border-t border-border/ bg-muted/ space-y-6">
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
                         <div className="space-y-2">
-                            <label className="text-[9px] font-black text-muted-foreground ml-1">Sensor type</label>
+                            <label className="text-[11px] font-bold text-muted-foreground ml-1">Sensor type</label>
                             <Select
                                 value={newRate.meter_type.toLowerCase()}
                                 onValueChange={(v) => {
@@ -311,19 +311,19 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                                     setNewRate((p) => ({ ...p, meter_type: next }));
                                 }}
                             >
-                                <SelectTrigger id="meters-payments-meter-type" aria-label="Meter type" className="h-9 bg-muted/ border-border/ rounded-xl text-[9px] font-black">
+                                <SelectTrigger id="meters-payments-meter-type" aria-label="Meter type" className="h-9 bg-muted/ border-border/ rounded-xl text-[11px] font-bold">
                                     <SelectValue />
                                 </SelectTrigger>
                                 <SelectContent className="rounded-xl border border-border/ shadow-lg bg-muted/ backdrop-blur-xl">
-                                    <SelectItem value="water" className="text-[9px] font-black hover:bg-muted/ cursor-pointer">Water</SelectItem>
-                                    <SelectItem value="heat" className="text-[9px] font-black hover:bg-muted/ cursor-pointer">Heat</SelectItem>
-                                    <SelectItem value="energy" className="text-[9px] font-black hover:bg-muted/ cursor-pointer">Energy</SelectItem>
-                                    <SelectItem value="other" className="text-[9px] font-black hover:bg-muted/ cursor-pointer">Other</SelectItem>
+                                    <SelectItem value="water" className="text-[11px] font-bold hover:bg-muted/ cursor-pointer">Water</SelectItem>
+                                    <SelectItem value="heat" className="text-[11px] font-bold hover:bg-muted/ cursor-pointer">Heat</SelectItem>
+                                    <SelectItem value="energy" className="text-[11px] font-bold hover:bg-muted/ cursor-pointer">Energy</SelectItem>
+                                    <SelectItem value="other" className="text-[11px] font-bold hover:bg-muted/ cursor-pointer">Other</SelectItem>
                                 </SelectContent>
                             </Select>
                         </div>
                         <div className="space-y-2">
-                            <label htmlFor="meters-payments-rate-per-unit" className="text-[9px] font-black text-muted-foreground ml-1">Unit Rate</label>
+                            <label htmlFor="meters-payments-rate-per-unit" className="text-[11px] font-bold text-muted-foreground ml-1">Unit Rate</label>
                             <Input
                                 id="meters-payments-rate-per-unit"
                                 name="rate_per_unit"
@@ -333,11 +333,11 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                                 placeholder="0.00"
                                 value={newRate.rate_per_unit}
                                 onChange={(e) => setNewRate((p) => ({ ...p, rate_per_unit: e.target.value }))}
-                                className="h-9 bg-muted/ border-border/ rounded-xl text-[9px] font-black font-mono w-full"
+                                className="h-9 bg-muted/ border-border/ rounded-xl text-[11px] font-bold font-mono w-full"
                             />
                         </div>
                         <div className="space-y-2">
-                            <label htmlFor="meters-payments-description" className="text-[9px] font-black text-muted-foreground ml-1">Annotation</label>
+                            <label htmlFor="meters-payments-description" className="text-[11px] font-bold text-muted-foreground ml-1">Annotation</label>
                             <Input
                                 id="meters-payments-description"
                                 name="description"
@@ -345,14 +345,14 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                                 placeholder="COMMENT..."
                                 value={newRate.description}
                                 onChange={(e) => setNewRate((p) => ({ ...p, description: e.target.value }))}
-                                className="h-9 bg-muted/ border-border/ rounded-xl text-[9px] font-black w-full"
+                                className="h-9 bg-muted/ border-border/ rounded-xl text-[11px] font-bold w-full"
                             />
                         </div>
                         <button
                             type="button"
                             onClick={addRateRemote}
                             disabled={isCreating}
-                            className={cn(glass.btnPrimary, "w-full h-9 rounded-xl inline-flex items-center justify-center text-[9px] font-black")}
+                            className={cn(glass.btnPrimary, "w-full h-9 rounded-xl inline-flex items-center justify-center text-[11px] font-bold")}
                         >
                             {isCreating ? <Loader2 className="w-3.5 h-3.5 mr-1 animate-spin" /> : <Plus className="w-3.5 h-3.5 mr-1" />}
                             Save rate
@@ -362,8 +362,8 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                     {/* Drag and Drop Columns */}
                     <div className="pt-5 border-t border-border/">
                         <div className="mb-4">
-                            <h4 className="text-[11px] font-black text-foreground">Export columns</h4>
-                            <p className="text-[9px] font-bold text-muted-foreground mt-1">Arrange columns for your export reports</p>
+                            <h4 className="text-[11px] font-bold text-foreground">Export columns</h4>
+                            <p className="text-[11px] font-bold text-muted-foreground mt-1">Arrange columns for your export reports</p>
                         </div>
 
                         <Reorder.Group axis="y" values={columns} onReorder={setColumns} className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -377,7 +377,7 @@ const MetersPayments: React.FC<MetersPaymentsProps> = ({ onTabChange = () => { }
                                         <div className="w-6 h-6 rounded-md bg-muted/ flex items-center justify-center border border-border/ shadow-sm group-hover:bg-[#F4D03F] group-hover:border-[#F4D03F] group-hover:text-white transition-colors duration-200">
                                             <GripVertical className="w-3 h-3 text-muted-foreground group-hover:text-white" />
                                         </div>
-                                        <span className="text-[9px] font-black text-foreground">{column}</span>
+                                        <span className="text-[11px] font-bold text-foreground">{column}</span>
                                     </div>
                                 </Reorder.Item>
                             ))}

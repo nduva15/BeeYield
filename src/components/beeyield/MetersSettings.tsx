@@ -113,7 +113,7 @@ const MetersSettings: React.FC = () => {
                                     <div className="w-8 h-8 rounded-xl bg-muted/ flex items-center justify-center border border-border/">
                                         <Bell className="w-4 h-4 text-[#F4D03F]" />
                                     </div>
-                                    <h3 className="text-[11px] font-black text-foreground">Notification Channels</h3>
+                                    <h3 className="text-[11px] font-bold text-foreground">Notification Channels</h3>
                                 </div>
                                 <div className="p-6 space-y-4">
                                     {[
@@ -125,8 +125,8 @@ const MetersSettings: React.FC = () => {
                                     ].map(([key, label]) => (
                                         <div key={key} className="flex items-center justify-between rounded-xl border border-border/ bg-muted/ px-4 py-3">
                                             <div>
-                                                <div className="text-[10px] font-black text-foreground">{label}</div>
-                                                <div className="text-[9px] font-bold text-muted-foreground">Persisted to your BeeYield notification profile</div>
+                                                <div className="text-xs font-bold text-foreground">{label}</div>
+                                                <div className="text-[11px] font-bold text-muted-foreground">Persisted to your BeeYield notification profile</div>
                                             </div>
                                             <Switch
                                                 checked={!!notificationForm[key as keyof typeof notificationForm]}
@@ -151,7 +151,7 @@ const MetersSettings: React.FC = () => {
                                     <div className="w-8 h-8 rounded-xl bg-muted/ flex items-center justify-center border border-border/">
                                         <Shield className="w-4 h-4 text-[#1B9157]" />
                                     </div>
-                                    <h3 className="text-[11px] font-black text-foreground">Sensor Thresholds</h3>
+                                    <h3 className="text-[11px] font-bold text-foreground">Sensor Thresholds</h3>
                                 </div>
                                 <div className="p-6 grid grid-cols-1 sm:grid-cols-2 gap-4">
                                     {[
@@ -162,7 +162,7 @@ const MetersSettings: React.FC = () => {
                                         ['humidity_max_threshold', 'Max humidity'],
                                     ].map(([key, label]) => (
                                         <div key={key} className="space-y-1.5">
-                                            <label className="text-[10px] font-black text-foreground/60">{label}</label>
+                                            <label className="text-xs font-bold text-foreground/60">{label}</label>
                                             <Input
                                                 value={iotForm[key as keyof typeof iotForm]}
                                                 onChange={(event) =>
@@ -192,7 +192,7 @@ const MetersSettings: React.FC = () => {
                                     <Plug className="w-5 h-5 text-[#F4D03F]" />
                                 </div>
                                 <div className="space-y-2">
-                                    <h3 className="text-[11px] font-black text-foreground">Integration posture</h3>
+                                    <h3 className="text-[11px] font-bold text-foreground">Integration posture</h3>
                                     <p className="text-sm text-muted-foreground/90">
                                         Meter rules now save through the shared backend instead of browser storage, so the same thresholds and alert channels follow your account across reloads and devices.
                                     </p>

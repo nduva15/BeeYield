@@ -118,7 +118,7 @@ export default function FeedingSchedule({ isOpen, onClose, embedded = false }: {
                 <div key={p.id} className="flex items-center justify-between p-2 rounded border border-border bg-muted/30">
                   <button onClick={() => setActive(p)} className="text-left flex-1">
                     <div className="text-xs font-medium text-honey">{p.plan_label}</div>
-                    <div className="text-[10px] text-muted-foreground">{p.hive_label} · {p.plan.length} actions</div>
+                    <div className="text-xs text-muted-foreground">{p.hive_label} · {p.plan.length} actions</div>
                   </button>
                   <button onClick={() => p.id && del(p.id)} className="text-destructive"><Trash2 className="w-3 h-3" /></button>
                 </div>

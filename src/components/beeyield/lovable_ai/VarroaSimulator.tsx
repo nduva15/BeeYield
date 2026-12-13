@@ -386,7 +386,7 @@ function Kpi({ label, value, accent }: { label: string; value: string | number; 
   const cls = accent === "ok" ? "text-emerald-500" : accent === "warn" ? "text-destructive" : "text-honey";
   return (
     <div className="p-4 rounded-2xl border border-border/70 bg-card/60 shadow-sm">
-      <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
+      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
       <div className={`text-2xl font-display font-bold mt-1 ${cls}`}>{value}</div>
     </div>
   );

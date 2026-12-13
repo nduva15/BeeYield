@@ -141,10 +141,10 @@ const BatchDashboardDataPanel = ({
     <div className="space-y-6 my-8">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <span className="text-[10px] font-black uppercase tracking-[0.2em] text-beeyield-green block mb-1">
+          <span className="text-xs font-bold uppercase tracking-wide text-beeyield-green block mb-1">
             Live BeeYield Dashboard Records
           </span>
-          <h3 className="text-2xl font-black text-neutral-900 tracking-tight">
+          <h3 className="text-2xl font-bold text-neutral-900 tracking-tight">
             Apiary, Hive, Forage, Weather, Daily Data &amp; Colony Health
           </h3>
           <p className="text-xs text-neutral-500 font-medium mt-1">
@@ -245,7 +245,7 @@ const BatchDashboardDataPanel = ({
           <div className="overflow-x-auto">
             <table className="w-full text-xs text-left border-collapse">
               <thead>
-                <tr className="border-b border-neutral-200 text-[10px] uppercase tracking-wider text-neutral-500">
+                <tr className="border-b border-neutral-200 text-xs uppercase tracking-wider text-neutral-500">
                   <th className="py-2 pr-3 font-bold">Date</th>
                   <th className="py-2 px-3 font-bold">Daily Avg Temp</th>
                   <th className="py-2 px-3 font-bold">Min / Max</th>
@@ -344,7 +344,7 @@ const BatchDashboardDataPanel = ({
           )}
           {weatherHistory.length > 0 && (
             <div className="mt-3 pt-3 border-t border-neutral-100 space-y-1.5 text-[11px]">
-              <p className="font-bold text-neutral-500 uppercase tracking-wider text-[10px]">
+              <p className="font-bold text-neutral-500 uppercase tracking-wider text-xs">
                 Daily Weather Temp Averages
               </p>
               {weatherHistory.slice(-5).map((wh) => (
@@ -372,7 +372,7 @@ const BatchDashboardDataPanel = ({
                       {formatTraceDate(ins.inspection_date)}
                     </span>
                     {ins.health_status && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
                         {ins.health_status}
                       </span>
                     )}

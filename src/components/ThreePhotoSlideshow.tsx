@@ -57,7 +57,7 @@ export const ThreePhotoSlideshow: React.FC<ThreePhotoSlideshowProps> = ({
 
   return (
     <div
-      className={`rounded-[2.5rem] overflow-hidden border shadow-xl transition-all ${
+      className={`rounded-2xl overflow-hidden border shadow-xl transition-all ${
         dark
           ? "bg-neutral-900 border-white/10 text-white"
           : "bg-white border-neutral-200 text-neutral-900"
@@ -69,7 +69,7 @@ export const ThreePhotoSlideshow: React.FC<ThreePhotoSlideshowProps> = ({
           <div>
             {badge && (
               <Badge
-                className={`mb-2 font-bold text-[9px] uppercase tracking-wider ${
+                className={`mb-2 font-bold text-[11px] uppercase tracking-wider ${
                   dark
                     ? "bg-beeyield-green/20 text-beeyield-green border-none"
                     : "bg-beeyield-green/10 text-beeyield-green border-none"
@@ -137,7 +137,7 @@ export const ThreePhotoSlideshow: React.FC<ThreePhotoSlideshowProps> = ({
         {/* Floating Slide Badge */}
         {currentSlide.badge && (
           <div className="absolute top-4 left-4">
-            <Badge className="bg-beeyield-green text-neutral-950 font-bold px-3 py-1 text-[9px] uppercase tracking-wider shadow-lg">
+            <Badge className="bg-beeyield-green text-neutral-950 font-bold px-3 py-1 text-[11px] uppercase tracking-wider shadow-lg">
               {currentSlide.badge}
             </Badge>
           </div>
@@ -208,7 +208,7 @@ export const ThreePhotoSlideshow: React.FC<ThreePhotoSlideshowProps> = ({
                 className="w-full h-full object-cover"
               />
               <div className="absolute inset-0 bg-black/30 group-hover:bg-transparent transition-colors" />
-              <div className="absolute bottom-1 left-1.5 text-[9px] font-bold text-white bg-black/60 px-1.5 py-0.5 rounded backdrop-blur-sm">
+              <div className="absolute bottom-1 left-1.5 text-[11px] font-bold text-white bg-black/60 px-1.5 py-0.5 rounded backdrop-blur-sm">
                 0{idx + 1}
               </div>
             </button>

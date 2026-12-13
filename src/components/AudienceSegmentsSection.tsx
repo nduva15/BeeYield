@@ -75,12 +75,12 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
 
     <div className="container mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
       <div className="mx-auto max-w-3xl text-center mb-14 sm:mb-16">
-        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider">
+        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1.5 font-semibold text-xs uppercase tracking-wider">
           Who We Serve
         </Badge>
         <h2
           id="tech-for-everyone-heading"
-          className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-neutral-900 leading-tight"
+          className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight"
         >
           Tech that works <span className="text-beeyield-green">for everyone</span>
         </h2>
@@ -95,7 +95,7 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
             whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true, margin: "-60px" }}
             transition={{ duration: 0.5, delay: i * 0.1 }}
-            className="group flex flex-col rounded-[2rem] overflow-hidden bg-white border border-neutral-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
+            className="group flex flex-col rounded-2xl overflow-hidden bg-white border border-neutral-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
           >
             <div className="relative aspect-[16/10] overflow-hidden bg-neutral-900">
               <img
@@ -105,7 +105,7 @@ export const AudienceSegmentsSection: React.FC<AudienceSegmentsSectionProps> = (
                 className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/60 via-transparent to-transparent" />
-              <span className="absolute bottom-4 left-4 text-[10px] font-bold uppercase tracking-widest text-white/90">
+              <span className="absolute bottom-4 left-4 text-xs font-bold uppercase tracking-wide text-white/90">
                 {seg.eyebrow}
               </span>
             </div>

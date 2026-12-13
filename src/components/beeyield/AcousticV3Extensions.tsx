@@ -70,7 +70,7 @@ export const AcousticDomainControls: React.FC<{
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
                 Edge v4 Domain Conditioning &amp; Provenance
             </span>
-            <span className="font-mono text-[10px] text-muted-foreground">
+            <span className="font-mono text-xs text-muted-foreground">
                 Engine: {runtimeStatus.engine} ({runtimeStatus.version})
                 {runtimeStatus.lohoBenchmark
                     ? ` · LOHO PR-AUC ${(runtimeStatus.lohoBenchmark.macroPrAuc * 100).toFixed(1)}% · ECE ${runtimeStatus.lohoBenchmark.ece10Bin.toFixed(3)}`
@@ -376,32 +376,32 @@ export const GroundTruthVerificationCard: React.FC<{
                         <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
                         Peer-Reviewed Acoustic Biomarkers &amp; Evidence Tiers
                     </span>
-                    <span className="text-[10px] font-mono text-muted-foreground">
+                    <span className="text-xs font-mono text-muted-foreground">
                         Tier A: Acoustics · Tier B: Confounders · Tier C: Physical Check
                     </span>
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
                     <div className={`rounded-lg border px-2.5 py-1.5 ${osbhAlert ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
-                        <div className="text-[10px] text-muted-foreground font-semibold">OSBH 500/250 Hz</div>
+                        <div className="text-xs text-muted-foreground font-semibold">OSBH 500/250 Hz</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.osbh.ratio}</div>
-                        <div className="text-[9px] text-muted-foreground">{osbhAlert ? '≥0.60 queen-missing' : '<0.60 normal'}</div>
+                        <div className="text-[11px] text-muted-foreground">{osbhAlert ? '≥0.60 queen-missing' : '<0.60 normal'}</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${f0InRange ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
-                        <div className="text-[10px] text-muted-foreground font-semibold">Wingbeat f0</div>
+                        <div className="text-xs text-muted-foreground font-semibold">Wingbeat f0</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.fundamentalHz} Hz</div>
-                        <div className="text-[9px] text-muted-foreground">Ref 180–285 Hz</div>
+                        <div className="text-[11px] text-muted-foreground">Ref 180–285 Hz</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${hnrGood ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
-                        <div className="text-[10px] text-muted-foreground font-semibold">Harmonicity (HNR)</div>
+                        <div className="text-xs text-muted-foreground font-semibold">Harmonicity (HNR)</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.hnrDb} dB</div>
-                        <div className="text-[9px] text-muted-foreground">{hnrGood ? '≥6 dB clear lock' : 'Noisy / broadband'}</div>
+                        <div className="text-[11px] text-muted-foreground">{hnrGood ? '≥6 dB clear lock' : 'Noisy / broadband'}</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${analysis.piping.detected || analysis.hissing.detected ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/70 bg-background/60'}`}>
-                        <div className="text-[10px] text-muted-foreground font-semibold">Piping / Hissing</div>
+                        <div className="text-xs text-muted-foreground font-semibold">Piping / Hissing</div>
                         <div className="font-mono font-extrabold text-foreground">
                             {analysis.piping.detected ? `${analysis.piping.tootingEvents}T/${analysis.piping.quackingEvents}Q` : '0'} · {analysis.hissing.events}H
                         </div>
-                        <div className="text-[9px] text-muted-foreground">Michelsen 1986 SED</div>
+                        <div className="text-[11px] text-muted-foreground">Michelsen 1986 SED</div>
                     </div>
                 </div>
             </div>

@@ -94,7 +94,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
           transition={{ duration: 0.7 }}
           className="max-w-4xl mx-auto text-center mb-16 space-y-5"
         >
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-[#1B9157]/25 text-[#1B9157] text-xs font-black tracking-wide shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-[#1B9157]/25 text-[#1B9157] text-xs font-bold tracking-wide shadow-sm backdrop-blur">
             <Sprout className="w-3.5 h-3.5" />
             Biological Intelligence
           </span>
@@ -135,7 +135,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
                   <item.icon className="w-6 h-6" />
                 </div>
                 <div>
-                  <h3 className="font-black text-neutral-900 tracking-tight">{item.title}</h3>
+                  <h3 className="font-bold text-neutral-900 tracking-tight">{item.title}</h3>
                   <p className="text-sm text-neutral-600 leading-relaxed">{item.text}</p>
                 </div>
               </motion.div>
@@ -161,10 +161,10 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
             whileInView="show"
             viewport={{ once: true, amount: 0.4 }}
             transition={{ duration: 0.6, delay: 0.2 }}
-            className="relative rounded-[2.5rem] p-8 sm:p-10 bg-gradient-to-br from-[#0F3D26] via-[#145C38] to-[#1B9157] text-white shadow-2xl shadow-emerald-900/25 overflow-hidden flex flex-col justify-center"
+            className="relative rounded-2xl p-8 sm:p-10 bg-gradient-to-br from-[#0F3D26] via-[#145C38] to-[#1B9157] text-white shadow-2xl shadow-emerald-900/25 overflow-hidden flex flex-col justify-center"
           >
             <div className="absolute -top-16 -right-16 w-48 h-48 rounded-full bg-[#F4D03F]/25 blur-3xl" aria-hidden="true" />
-            <p className="text-xs font-black tracking-widest uppercase text-[#F4D03F] mb-6">What it gives you</p>
+            <p className="text-xs font-bold tracking-wide uppercase text-[#F4D03F] mb-6">What it gives you</p>
             <ul className="space-y-5 relative">
               {OUTCOMES.map((o) => (
                 <li key={o.label} className="flex items-center gap-4">
@@ -172,7 +172,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
                     <o.icon className="w-5 h-5 text-[#F4D03F]" />
                   </div>
                   <p className="text-lg sm:text-xl leading-tight">
-                    <span className="font-black">{o.label}</span>{" "}
+                    <span className="font-bold">{o.label}</span>{" "}
                     <span className="text-white/75 font-medium">{o.text}</span>
                   </p>
                 </li>
@@ -191,7 +191,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
             transition={{ duration: 0.6 }}
             className="space-y-6"
           >
-            <h3 className="text-3xl sm:text-4xl font-black tracking-tighter leading-tight text-neutral-900">
+            <h3 className="text-3xl sm:text-4xl font-bold tracking-tighter leading-tight text-neutral-900">
               The future of resilient agriculture starts with{" "}
               <span className="text-[#1B9157]">healthier bees.</span>
             </h3>
@@ -226,10 +226,10 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
                 transition={{ duration: 0.5, delay: i * 0.12 }}
                 className="relative"
               >
-                <span className="absolute -left-[46px] top-0 w-8 h-8 rounded-full bg-[#F4D03F] text-neutral-900 text-sm font-black flex items-center justify-center shadow-md ring-4 ring-[#FFFDF7]">
+                <span className="absolute -left-[46px] top-0 w-8 h-8 rounded-full bg-[#F4D03F] text-neutral-900 text-sm font-bold flex items-center justify-center shadow-md ring-4 ring-[#FFFDF7]">
                   {i + 1}
                 </span>
-                <p className="text-xs font-black tracking-widest uppercase text-[#1B9157] mb-1">{j.step}</p>
+                <p className="text-xs font-bold tracking-wide uppercase text-[#1B9157] mb-1">{j.step}</p>
                 <p className="text-neutral-800 font-semibold leading-relaxed">{j.text}</p>
               </motion.li>
             ))}
@@ -246,7 +246,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
                 <Sprout className="w-4 h-4" />
               </span>
               <div className="p-6 rounded-3xl bg-white/90 border border-[#1B9157]/20 shadow-sm">
-                <p className="text-lg font-black text-neutral-900 tracking-tight leading-snug">
+                <p className="text-lg font-bold text-neutral-900 tracking-tight leading-snug">
                   This is BeeYield: starting with bees, advancing Biological Intelligence, and building a more
                   resilient future for agriculture.
                 </p>

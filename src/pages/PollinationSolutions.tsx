@@ -165,7 +165,7 @@ const PollinationSolutions = () => {
               initial={{ opacity: 0, y: 20 }}
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
-              className="rounded-[2.5rem] bg-white border border-emerald-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+              className="rounded-2xl bg-white border border-emerald-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
             >
               <div className="h-2 w-full bg-[#1B9157]" />
               <div className="grid lg:grid-cols-12 gap-0 items-stretch">
@@ -181,7 +181,7 @@ const PollinationSolutions = () => {
                           />
                         </div>
                         <div>
-                          <span className="text-[11px] font-bold uppercase tracking-widest text-emerald-700 block">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 block">
                             Partner 01 · Colony Health &amp; Disease Intelligence
                           </span>
                           <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
@@ -249,7 +249,7 @@ const PollinationSolutions = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.05 }}
-              className="rounded-[2.5rem] bg-white border border-sky-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+              className="rounded-2xl bg-white border border-sky-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
             >
               <div className="h-2 w-full bg-sky-600" />
               <div className="grid lg:grid-cols-12 gap-0 items-stretch">
@@ -278,7 +278,7 @@ const PollinationSolutions = () => {
                           />
                         </div>
                         <div>
-                          <span className="text-[11px] font-bold uppercase tracking-widest text-sky-700 block">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-sky-700 block">
                             Partner 02 · Precision Hardware &amp; Data
                           </span>
                           <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
@@ -333,7 +333,7 @@ const PollinationSolutions = () => {
               whileInView={{ opacity: 1, y: 0 }}
               viewport={{ once: true }}
               transition={{ delay: 0.1 }}
-              className="rounded-[2.5rem] bg-white border border-amber-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
+              className="rounded-2xl bg-white border border-amber-200/80 shadow-[0_20px_50px_rgba(0,0,0,0.05)] overflow-hidden"
             >
               <div className="h-2 w-full bg-amber-500" />
               <div className="grid lg:grid-cols-12 gap-0 items-stretch">
@@ -345,7 +345,7 @@ const PollinationSolutions = () => {
                           <Sprout className="h-7 w-7" />
                         </div>
                         <div>
-                          <span className="text-[11px] font-bold uppercase tracking-widest text-amber-700 block">
+                          <span className="text-[11px] font-bold uppercase tracking-wide text-amber-700 block">
                             Partner 03 · Commercial Growers &amp; Community Orchards
                           </span>
                           <h3 className="text-2xl sm:text-3xl font-bold text-neutral-900 tracking-tight">
@@ -701,11 +701,11 @@ const PollinationSolutions = () => {
                   </p>
                   <div className="grid grid-cols-2 gap-3">
                     <div className="bg-stone-50 p-4 rounded-2xl border border-stone-200">
-                      <p className="text-2xl sm:text-3xl font-black text-neutral-900">21.3%</p>
+                      <p className="text-2xl sm:text-3xl font-bold text-neutral-900">21.3%</p>
                       <p className="text-xs text-neutral-600 leading-snug font-medium">Average Sub-Saharan managed colony loss</p>
                     </div>
                     <div className="bg-amber-50/80 p-4 rounded-2xl border border-amber-200">
-                      <p className="text-2xl sm:text-3xl font-black text-amber-700">42%–45%</p>
+                      <p className="text-2xl sm:text-3xl font-bold text-amber-700">42%–45%</p>
                       <p className="text-xs text-neutral-600 leading-snug font-medium">Peak seasonal loss in Kenya &amp; Uganda</p>
                     </div>
                   </div>

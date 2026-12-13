@@ -36,7 +36,7 @@ const MetricCard: React.FC<MetricCardProps> = ({
             className
         )}>
             <div className="flex items-center justify-between mb-4 shrink-0">
-                <span className="text-[10px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">
+                <span className="text-xs font-bold uppercase tracking-wide text-muted-foreground/70">
                     {displayLabel}
                 </span>
                 <div className={cn(
@@ -53,17 +53,17 @@ const MetricCard: React.FC<MetricCardProps> = ({
             
             <div className="flex-1 flex flex-col justify-end">
                 <div className="flex items-baseline gap-2">
-                    <span className="text-3xl font-black tracking-tighter text-foreground tabular-nums">
+                    <span className="text-3xl font-bold tracking-tighter text-foreground tabular-nums">
                         {value}
                     </span>
                     {trend && (
-                        <span className="text-[10px] font-black text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
+                        <span className="text-xs font-bold text-primary bg-primary/10 px-2 py-0.5 rounded-full border border-primary/20">
                             {trend}
                         </span>
                     )}
                 </div>
                 {displayDetail && (
-                    <p className="text-[10px] font-bold text-muted-foreground/60 mt-2 uppercase tracking-wider line-clamp-1">
+                    <p className="text-xs font-bold text-muted-foreground/60 mt-2 uppercase tracking-wider line-clamp-1">
                         {displayDetail}
                     </p>
                 )}

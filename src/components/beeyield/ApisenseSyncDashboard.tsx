@@ -270,7 +270,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-lg font-bold text-foreground">
                 {primaryDevice.battery_percentage}%
               </div>
-              <div className="text-[10px] text-muted-foreground">Mobile App Sync</div>
+              <div className="text-xs text-muted-foreground">Mobile App Sync</div>
             </div>
 
             <div className="rounded-2xl bg-card border border-border/60 p-3.5 space-y-1">
@@ -281,7 +281,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-lg font-bold text-foreground">
                 {primaryDevice.rssi_dbm} dBm
               </div>
-              <div className="text-[10px] text-emerald-600 dark:text-emerald-400 font-medium">Optimal BLE Range</div>
+              <div className="text-xs text-emerald-600 dark:text-emerald-400 font-medium">Optimal BLE Range</div>
             </div>
 
             <div className="rounded-2xl bg-card border border-border/60 p-3.5 space-y-1">
@@ -292,7 +292,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-lg font-bold text-foreground font-mono">
                 v{primaryDevice.hardware_version || "4.1.0"}
               </div>
-              <div className="text-[10px] text-muted-foreground">Apisense PCB</div>
+              <div className="text-xs text-muted-foreground">Apisense PCB</div>
             </div>
 
             <div className="rounded-2xl bg-card border border-border/60 p-3.5 space-y-1">
@@ -303,7 +303,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-lg font-bold text-foreground font-mono">
                 v{primaryDevice.software_version || "1.8.8"}
               </div>
-              <div className="text-[10px] text-muted-foreground">BLE Stack</div>
+              <div className="text-xs text-muted-foreground">BLE Stack</div>
             </div>
 
             <div className="rounded-2xl bg-card border border-border/60 p-3.5 space-y-1">
@@ -314,7 +314,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-xs font-bold text-foreground truncate" title={primaryDevice.last_report}>
                 {formatTimestamp(primaryDevice.last_report)}
               </div>
-              <div className="text-[10px] text-muted-foreground">Automated Sync</div>
+              <div className="text-xs text-muted-foreground">Automated Sync</div>
             </div>
 
             <div className="rounded-2xl bg-card border border-border/60 p-3.5 space-y-1">
@@ -325,7 +325,7 @@ export default function ApisenseSyncDashboard({
               <div className="text-xs font-bold text-foreground truncate" title={primaryDevice.last_measurement}>
                 {formatTimestamp(primaryDevice.last_measurement)}
               </div>
-              <div className="text-[10px] text-muted-foreground">Core Data</div>
+              <div className="text-xs text-muted-foreground">Core Data</div>
             </div>
           </div>
         </div>
@@ -370,7 +370,7 @@ export default function ApisenseSyncDashboard({
                         {device.serial_number}
                       </span>
                       {isMaster && (
-                        <span className="text-[10px] font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-primary/10 text-primary">
                           Primary
                         </span>
                       )}
@@ -382,7 +382,7 @@ export default function ApisenseSyncDashboard({
                         <button
                           type="button"
                           onClick={() => onSelectHive(device.hive_code)}
-                          className="text-[10px] text-primary hover:underline cursor-pointer ml-1"
+                          className="text-xs text-primary hover:underline cursor-pointer ml-1"
                         >
                           View Hive →
                         </button>

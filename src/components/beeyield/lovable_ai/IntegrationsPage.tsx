@@ -282,11 +282,11 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
               <div className="flex items-center gap-2">
                 <p.icon className="w-5 h-5 text-honey" />
                 <span className="font-semibold text-sm text-foreground">{p.name}</span>
-                <span className={`ml-auto px-2 py-0.5 rounded-full border text-[10px] ${s.cls}`}>{s.label}</span>
+                <span className={`ml-auto px-2 py-0.5 rounded-full border text-xs ${s.cls}`}>{s.label}</span>
               </div>
               <p className="mt-2 text-[11px] text-muted-foreground">{p.tagline}</p>
               {c?.last_sync_at && (
-                <p className="mt-1 text-[10px] text-muted-foreground/70">Last sync {new Date(c.last_sync_at).toLocaleString()}</p>
+                <p className="mt-1 text-xs text-muted-foreground/70">Last sync {new Date(c.last_sync_at).toLocaleString()}</p>
               )}
             </button>
           );
@@ -326,7 +326,7 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
           </ol>
           <div className="mt-3 flex flex-wrap gap-1.5">
             {meta.capabilities.map((c) => (
-              <span key={c} className="px-2 py-0.5 rounded-full border border-honey/30 text-honey text-[10px]">{c}</span>
+              <span key={c} className="px-2 py-0.5 rounded-full border border-honey/30 text-honey text-xs">{c}</span>
             ))}
           </div>
         </div>
@@ -341,7 +341,7 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
                 <input value={config[f.key] ?? ""} placeholder={f.placeholder}
                   onChange={(e) => setConfig({ ...config, [f.key]: e.target.value })}
                   className="w-full bg-background border border-border rounded-lg px-2 py-1.5" />
-                {f.help && <span className="block text-[10px] text-muted-foreground/70">{f.help}</span>}
+                {f.help && <span className="block text-xs text-muted-foreground/70">{f.help}</span>}
               </label>
             ))}
           </div>
@@ -359,11 +359,11 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
                 <input type="password" autoComplete="off" value={secrets[f.key] ?? ""} placeholder={f.placeholder}
                   onChange={(e) => setSecrets({ ...secrets, [f.key]: e.target.value })}
                   className="w-full bg-background border border-border rounded-lg px-2 py-1.5" />
-                {f.help && <span className="block text-[10px] text-muted-foreground/70">{f.help}</span>}
+                {f.help && <span className="block text-xs text-muted-foreground/70">{f.help}</span>}
               </label>
             ))}
           </div>
-          <p className="mt-2 text-[10px] text-muted-foreground/70">
+          <p className="mt-2 text-xs text-muted-foreground/70">
             Leave a credential blank to keep the value already stored. Values are written to a server-only table that
             browser code cannot read.
           </p>
@@ -412,7 +412,7 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
                     : <AlertCircle className={`w-3.5 h-3.5 mt-0.5 shrink-0 ${c.critical ? "text-red-400" : "text-honey"}`} />}
                   <span className="text-foreground font-medium">{c.label}</span>
                   <span className="text-muted-foreground">— {c.detail}</span>
-                  {!c.critical && !c.ok && <span className="ml-auto text-[10px] text-honey shrink-0">warning only</span>}
+                  {!c.critical && !c.ok && <span className="ml-auto text-xs text-honey shrink-0">warning only</span>}
                 </li>
               ))}
             </ul>
@@ -425,7 +425,7 @@ export default function IntegrationsPage({ isOpen = true, onClose, embedded = fa
             <div className="grid sm:grid-cols-2 md:grid-cols-4 gap-3 text-xs">
               {Object.entries(summary).map(([k, v]) => (
                 <div key={k} className="rounded-lg border border-border bg-background p-2">
-                  <p className="text-[10px] uppercase text-muted-foreground">{k}</p>
+                  <p className="text-xs uppercase text-muted-foreground">{k}</p>
                   <p className="text-sm font-semibold text-foreground break-words">{String(v)}</p>
                 </div>
               ))}

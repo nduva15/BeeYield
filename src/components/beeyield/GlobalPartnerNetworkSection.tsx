@@ -86,13 +86,13 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
           transition={{ duration: 0.7 }}
           className="max-w-4xl mx-auto text-center mb-16 space-y-5"
         >
-          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-[#1B9157]/25 text-[#1B9157] text-xs font-black tracking-wide shadow-sm backdrop-blur">
+          <span className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/80 border border-[#1B9157]/25 text-[#1B9157] text-xs font-bold tracking-wide shadow-sm backdrop-blur">
             <Globe2 className="w-3.5 h-3.5" />
             Global Partner Network
           </span>
           <h2
             id={`${id}-heading`}
-            className="text-4xl sm:text-5xl md:text-6xl font-black tracking-tighter leading-[1.02] text-neutral-900"
+            className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tighter leading-[1.02] text-neutral-900"
           >
             Building a{" "}
             <span className="relative inline-block">
@@ -118,17 +118,17 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
               whileInView="show"
               viewport={{ once: true, amount: 0.3 }}
               transition={{ duration: 0.55, delay: i * 0.12 }}
-              className="group relative flex flex-col p-7 rounded-[2rem] bg-white/90 backdrop-blur border border-neutral-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-[#1B9157]/40 transition-all duration-300"
+              className="group relative flex flex-col p-7 rounded-2xl bg-white/90 backdrop-blur border border-neutral-200/80 shadow-sm hover:shadow-xl hover:-translate-y-1 hover:border-[#1B9157]/40 transition-all duration-300"
             >
               <div className="flex items-center justify-between mb-6">
                 <div className="w-14 h-14 rounded-2xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center group-hover:bg-[#1B9157] group-hover:text-white group-hover:rotate-[-6deg] transition-all duration-300">
                   <p.icon className="w-7 h-7" />
                 </div>
-                <span className="text-[10px] font-black tracking-widest uppercase text-[#B7950B] bg-[#F4D03F]/20 px-3 py-1 rounded-full">
+                <span className="text-xs font-bold tracking-wide uppercase text-[#B7950B] bg-[#F4D03F]/20 px-3 py-1 rounded-full">
                   {p.tag}
                 </span>
               </div>
-              <h3 className="text-xl font-black tracking-tight text-neutral-900 mb-3 leading-snug">{p.title}</h3>
+              <h3 className="text-xl font-bold tracking-tight text-neutral-900 mb-3 leading-snug">{p.title}</h3>
               <p className="text-sm text-neutral-600 leading-relaxed mb-6">{p.text}</p>
               <ul className="mt-auto space-y-2.5 pt-5 border-t border-dashed border-neutral-200">
                 {p.points.map((pt) => (
@@ -154,7 +154,7 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
             transition={{ duration: 0.7 }}
             className="relative"
           >
-            <div className="relative rounded-[2.5rem] overflow-hidden shadow-2xl shadow-emerald-900/15 aspect-[3/2]">
+            <div className="relative rounded-2xl overflow-hidden shadow-2xl shadow-emerald-900/15 aspect-[3/2]">
               <img
                 src={RESEARCH_LAB}
                 alt="Researcher examining a honeybee brood frame and honey samples in a university laboratory"
@@ -168,7 +168,7 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
               transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
               className="absolute -bottom-6 left-6 right-6 sm:right-auto sm:max-w-sm p-4 rounded-2xl bg-white/95 backdrop-blur border border-neutral-200 shadow-xl"
             >
-              <p className="text-[10px] font-black tracking-widest uppercase text-[#1B9157] mb-2">Joint research focus</p>
+              <p className="text-xs font-bold tracking-wide uppercase text-[#1B9157] mb-2">Joint research focus</p>
               <div className="flex flex-wrap gap-2">
                 {RESEARCH_FOCUS.map((r) => (
                   <span key={r.label} className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-neutral-100 text-xs font-bold text-neutral-800">
@@ -188,7 +188,7 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
             transition={{ duration: 0.6, delay: 0.15 }}
             className="space-y-6 pt-8 lg:pt-0"
           >
-            <h3 className="text-3xl sm:text-4xl font-black tracking-tighter leading-tight text-neutral-900">
+            <h3 className="text-3xl sm:text-4xl font-bold tracking-tighter leading-tight text-neutral-900">
               Science in the lab, <span className="text-[#1B9157]">proof in the field.</span>
             </h3>
             <p className="text-neutral-600 leading-relaxed text-base sm:text-lg">

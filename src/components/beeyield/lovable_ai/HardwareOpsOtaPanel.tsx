@@ -187,7 +187,7 @@ export const HardwareOpsOtaPanel: React.FC<HardwareOpsOtaPanelProps> = ({
                       <p className="text-[11px] text-slate-500">Hive: {node.hive_id}</p>
                     </div>
                     <span
-                      className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${badge.cls}`}
+                      className={`rounded-full border px-2 py-0.5 text-xs font-bold ${badge.cls}`}
                     >
                       {badge.label}
                     </span>
@@ -252,7 +252,7 @@ export const HardwareOpsOtaPanel: React.FC<HardwareOpsOtaPanelProps> = ({
               <dd className="font-mono font-bold text-slate-900">
                 {ota.active_version ?? "Unconfigured"}
               </dd>
-              <dd className="truncate font-mono text-[10px] text-slate-400">
+              <dd className="truncate font-mono text-xs text-slate-400">
                 {ota.active_sha256 ? `sha256:${ota.active_sha256.slice(0, 12)}…` : "sha256:—"}
               </dd>
             </div>
@@ -261,7 +261,7 @@ export const HardwareOpsOtaPanel: React.FC<HardwareOpsOtaPanelProps> = ({
               <dd className="font-mono font-bold text-amber-800">
                 {ota.canary_version ?? "None"}
               </dd>
-              <dd className="font-mono text-[10px] text-slate-500">{ota.canary_status}</dd>
+              <dd className="font-mono text-xs text-slate-500">{ota.canary_status}</dd>
             </div>
             <div className="rounded-lg border border-slate-200 bg-white p-2.5">
               <dt className="text-[11px] text-slate-500">p95 Latency (ms)</dt>

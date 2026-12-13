@@ -64,7 +64,7 @@ function getFallbackWeather(lat: number, lon: number): LiveWeatherData {
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="flex items-center justify-between gap-4 py-2 border-b border-border/60 last:border-b-0">
-            <span className="text-[10px] font-black text-muted-foreground/70 uppercase tracking-wider">{label}</span>
+            <span className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">{label}</span>
             <span className="text-[11px] font-bold text-foreground break-all text-right">{value}</span>
         </div>
     );
@@ -582,7 +582,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 <div className="lg:col-span-4 space-y-3.5 sm:space-y-6">
                     <div className={cn(glass.section, "p-3.5 sm:p-5 bg-white")}>
                         <div className="flex items-center gap-3 mb-4">
-                            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 font-black shadow-sm">
+                            <div className="w-12 h-12 rounded-2xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 font-bold shadow-sm">
                                 <Hexagon className="w-6 h-6 text-amber-600" />
                             </div>
                             <div>
@@ -642,8 +642,8 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             <v.icon className="w-5 h-5 text-amber-600" />
                                         </div>
                                         <div className="min-w-0">
-                                            <div className="font-black text-[11px] tracking-tight text-neutral-900 truncate group-hover:text-amber-700 transition-colors">{v.label}</div>
-                                            <div className="text-[10px] text-neutral-500 truncate">{v.sub}</div>
+                                            <div className="font-bold text-[11px] tracking-tight text-neutral-900 truncate group-hover:text-amber-700 transition-colors">{v.label}</div>
+                                            <div className="text-xs text-neutral-500 truncate">{v.sub}</div>
                                         </div>
                                     </div>
                                 </button>
@@ -673,9 +673,9 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <ClipboardList className="w-4 h-4 sm:w-5 sm:h-5" />
                                 </div>
                                 <div className="min-w-0">
-                                    <h3 className="text-sm sm:text-base font-black text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
+                                    <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-1.5 sm:gap-2 truncate">
                                         Hive Inspections & Colony Diagnostics
-                                        <span className="text-[9px] sm:text-[10px] font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0">
+                                        <span className="text-[11px] sm:text-xs font-bold px-1.5 sm:px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 shrink-0">
                                             {loadedHives.length} Verified Colonies
                                         </span>
                                     </h3>
@@ -713,11 +713,11 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                         className="rounded-2xl border border-neutral-200/80 bg-neutral-50/50 hover:border-amber-300 hover:bg-amber-50/30 active:scale-[0.99] transition-all p-4 space-y-1 text-left cursor-pointer"
                                     >
                                         <div className="flex items-center justify-between">
-                                            <span className="text-[10px] uppercase tracking-wide font-bold text-neutral-500">{s.label}</span>
+                                            <span className="text-xs uppercase tracking-wide font-bold text-neutral-500">{s.label}</span>
                                             <s.icon className={cn("w-4 h-4", s.tone)} />
                                         </div>
-                                        <p className={cn("text-lg sm:text-2xl font-black tracking-tight", s.tone)}>{s.value}</p>
-                                        <p className="text-[10px] text-neutral-500 font-medium">{s.desc}</p>
+                                        <p className={cn("text-lg sm:text-2xl font-bold tracking-tight", s.tone)}>{s.value}</p>
+                                        <p className="text-xs text-neutral-500 font-medium">{s.desc}</p>
                                     </button>
                                 ))}
                             </div>
@@ -770,16 +770,16 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                 >
                                                     <div className="flex items-center justify-between gap-2 mb-2">
                                                         <div className="flex items-center gap-1.5 min-w-0">
-                                                            <span className="font-mono font-black text-xs text-neutral-900 group-hover:text-amber-700 transition-colors truncate">
+                                                            <span className="font-mono font-bold text-xs text-neutral-900 group-hover:text-amber-700 transition-colors truncate">
                                                                 {hiveCode}
                                                             </span>
                                                             {r.isFrameSense && (
-                                                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[9px] font-bold shrink-0">
+                                                                <span className="px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 text-[11px] font-bold shrink-0">
                                                                     FrameSense
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <span className={cn("px-2 py-0.5 rounded-full text-[10px] font-bold border shrink-0", badgeClass)}>
+                                                        <span className={cn("px-2 py-0.5 rounded-full text-xs font-bold border shrink-0", badgeClass)}>
                                                             {health}
                                                         </span>
                                                     </div>
@@ -811,7 +811,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                             </p>
                                                         )}
                                                     </div>
-                                                    <div className="mt-2.5 pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px] text-neutral-500 font-mono">
+                                                    <div className="mt-2.5 pt-2 border-t border-neutral-100 flex items-center justify-between text-xs text-neutral-500 font-mono">
                                                         <span>{dateStr}</span>
                                                         <span className="text-amber-700 font-bold group-hover:underline">Inspect Hive →</span>
                                                     </div>
@@ -851,11 +851,11 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="border-b border-neutral-200/90 bg-neutral-50/70 px-3 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-6">
                                 <div className="space-y-1 min-w-0">
-                                    <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-amber-300 bg-amber-50 px-2 sm:px-3 py-0.5 sm:py-1 text-[9px] sm:text-[10px] font-black uppercase tracking-[0.16em] text-amber-800">
+                                    <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-amber-300 bg-amber-50 px-2 sm:px-3 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-amber-800">
                                         <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
                                         Open-Meteo Live API Weather
                                     </div>
-                                    <h3 className="text-base sm:text-xl md:text-2xl font-black tracking-tight text-neutral-900 flex items-center gap-2 truncate">
+                                    <h3 className="text-base sm:text-xl md:text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2 truncate">
                                         {primaryApiary?.name || (user ? 'Local Apiary' : 'Apiary Station')} Microclimate
                                     </h3>
                                     <p className="text-xs text-neutral-500 font-medium flex items-center gap-1">
@@ -883,7 +883,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
                                     {/* Inspection Window Readiness */}
                                     {weather && (
-                                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 h-9 text-[10px] sm:text-[11px] font-bold text-emerald-700 shadow-xs whitespace-nowrap shrink-0">
+                                        <div className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 h-9 text-xs sm:text-[11px] font-bold text-emerald-700 shadow-xs whitespace-nowrap shrink-0">
                                             <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                                             {weather.currentTemp >= 14 && weather.currentTemp <= 36 ? 'Optimal For Inspections' : 'Check Field Conditions'}
                                         </div>
@@ -915,7 +915,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             </div>
                                             <div className="min-w-0">
                                                 <div className="flex flex-wrap items-baseline gap-1.5 sm:gap-2">
-                                                    <span className="text-3xl sm:text-4xl md:text-5xl font-black tracking-tight text-neutral-900">
+                                                    <span className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight text-neutral-900">
                                                         {weather?.currentTemp !== undefined ? `${weather.currentTemp}°C` : '—'}
                                                     </span>
                                                     <span className="text-[11px] sm:text-xs font-bold text-neutral-500 whitespace-nowrap">
@@ -938,7 +938,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
                                     {/* Hourly Microclimate Forecast Pills */}
                                     <div className="space-y-1.5 pt-2 border-t border-neutral-100">
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-neutral-500">
+                                        <p className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                                             Hourly Microclimate Forecast
                                         </p>
                                         <div className="flex sm:grid sm:grid-cols-6 gap-2 overflow-x-auto pb-1.5 -mx-1 px-1 no-scrollbar touch-pan-x">
@@ -946,11 +946,11 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                 const { Icon } = getWeatherMeta(slot.code);
                                                 return (
                                                     <div key={idx} className="flex flex-col items-center gap-1 text-center py-2 px-2.5 sm:px-1 rounded-xl bg-neutral-50 border border-neutral-200/80 shadow-xs min-w-[58px] sm:min-w-0 shrink-0 sm:shrink">
-                                                        <span className="text-[10px] font-semibold text-neutral-500 whitespace-nowrap">
+                                                        <span className="text-xs font-semibold text-neutral-500 whitespace-nowrap">
                                                             {slot.time}
                                                         </span>
                                                         <Icon className="w-4 h-4 text-amber-500 shrink-0" />
-                                                        <span className="text-xs font-black text-neutral-900 whitespace-nowrap">
+                                                        <span className="text-xs font-bold text-neutral-900 whitespace-nowrap">
                                                             {slot.temp}°
                                                         </span>
                                                     </div>
@@ -964,10 +964,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 <div className="md:col-span-5 rounded-2xl border border-neutral-200/90 bg-white p-3.5 sm:p-5 shadow-xs flex flex-col justify-between space-y-3">
                                     <div>
                                         <div className="flex items-center justify-between mb-2">
-                                            <h4 className="text-xs font-black uppercase tracking-wider text-neutral-500">
+                                            <h4 className="text-xs font-bold uppercase tracking-wider text-neutral-500">
                                                 5-Day Weather Outlook
                                             </h4>
-                                            <span className="text-[10px] text-neutral-400 font-mono">
+                                            <span className="text-xs text-neutral-400 font-mono">
                                                 Updated {weather?.lastUpdated || 'Just now'}
                                             </span>
                                         </div>
@@ -1046,10 +1046,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center">
                                         <card.icon className="w-5 h-5 text-amber-600" />
                                     </div>
-                                    <span className="text-[10px] font-black text-neutral-500 uppercase tracking-tight">{card.label}</span>
+                                    <span className="text-xs font-bold text-neutral-500 uppercase tracking-tight">{card.label}</span>
                                 </div>
-                                <div className="text-2xl font-black tracking-tight text-neutral-900">{card.value}</div>
-                                <p className="text-[10px] text-neutral-500 mt-1">{card.hint}</p>
+                                <div className="text-2xl font-bold tracking-tight text-neutral-900">{card.value}</div>
+                                <p className="text-xs text-neutral-500 mt-1">{card.hint}</p>
                             </div>
                         ))}
                     </div>
@@ -1070,7 +1070,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     </p>
                                 </div>
                             </div>
-                            <button onClick={() => onTabChange('places')} className={cn(glass.btnSecondary, "h-8 px-3 text-[10px] bg-white")}>
+                            <button onClick={() => onTabChange('places')} className={cn(glass.btnSecondary, "h-8 px-3 text-xs bg-white")}>
                                 View
                             </button>
                         </div>
@@ -1090,15 +1090,15 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             >
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div>
-                                                        <div className="font-black text-xs tracking-tight text-neutral-900 group-hover:text-amber-700 transition-colors">
+                                                        <div className="font-bold text-xs tracking-tight text-neutral-900 group-hover:text-amber-700 transition-colors">
                                                             {a.name}
                                                         </div>
-                                                        <div className="text-[10px] text-neutral-500 mt-0.5 flex items-center gap-1.5">
+                                                        <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5">
                                                             <MapPin className="w-3 h-3 text-neutral-400" />
                                                             <span>{a.location_name || 'Location recorded'}</span>
                                                         </div>
                                                     </div>
-                                                    <span className="text-amber-700 font-black text-xs px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/60 flex-shrink-0">
+                                                    <span className="text-amber-700 font-bold text-xs px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/60 flex-shrink-0">
                                                         {count} {count === 1 ? 'Hive' : 'Hives'}
                                                     </span>
                                                 </div>
@@ -1108,7 +1108,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             {apiaryHives.length > 0 ? (
                                                 <div className="mt-2.5 pt-2.5 border-t border-neutral-100">
                                                     <div className="flex items-center justify-between mb-1.5">
-                                                        <span className="text-[9px] font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1">
+                                                        <span className="text-[11px] font-bold uppercase tracking-wider text-neutral-400 flex items-center gap-1">
                                                             <Hexagon className="w-2.5 h-2.5 text-amber-500" /> User Colonies
                                                         </span>
                                                         <button
@@ -1116,7 +1116,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                                 e.stopPropagation();
                                                                 onTabChange('inspections');
                                                             }}
-                                                            className="text-[9px] font-bold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
+                                                            className="text-[11px] font-bold text-amber-700 hover:text-amber-800 hover:underline cursor-pointer"
                                                         >
                                                             Inspect all →
                                                         </button>
@@ -1131,7 +1131,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                                         e.stopPropagation();
                                                                         onTabChange('inspections', code);
                                                                     }}
-                                                                    className="inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-md bg-neutral-50 hover:bg-amber-50 text-neutral-800 hover:text-amber-900 border border-neutral-200/90 hover:border-amber-300 transition-all cursor-pointer"
+                                                                    className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-neutral-50 hover:bg-amber-50 text-neutral-800 hover:text-amber-900 border border-neutral-200/90 hover:border-amber-300 transition-all cursor-pointer"
                                                                     title={`${code} • Click to inspect colony`}
                                                                 >
                                                                     <Hexagon className="w-2.5 h-2.5 text-amber-600" />
@@ -1145,7 +1145,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                                     e.stopPropagation();
                                                                     onTabChange('inspections');
                                                                 }}
-                                                                className="text-[9px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer"
+                                                                className="text-[11px] font-bold px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100 cursor-pointer"
                                                             >
                                                                 +{apiaryHives.length - 8} more
                                                             </button>
@@ -1153,7 +1153,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                     </div>
                                                 </div>
                                             ) : (
-                                                <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-[10px]">
+                                                <div className="mt-2 pt-2 border-t border-neutral-100 flex items-center justify-between text-xs">
                                                     <span className="text-neutral-400">0 hives mapped to this site</span>
                                                     <button
                                                         onClick={(e) => {
@@ -1172,7 +1172,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             ) : (
                                 <div className="py-6 text-center text-neutral-400">
                                     <p className="text-xs font-medium">No apiaries registered yet</p>
-                                    <button onClick={() => onTabChange('places')} className="mt-2 text-[10px] text-amber-700 font-bold hover:underline">
+                                    <button onClick={() => onTabChange('places')} className="mt-2 text-xs text-amber-700 font-bold hover:underline">
                                         + Create First Apiary
                                     </button>
                                 </div>
@@ -1194,7 +1194,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <p className="text-[11px] text-muted-foreground">{loadedHives.length} Langstroth colonies</p>
                                 </div>
                             </div>
-                            <button onClick={() => onTabChange('inspections')} className={cn(glass.btnSecondary, "h-8 px-3 text-[10px] bg-white")}>
+                            <button onClick={() => onTabChange('inspections')} className={cn(glass.btnSecondary, "h-8 px-3 text-xs bg-white")}>
                                 Inspect
                             </button>
                         </div>
@@ -1205,10 +1205,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     onClick={() => onTabChange('inspections')}
                                     className="bg-white border border-neutral-200/90 rounded-xl p-3 cursor-pointer hover:border-amber-300 hover:bg-neutral-50 transition-all shadow-xs group"
                                 >
-                                    <div className="font-black text-[11px] tracking-tight text-neutral-900 truncate group-hover:text-amber-700 transition-colors">
+                                    <div className="font-bold text-[11px] tracking-tight text-neutral-900 truncate group-hover:text-amber-700 transition-colors">
                                         {h.hive_code || (h as any).name || 'Colony'} {h.hive_type ? `(${h.hive_type})` : ''}
                                     </div>
-                                    <div className="text-[10px] text-emerald-600 font-semibold truncate flex items-center gap-1">
+                                    <div className="text-xs text-emerald-600 font-semibold truncate flex items-center gap-1">
                                         <ShieldCheck className="w-3 h-3 inline" /> {(h as any).health_status || "Active"}
                                     </div>
                                 </div>
@@ -1230,7 +1230,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <p className="text-[11px] text-muted-foreground">{batches.length} verified batches</p>
                                 </div>
                             </div>
-                            <button onClick={() => onTabChange('harvests')} className={cn(glass.btnSecondary, "h-8 px-3 text-[10px] bg-white")}>
+                            <button onClick={() => onTabChange('harvests')} className={cn(glass.btnSecondary, "h-8 px-3 text-xs bg-white")}>
                                 Open
                             </button>
                         </div>
@@ -1243,8 +1243,8 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                         className="bg-white border border-neutral-200/90 rounded-xl p-3 flex items-center justify-between shadow-xs cursor-pointer hover:border-amber-300 hover:bg-neutral-50 transition-all"
                                     >
                                         <div>
-                                            <div className="font-black text-[11px] tracking-tight text-neutral-900">{b.batch_code || b.id}</div>
-                                            <div className="text-[10px] text-neutral-500">{b.honey_type || (b as any).floral_source || 'Raw Honey'}</div>
+                                            <div className="font-bold text-[11px] tracking-tight text-neutral-900">{b.batch_code || b.id}</div>
+                                            <div className="text-xs text-neutral-500">{b.honey_type || (b as any).floral_source || 'Raw Honey'}</div>
                                         </div>
                                         <span className="text-xs font-bold text-amber-700">
                                             {Number((b as any).total_weight_kg ?? b.quantity_kg ?? 0).toFixed(1)} KG
@@ -1256,7 +1256,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <p className="text-xs font-medium">No traceability batches logged yet</p>
                                     <button
                                         onClick={() => onTabChange('harvests')}
-                                        className="mt-2 text-[10px] text-amber-700 font-bold hover:underline"
+                                        className="mt-2 text-xs text-amber-700 font-bold hover:underline"
                                     >
                                         + Create Batch from Harvest
                                     </button>

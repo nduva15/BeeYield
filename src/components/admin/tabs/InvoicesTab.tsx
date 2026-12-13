@@ -56,7 +56,7 @@ export function InvoicesTab() {
             cancelled: 'bg-muted text-muted-foreground border-border',
         };
         return (
-            <Badge variant="outline" className={cn("text-[10px] font-semibold px-2 py-0.5 rounded-md capitalize", styles[norm] || 'bg-muted text-muted-foreground border-border')}>
+            <Badge variant="outline" className={cn("text-xs font-semibold px-2 py-0.5 rounded-md capitalize", styles[norm] || 'bg-muted text-muted-foreground border-border')}>
                 {status || 'Unpaid'}
             </Badge>
         );

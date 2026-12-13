@@ -7,11 +7,11 @@ export const PageLoader: React.FC = () => (
             <img src="/logo.png" alt="BeeYield" className="h-16 w-16 object-contain relative z-10" />
         </div>
         <div className="text-center">
-            <h2 className="text-xl font-black text-beeyield-green tracking-tight">BeeYield</h2>
+            <h2 className="text-xl font-bold text-beeyield-green tracking-tight">BeeYield</h2>
             <div className="mt-4 flex gap-1 justify-center">
-                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold animate-bounce [animation-delay:-0.3s]" />
-                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold animate-bounce [animation-delay:-0.15s]" />
-                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold animate-bounce" />
+                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold [animation-delay:-0.3s]" />
+                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold [animation-delay:-0.15s]" />
+                <div className="w-1.5 h-1.5 rounded-full bg-beeyield-gold" />
             </div>
         </div>
     </div>

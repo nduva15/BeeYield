@@ -77,7 +77,7 @@ const fadeUp = (delay = 0) => ({
 
 const SectionHeader = ({ badge, title, highlight, intro }: { badge: string; title: string; highlight: string; intro?: string }) => (
   <div className="text-center max-w-3xl mx-auto mb-14">
-    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-5 py-2 font-semibold text-[10px] uppercase tracking-wider rounded-full">
+    <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-5 px-5 py-2 font-semibold text-xs uppercase tracking-wider rounded-full">
       {badge}
     </Badge>
     <h2 className="text-3xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-4">
@@ -122,7 +122,7 @@ const PrecisionPollination = () => {
         <div className="container mx-auto px-4 relative z-10">
           <div className="max-w-4xl mx-auto text-center flex flex-col items-center">
             <motion.img initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} src={LOGO} alt="BeeYield Logo" className="h-20 md:h-28 w-auto mb-10 drop-shadow-2xl" />
-            <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-[10px] rounded-full backdrop-blur-sm">
+            <Badge className="mb-6 bg-amber-500/10 text-amber-700 border-amber-200 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
               In-Hive Technology
             </Badge>
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
@@ -151,7 +151,7 @@ const PrecisionPollination = () => {
           />
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
             {PROBLEMS.map((p, i) => (
-              <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-8 bg-neutral-50 rounded-[2rem] border border-neutral-100">
+              <motion.div key={p.title} {...fadeUp(i * 0.1)} className="p-8 bg-neutral-50 rounded-2xl border border-neutral-100">
                 <div className="h-12 w-12 rounded-2xl bg-amber-50 text-amber-700 flex items-center justify-center mb-6">
                   <p.icon className="h-6 w-6" />
                 </div>
@@ -175,7 +175,7 @@ const PrecisionPollination = () => {
           <BeeMathGraphic />
           <div className="grid md:grid-cols-3 gap-6 mt-14">
             {POLLINATION_ADVANTAGES.map((adv, i) => (
-              <motion.div key={adv.title} {...fadeUp(i * 0.1)} className="p-8 bg-white rounded-[2rem] border border-neutral-100 shadow-sm">
+              <motion.div key={adv.title} {...fadeUp(i * 0.1)} className="p-8 bg-white rounded-2xl border border-neutral-100 shadow-sm">
                 <div className="h-12 w-12 rounded-2xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center mb-6">
                   <adv.icon className="h-6 w-6" />
                 </div>
@@ -245,7 +245,7 @@ const PrecisionPollination = () => {
               </motion.div>
             ))}
           </div>
-          <div className="max-w-3xl mx-auto bg-white rounded-[2rem] border border-neutral-200/80 p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
+          <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-neutral-200/80 p-8 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
             <img src={TIMOTHY_PHOTO} alt="Timothy Nduva" className="w-16 h-16 rounded-full object-cover border-2 border-emerald-500 shrink-0" />
             <div className="text-center sm:text-left">
               <p className="text-xl font-bold text-neutral-900 italic leading-relaxed flex gap-2">
@@ -273,7 +273,7 @@ const PrecisionPollination = () => {
       {/* ═══ CONTACT ═══ */}
       <section className="py-24 bg-neutral-50" id="in-hive-form">
         <div className="container mx-auto px-4">
-          <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-[3rem] shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
+          <div className="max-w-2xl mx-auto bg-white p-10 md:p-14 rounded-2xl shadow-[0_24px_64px_rgba(0,0,0,0.04)] border border-neutral-100">
             <PollinationContactForm
               type="in_hive"
               title="Try BeeYield In-Hive in your apiary"

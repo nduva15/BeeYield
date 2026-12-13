@@ -146,11 +146,11 @@ const BlogPost = () => {
                             <div className="absolute bottom-0 left-0 w-80 h-80 bg-emerald-400/10 rounded-full blur-[90px] -ml-32 -mb-32 pointer-events-none" />
                             
                             <div className="relative z-10 space-y-6">
-                                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-xl text-beeyield-gold text-xs font-black uppercase tracking-widest border border-white/5 shadow-inner">
-                                    <span className="w-2.5 h-2.5 rounded-full bg-beeyield-gold animate-ping" />
+                                <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-white/10 backdrop-blur-xl text-beeyield-gold text-xs font-bold uppercase tracking-wide border border-white/5 shadow-inner">
+                                    <span className="w-2.5 h-2.5 rounded-full bg-beeyield-gold" />
                                     Empowering Sustainable Agriculture
                                 </div>
-                                <h3 className="text-3xl md:text-4xl font-black tracking-tighter leading-none text-white">
+                                <h3 className="text-3xl md:text-4xl font-bold tracking-tighter leading-none text-white">
                                     Ready to Optimize Your <span className="text-beeyield-gold">Pollination Strategy?</span>
                                 </h3>
                                 <p className="text-white/80 max-w-2xl text-base md:text-lg leading-relaxed font-medium">
@@ -164,7 +164,7 @@ const BlogPost = () => {
                                         </Button>
                                     </Link>
                                     <Link to="/pollination-request">
-                                        <Button variant="outline" className="border-white/25 hover:bg-white/15 text-white font-black px-8 py-6 rounded-2xl hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 text-base bg-white/5 backdrop-blur-md">
+                                        <Button variant="outline" className="border-white/25 hover:bg-white/15 text-white font-bold px-8 py-6 rounded-2xl hover:scale-[1.03] active:scale-[0.97] transition-all duration-300 text-base bg-white/5 backdrop-blur-md">
                                             Request Pollination
                                         </Button>
                                     </Link>

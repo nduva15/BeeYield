@@ -102,7 +102,7 @@ export const FarmerHarvestsBatchesDialog: React.FC<FarmerHarvestsBatchesDialogPr
                                     {target.farmer?.occupationLabel && (
                                         <Badge
                                             variant="outline"
-                                            className="text-[10px] font-semibold px-2 py-0 border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300"
+                                            className="text-xs font-semibold px-2 py-0 border-[#1B9157]/30 bg-[#1B9157]/10 text-[#1B9157] dark:text-emerald-300"
                                         >
                                             {target.farmer.occupationLabel}
                                         </Badge>
@@ -162,7 +162,7 @@ export const FarmerHarvestsBatchesDialog: React.FC<FarmerHarvestsBatchesDialogPr
                                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-foreground">
                                         Harvests ({filteredHarvests.length})
                                     </h3>
-                                    <p className="text-[10px] text-muted-foreground">Recorded extractions for this farmer</p>
+                                    <p className="text-xs text-muted-foreground">Recorded extractions for this farmer</p>
                                 </div>
                             </div>
                             <span className="text-xs font-mono font-extrabold text-[#1B9157] dark:text-emerald-400 tabular-nums">
@@ -238,7 +238,7 @@ export const FarmerHarvestsBatchesDialog: React.FC<FarmerHarvestsBatchesDialogPr
                                     <h3 className="text-xs font-extrabold uppercase tracking-wider text-foreground">
                                         Batches ({filteredBatches.length})
                                     </h3>
-                                    <p className="text-[10px] text-muted-foreground">Traceability &amp; verified honey batches</p>
+                                    <p className="text-xs text-muted-foreground">Traceability &amp; verified honey batches</p>
                                 </div>
                             </div>
                             <span className="text-xs font-mono font-extrabold text-amber-600 dark:text-amber-400 tabular-nums">

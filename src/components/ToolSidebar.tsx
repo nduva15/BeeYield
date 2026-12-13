@@ -93,7 +93,7 @@ export default function ToolSidebar({
           )}
           {filtered.map((g) => (
             <div key={g.label}>
-              <p className="px-2 mb-1 text-[10px] uppercase tracking-wide text-honey/80">
+              <p className="px-2 mb-1 text-xs uppercase tracking-wide text-honey/80">
                 {g.label}
               </p>
               <div className="space-y-0.5">

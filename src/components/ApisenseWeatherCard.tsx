@@ -163,7 +163,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
       {/* Top Banner on Hover Cue */}
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div className="flex items-center gap-2.5">
-          <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-800 dark:text-amber-400 font-black shadow-sm group-hover:scale-105 transition-transform">
+          <div className="w-10 h-10 rounded-2xl bg-amber-100 dark:bg-amber-950/60 flex items-center justify-center text-amber-800 dark:text-amber-400 font-bold shadow-sm group-hover:scale-105 transition-transform">
             <MapPin className="w-5 h-5 text-amber-600 dark:text-amber-400 pointer-events-none select-none" />
           </div>
           <div>
@@ -200,7 +200,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-black tracking-tight text-stone-900 dark:text-stone-100">
+                <span className="text-3xl sm:text-4xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
                   {effectiveWeather.currentTemp !== undefined ? `${effectiveWeather.currentTemp}°C` : "—"}
                 </span>
                 <span className="text-xs text-stone-500 dark:text-stone-400 font-medium whitespace-nowrap">
@@ -221,7 +221,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-[10px] text-stone-500 dark:text-stone-400">
+        <div className="flex items-center justify-between pt-2 border-t border-stone-100 dark:border-stone-800 text-xs text-stone-500 dark:text-stone-400">
           <span className="flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {effectiveWeather.source || "Weather API Live"}
@@ -232,7 +232,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
 
       {/* Hourly Weather Forecast */}
       <div className="space-y-1.5">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
           Hourly Microclimate Forecast
         </p>
         <div
@@ -247,9 +247,9 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
                   key={idx}
                   className="flex flex-col items-center gap-1 text-center flex-1 min-w-[56px] py-1.5 px-1 rounded-xl bg-white/60 dark:bg-stone-900/40 border border-stone-200/60 dark:border-stone-800/60 shrink-0"
                 >
-                  <span className="text-[10px] font-medium text-stone-500 dark:text-stone-400 whitespace-nowrap">{slot.time}</span>
+                  <span className="text-xs font-medium text-stone-500 dark:text-stone-400 whitespace-nowrap">{slot.time}</span>
                   <Icon className="w-4 h-4 text-amber-500 dark:text-amber-400 pointer-events-none select-none shrink-0" />
-                  <span className="text-xs font-black text-stone-800 dark:text-stone-200 whitespace-nowrap">{slot.temp}°</span>
+                  <span className="text-xs font-bold text-stone-800 dark:text-stone-200 whitespace-nowrap">{slot.temp}°</span>
                 </div>
               );
             })}
@@ -259,7 +259,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
 
       {/* 5-Day Temperature Forecast */}
       <div className="space-y-2 pt-1 border-t border-stone-200 dark:border-stone-800">
-        <p className="text-[10px] font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
+        <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
           5-Day Forecast
         </p>
         {(effectiveWeather.daily || []).map((dayItem, dIdx) => {
@@ -330,7 +330,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
               <Trash2 className="w-3 h-3 pointer-events-none select-none" /> Delete
             </button>
           )}
-          <span className="text-[10px] font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 pointer-events-none select-none">
+          <span className="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1 bg-emerald-50 dark:bg-emerald-950/40 px-2 py-0.5 rounded-full border border-emerald-200 dark:border-emerald-900/40 pointer-events-none select-none">
             View Details <ChevronRight className="w-3 h-3 pointer-events-none select-none" />
           </span>
         </div>

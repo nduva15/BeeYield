@@ -643,7 +643,7 @@ const FlightMapView: React.FC = () => {
                             <span>{flightArea?.apiary?.name || 'Monitoring Site'}</span>
                             <span className="text-muted-foreground font-normal">· {flightArea?.apiary?.location_name || 'Active Perimeter'}</span>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
                             GPS LOCKED
                         </span>
                     </div>
@@ -755,7 +755,7 @@ const FlightMapView: React.FC = () => {
                                 <CloudSun className="w-4 h-4 text-honey" />
                                 Live Data & Weather
                             </h3>
-                            <span className={cn('px-2 py-0.5 rounded-full text-[10px] font-bold border', flightArea?.weather?.available ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20')}>
+                            <span className={cn('px-2 py-0.5 rounded-full text-xs font-bold border', flightArea?.weather?.available ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20')}>
                                 {flightArea?.weather?.available ? 'ONLINE' : 'OFFLINE'}
                             </span>
                         </div>
@@ -766,7 +766,7 @@ const FlightMapView: React.FC = () => {
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Thermometer className="w-3 h-3 text-orange-400" /> Temp
                                 </div>
                                 <div className="font-display text-lg font-bold text-foreground mt-1">
@@ -774,7 +774,7 @@ const FlightMapView: React.FC = () => {
                                 </div>
                             </div>
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Droplets className="w-3 h-3 text-blue-400" /> Humidity
                                 </div>
                                 <div className="font-display text-lg font-bold text-foreground mt-1">
@@ -782,7 +782,7 @@ const FlightMapView: React.FC = () => {
                                 </div>
                             </div>
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Sun className="w-3 h-3 text-amber-400" /> UV Index
                                 </div>
                                 <div className="font-display text-lg font-bold text-foreground mt-1">
@@ -790,7 +790,7 @@ const FlightMapView: React.FC = () => {
                                 </div>
                             </div>
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
-                                <div className="text-[10px] uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Wind className="w-3 h-3 text-emerald-400" /> Condition
                                 </div>
                                 <div className="font-display text-sm font-bold text-foreground truncate mt-1.5">
@@ -909,12 +909,12 @@ const FlightMapView: React.FC = () => {
                                         />
                                         <div className="min-w-0">
                                             <div className="font-bold text-xs text-foreground truncate">{hive.name}</div>
-                                            <div className="text-[10px] text-muted-foreground font-mono">
+                                            <div className="text-xs text-muted-foreground font-mono">
                                                 {Number(hive.latitude).toFixed(4)}, {Number(hive.longitude).toFixed(4)}
                                             </div>
                                         </div>
                                     </div>
-                                    <span className={cn('rounded-md border px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider', statusTone(hive.status))}>
+                                    <span className={cn('rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-wider', statusTone(hive.status))}>
                                         {hive.status}
                                     </span>
                                 </label>

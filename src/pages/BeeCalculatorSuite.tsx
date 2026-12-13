@@ -15,11 +15,11 @@ type FeedRatio = '1:1' | '2:1';
 
 const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void }) => (
     <label className="space-y-2">
-        <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{label}</span>
+        <span className="text-xs font-bold uppercase tracking-wide text-gray-500">{label}</span>
         <div className="rounded-2xl border border-gray-100 bg-[#F9F7F2] px-4 py-3">
             <div className="flex items-center justify-between gap-3">
-                <input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-lg font-black text-[#1A1A1A] outline-none" />
-                {suffix && <span className="text-[10px] font-black uppercase tracking-widest text-gray-400">{suffix}</span>}
+                <input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-lg font-bold text-[#1A1A1A] outline-none" />
+                {suffix && <span className="text-xs font-bold uppercase tracking-wide text-gray-400">{suffix}</span>}
             </div>
         </div>
     </label>
@@ -28,8 +28,8 @@ const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { l
 const RangeField = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => (
     <label className="space-y-3">
         <div className="flex items-center justify-between gap-3">
-            <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{label}</span>
-            <span className="text-[10px] font-black text-[#1B9157]">{Math.round(value * 100)}%</span>
+            <span className="text-xs font-bold uppercase tracking-wide text-gray-500">{label}</span>
+            <span className="text-xs font-bold text-[#1B9157]">{Math.round(value * 100)}%</span>
         </div>
         <input type="range" min="0.2" max="1" step="0.05" value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-[#1B9157]" />
     </label>
@@ -102,7 +102,7 @@ const BeeCalculatorSuite = () => {
                 label="Universal Calculator Suite"
                 title={<>Precision <span className="text-[#F4D03F]">Forecasting</span></>}
                 subtitle="Feeding math | Weather-normalized pollination | Deployment calculus"
-                actions={<Button className={cn(glass.btnSecondary, 'h-9 text-[10px]')} aria-label="Open audit history" title="Audit history"><History className="w-3.5 h-3.5" />Audit History</Button>}
+                actions={<Button className={cn(glass.btnSecondary, 'h-9 text-xs')} aria-label="Open audit history" title="Audit history"><History className="w-3.5 h-3.5" />Audit History</Button>}
             />
 
             <Tabs defaultValue="economic" className="w-full">
@@ -113,7 +113,7 @@ const BeeCalculatorSuite = () => {
                         { id: 'economic', label: 'Economic ROI', icon: Wallet },
                         { id: 'logistics', label: 'Deployment', icon: Zap },
                     ].map((tab) => (
-                        <TabsTrigger key={tab.id} value={tab.id} className="flex-1 h-full rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#F4D03F] data-[state=active]:shadow-sm text-[10px] font-black text-gray-400 transition-all flex items-center gap-2">
+                        <TabsTrigger key={tab.id} value={tab.id} className="flex-1 h-full rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#F4D03F] data-[state=active]:shadow-sm text-xs font-bold text-gray-400 transition-all flex items-center gap-2">
                             <tab.icon className="w-3.5 h-3.5" />
                             <span className="hidden sm:inline">{tab.label}</span>
                         </TabsTrigger>
@@ -123,7 +123,7 @@ const BeeCalculatorSuite = () => {
                 <TabsContent value="economic" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                         <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-black text-[#1A1A1A]">Pollination contract optimizer</CardTitle></CardHeader>
+                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Pollination contract optimizer</CardTitle></CardHeader>
                             <CardContent className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <NumberField label="Orchard size" value={economicAcres} min={10} step={5} suffix="ac" onChange={setEconomicAcres} />
                                 <NumberField label="Colonies deployed" value={economicHives} min={1} step={1} suffix="hives" onChange={setEconomicHives} />
@@ -148,8 +148,8 @@ const BeeCalculatorSuite = () => {
                             ].map((item) => (
                                 <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
                                     <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-black tracking-tighter', item.tone)}>{item.value}</p>
+                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
@@ -157,7 +157,7 @@ const BeeCalculatorSuite = () => {
                             <Card className={cn(glass.card, 'md:col-span-2 bg-[#1A1A1A] border-transparent text-white')}>
                                 <CardContent className="p-6 space-y-5">
                                     <div className="flex items-center justify-between">
-                                        <div><p className="text-[10px] font-black uppercase tracking-widest text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-black tracking-tight mt-2">${projectedPollinationRevenue.toLocaleString()}</h3></div>
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-bold tracking-tight mt-2">${projectedPollinationRevenue.toLocaleString()}</h3></div>
                                         <Badge className="bg-white/10 text-white border border-white/10">ROI {projectedRoi}%</Badge>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -165,10 +165,10 @@ const BeeCalculatorSuite = () => {
                                             { label: 'Fruit set forecast', value: `${economicMetrics.predictedFruitSetPercent}%` },
                                             { label: 'Yield lift', value: `${economicMetrics.projectedYieldLiftPercent}%` },
                                             { label: 'Flight hours normalized', value: `${economicMetrics.normalizedFlightHours} h` },
-                                        ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[9px] font-black uppercase tracking-widest text-white/50">{item.label}</p><p className="mt-2 text-xl font-black">{item.value}</p></div>)}
+                                        ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-white/50">{item.label}</p><p className="mt-2 text-xl font-bold">{item.value}</p></div>)}
                                     </div>
                                     <div className="rounded-2xl border border-[#F4D03F]/20 bg-[#F4D03F]/10 p-4 space-y-2">
-                                        <p className="text-[10px] font-black uppercase tracking-widest text-[#F4D03F]">Recommendation</p>
+                                        <p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Recommendation</p>
                                         <p className="text-sm font-semibold leading-relaxed">{economicMetrics.recommendation}</p>
                                         <p className="text-[11px] text-white/70">Recommended contract band: {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives.</p>
                                     </div>
@@ -181,7 +181,7 @@ const BeeCalculatorSuite = () => {
                 <TabsContent value="health" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                         <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-black text-[#1A1A1A]">Weather-normalized hive readiness</CardTitle></CardHeader>
+                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Weather-normalized hive readiness</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <NumberField label="Populated frames" value={healthInputs.colonyFrames} min={3} max={16} step={1} suffix="frames" onChange={(value) => setHealthInputs((prev) => ({ ...prev, colonyFrames: value }))} />
                                 <NumberField label="Brood frames" value={healthInputs.broodFrames} min={1} max={8} step={1} suffix="frames" onChange={(value) => setHealthInputs((prev) => ({ ...prev, broodFrames: value }))} />
@@ -191,8 +191,8 @@ const BeeCalculatorSuite = () => {
                                     <RangeField label="Weather quality" value={healthInputs.weatherQuality} onChange={(value) => setHealthInputs((prev) => ({ ...prev, weatherQuality: value }))} />
                                 </div>
                                 <label className="space-y-2">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">Hive orientation</span>
-                                    <select className="h-12 w-full rounded-2xl border border-gray-100 bg-[#F9F7F2] px-4 text-sm font-black text-[#1A1A1A]" value={healthInputs.orientation} onChange={(event) => setHealthInputs((prev) => ({ ...prev, orientation: event.target.value as HealthyHiveInputs['orientation'] }))}>
+                                    <span className="text-xs font-bold uppercase tracking-wide text-gray-500">Hive orientation</span>
+                                    <select className="h-12 w-full rounded-2xl border border-gray-100 bg-[#F9F7F2] px-4 text-sm font-bold text-[#1A1A1A]" value={healthInputs.orientation} onChange={(event) => setHealthInputs((prev) => ({ ...prev, orientation: event.target.value as HealthyHiveInputs['orientation'] }))}>
                                         <option value="east">East facing</option>
                                         <option value="south">South facing</option>
                                         <option value="west">West facing</option>
@@ -211,15 +211,15 @@ const BeeCalculatorSuite = () => {
                             ].map((item) => (
                                 <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
                                     <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-black tracking-tighter', item.tone)}>{item.value}</p>
+                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
                             <Card className={cn(glass.card, 'md:col-span-2 bg-white/50 border-[#F4D03F]/10')}>
                                 <CardContent className="p-6 space-y-4">
                                     <div className="flex items-center justify-between gap-4">
-                                        <div><p className="text-[10px] font-black uppercase tracking-widest text-[#1B9157]">Deployment readiness</p><h3 className="mt-2 text-2xl font-black tracking-tight text-[#1A1A1A]">{healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'Ready for premium bloom' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'Ready with monitoring' : 'Hold and strengthen'}</h3></div>
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Deployment readiness</p><h3 className="mt-2 text-2xl font-bold tracking-tight text-[#1A1A1A]">{healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'Ready for premium bloom' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'Ready with monitoring' : 'Hold and strengthen'}</h3></div>
                                         <Badge className={cn(healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'bg-[#1B9157]/10 text-[#1B9157]' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'bg-amber-100 text-amber-700' : 'bg-amber-100 text-amber-800')}>{healthyHiveMetrics.deploymentReadiness}</Badge>
                                     </div>
                                     <p className="text-sm font-semibold leading-relaxed text-gray-600">{healthyHiveMetrics.recommendation}</p>
@@ -233,7 +233,7 @@ const BeeCalculatorSuite = () => {
                 <TabsContent value="feeding" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                         <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-black text-[#1A1A1A]">Feeding inventory planner</CardTitle></CardHeader>
+                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Feeding inventory planner</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <NumberField label="Colonies" value={feedColonies} min={1} step={1} suffix="hives" onChange={setFeedColonies} />
@@ -244,9 +244,9 @@ const BeeCalculatorSuite = () => {
                                     <NumberField label="Protein grams per hive" value={proteinGrams} min={50} step={10} suffix="grams" onChange={setProteinGrams} />
                                 </div>
                                 <label className="space-y-2">
-                                    <span className="text-[10px] font-black uppercase tracking-widest text-gray-500">Syrup ratio</span>
+                                    <span className="text-xs font-bold uppercase tracking-wide text-gray-500">Syrup ratio</span>
                                     <div className="grid grid-cols-2 gap-3">
-                                        {(['1:1', '2:1'] as const).map((ratio) => <button key={ratio} type="button" onClick={() => setFeedRatio(ratio)} className={cn('h-12 rounded-2xl border text-sm font-black transition-all', feedRatio === ratio ? 'border-[#1B9157]/30 bg-[#1B9157]/5 text-[#1B9157]' : 'border-gray-100 bg-[#F9F7F2] text-gray-500')}>{ratio}</button>)}
+                                        {(['1:1', '2:1'] as const).map((ratio) => <button key={ratio} type="button" onClick={() => setFeedRatio(ratio)} className={cn('h-12 rounded-2xl border text-sm font-bold transition-all', feedRatio === ratio ? 'border-[#1B9157]/30 bg-[#1B9157]/5 text-[#1B9157]' : 'border-gray-100 bg-[#F9F7F2] text-gray-500')}>{ratio}</button>)}
                                     </div>
                                 </label>
                             </CardContent>
@@ -260,14 +260,14 @@ const BeeCalculatorSuite = () => {
                             ].map((item) => (
                                 <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
                                     <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-black tracking-tighter', item.tone)}>{item.value}</p>
+                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
                             <Card className={cn(glass.card, 'md:col-span-3 bg-white/50 border-[#F4D03F]/10')}>
                                 <CardContent className="p-6 space-y-3">
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-[#1B9157]">Feed recommendation</p>
+                                    <p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Feed recommendation</p>
                                     <p className="text-sm font-semibold text-gray-600 leading-relaxed">Use {feedRatio} syrup while brood is building, then switch to 2:1 only if stores stay below target before transport. Protein demand stays highest during strong brood expansion, so keep patties distributed before the bloom rush.</p>
                                 </CardContent>
                             </Card>
@@ -278,7 +278,7 @@ const BeeCalculatorSuite = () => {
                 <TabsContent value="logistics" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
                         <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-black text-[#1A1A1A]">Deployment calculus</CardTitle></CardHeader>
+                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Deployment calculus</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <NumberField label="Hives per pallet" value={hivesPerPallet} min={1} max={8} step={1} suffix="hives" onChange={setHivesPerPallet} />
                                 <NumberField label="Average field speed" value={deploymentSpeed} min={4} max={40} step={1} suffix="km/h" onChange={setDeploymentSpeed} />
@@ -296,15 +296,15 @@ const BeeCalculatorSuite = () => {
                             ].map((item) => (
                                 <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
                                     <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-[10px] font-black uppercase tracking-widest text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-black tracking-tighter', item.tone)}>{item.value}</p>
+                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
                             <Card className={cn(glass.card, 'md:col-span-2 bg-[#1A1A1A] border-transparent text-white')}>
                                 <CardContent className="p-6 space-y-4">
                                     <div className="flex items-center justify-between gap-4">
-                                        <div><p className="text-[10px] font-black uppercase tracking-widest text-[#F4D03F]">Logistics note</p><h3 className="mt-2 text-2xl font-black tracking-tight">Deploy {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives with {palletsRequired} pallets</h3></div>
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Logistics note</p><h3 className="mt-2 text-2xl font-bold tracking-tight">Deploy {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives with {palletsRequired} pallets</h3></div>
                                         <ArrowUpRight className="w-5 h-5 text-[#F4D03F]" />
                                     </div>
                                     <p className="text-sm font-semibold text-white/70 leading-relaxed">Current spacing keeps overlap risk at {overlapRisk}%. If bloom tightens, reduce spacing only after coverage gap falls under {economicMetrics.coverageGapFrames} frames.</p>

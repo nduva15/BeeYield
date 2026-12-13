@@ -310,7 +310,7 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
                 )}
               </div>
             </div>
-            <p className="text-[10px] text-muted-foreground mt-2 italic">
+            <p className="text-xs text-muted-foreground mt-2 italic">
               PNG/JPG under 600 KB. Branding appears on the cover band and page footer of every Pollination Compare PDF you export. Stored on this device only.
             </p>
           </div>

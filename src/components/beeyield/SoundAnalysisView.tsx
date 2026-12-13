@@ -819,7 +819,7 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                                                 <Radio className="w-3.5 h-3.5 animate-pulse" />
                                                 Live Quality Coach
                                             </span>
-                                            <span className="uppercase text-[10px] tracking-wider">
+                                            <span className="uppercase text-xs tracking-wider">
                                                 {liveMetrics.status}
                                             </span>
                                         </div>
@@ -844,25 +844,25 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                     {/* Model Provenance & Honest Calibration Card */}
                     <BeeYieldCard className="space-y-3 p-4">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] font-black uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
+                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                                 <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
                                 Model Provenance
                             </span>
-                            <Badge variant="outline" className="text-[10px] font-mono">
+                            <Badge variant="outline" className="text-xs font-mono">
                                 {runtimeStatus.version}
                             </Badge>
                         </div>
                         {runtimeStatus.lohoBenchmark ? (
                             <div className="grid grid-cols-2 gap-2 text-xs">
                                 <div className="rounded-xl bg-muted/40 p-2.5">
-                                    <p className="text-[10px] text-muted-foreground uppercase">LOHO Macro-F1</p>
-                                    <p className="font-black text-base text-[#1B9157]">
+                                    <p className="text-xs text-muted-foreground uppercase">LOHO Macro-F1</p>
+                                    <p className="font-bold text-base text-[#1B9157]">
                                         {(runtimeStatus.lohoBenchmark.macroF1 * 100).toFixed(1)}%
                                     </p>
                                 </div>
                                 <div className="rounded-xl bg-muted/40 p-2.5">
-                                    <p className="text-[10px] text-muted-foreground uppercase">10-bin ECE</p>
-                                    <p className="font-black text-base text-foreground">
+                                    <p className="text-xs text-muted-foreground uppercase">10-bin ECE</p>
+                                    <p className="font-bold text-base text-foreground">
                                         {runtimeStatus.lohoBenchmark.ece10Bin.toFixed(3)}
                                     </p>
                                 </div>
@@ -884,7 +884,7 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                     <BeeYieldSection className="p-5 space-y-5">
                         <div className="flex flex-wrap items-center justify-between gap-3">
                             <div>
-                                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-muted-foreground">
+                                <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
                                     {recording ? 'Live WebAudio FFT (100 Hz – 4 kHz)' : 'Welch Power Spectral Density (100 Hz – 8 kHz)'}
                                 </p>
                                 <h3 className="text-lg font-extrabold text-foreground mt-0.5 flex items-center gap-2">
@@ -1005,42 +1005,42 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
 
                                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
                                     <div className="rounded-xl border border-border/70 bg-card p-3">
-                                        <p className="text-[10px] font-bold uppercase text-muted-foreground">Fundamental f₀</p>
-                                        <p className="mt-1 font-black text-sm">
+                                        <p className="text-xs font-bold uppercase text-muted-foreground">Fundamental f₀</p>
+                                        <p className="mt-1 font-bold text-sm">
                                             {analysis.aggregate.fundamentalHz} ± {analysis.aggregate.fundamentalIqrHz} Hz
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">HNR {analysis.aggregate.hnrDb} dB</p>
+                                        <p className="text-xs text-muted-foreground">HNR {analysis.aggregate.hnrDb} dB</p>
                                     </div>
                                     <div className="rounded-xl border border-border/70 bg-card p-3">
-                                        <p className="text-[10px] font-bold uppercase text-muted-foreground">OSBH 500/250 Ratio</p>
-                                        <p className={cn('mt-1 font-black text-sm', analysis.osbh.thresholdMet && 'text-orange-600')}>
+                                        <p className="text-xs font-bold uppercase text-muted-foreground">OSBH 500/250 Ratio</p>
+                                        <p className={cn('mt-1 font-bold text-sm', analysis.osbh.thresholdMet && 'text-orange-600')}>
                                             {analysis.osbh.ratio}
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground">
                                             {analysis.osbh.thresholdMet ? '≥ 0.60 queen-missing cue' : 'Normal (< 0.60)'}
                                         </p>
                                     </div>
                                     <div className="rounded-xl border border-border/70 bg-card p-3">
-                                        <p className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+                                        <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                                             <Crown className="w-3 h-3 text-amber-500" /> Queen Piping
                                         </p>
-                                        <p className="mt-1 font-black text-sm">
+                                        <p className="mt-1 font-bold text-sm">
                                             {analysis.piping.detected
                                                 ? `${analysis.piping.tootingEvents}T / ${analysis.piping.quackingEvents}Q`
                                                 : 'None'}
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground">
                                             {analysis.hissing.detected ? `Hissing (${analysis.hissing.events})` : 'No hissing bursts'}
                                         </p>
                                     </div>
                                     <div className="rounded-xl border border-border/70 bg-card p-3">
-                                        <p className="text-[10px] font-bold uppercase text-muted-foreground flex items-center gap-1">
+                                        <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1">
                                             <TrendingUp className="w-3 h-3 text-[#1B9157]" /> Diurnal Drift
                                         </p>
-                                        <p className="mt-1 font-black text-sm">
+                                        <p className="mt-1 font-bold text-sm">
                                             {driftReport?.status === 'ready' ? `${driftReport.driftScore}σ` : `${driftReport?.scansUsed ?? 0}/3 scans`}
                                         </p>
-                                        <p className="text-[10px] text-muted-foreground">
+                                        <p className="text-xs text-muted-foreground">
                                             {driftReport?.status === 'ready' ? driftReport.severity : 'Building baseline'}
                                         </p>
                                     </div>
@@ -1100,7 +1100,7 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                             {/* Interactive 3-Question Field Triage */}
                             {triageQuestions.length > 0 && (
                                 <div className="rounded-2xl border border-border/80 bg-muted/20 p-4 space-y-3">
-                                    <p className="text-[11px] font-black uppercase tracking-wider text-muted-foreground">
+                                    <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                                         Quick Field Triage (Optional — refines Ceba AI verdict)
                                     </p>
                                     <div className="space-y-2.5">
@@ -1145,7 +1145,7 @@ const SoundAnalysisView: React.FC<SoundAnalysisViewProps> = ({
                                 ) : cebaResponse ? (
                                     <div className="space-y-2">
                                         {cebaProvider && (
-                                            <div className="flex items-center justify-between text-[10px] font-mono uppercase tracking-wider text-muted-foreground pb-2 border-b border-border/60">
+                                            <div className="flex items-center justify-between text-xs font-mono uppercase tracking-wider text-muted-foreground pb-2 border-b border-border/60">
                                                 <span>{cebaProvider}</span>
                                                 <span>Evidence-tiered bioacoustics</span>
                                             </div>

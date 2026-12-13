@@ -888,7 +888,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                     !activeSubPageOverride && (
                         <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
                             <div className={cn("flex items-center gap-2 px-3 h-9 rounded-xl bg-muted/ border border-[#1B9157]/10 shadow-sm")}>
-                                <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap">
+                                <span className="text-[11px] font-bold text-muted-foreground whitespace-nowrap">
                                     Apiary
                                 </span>
                                 <select
@@ -898,7 +898,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     value={selectedApiaryId}
                                     onChange={(e) => setSelectedApiaryId(e.target.value)}
                                     className={cn(
-                                        "h-7 bg-transparent text-[10px] font-black text-foreground outline-none",
+                                        "h-7 bg-transparent text-xs font-bold text-foreground outline-none",
                                         "min-w-[180px]"
                                     )}
                                     aria-label="Select apiary"
@@ -916,7 +916,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                             </div>
 
                             <div className={cn("flex items-center gap-2 px-3 h-9 rounded-xl bg-muted/ border border-[#1B9157]/10 shadow-sm")}>
-                                <span className="text-[9px] font-black text-muted-foreground whitespace-nowrap">
+                                <span className="text-[11px] font-bold text-muted-foreground whitespace-nowrap">
                                     Crop
                                 </span>
                                 <select
@@ -926,7 +926,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     value={selectedCrop}
                                     onChange={(e) => setSelectedCrop(e.target.value)}
                                     className={cn(
-                                        "h-7 bg-transparent text-[10px] font-black text-foreground outline-none",
+                                        "h-7 bg-transparent text-xs font-bold text-foreground outline-none",
                                         "min-w-[160px]"
                                     )}
                                     aria-label="Select crop"
@@ -954,7 +954,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         key={opt.id}
                                         onClick={() => setActiveSubPage(opt.id as SubPage)}
                                         className={cn(
-                                            "h-8 px-4 rounded-lg text-[9px] font-black transition-all whitespace-nowrap flex items-center gap-2",
+                                            "h-8 px-4 rounded-lg text-[11px] font-bold transition-all whitespace-nowrap flex items-center gap-2",
                                             activeSubPage === opt.id
                                                 ? "bg-[#1B9157] text-white shadow-lg shadow-[#1B9157]/20"
                                                 : "text-muted-foreground/70 hover:text-foreground hover:bg-muted/"
@@ -973,8 +973,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
             <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1.15fr_0.9fr] gap-4">
                 <div className={cn(glass.card, "p-4 bg-muted/ border-[#1B9157]/10 shadow-sm")}>
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-[9px] font-black text-foreground/50 uppercase tracking-widest">Bloom intensity</span>
-                        <span className="text-[10px] font-black text-[#1B9157]">{Math.round((calcInputs.bloomIntensity ?? 1) * 100)}%</span>
+                        <span className="text-[11px] font-bold text-foreground/50 uppercase tracking-wide">Bloom intensity</span>
+                        <span className="text-xs font-bold text-[#1B9157]">{Math.round((calcInputs.bloomIntensity ?? 1) * 100)}%</span>
                     </div>
                     <div className="relative h-2 bg-muted/ rounded-full overflow-hidden border border-[#1B9157]/10">
                         <input
@@ -994,8 +994,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
 
                 <div className={cn(glass.card, "p-4 bg-muted/ border-border/ shadow-sm")}>
                     <div className="flex items-center justify-between mb-3">
-                        <span className="text-[9px] font-black text-foreground/50 uppercase tracking-widest">Forage modifier</span>
-                        <span className="text-[10px] font-black text-[#F4D03F]">{Math.round((calcInputs.forageCondition ?? 1) * 100)}%</span>
+                        <span className="text-[11px] font-bold text-foreground/50 uppercase tracking-wide">Forage modifier</span>
+                        <span className="text-xs font-bold text-[#F4D03F]">{Math.round((calcInputs.forageCondition ?? 1) * 100)}%</span>
                     </div>
                     <div className="relative h-2 bg-muted/ rounded-full overflow-hidden border border-border/">
                         <input
@@ -1016,12 +1016,12 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                 <div className={cn(glass.card, "p-4 bg-[#1A1A1A] text-white border-border/ shadow-sm")}>
                     <div className="flex items-center justify-between gap-3">
                         <div>
-                            <p className="text-[9px] font-black uppercase tracking-widest text-white/50">Model status</p>
-                            <p className="text-sm font-black tracking-tight">{dashboardLoading ? 'Syncing pollination backend...' : metrics.recommendation}</p>
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-white/50">Model status</p>
+                            <p className="text-sm font-bold tracking-tight">{dashboardLoading ? 'Syncing pollination backend...' : metrics.recommendation}</p>
                         </div>
                         <div className="text-right">
-                            <p className="text-[8px] font-black text-white/40 uppercase tracking-widest">Efficacy</p>
-                            <p className="text-xl font-black text-[#F4D03F]">{metrics.pollinationEfficacy}%</p>
+                            <p className="text-[11px] font-bold text-white/40 uppercase tracking-wide">Efficacy</p>
+                            <p className="text-xl font-bold text-[#F4D03F]">{metrics.pollinationEfficacy}%</p>
                         </div>
                     </div>
                 </div>
@@ -1044,9 +1044,9 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 </div>
                                 <div className="space-y-0.5">
                                     <div className="flex items-center gap-2">
-                                        <span className="text-[9px] font-black uppercase tracking-wider text-[#1B9157]">Precision Mission</span>
-                                        <span className="text-[10px] text-muted-foreground">•</span>
-                                        <span className="text-[9px] font-bold text-muted-foreground">BeeYield AI Field Ops</span>
+                                        <span className="text-[11px] font-bold uppercase tracking-wider text-[#1B9157]">Precision Mission</span>
+                                        <span className="text-xs text-muted-foreground">•</span>
+                                        <span className="text-[11px] font-bold text-muted-foreground">BeeYield AI Field Ops</span>
                                     </div>
                                     <p className="text-sm sm:text-base font-bold text-foreground tracking-tight leading-snug italic">
                                         “Precision pollination: where technology meets nature to ensure every flower blooms with potential.”
@@ -1062,10 +1062,10 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 <div className="space-y-4 relative z-10">
                                     <div className="flex items-center gap-2 mb-2">
                                         <div className="w-1.5 h-1.5 rounded-full bg-[#1B9157] shadow-sm shadow-[#1B9157]/50 animate-pulse" />
-                                        <span className="text-[8px] font-black text-[#1B9157]">Live Updates</span>
+                                        <span className="text-[11px] font-bold text-[#1B9157]">Live Updates</span>
                                     </div>
-                                    <h2 className="text-2xl font-black text-foreground tracking-tighter leading-none">Fleet <span className="text-[#1B9157]">Optimizer</span></h2>
-                                    <p className="text-[10px] font-black text-muted-foreground leading-relaxed max-w-xl border-l-2 border-[#1B9157]/10 pl-4 tracking-tighter uppercase">
+                                    <h2 className="text-2xl font-bold text-foreground tracking-tighter leading-none">Fleet <span className="text-[#1B9157]">Optimizer</span></h2>
+                                    <p className="text-xs font-bold text-muted-foreground leading-relaxed max-w-xl border-l-2 border-[#1B9157]/10 pl-4 tracking-tighter uppercase">
                                         Continuous spatial analysis and real-time fleet management. 
                                         Monitoring colony distribution and bloom health patterns.
                                     </p>
@@ -1074,14 +1074,14 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     <div className="space-y-1">
                                         <p className={glass.microLabel}>Tactical IoT Devices</p>
                                         <div className="flex items-baseline gap-1">
-                                            <p className="text-2xl font-black tabular-nums tracking-tighter">{devices.length}</p>
-                                            <span className="text-[8px] font-black text-[#1B9157]">Synced</span>
+                                            <p className="text-2xl font-bold tabular-nums tracking-tighter">{devices.length}</p>
+                                            <span className="text-[11px] font-bold text-[#1B9157]">Synced</span>
                                         </div>
                                     </div>
                                     <div className="space-y-1 flex-1 max-w-[200px]">
                                         <div className="flex justify-between items-baseline mb-1">
                                             <p className={glass.microLabel}>Saturation Progress</p>
-                                            <span className="text-[9px] font-black text-[#1B9157]">
+                                            <span className="text-[11px] font-bold text-[#1B9157]">
                                                 {metrics.totalFramesRequired > 0 ? Math.min(100, Math.round((deployedFrames / metrics.totalFramesRequired) * 100)) : 0}%
                                             </span>
                                         </div>
@@ -1092,8 +1092,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                             />
                                         </div>
                                         <div className="flex items-baseline gap-1">
-                                            <p className="text-xl font-black text-[#1B9157] tabular-nums tracking-tighter">{metrics.totalFramesRequired}</p>
-                                            <span className="text-[8px] font-black text-foreground/40">Target Frames</span>
+                                            <p className="text-xl font-bold text-[#1B9157] tabular-nums tracking-tighter">{metrics.totalFramesRequired}</p>
+                                            <span className="text-[11px] font-bold text-foreground/40">Target Frames</span>
                                         </div>
                                     </div>
                                 </div>
@@ -1108,8 +1108,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                        <div className="space-y-1">
                                             <p className={glass.microLabel}>{stat.label}</p>
                                             <div className="flex items-baseline gap-2">
-                                                <p className={cn("text-xl font-black tracking-tighter tabular-nums", stat.color)}>{stat.val}</p>
-                                                <span className={cn("text-[8px] font-black", stat.color)}>{stat.sub}</span>
+                                                <p className={cn("text-xl font-bold tracking-tighter tabular-nums", stat.color)}>{stat.val}</p>
+                                                <span className={cn("text-[11px] font-bold", stat.color)}>{stat.sub}</span>
                                             </div>
                                        </div>
                                        <div className="w-9 h-9 rounded-xl bg-white border border-gray-100 flex items-center justify-center shadow-sm">
@@ -1134,8 +1134,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         <opt.icon className="w-5 h-5 text-[#1B9157] group-hover:text-white transition-colors" />
                                     </div>
                                     <div className="space-y-1">
-                                        <p className="text-[10px] font-black text-foreground">{opt.label}</p>
-                                        <p className="text-[8px] font-bold text-[#1B9157]/40">Access Protocol</p>
+                                        <p className="text-xs font-bold text-foreground">{opt.label}</p>
+                                        <p className="text-[11px] font-bold text-[#1B9157]/40">Access Protocol</p>
                                     </div>
                                 </motion.button>
                             ))}
@@ -1155,7 +1155,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     value={searchTerm}
                                     onChange={(e) => setSearchTerm(e.target.value)}
                                     placeholder="Search IoT devices..."
-                                    className={cn(glass.input, "h-11 pl-11 text-[10px] font-black bg-muted/")}
+                                    className={cn(glass.input, "h-11 pl-11 text-xs font-bold bg-muted/")}
                                 />
                             </div>
                             <div className={cn(glass.card, "p-2 h-[500px] overflow-y-auto thin-scrollbar bg-muted/ border-[#1B9157]/5")}>
@@ -1175,10 +1175,10 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                                 <div className="absolute left-0 top-0 bottom-0 w-1 bg-[#1B9157]" />
                                             )}
                                             <div className="text-left space-y-1">
-                                                <p className={cn("text-[11px] font-black tracking-tight", selectedDeviceId === device.id ? "text-[#1B9157]" : "text-foreground")}>{device.device_code}</p>
-                                                <p className="text-[9px] font-bold text-muted-foreground/70 truncate w-32">{device.location_name || 'Undefined Sector'}</p>
+                                                <p className={cn("text-[11px] font-bold tracking-tight", selectedDeviceId === device.id ? "text-[#1B9157]" : "text-foreground")}>{device.device_code}</p>
+                                                <p className="text-[11px] font-bold text-muted-foreground/70 truncate w-32">{device.location_name || 'Undefined Sector'}</p>
                                             </div>
-                                            <div className={cn("px-2.5 py-1 rounded-lg text-[8px] font-black", device.status === 'active' ? "bg-[#1B9157]/10 text-[#1B9157] border border-[#1B9157]/20" : "bg-red-50 text-red-600 border border-red-100")}>
+                                            <div className={cn("px-2.5 py-1 rounded-lg text-[11px] font-bold", device.status === 'active' ? "bg-[#1B9157]/10 text-[#1B9157] border border-[#1B9157]/20" : "bg-red-50 text-red-600 border border-red-100")}>
                                                 {device.status === 'active' ? 'Online' : 'Offline'}
                                             </div>
                                         </button>
@@ -1205,7 +1205,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                             <div className="absolute top-full left-1/2 -translate-x-1/2 mt-5 whitespace-nowrap">
                                                 <div className="px-4 py-2 bg-muted/ rounded-xl border border-[#1B9157]/20 shadow-2xl flex items-center gap-2">
                                                     <div className="w-2 h-2 rounded-full bg-[#1B9157] shadow-sm shadow-[#1B9157]/50 animate-pulse" />
-                                                    <span className="text-[10px] font-black text-foreground">{selectedDevice.device_code}</span>
+                                                    <span className="text-xs font-bold text-foreground">{selectedDevice.device_code}</span>
                                                 </div>
                                             </div>
                                         </div>
@@ -1227,8 +1227,8 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                           <div className="space-y-0.5">
                                              <p className={glass.microLabel}>{s.label}</p>
                                              <div className="flex items-baseline gap-1">
-                                                <p className="text-xl font-black text-foreground tracking-tighter tabular-nums">{s.val}</p>
-                                                <span className="text-[10px] font-black text-muted-foreground/70 leading-none">{s.unit}</span>
+                                                <p className="text-xl font-bold text-foreground tracking-tighter tabular-nums">{s.val}</p>
+                                                <span className="text-xs font-bold text-muted-foreground/70 leading-none">{s.unit}</span>
                                              </div>
                                           </div>
                                        </div>
@@ -1247,13 +1247,13 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 <div className="flex items-center justify-between p-4 border-b border-border/ bg-[#F4D03F][0.05]">
                                     <div className="flex items-center gap-2">
                                         <Calculator className="w-4 h-4 text-[#F4D03F]" />
-                                        <h3 className="text-[10px] font-black text-foreground">Strategy settings</h3>
+                                        <h3 className="text-xs font-bold text-foreground">Strategy settings</h3>
                                     </div>
                                     <div className="w-1.5 h-1.5 rounded-full bg-[#F4D03F] shadow-sm shadow-[#F4D03F]/50 animate-pulse" />
                                 </div>
                                 <div className="p-6 space-y-6">
                                     <div className="space-y-3">
-                                        <label htmlFor="precision-pollination-total-acres" className="text-[9px] font-black text-foreground/40 ml-1">Total deployment area (Acres)</label>
+                                        <label htmlFor="precision-pollination-total-acres" className="text-[11px] font-bold text-foreground/40 ml-1">Total deployment area (Acres)</label>
                                         <div className="flex bg-muted/ p-1.5 rounded-xl border border-border/ shadow-sm">
                                             <button
                                                 onClick={() => setCalcInputs(p => ({ ...p, totalAcres: Math.max(1, p.totalAcres - 5) }))}
@@ -1270,7 +1270,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                                 inputMode="numeric"
                                                 value={calcInputs.totalAcres}
                                                 readOnly
-                                                className="flex-1 flex items-center justify-center text-sm font-black text-foreground tabular-nums tracking-tighter bg-transparent text-center outline-none"
+                                                className="flex-1 flex items-center justify-center text-sm font-bold text-foreground tabular-nums tracking-tighter bg-transparent text-center outline-none"
                                                 aria-label="Total deployment area in acres"
                                                 title="Total deployment area in acres"
                                             />
@@ -1285,7 +1285,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         </div>
                                     </div>
                                     <div className="space-y-3">
-                                        <div className="flex justify-between items-center text-[9px] font-black ml-1">
+                                        <div className="flex justify-between items-center text-[11px] font-bold ml-1">
                                             <span className="text-foreground/40">Target Frames Per Acre (FPA)</span>
                                             <span className="text-[#1B9157]">{calcInputs.targetFpa} FPA</span>
                                         </div>
@@ -1308,7 +1308,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         </div>
                                     </div>
                                     <div className="space-y-3">
-                                        <div className="flex justify-between items-center text-[9px] font-black ml-1">
+                                        <div className="flex justify-between items-center text-[11px] font-bold ml-1">
                                             <span className="text-foreground/40">Supplier Average Frames/Hive</span>
                                             <span className="text-[#F4D03F]">{calcInputs.averageFramesPerHive} Frames</span>
                                         </div>
@@ -1331,7 +1331,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         </div>
                                     </div>
                                     <div className="space-y-3">
-                                        <div className="flex justify-between items-center text-[9px] font-black ml-1">
+                                        <div className="flex justify-between items-center text-[11px] font-bold ml-1">
                                             <span className="text-foreground/40">Bloom intensity multiplier</span>
                                             <span className="text-[#1B9157]">{Math.round((calcInputs.bloomIntensity || 1) * 100)}%</span>
                                         </div>
@@ -1354,7 +1354,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         </div>
                                     </div>
                                     <div className="space-y-3">
-                                        <div className="flex justify-between items-center text-[9px] font-black ml-1">
+                                        <div className="flex justify-between items-center text-[11px] font-bold ml-1">
                                             <span className="text-foreground/40">Forage condition score</span>
                                             <span className="text-[#F4D03F]">{Math.round((calcInputs.forageCondition || 1) * 100)}%</span>
                                         </div>
@@ -1383,29 +1383,29 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#1A1A1A] space-y-2 shadow-sm border-border/")}>
                                       <p className={glass.microLabel}>Guaranteed Strength</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-black tracking-tighter text-foreground tabular-nums">{metrics.totalFramesRequired}</p>
-                                        <span className="text-[10px] font-black text-foreground/30">Total Frames</span>
+                                        <p className="text-3xl font-bold tracking-tighter text-foreground tabular-nums">{metrics.totalFramesRequired}</p>
+                                        <span className="text-xs font-bold text-foreground/30">Total Frames</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#1B9157] space-y-2 shadow-sm border-border/ bg-[#1B9157]/5")}>
                                       <p className={glass.microLabel}>Deployment Scale</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-black tracking-tighter text-[#1B9157] tabular-nums">{metrics.hivesRequired}</p>
-                                        <span className="text-[10px] font-black text-[#1B9157]/40">Boxes Required</span>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#1B9157] tabular-nums">{metrics.hivesRequired}</p>
+                                        <span className="text-xs font-bold text-[#1B9157]/40">Boxes Required</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#F4D03F] space-y-2 shadow-sm border-border/")}>
                                       <p className={glass.microLabel}>Effective Force</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-black tracking-tighter text-[#F4D03F] tabular-nums">{metrics.effectiveFrames}</p>
-                                        <span className="text-[10px] font-black text-[#F4D03F]/60">Adj. Frames</span>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#F4D03F] tabular-nums">{metrics.effectiveFrames}</p>
+                                        <span className="text-xs font-bold text-[#F4D03F]/60">Adj. Frames</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#10b981] space-y-2 shadow-sm border-border/ bg-[#10b981]/5")}>
                                       <p className={glass.microLabel}>Pollination Efficacy</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-black tracking-tighter text-[#10b981] tabular-nums">{metrics.pollinationEfficacy}</p>
-                                        <span className="text-[10px] font-black text-[#10b981]/60">%</span>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#10b981] tabular-nums">{metrics.pollinationEfficacy}</p>
+                                        <span className="text-xs font-bold text-[#10b981]/60">%</span>
                                       </div>
                                    </div>
                                 </div>
@@ -1417,11 +1417,11 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                    ].map((m, i) => (
                                        <div key={i} className="text-center space-y-1">
                                           <p className={glass.microLabel}>{m.l}</p>
-                                          <p className={cn("text-xl font-black tracking-tighter tabular-nums", m.c)}>{m.v}</p>
+                                          <p className={cn("text-xl font-bold tracking-tighter tabular-nums", m.c)}>{m.v}</p>
                                        </div>
                                    ))}
                                 </div>
-                                <button onClick={handleSaveDeployment} disabled={isSaving} className={cn(glass.btnPrimary, "w-full h-11 text-[10px] font-black rounded-2xl group transition-all duration-500 shadow-xl shadow-[#1B9157]/10")}>
+                                <button onClick={handleSaveDeployment} disabled={isSaving} className={cn(glass.btnPrimary, "w-full h-11 text-xs font-bold rounded-2xl group transition-all duration-500 shadow-xl shadow-[#1B9157]/10")}>
                                     {isSaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4 group-hover:rotate-12 transition-transform" />}
                                     <span>Commit Sync Matrix</span>
                                 </button>
@@ -1432,10 +1432,10 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                         <div className={cn(glass.card, "p-6 bg-muted/ border-border/ shadow-xl space-y-6")}>
                              <div className="flex items-center justify-between border-b border-[#1B9157]/5 pb-6">
                                 <div className="space-y-1">
-                                    <h3 className="text-sm font-black text-foreground tracking-tighter">Equipment Inventory</h3>
-                                    <p className="text-[9px] font-black text-[#1B9157]/40">Hardware allocation</p>
+                                    <h3 className="text-sm font-bold text-foreground tracking-tighter">Equipment Inventory</h3>
+                                    <p className="text-[11px] font-bold text-[#1B9157]/40">Hardware allocation</p>
                                 </div>
-                                <button onClick={() => setCalcInputs(p => ({ ...p, hives: [...p.hives, { frameCount: 8, isStrong: true, isLarge: false }] }))} className={cn(glass.btnSecondary, "h-9 px-5 rounded-xl text-[9px] font-black flex items-center gap-2 border-[#1B9157]/10")}>
+                                <button onClick={() => setCalcInputs(p => ({ ...p, hives: [...p.hives, { frameCount: 8, isStrong: true, isLarge: false }] }))} className={cn(glass.btnSecondary, "h-9 px-5 rounded-xl text-[11px] font-bold flex items-center gap-2 border-[#1B9157]/10")}>
                                     <Plus className="w-3.5 h-3.5" /> Add New Hive
                                 </button>
                              </div>
@@ -1452,7 +1452,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         </button>
                                         <p className="text-xs font-semibold text-foreground/40">Hive #{i + 1}</p>
                                         <div className="flex items-baseline gap-1">
-                                            <p className="text-2xl font-black text-foreground tracking-tighter tabular-nums">{h.frameCount}</p>
+                                            <p className="text-2xl font-bold text-foreground tracking-tighter tabular-nums">{h.frameCount}</p>
                                             <span className="text-xs font-semibold text-muted-foreground">frames</span>
                                         </div>
                                         <div className="flex gap-2">
@@ -1479,21 +1479,21 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 </div>
                              </div>
                              <div className="flex gap-3">
-                                <div className="hidden md:flex items-center px-3 rounded-xl border border-[#1B9157]/10 bg-white text-[8px] font-black text-[#1B9157]">
+                                <div className="hidden md:flex items-center px-3 rounded-xl border border-[#1B9157]/10 bg-white text-[11px] font-bold text-[#1B9157]">
                                     {zonesLoading ? 'Syncing forage zones...' : `${forageZones.length} forage zones`}
                                 </div>
-                                <button onClick={handleOptimize} disabled={isOptimizing} className={cn(glass.btnSecondary, "h-9 px-4 text-[9px] font-black rounded-xl flex items-center gap-2 transition-all")}>
+                                <button onClick={handleOptimize} disabled={isOptimizing} className={cn(glass.btnSecondary, "h-9 px-4 text-[11px] font-bold rounded-xl flex items-center gap-2 transition-all")}>
                                     {isOptimizing ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <RefreshCw className="w-3.5 h-3.5" />} 
                                     <span>Sync Matrix</span>
                                 </button>
                                 {optimalPlacements.length > 0 && (
-                                    <button onClick={handleCommitTasks} disabled={isSaving} className={cn(glass.btnPrimary, "h-9 px-5 text-[9px] font-black rounded-xl flex items-center gap-2 shadow-xl shadow-[#1B9157]/10")}>
+                                    <button onClick={handleCommitTasks} disabled={isSaving} className={cn(glass.btnPrimary, "h-9 px-5 text-[11px] font-bold rounded-xl flex items-center gap-2 shadow-xl shadow-[#1B9157]/10")}>
                                         Deploy Fleet
                                     </button>
                                 )}
                              </div>
                         </div>
-                        <div className={cn(glass.card, "h-[600px] p-0 overflow-hidden relative border-border/ shadow-2xl rounded-[3rem] z-0 bg-gray-50")}>
+                        <div className={cn(glass.card, "h-[600px] p-0 overflow-hidden relative border-border/ shadow-2xl rounded-2xl z-0 bg-gray-50")}>
                             {apiaryCenter ? (
                                 <MapContainer center={apiaryCenter} zoom={zoom} style={{ height: '100%', width: '100%' }} zoomControl={false} className="z-0" worldCopyJump={true}>
                                     <TileLayer url="https://{s}.basemaps.cartocdn.com/rastertiles/voyager_labels_under/{z}/{x}/{y}{r}.png" attribution="&copy; CARTO" />
@@ -1518,7 +1518,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                             }
                                         }}
                                     >
-                                        <Popup className="custom-popup"><p className="text-[10px] font-black text-[#1B9157]">Apiary Anchor (GPS Locked)</p></Popup>
+                                        <Popup className="custom-popup"><p className="text-xs font-bold text-[#1B9157]">Apiary Anchor (GPS Locked)</p></Popup>
                                     </Marker>
 
                                     {optimalPlacements.map((pos, idx) => {
@@ -1561,14 +1561,14 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                             >
                                                 <Popup className="custom-popup">
                                                     <div className="space-y-2 min-w-[200px]">
-                                                        <p className="text-[11px] font-black text-foreground">
+                                                        <p className="text-[11px] font-bold text-foreground">
                                                             {placement.hive?.hive_code || `Colony #${index + 1}`}
                                                         </p>
-                                                        <p className="text-[10px] font-bold text-[#1B9157]">{placement.placementLabel || 'Precision Placement'}</p>
-                                                        <p className="text-[10px] text-muted-foreground/90 font-mono">
+                                                        <p className="text-xs font-bold text-[#1B9157]">{placement.placementLabel || 'Precision Placement'}</p>
+                                                        <p className="text-xs text-muted-foreground/90 font-mono">
                                                             {latStr}, {lngStr}
                                                         </p>
-                                                        <p className="text-[10px] text-muted-foreground">
+                                                        <p className="text-xs text-muted-foreground">
                                                             Status: {placement.hive?.status || 'Active Colony'}
                                                         </p>
                                                     </div>
@@ -1580,7 +1580,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                             ) : (
                                 <div className="flex h-full items-center justify-center p-8 text-center">
                                     <div className="max-w-sm space-y-3">
-                                        <p className="text-sm font-black text-foreground">No apiary coordinates available</p>
+                                        <p className="text-sm font-bold text-foreground">No apiary coordinates available</p>
                                         <p className="text-[11px] font-bold text-muted-foreground">
                                             Select an apiary with saved coordinates before opening the precision map.
                                         </p>
@@ -1589,19 +1589,19 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                             )}
 
                             {/* Location Manager UI Overlay */}
-                            <div className="absolute top-8 right-8 flex flex-col gap-3 p-5 bg-muted/ backdrop-blur-3xl border border-border/ rounded-[2rem] shadow-2xl z-[1000] w-72">
+                            <div className="absolute top-8 right-8 flex flex-col gap-3 p-5 bg-muted/ backdrop-blur-3xl border border-border/ rounded-2xl shadow-2xl z-[1000] w-72">
                                 <div className="flex items-center justify-between border-b border-border/ pb-2 mb-1">
-                                    <h4 className="text-[10px] font-black text-foreground uppercase tracking-widest text-[#1B9157]">Client Secure View</h4>
+                                    <h4 className="text-xs font-bold text-foreground uppercase tracking-wide text-[#1B9157]">Client Secure View</h4>
                                     <Shield className="w-3 h-3 text-[#1B9157]" />
                                 </div>
                                 <div className="flex items-center justify-between border-b border-border/ pb-2 mb-1">
-                                    <h4 className="text-[10px] font-black text-foreground uppercase tracking-widest">Vector Manager</h4>
+                                    <h4 className="text-xs font-bold text-foreground uppercase tracking-wide">Vector Manager</h4>
                                     <Crosshair className="w-3 h-3 text-[#1B9157]" />
                                 </div>
                                 <div className="relative">
                                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground/70" />
                                     <input 
-                                        className="w-full bg-muted/ border border-gray-100 rounded-2xl py-2 pl-10 pr-4 text-[10px] font-bold focus:outline-none focus:ring-2 focus:ring-[#1B9157]/20 transition-all"
+                                        className="w-full bg-muted/ border border-gray-100 rounded-2xl py-2 pl-10 pr-4 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#1B9157]/20 transition-all"
                                         placeholder="Search locations..."
                                         onKeyDown={(e) => {
                                             if (e.key === 'Enter') handleSearch(e.currentTarget.value);
@@ -1610,7 +1610,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 </div>
                                 <button 
                                     onClick={handleLocate}
-                                    className="flex items-center justify-between px-4 py-2 bg-[#1B9157] text-white rounded-2xl text-[9px] font-black hover:opacity-90 shadow-lg shadow-[#1B9157]/20 transition-all"
+                                    className="flex items-center justify-between px-4 py-2 bg-[#1B9157] text-white rounded-2xl text-[11px] font-bold hover:opacity-90 shadow-lg shadow-[#1B9157]/20 transition-all"
                                 >
                                     <div className="flex items-center gap-2">
                                         <Locate className="w-3.5 h-3.5" />
@@ -1618,7 +1618,7 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     </div>
                                     <Zap className="w-3 h-3 text-[#F4D03F]" />
                                 </button>
-                                <div className="pt-2 flex items-center justify-center gap-4 text-[8px] font-black text-muted-foreground/70">
+                                <div className="pt-2 flex items-center justify-center gap-4 text-[11px] font-bold text-muted-foreground/70">
                                     <div className="flex items-center gap-1">
                                         <div className="w-1.5 h-1.5 rounded-full bg-[#1B9157] animate-pulse" />
                                         <span>Active Client Data Only</span>
@@ -1626,15 +1626,15 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                 </div>
                             </div>
 
-                            <div className="absolute bottom-8 left-8 z-[1000] w-[320px] rounded-[2rem] border border-border/ bg-muted/ p-5 shadow-2xl backdrop-blur-3xl">
+                            <div className="absolute bottom-8 left-8 z-[1000] w-[320px] rounded-2xl border border-border/ bg-muted/ p-5 shadow-2xl backdrop-blur-3xl">
                                 <div className="flex items-start justify-between gap-3 border-b border-border/ pb-3">
                                     <div>
-                                        <p className="text-[10px] font-black uppercase tracking-[0.22em] text-[#1B9157]">Precision Placement</p>
-                                        <h4 className="mt-1 text-sm font-black text-foreground">
+                                        <p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Precision Placement</p>
+                                        <h4 className="mt-1 text-sm font-bold text-foreground">
                                             {selectedMapHive?.hive.hive_code || 'No hive selected'}
                                         </h4>
                                     </div>
-                                    <div className="rounded-xl bg-[#1B9157]/10 px-3 py-1 text-[9px] font-black text-[#1B9157]">
+                                    <div className="rounded-xl bg-[#1B9157]/10 px-3 py-1 text-[11px] font-bold text-[#1B9157]">
                                         {apiaryHivesLoading ? 'Syncing' : `${hiveMapPlacements.length} hives`}
                                     </div>
                                 </div>
@@ -1643,22 +1643,22 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                     <div className="mt-4 space-y-3">
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Placement source</p>
-                                                <p className="mt-1 text-[11px] font-black text-foreground">{selectedMapHive.placementLabel}</p>
+                                                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Placement source</p>
+                                                <p className="mt-1 text-[11px] font-bold text-foreground">{selectedMapHive.placementLabel}</p>
                                             </div>
                                             <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Hive status</p>
-                                                <p className="mt-1 text-[11px] font-black text-foreground">{selectedMapHive.hive.status || 'Unspecified'}</p>
+                                                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Hive status</p>
+                                                <p className="mt-1 text-[11px] font-bold text-foreground">{selectedMapHive.hive.status || 'Unspecified'}</p>
                                             </div>
                                         </div>
 
                                         <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                            <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Coordinates</p>
-                                            <p className="mt-1 text-[12px] font-black text-foreground">
+                                            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Coordinates</p>
+                                            <p className="mt-1 text-[12px] font-bold text-foreground">
                                                 {selectedMapHive.placement[0].toFixed(6)}, {selectedMapHive.placement[1].toFixed(6)}
                                             </p>
                                             {selectedMapHive.clusterAdjusted && (
-                                                <p className="mt-1 text-[9px] font-bold text-muted-foreground">
+                                                <p className="mt-1 text-[11px] font-bold text-muted-foreground">
                                                     Marker offset applied slightly on-map so overlapping hives remain clickable.
                                                 </p>
                                             )}
@@ -1666,19 +1666,19 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
 
                                         <div className="grid grid-cols-2 gap-3">
                                             <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Frames</p>
-                                                <p className="mt-1 text-[12px] font-black text-foreground">{selectedMapHive.hive.frame_count || calcInputs.averageFramesPerHive}</p>
+                                                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Frames</p>
+                                                <p className="mt-1 text-[12px] font-bold text-foreground">{selectedMapHive.hive.frame_count || calcInputs.averageFramesPerHive}</p>
                                             </div>
                                             <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Placement type</p>
-                                                <p className="mt-1 text-[12px] font-black text-foreground">{selectedMapHive.placementSource}</p>
+                                                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Placement type</p>
+                                                <p className="mt-1 text-[12px] font-bold text-foreground">{selectedMapHive.placementSource}</p>
                                             </div>
                                         </div>
 
                                         {selectedMapHive.linkedDevice && (
                                             <div className="rounded-2xl border border-border/ bg-muted/ p-3">
-                                                <p className="text-[9px] font-black uppercase tracking-[0.16em] text-muted-foreground/70">Linked device</p>
-                                                <p className="mt-1 text-[11px] font-black text-foreground">{selectedMapHive.linkedDevice.device_code}</p>
+                                                <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Linked device</p>
+                                                <p className="mt-1 text-[11px] font-bold text-foreground">{selectedMapHive.linkedDevice.device_code}</p>
                                             </div>
                                         )}
                                     </div>
@@ -1707,11 +1707,11 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                         <div className="flex justify-between items-end border-b border-[#1B9157]/5 pb-4">
                                             <span className={glass.microLabel}>Protocol Status</span>
                                             <div className="flex items-baseline gap-2">
-                                                <span className={cn("text-3xl font-black tracking-tighter", r.color)}>{r.val}</span>
-                                                <span className="text-[9px] font-black text-muted-foreground/70">{r.label}</span>
+                                                <span className={cn("text-3xl font-bold tracking-tighter", r.color)}>{r.val}</span>
+                                                <span className="text-[11px] font-bold text-muted-foreground/70">{r.label}</span>
                                             </div>
                                         </div>
-                                        <button onClick={() => handleExport(r.title)} className={cn(glass.btnSecondary, "w-full h-10 text-[9px] font-black rounded-xl flex items-center justify-center gap-2 group")}>
+                                        <button onClick={() => handleExport(r.title)} className={cn(glass.btnSecondary, "w-full h-10 text-[11px] font-bold rounded-xl flex items-center justify-center gap-2 group")}>
                                             <FileDown className="w-3.5 h-3.5 group-hover:-translate-y-0.5 transition-transform" />
                                             <span>Sync Log</span>
                                         </button>
@@ -1723,10 +1723,10 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                         <div className="grid grid-cols-1 xl:grid-cols-[1.3fr_0.9fr] gap-5">
                             <div className={cn(glass.card, "p-0 bg-muted/ border-[#1B9157]/10 overflow-hidden shadow-xl")}>
                                 <div className="p-5 border-b border-[#1B9157]/10 bg-[#1B9157][0.02] flex items-center justify-between">
-                                    <h3 className="text-[10px] font-black text-foreground">Deployment History</h3>
+                                    <h3 className="text-xs font-bold text-foreground">Deployment History</h3>
                                     <div className="flex items-center gap-3">
                                         <div className="w-2 h-2 rounded-full bg-[#1B9157] shadow-sm shadow-[#1B9157]/50 animate-pulse" />
-                                        <span className="text-[9px] font-black text-[#1B9157]">{deployments.length} Records logged</span>
+                                        <span className="text-[11px] font-bold text-[#1B9157]">{deployments.length} Records logged</span>
                                     </div>
                                 </div>
                                 <div className="p-6 space-y-3 max-h-[400px] overflow-y-auto thin-scrollbar">
@@ -1736,20 +1736,20 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                                 <Terminal className="w-7 h-7" />
                                             </div>
                                             <div className="space-y-1">
-                                                <span className="block text-[10px] font-black text-foreground">No deployment history yet</span>
-                                                <span className="block text-[10px] font-bold text-muted-foreground/70">Save a pollination plan to start the registry.</span>
+                                                <span className="block text-xs font-bold text-foreground">No deployment history yet</span>
+                                                <span className="block text-xs font-bold text-muted-foreground/70">Save a pollination plan to start the registry.</span>
                                             </div>
                                         </div>
                                     ) : (
                                         deployments.map((d, i) => (
                                             <div key={i} className="flex items-center gap-6 p-4 rounded-2xl border border-[#1B9157]/10 bg-muted/ hover:bg-white hover:border-[#1B9157]/30 transition-all group cursor-default">
-                                                <span className="text-[10px] font-black text-[#1B9157] w-24 tabular-nums tracking-tighter">{new Date(d.created_at).toLocaleDateString()}</span>
+                                                <span className="text-xs font-bold text-[#1B9157] w-24 tabular-nums tracking-tighter">{new Date(d.created_at).toLocaleDateString()}</span>
                                                 <div className="flex-1 flex items-baseline gap-3">
-                                                    <span className="text-[11px] font-black text-foreground tracking-tight group-hover:text-[#1B9157] transition-colors">{d.field_name}</span>
-                                                    <span className="text-[9px] font-bold text-muted-foreground/70 tabular-nums">{d.total_acres} Acres</span>
+                                                    <span className="text-[11px] font-bold text-foreground tracking-tight group-hover:text-[#1B9157] transition-colors">{d.field_name}</span>
+                                                    <span className="text-[11px] font-bold text-muted-foreground/70 tabular-nums">{d.total_acres} Acres</span>
                                                 </div>
                                                 <div className="flex items-center gap-2">
-                                                    <span className="text-[8px] font-black text-muted-foreground/70 uppercase tracking-widest">{Math.round((d.bloom_intensity ?? 1) * 100)}% bloom</span>
+                                                    <span className="text-[11px] font-bold text-muted-foreground/70 uppercase tracking-wide">{Math.round((d.bloom_intensity ?? 1) * 100)}% bloom</span>
                                                     <div className="w-2 h-2 rounded-full bg-[#1B9157]/10 group-hover:bg-[#1B9157] group-hover:shadow-sm group-hover:shadow-[#1B9157]/50 transition-all" />
                                                 </div>
                                             </div>
@@ -1760,32 +1760,32 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
 
                             <div className={cn(glass.card, "p-0 bg-[#1A1A1A] text-white border-border/ overflow-hidden shadow-xl")}>
                                 <div className="p-5 border-b border-border/ flex items-center justify-between">
-                                    <h3 className="text-[10px] font-black uppercase tracking-widest text-white/70">Backend Activity</h3>
-                                    <span className="text-[9px] font-black text-[#F4D03F]">{activeContracts.length} active contracts</span>
+                                    <h3 className="text-xs font-bold uppercase tracking-wide text-white/70">Backend Activity</h3>
+                                    <span className="text-[11px] font-bold text-[#F4D03F]">{activeContracts.length} active contracts</span>
                                 </div>
                                 <div className="p-5 space-y-4 max-h-[400px] overflow-y-auto thin-scrollbar">
                                     <div className="grid grid-cols-2 gap-3">
                                         <div className="rounded-2xl border border-border/ bg-muted/ p-4">
-                                            <p className="text-[8px] font-black uppercase tracking-widest text-white/40">Coverage</p>
-                                            <p className="text-2xl font-black text-[#F4D03F]">{Math.round(reportAnalytics?.coverage_health_percent ?? metrics.pollinationEfficacy)}%</p>
+                                            <p className="text-[11px] font-bold uppercase tracking-wide text-white/40">Coverage</p>
+                                            <p className="text-2xl font-bold text-[#F4D03F]">{Math.round(reportAnalytics?.coverage_health_percent ?? metrics.pollinationEfficacy)}%</p>
                                         </div>
                                         <div className="rounded-2xl border border-border/ bg-muted/ p-4">
-                                            <p className="text-[8px] font-black uppercase tracking-widest text-white/40">Sensor-linked hives</p>
-                                            <p className="text-2xl font-black text-[#1B9157]">{backendHiveSensors.length}</p>
+                                            <p className="text-[11px] font-bold uppercase tracking-wide text-white/40">Sensor-linked hives</p>
+                                            <p className="text-2xl font-bold text-[#1B9157]">{backendHiveSensors.length}</p>
                                         </div>
                                     </div>
                                     {recentActivities.length === 0 ? (
-                                        <div className="rounded-2xl border border-dashed border-border/ p-5 text-[10px] font-black text-white/40">
+                                        <div className="rounded-2xl border border-dashed border-border/ p-5 text-xs font-bold text-white/40">
                                             No pollination activity logs returned yet.
                                         </div>
                                     ) : (
                                         recentActivities.slice(0, 6).map((activity: any, index: number) => (
                                             <div key={`${activity.id || activity.timestamp || index}`} className="rounded-2xl border border-border/ bg-muted/ p-4 space-y-2">
                                                 <div className="flex items-center justify-between gap-3">
-                                                    <span className="text-[9px] font-black uppercase tracking-widest text-[#F4D03F]">{activity.activity_type || 'activity'}</span>
-                                                    <span className="text-[8px] font-black text-white/40">{activity.timestamp ? new Date(activity.timestamp).toLocaleString() : 'Pending sync'}</span>
+                                                    <span className="text-[11px] font-bold uppercase tracking-wide text-[#F4D03F]">{activity.activity_type || 'activity'}</span>
+                                                    <span className="text-[11px] font-bold text-white/40">{activity.timestamp ? new Date(activity.timestamp).toLocaleString() : 'Pending sync'}</span>
                                                 </div>
-                                                <p className="text-[10px] font-bold text-white/80">{activity.activity_description || 'Pollination registry updated.'}</p>
+                                                <p className="text-xs font-bold text-white/80">{activity.activity_description || 'Pollination registry updated.'}</p>
                                             </div>
                                         ))
                                     )}

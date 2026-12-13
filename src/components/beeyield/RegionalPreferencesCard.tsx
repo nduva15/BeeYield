@@ -217,7 +217,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                                     <div className="space-y-0.5">
                                         <div className="flex items-center gap-2">
                                             <p className="text-sm font-semibold">{opt.label}</p>
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
                                                 {opt.symbol}
                                             </span>
                                         </div>
@@ -266,7 +266,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                                     <div className="space-y-0.5">
                                         <div className="flex items-center gap-2">
                                             <p className="text-sm font-semibold">{opt.label}</p>
-                                            <span className="px-2 py-0.5 rounded-full text-[10px] font-black bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
+                                            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-stone-200/80 dark:bg-stone-800 text-stone-700 dark:text-stone-300">
                                                 {opt.symbol}
                                             </span>
                                         </div>

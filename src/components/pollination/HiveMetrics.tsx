@@ -19,14 +19,14 @@ const HiveMetrics: React.FC = () => {
                             <m.icon className={cn("w-4 h-4", m.color)} />
                         </div>
                         <div className="space-y-0.5">
-                            <h4 className="text-[10px] font-black uppercase italic tracking-tight">{m.label}</h4>
-                            <p className="text-[7px] font-black opacity-30 uppercase tracking-widest italic">{m.unit}</p>
+                            <h4 className="text-xs font-bold uppercase italic tracking-tight">{m.label}</h4>
+                            <p className="text-[11px] font-bold opacity-30 uppercase tracking-wide italic">{m.unit}</p>
                         </div>
                     </div>
-                    <span className="text-[18px] font-black italic tracking-tighter">{m.value}</span>
+                    <span className="text-[18px] font-bold italic tracking-tighter">{m.value}</span>
                 </div>
             ))}
-            <button className={cn(glass.btnSecondary, "w-full h-9 mt-4 text-[9px] italic border-[#F4D03F]/20")}>
+            <button className={cn(glass.btnSecondary, "w-full h-9 mt-4 text-[11px] italic border-[#F4D03F]/20")}>
                 View Network Health
             </button>
         </div>

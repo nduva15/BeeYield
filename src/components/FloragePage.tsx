@@ -418,9 +418,9 @@ export default function FloragePage({ isOpen, onClose, embedded = false }: { isO
                     <td className="p-3 font-semibold text-foreground">
                       <Flower2 className="w-3 h-3 inline mr-1 text-honey" />
                       {p.name}
-                      {p.is_default && <span className="ml-1 text-[10px] text-muted-foreground font-normal">(seed)</span>}
+                      {p.is_default && <span className="ml-1 text-xs text-muted-foreground font-normal">(seed)</span>}
                       {(p.notes?.includes("Linked to Apiary:") || p.notes?.includes("Apiary Forage")) && (
-                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                        <span className="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                           Apiary Flora
                         </span>
                       )}

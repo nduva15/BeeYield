@@ -50,13 +50,13 @@ const UpdatePasswordForm: React.FC = () => {
         return (
             <BeeYieldPageShell className="min-h-screen flex items-center justify-center bg-gradient-to-br from-beeyield-cream via-white to-beeyield-gold/10 p-4 font-sans m-0">
                 <div className="w-full max-w-md">
-                    <div className="bg-[#FFF9F0]/80 backdrop-blur-xl rounded-[2.5rem] shadow-premium border border-beeyield-gold/20 p-10 space-y-8 text-center">
+                    <div className="bg-[#FFF9F0]/80 backdrop-blur-xl rounded-2xl shadow-premium border border-beeyield-gold/20 p-10 space-y-8 text-center">
                         <div className="space-y-4">
                             <div className="w-20 h-20 rounded-full bg-beeyield-green/10 flex items-center justify-center mx-auto border-2 border-beeyield-green/20">
                                 <CheckCircle className="h-10 w-10 text-beeyield-green" />
                             </div>
                             <div className="space-y-2">
-                                <h2 className="text-3xl font-black text-beeyield-green tracking-tight">Password updated</h2>
+                                <h2 className="text-3xl font-bold text-beeyield-green tracking-tight">Password updated</h2>
                                 <p className="text-sm text-beeyield-green/60 font-medium leading-relaxed">
                                     You can now sign in with your new password.
                                 </p>
@@ -65,7 +65,7 @@ const UpdatePasswordForm: React.FC = () => {
 
                         <Button
                             onClick={() => navigate(loginPath)}
-                            className="w-full h-14 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-black rounded-xl shadow-glow transition-all"
+                            className="w-full h-14 bg-beeyield-green hover:bg-beeyield-green-dark text-white font-bold rounded-xl shadow-glow transition-all"
                         >
                             Go to sign in
                         </Button>
@@ -80,7 +80,7 @@ const UpdatePasswordForm: React.FC = () => {
             <BeeYieldPageShell className="min-h-screen flex items-center justify-center bg-beeyield-cream p-4 m-0">
                 <div className="text-center space-y-4">
                     <Loader2 className="h-10 w-10 animate-spin text-beeyield-green mx-auto" />
-                    <p className="text-xs font-black text-beeyield-green/40">Checking session…</p>
+                    <p className="text-xs font-bold text-beeyield-green/40">Checking session…</p>
                 </div>
             </BeeYieldPageShell>
         );
@@ -89,13 +89,13 @@ const UpdatePasswordForm: React.FC = () => {
     return (
         <BeeYieldPageShell className="min-h-screen flex items-center justify-center bg-gradient-to-br from-beeyield-cream via-white to-beeyield-gold/10 p-4 font-sans m-0">
             <div className="w-full max-w-md">
-                <div className="bg-[#FFF9F0]/80 backdrop-blur-xl rounded-[2.5rem] shadow-premium border border-beeyield-gold/20 p-10">
+                <div className="bg-[#FFF9F0]/80 backdrop-blur-xl rounded-2xl shadow-premium border border-beeyield-gold/20 p-10">
                     <form onSubmit={handleSubmit} className="space-y-8">
                         <div className="text-center space-y-3">
                             <div className="w-16 h-16 rounded-2xl bg-beeyield-gold/10 flex items-center justify-center mx-auto border border-beeyield-gold/20">
                                 <Shield className="h-8 w-8 text-beeyield-gold" />
                             </div>
-                            <h2 className="text-2xl font-black text-beeyield-green tracking-tighter">Set a new password</h2>
+                            <h2 className="text-2xl font-bold text-beeyield-green tracking-tighter">Set a new password</h2>
                             <p className="text-sm text-beeyield-green/60 font-medium">
                                 Choose a strong password you don’t use elsewhere.
                             </p>
@@ -103,7 +103,7 @@ const UpdatePasswordForm: React.FC = () => {
 
                         <div className="space-y-4">
                             <div className="space-y-2">
-                                <Label htmlFor="new-password" title="Enter at least 6 characters" className="text-[10px] font-black text-beeyield-green/60 pl-1">New password</Label>
+                                <Label htmlFor="new-password" title="Enter at least 6 characters" className="text-xs font-bold text-beeyield-green/60 pl-1">New password</Label>
                                 <div className="relative group">
                                     <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-beeyield-green/20 group-focus-within:text-beeyield-gold transition-colors" />
                                     <Input
@@ -120,7 +120,7 @@ const UpdatePasswordForm: React.FC = () => {
                             </div>
 
                             <div className="space-y-2">
-                                <Label htmlFor="confirm-password" className="text-[10px] font-black text-beeyield-green/60 pl-1">Confirm password</Label>
+                                <Label htmlFor="confirm-password" className="text-xs font-bold text-beeyield-green/60 pl-1">Confirm password</Label>
                                 <div className="relative group">
                                     <LockIcon className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-beeyield-green/20 group-focus-within:text-beeyield-gold transition-colors" />
                                     <Input
@@ -138,7 +138,7 @@ const UpdatePasswordForm: React.FC = () => {
 
                         <Button
                             type="submit"
-                            className="w-full h-14 bg-gradient-to-r from-beeyield-gold to-beeyield-orange text-white font-black rounded-xl shadow-glow transition-all"
+                            className="w-full h-14 bg-gradient-to-r from-beeyield-gold to-beeyield-orange text-white font-bold rounded-xl shadow-glow transition-all"
                             disabled={loading}
                         >
                             {loading ? (
@@ -151,7 +151,7 @@ const UpdatePasswordForm: React.FC = () => {
                         <button
                             type="button"
                             onClick={() => navigate(loginPath)}
-                            className="w-full flex items-center justify-center gap-2 text-[10px] font-black text-beeyield-green/40 hover:text-beeyield-gold transition-colors"
+                            className="w-full flex items-center justify-center gap-2 text-xs font-bold text-beeyield-green/40 hover:text-beeyield-gold transition-colors"
                         >
                             <ArrowLeft className="h-3 w-3" />
                             Back to sign in

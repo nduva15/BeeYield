@@ -130,7 +130,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                     <div className="grid grid-cols-1 lg:grid-cols-2">
                         <div className="p-12 lg:p-20 space-y-8 flex flex-col justify-center">
                             <div className="space-y-4">
-                                <h1 className="text-6xl font-black text-[#0F172A] tracking-tight leading-[1.1]">
+                                <h1 className="text-6xl font-bold text-[#0F172A] tracking-tight leading-[1.1]">
                                     Hive monitoring system
                                 </h1>
                                 <p className="text-lg text-muted-foreground leading-relaxed max-w-xl">
@@ -157,7 +157,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                             <div className="pt-8 flex gap-12 border-t border-border/">
                                 {stats.map(stat => (
                                     <div key={stat.label}>
-                                        <p className="text-3xl font-black text-[#F4D03F]">{stat.value}</p>
+                                        <p className="text-3xl font-bold text-[#F4D03F]">{stat.value}</p>
                                         <p className="text-xs font-bold text-muted-foreground/70 uppercase tracking-wider">{stat.label}</p>
                                     </div>
                                 ))}
@@ -177,7 +177,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
             {/* User Friendly Interface section */}
             <div className="space-y-12 py-12">
                 <div className="text-center space-y-4 max-w-3xl mx-auto">
-                    <h2 className="text-4xl font-black tracking-tight">User-friendly Interface</h2>
+                    <h2 className="text-4xl font-bold tracking-tight">User-friendly Interface</h2>
                     <p className="text-muted-foreground lg:text-lg">
                         Built for beekeepers: clear dashboards, simple setup, and support when you need it.
                     </p>
@@ -211,7 +211,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
             {/* BeeYield Family */}
             <div className="space-y-12 py-12">
                 <div className="space-y-4">
-                    <h2 className="text-4xl font-black tracking-tight">BeeYield family</h2>
+                    <h2 className="text-4xl font-bold tracking-tight">BeeYield family</h2>
                     <p className="text-muted-foreground max-w-2xl leading-relaxed">
                         A modular ecosystem of IoT devices designed to work together in harmony. Choose the components that fit your specific apiary needs.
                     </p>
@@ -225,7 +225,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                             </div>
                             <div className="p-8 flex-1 flex flex-col justify-between">
                                 <div className="space-y-4">
-                                    <h3 className="text-2xl font-black text-foreground tracking-tighter">{item.name}</h3>
+                                    <h3 className="text-2xl font-bold text-foreground tracking-tighter">{item.name}</h3>
                                     <p className="text-foreground/70 text-sm leading-relaxed">
                                         {item.description}
                                     </p>
@@ -233,7 +233,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                                 <Button
                                     variant="ghost"
                                     onClick={() => window.open('https://beeyield.com/shop-sensors', '_blank', 'noopener,noreferrer')}
-                                    className="p-0 h-auto font-bold text-[#1B9157] hover:text-[#146c43] w-fit gap-2 text-[10px]"
+                                    className="p-0 h-auto font-bold text-[#1B9157] hover:text-[#146c43] w-fit gap-2 text-xs"
                                 >
                                     Discover more <ArrowRight className="w-4 h-4" />
                                 </Button>
@@ -246,8 +246,8 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
             {/* Set Table */}
             <div className="space-y-8 py-12">
                 <div className="space-y-2">
-                    <h2 className="text-4xl font-black tracking-tight">Set</h2>
-                    <p className="text-[10px] font-bold text-muted-foreground/70">Product Code</p>
+                    <h2 className="text-4xl font-bold tracking-tight">Set</h2>
+                    <p className="text-xs font-bold text-muted-foreground/70">Product Code</p>
                 </div>
 
                 <div className={cn(glass.card, "p-0 overflow-hidden shadow-sm")}>
@@ -273,7 +273,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                                     <TableCell className="py-6 font-mono text-xs">{item.long}</TableCell>
                                     <TableCell className="py-6">
                                         <div className={cn(
-                                            "inline-flex items-center rounded-full px-3 py-1 font-bold text-[10px]",
+                                            "inline-flex items-center rounded-full px-3 py-1 font-bold text-xs",
                                             item.status === 'Online' ? 'bg-green-100 text-[#1B9157]' : 'bg-red-100 text-red-700'
                                         )}>
                                             {item.status.toUpperCase()}
@@ -292,8 +292,8 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                 <div className="absolute top-0 right-0 w-96 h-96 bg-blue-500/10 rounded-full -mr-32 -mt-32 blur-[120px] pointer-events-none group-hover:bg-blue-500/20 transition-all duration-1000" />
                 <div className="relative flex flex-col md:flex-row justify-between items-center gap-10">
                     <div className="space-y-3">
-                        <h3 className="text-4xl font-black text-white tracking-tighter">Industrial <span className="text-[#F4D03F]">Efficiency</span></h3>
-                        <p className="text-blue-200/60 font-black text-[10px]">Recursive power management for hyper-scale IoT</p>
+                        <h3 className="text-4xl font-bold text-white tracking-tighter">Industrial <span className="text-[#F4D03F]">Efficiency</span></h3>
+                        <p className="text-blue-200/60 font-bold text-xs">Recursive power management for hyper-scale IoT</p>
                     </div>
                     <div className="flex flex-wrap justify-center gap-4">
                         <Button
@@ -319,7 +319,7 @@ const BuyBeeYieldHubView: React.FC<BuyBeeYieldHubViewProps> = ({ onTabChange }) 
                     <h2 className="text-3xl font-bold tracking-tight px-12 uppercase">
                         What the Bee Hub Platform measures
                     </h2>
-                    <p className="text-[10px] font-bold text-[#F4D03F]">Smart Sensors</p>
+                    <p className="text-xs font-bold text-[#F4D03F]">Smart Sensors</p>
                 </div>
 
                 <div className={cn(glass.card, "p-0 overflow-hidden shadow-sm")}>

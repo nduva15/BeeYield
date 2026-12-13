@@ -70,7 +70,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                         <Badge className="bg-amber-500 text-white border-none px-4 py-1.5 text-sm font-bold">
                             📍 Official BeeYield Partner: {cityName}
                         </Badge>
-                        <h1 className="text-4xl md:text-6xl font-black tracking-tighter leading-tight">
+                        <h1 className="text-4xl md:text-6xl font-bold tracking-tighter leading-tight">
                             Precision <span className="text-amber-500">Pollination</span> <br />
                             Services in {cityName}
                         </h1>
@@ -79,7 +79,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                         </p>
                         <div className="flex gap-4 pt-4">
                             <Link to="/pollination-request">
-                                <Button size="lg" className="bg-amber-500 hover:bg-amber-600 text-black font-black h-14 px-8 rounded-xl shadow-xl">
+                                <Button size="lg" className="bg-amber-500 hover:bg-amber-600 text-black font-bold h-14 px-8 rounded-xl shadow-xl">
                                     Request Pollination
                                     <ArrowRight className="ml-2 h-5 w-5" />
                                 </Button>
@@ -100,13 +100,13 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                     <div className="grid grid-cols-2 md:grid-cols-4 gap-8">
                         {stats.map((stat, i) => (
                             <div key={i} className="text-center md:text-left space-y-1">
-                                <p className="text-3xl font-black text-amber-600">{stat.value}</p>
-                                <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">{stat.label}</p>
+                                <p className="text-3xl font-bold text-amber-600">{stat.value}</p>
+                                <p className="text-sm font-bold text-muted-foreground uppercase tracking-wide">{stat.label}</p>
                             </div>
                         ))}
                         <div className="text-center md:text-left space-y-1">
-                            <p className="text-3xl font-black text-green-700">24/7</p>
-                            <p className="text-sm font-bold text-muted-foreground uppercase tracking-widest">IoT Support</p>
+                            <p className="text-3xl font-bold text-green-700">24/7</p>
+                            <p className="text-sm font-bold text-muted-foreground uppercase tracking-wide">IoT Support</p>
                         </div>
                     </div>
                 </div>
@@ -118,7 +118,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                     <div className="grid md:grid-cols-2 gap-16 items-center">
                         <div className="space-y-8">
                             <div className="space-y-4">
-                                <h2 className="text-4xl font-black tracking-tight">Trust BeeYield in <span className="text-amber-600">{regionName}</span></h2>
+                                <h2 className="text-4xl font-bold tracking-tight">Trust BeeYield in <span className="text-amber-600">{regionName}</span></h2>
                                 <p className="text-lg text-muted-foreground leading-relaxed">
                                     We've been part of the {cityName} agricultural community for years.
                                     Our mission is to help farmers in {regionName} improve crop yields
@@ -146,21 +146,21 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                                 <div className="w-12 h-12 bg-amber-500 rounded-2xl flex items-center justify-center">
                                     <TrendingUp className="text-white h-6 w-6" />
                                 </div>
-                                <p className="font-black text-amber-900">Yield <br /> Boost</p>
+                                <p className="font-bold text-amber-900">Yield <br /> Boost</p>
                             </Card>
                             <Card className="bg-green-50 border-none rounded-3xl p-4 flex flex-col items-center justify-center text-center space-y-4">
                                 <div className="w-12 h-12 bg-green-600 rounded-2xl flex items-center justify-center">
                                     <Droplets className="text-white h-6 w-6" />
                                 </div>
-                                <p className="font-black text-green-900">Resource <br /> Efficiency</p>
+                                <p className="font-bold text-green-900">Resource <br /> Efficiency</p>
                             </Card>
                             <Card className="bg-amber-50 border border-amber-100 rounded-3xl p-4 col-span-2 text-neutral-900 flex items-center gap-6">
                                 <div className="w-16 h-16 bg-white rounded-2xl flex items-center justify-center shrink-0">
                                     <Target className="text-amber-500 h-8 w-8" />
                                 </div>
                                 <div>
-                                    <p className="text-2xl font-black">98%</p>
-                                    <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">Colony Success Rate</p>
+                                    <p className="text-2xl font-bold">98%</p>
+                                    <p className="text-xs font-bold text-neutral-500 uppercase tracking-wide">Colony Success Rate</p>
                                 </div>
                             </Card>
                         </div>
@@ -175,7 +175,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="flex flex-col md:flex-row gap-12 items-center justify-between">
                         <div className="space-y-6">
-                            <h2 className="text-4xl md:text-5xl font-black tracking-tight">Visit Our {cityName} <br /> Headquarters</h2>
+                            <h2 className="text-4xl md:text-5xl font-bold tracking-tight">Visit Our {cityName} <br /> Headquarters</h2>
                             <div className="space-y-4 font-medium">
                                 <div className="flex items-start gap-4 text-neutral-600">
                                     <MapPin className="h-6 w-6 text-amber-500 shrink-0 mt-1" />
@@ -192,8 +192,8 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                             </div>
                         </div>
 
-                        <div className="w-full max-w-md bg-white rounded-[2.5rem] p-8 text-neutral-900 space-y-6 border border-emerald-100 shadow-xl">
-                            <h3 className="text-2xl font-black tracking-tight">Service Availability</h3>
+                        <div className="w-full max-w-md bg-white rounded-2xl p-8 text-neutral-900 space-y-6 border border-emerald-100 shadow-xl">
+                            <h3 className="text-2xl font-bold tracking-tight">Service Availability</h3>
                             <div className="space-y-4">
                                 {crops.map((crop, i) => (
                                     <div key={i} className="flex items-center justify-between py-2 border-b border-neutral-100 last:border-0">
@@ -203,7 +203,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
                                 ))}
                             </div>
                             <Link to="/pollination-request" className="block">
-                                <Button className="w-full bg-neutral-900 hover:bg-black text-white font-black h-12 rounded-xl uppercase tracking-widest">
+                                <Button className="w-full bg-neutral-900 hover:bg-black text-white font-bold h-12 rounded-xl uppercase tracking-wide">
                                     Book Consult
                                 </Button>
                             </Link>
@@ -214,7 +214,7 @@ const LocationLandingPage: React.FC<LocationProps> = ({
             {/* FAQ Section for AEO */}
             <section className="py-24 bg-background">
                 <div className="container mx-auto px-4 max-w-4xl">
-                    <h2 className="text-3xl font-black mb-12 text-center uppercase tracking-tighter">Frequently Asked Questions in {cityName}</h2>
+                    <h2 className="text-3xl font-bold mb-12 text-center uppercase tracking-tighter">Frequently Asked Questions in {cityName}</h2>
                     <div className="space-y-6">
                         {faqs.map((faq, i) => (
                             <div key={i} className="border-b border-neutral-200 pb-6">

@@ -208,9 +208,9 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
                     ? <ClipboardList className="w-4 h-4 text-honey" />
                     : <AudioLines className="w-4 h-4 text-honey" />}
                   <span className="text-sm font-medium text-foreground">{item.hive}</span>
-                  <span className="px-2 py-0.5 rounded-full border border-border text-[10px] text-muted-foreground">{item.status}</span>
+                  <span className="px-2 py-0.5 rounded-full border border-border text-xs text-muted-foreground">{item.status}</span>
                   <span className="text-[11px] text-muted-foreground">{item.title}</span>
-                  <span className="ml-auto text-[10px] text-muted-foreground/70">{new Date(item.when).toLocaleString()}</span>
+                  <span className="ml-auto text-xs text-muted-foreground/70">{new Date(item.when).toLocaleString()}</span>
                 </div>
 
                 <div className="mt-2 grid sm:grid-cols-2 gap-2">
@@ -227,7 +227,7 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
                           </span>
                           {o.state !== "ok" && (
                             <button onClick={() => retry(item, p.id)} disabled={busy !== ""}
-                              className="ml-auto px-2 py-0.5 rounded-full border border-current text-[10px] flex items-center gap-1 disabled:opacity-50">
+                              className="ml-auto px-2 py-0.5 rounded-full border border-current text-xs flex items-center gap-1 disabled:opacity-50">
                               {busy === key ? <Loader2 className="w-2.5 h-2.5 animate-spin" /> : <RefreshCw className="w-2.5 h-2.5" />} Re-sync
                             </button>
                           )}

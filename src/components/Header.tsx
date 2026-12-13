@@ -111,7 +111,7 @@ const Header = () => {
 
   const dropdownPanel =
     "bg-white/95 backdrop-blur-xl border border-neutral-200/80 rounded-2xl shadow-[0_20px_50px_rgba(23,33,13,0.12)] z-[100] text-neutral-900";
-  const sectionLabel = "text-[10px] font-bold text-neutral-400 uppercase tracking-[0.2em]";
+  const sectionLabel = "text-xs font-bold text-neutral-400 uppercase tracking-wide";
   const iconBtn = "p-2 hover:bg-neutral-900/5 rounded-full transition-all active:scale-95 group";
 
   return (
@@ -314,7 +314,7 @@ const Header = () => {
           <div className="pointer-events-auto fixed right-3 sm:right-5 top-[4.75rem] z-50 w-[calc(100%-1.5rem)] sm:w-80 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-3xl bg-white/95 backdrop-blur-2xl border border-neutral-200/80 p-4 sm:p-6 shadow-2xl animate-in fade-in slide-in-from-top-2 lg:hidden text-neutral-900">
             {/* Main Navigation Section — coloured tiles */}
             <div className="flex flex-col gap-2 pb-4 border-b border-neutral-200">
-              <span className="text-[10px] uppercase tracking-wider text-neutral-400 px-1 py-1 font-bold">Main Navigation</span>
+              <span className="text-xs uppercase tracking-wider text-neutral-400 px-1 py-1 font-bold">Main Navigation</span>
               <Link
                 to="/crops-we-pollinate"
                 onClick={() => setIsMenuOpen(false)}
@@ -366,7 +366,7 @@ const Header = () => {
 
             {/* Dashboard Link */}
             <div className="flex flex-col space-y-1 py-4 border-b border-neutral-200">
-              <span className="text-[10px] uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Portal</span>
+              <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Portal</span>
               <Link
                 to="/beeyield-dashboard"
                 onClick={() => setIsMenuOpen(false)}
@@ -379,7 +379,7 @@ const Header = () => {
 
             {/* Company Directory */}
             <div className="flex flex-col space-y-1 pt-4">
-              <span className="text-[10px] uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Company</span>
+              <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Company</span>
               {[
                 { label: 'Our Story', to: '/about' },
                 { label: 'Bee Learn', to: '/learn' },

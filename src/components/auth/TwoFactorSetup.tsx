@@ -109,7 +109,7 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
         return (
             <div className="p-12 flex flex-col items-center justify-center bg-white rounded-xl border border-gray-100 shadow-sm space-y-3">
                 <Loader2 className="h-6 w-6 animate-spin text-[#F4D03F] opacity-50" />
-                <span className="text-[10px] font-bold text-gray-400">Hydrating Security Kernel...</span>
+                <span className="text-xs font-bold text-gray-400">Hydrating Security Kernel...</span>
             </div>
         );
     }
@@ -133,7 +133,7 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
                             </div>
                             <div>
                                 <CardTitle className="text-lg font-bold text-[#1A1A1A] tracking-tight">Extra Security Setup</CardTitle>
-                                <CardDescription className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-0.5">Scan QR with Authenticator App</CardDescription>
+                                <CardDescription className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Scan QR with Authenticator App</CardDescription>
                             </div>
                         </div>
                     </CardHeader>
@@ -150,20 +150,20 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
 
                         <div className="space-y-1.5">
                             <div className="flex items-center justify-between px-1">
-                                <Label className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">Manual Entry Key</Label>
-                                <button onClick={copySecret} className="text-[10px] font-bold text-[#F4D03F] uppercase tracking-wider hover:underline flex items-center gap-1">
+                                <Label className="text-xs font-bold text-gray-500 uppercase tracking-wider">Manual Entry Key</Label>
+                                <button onClick={copySecret} className="text-xs font-bold text-[#F4D03F] uppercase tracking-wider hover:underline flex items-center gap-1">
                                     {copied ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
                                     {copied ? 'Copied' : 'Copy'}
                                 </button>
                             </div>
-                            <div className="px-4 py-2.5 bg-gray-50 rounded-lg border border-gray-100 font-mono text-[10px] text-gray-600 break-all select-all text-center">
+                            <div className="px-4 py-2.5 bg-gray-50 rounded-lg border border-gray-100 font-mono text-xs text-gray-600 break-all select-all text-center">
                                 {enrollmentData.secret}
                             </div>
                         </div>
 
                         <form onSubmit={handleVerifyEnrollment} className="space-y-4">
                             <div className="space-y-1.5 text-center">
-                                <Label htmlFor="verify-code" className="text-[10px] font-bold text-gray-500 uppercase tracking-wider">
+                                <Label htmlFor="verify-code" className="text-xs font-bold text-gray-500 uppercase tracking-wider">
                                     Identity Verification Code
                                 </Label>
                                 <Input
@@ -214,7 +214,7 @@ const TwoFactorSetup: React.FC<TwoFactorSetupProps> = ({ onComplete }) => {
                             </div>
                             <div>
                                 <CardTitle className="text-lg font-bold text-[#1A1A1A] tracking-tight">Extra Security (MFA)</CardTitle>
-                                <CardDescription className="text-[10px] font-bold text-gray-500 uppercase tracking-wider mt-0.5">Account Protection Layer</CardDescription>
+                                <CardDescription className="text-xs font-bold text-gray-500 uppercase tracking-wider mt-0.5">Account Protection Layer</CardDescription>
                             </div>
                         </div>
                     </CardHeader>

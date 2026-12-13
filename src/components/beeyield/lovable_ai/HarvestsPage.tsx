@@ -617,7 +617,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                 Apiary Extraction Ledger
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-black font-display text-foreground tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground tracking-tight">
               Harvest Batches & Production Ledger
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
@@ -1104,9 +1104,9 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                             <td className="font-bold text-foreground whitespace-nowrap">{r.hive_label}</td>
                             <td className="font-mono text-muted-foreground whitespace-nowrap">{r.batch}</td>
                             <td className="text-foreground/90">{r.honey_type}</td>
-                            <td className="text-right font-mono font-black text-honey whitespace-nowrap">{r.quantity_kg} kg</td>
+                            <td className="text-right font-mono font-bold text-honey whitespace-nowrap">{r.quantity_kg} kg</td>
                             <td className="text-right whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded-full border text-[10px] font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
+                              <span className={`px-2 py-0.5 rounded-full border text-xs font-bold ${gradeTone(r.quality_grade, r.moisture_pct)}`}>
                                 {r.moisture_pct}%
                               </span>
                             </td>
@@ -1147,26 +1147,26 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                                 <div className="space-y-3 text-xs">
                                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                                     <div>
-                                      <span className="text-[10px] uppercase text-muted-foreground">Beekeeper</span>
+                                      <span className="text-xs uppercase text-muted-foreground">Beekeeper</span>
                                       <p className="font-bold text-foreground">{r.beekeeper || operatorName || "—"}</p>
                                     </div>
                                     <div>
-                                      <span className="text-[10px] uppercase text-muted-foreground">Quality Grade</span>
+                                      <span className="text-xs uppercase text-muted-foreground">Quality Grade</span>
                                       <p className="font-bold text-foreground">{r.quality_grade}</p>
                                     </div>
                                     <div>
-                                      <span className="text-[10px] uppercase text-muted-foreground">Color Classification</span>
+                                      <span className="text-xs uppercase text-muted-foreground">Color Classification</span>
                                       <p className="font-bold text-foreground">{r.color_grade}</p>
                                     </div>
                                     <div>
-                                      <span className="text-[10px] uppercase text-muted-foreground">Traceability Code</span>
+                                      <span className="text-xs uppercase text-muted-foreground">Traceability Code</span>
                                       <p className="font-mono font-bold text-honey">{r.traceability_code}</p>
                                     </div>
                                   </div>
 
                                   {r.notes && (
                                     <div className="p-3 rounded-xl bg-background border border-border/70">
-                                      <span className="text-[10px] uppercase text-muted-foreground block mb-1">Extraction Notes</span>
+                                      <span className="text-xs uppercase text-muted-foreground block mb-1">Extraction Notes</span>
                                       <p className="text-foreground">{r.notes}</p>
                                     </div>
                                   )}
@@ -1174,7 +1174,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                                   {r.actions && r.actions.length > 0 && (
                                     <div className="flex flex-wrap gap-1.5">
                                       {r.actions.map((act) => (
-                                        <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-[10px] text-muted-foreground flex items-center gap-1">
+                                        <span key={act} className="px-2 py-0.5 rounded-md bg-background border border-border text-xs text-muted-foreground flex items-center gap-1">
                                           <Check className="w-2.5 h-2.5 text-emerald-500" /> {act}
                                         </span>
                                       ))}
@@ -1240,15 +1240,15 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                       <div>
                         <div className="flex items-center gap-2">
                           <span className="font-bold text-sm text-foreground">{h.code}</span>
-                          <span className="text-[10px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                          <span className="text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                             Rank #{idx + 1}
                           </span>
                         </div>
                         <p className="text-[11px] text-muted-foreground">{h.name}</p>
                       </div>
                       <div className="text-right">
-                        <p className="font-mono font-black text-sm text-honey">{h.kg} kg</p>
-                        <p className="text-[10px] text-muted-foreground">{h.batches} batches</p>
+                        <p className="font-mono font-bold text-sm text-honey">{h.kg} kg</p>
+                        <p className="text-xs text-muted-foreground">{h.batches} batches</p>
                       </div>
                     </div>
 
@@ -1311,7 +1311,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                         <td className="py-3 px-3 font-bold text-foreground">{item.year} Season</td>
                         <td className="py-3 px-3 text-foreground">{item.honeyType}</td>
                         <td className="py-3 px-3 font-mono">{item.batches} extraction lots</td>
-                        <td className="py-3 px-3 font-mono font-black text-honey">{item.actualKg} kg</td>
+                        <td className="py-3 px-3 font-mono font-bold text-honey">{item.actualKg} kg</td>
                         <td className="py-3 px-3 text-right">
                           <button
                             type="button"
@@ -1331,7 +1331,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                       <td className="py-3 px-3 text-foreground">Cumulative Total</td>
                       <td className="py-3 px-3 text-foreground">—</td>
                       <td className="py-3 px-3 font-mono">{stats.count} extraction lots</td>
-                      <td className="py-3 px-3 font-mono font-black text-honey text-sm">{stats.totalKg.toFixed(1)} kg</td>
+                      <td className="py-3 px-3 font-mono font-bold text-honey text-sm">{stats.totalKg.toFixed(1)} kg</td>
                       <td className="py-3 px-3 text-right text-muted-foreground">Private Ledger</td>
                     </tr>
                   </tbody>

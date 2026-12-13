@@ -162,7 +162,7 @@ const inp = "w-full bg-background border border-border rounded-lg px-3 py-2 text
 function Field({ label, children }: { label: string; children: React.ReactNode }) { return <div><label className="text-xs text-muted-foreground mb-1 block">{label}</label>{children}</div>; }
 function Stat({ label, value, accent }: { label: string; value: string | number; accent?: "ok" }) {
   return <div className="p-3 rounded-xl border border-border bg-card">
-    <div className="text-[10px] uppercase text-muted-foreground">{label}</div>
+    <div className="text-xs uppercase text-muted-foreground">{label}</div>
     <div className={`text-xl font-display font-bold ${accent === "ok" ? "text-emerald-500" : "text-honey"}`}>{value}</div>
   </div>;
 }

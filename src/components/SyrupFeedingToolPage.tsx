@@ -270,7 +270,7 @@ export function SyrupFeedingToolPage({
             >
               <ChevronLeft className="w-6 h-6 stroke-[2.2] pointer-events-none select-none" />
             </button>
-            <h2 className="text-xl sm:text-2xl font-black tracking-tight text-foreground font-sans">
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground font-sans">
               Syrup Feeding
             </h2>
           </div>
@@ -533,27 +533,27 @@ export function SyrupFeedingToolPage({
             {/* Section 3: Calculated Output Stats Cards matching NotesPage */}
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Water Needed</span>
-                <span className="text-xl sm:text-2xl font-black text-blue-500">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Water Needed</span>
+                <span className="text-xl sm:text-2xl font-bold text-blue-500">
                   {recipe.valid && recipe.waterL !== null ? `${recipe.waterL} L` : "— L"}
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Boiled water</span>
+                <span className="text-xs text-muted-foreground block">Boiled water</span>
               </div>
 
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Granulated Sugar</span>
-                <span className="text-xl sm:text-2xl font-black text-honey">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Granulated Sugar</span>
+                <span className="text-xl sm:text-2xl font-bold text-honey">
                   {recipe.valid && recipe.sugarKg !== null ? `${recipe.sugarKg} kg` : "— kg"}
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Pure white sucrose</span>
+                <span className="text-xs text-muted-foreground block">Pure white sucrose</span>
               </div>
 
               <div className="p-3 bg-card rounded-xl border border-border space-y-0.5 col-span-2 sm:col-span-1">
-                <span className="text-[10px] uppercase font-bold text-muted-foreground block">Energy Yield</span>
-                <span className="text-xl sm:text-2xl font-black text-emerald-500">
+                <span className="text-xs uppercase font-bold text-muted-foreground block">Energy Yield</span>
+                <span className="text-xl sm:text-2xl font-bold text-emerald-500">
                   {recipe.valid ? `${recipe.caloriesKcal} kcal` : "—"}
                 </span>
-                <span className="text-[10px] text-muted-foreground block">Colony caloric nutrition</span>
+                <span className="text-xs text-muted-foreground block">Colony caloric nutrition</span>
               </div>
             </div>
 
@@ -709,7 +709,7 @@ export function SyrupFeedingToolPage({
                         <span className="font-mono font-bold text-foreground text-sm">
                           {log.amountLiters.toFixed(1)} Liters
                         </span>
-                        <span className="px-2 py-0.2 rounded-full text-[10px] font-bold bg-honey/15 text-honey border border-honey/30">
+                        <span className="px-2 py-0.2 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30">
                           {log.ratio} Ratio
                         </span>
                         <span className="text-muted-foreground">•</span>
@@ -754,7 +754,7 @@ export function SyrupFeedingToolPage({
                     <h3 className="font-display text-sm font-bold text-white tracking-wide">
                       Log Syrup Feed
                     </h3>
-                    <p className="text-[10px] text-emerald-100">
+                    <p className="text-xs text-emerald-100">
                       {hiveDisplayName} • {CANONICAL_APIARY_NAME}
                     </p>
                   </div>

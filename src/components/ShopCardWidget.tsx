@@ -257,7 +257,7 @@ export default function ShopCardWidget({
               <h3 className="font-display text-sm sm:text-base font-bold text-foreground">
                 Shop Customer Card & Wallet
               </h3>
-              <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
+              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30 flex items-center gap-1">
                 <Database className="w-3 h-3 text-emerald-500" /> Dedicated DB
               </span>
             </div>
@@ -319,19 +319,19 @@ export default function ShopCardWidget({
                     {/* Contactless Signal Icon */}
                     <Zap className="w-4 h-4 text-emerald-400 opacity-80" />
 
-                    <span className="text-[10px] font-mono tracking-widest uppercase font-bold text-emerald-400">
+                    <span className="text-xs font-mono tracking-wide uppercase font-bold text-emerald-400">
                       {activeCard.tier || "Gold Member"}
                     </span>
                   </div>
 
                   <div className="flex items-center gap-2">
                     {activeCard.is_default && (
-                      <span className="px-2 py-0.5 rounded-full bg-honey/20 border border-honey/40 text-[9px] font-bold text-honey">
+                      <span className="px-2 py-0.5 rounded-full bg-honey/20 border border-honey/40 text-[11px] font-bold text-honey">
                         DEFAULT
                       </span>
                     )}
                     <span
-                      className={`px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider border ${
+                      className={`px-2.5 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider border ${
                         activeCard.status === "frozen"
                           ? "bg-amber-500/20 text-amber-300 border-amber-500/40"
                           : "bg-emerald-500/20 text-emerald-300 border-emerald-500/40"
@@ -345,7 +345,7 @@ export default function ShopCardWidget({
                 {/* Card Number & Reveal Action */}
                 <div className="relative z-10 py-2">
                   <div className="flex items-center justify-between">
-                    <div className="font-mono text-lg sm:text-2xl font-bold tracking-widest text-slate-100 drop-shadow">
+                    <div className="font-mono text-lg sm:text-2xl font-bold tracking-wide text-slate-100 drop-shadow">
                       {showFullNumber
                         ? activeCard.cardNumberFull || `4242 8901 2345 ${activeCard.last4}`
                         : activeCard.cardNumberMasked || `•••• •••• •••• ${activeCard.last4}`}
@@ -364,17 +364,17 @@ export default function ShopCardWidget({
                 {/* Cardholder & Expiry Row */}
                 <div className="relative z-10 flex items-end justify-between pt-3 text-xs border-t border-white/10">
                   <div>
-                    <span className="block text-[8px] uppercase tracking-wider text-slate-400">Cardholder</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-400">Cardholder</span>
                     <span className="font-bold tracking-wide uppercase truncate max-w-[200px] block text-slate-200">
                       {activeCard.card_holder_name || shopUser?.full_name || "VALUED SHOP CUSTOMER"}
                     </span>
                   </div>
                   <div className="text-right">
-                    <span className="block text-[8px] uppercase tracking-wider text-slate-400">Expires</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-400">Expires</span>
                     <span className="font-mono font-bold text-slate-200">{activeCard.expiry || "12/28"}</span>
                   </div>
                   <div className="text-right">
-                    <span className="block text-[8px] uppercase tracking-wider text-slate-400">Brand</span>
+                    <span className="block text-[11px] uppercase tracking-wider text-slate-400">Brand</span>
                     <span className="font-bold text-emerald-400">{activeCard.brand || "BeeYield"}</span>
                   </div>
                 </div>
@@ -429,10 +429,10 @@ export default function ShopCardWidget({
                 <span className="text-muted-foreground font-semibold flex items-center gap-1.5">
                   <Sparkles className="w-3.5 h-3.5 text-honey" /> Store Card Balance
                 </span>
-                <span className="text-[10px] font-mono text-emerald-500 font-bold">DATABASE SYNCED</span>
+                <span className="text-xs font-mono text-emerald-500 font-bold">DATABASE SYNCED</span>
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-2xl sm:text-3xl font-display font-black text-foreground">
+                <span className="text-2xl sm:text-3xl font-display font-bold text-foreground">
                   KES {(activeCard?.balance_kes || 0).toLocaleString()}
                 </span>
                 <span className="text-xs text-muted-foreground font-semibold">Available</span>
@@ -552,7 +552,7 @@ export default function ShopCardWidget({
                 <div>
                   <h4 className="font-bold text-sm sm:text-base text-foreground flex items-center gap-2">
                     Vault New Card
-                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+                    <span className="hidden sm:inline-flex px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                       Shop DB
                     </span>
                   </h4>
@@ -589,29 +589,29 @@ export default function ShopCardWidget({
                         </div>
                       </div>
                       <Wifi className="w-3.5 h-3.5 text-white/70 rotate-90" />
-                      <span className="text-[10px] font-mono tracking-widest text-emerald-300 font-bold uppercase">
+                      <span className="text-xs font-mono tracking-wide text-emerald-300 font-bold uppercase">
                         BeeYield Vault
                       </span>
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-md bg-white/15 backdrop-blur-md border border-white/20 text-[10px] font-mono font-black tracking-wider uppercase">
+                    <span className="px-2.5 py-0.5 rounded-md bg-white/15 backdrop-blur-md border border-white/20 text-xs font-mono font-bold tracking-wider uppercase">
                       {newCardBrand.badge}
                     </span>
                   </div>
 
                   <div className="relative z-10 space-y-3">
-                    <div className="font-mono text-base sm:text-lg font-bold tracking-widest drop-shadow text-white">
+                    <div className="font-mono text-base sm:text-lg font-bold tracking-wide drop-shadow text-white">
                       {newCardData.cardNumber ? newCardData.cardNumber : "•••• •••• •••• ••••"}
                     </div>
 
                     <div className="flex items-end justify-between text-xs pt-1 border-t border-white/10">
                       <div className="truncate max-w-[200px]">
-                        <span className="block text-[8px] uppercase tracking-wider text-white/60">Cardholder</span>
+                        <span className="block text-[11px] uppercase tracking-wider text-white/60">Cardholder</span>
                         <span className="font-semibold tracking-wide uppercase truncate block text-xs">
                           {newCardData.cardHolder || shopUser?.full_name || "CARDHOLDER NAME"}
                         </span>
                       </div>
                       <div className="text-right shrink-0">
-                        <span className="block text-[8px] uppercase tracking-wider text-white/60">Expires</span>
+                        <span className="block text-[11px] uppercase tracking-wider text-white/60">Expires</span>
                         <span className="font-mono font-bold tracking-wider text-xs">
                           {newCardData.expiry || "MM/YY"}
                         </span>
@@ -629,7 +629,7 @@ export default function ShopCardWidget({
                         <CreditCard className="w-3.5 h-3.5 text-emerald-500" />
                         Card Number
                       </label>
-                      <span className={`text-[10px] font-mono font-bold uppercase ${newCardBrand.accent}`}>
+                      <span className={`text-xs font-mono font-bold uppercase ${newCardBrand.accent}`}>
                         {newCardBrand.name}
                       </span>
                     </div>
@@ -649,7 +649,7 @@ export default function ShopCardWidget({
                         autoComplete="cc-number"
                       />
                       <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
-                        <span className="px-2 py-0.5 rounded-md bg-muted text-[10px] font-mono font-bold text-muted-foreground uppercase border border-border/60">
+                        <span className="px-2 py-0.5 rounded-md bg-muted text-xs font-mono font-bold text-muted-foreground uppercase border border-border/60">
                           {newCardBrand.badge}
                         </span>
                       </div>
@@ -704,7 +704,7 @@ export default function ShopCardWidget({
                           <Lock className="w-3.5 h-3.5 text-emerald-500" />
                           CVV / CVC
                         </span>
-                        <span className="text-[10px] text-muted-foreground font-normal">3-4 digits</span>
+                        <span className="text-xs text-muted-foreground font-normal">3-4 digits</span>
                       </label>
                       <div className="relative">
                         <input

@@ -217,7 +217,7 @@ const Team = () => {
                             alt="BeeYield Logo"
                             className="h-24 md:h-36 w-auto mb-12 drop-shadow-2xl"
                         />
-                        <Badge className="mb-6 bg-beeyield-green/10 text-beeyield-green border-beeyield-green/20 px-5 py-2 font-semibold text-[10px] rounded-full backdrop-blur-sm">
+                        <Badge className="mb-6 bg-beeyield-green/10 text-beeyield-green border-beeyield-green/20 px-5 py-2 font-semibold text-xs rounded-full backdrop-blur-sm">
                             The BeeYield Workforce
                         </Badge>
                         <motion.h1
@@ -267,7 +267,7 @@ const Team = () => {
                             viewport={{ once: true }}
                             className="space-y-6"
                         >
-                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider mb-2 inline-block">
+                            <Badge className="bg-beeyield-green/10 text-beeyield-green border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider mb-2 inline-block">
                                 Organizational Purpose
                             </Badge>
                             <h2 className="text-3xl md:text-5xl font-bold tracking-tight text-neutral-900 leading-tight">
@@ -287,7 +287,7 @@ const Team = () => {
                             whileInView={{ opacity: 1, x: 0 }}
                             viewport={{ once: true }}
                             transition={{ delay: 0.1 }}
-                            className="space-y-6 bg-neutral-50 p-10 rounded-[2.5rem] border border-neutral-100 h-full flex flex-col justify-center group pointer-events-none"
+                            className="space-y-6 bg-neutral-50 p-10 rounded-2xl border border-neutral-100 h-full flex flex-col justify-center group pointer-events-none"
                         >
                             <img src={LOGO} alt="BeeYield Mission" className="h-40 w-auto opacity-10 grayscale mx-auto mb-4 group-hover:grayscale-0 transition-all" />
                             <div className="bg-white p-5 rounded-xl border border-neutral-100 shadow-sm">
@@ -306,7 +306,7 @@ const Team = () => {
             <section id="workforce" className="py-32 bg-neutral-50/50 border-y border-neutral-100 relative">
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="text-center mb-24">
-                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             The Workforce
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight mb-4">Technical Specialists</h2>
@@ -321,7 +321,7 @@ const Team = () => {
                                 whileInView={{ opacity: 1, y: 0 }}
                                 viewport={{ once: true }}
                                 transition={{ delay: i * 0.1 }}
-                                className="bg-white p-10 rounded-[2.5rem] border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all duration-500 group"
+                                className="bg-white p-10 rounded-2xl border border-neutral-200/60 shadow-[0_4px_24px_rgba(0,0,0,0.02)] hover:shadow-xl transition-all duration-500 group"
                             >
                                 <div className="mb-8 inline-flex items-center justify-center p-6 bg-neutral-50 rounded-2xl text-beeyield-green">
                                     <role.icon className="h-7 w-7" />
@@ -342,7 +342,7 @@ const Team = () => {
             <section className="py-24 bg-white border-b border-neutral-100 relative overflow-hidden">
                 <div className="container mx-auto px-4 relative z-10">
                     <div className="max-w-3xl mx-auto text-center mb-16">
-                        <Badge className="bg-amber-500/10 text-amber-700 border-none mb-4 px-5 py-2 font-semibold text-[10px] rounded-full uppercase tracking-wider">
+                        <Badge className="bg-amber-500/10 text-amber-700 border-none mb-4 px-5 py-2 font-semibold text-xs rounded-full uppercase tracking-wider">
                             <Camera className="w-3.5 h-3.5 inline mr-1.5" />
                             Frontline Workforce in Action
                         </Badge>
@@ -363,7 +363,7 @@ const Team = () => {
                                 viewport={{ once: true }}
                                 transition={{ delay: idx * 0.1 }}
                                 className={cn(
-                                    "group rounded-[2.5rem] overflow-hidden border border-neutral-200/80 bg-neutral-900 shadow-md hover:shadow-2xl transition-all duration-500 flex flex-col justify-between",
+                                    "group rounded-2xl overflow-hidden border border-neutral-200/80 bg-neutral-900 shadow-md hover:shadow-2xl transition-all duration-500 flex flex-col justify-between",
                                     idx === 0 ? "md:col-span-2 lg:col-span-1" : ""
                                 )}
                             >
@@ -375,7 +375,7 @@ const Team = () => {
                                     />
                                     <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/80 via-transparent to-transparent" />
                                     <div className="absolute top-4 left-4">
-                                        <Badge className="bg-white/90 text-neutral-900 backdrop-blur-md border-none font-bold text-[9px] uppercase tracking-wider px-3 py-1">
+                                        <Badge className="bg-white/90 text-neutral-900 backdrop-blur-md border-none font-bold text-[11px] uppercase tracking-wider px-3 py-1">
                                             {item.badge}
                                         </Badge>
                                     </div>
@@ -409,7 +409,7 @@ const Team = () => {
                                 initial={{ opacity: 0, scale: 0.98 }}
                                 animate={{ opacity: 1, scale: 1 }}
                                 transition={{ duration: 0.35 }}
-                                className="relative aspect-[4/3] rounded-[2.5rem] overflow-hidden bg-neutral-950 border border-neutral-200/80 shadow-xl group"
+                                className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-neutral-950 border border-neutral-200/80 shadow-xl group"
                             >
                                 <img 
                                     src={originPhotos[activeStoryPhotoIdx].src} 
@@ -419,10 +419,10 @@ const Team = () => {
                                 <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/20 to-transparent" />
                                 
                                 <div className="absolute top-6 left-6 right-6 flex items-center justify-between">
-                                    <Badge className="bg-beeyield-green text-white border-none font-bold text-[10px] uppercase tracking-wider px-3.5 py-1.5 shadow-md">
+                                    <Badge className="bg-beeyield-green text-white border-none font-bold text-xs uppercase tracking-wider px-3.5 py-1.5 shadow-md">
                                         {originPhotos[activeStoryPhotoIdx].badge}
                                     </Badge>
-                                    <div className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/90 text-[10px] font-medium flex items-center gap-1.5">
+                                    <div className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/90 text-xs font-medium flex items-center gap-1.5">
                                         <MapPin className="w-3 h-3 text-beeyield-green" />
                                         {originPhotos[activeStoryPhotoIdx].location}
                                     </div>
@@ -486,7 +486,7 @@ const Team = () => {
 
                         {/* Narrative Column */}
                         <div className="lg:col-span-5 space-y-6">
-                            <Badge className="bg-amber-500/10 text-amber-700 border-none px-4 py-1.5 font-semibold text-[10px] uppercase tracking-wider inline-block">
+                            <Badge className="bg-amber-500/10 text-amber-700 border-none px-4 py-1.5 font-semibold text-xs uppercase tracking-wider inline-block">
                                 The Genesis • Our Full Story
                             </Badge>
                             <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight leading-tight">
@@ -507,16 +507,16 @@ const Team = () => {
 
                             <div className="pt-2 flex flex-wrap gap-3">
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
-                                    <p className="text-lg font-black text-beeyield-green">4 → 184</p>
-                                    <p className="text-[10px] uppercase font-bold text-neutral-500">Hive Growth</p>
+                                    <p className="text-lg font-bold text-beeyield-green">4 → 184</p>
+                                    <p className="text-xs uppercase font-bold text-neutral-500">Hive Growth</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
-                                    <p className="text-lg font-black text-neutral-900">21 IoT</p>
-                                    <p className="text-[10px] uppercase font-bold text-neutral-500">Live Stations</p>
+                                    <p className="text-lg font-bold text-neutral-900">21 IoT</p>
+                                    <p className="text-xs uppercase font-bold text-neutral-500">Live Stations</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
-                                    <p className="text-lg font-black text-amber-600">105+</p>
-                                    <p className="text-[10px] uppercase font-bold text-neutral-500">Acres Served</p>
+                                    <p className="text-lg font-bold text-amber-600">105+</p>
+                                    <p className="text-xs uppercase font-bold text-neutral-500">Acres Served</p>
                                 </div>
                             </div>
                         </div>
@@ -532,7 +532,7 @@ const Team = () => {
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-5" />
                 <div className="container mx-auto px-4 relative z-10 text-center">
                     <div className="max-w-3xl mx-auto mb-16">
-                        <Badge className="bg-beeyield-green/15 text-emerald-800 border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-beeyield-green/15 text-emerald-800 border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Our Impact
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold tracking-tight text-neutral-900">Achievements So Far</h2>
@@ -553,9 +553,9 @@ const Team = () => {
                                 transition={{ delay: i * 0.1 }}
                                 className="p-8 rounded-3xl bg-white border border-neutral-200/80 shadow-sm"
                             >
-                                <h3 className="text-4xl font-black text-beeyield-green mb-2">{stat.number}</h3>
+                                <h3 className="text-4xl font-bold text-beeyield-green mb-2">{stat.number}</h3>
                                 <p className="text-lg font-bold mb-1 text-neutral-900">{stat.label}</p>
-                                <p className="text-xs text-neutral-500 uppercase tracking-widest font-bold">{stat.desc}</p>
+                                <p className="text-xs text-neutral-500 uppercase tracking-wide font-bold">{stat.desc}</p>
                             </motion.div>
                         ))}
                     </div>
@@ -572,7 +572,7 @@ const Team = () => {
                             <Sparkles className="w-3.5 h-3.5 mr-1.5 inline text-amber-600" />
                             The Directorate
                         </Badge>
-                        <h2 className="text-3xl lg:text-5xl font-black text-neutral-900 dark:text-neutral-50 tracking-tight mt-4">
+                        <h2 className="text-3xl lg:text-5xl font-bold text-neutral-900 dark:text-neutral-50 tracking-tight mt-4">
                             Our Leadership
                         </h2>
                         <p className="mt-4 text-base text-neutral-600 dark:text-neutral-400 leading-relaxed">
@@ -589,10 +589,10 @@ const Team = () => {
                                 viewport={{ once: true }}
                                 transition={{ delay: i * 0.12, duration: 0.6 }}
                                 onClick={() => setSelectedMember(member)}
-                                className="group cursor-pointer flex flex-col h-full bg-white dark:bg-neutral-900 rounded-[2.5rem] border border-neutral-200/80 dark:border-neutral-800 hover:border-amber-500/40 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 overflow-hidden"
+                                className="group cursor-pointer flex flex-col h-full bg-white dark:bg-neutral-900 rounded-2xl border border-neutral-200/80 dark:border-neutral-800 hover:border-amber-500/40 shadow-sm hover:shadow-2xl hover:-translate-y-2 transition-all duration-500 overflow-hidden"
                             >
                                 {/* Media / Portrait View */}
-                                <div className="relative aspect-[4/5] m-3.5 rounded-[2rem] overflow-hidden bg-neutral-100 dark:bg-neutral-800 shadow-inner">
+                                <div className="relative aspect-[4/5] m-3.5 rounded-2xl overflow-hidden bg-neutral-100 dark:bg-neutral-800 shadow-inner">
                                     {member.image ? (
                                         <img 
                                             src={member.image} 
@@ -604,7 +604,7 @@ const Team = () => {
                                         />
                                     ) : (
                                         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-400 to-beeyield-green">
-                                            <span className="text-6xl font-black text-white">
+                                            <span className="text-6xl font-bold text-white">
                                                 {member.name.split(" ").map((n: string) => n[0]).join("")}
                                             </span>
                                         </div>
@@ -614,7 +614,7 @@ const Team = () => {
 
                                     {/* Top Corner Pill Badges */}
                                     <div className="absolute top-4 left-4 right-4 flex items-center justify-between pointer-events-none">
-                                        <Badge className="bg-white/90 dark:bg-neutral-900/90 text-neutral-900 dark:text-neutral-100 backdrop-blur-md border border-neutral-200/50 font-bold text-[10px] tracking-wider px-3 py-1 rounded-full shadow-sm">
+                                        <Badge className="bg-white/90 dark:bg-neutral-900/90 text-neutral-900 dark:text-neutral-100 backdrop-blur-md border border-neutral-200/50 font-bold text-xs tracking-wider px-3 py-1 rounded-full shadow-sm">
                                             {member.department}
                                         </Badge>
                                         <span className="w-8 h-8 rounded-full bg-black/40 backdrop-blur-md text-white flex items-center justify-center shadow-sm opacity-90 group-hover:scale-110 transition-transform">
@@ -624,11 +624,11 @@ const Team = () => {
 
                                     {/* Bottom Micro-Badge on Image */}
                                     <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-white text-[11px] font-medium pointer-events-none">
-                                        <span className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/95 font-semibold text-[10px] flex items-center gap-1.5 shadow-sm">
+                                        <span className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/95 font-semibold text-xs flex items-center gap-1.5 shadow-sm">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                                             Active Co-Founder
                                         </span>
-                                        <span className="text-[10px] font-bold text-white/90 bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full">
+                                        <span className="text-xs font-bold text-white/90 bg-white/20 backdrop-blur-md px-2.5 py-1 rounded-full">
                                             Kibwezi, Kenya
                                         </span>
                                     </div>
@@ -637,11 +637,11 @@ const Team = () => {
                                 {/* Content Details Section Below Portrait */}
                                 <div className="p-6 pt-3 flex flex-col flex-1 justify-between">
                                     <div>
-                                        <p className="text-[11px] font-bold text-beeyield-green uppercase tracking-widest mb-1.5">
+                                        <p className="text-[11px] font-bold text-beeyield-green uppercase tracking-wide mb-1.5">
                                             {member.role}
                                         </p>
 
-                                        <h3 className="text-2xl font-black text-neutral-900 dark:text-neutral-50 tracking-tight group-hover:text-primary transition-colors flex items-center justify-between">
+                                        <h3 className="text-2xl font-bold text-neutral-900 dark:text-neutral-50 tracking-tight group-hover:text-primary transition-colors flex items-center justify-between">
                                             <span>{member.name}</span>
                                             <ArrowRight className="w-4 h-4 text-primary opacity-0 -translate-x-2 group-hover:opacity-100 group-hover:translate-x-0 transition-all" />
                                         </h3>
@@ -656,7 +656,7 @@ const Team = () => {
                                                 <Badge
                                                     key={ach}
                                                     variant="secondary"
-                                                    className="text-[10px] font-semibold py-0.5 px-2.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-none"
+                                                    className="text-xs font-semibold py-0.5 px-2.5 rounded-lg bg-neutral-100 dark:bg-neutral-800 text-neutral-700 dark:text-neutral-300 border-none"
                                                 >
                                                     {ach}
                                                 </Badge>
@@ -705,21 +705,21 @@ const Team = () => {
             <section className="py-32 bg-white relative border-t border-neutral-100">
                 <div className="container mx-auto px-4 max-w-6xl">
                     <div className="text-center mb-16">
-                        <Badge className="bg-neutral-100 text-neutral-500 border-none mb-6 px-5 py-2 font-semibold text-[10px] rounded-full">
+                        <Badge className="bg-neutral-100 text-neutral-500 border-none mb-6 px-5 py-2 font-semibold text-xs rounded-full">
                             Vision In Motion
                         </Badge>
                         <h2 className="text-3xl lg:text-4xl font-bold text-neutral-900 tracking-tight">Field Operations</h2>
                     </div>
 
                     <div className="grid lg:grid-cols-2 gap-12">
-                        <div className="bg-neutral-50 p-8 rounded-[2rem] border border-neutral-100 shadow-sm">
+                        <div className="bg-neutral-50 p-8 rounded-2xl border border-neutral-100 shadow-sm">
                             <YouTubeEmbed title="About BeeYield" wrapperClassName="aspect-video rounded-2xl overflow-hidden shadow-lg mb-6" />
                             <h3 className="text-xl font-bold text-neutral-900 mb-2">Our Vision</h3>
                             <p className="text-sm text-neutral-500 font-medium italic border-l-4 border-neutral-100 pl-6 leading-relaxed">
                                 Ecosystem Architecture.
                             </p>
                         </div>
-                        <div className="bg-neutral-50 p-8 rounded-[2rem] border border-neutral-100 shadow-sm">
+                        <div className="bg-neutral-50 p-8 rounded-2xl border border-neutral-100 shadow-sm">
                             <YouTubeEmbed title="BeeYield Video" wrapperClassName="aspect-video rounded-2xl overflow-hidden shadow-lg mb-6" />
                             <h3 className="text-xl font-bold text-neutral-900 mb-2">Field Reality</h3>
                             <p className="text-sm text-neutral-500 font-medium italic border-l-4 border-neutral-100 pl-6 leading-relaxed">
@@ -750,7 +750,7 @@ const Team = () => {
 
              {/* Member Modal */}
              <Dialog open={!!selectedMember} onOpenChange={() => setSelectedMember(null)}>
-                <DialogContent className="max-w-[800px] p-0 overflow-hidden border-none rounded-[2.5rem] shadow-2xl">
+                <DialogContent className="max-w-[800px] p-0 overflow-hidden border-none rounded-2xl shadow-2xl">
                     <AnimatePresence>
                         {selectedMember && (
                             <div className="flex flex-col md:flex-row bg-white">
@@ -766,7 +766,7 @@ const Team = () => {
                                         />
                                     ) : (
                                         <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-amber-400 to-beeyield-green">
-                                            <span className="text-7xl font-black text-white">
+                                            <span className="text-7xl font-bold text-white">
                                                 {selectedMember.name.split(" ").map((n: string) => n[0]).join("")}
                                             </span>
                                         </div>
@@ -776,7 +776,7 @@ const Team = () => {
                                     {selectedMember.fieldImage && (
                                         <div className="absolute bottom-4 left-4 right-4 flex flex-col gap-2">
                                             {memberPhotoTab === "field" && (
-                                                <p className="text-[10px] text-white/90 bg-black/60 backdrop-blur-md p-2 rounded-xl leading-tight font-medium">
+                                                <p className="text-xs text-white/90 bg-black/60 backdrop-blur-md p-2 rounded-xl leading-tight font-medium">
                                                     {selectedMember.fieldCaption}
                                                 </p>
                                             )}
@@ -785,7 +785,7 @@ const Team = () => {
                                                     type="button"
                                                     onClick={() => setMemberPhotoTab("executive")}
                                                     className={cn(
-                                                        "px-2.5 py-1 text-[9px] font-bold rounded-lg transition-all",
+                                                        "px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all",
                                                         memberPhotoTab === "executive" ? "bg-white text-neutral-950 shadow-sm" : "text-white/70 hover:text-white"
                                                     )}
                                                 >
@@ -795,7 +795,7 @@ const Team = () => {
                                                     type="button"
                                                     onClick={() => setMemberPhotoTab("field")}
                                                     className={cn(
-                                                        "px-2.5 py-1 text-[9px] font-bold rounded-lg transition-all",
+                                                        "px-2.5 py-1 text-[11px] font-bold rounded-lg transition-all",
                                                         memberPhotoTab === "field" ? "bg-beeyield-green text-white shadow-sm" : "text-white/70 hover:text-white"
                                                     )}
                                                 >
@@ -808,7 +808,7 @@ const Team = () => {
 
                                 <div className="md:w-7/12 p-10 md:p-16 flex flex-col justify-center text-left">
                                     <div className="mb-6">
-                                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1 font-semibold text-[10px] tracking-wider uppercase rounded-full">
+                                        <Badge className="bg-beeyield-green/10 text-beeyield-green border-none mb-4 px-4 py-1 font-semibold text-xs tracking-wider uppercase rounded-full">
                                             {selectedMember.department}
                                         </Badge>
                                         <h3 className="text-3xl font-bold text-neutral-900 tracking-tight leading-none">{selectedMember.name}</h3>
@@ -821,7 +821,7 @@ const Team = () => {
                                     
                                     <div className="flex flex-wrap gap-2 mb-10">
                                         {selectedMember.achievements.map((ach: string, i: number) => (
-                                            <span key={i} className="px-5 py-2 bg-neutral-50 border border-neutral-100 rounded-full text-[10px] font-bold text-neutral-600 uppercase tracking-wider">{ach}</span>
+                                            <span key={i} className="px-5 py-2 bg-neutral-50 border border-neutral-100 rounded-full text-xs font-bold text-neutral-600 uppercase tracking-wider">{ach}</span>
                                         ))}
                                     </div>
 

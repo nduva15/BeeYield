@@ -320,8 +320,8 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                 <div className={cn(glass.card, 'p-5 bg-muted/ border-border/')}>
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-black uppercase tracking-[0.24em] text-foreground/40">Registry lanes</p>
-                            <h3 className="text-lg font-black text-foreground">Switch meter categories without leaving the registry</h3>
+                            <p className="text-xs font-bold uppercase tracking-wide text-foreground/40">Registry lanes</p>
+                            <h3 className="text-lg font-bold text-foreground">Switch meter categories without leaving the registry</h3>
                             <p className="text-sm font-medium text-muted-foreground">
                                 Each category uses the same backend CRUD flow, and registration now happens in a single pop-out form.
                             </p>
@@ -406,7 +406,7 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                                                                 <Gauge className="w-5 h-5 text-foreground" />
                                                             </div>
                                                             <div>
-                                                                <div className="text-base font-black text-foreground">{meter.meter_number}</div>
+                                                                <div className="text-base font-bold text-foreground">{meter.meter_number}</div>
                                                                 <div className="text-[11px] font-bold text-muted-foreground">
                                                                     {meter.meter_code || 'No external code'}
                                                                 </div>
@@ -414,11 +414,11 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                                                         </div>
 
                                                         <div className="flex flex-wrap gap-2">
-                                                            <span className="px-2.5 py-1 rounded-full bg-[#F4D03F]/15 text-[10px] font-black text-foreground border border-border/">
+                                                            <span className="px-2.5 py-1 rounded-full bg-[#F4D03F]/15 text-xs font-bold text-foreground border border-border/">
                                                                 {meter.status}
                                                             </span>
                                                             {meter.has_alarm && (
-                                                                <span className="px-2.5 py-1 rounded-full bg-red-500/10 text-[10px] font-black text-red-600 border border-red-500/20">
+                                                                <span className="px-2.5 py-1 rounded-full bg-red-500/10 text-xs font-bold text-red-600 border border-red-500/20">
                                                                     Alarm active
                                                                 </span>
                                                             )}
@@ -439,7 +439,7 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
 
                                                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-sm">
                                                     <div className="rounded-2xl border border-border/ bg-card/ px-4 py-3">
-                                                        <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">
+                                                        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">
                                                             <MapPin className="w-3.5 h-3.5" />
                                                             Placement
                                                         </div>
@@ -450,7 +450,7 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                                                     </div>
 
                                                     <div className="rounded-2xl border border-border/ bg-card/ px-4 py-3">
-                                                        <div className="flex items-center gap-2 text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">
+                                                        <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">
                                                             <Activity className="w-3.5 h-3.5" />
                                                             Latest reading
                                                         </div>
@@ -559,8 +559,8 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                         </BeeYieldFormField>
 
                         <div className="rounded-2xl border border-border/ bg-card/ px-4 py-4">
-                            <div className="text-[11px] font-black uppercase tracking-[0.18em] text-muted-foreground/70">Meter type</div>
-                            <div className="mt-2 text-base font-black text-foreground">{meterType}</div>
+                            <div className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">Meter type</div>
+                            <div className="mt-2 text-base font-bold text-foreground">{meterType}</div>
                             <div className="mt-1 text-sm font-medium text-muted-foreground">
                                 Default reading unit: {DEFAULT_READING_UNITS[meterType]}
                             </div>
@@ -570,7 +570,7 @@ const MetersListBase: React.FC<MetersListBaseProps> = ({ meterType, title, onTab
                     {!selectedMeter && (
                         <div className="rounded-3xl border border-border/ bg-card/ p-5 space-y-4">
                             <div>
-                                <h4 className="text-sm font-black text-foreground">Optional first reading</h4>
+                                <h4 className="text-sm font-bold text-foreground">Optional first reading</h4>
                                 <p className="text-sm font-medium text-muted-foreground">
                                     If you already know the starting reading, it will be saved to the backend together with the new meter.
                                 </p>

@@ -427,7 +427,7 @@ function KPI({ label, value, highlight }: { label: string; value: string; highli
     <div
       className={`p-3 rounded-lg border ${highlight ? "border-honey/40 bg-honey/5" : "border-border bg-card"}`}
     >
-      <div className="text-[10px] uppercase text-muted-foreground tracking-wide">{label}</div>
+      <div className="text-xs uppercase text-muted-foreground tracking-wide">{label}</div>
       <div
         className={`font-display text-xl font-bold ${highlight ? "text-honey" : "text-foreground"}`}
       >

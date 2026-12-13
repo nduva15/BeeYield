@@ -99,7 +99,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
             <Camera className="w-3.5 h-3.5 mr-1.5" />
             {badgeText}
           </Badge>
-          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-black tracking-tight text-neutral-900 mb-4">
+          <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold tracking-tight text-neutral-900 mb-4">
             {title}
           </h2>
           <p className="text-base sm:text-lg text-neutral-600 leading-relaxed">
@@ -156,7 +156,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                 
                 {/* Badge Top Left */}
                 <div className="absolute top-3 left-3">
-                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-extrabold uppercase tracking-wider bg-black/60 text-amber-300 backdrop-blur-md border border-amber-400/30">
+                  <span className="inline-flex items-center px-2.5 py-1 rounded-full text-xs font-extrabold uppercase tracking-wider bg-black/60 text-amber-300 backdrop-blur-md border border-amber-400/30">
                     {photo.badge}
                   </span>
                 </div>
@@ -239,7 +239,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                 <div className="w-full lg:w-80 p-6 flex flex-col justify-between bg-white border-t lg:border-t-0 lg:border-l border-neutral-200 overflow-y-auto">
                   <div>
                     <div className="flex items-center justify-between mb-3">
-                      <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-[10px] font-bold uppercase">
+                      <Badge className="bg-amber-100 text-amber-800 border-amber-300 text-xs font-bold uppercase">
                         {activePhoto.badge}
                       </Badge>
                       <span className="text-xs font-mono text-neutral-500">
@@ -247,7 +247,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                       </span>
                     </div>
 
-                    <h3 className="text-xl font-black text-neutral-900 mb-2 leading-tight">
+                    <h3 className="text-xl font-bold text-neutral-900 mb-2 leading-tight">
                       {activePhoto.title}
                     </h3>
                     <p className="text-xs font-medium text-[#1B9157] mb-4 flex items-center gap-1.5">
@@ -260,7 +260,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                     </p>
 
                     <div className="p-3 bg-neutral-50 rounded-xl border border-neutral-200 mb-4">
-                      <div className="text-[10px] uppercase font-bold text-neutral-500 tracking-wider mb-1">
+                      <div className="text-xs uppercase font-bold text-neutral-500 tracking-wider mb-1">
                         Apiary Context
                       </div>
                       <div className="text-xs text-neutral-600">
@@ -271,7 +271,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                     {/* Tags */}
                     <div className="flex flex-wrap gap-1.5">
                       {activePhoto.tags.map((t) => (
-                        <span key={t} className="px-2 py-0.5 rounded-md bg-neutral-100 text-[10px] text-neutral-500 border border-neutral-200">
+                        <span key={t} className="px-2 py-0.5 rounded-md bg-neutral-100 text-xs text-neutral-500 border border-neutral-200">
                           #{t}
                         </span>
                       ))}
@@ -279,7 +279,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                   </div>
 
                   <div className="mt-6 pt-4 border-t border-neutral-200 flex items-center justify-between">
-                    <span className="text-[10px] text-neutral-500 font-mono">
+                    <span className="text-xs text-neutral-500 font-mono">
                       File: {activePhoto.src.split('/').pop()}
                     </span>
                     <Button

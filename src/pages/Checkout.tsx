@@ -467,7 +467,7 @@ const Checkout = () => {
                         <div className="w-24 h-24 rounded-full bg-muted flex items-center justify-center mx-auto mb-6">
                             <ShoppingCart className="h-12 w-12 text-muted-foreground/50" />
                         </div>
-                        <h2 className="text-3xl font-black mb-4">Your Cart is Empty</h2>
+                        <h2 className="text-3xl font-bold mb-4">Your Cart is Empty</h2>
                         <p className="text-muted-foreground mb-8 max-w-md mx-auto">
                             Discover our premium honey and sustainable beekeeping products
                         </p>
@@ -485,18 +485,18 @@ const Checkout = () => {
         return (
             <BeeYieldPageShell className="min-h-screen bg-muted/30 p-0">
                 <div className="container max-w-4xl mx-auto px-4 py-0 md:py-12">
-                    <Card className="border-none shadow-premium rounded-[3rem] overflow-hidden print-receipt">
+                    <Card className="border-none shadow-premium rounded-2xl overflow-hidden print-receipt">
                         {/* Top Header Section */}
                         <div className="bg-gradient-to-r from-primary/10 via-accent/10 to-primary/10 p-12 text-center relative">
                             <div className="absolute top-6 left-1/2 -translate-x-1/2 flex items-center gap-2">
                                 <img src="/logo.png" alt="BeeYield Logo" className="w-10 h-10 object-contain block" />
-                                <span className="font-black text-xl text-foreground">BeeYield</span>
+                                <span className="font-bold text-xl text-foreground">BeeYield</span>
                             </div>
 
                             <div className="w-24 h-24 rounded-full bg-[#1B9157] flex items-center justify-center mx-auto mb-8 mt-4">
                                 <CheckCircle2 className="w-12 h-12 text-[#1B9157]" />
                             </div>
-                            <h1 className="text-4xl font-black mb-4">Order Confirmed!</h1>
+                            <h1 className="text-4xl font-bold mb-4">Order Confirmed!</h1>
                             <p className="text-muted-foreground text-lg max-w-md mx-auto">
                                 Thank you, <span className="text-foreground font-bold">{shippingDetails.fullName.split(' ')[0]}</span>! Your order has been placed and is being prepared for dispatch.
                             </p>
@@ -504,24 +504,24 @@ const Checkout = () => {
 
                         <CardContent className="p-8 md:p-12 space-y-10">
                             {/* Meta Info */}
-                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-8 bg-muted/40 rounded-[2rem] border border-border/50">
+                            <div className="grid grid-cols-1 md:grid-cols-3 gap-8 p-8 bg-muted/40 rounded-2xl border border-border/50">
                                 <div>
-                                    <p className="text-xs font-black text-muted-foreground mb-1">Order Number</p>
-                                    <p className="text-xl font-black text-primary">{orderNumber}</p>
+                                    <p className="text-xs font-bold text-muted-foreground mb-1">Order Number</p>
+                                    <p className="text-xl font-bold text-primary">{orderNumber}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-black text-muted-foreground mb-1">Date</p>
+                                    <p className="text-xs font-bold text-muted-foreground mb-1">Date</p>
                                     <p className="text-lg font-bold">{new Date().toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                                 </div>
                                 <div>
-                                    <p className="text-xs font-black text-muted-foreground mb-1">Payment Method</p>
+                                    <p className="text-xs font-bold text-muted-foreground mb-1">Payment Method</p>
                                     <p className="text-lg font-bold uppercase">{paymentMethod}</p>
                                 </div>
                             </div>
 
                             {/* Order Details */}
                             <div className="space-y-6">
-                                <h3 className="text-xl font-black flex items-center gap-2">
+                                <h3 className="text-xl font-bold flex items-center gap-2">
                                     <Package className="w-6 h-6 text-primary" />
                                     Items Summary
                                 </h3>
@@ -588,20 +588,20 @@ const Checkout = () => {
                                     </div>
                                     <Separator />
                                     <div className="flex justify-between items-center">
-                                        <span className="text-xl font-black">Total Paid</span>
-                                        <span className="text-2xl font-black text-primary">{formatPrice(orderedTotals.total)}</span>
+                                        <span className="text-xl font-bold">Total Paid</span>
+                                        <span className="text-2xl font-bold text-primary">{formatPrice(orderedTotals.total)}</span>
                                     </div>
                                 </div>
                             </div>
 
                             {/* Traceability Indicator */}
                             {orderTraceabilityBatches.length > 0 && (
-                                <div className="p-6 bg-green-50 rounded-[2rem] border border-green-100 relative overflow-hidden">
+                                <div className="p-6 bg-green-50 rounded-2xl border border-green-100 relative overflow-hidden">
                                     <Tag className="absolute -right-4 -bottom-4 w-24 h-24 text-[#1B9157]/10 -rotate-12" />
                                     <div className="flex items-start gap-4 mb-2">
                                         <ShieldCheck className="w-6 h-6 text-[#1B9157] mt-1" />
                                         <div className="w-full">
-                                            <h4 className="font-black text-[#1B9157]">
+                                            <h4 className="font-bold text-[#1B9157]">
                                                 Honey History Verification {orderTraceabilityBatches.length > 1 ? 'Codes' : 'Code'}
                                             </h4>
                                             <p className="text-[#1B9157]/80 text-sm mb-4">
@@ -613,7 +613,7 @@ const Checkout = () => {
                                             <div className="flex flex-wrap gap-2">
                                                 {orderTraceabilityBatches.map((batch, idx) => (
                                                     <div key={idx} className="inline-flex items-center gap-3 px-4 py-2 bg-green-100 rounded-full border border-green-200">
-                                                        <span className="text-xs font-black text-[#1B9157] tracking-tighter">Trace ID:</span>
+                                                        <span className="text-xs font-bold text-[#1B9157] tracking-tighter">Trace ID:</span>
                                                         <span className="font-mono font-bold text-[#1B9157]">{batch}</span>
                                                     </div>
                                                 ))}
@@ -624,9 +624,9 @@ const Checkout = () => {
                             )}
 
                             {/* Delivery Notice */}
-                            <div className="p-8 bg-blue-50 rounded-[2rem] border border-blue-100 text-center">
+                            <div className="p-8 bg-blue-50 rounded-2xl border border-blue-100 text-center">
                                 <Truck className="h-8 w-8 text-blue-600 mx-auto mb-3" />
-                                <h4 className="font-black text-blue-900">24 Hours Delivery Promise</h4>
+                                <h4 className="font-bold text-blue-900">24 Hours Delivery Promise</h4>
                                 <p className="text-blue-700 text-sm">
                                     Each delivery takes 24 hours for shipping dispatch and delivery. You will receive a SMS tracking link shortly.
                                 </p>
@@ -724,7 +724,7 @@ const Checkout = () => {
 
             {/* Main Content */}
             <div className="container max-w-6xl mx-auto px-4 py-8">
-                <h1 className="text-3xl md:text-4xl font-black mb-8">
+                <h1 className="text-3xl md:text-4xl font-bold mb-8">
                     {currentStep === 'cart' && 'My Cart'}
                     {currentStep === 'payment-info' && 'Payment Information'}
                     {currentStep === 'delivery' && 'Delivery Details'}
@@ -838,7 +838,7 @@ const Checkout = () => {
                                         </CardHeader>
                                         <CardContent className="p-0">
                                             {/* Table Header for larger screens */}
-                                            <div className="hidden md:grid grid-cols-12 gap-4 p-4 border-b border-border text-xs font-black tracking-wider text-muted-foreground bg-muted/10">
+                                            <div className="hidden md:grid grid-cols-12 gap-4 p-4 border-b border-border text-xs font-bold tracking-wider text-muted-foreground bg-muted/10">
                                                 <div className="col-span-6 pl-2">Product</div>
                                                 <div className="col-span-2">Price</div>
                                                 <div className="col-span-2">Stock Status</div>
@@ -1183,7 +1183,7 @@ const Checkout = () => {
                                     <Smartphone className="w-10 h-10" />
                                 </div>
                                 <div>
-                                    <h2 className="text-2xl font-black">
+                                    <h2 className="text-2xl font-bold">
                                         {paymentMethod === 'mpesa' ? 'M-Pesa STK Push Confirmation' : 'Final Order Review'}
                                     </h2>
                                     <p className="text-muted-foreground mt-2 max-w-md mx-auto">
@@ -1285,7 +1285,7 @@ const Checkout = () => {
                             <Card className="border border-border rounded-2xl p-8 space-y-8">
                                 <div className="flex items-center justify-between">
                                     <div>
-                                        <h2 className="text-2xl font-black">Shipment Status</h2>
+                                        <h2 className="text-2xl font-bold">Shipment Status</h2>
                                         <p className="text-muted-foreground">Order ID: {orderNumber}</p>
                                     </div>
                                     <div className="w-16 h-16 rounded-full bg-[#1B9157] flex items-center justify-center">
@@ -1483,7 +1483,7 @@ const Checkout = () => {
                                 {/* Total */}
                                 <div className="flex justify-between items-center pt-2">
                                     <span className="text-lg font-bold">Total Payable</span>
-                                    <span className="text-2xl font-black text-primary">{formatPrice(totalPayable)}</span>
+                                    <span className="text-2xl font-bold text-primary">{formatPrice(totalPayable)}</span>
                                 </div>
 
                                 {/* Proceed Button */}
@@ -1514,7 +1514,7 @@ const Checkout = () => {
                 <DialogContent className="sm:max-w-md rounded-3xl border-none shadow-premium p-0 overflow-hidden">
                     <div className="bg-gradient-to-r from-primary/10 to-accent/10 p-6 pb-4">
                         <DialogHeader>
-                            <DialogTitle className="text-2xl font-black text-center">
+                            <DialogTitle className="text-2xl font-bold text-center">
                                 Sign in to Checkout
                             </DialogTitle>
                             <p className="text-center text-muted-foreground text-sm">

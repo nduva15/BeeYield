@@ -53,14 +53,14 @@ export const BrandedProductImage: React.FC<BrandedProductImageProps> = ({
                     {/* BeeYield Traceability Stamp */}
                     <div className="bg-green-50 backdrop-blur-md px-2 py-1 rounded-full border border-green-200/50 flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity duration-500">
                         <ShieldCheck className="h-3 w-3 text-green-700" />
-                        <span className="text-[8px] font-black uppercase tracking-tighter text-green-700">BeeYield™ Secure</span>
+                        <span className="text-[11px] font-bold uppercase tracking-tighter text-green-700">BeeYield™ Secure</span>
                     </div>
                 </div>
             )}
 
             {/* Badge Overlay */}
             {badge && (
-                <Badge className="absolute bottom-3 left-3 bg-green-700/90 backdrop-blur-md text-white border-none text-[10px] font-bold px-3 py-1 shadow-md z-20">
+                <Badge className="absolute bottom-3 left-3 bg-green-700/90 backdrop-blur-md text-white border-none text-xs font-bold px-3 py-1 shadow-md z-20">
                     {badge}
                 </Badge>
             )}

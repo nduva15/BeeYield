@@ -549,7 +549,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                     </PieChart>
                                 </ResponsiveContainer>
                                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                                    <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                         {analytics.isCatalogFallback ? 'Catalog' : 'Total'}
                                     </span>
                                     <span className="text-xs font-extrabold font-mono tabular-nums text-foreground mt-0.5">
@@ -616,7 +616,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                         <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
                                             <div className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-amber-500 transition-all duration-500" style={{ width: `${Math.max(pct, 3)}%` }} />
                                         </div>
-                                        <p className="text-[10px] text-muted-foreground">{ch.count} transactions</p>
+                                        <p className="text-xs text-muted-foreground">{ch.count} transactions</p>
                                     </div>
                                 );
                             })
@@ -715,7 +715,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                                 <div className="flex items-center gap-2 min-w-0">
                                                     <span
                                                         className={cn(
-                                                            'w-5 h-5 rounded-md text-[10px] font-mono font-bold flex items-center justify-center shrink-0',
+                                                            'w-5 h-5 rounded-md text-xs font-mono font-bold flex items-center justify-center shrink-0',
                                                             idx === 0
                                                                 ? 'bg-[#1B9157] text-white'
                                                                 : 'bg-muted text-muted-foreground',
@@ -725,7 +725,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                                     </span>
                                                     <div className="min-w-0">
                                                         <p className="text-xs font-semibold text-foreground truncate">{p.name}</p>
-                                                        <p className="text-[10px] text-muted-foreground truncate flex items-center gap-1">
+                                                        <p className="text-xs text-muted-foreground truncate flex items-center gap-1">
                                                             <span>{p.category}</span>
                                                             {p.stock !== null && (
                                                                 <span className={cn(isLowStock && 'text-amber-600 dark:text-amber-400 font-semibold')}>
@@ -737,7 +737,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                                                 </div>
                                                 <div className="text-right shrink-0 font-mono tabular-nums">
                                                     <p className="text-xs font-bold text-foreground">{formatKES(p.revenue)}</p>
-                                                    <p className="text-[10px] font-sans text-muted-foreground">
+                                                    <p className="text-xs font-sans text-muted-foreground">
                                                         {p.units} {analytics.hasSalesBreakdown ? 'sold' : 'units'}
                                                     </p>
                                                 </div>
@@ -762,7 +762,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1 mb-3">
                     <h3 className="text-xs font-bold uppercase tracking-wider text-[#1B9157] dark:text-emerald-400 inline-flex items-center gap-2">
                         <span className="relative flex h-2 w-2">
-                            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#1B9157] opacity-60" />
+                            <span className=" absolute inline-flex h-full w-full rounded-full bg-[#1B9157] opacity-60" />
                             <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1B9157]" />
                         </span>
                         Cross-Platform Live Data Pulse
@@ -794,7 +794,7 @@ export const AdminRevenueDistribution: React.FC<AdminRevenueDistributionProps> =
                             </div>
                             <p className="text-base font-extrabold font-mono tabular-nums text-foreground leading-tight">{tile.value}</p>
                             <p className="text-[11px] font-semibold text-foreground/85 mt-0.5">{tile.label}</p>
-                            <p className="text-[10px] text-muted-foreground">{tile.sub}</p>
+                            <p className="text-xs text-muted-foreground">{tile.sub}</p>
                         </button>
                     ))}
                 </div>

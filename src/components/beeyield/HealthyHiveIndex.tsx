@@ -202,18 +202,18 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                         className={cn(glass.section, "p-6 flex flex-col group bg-white")}
                     >
                         <div className="flex items-center justify-between mb-6">
-                            <span className="text-[10px] font-bold text-muted-foreground/70">{metric.label}</span>
+                            <span className="text-xs font-bold text-muted-foreground/70">{metric.label}</span>
                             <CheckCircle2 className="w-4 h-4 text-[#1B9157]" />
                         </div>
 
                         <div className="flex items-baseline gap-1 mb-2">
-                            <span className="text-4xl font-black text-foreground tabular-nums tracking-tighter">{metric.value}</span>
+                            <span className="text-4xl font-bold text-foreground tabular-nums tracking-tighter">{metric.value}</span>
                             <span className="text-sm font-bold text-muted-foreground/70">{metric.unit}</span>
                         </div>
 
                         <div className="flex items-center gap-2 mb-4">
                             <Activity className="w-3 h-3 text-[#1B9157]" />
-                            <span className="text-[10px] font-bold text-[#1B9157]">{metric.method}</span>
+                            <span className="text-xs font-bold text-[#1B9157]">{metric.method}</span>
                         </div>
 
                         <p className="text-[11px] text-muted-foreground leading-relaxed flex-1 border-l-2 border-[#F1C40F]/30 pl-3">
@@ -221,12 +221,12 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                         </p>
 
                         <div className="mt-6 pt-4 border-t border-[#F1C40F]/10 flex items-center justify-between">
-                            <span className="text-[9px] font-bold text-muted-foreground/70">Score</span>
+                            <span className="text-[11px] font-bold text-muted-foreground/70">Score</span>
                             <div className="flex items-center gap-3">
                                 <div className="h-1.5 w-16 bg-gray-100 rounded-full overflow-hidden border border-[#F1C40F]/10">
                                     <div className="h-full bg-[#1B9157] rounded-full transition-all" style={{ width: `${metric.score}%` }} />
                                 </div>
-                                <span className="text-sm font-black text-foreground tabular-nums">{Math.round(metric.score)}</span>
+                                <span className="text-sm font-bold text-foreground tabular-nums">{Math.round(metric.score)}</span>
                             </div>
                         </div>
                     </motion.div>
@@ -241,7 +241,7 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                     </div>
                     <div>
                         <h3 className="text-sm font-bold text-foreground">Maintenance Alerts</h3>
-                        <p className="text-[9px] font-bold text-muted-foreground">Live Status Notifications</p>
+                        <p className="text-[11px] font-bold text-muted-foreground">Live Status Notifications</p>
                     </div>
                 </div>
 
@@ -254,7 +254,7 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                             </p>
                             <button 
                                 onClick={() => onTabChange('yard-operations')}
-                                className="h-8 px-4 bg-red-500 text-white text-[10px] font-bold rounded-lg hover:bg-red-600 transition-colors flex items-center gap-2"
+                                className="h-8 px-4 bg-red-500 text-white text-xs font-bold rounded-lg hover:bg-red-600 transition-colors flex items-center gap-2"
                                 aria-label={`Resolve alert: ${alert.title}`}
                             >
                                 {alert.action}
@@ -275,7 +275,7 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                     <div className="flex-1 space-y-4">
                         <div className="space-y-1">
                             <h3 className="text-xl font-bold tracking-tight">Supply Chain <span className="text-[#F1C40F]">Transparency</span></h3>
-                            <p className="text-[10px] font-bold text-[#F1C40F]/60 uppercase tracking-widest">BeeYield Verified · 2026 AUDIT COMPLIANT</p>
+                            <p className="text-xs font-bold text-[#F1C40F]/60 uppercase tracking-wide">BeeYield Verified · 2026 AUDIT COMPLIANT</p>
                         </div>
                         <p className="text-sm font-medium opacity-80 leading-relaxed pl-6 border-l-2 border-[#F1C40F]/40">
                             Our certificate confirms your operation provides a safe, pesticide-managed, and nutrient-rich environment for bees, meeting global welfare standards.
@@ -284,7 +284,7 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                             {['Contract Standards', 'Welfare Verified'].map(tag => (
                                 <div key={tag} className="flex items-center gap-2 px-3 py-1.5 bg-muted/ border border-border/ rounded-full">
                                     <CheckCircle2 className="w-3 h-3 text-[#F1C40F]" />
-                                    <span className="text-[10px] font-bold uppercase tracking-wider">{tag}</span>
+                                    <span className="text-xs font-bold uppercase tracking-wider">{tag}</span>
                                 </div>
                             ))}
                         </div>

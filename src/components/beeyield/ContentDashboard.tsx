@@ -51,9 +51,9 @@ const KanbanColumn = ({
                         {status === 'seo_review' && <Zap className="w-4 h-4" />}
                         {status === 'published' && <CheckCircle2 className="w-4 h-4" />}
                     </div>
-                    <h3 className="font-black text-[11px] tracking-widest uppercase opacity-80">{title}</h3>
+                    <h3 className="font-bold text-[11px] tracking-wide uppercase opacity-80">{title}</h3>
                 </div>
-                <Badge variant="outline" className="rounded-lg px-2 py-0.5 font-black text-[9px] bg-muted/20 border-border/50">
+                <Badge variant="outline" className="rounded-lg px-2 py-0.5 font-bold text-[11px] bg-muted/20 border-border/50">
                     {posts.length}
                 </Badge>
             </div>
@@ -72,7 +72,7 @@ const KanbanColumn = ({
                             style={{ borderLeftColor: PILLAR_META[post.pillar || 'bee_biology_behavior']?.color || '#ccc' }}
                         >
                             <div className="flex justify-between items-start gap-2 mb-3">
-                                <Badge variant="outline" className="text-[8px] font-black h-5 px-2 tracking-widest uppercase rounded-lg" style={{
+                                <Badge variant="outline" className="text-[11px] font-bold h-5 px-2 tracking-wide uppercase rounded-lg" style={{
                                     color: PILLAR_META[post.pillar || 'bee_biology_behavior']?.color,
                                     borderColor: PILLAR_META[post.pillar || 'bee_biology_behavior']?.color + '40',
                                     backgroundColor: PILLAR_META[post.pillar || 'bee_biology_behavior']?.color + '10'
@@ -80,23 +80,23 @@ const KanbanColumn = ({
                                     {post.pillar ? PILLAR_META[post.pillar].label : 'General'}
                                 </Badge>
                                 {post.priority && (
-                                    <div className="flex items-center gap-1 text-[8px] font-black text-destructive uppercase tracking-widest animate-pulse">
+                                    <div className="flex items-center gap-1 text-[11px] font-bold text-destructive uppercase tracking-wide animate-pulse">
                                         <Zap className="w-3 h-3 fill-current" /> High Priority
                                     </div>
                                 )}
                             </div>
 
-                            <h4 className="font-black text-sm leading-tight text-white/90 group-hover:text-primary transition-colors mb-4 line-clamp-2 uppercase tracking-tighter">
+                            <h4 className="font-bold text-sm leading-tight text-white/90 group-hover:text-primary transition-colors mb-4 line-clamp-2 uppercase tracking-tighter">
                                 {post.title}
                             </h4>
 
                             <div className="flex items-center justify-between pt-3 border-t border-border/ mt-auto">
-                                <div className="flex items-center gap-1.5 opacity-40 font-mono text-[9px] uppercase tracking-widest">
+                                <div className="flex items-center gap-1.5 opacity-40 font-mono text-[11px] uppercase tracking-wide">
                                     <FileText className="w-3 h-3" />
                                     <span>{Math.round(post.word_count / 1000)}k / {Math.round(post.target_word_count / 1000)}k</span>
                                 </div>
                                 {post.author_name && (
-                                    <div className="flex items-center gap-1.5 opacity-40 font-mono text-[9px] uppercase tracking-widest">
+                                    <div className="flex items-center gap-1.5 opacity-40 font-mono text-[11px] uppercase tracking-wide">
                                         <User className="w-3 h-3" />
                                         <span className="truncate max-w-[80px]">{post.author_name.split(' ')[0]}</span>
                                     </div>
@@ -109,7 +109,7 @@ const KanbanColumn = ({
                 ))}
 
                 {posts.length === 0 && (
-                    <div className="h-24 flex flex-col items-center justify-center gap-2 text-[9px] font-black tracking-widest text-muted-foreground/30 border-2 border-dashed border-muted/50 rounded-2xl uppercase italic">
+                    <div className="h-24 flex flex-col items-center justify-center gap-2 text-[11px] font-bold tracking-wide text-muted-foreground/30 border-2 border-dashed border-muted/50 rounded-2xl uppercase italic">
                         No active protocols
                     </div>
                 )}
@@ -217,7 +217,7 @@ const ContentDashboard = () => {
                         </Button>
                         <Button 
                             onClick={handleCreatePost} 
-                            className="h-10 px-4 rounded-xl bg-primary text-black font-black text-[11px] tracking-widest uppercase hover:bg-primary/90 transition-all active:scale-95 shadow-lg shadow-primary/20"
+                            className="h-10 px-4 rounded-xl bg-primary text-black font-bold text-[11px] tracking-wide uppercase hover:bg-primary/90 transition-all active:scale-95 shadow-lg shadow-primary/20"
                         >
                             <Plus className="w-4 h-4 mr-2" /> New Protocol
                         </Button>
@@ -257,19 +257,19 @@ const ContentDashboard = () => {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground/50" />
                     <Input
                         placeholder="SEARCH PROTOCOLS..."
-                        className="pl-10 h-11 bg-muted/20 border-border/50 rounded-xl font-black text-[10px] tracking-widest uppercase placeholder:text-muted-foreground/30 focus:ring-primary focus:border-primary transition-all"
+                        className="pl-10 h-11 bg-muted/20 border-border/50 rounded-xl font-bold text-xs tracking-wide uppercase placeholder:text-muted-foreground/30 focus:ring-primary focus:border-primary transition-all"
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
                     />
                 </div>
                 <Select value={pillarFilter} onValueChange={setPillarFilter}>
-                    <SelectTrigger className="w-[240px] h-11 bg-muted/20 border-border/50 rounded-xl font-black text-[10px] tracking-widest uppercase">
+                    <SelectTrigger className="w-[240px] h-11 bg-muted/20 border-border/50 rounded-xl font-bold text-xs tracking-wide uppercase">
                         <SelectValue placeholder="FILTER BY CLASSIFICATION" />
                     </SelectTrigger>
                     <SelectContent className="rounded-xl border border-border/">
-                        <SelectItem value="all" className="font-black text-[10px] uppercase tracking-widest">Global Classification</SelectItem>
+                        <SelectItem value="all" className="font-bold text-xs uppercase tracking-wide">Global Classification</SelectItem>
                         {Object.entries(PILLAR_META).map(([key, meta]) => (
-                            <SelectItem key={key} value={key} className="font-black text-[10px] uppercase tracking-widest">
+                            <SelectItem key={key} value={key} className="font-bold text-xs uppercase tracking-wide">
                                 <div className="flex items-center gap-3">
                                     <span className="text-sm">{meta.icon}</span>
                                     <span>{meta.label}</span>

@@ -562,7 +562,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                 <div>
                   <div className="flex items-center gap-2">
                     <p className="text-xs font-bold text-foreground">Active Beekeeper Session</p>
-                    <span className="px-1.5 py-0.2 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
+                    <span className="px-1.5 py-0.2 rounded text-xs font-bold bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20">
                       Cloud Synced
                     </span>
                   </div>
@@ -598,7 +598,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   {avatarUrl ? (
                     <img src={avatarUrl} alt={fullName || "User"} className="w-full h-full object-cover rounded-[14px]" />
                   ) : (
-                    <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-black text-2xl">
+                    <div className="w-full h-full rounded-[14px] bg-amber-500 flex items-center justify-center text-white font-bold text-2xl">
                       {(fullName || "T").charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -612,7 +612,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
               <div className="flex-1 text-center sm:text-left space-y-1">
                 <div className="flex items-center justify-center sm:justify-start gap-2">
                   <h3 className="text-sm font-bold text-foreground">Profile Avatar & Photo</h3>
-                  <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+                  <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                     Live Synced
                   </span>
                 </div>
@@ -630,7 +630,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   </button>
                   {/* Quick Preview Thumbnails */}
                   <div className="hidden md:flex items-center gap-1 pl-2 border-l border-border">
-                    <span className="text-[10px] text-muted-foreground mr-1">Presets:</span>
+                    <span className="text-xs text-muted-foreground mr-1">Presets:</span>
                     {PRESET_AVATARS.slice(0, 4).map((p) => (
                       <button
                         key={p.id}
@@ -683,7 +683,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
               </div>
               <div className="space-y-1.5">
                 <label className="text-xs font-semibold text-foreground">
-                  Email Address <span className="text-[10px] text-emerald-600 dark:text-emerald-400 font-normal">● Cloud Verified</span>
+                  Email Address <span className="text-xs text-emerald-600 dark:text-emerald-400 font-normal">● Cloud Verified</span>
                 </label>
                 <input
                   type="email"
@@ -853,7 +853,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
                       <Clock className="w-3.5 h-3.5 text-honey" /> Subscription Tier
                     </span>
-                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-honey/10 text-honey border border-honey/20">
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-honey/10 text-honey border border-honey/20">
                       Standard Access
                     </span>
                   </div>
@@ -911,7 +911,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     >
                       <div className="flex items-start justify-between">
                         <div className="flex items-center gap-2.5">
-                          <div className="w-10 h-7 rounded bg-neutral-900 text-white font-black text-[10px] flex items-center justify-center tracking-wider border border-white/10 uppercase">
+                          <div className="w-10 h-7 rounded bg-neutral-900 text-white font-bold text-xs flex items-center justify-center tracking-wider border border-white/10 uppercase">
                             {c.brand}
                           </div>
                           <div>
@@ -924,7 +924,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                           </div>
                         </div>
                         {c.isDefault && (
-                          <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-honey/15 text-honey border border-honey/30">
+                          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-honey/15 text-honey border border-honey/30">
                             Default
                           </span>
                         )}
@@ -1001,7 +1001,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                           <td className="py-3 px-3 text-foreground">{inv.description}</td>
                           <td className="py-3 px-3 font-bold text-foreground">{inv.amount}</td>
                           <td className="py-3 px-3">
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
+                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/25">
                               {inv.status}
                             </span>
                           </td>
@@ -1041,7 +1041,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                       <h2 className="text-xl font-bold font-display text-foreground">
                         About BeeYield AI
                       </h2>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-honey/15 text-honey border border-honey/30">
+                      <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-honey/15 text-honey border border-honey/30">
                         v2.4.0 Engine
                       </span>
                     </div>
@@ -1099,7 +1099,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     <div className="text-2xl mb-1.5 transition-transform group-hover:scale-110">{s.icon}</div>
                     <div className="font-display text-lg font-bold text-honey tracking-tight">{s.value}</div>
                     <div className="text-xs font-semibold text-foreground mt-0.5">{s.label}</div>
-                    <div className="text-[10px] text-muted-foreground mt-0.5">{s.note}</div>
+                    <div className="text-xs text-muted-foreground mt-0.5">{s.note}</div>
                   </div>
                 ))}
               </div>
@@ -1254,7 +1254,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             {/* System Architecture & Partners Footer */}
             <div className="pt-2 pb-1 text-center space-y-2">
               <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground/80">
-                <span className="text-honey font-semibold uppercase tracking-wider text-[10px]">
+                <span className="text-honey font-semibold uppercase tracking-wider text-xs">
                   Technology & Research Partners:
                 </span>
                 <span className="text-foreground font-medium">Local Apiary Network</span>
@@ -1307,24 +1307,24 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
               <div className="w-10 h-7 rounded-md bg-gradient-to-br from-amber-200 to-amber-400 border border-amber-300 shadow-inner flex items-center justify-center">
                 <div className="w-8 h-5 border border-amber-600/40 rounded-sm grid grid-cols-2 gap-0.5 opacity-70" />
               </div>
-              <span className="font-black text-xs tracking-widest uppercase px-2.5 py-1 rounded bg-white/10 border border-white/20">
+              <span className="font-bold text-xs tracking-wide uppercase px-2.5 py-1 rounded bg-white/10 border border-white/20">
                 {detectBrand(cardNumber)}
               </span>
             </div>
 
             <div className="space-y-3">
-              <p className="font-mono text-base tracking-[0.2em] font-bold text-neutral-100">
+              <p className="font-mono text-base tracking-wide font-bold text-neutral-100">
                 {cardNumber || "•••• •••• •••• ••••"}
               </p>
               <div className="flex items-end justify-between pt-1 text-xs">
                 <div>
-                  <p className="text-[9px] uppercase tracking-wider text-neutral-400">Cardholder</p>
+                  <p className="text-[11px] uppercase tracking-wider text-neutral-400">Cardholder</p>
                   <p className="font-semibold tracking-wider uppercase text-neutral-200 truncate max-w-[170px]">
                     {cardholderName || "OPERATOR NAME"}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[9px] uppercase tracking-wider text-neutral-400">Expires</p>
+                  <p className="text-[11px] uppercase tracking-wider text-neutral-400">Expires</p>
                   <p className="font-mono font-semibold text-neutral-200">
                     {cardExp || "MM/YY"}
                   </p>
@@ -1420,7 +1420,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             </div>
 
             <div className="flex items-center justify-between pt-2 border-t border-border">
-              <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground">
+              <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
                 <Shield className="w-3.5 h-3.5 text-emerald-500" />
                 <span>256-Bit SSL • PCI-DSS Certified</span>
               </div>
