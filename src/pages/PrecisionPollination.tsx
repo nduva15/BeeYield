@@ -11,7 +11,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
-import { IoTAndFarmsMediaShowcase } from "@/components/pollination/IoTAndFarmsMediaShowcase";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -224,7 +223,6 @@ const PrecisionPollination = () => {
       </section>
 
       {/* ═══ REAL IOT DEVICES & ORCHARD FARMS MEDIA ═══ */}
-      <IoTAndFarmsMediaShowcase variant="in_hive" />
 
       <DashboardScreenshots
         variant="inhive"

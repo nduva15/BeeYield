@@ -16,7 +16,6 @@ import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { CebaAISection } from "@/components/ceba/CebaAISection";
-import { IoTAndFarmsMediaShowcase } from "@/components/pollination/IoTAndFarmsMediaShowcase";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
@@ -517,8 +516,7 @@ const InLandPollination = () => {
             />
 
             {/* Real BeeYield Field Media: IoT Devices & Makueni Farms */}
-            <IoTAndFarmsMediaShowcase variant="in_land" />
-
+      
             <section className="py-24 bg-[#FAFAF8] text-neutral-900 relative overflow-hidden border-y border-neutral-200/60">
                 <div className="absolute inset-0 bg-[url('https://www.transparenttextures.com/patterns/hexellence.png')] opacity-10 pointer-events-none" />
                 <div className="container mx-auto px-4 relative z-10">
