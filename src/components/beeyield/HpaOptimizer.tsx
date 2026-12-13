@@ -122,7 +122,7 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
           label="Performance Planning"
           title={
             <>
-              Hive Density <span className="text-primary">Planner</span>
+              Hive Density <span className="text-[#1B9157]">Planner</span>
             </>
           }
           subtitle="Right-size hive density with live apiary acreage and crop pollination requirements."
@@ -131,7 +131,7 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
               <select
                 value={selectedApiaryId}
                 onChange={(event) => setSelectedApiaryId(event.target.value)}
-                className={cn(glass.input, 'h-10 min-w-[220px] bg-muted/')}
+                className={cn(glass.input, 'h-10 min-w-[220px] bg-white dark:bg-card rounded-xl')}
                 aria-label="Select apiary"
                 title="Select apiary"
               >
@@ -146,57 +146,57 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
           }
         />
 
-        <div className="grid grid-cols-1 xl:grid-cols-[320px_1fr] gap-6">
-          <div className={cn(glass.section, 'p-6 space-y-6')}>
+        <div className="grid grid-cols-1 xl:grid-cols-[340px_1fr] gap-6">
+          <div className={cn(glass.section, 'p-5 sm:p-6 space-y-6 bg-white dark:bg-card rounded-2xl')}>
             <section className="space-y-4">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-primary/5">
-                  <MapPin className="h-5 w-5 text-primary" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15">
+                  <MapPin className="h-5 w-5 text-[#1B9157]" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-foreground">Field Inputs</h3>
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground/70">Apiary-driven defaults</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Apiary-driven defaults</p>
                 </div>
               </div>
 
               <div className="space-y-4">
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-muted-foreground/70">
-                    Orchard size
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+                    Orchard size (acres)
                   </label>
                   <input
                     type="number"
                     value={acreage}
                     onChange={(event) => setAcreage(Math.max(1, Number(event.target.value) || 1))}
-                    className={cn(glass.input, 'h-11 w-full bg-card')}
+                    className={cn(glass.input, 'h-10 w-full bg-[#FAF8F3] dark:bg-muted/30 rounded-xl font-semibold tabular-nums')}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-muted-foreground/70">
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                     Trees per acre
                   </label>
                   <input
                     type="number"
                     value={treesPerAcre}
                     onChange={(event) => setTreesPerAcre(Math.max(1, Number(event.target.value) || 1))}
-                    className={cn(glass.input, 'h-11 w-full bg-card')}
+                    className={cn(glass.input, 'h-10 w-full bg-[#FAF8F3] dark:bg-muted/30 rounded-xl font-semibold tabular-nums')}
                   />
                 </div>
 
                 <div>
-                  <label className="mb-2 block text-xs font-bold uppercase tracking-wide text-muted-foreground/70">
+                  <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
                     Orchard density
                   </label>
-                  <div className="flex gap-2 rounded-2xl border border-border bg-muted/30 p-1">
+                  <div className="flex gap-1.5 rounded-xl border border-border bg-[#FAF8F3] dark:bg-muted/30 p-1">
                     {(['low', 'medium', 'high'] as const).map((option) => (
                       <button
                         key={option}
                         type="button"
                         onClick={() => setTreeDensity(option)}
                         className={cn(
-                          'flex-1 rounded-xl px-3 py-2 text-xs font-bold uppercase tracking-wide transition-all',
-                          treeDensity === option ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:bg-primary/10',
+                          'flex-1 rounded-lg px-3 py-2 text-xs font-bold uppercase tracking-wide transition-all cursor-pointer',
+                          treeDensity === option ? 'bg-[#1B9157] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground hover:bg-white/80 dark:hover:bg-muted',
                         )}
                       >
                         {option}
@@ -209,41 +209,41 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
 
             <section className="space-y-4 border-t border-border pt-6">
               <div className="flex items-center gap-3">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-primary/20 bg-primary/10">
-                  <Trees className="h-5 w-5 text-primary" />
+                <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15">
+                  <Trees className="h-5 w-5 text-[#1B9157]" />
                 </div>
                 <div>
                   <h3 className="text-sm font-bold tracking-tight text-foreground">Crop Profile</h3>
-                  <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground/70">Live crop requirements</p>
+                  <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Live crop requirements</p>
                 </div>
               </div>
 
-              <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1">
+              <div className="space-y-2 max-h-[240px] overflow-y-auto pr-1 custom-scrollbar">
                 {(cropRequirements.length > 0 ? cropRequirements : []).map((crop) => (
                   <button
                     key={crop.id}
                     type="button"
                     onClick={() => setVariety(crop.crop_name)}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-[11px] font-bold transition-all',
+                      'flex w-full items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs font-semibold transition-all cursor-pointer',
                       variety === crop.crop_name
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border bg-card text-foreground hover:border-primary/30',
+                        ? 'border-[#1B9157] bg-[#1B9157] text-white shadow-xs'
+                        : 'border-border bg-[#FAF8F3] dark:bg-card text-foreground hover:border-[#1B9157]/40',
                     )}
                   >
                     <span>{crop.crop_name}</span>
-                    {variety === crop.crop_name && <CheckCircle2 className="h-4 w-4" />}
+                    {variety === crop.crop_name && <CheckCircle2 className="h-4 w-4 shrink-0" />}
                   </button>
                 ))}
               </div>
             </section>
           </div>
 
-          <div className={cn(glass.card, 'p-6 md:p-8')}>
+          <div className={cn(glass.card, 'p-6 md:p-8 bg-white dark:bg-card rounded-2xl')}>
             <div className="flex flex-col gap-4 border-b border-border pb-6 md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="text-2xl font-bold tracking-tight text-foreground">
-                  Density <span className="text-primary">Results</span>
+                  Density <span className="text-[#1B9157]">Results</span>
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   {activeApiary?.name || 'Select an apiary'} using {variety || 'crop profile pending'}

@@ -26,24 +26,24 @@ import { FrameAccountingLedgerCard } from '@/components/beeyield/FrameAccounting
 type FeedRatio = '1:1' | '2:1';
 
 const NumberField = ({ label, value, min, max, step = 1, suffix, onChange }: { label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (value: number) => void }) => (
-    <label className="space-y-2">
-        <span className="text-xs font-bold uppercase tracking-wide text-gray-500">{label}</span>
-        <div className="rounded-2xl border border-gray-100 bg-[#F9F7F2] px-4 py-3">
+    <label className="space-y-1.5 block">
+        <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+        <div className="rounded-xl border border-border/80 bg-[#FAF8F3] dark:bg-muted/30 px-3.5 py-2.5 focus-within:border-[#1B9157] focus-within:ring-2 focus-within:ring-[#1B9157]/15 transition-all">
             <div className="flex items-center justify-between gap-3">
-                <input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-lg font-bold text-[#1A1A1A] outline-none" />
-                {suffix && <span className="text-xs font-bold uppercase tracking-wide text-gray-400">{suffix}</span>}
+                <input type="number" value={value} min={min} max={max} step={step} onChange={(event) => onChange(Number(event.target.value))} className="w-full bg-transparent text-base font-bold text-foreground tabular-nums outline-none" />
+                {suffix && <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground shrink-0">{suffix}</span>}
             </div>
         </div>
     </label>
 );
 
 const RangeField = ({ label, value, onChange }: { label: string; value: number; onChange: (value: number) => void }) => (
-    <label className="space-y-3">
+    <label className="space-y-2 block">
         <div className="flex items-center justify-between gap-3">
-            <span className="text-xs font-bold uppercase tracking-wide text-gray-500">{label}</span>
-            <span className="text-xs font-bold text-[#1B9157]">{Math.round(value * 100)}%</span>
+            <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{label}</span>
+            <span className="text-xs font-bold text-[#1B9157] tabular-nums">{Math.round(value * 100)}%</span>
         </div>
-        <input type="range" min="0.2" max="1" step="0.05" value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-[#1B9157]" />
+        <input type="range" min="0.2" max="1" step="0.05" value={value} onChange={(event) => onChange(Number(event.target.value))} className="w-full accent-[#1B9157] cursor-pointer" />
     </label>
 );
 
@@ -173,9 +173,20 @@ const BeeCalculatorSuite = () => {
             <BeeYieldPageHeader
                 icon={Calculator}
                 label="Universal Calculator Suite"
-                title={<>Precision <span className="text-[#F4D03F]">Forecasting</span></>}
-                subtitle="Feeding math | Weather-normalized pollination | Deployment calculus"
-                actions={<Button className={cn(glass.btnSecondary, 'h-9 text-xs')} aria-label="Open audit history" title="Audit history"><History className="w-3.5 h-3.5" />Audit History</Button>}
+                title={<>Precision <span className="text-[#1B9157]">Forecasting</span></>}
+                subtitle="Feeding math · Weather-normalized pollination · Deployment calculus"
+                actions={
+                    <Button
+                        type="button"
+                        onClick={() => void refreshIoTHealth()}
+                        className={cn(glass.btnSecondary, 'h-9 text-xs')}
+                        aria-label="Refresh live IoT data"
+                        title="Refresh live IoT data"
+                    >
+                        <History className="w-3.5 h-3.5 text-[#1B9157]" />
+                        Refresh Live Sync
+                    </Button>
+                }
             />
 
             <IoTColonyHealthStatusCard
@@ -192,24 +203,24 @@ const BeeCalculatorSuite = () => {
             />
 
             <Tabs defaultValue="economic" className="w-full">
-                <TabsList className="w-full h-11 p-1 bg-[#F4D03F]/5 border border-[#F4D03F]/10 rounded-xl flex gap-1 mb-8 overflow-x-auto">
+                <TabsList className="w-full h-12 p-1.5 bg-white dark:bg-card border border-border/80 shadow-xs rounded-2xl flex gap-1.5 mb-6 overflow-x-auto">
                     {[
                         { id: 'feeding', label: 'Nutritional', icon: Droplet },
                         { id: 'health', label: 'Treatment', icon: Flame },
                         { id: 'economic', label: 'Economic ROI', icon: Wallet },
                         { id: 'logistics', label: 'Deployment', icon: Zap },
                     ].map((tab) => (
-                        <TabsTrigger key={tab.id} value={tab.id} className="flex-1 h-full rounded-lg data-[state=active]:bg-white data-[state=active]:text-[#F4D03F] data-[state=active]:shadow-sm text-xs font-bold text-gray-400 transition-all flex items-center gap-2">
-                            <tab.icon className="w-3.5 h-3.5" />
-                            <span className="hidden sm:inline">{tab.label}</span>
+                        <TabsTrigger key={tab.id} value={tab.id} className="flex-1 h-full rounded-xl data-[state=active]:bg-[#1B9157] data-[state=active]:text-white data-[state=active]:shadow-xs text-xs font-semibold text-muted-foreground hover:text-foreground transition-all flex items-center justify-center gap-2 whitespace-nowrap px-3">
+                            <tab.icon className="w-3.5 h-3.5 shrink-0" />
+                            <span>{tab.label}</span>
                         </TabsTrigger>
                     ))}
                 </TabsList>
 
                 <TabsContent value="economic" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Pollination contract optimizer</CardTitle></CardHeader>
+                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                            <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Pollination contract optimizer</CardTitle></CardHeader>
                             <CardContent className="p-5 grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <NumberField label="Orchard size" value={economicAcres} min={10} step={5} suffix="ac" onChange={setEconomicAcres} />
                                 <NumberField label="Colonies deployed" value={economicHives} min={1} step={1} suffix="hives" onChange={setEconomicHives} />
@@ -228,35 +239,35 @@ const BeeCalculatorSuite = () => {
                         <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4">
                             {[
                                 { label: 'Readiness score', value: economicMetrics.hasData ? `${economicMetrics.readinessScore}%` : '—', icon: ShieldCheck, tone: 'text-[#1B9157]' },
-                                { label: 'Effective Hives / Acre', value: economicMetrics.hasData ? economicMetrics.effectiveHivesPerAcre.toString() : '—', icon: Activity, tone: 'text-[#F4D03F]' },
-                                { label: 'Coverage gap', value: economicMetrics.hasData ? `${economicMetrics.coverageGapHives} hives` : '—', icon: Flower2, tone: 'text-amber-600' },
-                                { label: 'Effective FPA', value: economicMetrics.hasData ? `${economicMetrics.effectiveFPA} FPA` : '—', icon: Gauge, tone: 'text-sky-600' },
+                                { label: 'Effective Hives / Acre', value: economicMetrics.hasData ? economicMetrics.effectiveHivesPerAcre.toString() : '—', icon: Activity, tone: 'text-amber-700 dark:text-amber-400' },
+                                { label: 'Coverage gap', value: economicMetrics.hasData ? `${economicMetrics.coverageGapHives} hives` : '—', icon: Flower2, tone: 'text-amber-700 dark:text-amber-400' },
+                                { label: 'Effective FPA', value: economicMetrics.hasData ? `${economicMetrics.effectiveFPA} FPA` : '—', icon: Gauge, tone: 'text-sky-700 dark:text-sky-400' },
                             ].map((item) => (
-                                <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
-                                    <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
+                                <Card key={item.label} className={cn(glass.card, 'bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                    <CardContent className="p-5 space-y-2.5">
+                                        <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tight tabular-nums', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
 
-                            <Card className={cn(glass.card, 'md:col-span-2 bg-[#1A1A1A] border-transparent text-white')}>
+                            <Card className={cn(glass.card, 'md:col-span-2 bg-[#12261E] border-emerald-900/50 text-white rounded-2xl')}>
                                 <CardContent className="p-6 space-y-5">
-                                    <div className="flex items-center justify-between">
-                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-bold tracking-tight mt-2">{economicMetrics.hasData ? `$${projectedPollinationRevenue.toLocaleString()}` : '—'}</h3></div>
-                                        <Badge className="bg-white/10 text-white border border-white/10">{economicMetrics.hasData ? `ROI ${projectedRoi}%` : 'No IoT Data'}</Badge>
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-bold tracking-tight tabular-nums mt-1.5">{economicMetrics.hasData ? `$${projectedPollinationRevenue.toLocaleString()}` : '—'}</h3></div>
+                                        <Badge className="bg-white/10 text-white border border-white/15">{economicMetrics.hasData ? `ROI ${projectedRoi}%` : 'No IoT Data'}</Badge>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         {[
                                             { label: 'Fruit set forecast', value: economicMetrics.hasData ? `${economicMetrics.predictedFruitSetPercent}%` : '—' },
                                             { label: 'Yield lift', value: economicMetrics.hasData ? `${economicMetrics.projectedYieldLiftPercent}%` : '—' },
                                             { label: 'Flight hours normalized', value: economicMetrics.hasData ? `${economicMetrics.normalizedFlightHours} h` : '—' },
-                                        ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-white/50">{item.label}</p><p className="mt-2 text-xl font-bold">{item.value}</p></div>)}
+                                        ].map((item) => <div key={item.label} className="rounded-xl border border-white/10 bg-white/5 p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-white/60">{item.label}</p><p className="mt-1.5 text-xl font-bold tabular-nums">{item.value}</p></div>)}
                                     </div>
-                                    <div className="rounded-2xl border border-[#F4D03F]/20 bg-[#F4D03F]/10 p-4 space-y-2">
+                                    <div className="rounded-xl border border-[#F4D03F]/25 bg-[#F4D03F]/10 p-4 space-y-1.5">
                                         <p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Recommendation</p>
                                         <p className="text-sm font-semibold leading-relaxed">{economicMetrics.recommendation}</p>
-                                        <p className="text-[11px] text-white/70">{economicMetrics.hasData ? `Recommended contract band: ${economicMetrics.recommendedHivesLow}-${economicMetrics.recommendedHivesHigh} hives.` : 'Connect an IoT hive sensor to compute live contract recommendations.'}</p>
+                                        <p className="text-[11px] text-white/75">{economicMetrics.hasData ? `Recommended contract band: ${economicMetrics.recommendedHivesLow}-${economicMetrics.recommendedHivesHigh} hives.` : 'Connect an IoT hive sensor to compute live contract recommendations.'}</p>
                                     </div>
                                 </CardContent>
                             </Card>
@@ -266,8 +277,8 @@ const BeeCalculatorSuite = () => {
 
                 <TabsContent value="health" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Weather-normalized hive readiness</CardTitle></CardHeader>
+                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                            <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Weather-normalized hive readiness</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <NumberField label="Populated frames" value={healthInputs.colonyFrames} min={3} max={16} step={1} suffix="frames" onChange={(value) => setHealthInputs((prev) => ({ ...prev, colonyFrames: value }))} />
                                 <NumberField label="Brood frames" value={healthInputs.broodFrames} min={1} max={8} step={1} suffix="frames" onChange={(value) => setHealthInputs((prev) => ({ ...prev, broodFrames: value }))} />
@@ -276,9 +287,9 @@ const BeeCalculatorSuite = () => {
                                     <RangeField label="Queen certainty" value={healthInputs.queenPresenceScore} onChange={(value) => setHealthInputs((prev) => ({ ...prev, queenPresenceScore: value }))} />
                                     <RangeField label="Weather quality" value={healthInputs.weatherQuality} onChange={(value) => setHealthInputs((prev) => ({ ...prev, weatherQuality: value }))} />
                                 </div>
-                                <label className="space-y-2">
-                                    <span className="text-xs font-bold uppercase tracking-wide text-gray-500">Hive orientation</span>
-                                    <select className="h-12 w-full rounded-2xl border border-gray-100 bg-[#F9F7F2] px-4 text-sm font-bold text-[#1A1A1A]" value={healthInputs.orientation} onChange={(event) => setHealthInputs((prev) => ({ ...prev, orientation: event.target.value as HealthyHiveInputs['orientation'] }))}>
+                                <label className="space-y-1.5 block">
+                                    <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Hive orientation</span>
+                                    <select className="h-11 w-full rounded-xl border border-border/80 bg-[#FAF8F3] dark:bg-muted/30 px-3.5 text-sm font-semibold text-foreground outline-none focus:border-[#1B9157]" value={healthInputs.orientation} onChange={(event) => setHealthInputs((prev) => ({ ...prev, orientation: event.target.value as HealthyHiveInputs['orientation'] }))}>
                                         <option value="east">East facing</option>
                                         <option value="south">South facing</option>
                                         <option value="west">West facing</option>
@@ -291,24 +302,24 @@ const BeeCalculatorSuite = () => {
                         <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4">
                             {[
                                 { label: 'Healthy Hive Index', value: `${healthyHiveMetrics.healthyHiveIndex}%`, icon: ShieldCheck, tone: 'text-[#1B9157]' },
-                                { label: 'Flight score', value: `${healthyHiveMetrics.weatherNormalizedFlightScore}%`, icon: Activity, tone: 'text-sky-600' },
-                                { label: 'Colony strength', value: `${healthyHiveMetrics.colonyStrengthScore}%`, icon: TrendingUp, tone: 'text-[#F4D03F]' },
-                                { label: 'Brood health', value: `${healthyHiveMetrics.broodHealthScore}%`, icon: Flower2, tone: 'text-amber-600' },
+                                { label: 'Flight score', value: `${healthyHiveMetrics.weatherNormalizedFlightScore}%`, icon: Activity, tone: 'text-sky-700 dark:text-sky-400' },
+                                { label: 'Colony strength', value: `${healthyHiveMetrics.colonyStrengthScore}%`, icon: TrendingUp, tone: 'text-amber-700 dark:text-amber-400' },
+                                { label: 'Brood health', value: `${healthyHiveMetrics.broodHealthScore}%`, icon: Flower2, tone: 'text-amber-700 dark:text-amber-400' },
                             ].map((item) => (
-                                <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
-                                    <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
+                                <Card key={item.label} className={cn(glass.card, 'bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                    <CardContent className="p-5 space-y-2.5">
+                                        <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tight tabular-nums', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
-                            <Card className={cn(glass.card, 'md:col-span-2 bg-white/50 border-[#F4D03F]/10')}>
-                                <CardContent className="p-6 space-y-4">
-                                    <div className="flex items-center justify-between gap-4">
-                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Deployment readiness</p><h3 className="mt-2 text-2xl font-bold tracking-tight text-[#1A1A1A]">{healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'Ready for premium bloom' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'Ready with monitoring' : 'Hold and strengthen'}</h3></div>
-                                        <Badge className={cn(healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'bg-[#1B9157]/10 text-[#1B9157]' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'bg-amber-100 text-amber-700' : 'bg-amber-100 text-amber-800')}>{healthyHiveMetrics.deploymentReadiness}</Badge>
+                            <Card className={cn(glass.card, 'md:col-span-2 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                <CardContent className="p-6 space-y-3">
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Deployment readiness</p><h3 className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight text-foreground">{healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'Ready for premium bloom' : healthyHiveMetrics.deploymentReadiness === 'watch' ? 'Ready with monitoring' : 'Hold and strengthen'}</h3></div>
+                                        <Badge className={cn(healthyHiveMetrics.deploymentReadiness === 'deploy' ? 'bg-emerald-50 text-emerald-800 border border-emerald-200' : 'bg-amber-50 text-amber-800 border border-amber-200')}>{healthyHiveMetrics.deploymentReadiness}</Badge>
                                     </div>
-                                    <p className="text-sm font-semibold leading-relaxed text-gray-600">{healthyHiveMetrics.recommendation}</p>
+                                    <p className="text-sm text-muted-foreground leading-relaxed">{healthyHiveMetrics.recommendation}</p>
                                 </CardContent>
                             </Card>
                         </div>
@@ -318,8 +329,8 @@ const BeeCalculatorSuite = () => {
 
                 <TabsContent value="feeding" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Feeding inventory planner</CardTitle></CardHeader>
+                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                            <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Feeding inventory planner</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                     <NumberField label="Colonies" value={feedColonies} min={1} step={1} suffix="hives" onChange={setFeedColonies} />
@@ -329,10 +340,10 @@ const BeeCalculatorSuite = () => {
                                     <NumberField label="Daily syrup per hive" value={dailyFeedLiters} min={0.1} step={0.05} suffix="liters" onChange={setDailyFeedLiters} />
                                     <NumberField label="Protein grams per hive" value={proteinGrams} min={50} step={10} suffix="grams" onChange={setProteinGrams} />
                                 </div>
-                                <label className="space-y-2">
-                                    <span className="text-xs font-bold uppercase tracking-wide text-gray-500">Syrup ratio</span>
+                                <label className="space-y-2 block">
+                                    <span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">Syrup ratio</span>
                                     <div className="grid grid-cols-2 gap-3">
-                                        {(['1:1', '2:1'] as const).map((ratio) => <button key={ratio} type="button" onClick={() => setFeedRatio(ratio)} className={cn('h-12 rounded-2xl border text-sm font-bold transition-all', feedRatio === ratio ? 'border-[#1B9157]/30 bg-[#1B9157]/5 text-[#1B9157]' : 'border-gray-100 bg-[#F9F7F2] text-gray-500')}>{ratio}</button>)}
+                                        {(['1:1', '2:1'] as const).map((ratio) => <button key={ratio} type="button" onClick={() => setFeedRatio(ratio)} className={cn('h-11 rounded-xl border text-sm font-bold transition-all cursor-pointer', feedRatio === ratio ? 'border-[#1B9157] bg-emerald-50 text-[#1B9157]' : 'border-border/80 bg-[#FAF8F3] text-muted-foreground hover:text-foreground')}>{ratio}</button>)}
                                     </div>
                                 </label>
                             </CardContent>
@@ -340,21 +351,21 @@ const BeeCalculatorSuite = () => {
 
                         <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-3 gap-4">
                             {[
-                                { label: 'Total syrup', value: `${syrupLiters} L`, icon: Droplet, tone: 'text-sky-600' },
-                                { label: 'Dry sugar needed', value: `${sugarKg} kg`, icon: Flame, tone: 'text-amber-600' },
+                                { label: 'Total syrup', value: `${syrupLiters} L`, icon: Droplet, tone: 'text-sky-700 dark:text-sky-400' },
+                                { label: 'Dry sugar needed', value: `${sugarKg} kg`, icon: Flame, tone: 'text-amber-700 dark:text-amber-400' },
                                 { label: 'Protein patties', value: `${proteinPattiesKg} kg`, icon: Activity, tone: 'text-[#1B9157]' },
                             ].map((item) => (
-                                <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
-                                    <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
+                                <Card key={item.label} className={cn(glass.card, 'bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                    <CardContent className="p-5 space-y-2.5">
+                                        <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tight tabular-nums', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
-                            <Card className={cn(glass.card, 'md:col-span-3 bg-white/50 border-[#F4D03F]/10')}>
-                                <CardContent className="p-6 space-y-3">
+                            <Card className={cn(glass.card, 'md:col-span-3 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                <CardContent className="p-6 space-y-2.5">
                                     <p className="text-xs font-bold uppercase tracking-wide text-[#1B9157]">Feed recommendation</p>
-                                    <p className="text-sm font-semibold text-gray-600 leading-relaxed">Use {feedRatio} syrup while brood is building, then switch to 2:1 only if stores stay below target before transport. Protein demand stays highest during strong brood expansion, so keep patties distributed before the bloom rush.</p>
+                                    <p className="text-sm text-muted-foreground leading-relaxed">Use {feedRatio} syrup while brood is building, then switch to 2:1 only if stores stay below target before transport. Protein demand stays highest during strong brood expansion, so keep patties distributed before the bloom rush.</p>
                                 </CardContent>
                             </Card>
                         </div>
@@ -363,8 +374,8 @@ const BeeCalculatorSuite = () => {
 
                 <TabsContent value="logistics" className="mt-0 space-y-6">
                     <div className="grid grid-cols-1 xl:grid-cols-12 gap-6">
-                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white/50 border-[#F4D03F]/10')}>
-                            <CardHeader className="border-b border-[#F4D03F]/10"><CardTitle className="text-sm font-bold text-[#1A1A1A]">Deployment calculus</CardTitle></CardHeader>
+                        <Card className={cn(glass.card, 'xl:col-span-5 bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                            <CardHeader className="border-b border-border/70"><CardTitle className="text-sm font-bold text-foreground">Deployment calculus</CardTitle></CardHeader>
                             <CardContent className="p-5 space-y-4">
                                 <NumberField label="Hives per pallet" value={hivesPerPallet} min={1} max={8} step={1} suffix="hives" onChange={setHivesPerPallet} />
                                 <NumberField label="Average field speed" value={deploymentSpeed} min={4} max={40} step={1} suffix="km/h" onChange={setDeploymentSpeed} />
@@ -376,24 +387,24 @@ const BeeCalculatorSuite = () => {
                         <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4">
                             {[
                                 { label: 'Pallets required', value: palletsRequired.toString(), icon: Truck, tone: 'text-[#1B9157]' },
-                                { label: 'Route distance', value: `${routeDistanceKm} km`, icon: Zap, tone: 'text-sky-600' },
-                                { label: 'Field hours', value: `${fieldHours} h`, icon: Activity, tone: 'text-[#F4D03F]' },
-                                { label: 'Overlap risk', value: `${overlapRisk}%`, icon: Gauge, tone: overlapRisk > 20 ? 'text-amber-600' : 'text-[#1B9157]' },
+                                { label: 'Route distance', value: `${routeDistanceKm} km`, icon: Zap, tone: 'text-sky-700 dark:text-sky-400' },
+                                { label: 'Field hours', value: `${fieldHours} h`, icon: Activity, tone: 'text-amber-700 dark:text-amber-400' },
+                                { label: 'Overlap risk', value: `${overlapRisk}%`, icon: Gauge, tone: overlapRisk > 20 ? 'text-amber-700 dark:text-amber-400' : 'text-[#1B9157]' },
                             ].map((item) => (
-                                <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
-                                    <CardContent className="p-5 space-y-3">
-                                        <div className="flex items-center justify-between"><span className="text-xs font-bold uppercase tracking-wide text-gray-500">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
-                                        <p className={cn('text-3xl font-bold tracking-tighter', item.tone)}>{item.value}</p>
+                                <Card key={item.label} className={cn(glass.card, 'bg-white dark:bg-card border-border/80 rounded-2xl')}>
+                                    <CardContent className="p-5 space-y-2.5">
+                                        <div className="flex items-center justify-between"><span className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">{item.label}</span><item.icon className={cn('w-4 h-4', item.tone)} /></div>
+                                        <p className={cn('text-3xl font-bold tracking-tight tabular-nums', item.tone)}>{item.value}</p>
                                     </CardContent>
                                 </Card>
                             ))}
-                            <Card className={cn(glass.card, 'md:col-span-2 bg-[#1A1A1A] border-transparent text-white')}>
-                                <CardContent className="p-6 space-y-4">
+                            <Card className={cn(glass.card, 'md:col-span-2 bg-[#12261E] border-emerald-900/50 text-white rounded-2xl')}>
+                                <CardContent className="p-6 space-y-3">
                                     <div className="flex items-center justify-between gap-4">
-                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Logistics note</p><h3 className="mt-2 text-2xl font-bold tracking-tight">Deploy {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives with {palletsRequired} pallets</h3></div>
-                                        <ArrowUpRight className="w-5 h-5 text-[#F4D03F]" />
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Logistics note</p><h3 className="mt-1.5 text-xl sm:text-2xl font-bold tracking-tight">Deploy {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives with {palletsRequired} pallets</h3></div>
+                                        <ArrowUpRight className="w-5 h-5 text-[#F4D03F] shrink-0" />
                                     </div>
-                                    <p className="text-sm font-semibold text-white/70 leading-relaxed">Current spacing keeps overlap risk at {overlapRisk}%. If bloom tightens, reduce spacing only after coverage gap falls under {economicMetrics.coverageGapFrames} frames.</p>
+                                    <p className="text-sm text-white/75 leading-relaxed">Current spacing keeps overlap risk at {overlapRisk}%. If bloom tightens, reduce spacing only after coverage gap falls under {economicMetrics.coverageGapFrames} frames.</p>
                                 </CardContent>
                             </Card>
                         </div>

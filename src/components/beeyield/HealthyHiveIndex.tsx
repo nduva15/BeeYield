@@ -184,8 +184,8 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
     if (loading && !isOffline) {
         return (
             <div className="flex flex-col items-center justify-center min-h-[400px] gap-4">
-                <Activity className="w-8 h-8 animate-spin text-[#F1C40F]" />
-                <span className="text-sm font-semibold text-muted-foreground/70 italic">Compiling audit summary…</span>
+                <Activity className="w-8 h-8 animate-spin text-[#1B9157]" />
+                <span className="text-sm font-semibold text-muted-foreground">Compiling audit summary…</span>
             </div>
         );
     }
@@ -199,8 +199,11 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
             <PageHeader
                 icon={ShieldCheck}
                 label="Compliance"
-                title={<>Production <span className="text-[#F1C40F]">Audit</span></>}
+                title={<>Production <span className="text-[#1B9157]">Audit</span></>}
                 subtitle="Health & production transparency certification and welfare assessment."
+                color="text-[#1B9157]"
+                bg="bg-emerald-50 dark:bg-emerald-500/15"
+                borderColor="border-emerald-200 dark:border-emerald-500/30"
                 actions={
                     <button
                         id="download-cert-btn"
@@ -243,16 +246,16 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
                         transition={{ delay: i * 0.1 }}
-                        className={cn(glass.section, "p-6 flex flex-col group bg-white")}
+                        className={cn(glass.section, "p-6 flex flex-col group bg-white dark:bg-card rounded-2xl")}
                     >
-                        <div className="flex items-center justify-between mb-6">
-                            <span className="text-xs font-bold text-muted-foreground/70">{metric.label}</span>
+                        <div className="flex items-center justify-between mb-5">
+                            <span className="text-xs font-bold text-muted-foreground">{metric.label}</span>
                             <CheckCircle2 className="w-4 h-4 text-[#1B9157]" />
                         </div>
 
                         <div className="flex items-baseline gap-1 mb-2">
                             <span className="text-4xl font-bold text-foreground tabular-nums tracking-tighter">{metric.value}</span>
-                            <span className="text-sm font-bold text-muted-foreground/70">{metric.unit}</span>
+                            <span className="text-sm font-bold text-muted-foreground">{metric.unit}</span>
                         </div>
 
                         <div className="flex items-center gap-2 mb-4">
@@ -260,14 +263,14 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                             <span className="text-xs font-bold text-[#1B9157]">{metric.method}</span>
                         </div>
 
-                        <p className="text-[11px] text-muted-foreground leading-relaxed flex-1 border-l-2 border-[#F1C40F]/30 pl-3">
+                        <p className="text-xs text-muted-foreground leading-relaxed flex-1 border-l-2 border-[#1B9157]/30 pl-3">
                             {metric.detail}
                         </p>
 
-                        <div className="mt-6 pt-4 border-t border-[#F1C40F]/10 flex items-center justify-between">
-                            <span className="text-[11px] font-bold text-muted-foreground/70">Score</span>
+                        <div className="mt-5 pt-4 border-t border-border/70 flex items-center justify-between">
+                            <span className="text-[11px] font-bold text-muted-foreground">Score</span>
                             <div className="flex items-center gap-3">
-                                <div className="h-1.5 w-16 bg-gray-100 rounded-full overflow-hidden border border-[#F1C40F]/10">
+                                <div className="h-1.5 w-16 bg-neutral-100 dark:bg-muted rounded-full overflow-hidden">
                                     <div className="h-full bg-[#1B9157] rounded-full transition-all" style={{ width: `${metric.score}%` }} />
                                 </div>
                                 <span className="text-sm font-bold text-foreground tabular-nums">{Math.round(metric.score)}</span>

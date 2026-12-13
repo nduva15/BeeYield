@@ -106,7 +106,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
   return (
     <section
       className={cn(
-        "rounded-2xl border border-border bg-card overflow-hidden",
+        "rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs overflow-hidden",
         className
       )}
     >
@@ -164,7 +164,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
             {syncingWeather ? (
               <Loader2 className="w-4 h-4 animate-spin" />
             ) : (
-              <CloudSun className="w-4 h-4 text-primary" />
+              <CloudSun className="w-4 h-4 text-[#1B9157]" />
             )}
             <span>Live Weather</span>
           </button>
@@ -189,7 +189,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
             className={cn(
               "h-10 px-3.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 -mb-px transition-colors",
               activeTab === id
-                ? "border-primary text-foreground"
+                ? "border-[#1B9157] text-foreground"
                 : "border-transparent text-muted-foreground hover:text-foreground"
             )}
           >
@@ -286,7 +286,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={1}
                 value={ctx.ambientTempC}
                 onChange={(e) => update({ ambientTempC: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 Optimal pollen window: {causality.profile.pollenOptMinC}–{causality.profile.pollenOptMaxC}°C
@@ -309,7 +309,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={1}
                 value={ctx.relativeHumidityPct}
                 onChange={(e) => update({ relativeHumidityPct: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 Safe VPD ≤ {causality.profile.maxSafeVpdKpa} kPa · Clumping &gt; {causality.profile.highRhClumpingPct}% RH
@@ -332,7 +332,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={2}
                 value={ctx.surfacePressureHpa}
                 onChange={(e) => update({ surfacePressureHpa: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 Elevation air density baseline
@@ -356,7 +356,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={0.5}
                 value={ctx.pressureDelta3hHpa}
                 onChange={(e) => update({ pressureDelta3hHpa: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 {causality.baroState === "storm_suppression"
@@ -383,7 +383,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={1}
                 value={ctx.windKmh}
                 onChange={(e) => update({ windKmh: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 Foraging drops ~50% above 24 km/h
@@ -406,7 +406,7 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
                 step={20}
                 value={ctx.forageFlightRadiusM}
                 onChange={(e) => update({ forageFlightRadiusM: Number(e.target.value) })}
-                className="w-full h-2 accent-primary"
+                className="w-full h-2 accent-[#1B9157]"
               />
               <div className="text-xs text-muted-foreground">
                 Target pad reach ≤ {causality.profile.optimalForageRadiusM} m
