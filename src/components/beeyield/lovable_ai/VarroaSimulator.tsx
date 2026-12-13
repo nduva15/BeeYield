@@ -1,57 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
-import { X, Microscope, Play, Save, ShieldCheck } from "lucide-react";
-import { LineChart, Line, AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, BarChart, Bar } from "recharts";
+import {
+  X,
+  Microscope,
+  Save,
+  ShieldCheck,
+  AlertTriangle,
+  CheckCircle2,
+  Plus,
+  Trash2,
+  Activity,
+  SlidersHorizontal,
+  Syringe,
+  GitCompare,
+} from "lucide-react";
+import {
+  AreaChart,
+  Area,
+  LineChart,
+  Line,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  Legend,
+  ResponsiveContainer,
+  ReferenceLine,
+} from "recharts";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { saveVarroaGateSnapshot } from "@/lib/colony-health-pollination-gate";
-
-// ===== Beeyield's Varroa Simulator =====
-// Three modes: deterministic (logistic), stochastic (daily), scenario comparison.
-// Distinct from screenshot reference — uses different curves/visuals.
-
-type Treatment = { day: number; knockdownPct: number; label: string };
-
-function simulateDeterministic(days: number, m0: number, growthPerDay: number, carry: number, treatments: Treatment[]) {
-  let m = m0;
-  const out: { day: number; mites: number; load: number; bees: number }[] = [];
-  let bees = 30000;
-  for (let d = 0; d < days; d++) {
-    // logistic growth
-    m = m + m * growthPerDay * (1 - m / carry);
-    // brood shrink as mite load grows
-    const load = m / Math.max(1, bees) * 100; // %
-    bees = Math.max(2000, bees + 80 - load * 60);
-    // treatment knockdown
-    const t = treatments.find((tt) => tt.day === d);
-    if (t) m = m * (1 - t.knockdownPct / 100);
-    out.push({ day: d, mites: Math.round(m), load: Math.round(load * 10) / 10, bees: Math.round(bees) });
-  }
-  return out;
-}
-
-function simulateStochastic(days: number, m0: number, treatments: Treatment[]) {
-  let m = m0;
-  let bees = 30000;
-  const out: { day: number; mites: number; load: number; bees: number }[] = [];
-  for (let d = 0; d < days; d++) {
-    const growth = 0.012 + (Math.random() - 0.5) * 0.008; // ~1.2% per day ± noise
-    m = m * (1 + growth);
-    const load = m / Math.max(1, bees) * 100;
-    const beeLoss = load * 50 + (Math.random() - 0.5) * 200;
-    bees = Math.max(1500, bees + 80 - beeLoss);
-    const t = treatments.find((tt) => tt.day === d);
-    if (t) m = m * (1 - t.knockdownPct / 100) * (0.9 + Math.random() * 0.2);
-    out.push({ day: d, mites: Math.round(m), load: Math.round(load * 10) / 10, bees: Math.round(bees) });
-  }
-  return out;
-}
-
-const STRATEGIES = [
-  { name: "No treatment", treatments: [] as Treatment[] },
-  { name: "Spring + Autumn OA", treatments: [{ day: 30, knockdownPct: 90, label: "Spring OA" }, { day: 150, knockdownPct: 92, label: "Autumn OA" }] },
-  { name: "Aggressive (3x)", treatments: [{ day: 20, knockdownPct: 70, label: "Formic" }, { day: 90, knockdownPct: 90, label: "Apivar" }, { day: 160, knockdownPct: 95, label: "OA vapor" }] },
-];
+import { cn } from "@/lib/utils";
+import {
+  PRESET_IPM_STRATEGIES,
+  SUBSPECIES_PROFILES,
+  TREATMENT_LIBRARY,
+  runExpertVarroaSimulation,
+  type BeeSubspecies,
+  type DiagnosticMethod,
+  type ScheduledTreatment,
+  type TreatmentTypeId,
+} from "@/lib/varroaBiophysics";
 
 export interface VarroaSimulatorProps {
   isOpen?: boolean;
@@ -60,6 +49,8 @@ export interface VarroaSimulatorProps {
   onTabChange?: (tab: string, message?: string) => void;
 }
 
+type SimTab = "simulation" | "colony" | "treatments" | "compare";
+
 export default function VarroaSimulator({
   isOpen = true,
   onClose,
@@ -67,98 +58,168 @@ export default function VarroaSimulator({
   onTabChange,
 }: VarroaSimulatorProps) {
   const deviceId = useDeviceId();
-  const [mode, setMode] = useState<"det" | "sto" | "scenario">("det");
+  const [activeTab, setActiveTab] = useState<SimTab>("simulation");
+
+  // Colony & COLOSS Diagnostic Inputs
   const [days, setDays] = useState(180);
-  const [m0, setM0] = useState(50);
-  const [growth, setGrowth] = useState(1.2);
-  const [carry, setCarry] = useState(8000);
-  const [treatments, setTreatments] = useState<Treatment[]>([{ day: 60, knockdownPct: 90, label: "Treatment 1" }]);
-  const [runStamp, setRunStamp] = useState(0);
+  const [subspecies, setSubspecies] = useState<BeeSubspecies>("scutellata");
+  const [initialAdultBees, setInitialAdultBees] = useState(24000);
+  const [broodIntensity, setBroodIntensity] = useState(0.75);
+  const [droneBroodPct, setDroneBroodPct] = useState(10);
+  const [immigrationMitesPerDay, setImmigrationMitesPerDay] = useState(1.5);
+  const [ambientTempC, setAmbientTempC] = useState(28);
+  const [honeySupersOn, setHoneySupersOn] = useState(true);
+  const [diagnosticMethod, setDiagnosticMethod] = useState<DiagnosticMethod>("alcohol_wash_300");
+  const [diagnosticCount, setDiagnosticCount] = useState(6);
 
-  const detResult = useMemo(() => simulateDeterministic(days, m0, growth / 100, carry, treatments), [days, m0, growth, carry, treatments]);
-  const stoResult = useMemo(() => {
-    void runStamp;
-    return simulateStochastic(days, m0, treatments);
-  }, [days, m0, treatments, runStamp]);
-  const scenarioResults = useMemo(() => STRATEGIES.map((s) => ({ name: s.name, data: simulateDeterministic(days, m0, growth / 100, carry, s.treatments) })), [days, m0, growth, carry]);
+  // IPM Treatment Schedule
+  const [treatments, setTreatments] = useState<ScheduledTreatment[]>([
+    { id: "t1", day: 45, type: "oa_vapor_3x" },
+  ]);
 
-  const peakLoad = (data: { load: number }[]) => Math.max(...data.map((d) => d.load));
+  const simInputs = useMemo(
+    () => ({
+      days,
+      subspecies,
+      initialAdultBees,
+      broodIntensity,
+      droneBroodFraction: droneBroodPct / 100,
+      immigrationMitesPerDay,
+      ambientTempC,
+      honeySupersOn,
+      diagnosticMethod,
+      diagnosticCount,
+      treatments,
+    }),
+    [
+      days,
+      subspecies,
+      initialAdultBees,
+      broodIntensity,
+      droneBroodPct,
+      immigrationMitesPerDay,
+      ambientTempC,
+      honeySupersOn,
+      diagnosticMethod,
+      diagnosticCount,
+      treatments,
+    ]
+  );
 
-  useEffect(() => {
-    const activeSeries = mode === "sto" ? stoResult : detResult;
-    const latestPoint = activeSeries[activeSeries.length - 1];
-    const peak =
-      mode === "scenario"
-        ? Math.max(...scenarioResults.map((s) => peakLoad(s.data)))
-        : peakLoad(activeSeries);
-    saveVarroaGateSnapshot({
-      currentLoadPct: latestPoint?.load ?? 0.6,
-      peakLoadPct: peak,
-      projectedBees: latestPoint?.bees ?? 30000,
-      treatmentCount: treatments.length,
-      mode,
+  const result = useMemo(() => runExpertVarroaSimulation(simInputs, 25), [simInputs]);
+
+  const strategyComparison = useMemo(() => {
+    return PRESET_IPM_STRATEGIES.map((strat) => {
+      const sim = runExpertVarroaSimulation(
+        { ...simInputs, treatments: strat.treatments },
+        0
+      );
+      return {
+        ...strat,
+        sim,
+      };
     });
-  }, [mode, detResult, stoResult, scenarioResults, treatments.length]);
+  }, [simInputs]);
 
-  const addTreatment = () => setTreatments([...treatments, { day: 100, knockdownPct: 85, label: `Treatment ${treatments.length + 1}` }]);
-  const removeTreatment = (i: number) => setTreatments(treatments.filter((_, j) => j !== i));
+  // Sync live simulation output into BeeYield's Pollination Health Gate
+  useEffect(() => {
+    saveVarroaGateSnapshot({
+      currentLoadPct: result.diagnostic.phoreticPct,
+      peakLoadPct: result.peakWashLoadPct,
+      projectedBees: result.finalAdultBees,
+      treatmentCount: treatments.length,
+      mode: "det",
+    });
+  }, [
+    result.diagnostic.phoreticPct,
+    result.peakWashLoadPct,
+    result.finalAdultBees,
+    treatments.length,
+  ]);
 
-  const save = async () => {
-    const data = mode === "det" ? detResult : mode === "sto" ? stoResult : scenarioResults;
-    const peak = mode === "scenario"
-      ? Math.max(...scenarioResults.map((s) => peakLoad(s.data)))
-      : peakLoad(mode === "det" ? detResult : stoResult);
-    const { error } = await supabase.from("varroa_simulations").insert([{
-      device_id: deviceId, mode, label: `${mode} run · peak ${peak.toFixed(1)}%`,
-      params: { days, m0, growth, carry, treatments } as never,
-      results: { peak_load: peak, points: data } as never,
-    }]);
-    if (error) toast.error(error.message); else toast.success("Saved");
+  const addTreatment = () => {
+    setTreatments((cur) => [
+      ...cur,
+      {
+        id: `t-${Date.now().toString(36)}`,
+        day: Math.min(days - 10, 90),
+        type: "oa_vapor_3x",
+      },
+    ]);
+  };
+
+  const updateTreatment = (id: string, patch: Partial<ScheduledTreatment>) => {
+    setTreatments((cur) => cur.map((t) => (t.id === id ? { ...t, ...patch } : t)));
+  };
+
+  const removeTreatment = (id: string) => {
+    setTreatments((cur) => cur.filter((t) => t.id !== id));
+  };
+
+  const saveRun = async () => {
+    const { error } = await supabase.from("varroa_simulations").insert([
+      {
+        device_id: deviceId,
+        mode: "expert_2compartment",
+        label: `${SUBSPECIES_PROFILES[subspecies].id} · start ${result.diagnostic.phoreticPct}% · peak ${result.peakWashLoadPct}%`,
+        params: simInputs as never,
+        results: {
+          peak_load: result.peakWashLoadPct,
+          final_load: result.finalWashLoadPct,
+          peak_dwv: result.peakDwvPrevalencePct,
+          survives: result.colonySurvives,
+          days_to_action: result.daysToActionThreshold,
+        } as never,
+      },
+    ]);
+    if (error) toast.error(error.message);
+    else toast.success("Varroa IPM simulation saved");
   };
 
   if (!isOpen && !embedded) return null;
 
   const content = (
-    <div className="w-full max-w-full space-y-5">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 backdrop-blur-md shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-honey/10 border border-honey/20 flex items-center justify-center text-honey flex-shrink-0">
+    <div className="w-full max-w-full space-y-5 pb-16">
+      {/* Clean Header */}
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="w-10 h-10 rounded-xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center text-amber-600 shrink-0">
             <Microscope className="w-5 h-5" />
           </div>
-          <div>
-            <h1 className="font-sans text-xl sm:text-2xl font-bold text-foreground">
-              Varroa <span className="text-honey">Simulator</span>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-foreground tracking-tight">
+              Varroa &amp; DWV IPM Simulator
             </h1>
-            <p className="text-xs text-muted-foreground">
-              Deterministic · Stochastic · Scenario comparison · Treatment events
+            <p className="text-xs text-muted-foreground mt-0.5">
+              2-compartment phoretic/capped-brood model (Martin 1998, 2001) · COLOSS 300-bee diagnostics
             </p>
           </div>
         </div>
-        <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Synced to Pollination Health Gate
-          </span>
+        <div className="flex items-center gap-2 flex-wrap">
           {onTabChange && (
             <button
               type="button"
               onClick={() => onTabChange("pollination-engine")}
-              className="px-3 py-2 rounded-xl border border-border bg-background hover:border-emerald-500/50 text-xs font-semibold"
+              className="h-10 px-3 rounded-xl border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
             >
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" />
               Pollination Planner
             </button>
           )}
           <button
-            onClick={save}
-            className="px-3.5 py-2 rounded-xl border border-honey/40 bg-honey/10 text-honey hover:bg-honey/20 text-xs font-semibold flex items-center gap-1.5 transition-all shadow-sm"
+            type="button"
+            onClick={saveRun}
+            className="h-10 px-3.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold inline-flex items-center gap-1.5"
           >
-            <Save className="w-3.5 h-3.5" /> Save run
+            <Save className="w-3.5 h-3.5" />
+            Save Run
           </button>
           {!embedded && onClose && (
             <button
+              type="button"
               onClick={onClose}
-              className="w-9 h-9 rounded-xl border border-border hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-all"
-              title="Close"
+              aria-label="Close"
+              className="w-10 h-10 rounded-xl border border-border hover:bg-muted flex items-center justify-center text-muted-foreground"
             >
               <X className="w-4 h-4" />
             </button>
@@ -166,260 +227,528 @@ export default function VarroaSimulator({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 p-1.5 rounded-xl border border-border/70 bg-muted/40 w-fit">
-        {[
-          { k: "det", l: "Deterministic (logistic)" },
-          { k: "sto", l: "Stochastic (daily noise)" },
-          { k: "scenario", l: "Scenario comparison" },
-        ].map((m) => (
-          <button
-            key={m.k}
-            onClick={() => setMode(m.k as typeof mode)}
-            className={`px-3.5 py-2 rounded-lg text-xs font-semibold transition-all ${
-              mode === m.k
-                ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 shadow-sm"
-                : "text-muted-foreground hover:text-foreground hover:bg-background/60"
-            }`}
+      {/* 4 Crisp KPI Cards (2x2 on phone, 4-col on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Current Wash Load</div>
+          <div
+            className={cn(
+              "text-xl sm:text-2xl font-bold tabular-nums",
+              result.diagnostic.phoreticPct >= 3
+                ? "text-red-600"
+                : result.diagnostic.phoreticPct >= 2
+                ? "text-amber-600"
+                : "text-emerald-600"
+            )}
           >
-            {m.l}
+            {result.diagnostic.phoreticPct.toFixed(1)}%
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {result.diagnostic.initialPhoreticMites} phoretic · {result.diagnostic.initialBroodMites} in brood
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Peak Wash Load ({days}d)</div>
+          <div
+            className={cn(
+              "text-xl sm:text-2xl font-bold tabular-nums",
+              result.peakWashLoadPct >= 5
+                ? "text-red-600"
+                : result.peakWashLoadPct >= 3
+                ? "text-amber-600"
+                : "text-emerald-600"
+            )}
+          >
+            {result.peakWashLoadPct.toFixed(1)}%
+          </div>
+          <div className="text-xs text-muted-foreground">
+            {result.daysToActionThreshold !== null
+              ? `Crosses 3% on Day ${result.daysToActionThreshold}`
+              : "Stays below 3% COLOSS threshold"}
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">DWV Risk &amp; Survival</div>
+          <div
+            className={cn(
+              "text-xl sm:text-2xl font-bold tabular-nums",
+              result.colonySurvives ? "text-emerald-600" : "text-red-600"
+            )}
+          >
+            {result.colonySurvives ? "Survives" : `Collapse Day ${result.daysToCollapse}`}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Peak DWV {result.peakDwvPrevalencePct}% · {result.finalAdultBees.toLocaleString()} bees
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Pollination Grade-A Gate</div>
+          <div
+            className={cn(
+              "text-xl sm:text-2xl font-bold",
+              result.pollinationReadyAtEnd ? "text-emerald-600" : "text-amber-600"
+            )}
+          >
+            {result.pollinationReadyAtEnd ? "Ready" : "At Risk"}
+          </div>
+          <div className="text-xs text-muted-foreground">
+            Needs &lt;2.0% wash &amp; ≥14,400 bees
+          </div>
+        </div>
+      </div>
+
+      {/* Treatment Safety Warnings (only shown if triggered) */}
+      {result.safetyWarnings.length > 0 && (
+        <div className="space-y-2">
+          {result.safetyWarnings.map((w, idx) => (
+            <div
+              key={`${w.treatmentId}-${idx}`}
+              className={cn(
+                "rounded-xl border p-3.5 flex items-start gap-2.5 text-xs sm:text-sm",
+                w.severity === "critical"
+                  ? "border-red-500/30 bg-red-500/10 text-red-700 dark:text-red-300"
+                  : "border-amber-500/30 bg-amber-500/10 text-amber-800 dark:text-amber-300"
+              )}
+            >
+              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+              <div>
+                <strong>{w.treatmentName} (Day {w.day}):</strong> {w.message}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Mobile-First Segmented Tabs */}
+      <div className="border-b border-border flex gap-1 overflow-x-auto">
+        {[
+          { id: "simulation" as const, label: "Simulation", Icon: Activity },
+          { id: "colony" as const, label: "COLOSS & Colony", Icon: SlidersHorizontal },
+          { id: "treatments" as const, label: `IPM (${treatments.length})`, Icon: Syringe },
+          { id: "compare" as const, label: "Compare Strategies", Icon: GitCompare },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setActiveTab(id)}
+            className={cn(
+              "h-10 px-3.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 -mb-px shrink-0 transition-colors",
+              activeTab === id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            <Icon className="w-3.5 h-3.5" />
+            {label}
           </button>
         ))}
       </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm">
-        <Field label="Days">
-          <input type="number" min={10} max={730} value={days} onChange={(e) => setDays(+e.target.value)} className={inp} />
-        </Field>
-        <Field label="Initial mites">
-          <input type="number" min={1} max={5000} value={m0} onChange={(e) => setM0(+e.target.value)} className={inp} />
-        </Field>
-        <Field label="Growth %/day">
-          <input type="number" step={0.1} min={0} max={10} value={growth} onChange={(e) => setGrowth(+e.target.value)} className={inp} />
-        </Field>
-        <Field label="Carrying capacity">
-          <input type="number" min={500} max={20000} value={carry} onChange={(e) => setCarry(+e.target.value)} className={inp} />
-        </Field>
-      </div>
-
-      {mode !== "scenario" && (
-        <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm space-y-3">
-          <div className="flex items-center justify-between">
-            <h3 className="font-sans text-sm font-bold text-foreground">Treatment events</h3>
-            <div className="flex items-center gap-2">
-              <button
-                onClick={addTreatment}
-                className="text-xs px-3 py-1.5 rounded-lg border border-border hover:bg-muted font-medium transition-all"
-              >
-                + Add
-              </button>
-              {mode === "sto" && (
-                <button
-                  onClick={() => setRunStamp(runStamp + 1)}
-                  className="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 flex items-center gap-1.5 font-medium shadow-sm"
-                >
-                  <Play className="w-3 h-3" /> Re-roll
-                </button>
-              )}
+      {/* TAB 1: Simulation Charts */}
+      {activeTab === "simulation" && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                Wash Load % (with Monte Carlo P10–P90 Band)
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                3% dashed line = COLOSS treatment threshold · 25-run stochastic envelope
+              </p>
             </div>
-          </div>
-          <div className="space-y-2">
-            {treatments.map((t, i) => (
-              <div key={i} className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-3 items-end p-3 rounded-xl bg-muted/20 border border-border/40">
-                <Field label="Label">
-                  <input
-                    value={t.label}
-                    onChange={(e) => setTreatments(treatments.map((tt, j) => (j === i ? { ...tt, label: e.target.value } : tt)))}
-                    className={inp}
+            <div className="h-[270px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={result.series}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} unit="%" />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: 10,
+                      fontSize: 12,
+                    }}
                   />
-                </Field>
-                <Field label="Day">
-                  <input
-                    type="number"
-                    min={1}
-                    max={days}
-                    value={t.day}
-                    onChange={(e) => setTreatments(treatments.map((tt, j) => (j === i ? { ...tt, day: +e.target.value } : tt)))}
-                    className={inp}
+                  <Legend />
+                  <ReferenceLine y={3} stroke="#ef4444" strokeDasharray="4 4" label={{ value: "3% Action", fontSize: 10, fill: "#ef4444" }} />
+                  <Area type="monotone" dataKey="loadP90" name="P90 Upper" stroke="none" fill="#f59e0b" fillOpacity={0.16} />
+                  <Area type="monotone" dataKey="washLoadPct" name="Median Wash %" stroke="#f59e0b" fill="#f59e0b" fillOpacity={0.22} strokeWidth={2.5} />
+                  <Area type="monotone" dataKey="loadP10" name="P10 Lower" stroke="none" fill="hsl(var(--card))" fillOpacity={0.6} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                2-Compartment Mites: Phoretic vs. Sealed Capped Brood
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Only phoretic mites are exposed to Oxalic Acid; sealed brood mites require penetration or brood breaks
+              </p>
+            </div>
+            <div className="h-[270px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <AreaChart data={result.series}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                  <YAxis tick={{ fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: 10,
+                      fontSize: 12,
+                    }}
                   />
-                </Field>
-                <Field label="Knockdown %">
-                  <input
-                    type="number"
-                    min={1}
-                    max={99}
-                    value={t.knockdownPct}
-                    onChange={(e) => setTreatments(treatments.map((tt, j) => (j === i ? { ...tt, knockdownPct: +e.target.value } : tt)))}
-                    className={inp}
+                  <Legend />
+                  <Area type="monotone" dataKey="broodMites" stackId="1" name="Capped Brood Mites" stroke="#ef4444" fill="#ef4444" fillOpacity={0.28} />
+                  <Area type="monotone" dataKey="phoreticMites" stackId="1" name="Phoretic Mites" stroke="#0ea5e9" fill="#0ea5e9" fillOpacity={0.28} />
+                </AreaChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
+
+          <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-2 lg:col-span-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                Coupled Adult Bee Population vs. Overt DWV Viral Prevalence (%)
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Martin (2001): DWV cuts worker lifespan from 36d down to 11–14d, causing delayed collapse if treatment is late
+              </p>
+            </div>
+            <div className="h-[250px]">
+              <ResponsiveContainer width="100%" height="100%">
+                <LineChart data={result.series}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
+                  <XAxis dataKey="day" tick={{ fontSize: 11 }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 11 }} />
+                  <YAxis yAxisId="right" orientation="right" domain={[0, 100]} unit="%" tick={{ fontSize: 11 }} />
+                  <Tooltip
+                    contentStyle={{
+                      background: "hsl(var(--card))",
+                      border: "1px solid hsl(var(--border))",
+                      borderRadius: 10,
+                      fontSize: 12,
+                    }}
                   />
-                </Field>
-                <button
-                  onClick={() => removeTreatment(i)}
-                  className="h-10 px-3 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 text-xs font-semibold transition-all"
-                >
-                  Remove
-                </button>
-              </div>
-            ))}
-          </div>
+                  <Legend />
+                  <Line yAxisId="left" type="monotone" dataKey="adultBees" name="Adult Bees" stroke="#10b981" strokeWidth={2.5} dot={false} />
+                  <Line yAxisId="right" type="monotone" dataKey="dwvPrevalencePct" name="Overt DWV %" stroke="#dc2626" strokeWidth={2} dot={false} />
+                </LineChart>
+              </ResponsiveContainer>
+            </div>
+          </section>
         </div>
       )}
 
-      {mode === "det" && <DetView data={detResult} treatments={treatments} />}
-      {mode === "sto" && <StoView data={stoResult} treatments={treatments} />}
-      {mode === "scenario" && <ScenarioView results={scenarioResults} />}
+      {/* TAB 2: COLOSS Diagnostics & Colony Parameters */}
+      {activeTab === "colony" && (
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+            <label className="space-y-1.5">
+              <span className="font-semibold text-muted-foreground">COLOSS Diagnostic Method</span>
+              <select
+                value={diagnosticMethod}
+                onChange={(e) => setDiagnosticMethod(e.target.value as DiagnosticMethod)}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                <option value="alcohol_wash_300">Alcohol / Soap Wash (300 bees)</option>
+                <option value="sugar_roll_300">Powdered Sugar Roll (300 bees)</option>
+                <option value="sticky_board_24h">24-Hour Sticky Board Drop</option>
+              </select>
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-semibold text-muted-foreground">
+                Counted Mites ({diagnosticCount} → {result.diagnostic.phoreticPct}% · {result.diagnostic.colossTier})
+              </span>
+              <input
+                type="number"
+                min={0}
+                max={120}
+                value={diagnosticCount}
+                onChange={(e) => setDiagnosticCount(Math.max(0, Number(e.target.value) || 0))}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-semibold text-muted-foreground">Honeybee Subspecies / Stock</span>
+              <select
+                value={subspecies}
+                onChange={(e) => setSubspecies(e.target.value as BeeSubspecies)}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                {Object.values(SUBSPECIES_PROFILES).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label className="space-y-1.5">
+              <div className="flex justify-between font-semibold text-muted-foreground">
+                <span>Brood Rearing Intensity</span>
+                <span className="font-mono text-foreground">{Math.round(broodIntensity * 100)}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={1}
+                step={0.05}
+                value={broodIntensity}
+                onChange={(e) => setBroodIntensity(Number(e.target.value))}
+                className="w-full h-2 accent-primary"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <div className="flex justify-between font-semibold text-muted-foreground">
+                <span>Drone Brood Share</span>
+                <span className="font-mono text-foreground">{droneBroodPct}%</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={25}
+                step={1}
+                value={droneBroodPct}
+                onChange={(e) => setDroneBroodPct(Number(e.target.value))}
+                className="w-full h-2 accent-primary"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <div className="flex justify-between font-semibold text-muted-foreground">
+                <span>External Drift / Robbing</span>
+                <span className="font-mono text-foreground">{immigrationMitesPerDay} mites/d</span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={15}
+                step={0.5}
+                value={immigrationMitesPerDay}
+                onChange={(e) => setImmigrationMitesPerDay(Number(e.target.value))}
+                className="w-full h-2 accent-primary"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <div className="flex justify-between font-semibold text-muted-foreground">
+                <span>Ambient Temperature</span>
+                <span className="font-mono text-foreground">{ambientTempC}°C</span>
+              </div>
+              <input
+                type="range"
+                min={5}
+                max={40}
+                step={1}
+                value={ambientTempC}
+                onChange={(e) => setAmbientTempC(Number(e.target.value))}
+                className="w-full h-2 accent-primary"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-semibold text-muted-foreground">Starting Adult Bees / Horizon</span>
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="number"
+                  min={6000}
+                  max={60000}
+                  step={2000}
+                  value={initialAdultBees}
+                  onChange={(e) => setInitialAdultBees(Math.max(6000, Number(e.target.value) || 20000))}
+                  className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                />
+                <input
+                  type="number"
+                  min={60}
+                  max={365}
+                  step={30}
+                  value={days}
+                  onChange={(e) => setDays(Math.min(365, Math.max(60, Number(e.target.value) || 180)))}
+                  className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+                />
+              </div>
+            </label>
+
+            <div className="flex items-center justify-between rounded-xl border border-border bg-background/60 px-3.5 py-2.5">
+              <div>
+                <div className="text-sm font-semibold text-foreground">Honey Supers On</div>
+                <div className="text-xs text-muted-foreground">Enforces super-safe miticide rules</div>
+              </div>
+              <input
+                type="checkbox"
+                checked={honeySupersOn}
+                onChange={(e) => setHoneySupersOn(e.target.checked)}
+                className="w-5 h-5 accent-primary"
+              />
+            </div>
+          </div>
+
+          <p className="text-xs text-muted-foreground pt-2 border-t border-border">
+            {SUBSPECIES_PROFILES[subspecies].notes}
+          </p>
+        </div>
+      )}
+
+      {/* TAB 3: IPM Treatment Schedule */}
+      {activeTab === "treatments" && (
+        <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">Scheduled IPM Treatments</h3>
+              <p className="text-xs text-muted-foreground">
+                Each treatment models real phoretic vs. capped-brood penetration, duration, and temperature limits
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={addTreatment}
+              className="h-10 px-3.5 rounded-xl bg-primary text-primary-foreground text-xs font-semibold inline-flex items-center gap-1.5 shrink-0"
+            >
+              <Plus className="w-4 h-4" /> Add
+            </button>
+          </div>
+
+          {treatments.length === 0 ? (
+            <div className="p-5 rounded-xl border border-dashed border-border text-sm text-muted-foreground text-center">
+              No treatments scheduled (Untreated Control). Tap <strong>Add</strong> to test an IPM protocol.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              {treatments.map((tr) => {
+                const spec = TREATMENT_LIBRARY[tr.type];
+                return (
+                  <div
+                    key={tr.id}
+                    className="rounded-xl border border-border bg-background/60 p-3.5 space-y-2.5"
+                  >
+                    <div className="flex flex-col sm:flex-row gap-2.5">
+                      <select
+                        value={tr.type}
+                        onChange={(e) => updateTreatment(tr.id, { type: e.target.value as TreatmentTypeId })}
+                        className="flex-1 h-10 rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground"
+                      >
+                        {Object.values(TREATMENT_LIBRARY).map((opt) => (
+                          <option key={opt.id} value={opt.id}>
+                            {opt.name}
+                          </option>
+                        ))}
+                      </select>
+                      <div className="flex items-center gap-2">
+                        <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                          <span>Day</span>
+                          <input
+                            type="number"
+                            min={1}
+                            max={days - 1}
+                            value={tr.day}
+                            onChange={(e) => updateTreatment(tr.id, { day: Math.max(1, Number(e.target.value) || 1) })}
+                            className="w-20 h-10 rounded-xl border border-border bg-background px-2.5 text-sm text-foreground"
+                          />
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => removeTreatment(tr.id)}
+                          aria-label="Remove treatment"
+                          className="w-10 h-10 rounded-xl border border-border hover:bg-destructive/10 hover:text-destructive flex items-center justify-center shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap gap-2 text-[11px] text-muted-foreground">
+                      <span>Phoretic: <strong className="text-foreground">{spec.phoreticEfficacyPct}%</strong></span>
+                      <span>· Brood penetration: <strong className="text-foreground">{spec.broodPenetrationPct}%</strong></span>
+                      <span>· Temp: <strong className="text-foreground">{spec.minTempC}–{spec.maxTempC}°C</strong></span>
+                      <span>· Supers: <strong className={spec.honeySuperSafe ? "text-emerald-600" : "text-red-600"}>{spec.honeySuperSafe ? "Safe" : "Remove supers"}</strong></span>
+                    </div>
+                    <p className="text-xs text-muted-foreground">{spec.notes}</p>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* TAB 4: Strategy Comparison */}
+      {activeTab === "compare" && (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          {strategyComparison.map(({ id, name, description, treatments: stratT, sim }) => (
+            <div
+              key={id}
+              className="rounded-2xl border border-border bg-card p-4 space-y-3 flex flex-col justify-between"
+            >
+              <div className="space-y-1">
+                <div className="flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-bold text-foreground">{name}</h3>
+                  <span
+                    className={cn(
+                      "px-2.5 py-0.5 rounded-full text-[11px] font-semibold",
+                      sim.colonySurvives
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                        : "bg-red-500/10 text-red-700 dark:text-red-300"
+                    )}
+                  >
+                    {sim.colonySurvives ? "Survives" : `Collapse Day ${sim.daysToCollapse}`}
+                  </span>
+                </div>
+                <p className="text-xs text-muted-foreground">{description}</p>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2 text-xs">
+                <div className="p-2.5 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-muted-foreground">Peak Wash</div>
+                  <div className="font-bold text-foreground">{sim.peakWashLoadPct}%</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-muted-foreground">Peak DWV</div>
+                  <div className="font-bold text-foreground">{sim.peakDwvPrevalencePct}%</div>
+                </div>
+                <div className="p-2.5 rounded-xl bg-muted/30 border border-border">
+                  <div className="text-muted-foreground">End Bees</div>
+                  <div className="font-bold text-foreground">{(sim.finalAdultBees / 1000).toFixed(1)}k</div>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setTreatments(stratT.map((t) => ({ ...t })));
+                  setActiveTab("simulation");
+                  toast.success(`Loaded "${name}" into simulator`);
+                }}
+                className="w-full h-10 rounded-xl border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center justify-center gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5 text-primary" />
+                Apply Strategy to Simulator
+              </button>
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 
-  if (embedded) {
-    return content;
-  }
+  if (embedded) return content;
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-background text-foreground border border-border rounded-2xl w-full max-w-5xl shadow-2xl p-4 sm:p-6 my-auto max-h-[92vh] overflow-y-auto custom-scroll">
+    <div className="fixed inset-0 z-50 bg-background/85 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
+      <div className="bg-card border border-border rounded-2xl w-full max-w-6xl shadow-2xl p-4 sm:p-6 overflow-y-auto max-h-[92vh] my-auto">
         {content}
       </div>
-    </div>
-  );
-}
-
-function DetView({ data, treatments }: { data: { day: number; mites: number; load: number; bees: number }[]; treatments: Treatment[] }) {
-  const peak = Math.max(...data.map((d) => d.load));
-  return (
-    <div className="space-y-4">
-      <KPIs peak={peak} finalMites={data[data.length - 1].mites} finalBees={data[data.length - 1].bees} treatments={treatments.length} />
-      <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite & bee population (logistic)</h3>
-        <div className="w-full min-w-0 overflow-hidden">
-          <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="day" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis yAxisId="left" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis yAxisId="right" orientation="right" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
-              <Legend />
-              <Area yAxisId="left" type="monotone" dataKey="mites" stroke="hsl(0,84%,60%)" fill="hsl(0,84%,60%)" fillOpacity={0.3} name="Mites" />
-              <Area yAxisId="right" type="monotone" dataKey="bees" stroke="hsl(38,92%,50%)" fill="hsl(38,92%,50%)" fillOpacity={0.2} name="Bees" />
-            </AreaChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-      <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite load % (3% threshold = treat)</h3>
-        <div className="w-full min-w-0 overflow-hidden">
-          <ResponsiveContainer width="100%" height={220}>
-            <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="day" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <Tooltip />
-              <Line type="monotone" dataKey="load" stroke="hsl(0,84%,60%)" strokeWidth={2} dot={false} name="Mite load %" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function StoView({ data, treatments }: { data: { day: number; mites: number; load: number; bees: number }[]; treatments: Treatment[] }) {
-  const peak = Math.max(...data.map((d) => d.load));
-  return (
-    <div className="space-y-4">
-      <KPIs peak={peak} finalMites={data[data.length - 1].mites} finalBees={data[data.length - 1].bees} treatments={treatments.length} />
-      <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Stochastic mite trajectory</h3>
-        <div className="w-full min-w-0 overflow-hidden">
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={data}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="day" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <Tooltip />
-              <Legend />
-              <Line type="monotone" dataKey="mites" stroke="hsl(0,84%,60%)" strokeWidth={2} dot={false} name="Mites (noisy)" />
-              <Line type="monotone" dataKey="load" stroke="hsl(38,92%,50%)" strokeWidth={2} dot={false} name="Mite load %" />
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-      <p className="text-xs text-muted-foreground">Re-roll the simulation to see how stochastic noise affects timing of critical thresholds.</p>
-    </div>
-  );
-}
-
-function ScenarioView({ results }: { results: { name: string; data: { day: number; load: number; bees: number }[] }[] }) {
-  const merged = results[0].data.map((_, i) => {
-    const row: Record<string, number> = { day: i };
-    results.forEach((r) => (row[r.name] = r.data[i].load));
-    return row;
-  });
-  const summary = results.map((r) => ({
-    name: r.name,
-    peakLoad: Math.max(...r.data.map((d) => d.load)),
-    finalBees: r.data[r.data.length - 1].bees,
-  }));
-  return (
-    <div className="space-y-4">
-      <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite load % — 3 strategies overlaid</h3>
-        <div className="w-full min-w-0 overflow-hidden">
-          <ResponsiveContainer width="100%" height={300}>
-            <LineChart data={merged}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="day" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <Tooltip />
-              <Legend />
-              {results.map((r, i) => (
-                <Line key={r.name} type="monotone" dataKey={r.name} stroke={`hsl(${i * 70},80%,55%)`} strokeWidth={2} dot={false} />
-              ))}
-            </LineChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-      <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Outcome comparison</h3>
-        <div className="w-full min-w-0 overflow-hidden">
-          <ResponsiveContainer width="100%" height={220}>
-            <BarChart data={summary}>
-              <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-              <XAxis dataKey="name" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
-              <Tooltip />
-              <Legend />
-              <Bar dataKey="peakLoad" fill="hsl(0,84%,60%)" name="Peak load %" />
-              <Bar dataKey="finalBees" fill="hsl(38,92%,50%)" name="Final bee count" />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function KPIs({ peak, finalMites, finalBees, treatments }: { peak: number; finalMites: number; finalBees: number; treatments: number }) {
-  return (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <Kpi label="Peak load %" value={`${peak.toFixed(1)}%`} accent={peak > 5 ? "warn" : "ok"} />
-      <Kpi label="Final mites" value={finalMites.toLocaleString()} />
-      <Kpi label="Final bees" value={finalBees.toLocaleString()} />
-      <Kpi label="Treatments" value={treatments} />
-    </div>
-  );
-}
-
-const inp = "w-full bg-background border border-border/70 rounded-xl px-3.5 py-2.5 text-sm outline-none focus:border-primary/60 transition-all";
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return <div className="space-y-1.5"><label className="text-xs font-medium text-muted-foreground block">{label}</label>{children}</div>;
-}
-function Kpi({ label, value, accent }: { label: string; value: string | number; accent?: "ok" | "warn" }) {
-  const cls = accent === "ok" ? "text-emerald-500" : accent === "warn" ? "text-destructive" : "text-honey";
-  return (
-    <div className="p-4 rounded-2xl border border-border/70 bg-card/60 shadow-sm">
-      <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`text-2xl font-sans font-bold mt-1 ${cls}`}>{value}</div>
     </div>
   );
 }
