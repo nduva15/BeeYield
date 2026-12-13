@@ -329,19 +329,19 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
         )}
 
         {/* Mode toggle */}
-        <div className="flex gap-2 mb-4 p-1 rounded-xl border border-border bg-muted/20 w-fit">
+        <div className="flex gap-1.5 mb-4 p-1 rounded-xl border border-border bg-white dark:bg-card shadow-xs w-fit">
           <button
             onClick={() => setMode("single")}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-all ${
-              mode === "single" ? "bg-honey/20 text-honey" : "text-muted-foreground hover:text-foreground"
+            className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              mode === "single" ? "bg-[#1B9157] text-white shadow-xs" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <Calculator className="w-4 h-4" /> Single crop
           </button>
           <button
             onClick={() => setMode("compare")}
-            className={`px-4 py-1.5 rounded-lg text-sm font-medium flex items-center gap-2 transition-all ${
-              mode === "compare" ? "bg-honey/20 text-honey" : "text-muted-foreground hover:text-foreground"
+            className={`px-4 py-1.5 rounded-lg text-xs sm:text-sm font-semibold flex items-center gap-2 transition-all cursor-pointer ${
+              mode === "compare" ? "bg-[#1B9157] text-white shadow-xs" : "text-muted-foreground hover:text-foreground"
             }`}
           >
             <GitCompare className="w-4 h-4" /> Compare crops
@@ -349,7 +349,7 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
         </div>
 
         {/* Inputs */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 p-4 rounded-xl border border-border bg-muted/30">
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6 p-4 rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs">
           {mode === "single" ? (
             <div>
               <label className="text-xs font-medium text-muted-foreground mb-1.5 block">Crop</label>
@@ -389,13 +389,13 @@ export default function PollinationLookup({ isOpen, onClose, embedded = false }:
             <div className="flex gap-2">
               <button
                 onClick={() => setUnit("acre")}
-                className={`flex-1 px-3 py-2 rounded-lg text-sm border transition-all ${unit === "acre" ? "bg-honey/20 border-honey text-honey" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${unit === "acre" ? "bg-[#1B9157] border-[#1B9157] text-white shadow-xs" : "border-border bg-[#FAF8F3] dark:bg-background text-muted-foreground hover:border-[#1B9157]/40 hover:text-foreground"}`}
               >
                 Acres
               </button>
               <button
                 onClick={() => setUnit("ha")}
-                className={`flex-1 px-3 py-2 rounded-lg text-sm border transition-all ${unit === "ha" ? "bg-honey/20 border-honey text-honey" : "border-border text-muted-foreground hover:border-primary/50"}`}
+                className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold border transition-all cursor-pointer ${unit === "ha" ? "bg-[#1B9157] border-[#1B9157] text-white shadow-xs" : "border-border bg-[#FAF8F3] dark:bg-background text-muted-foreground hover:border-[#1B9157]/40 hover:text-foreground"}`}
               >
                 Hectares
               </button>

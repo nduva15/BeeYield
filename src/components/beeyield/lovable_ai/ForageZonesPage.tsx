@@ -772,15 +772,15 @@ Zone Notes: ${draft.notes || "None"}`;
         </div>
       </div>
 
-      {/* Prominent Add Forage Zone Banner (matching InspectionsPage) */}
-      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/90 dark:bg-emerald-950/40 p-4 shadow-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+      {/* Prominent Add Forage Zone Banner */}
+      <div className="rounded-2xl border border-emerald-200 dark:border-emerald-800/50 bg-emerald-50/80 dark:bg-emerald-950/40 p-4 shadow-xs flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-xl bg-emerald-600/10 dark:bg-emerald-500/20 border border-emerald-600/20 dark:border-emerald-500/40 flex items-center justify-center shrink-0 text-emerald-700 dark:text-emerald-400">
-            <Flower2 className="w-5 h-5 text-emerald-400" />
+          <div className="w-10 h-10 rounded-xl bg-white dark:bg-emerald-500/20 border border-emerald-200 dark:border-emerald-500/40 flex items-center justify-center shrink-0 text-[#1B9157] dark:text-emerald-400">
+            <Flower2 className="w-5 h-5" />
           </div>
           <div>
             <div className="text-sm font-bold text-emerald-950 dark:text-white">Record New Forage Zone</div>
-            <div className="text-xs text-emerald-800/90 dark:text-emerald-200/80">
+            <div className="text-xs text-emerald-900/80 dark:text-emerald-200/80">
               Log flora species, bloom density, and flight radii to predict nectar flow and carrying capacity
             </div>
           </div>
@@ -790,48 +790,48 @@ Zone Notes: ${draft.notes || "None"}`;
             resetForm();
             setShowForm(true);
           }}
-          className="flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-semibold text-xs shadow-md active:scale-95 transition-all whitespace-nowrap"
+          className="flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white font-semibold text-xs shadow-xs active:scale-95 transition-all whitespace-nowrap cursor-pointer"
         >
           <Plus className="w-4 h-4" />
-          + Add Forage Zone
+          Add Forage Zone
         </button>
       </div>
 
       {/* 4 Metric Cards */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl border border-border/60 bg-card/60 p-3.5 backdrop-blur-sm shadow-sm">
+        <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground mb-1">
-            <span className="text-xs font-medium">Total Zones</span>
-            <Flower2 className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-semibold">Total Zones</span>
+            <Flower2 className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold text-foreground">{stats.total}</div>
+          <div className="text-2xl font-bold text-foreground tabular-nums">{stats.total}</div>
           <div className="text-[11px] text-muted-foreground mt-0.5">Active forage zones</div>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card/60 p-3.5 backdrop-blur-sm shadow-sm">
+        <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground mb-1">
-            <span className="text-xs font-medium">Prime / Surplus Flow</span>
-            <Sparkles className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-semibold">Prime / Surplus Flow</span>
+            <Sparkles className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold text-emerald-400">{stats.highDensity}</div>
+          <div className="text-2xl font-bold text-[#1B9157] dark:text-emerald-400 tabular-nums">{stats.highDensity}</div>
           <div className="text-[11px] text-muted-foreground mt-0.5">Bloom density ≥ 70%</div>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card/60 p-3.5 backdrop-blur-sm shadow-sm">
+        <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground mb-1">
-            <span className="text-xs font-medium">Avg Flight Radius</span>
-            <Activity className="w-4 h-4 text-amber-400" />
+            <span className="text-xs font-semibold">Avg Flight Radius</span>
+            <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
-          <div className="text-2xl font-bold text-foreground">{stats.avgRadius} <span className="text-sm font-normal text-muted-foreground">km</span></div>
+          <div className="text-2xl font-bold text-foreground tabular-nums">{stats.avgRadius} <span className="text-sm font-normal text-muted-foreground">km</span></div>
           <div className="text-[11px] text-muted-foreground mt-0.5">~{(Math.PI * Math.pow(parseFloat(stats.avgRadius) || 1.5, 2)).toFixed(1)} km² per zone</div>
         </div>
 
-        <div className="rounded-xl border border-border/60 bg-card/60 p-3.5 backdrop-blur-sm shadow-sm">
+        <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
           <div className="flex items-center justify-between text-muted-foreground mb-1">
-            <span className="text-xs font-medium">Apiaries Covered</span>
-            <MapPin className="w-4 h-4 text-emerald-400" />
+            <span className="text-xs font-semibold">Apiaries Covered</span>
+            <MapPin className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
-          <div className="text-2xl font-bold text-foreground">{stats.uniqueApiaries}</div>
+          <div className="text-2xl font-bold text-foreground tabular-nums">{stats.uniqueApiaries}</div>
           <div className="text-[11px] text-muted-foreground mt-0.5">Connected apiary yards</div>
         </div>
       </div>

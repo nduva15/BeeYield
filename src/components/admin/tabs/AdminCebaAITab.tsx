@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
+import MarkdownRenderer from "@/components/MarkdownRenderer";
 import {
   DEFAULT_ADMIN_DIGEST_EMAILS,
   buildAdminDailyDigestHtml,
@@ -243,16 +244,16 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
   return (
     <div className="space-y-6">
       {/* Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-600">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/80 bg-white dark:bg-card p-5 shadow-xs">
+        <div className="flex items-center gap-3.5">
+          <div className="w-11 h-11 rounded-2xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-[#1B9157] shrink-0">
             <Sparkles className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="text-xl font-bold text-foreground">
+            <h2 className="text-lg sm:text-xl font-bold tracking-tight text-foreground">
               Ceba AI · Admin Operations Copilot
             </h2>
-            <p className="text-xs text-muted-foreground">
+            <p className="text-xs text-muted-foreground mt-0.5">
               Live triage for new orders, contact inquiries, newsletter signups &amp; automated daily emails to timothy@beeyield.com and info@beeyield.com
             </p>
           </div>
@@ -261,7 +262,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
           type="button"
           onClick={handleSendDigestNow}
           disabled={sendingEmail}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm disabled:opacity-60"
+          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold shadow-xs transition-colors disabled:opacity-60 cursor-pointer"
         >
           {sendingEmail ? (
             <Loader2 className="w-4 h-4 animate-spin" />
@@ -277,13 +278,13 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab("orders")}
-          className="text-left rounded-2xl border border-border bg-card p-4 hover:border-amber-500/50 transition-colors shadow-sm"
+          className="text-left rounded-2xl border border-border/80 bg-white dark:bg-card p-4 hover:border-amber-400 transition-all shadow-xs cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>New Orders (24h)</span>
-            <Package className="w-4 h-4 text-amber-500" />
+            <Package className="w-4 h-4 text-amber-600" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1">
+          <div className="text-2xl font-bold text-foreground tabular-nums mt-1.5">
             {pulse.orders24h.length}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -294,13 +295,13 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab("contact")}
-          className="text-left rounded-2xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors shadow-sm"
+          className="text-left rounded-2xl border border-border/80 bg-white dark:bg-card p-4 hover:border-[#1B9157]/60 transition-all shadow-xs cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>New Contacts (24h)</span>
-            <MessageSquare className="w-4 h-4 text-emerald-500" />
+            <MessageSquare className="w-4 h-4 text-[#1B9157]" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1">
+          <div className="text-2xl font-bold text-foreground tabular-nums mt-1.5">
             {pulse.contacts24h.length}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -311,13 +312,13 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab("newsletter")}
-          className="text-left rounded-2xl border border-border bg-card p-4 hover:border-sky-500/50 transition-colors shadow-sm"
+          className="text-left rounded-2xl border border-border/80 bg-white dark:bg-card p-4 hover:border-sky-400 transition-all shadow-xs cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Newsletter Signups (24h)</span>
-            <Users className="w-4 h-4 text-sky-500" />
+            <Users className="w-4 h-4 text-sky-600" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1">
+          <div className="text-2xl font-bold text-foreground tabular-nums mt-1.5">
             {pulse.subscribers24h.length}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -328,13 +329,13 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
         <button
           type="button"
           onClick={() => onNavigateTab("pollination")}
-          className="text-left rounded-2xl border border-border bg-card p-4 hover:border-emerald-500/50 transition-colors shadow-sm"
+          className="text-left rounded-2xl border border-border/80 bg-white dark:bg-card p-4 hover:border-[#1B9157]/60 transition-all shadow-xs cursor-pointer"
         >
           <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
             <span>Pollination Leads (24h)</span>
-            <Bug className="w-4 h-4 text-emerald-600" />
+            <Bug className="w-4 h-4 text-[#1B9157]" />
           </div>
-          <div className="text-2xl font-bold text-foreground mt-1">
+          <div className="text-2xl font-bold text-foreground tabular-nums mt-1.5">
             {pulse.pollination24h.length}
           </div>
           <div className="text-[11px] text-muted-foreground mt-0.5">
@@ -346,10 +347,10 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
       {/* Main Split: Ceba AI Copilot Chat + Daily Email Scheduler */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left: Interactive Ceba AI Admin Chat */}
-        <div className="lg:col-span-8 rounded-2xl border border-border bg-card flex flex-col overflow-hidden shadow-sm">
-          <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-muted/30">
+        <div className="lg:col-span-8 rounded-2xl border border-border/80 bg-white dark:bg-card flex flex-col overflow-hidden shadow-xs">
+          <div className="px-4 py-3 border-b border-border flex flex-wrap items-center justify-between gap-2 bg-[#FAF8F3] dark:bg-muted/30">
             <div className="flex items-center gap-2 text-xs font-bold text-foreground">
-              <Bot className="w-4 h-4 text-emerald-600" />
+              <Bot className="w-4 h-4 text-[#1B9157]" />
               Ceba AI Admin Assistant
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -358,7 +359,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
                   key={qp}
                   type="button"
                   onClick={() => handleAsk(qp)}
-                  className="px-2.5 py-1 rounded-full border border-border bg-background hover:border-emerald-500/50 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+                  className="px-2.5 py-1 rounded-full border border-border bg-white dark:bg-background hover:border-[#1B9157]/50 text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
                 >
                   {qp}
                 </button>
@@ -366,20 +367,24 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
             </div>
           </div>
 
-          <div className="p-4 space-y-4 max-h-[420px] overflow-y-auto">
+          <div className="p-4 space-y-4 max-h-[440px] overflow-y-auto custom-scrollbar">
             {messages.map((m) => (
               <div
                 key={m.id}
                 className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}
               >
                 <div
-                  className={`max-w-[90%] rounded-2xl px-4 py-3 text-xs leading-relaxed whitespace-pre-wrap ${
+                  className={`max-w-[92%] rounded-2xl px-4 py-3 text-xs leading-relaxed ${
                     m.role === "user"
-                      ? "bg-emerald-600 text-white"
-                      : "bg-muted/50 border border-border text-foreground"
+                      ? "bg-[#1B9157] text-white whitespace-pre-wrap shadow-xs"
+                      : "bg-[#FAF8F3] dark:bg-muted/50 border border-border text-foreground"
                   }`}
                 >
-                  <div>{m.content}</div>
+                  {m.role === "assistant" ? (
+                    <MarkdownRenderer content={m.content} />
+                  ) : (
+                    <div>{m.content}</div>
+                  )}
                   <div
                     className={`text-[10px] mt-1.5 ${
                       m.role === "user" ? "text-emerald-100" : "text-muted-foreground"
@@ -392,7 +397,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
             ))}
             {thinking && (
               <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Loader2 className="w-3.5 h-3.5 animate-spin text-emerald-600" />
+                <Loader2 className="w-3.5 h-3.5 animate-spin text-[#1B9157]" />
                 Ceba AI is analyzing live Admin Portal records...
               </div>
             )}
@@ -403,18 +408,18 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
               e.preventDefault();
               void handleAsk();
             }}
-            className="p-3 border-t border-border flex items-center gap-2 bg-background/60"
+            className="p-3 border-t border-border flex items-center gap-2 bg-[#FAF8F3]/60 dark:bg-background/60"
           >
             <input
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Ask Ceba AI about pending orders, new contacts, newsletter signups, or revenue..."
-              className="flex-1 h-10 rounded-xl border border-border bg-background px-3.5 text-xs text-foreground outline-none focus:border-emerald-500"
+              className="flex-1 h-10 rounded-xl border border-border bg-white dark:bg-background px-3.5 text-xs text-foreground outline-none focus:border-[#1B9157]"
             />
             <button
               type="submit"
               disabled={thinking || !input.trim()}
-              className="h-10 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-50"
+              className="h-10 px-4 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
             >
               <Send className="w-3.5 h-3.5" />
               Ask
@@ -423,7 +428,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
         </div>
 
         {/* Right: Daily Email Digest Controls */}
-        <div className="lg:col-span-4 rounded-2xl border border-border bg-card p-5 space-y-4 shadow-sm h-fit">
+        <div className="lg:col-span-4 rounded-2xl border border-border/80 bg-white dark:bg-card p-5 space-y-4 shadow-xs h-fit">
           <div className="flex items-center justify-between">
             <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
               <Mail className="w-4 h-4 text-amber-500" />

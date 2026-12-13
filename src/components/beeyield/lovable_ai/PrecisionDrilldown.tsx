@@ -302,7 +302,7 @@ export default function PrecisionDrilldown({
             {onOpenPlanning && (
               <button
                 onClick={onOpenPlanning}
-                className="px-3 h-9 rounded-lg border border-primary/40 text-primary hover:bg-primary/10 text-xs font-medium"
+                className="px-3 h-9 rounded-lg border border-emerald-200 dark:border-emerald-500/40 bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/80 text-xs font-semibold cursor-pointer"
               >
                 Open Pollination Planning
               </button>
@@ -320,10 +320,10 @@ export default function PrecisionDrilldown({
         </div>
 
         {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
-          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs space-y-1">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-card shadow-xs p-4 text-xs space-y-1">
             <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
-              <Flower2 className="w-3.5 h-3.5" />
+              <Flower2 className="w-3.5 h-3.5 text-amber-600" />
               Linked Bloom Phenology:{" "}
               {linkedBloom ? `${linkedBloom.cropName} · ${linkedBloom.stageLabel}` : `${crop.name} (BBCH ${bbchStage})`}
             </div>
@@ -333,13 +333,13 @@ export default function PrecisionDrilldown({
                 : `Introduce hives at ${crop.introBloomPct}. Diurnal peak: ${flight.diurnalPeakWindow}.`}
             </p>
           </div>
-          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs space-y-1">
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-card shadow-xs p-4 text-xs space-y-1">
             <div className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
               <span className="inline-flex items-center gap-1.5">
-                <Wind className="w-3.5 h-3.5" />
+                <Wind className="w-3.5 h-3.5 text-[#1B9157]" />
                 Hives/Acre &amp; Flight Biophysics
               </span>
-              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/15">
+              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-600/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
                 {flight.flightStatus} · {flight.effectiveFlightHoursPerDay} h/d
               </span>
             </div>
@@ -351,7 +351,7 @@ export default function PrecisionDrilldown({
         </div>
 
         {/* Bloom Phenology × Flight Synchronization Strip */}
-        <div className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="flex items-start gap-2.5 min-w-0">
             <Flower2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
             <div className="space-y-0.5 min-w-0">
@@ -383,7 +383,7 @@ export default function PrecisionDrilldown({
         <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-2xl border border-border bg-card">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-5 rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs">
           <label className="space-y-1 text-xs">
             <span className="font-semibold text-muted-foreground">Crop</span>
             <select

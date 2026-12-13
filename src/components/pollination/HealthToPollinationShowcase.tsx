@@ -271,9 +271,9 @@ export const HealthToPollinationShowcase: React.FC = () => {
           ].map((item) => (
             <div
               key={item.title}
-              className="rounded-2xl border border-neutral-200/80 bg-[#FAFAF8] p-5 space-y-2"
+              className="rounded-3xl border border-neutral-200/80 bg-white p-5 shadow-xs hover:shadow-md transition-shadow space-y-2.5"
             >
-              <div className="inline-flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-100 text-emerald-800">
+              <div className="inline-flex h-10 w-10 items-center justify-center rounded-2xl bg-emerald-50 border border-emerald-200/70 text-[#1B9157]">
                 <item.icon className="h-4 w-4" />
               </div>
               <h3 className="font-bold text-sm text-neutral-900">{item.title}</h3>
@@ -284,7 +284,7 @@ export const HealthToPollinationShowcase: React.FC = () => {
         </div>
 
         {/* Interactive Biophysical Health -> Yield Simulator */}
-        <div className="rounded-3xl border border-neutral-200 bg-[#F9F7F2] p-6 md:p-8 space-y-6">
+        <div className="rounded-3xl border border-neutral-200/80 bg-[#F9F7F2] shadow-xs p-5 sm:p-6 md:p-8 space-y-6">
           <div className="flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200/80 pb-5">
             <div>
               <h3 className="text-lg font-bold text-neutral-900 flex items-center gap-2">

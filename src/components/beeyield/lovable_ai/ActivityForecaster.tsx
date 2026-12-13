@@ -204,30 +204,32 @@ Provide: (1) best foraging day & why; (2) weakest day & cause (cold/wind/rain); 
   return (
     <div className={embedded ? "w-full space-y-6" : "fixed inset-0 z-50 bg-background/95 backdrop-blur-sm overflow-y-auto custom-scroll"}>
       <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6"}>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex items-center justify-between mb-6 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <CloudSun className="w-7 h-7 text-honey" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-[#1B9157] shrink-0">
+              <CloudSun className="w-5 h-5" />
+            </div>
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Bee Activity Forecaster</h1>
-              <p className="text-xs text-muted-foreground">7-day activity prediction · Open-Meteo weather × florage × baseline</p>
+              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground">Bee Activity Forecaster</h1>
+              <p className="text-xs text-muted-foreground">7-day activity prediction · Open-Meteo weather × forage × baseline</p>
             </div>
           </div>
           {!embedded && (
-            <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center"><X className="w-4 h-4" /></button>
+            <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-[#1B9157]/50 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
           )}
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-4 p-4 rounded-xl border border-border bg-muted/30">
+        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-5 gap-3 mb-4 p-4 rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs">
           <Field label="Hive label"><input value={hiveLabel} onChange={(e) => setHiveLabel(e.target.value)} className={inputCls} /></Field>
           <Field label="Latitude"><input value={lat} onChange={(e) => setLat(e.target.value)} className={inputCls} /></Field>
           <Field label="Longitude"><input value={lng} onChange={(e) => setLng(e.target.value)} className={inputCls} /></Field>
           <Field label="Baseline bees/min"><input type="number" value={baseline} onChange={(e) => setBaseline(+e.target.value)} className={inputCls} /></Field>
-          <Field label={`Florage score: ${florageScore.toFixed(1)}×`}><input type="range" min={0.5} max={1.5} step={0.1} value={florageScore} onChange={(e) => setFlorageScore(+e.target.value)} className="w-full accent-honey" /></Field>
+          <Field label={`Forage score: ${florageScore.toFixed(1)}×`}><input type="range" min={0.5} max={1.5} step={0.1} value={florageScore} onChange={(e) => setFlorageScore(+e.target.value)} className="w-full accent-[#1B9157] mt-2 cursor-pointer" /></Field>
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-2 mb-4">
-          <button onClick={fetchForecast} disabled={loading} className="px-4 py-2.5 rounded-lg bg-gradient-amber text-primary-foreground font-semibold flex items-center justify-center gap-2 disabled:opacity-50">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudSun className="w-4 h-4" />} Fetch 7-day forecast</button>
-          <button onClick={runAI} disabled={aiLoading || forecast.length === 0} className="px-4 py-2.5 rounded-lg border border-honey/40 bg-honey/5 text-honey font-medium flex items-center justify-center gap-2 disabled:opacity-50">{aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} AI forecast narrative</button>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3 mb-4">
+          <button onClick={fetchForecast} disabled={loading} className="px-4 py-2.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-xs transition-colors disabled:opacity-50 cursor-pointer">{loading ? <Loader2 className="w-4 h-4 animate-spin" /> : <CloudSun className="w-4 h-4" />} Fetch 7-day forecast</button>
+          <button onClick={runAI} disabled={aiLoading || forecast.length === 0} className="px-4 py-2.5 rounded-xl border border-amber-300 dark:border-amber-500/40 bg-amber-50 dark:bg-amber-500/10 hover:bg-amber-100/80 text-amber-900 dark:text-amber-300 text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-50 cursor-pointer">{aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} AI forecast narrative</button>
         </div>
 
         {dailyAverage.length > 0 && (

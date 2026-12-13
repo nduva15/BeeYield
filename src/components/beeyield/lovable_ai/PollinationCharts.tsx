@@ -115,7 +115,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
 
   return (
     <div className={embedded ? "w-full" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"} onClick={embedded ? undefined : onClose}>
-      <div className={embedded ? "bg-card border border-border rounded-2xl shadow-sm w-full max-w-full overflow-hidden flex flex-col" : "bg-card border border-border rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden mx-4 flex flex-col"} onClick={(e) => e.stopPropagation()}>
+      <div className={embedded ? "bg-white dark:bg-card border border-border/80 rounded-2xl shadow-xs w-full max-w-full overflow-hidden flex flex-col" : "bg-white dark:bg-card border border-border rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden mx-4 flex flex-col"} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-4 flex-shrink-0">
           <div>
@@ -123,19 +123,19 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
             <p className="text-xs text-muted-foreground">Crop weather curves, pollination dependency, and colony trends</p>
           </div>
           {!embedded && (
-            <button onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
+            <button onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors cursor-pointer">
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
         {/* Tabs */}
-        <div className="px-4 sm:px-6 pt-3 flex gap-2 flex-shrink-0 border-b border-border pb-3 overflow-x-auto">
+        <div className="px-4 sm:px-6 pt-3 flex gap-2 flex-shrink-0 border-b border-border pb-3 overflow-x-auto bg-[#FAF8F3]/60 dark:bg-muted/20">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`h-9 text-xs px-3.5 rounded-xl border whitespace-nowrap shrink-0 font-semibold transition-all ${activeTab === t.id ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+              className={`h-9 text-xs px-3.5 rounded-xl border whitespace-nowrap shrink-0 font-semibold transition-all cursor-pointer ${activeTab === t.id ? "bg-[#1B9157] text-white border-[#1B9157] shadow-xs" : "bg-white dark:bg-card border-border text-muted-foreground hover:border-[#1B9157]/40 hover:text-foreground"}`}
             >
               {t.label}
             </button>
@@ -199,16 +199,16 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
                 </div>
               </div>
 
-              <div className="rounded-xl border border-border p-4 space-y-2">
+              <div className="rounded-xl border border-border bg-[#FAF8F3]/40 dark:bg-muted/15 p-4 space-y-2">
                 <div className="text-xs font-bold text-foreground">Counterfactual Yield Loss by Stressor (kg across {ctx.hectares} ha)</div>
-                <div className="h-[220px]">
+                <div className="h-[230px]">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={causality.attributions} layout="vertical" margin={{ left: 130 }}>
+                    <BarChart data={causality.attributions} layout="vertical" margin={{ left: 16, right: 16 }}>
                       <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                       <XAxis type="number" tick={{ fontSize: 10 }} />
-                      <YAxis type="category" dataKey="driver" tick={{ fontSize: 10 }} width={125} />
+                      <YAxis type="category" dataKey="driver" tick={{ fontSize: 10 }} width={110} />
                       <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} formatter={(v: number) => [`${v.toLocaleString()} kg`, "Recoverable Loss"]} />
-                      <Bar dataKey="kgLostTotal" fill="#f59e0b" radius={[0, 4, 4, 0]} />
+                      <Bar dataKey="kgLostTotal" fill="#d97706" radius={[0, 6, 6, 0]} />
                     </BarChart>
                   </ResponsiveContainer>
                 </div>

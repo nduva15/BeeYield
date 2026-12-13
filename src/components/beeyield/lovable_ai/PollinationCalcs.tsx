@@ -388,11 +388,13 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
     >
       <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6 space-y-6"}>
         {/* Header */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-border">
           <div className="flex items-center gap-3">
-            <Calculator className="w-7 h-7 text-amber-500" />
+            <div className="w-10 h-10 rounded-xl bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center text-[#1B9157] shrink-0">
+              <Calculator className="w-5 h-5" />
+            </div>
             <div>
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                 Scientific Pollination Calculators &amp; Yield Proof
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -547,7 +549,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
         <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Inputs */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 p-4 rounded-2xl border border-border bg-card">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 p-5 rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs">
           <label className="space-y-1 text-xs">
             <span className="font-semibold text-muted-foreground">Crop Species</span>
             <select
@@ -654,12 +656,12 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
         </div>
 
         {/* Scientific Proof KPI Strip */}
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-            <p className="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+          <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-card shadow-xs p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
               Projected Yield Lift
             </p>
-            <p className="text-2xl font-bold text-foreground mt-1">
+            <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               +{p.yieldLiftPct}%
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
@@ -667,11 +669,11 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </p>
           </div>
 
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
-            <p className="text-[11px] font-semibold uppercase text-amber-700 dark:text-amber-300">
+          <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-card shadow-xs p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
               Stigmatic Saturation S(v)
             </p>
-            <p className="text-2xl font-bold text-foreground mt-1">
+            <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {Math.round(p.stigmaticSaturation * 100)}%
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
@@ -679,11 +681,11 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+          <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               Optimal Hives (≥90% Set)
             </p>
-            <p className="text-2xl font-bold text-foreground mt-1">
+            <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {p.optimalHivesFor90Saturation} hives
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
@@ -691,11 +693,11 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </p>
           </div>
 
-          <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+          <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4">
+            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
               Agronomic ROI
             </p>
-            <p className="text-2xl font-bold text-foreground mt-1">
+            <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {calc.netRoi}×
             </p>
             <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">

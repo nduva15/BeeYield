@@ -123,15 +123,15 @@ const PollinationReports: React.FC = () => {
             <button
               type="button"
               onClick={() => setShowParams((s) => !s)}
-              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+              className="h-10 px-3 rounded-xl border border-border bg-white dark:bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <SlidersHorizontal className="w-3.5 h-3.5 text-[#1B9157]" />
               {showParams ? "Hide Inputs" : "Edit Inputs"}
             </button>
             <button
               type="button"
               onClick={handlePrintHtml}
-              className="h-10 px-3.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold inline-flex items-center gap-1.5"
+              className="h-10 px-3.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold inline-flex items-center gap-1.5 shadow-xs transition-colors cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5" />
               PDF
@@ -139,17 +139,17 @@ const PollinationReports: React.FC = () => {
             <button
               type="button"
               onClick={handleExportCsv}
-              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+              className="h-10 px-3 rounded-xl border border-border bg-white dark:bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <Download className="w-3.5 h-3.5" />
+              <Download className="w-3.5 h-3.5 text-[#1B9157]" />
               CSV
             </button>
             <button
               type="button"
               onClick={handleExportJson}
-              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+              className="h-10 px-3 rounded-xl border border-border bg-white dark:bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
             >
-              <FileJson className="w-3.5 h-3.5" />
+              <FileJson className="w-3.5 h-3.5 text-amber-600" />
               JSON
             </button>
           </div>
@@ -158,7 +158,7 @@ const PollinationReports: React.FC = () => {
 
       {/* Collapsible Field Parameter Editor (Clean 2-col on phone, 6-col on desktop) */}
       {showParams && (
-        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+        <section className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4 sm:p-5 space-y-3">
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
             <label className="space-y-1.5">
               <span className="font-medium text-muted-foreground">Crop</span>

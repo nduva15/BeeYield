@@ -246,7 +246,7 @@ const CircularGauge: React.FC<{ value: number; max: number; label: string; accen
           strokeLinecap="round"
           transform="rotate(-90 50 50)"
         />
-        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="20" fill="#E2E8F0" className="font-bold">
+        <text x="50" y="52" textAnchor="middle" dominantBaseline="central" fontSize="20" fill="currentColor" className="font-bold text-foreground">
           {Math.round(pct * 100)}%
         </text>
       </svg>
@@ -751,12 +751,12 @@ Required sections:
       <CropYieldCausalityPanel showCropSelector={true} />
 
       {/* ── Mode Toggle ─────────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 p-1 rounded-xl bg-muted/30 border border-border w-fit">
+      <div className="flex items-center gap-1.5 p-1 rounded-xl bg-white dark:bg-card border border-border shadow-xs w-fit">
         <button
           onClick={() => setMode('apiary')}
           className={cn(
-            'px-4 py-2 rounded-lg text-xs font-bold transition-all',
-            mode === 'apiary' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            'px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            mode === 'apiary' ? 'bg-[#1B9157] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           <MapPin className="w-3.5 h-3.5 inline-block mr-1.5" /> From Apiary
@@ -764,8 +764,8 @@ Required sections:
         <button
           onClick={() => setMode('external')}
           className={cn(
-            'px-4 py-2 rounded-lg text-xs font-bold transition-all',
-            mode === 'external' ? 'bg-primary text-primary-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+            'px-4 py-2 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+            mode === 'external' ? 'bg-[#1B9157] text-white shadow-xs' : 'text-muted-foreground hover:text-foreground'
           )}
         >
           <Calculator className="w-3.5 h-3.5 inline-block mr-1.5" /> External Field
