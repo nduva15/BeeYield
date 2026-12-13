@@ -29,6 +29,11 @@ import {
   computeThermalFlightFactor,
   computeWindFlightFactor,
 } from "./pollinationScience";
+import {
+  computeSubspeciesThermalFlightFactor,
+  resolveRegionFromCoords,
+  type RegionalSubspeciesProfile,
+} from "./africanRegionsPollination";
 
 export type PollinationReadinessGrade =
   | "Grade A — Export SLA Ready"
@@ -106,6 +111,7 @@ export interface FarmMicroclimateSnapshot {
   solarRadiationWm2: number;
   effectivePollinationHours24h: number;
   safestSprayWindowLocal: string;
+  regionProfile: RegionalSubspeciesProfile;
   fetchedAtIso: string;
 }
 
@@ -217,12 +223,15 @@ export function computeHyperLocalAtmosphereFactor(params: {
   precipitationMmHr?: number | null;
   solarRadiationWm2?: number | null;
   elevationM?: number | null;
+  regionProfile?: RegionalSubspeciesProfile | null;
 }): { factor: number; vpdKpa: number | null } {
   let factor = 1.0;
   let vpdKpa: number | null = null;
 
   if (params.ambientTempC != null) {
-    factor *= computeThermalFlightFactor(params.ambientTempC);
+    factor *= params.regionProfile
+      ? computeSubspeciesThermalFlightFactor(params.ambientTempC, params.regionProfile)
+      : computeThermalFlightFactor(params.ambientTempC);
   }
   if (params.windKmh != null) {
     factor *= computeWindFlightFactor(params.windKmh);
@@ -311,6 +320,7 @@ export async function fetchFarmMicroclimate(
   let lowestFlightScore = Infinity;
 
   const startIdx = Math.min(4, Math.max(0, times.length - 24));
+  const regionProfile = resolveRegionFromCoords(latitude, longitude, elev);
   for (let i = startIdx; i < Math.min(times.length, startIdx + 24); i++) {
     const dp = i >= 3 && pArr.length > i ? pArr[i] - pArr[i - 3] : 0;
     const { factor } = computeHyperLocalAtmosphereFactor({
@@ -321,6 +331,7 @@ export async function fetchFarmMicroclimate(
       precipitationMmHr: rArr[i],
       solarRadiationWm2: sArr[i],
       elevationM: elev,
+      regionProfile,
     });
     const isDaylight = (sArr[i] ?? 0) > 25;
     if (isDaylight) {
@@ -350,6 +361,7 @@ export async function fetchFarmMicroclimate(
     solarRadiationWm2: Math.round(solar),
     effectivePollinationHours24h: Number(effHours.toFixed(1)),
     safestSprayWindowLocal: safestHourLabel,
+    regionProfile,
     fetchedAtIso: new Date().toISOString(),
   };
 }

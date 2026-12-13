@@ -22,13 +22,13 @@ import {
   type FarmMicroclimateSnapshot,
   type MultimodalColonyHealthSnapshot,
 } from "@/lib/healthPollinationBridge";
+import { AFRICAN_REGIONS_LIST } from "@/lib/africanRegionsPollination";
 
-const FARM_PRESETS = [
-  { label: "Kibwezi Drylands (KE)", lat: -2.4167, lon: 37.9667 },
-  { label: "Limuru Highlands (KE)", lat: -1.1069, lon: 36.6426 },
-  { label: "Mombasa Coast (KE)", lat: -4.0435, lon: 39.6682 },
-  { label: "Central Valley (US)", lat: 36.7378, lon: -119.7871 },
-];
+const FARM_PRESETS = AFRICAN_REGIONS_LIST.map((r) => ({
+  label: r.regionName.replace("East African & ", "EA ").replace("East Africa ", "EA ").replace("East African ", "EA "),
+  lat: r.sampleCoords.lat,
+  lon: r.sampleCoords.lon,
+}));
 
 type ScenarioId =
   | "healthy_grade_a"
@@ -404,9 +404,24 @@ export const HealthToPollinationShowcase: React.FC = () => {
               </div>
             )}
             {liveClimate && (
-              <p className="text-[11px] text-emerald-800">
-                <strong>Optimal Spray-Safe Window:</strong> {liveClimate.safestSprayWindowLocal}
-              </p>
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3 text-[11px] text-emerald-950 space-y-1">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Auto-Detected AEZ &amp; Subspecies:</strong> {liveClimate.regionProfile.regionName} ·{" "}
+                    <em>{liveClimate.regionProfile.subspecies}</em>
+                  </span>
+                  <span className="font-mono text-[10px] text-emerald-800">
+                    Ruler: {liveClimate.regionProfile.workerLengthMm} mm bee / {liveClimate.regionProfile.cellPitchMm} mm cell ·
+                    Absconding: {liveClimate.regionProfile.abscondingRiskTier}
+                  </span>
+                </div>
+                <p className="text-emerald-900">
+                  <strong>Biosecurity &amp; Regional Note:</strong> {liveClimate.regionProfile.biosecurityNote}
+                </p>
+                <p className="text-emerald-800">
+                  <strong>Optimal Spray-Safe Window:</strong> {liveClimate.safestSprayWindowLocal}
+                </p>
+              </div>
             )}
           </div>
 

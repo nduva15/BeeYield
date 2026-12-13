@@ -77,6 +77,19 @@ To deliver accurate pollination intelligence on **any farm on Earth**—from sea
 
 Using the 24-hour hyper-local forecast array, BeeYield also integrates **24-hour Effective Pollination Hours** ($\sum_{h \in \text{daylight}} M_{\text{climate},h}$) and automatically identifies the **Safest Spray Window** (dark, calm wind $< 15\text{ km/h}$, dry) so growers protect their paid pollinators from agrochemical kill events.
 
+### 1.4 Pan-African Subspecies & Agro-Ecological Zone (AEZ) Calibration
+Unlike temperate-only platforms calibrated solely for European *A. m. ligustica*, BeeYield automatically resolves any GPS coordinate and elevation into its native African honey bee subspecies and AEZ ([africanRegionsPollination.ts](../src/lib/africanRegionsPollination.ts)):
+
+| African Agro-Ecological Zone | Native Subspecies | Biological Ruler (Bee / Cell) | Thermal Flight Envelope | Flagship Pollinated Crops | Regional Biosecurity & Risk Guard |
+|---|---|---:|---|---|---|
+| **East Africa Savannah & Drylands** (KE, TZ, UG, RW) | *A. m. scutellata* | `11.5 mm` / `4.9 mm` | `13–36°C` | Mango, Citrus, Sunflower, Watermelon | High absconding under heat/ants/dearth; shade + water within 40 m |
+| **East African & Ethiopian Highlands** (>1,550 m) | *A. m. monticola* | `12.2 mm` / `5.1 mm` | `10–32°C` | Hass Avocado, Arabica Coffee, Macadamia | Cold/mist-adapted; high-altitude air drag → cluster spacing $\le 180\text{ m}$ |
+| **East African Humid Coast** (<500 m) | *A. m. litorea* | `11.0 mm` / `4.7 mm` | `15–37°C` | Cashew, Coconut, Mango, Passion Fruit | High RH (75–92%) → elevated SHB & chalkbrood condensation alerts |
+| **West & Central Africa Humid Tropics** (NG, GH, CI, CM) | *A. m. adansonii* | `11.3 mm` / `4.8 mm` | `15–36°C` | Cashew, Shea, Mango, Cucurbits | Bimodal rain-onset dearth & wax-moth/SHB monitoring via PLIP WCRAW |
+| **Sahel & Horn Arid Zone** (SD, SN, NE, N. KE, SO) | *A. m. jemenitica* | `10.2 mm` / `4.6 mm` | `14–41°C` | Acacia, Sidr/Ziziphus, Sesame, Melon | Extreme desert heat tolerance (>40°C); short post-rain flush timing |
+| **Southern Africa Western Cape** (ZA) | *A. m. capensis* | `12.0 mm` / `5.0 mm` | `11–35°C` | Apple/Pear, Blueberry, Citrus, Fynbos | **Strict Biosecurity:** blocks northward migration into *scutellata* zones (thelytokous social parasitism) |
+| **North Africa Mediterranean & Atlas** (MA, TN, DZ, EG) | *A. m. intermissa / sahariensis* | `12.4 mm` / `5.1 mm` | `11–37°C` | Almond, Citrus, Sunflower, Clover | Dense migratory Varroa corridors → mandatory pre-bloom `<2%` ILE audit |
+
 ---
 
 ## 2. System Data Flow: Unifying BeeYield's 4 Modalities
@@ -113,15 +126,17 @@ flowchart TB
 
 ---
 
-## 3. Competitive Analysis: How BeeYield Beats BeeHero
+## 3. Global Competitive Benchmark: BeeHero, Apisense, Ubees, Beewise & Nectar vs. BeeYield
 
-| Capability | **BeeHero (Incumbent)** | **BeeYield Unified Architecture** | **Strategic Advantage** |
-|---|---|---|---|
-| **Sensing Modalities** | In-hive temp/RH/sound + external optical counter (PIP) | **4-Modality:** BeeSound + BeeVision/FrameSense + BeeTrack v2.0 + ApiSense (VOC Hive-Air) & PLIP Scale | Direct visual brood/Varroa proof + early VOC Nosema/Chalkbrood detection before symptoms |
-| **Onboarding Friction** | Requires proprietary IoT hardware in every hive (high CapEx) | **Tiered:** Starts with a smartphone on Day 1 (0 hardware cost) → upgrades anchor hives to ApiSense + PLIP | Scales across both commercial export estates and smallholder cooperatives in East Africa |
-| **Biological Realism** | Tuned for European *A. mellifera* in temperate orchards | Tuned for **East African *A. m. scutellata*** (absconding, dryland >35°C water diversion, KTBH + Langstroth) | Avoids false swarm alarms on orientation flights; captures tropical absconding & heat stress |
-| **Pathogen Transparency** | Indirect strength proxy | Quantitative **Varroa ILE %**, **FrameSense brood %**, **Hive-Air Chalkbrood/Nosema** with clinical disclosure | Prevents growers from unknowingly renting collapsing colonies |
-| **Proof & Monetization** | Pollination SLA SaaS | **Pollination SLA + QR Verified Pollination Certificate + HoneyTrace QR** | Creates dual revenue: higher pollination contract fees + premium traceable monofloral honey |
+| Capability | **BeeHero (PIP + In-Hive)** | **Apisense** | **Ubees** | **Beewise (BeeHome)** | **Nectar** | **BeeYield Unified Stack** |
+|---|---|---|---|---|---|---|
+| **In-Hive Telemetry** | Temp, RH, Acoustics | **Temp, RH, VOC / Hive-Air** (early Chalkbrood/Nosema) | Temp, Weight, Acoustics, **GPS anti-theft** | Robotic climate & automated pest control | Deadout / queen & yard traceability | **ApiSense (Temp, RH, VOC Hive-Air) + PLIP (Weight, GPS, Weather)** |
+| **In-Field / Entrance Pollination Proof** | **PIP field acoustic visitation counters** | Satellite + BioSonar optical | Yard-level delivery tracking | Hive-level activity | Manual yard logs | **BeeTrack v2.0 (IN/OUT Flux, PFR, FAI) + In-Land Spatial Heatmaps** |
+| **Direct Visual Brood & Varroa Proof** | No (inferred) | No (inferred via VOCs) | No | Internal robotic camera | No | **FrameSense (Brood/Eggs/Pollen) + BeeVision (Varroa ILE % & DWV)** |
+| **Zero-Hardware Smartphone Entry** | No (proprietary IoT required) | No (IoT required) | No (IoT required) | No (high-CapEx robotic box) | App-first (no CV/audio AI) | **Yes — Day-1 phone audits (BeeSound + FrameSense + BeeTrack) → optional IoT anchors** |
+| **Pan-African Subspecies & AEZ Calibration** | No (temperate *ligustica*) | Europe/global focus | Europe/US focus | US/Israel mega-orchards | North America | **All 7 African AEZs & native subspecies (*scutellata, monticola, litorea, adansonii, jemenitica, capensis, intermissa*)** |
+| **Atmospheric & Anomaly Biophysics** | Weather + field activity | Weather + satellite | Ambient weather | Internal climate | Weather logs | **Live GPS VPD, 3h Barometric Trend ($\Delta P_{3\text{h}}$), Altitude Air-Density, & Foraging–Weather Decoupling** |
+| **Monetization & Buyer Proof** | PPaaS SaaS | B2B Bee Health AI | Managed Pollination Fleet | Robotic Hive Lease | Beekeeper Ops SaaS | **Pollination SLA + QR Verified Pollination Certificate + HoneyTrace QR** |
 
 ---
 
