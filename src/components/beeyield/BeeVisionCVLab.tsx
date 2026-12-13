@@ -589,7 +589,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
             </div>
             <div>
               <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                BeeVision CV Lab
+                Image Analysis
               </h1>
               <p className="text-xs sm:text-sm text-muted-foreground">
                 Varroa mites, Deformed Wing Virus (DWV), pollen foragers, wasps, brood health &amp; hive-entrance tracking

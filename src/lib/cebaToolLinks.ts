@@ -71,7 +71,7 @@ const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   "photo-triage": {
     id: "photo-triage",
     dashboardTab: "beevision-lab",
-    label: "BeeVision Triage",
+    label: "Image Analysis",
     shortHint: "Upload comb photo for FrameSense dots & Varroa scan",
   },
   "hive-health": {
@@ -88,7 +88,7 @@ const TOOL_CATALOG: Record<CebaToolId, CebaToolSuggestion> = {
   },
   "flight-tracker": {
     id: "flight-tracker",
-    dashboardTab: "bfh-forecast",
+    dashboardTab: "flight-map",
     label: "Flight & Weather",
     shortHint: "Check foraging hours, wind, rain & barometric drops",
   },

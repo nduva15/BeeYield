@@ -1020,7 +1020,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
             <div className="rounded-2xl border border-border/80 bg-white p-4 shadow-sm">
               <div className="flex items-center gap-1.5 text-xs font-bold tracking-wider text-muted-foreground uppercase mb-1">
                 <Waves className="w-3.5 h-3.5 text-amber-500" />
-                <span>Acoustic Audits</span>
+                <span>Sound Analysis</span>
               </div>
               <div className="text-2xl font-bold font-display text-foreground my-1">
                 {acousticAudits.length}
@@ -1546,7 +1546,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <Waves className="w-4 h-4 text-amber-500" />
-                  <h3 className="font-bold text-sm text-foreground">Latest acoustic audits</h3>
+                  <h3 className="font-bold text-sm text-foreground">Latest sound analyses</h3>
                 </div>
                 <span className="text-xs text-muted-foreground">{acousticAudits.length} archived</span>
               </div>
@@ -1563,7 +1563,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                   ))}
                 </div>
               ) : (
-                <p className="text-xs text-muted-foreground py-4 text-center">No acoustic audits archived yet.</p>
+                <p className="text-xs text-muted-foreground py-4 text-center">No sound analyses archived yet.</p>
               )}
             </div>
           </div>
@@ -1672,7 +1672,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     { id: "inspection", label: "Audit" },
                     { id: "varroa", label: "Varroa Sensor" },
                     { id: "asian_hornet", label: "Hornet Sensor" },
-                    { id: "acoustic", label: "Acoustics" },
+                    { id: "acoustic", label: "Sound Analysis" },
                   ].map((t) => (
                     <button
                       key={t.id}

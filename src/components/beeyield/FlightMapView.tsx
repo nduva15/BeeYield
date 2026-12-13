@@ -47,6 +47,7 @@ import {
     type SharedPollinationContext,
 } from '@/lib/pollinationPhenologyAndReports';
 import { ColonyHealthPollinationGateCard } from './ColonyHealthPollinationGateCard';
+import { FlightActivityToolsPanel } from './FlightActivityToolsPanel';
 import { buildCebaPollinationPrompt } from '@/lib/bloom-pollination-bridge';
 
 type HeatPoint = { id: string; name: string; lat: number; lng: number; intensity: number; status: string };
@@ -244,12 +245,18 @@ function buildPublicFlightArea(publicFlightMap: PublicFlightMapPayload | null, s
 
 interface FlightMapViewProps {
     onTabChange?: (tab: string, message?: string) => void;
+    initialSection?: 'map' | 'counter' | 'forecast';
 }
 
-const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange }) => {
+const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSection = 'map' }) => {
     const { data: apiaries = [], isLoading: apiariesLoading } = useApiaries();
     const [selectedApiaryId, setSelectedApiaryId] = useState('');
+    const [activeSection, setActiveSection] = useState<'map' | 'counter' | 'forecast'>(initialSection);
     const [showIotCrossings, setShowIotCrossings] = useState(true);
+
+    useEffect(() => {
+        setActiveSection(initialSection);
+    }, [initialSection]);
 
     const { data: iotDevices = [] } = useQuery({
         queryKey: ['flight-map-iot-devices'],
@@ -502,6 +509,46 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange }) => {
                     </span>
                 </div>
             </div>
+
+            {/* Unified Flight Map · Activity Counter · Forecaster Mode Bar */}
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-card p-2 shadow-sm">
+                <div className="flex flex-wrap items-center gap-1.5">
+                    {([
+                        ['map', 'Live Flight Map & Crossings'],
+                        ['counter', 'Activity Counter (VPM)'],
+                        ['forecast', '7-Day Flight Forecaster (BFH)'],
+                    ] as const).map(([key, label]) => (
+                        <button
+                            key={key}
+                            type="button"
+                            onClick={() => setActiveSection(key)}
+                            className={cn(
+                                'px-3.5 py-2 rounded-xl text-xs font-bold transition-all',
+                                activeSection === key
+                                    ? 'bg-emerald-600 text-white shadow-sm'
+                                    : 'text-muted-foreground hover:bg-muted hover:text-foreground'
+                            )}
+                        >
+                            {label}
+                        </button>
+                    ))}
+                </div>
+                <span className="text-[11px] text-muted-foreground px-2">
+                    All flight, entrance VPM &amp; BFH tools unified
+                </span>
+            </div>
+
+            {activeSection !== 'map' && (
+                <FlightActivityToolsPanel
+                    mode={activeSection}
+                    apiaryName={flightArea?.apiary?.name || 'Active Apiary'}
+                    latitude={Number(flightArea?.apiary?.latitude || mapCenter[0] || -2.4078)}
+                    longitude={Number(flightArea?.apiary?.longitude || mapCenter[1] || 37.9658)}
+                    hives={suggestedHives}
+                    iotDevices={iotDevices}
+                    onAskCeba={onTabChange ? (prompt) => onTabChange('assistant', prompt) : undefined}
+                />
+            )}
 
             {/* Stats Grid matching InspectionsPage */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">

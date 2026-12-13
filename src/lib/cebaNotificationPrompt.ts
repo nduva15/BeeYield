@@ -48,7 +48,7 @@ export function resolveNotificationAction(input: NotificationPromptInput): Notif
 
   if (haystack.includes("weather") || haystack.includes("wind") || haystack.includes("rain") || haystack.includes("flight")) {
     return {
-      tab: "bfh-forecast",
+      tab: "flight-map",
       label: "View Flight Forecast",
       hint: "Inspect hourly flight windows and apiary weather conditions.",
     };

@@ -742,15 +742,17 @@ export default function SoundAnalysis({
           <div className="flex items-center gap-3">
             <AudioWaveform className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Acoustic Audit</h1>
+              <h1 className="font-display text-2xl font-bold text-honey">Sound Analysis</h1>
               <p className="text-xs text-muted-foreground">
-                Bee-sound disease detection — BEE-SOUND-ANALYSIS pipeline running on-device
+                On-device bee-sound health &amp; disease detection
               </p>
             </div>
           </div>
-          <button onClick={onClose} aria-label="Close" className="p-2 rounded-lg border border-border hover:bg-card">
-            <X className="w-4 h-4" />
-          </button>
+          {!embedded && (
+            <button onClick={onClose} aria-label="Close" className="p-2 rounded-lg border border-border hover:bg-card">
+              <X className="w-4 h-4" />
+            </button>
+          )}
         </div>
 
         {/* Scanner */}

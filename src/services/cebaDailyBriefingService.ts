@@ -602,7 +602,7 @@ export async function runCebaDailyBriefing(
       relatedTools: [
         { tab: "hive-health", label: "Inspect Hive Health" },
         { tab: "sound-analysis", label: "Sound Analysis" },
-        { tab: "bfh-forecast", label: "Flight Forecast" },
+        { tab: "flight-map", label: "Flight Map & Forecast" },
       ],
     });
   }

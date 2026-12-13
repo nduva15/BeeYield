@@ -61,7 +61,7 @@ export interface PhotoTriageViewProps {
 
 const I18N = {
   en: {
-    title: "BeeVision Photo Triage (v3.0)",
+    title: "Image Analysis (v3.0)",
     subtitle: "PRD-01 Optical Gate, SAHI Mite Cropper & Brood Solidity Framing",
     captureCta: "Capture or Upload Comb / Crop Photo",
     uploadDeviceCta: "Upload from Device",
@@ -101,7 +101,7 @@ const I18N = {
     onlineBadge: "Online",
   },
   sw: {
-    title: "Uchunguzi wa Picha wa BeeVision (v3.0)",
+    title: "Uchambuzi wa Picha — Image Analysis (v3.0)",
     subtitle: "Kipimo cha Ubora wa Picha, Ukuzaji wa Varroa na Hali ya Mayai",
     captureCta: "Piga au Pakia Picha ya Sega / Shamba",
     uploadDeviceCta: "Pakia Kutoka Kifaa",

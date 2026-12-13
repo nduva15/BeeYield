@@ -241,7 +241,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                 )}
               >
                 <Camera className="w-3 h-3" />
-                BeeVision {visionInput ? 'Active' : 'No Scan'}
+                Image Analysis {visionInput ? 'Active' : 'No Scan'}
               </span>
               <span
                 className={cn(
@@ -252,7 +252,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                 )}
               >
                 <AudioLines className="w-3 h-3" />
-                BeeSound {acousticInput ? 'Active' : 'No Audit'}
+                Sound Analysis {acousticInput ? 'Active' : 'No Scan'}
               </span>
               <span
                 className={cn(
@@ -280,7 +280,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             )}
             {!hasAnyModality && (
               <p className="text-xs text-muted-foreground leading-relaxed pt-0.5 max-w-3xl">
-                Run a BeeVision frame photo scan, a 10-second BeeSound acoustic audit, or sync an ApiSense sensor to generate a corroborated cross-modal colony verdict.
+                Run an Image Analysis frame photo scan, a 10-second Sound Analysis check, or sync an ApiSense sensor to generate a corroborated cross-modal colony verdict.
               </p>
             )}
           </div>
@@ -301,7 +301,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-emerald-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
             >
               <Camera className="w-3.5 h-3.5 text-emerald-600" />
-              BeeVision Lab
+              Image Analysis
             </button>
             <button
               type="button"
@@ -309,7 +309,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-amber-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
             >
               <AudioLines className="w-3.5 h-3.5 text-amber-600" />
-              Sound Audit
+              Sound Analysis
             </button>
             <button
               type="button"

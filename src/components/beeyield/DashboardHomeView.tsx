@@ -705,8 +705,8 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
         { id: 'harvests', label: 'Harvest Batches', sub: `${productionSummary.totalHarvestedKg.toFixed(1)} kg recorded`, icon: Binary },
         { id: 'label-generator', label: 'HoneyTrace QR', sub: 'Batch verification', icon: ShieldCheck },
         { id: 'assistant', label: 'Ceba AI Copilot', sub: 'EN / Kiswahili advisor', icon: Sparkles },
-        { id: 'beevision-lab', label: 'BeeVision AI', sub: 'Comb & mite scan', icon: Camera },
-        { id: 'sound-analysis', label: 'Acoustic Audit', sub: 'Edge sound check', icon: Volume2 },
+        { id: 'beevision-lab', label: 'Image Analysis', sub: 'Comb & mite scan', icon: Camera },
+        { id: 'sound-analysis', label: 'Sound Analysis', sub: 'Edge sound check', icon: Volume2 },
     ];
 
     return (

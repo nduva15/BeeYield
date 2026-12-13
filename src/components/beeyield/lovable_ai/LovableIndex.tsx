@@ -81,8 +81,7 @@ import BeeFlightTracker from "./BeeFlightTracker";
 import BloomPhenology from "./BloomPhenology";
 import { MOAView } from "./LazyMaps";
 import ToolSidebar, { type ToolGroup } from "./ToolSidebar";
-import ActivityCounter from "./ActivityCounter";
-import ActivityForecaster from "./ActivityForecaster";
+
 import PollinationPlanning from "./PollinationPlanning";
 import PollinationCalcs from "./PollinationCalcs";
 import AlertsPage from "./AlertsPage";
@@ -261,8 +260,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   const [flightTrackerOpen, setFlightTrackerOpen] = useState(false);
   const [bloomPhenologyOpen, setBloomPhenologyOpen] = useState(false);
   const [moaOpen, setMoaOpen] = useState(false);
-  const [activityCounterOpen, setActivityCounterOpen] = useState(false);
-  const [activityForecasterOpen, setActivityForecasterOpen] = useState(false);
+
   const [toolsOpen, setToolsOpen] = useState(true);
 
 
@@ -590,12 +588,12 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           onClick: () => setTasksOpen(true),
         },
         {
-          label: "Acoustic Audit (Sound Analysis)",
+          label: "Sound Analysis",
           icon: AudioLines,
           onClick: () => setSoundAnalysisOpen(true),
         },
         {
-          label: "BeeVision (Scientific Photo AI)",
+          label: "Image Analysis",
           icon: Camera,
           onClick: () => setPhotoTriageOpen(true),
         },
@@ -646,16 +644,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           label: "Bee Flight & Activity Tracker",
           icon: Plane,
           onClick: () => setFlightTrackerOpen(true),
-        },
-        {
-          label: "Quick Activity Counter",
-          icon: Plane,
-          onClick: () => setActivityCounterOpen(true),
-        },
-        {
-          label: "Bee Activity Forecaster",
-          icon: BarChart3,
-          onClick: () => setActivityForecasterOpen(true),
         },
         { label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => setForageZonesOpen(true) },
       ],
@@ -852,7 +840,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                   <div className="rounded-xl border border-amber-500/30 bg-card p-2.5 space-y-2 self-end w-full max-w-md">
                     <div className="flex items-center justify-between text-[11px]">
                       <span className="font-semibold text-amber-500">
-                        BeeVision Colored-Dot Analysis
+                        Image Analysis Overlay
                       </span>
                       <span className="font-mono text-muted-foreground">
                         Health {msg.beeVisionResult.results.health_score}/100 • {msg.beeVisionResult.results.bee_count} markers
@@ -1125,13 +1113,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {flightTrackerOpen && <BeeFlightTracker isOpen={flightTrackerOpen} onClose={() => setFlightTrackerOpen(false)} />}
       {bloomPhenologyOpen && <BloomPhenology isOpen={bloomPhenologyOpen} onClose={() => setBloomPhenologyOpen(false)} />}
       {moaOpen && <MOAView isOpen={moaOpen} onClose={() => setMoaOpen(false)} />}
-      {activityCounterOpen && <ActivityCounter isOpen={activityCounterOpen} onClose={() => setActivityCounterOpen(false)} />}
-      {activityForecasterOpen && (
-        <ActivityForecaster
-          isOpen={activityForecasterOpen}
-          onClose={() => setActivityForecasterOpen(false)}
-        />
-      )}
       {pollinationPlanningOpen && (
         <PollinationPlanning
           isOpen={pollinationPlanningOpen}

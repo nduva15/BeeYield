@@ -795,7 +795,7 @@ const Tools = () => {
                     Computer Vision Lab
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
-                    BeeVision CV Lab (Frame &amp; Entrance AI)
+                    Image Analysis (Frame &amp; Entrance AI)
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                     Upload bee, entrance, or brood frame photos for SAHI 640×640 Varroa mite and
@@ -867,7 +867,7 @@ const Tools = () => {
                     On-Device Audio Diagnostics
                   </span>
                   <h3 className="text-xl font-bold text-neutral-900 mt-1">
-                    Acoustic Audit (Edge v4 Pipeline)
+                    Sound Analysis (Edge v4 Pipeline)
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
                     Record or upload a 10–30 second entrance sample calibrated for{" "}
@@ -881,7 +881,7 @@ const Tools = () => {
                   to="/beeyield-dashboard"
                   className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark"
                 >
-                  Try Acoustic Audit <ArrowRight className="h-4 w-4" />
+                  Try Sound Analysis <ArrowRight className="h-4 w-4" />
                 </Link>
               </div>
             </div>
