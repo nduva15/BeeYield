@@ -697,10 +697,10 @@ Required sections:
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div className="min-w-0">
             <div className="text-sm sm:text-base font-bold text-foreground">
-              {scientificCrop.name} · {phenologyEval.stageMeta.code}
+              {scientificCrop.name} · {phenologyEval.stageMeta.label}
             </div>
             <div className="text-xs text-muted-foreground mt-0.5">
-              EPP {phenologyEval.effectivePollinationPeriodDays}d · {phenologyEval.overlappingBfhHours}h BFH/day · Target {getEmpiricalCropBenchmark(scientificCrop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/d
+              Flowers stay open {phenologyEval.effectivePollinationPeriodDays} days · {phenologyEval.overlappingBfhHours} good bee hrs/day · Target {getEmpiricalCropBenchmark(scientificCrop.id).targetBeeHoursPerHaDay} bee hrs/ha
             </div>
           </div>
           {onTabChange && (

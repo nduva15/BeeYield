@@ -115,9 +115,9 @@ const PollinationReports: React.FC = () => {
     <div className={cn(glass.page, "space-y-5 pb-16")}>
       <PageHeader
         icon={FileBarChart}
-        label="Pollination Reports"
-        title="Pollination Audit"
-        subtitle={`${report.crop.name} · ${ctx.hectares} ha · ${ctx.hives} hives · ${report.phenology.stageMeta.code}`}
+        label="Pollination Report"
+        title="Farm Pollination Report"
+        subtitle={`${report.crop.name} · ${ctx.hectares} ha · ${ctx.hives} hives · ${report.phenology.stageMeta.label}`}
         actions={
           <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
             <button
@@ -246,7 +246,7 @@ const PollinationReports: React.FC = () => {
       {/* 4 Crisp KPI Cards (2x2 on phone, 4-col on desktop) */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
         <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-          <div className="text-xs text-muted-foreground">Realized Yield</div>
+          <div className="text-xs text-muted-foreground">Expected Harvest</div>
           <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {causality.realizedYieldKgPerHa.toLocaleString()} <span className="text-xs font-normal text-muted-foreground">kg/ha</span>
           </div>
@@ -256,33 +256,33 @@ const PollinationReports: React.FC = () => {
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-          <div className="text-xs text-muted-foreground">Bee-Hours / ha / day</div>
+          <div className="text-xs text-muted-foreground">Active Bee Hours / Day</div>
           <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {enterprise.deliveredBeeHoursPerHaDay}
             <span className="text-xs font-normal text-muted-foreground"> / {enterprise.targetBeeHoursPerHaDay}</span>
           </div>
           <div className="text-xs text-muted-foreground">
-            {enterprise.estimatedVisitsPer100FlowersMin} visits / 100 flw / min
+            {enterprise.estimatedVisitsPer100FlowersMin} bee visits / 100 flowers / min
           </div>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-          <div className="text-xs text-muted-foreground">Packout &amp; Readiness</div>
+          <div className="text-xs text-muted-foreground">Pollination Score</div>
           <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {report.readinessScore}/100
           </div>
           <div className="text-xs text-muted-foreground truncate">
-            {enterprise.colonyGrade.split(" (")[0]} · Packout {enterprise.qualityPackoutScore}
+            {enterprise.colonyGrade.split(" (")[0]} · Fruit quality {enterprise.qualityPackoutScore}/100
           </div>
         </div>
 
         <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-          <div className="text-xs text-muted-foreground">Bloom × Flight Sync</div>
+          <div className="text-xs text-muted-foreground">Bloom &amp; Bee Match</div>
           <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {Math.round(report.phenology.syncIndex * 100)}%
           </div>
           <div className="text-xs text-muted-foreground">
-            {report.phenology.overlappingBfhHours}h BFH · EPP {report.phenology.effectivePollinationPeriodDays}d
+            {report.phenology.overlappingBfhHours} good bee hrs/day · Flowers open {report.phenology.effectivePollinationPeriodDays}d
           </div>
         </div>
       </div>
@@ -290,10 +290,10 @@ const PollinationReports: React.FC = () => {
       {/* Scrollable Mobile-First Report Tabs */}
       <div className="border-b border-border flex gap-1 overflow-x-auto">
         {[
-          { id: "overview" as const, label: "Certificate & Alerts" },
-          { id: "weather" as const, label: "Weather & Yield" },
-          { id: "pads" as const, label: `GPS Pads (${report.spatialPlacement.pads.length})` },
-          { id: "benchmarks" as const, label: "Crop Benchmarks" },
+          { id: "overview" as const, label: "Summary & Actions" },
+          { id: "weather" as const, label: "Weather & Harvest" },
+          { id: "pads" as const, label: `Hive Drop Spots (${report.spatialPlacement.pads.length})` },
+          { id: "benchmarks" as const, label: "Crop Guides" },
         ].map((tab) => (
           <button
             key={tab.id}
@@ -356,15 +356,15 @@ const PollinationReports: React.FC = () => {
             <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
               <div className="flex items-center justify-between">
                 <h3 className="text-sm font-bold text-foreground">
-                  SLA Alerts ({enterprise.slaAlerts.length})
+                  Urgent Field Actions ({enterprise.slaAlerts.length})
                 </h3>
-                <span className="text-xs text-muted-foreground">Actionable deficits</span>
+                <span className="text-xs text-muted-foreground">Fix to protect harvest</span>
               </div>
 
               {enterprise.slaAlerts.length === 0 ? (
                 <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-3 text-sm text-emerald-700 dark:text-emerald-300">
                   <CheckCircle2 className="w-5 h-5 shrink-0" />
-                  <span>All Bee-Hours, colony strength, spatial coverage, and bloom targets are met.</span>
+                  <span>Everything is on track — bee activity, hive strength, coverage, and bloom timing look great.</span>
                 </div>
               ) : (
                 <div className="space-y-2.5">
@@ -403,8 +403,8 @@ const PollinationReports: React.FC = () => {
           {/* Ranked Improvement Levers */}
           <section className="rounded-2xl border border-border bg-card overflow-hidden">
             <div className="px-4 sm:px-5 py-3.5 border-b border-border flex items-center justify-between">
-              <h3 className="text-sm font-bold text-foreground">Top Yield Recovery Levers</h3>
-              <span className="text-xs text-muted-foreground">Ranked by revenue lift</span>
+              <h3 className="text-sm font-bold text-foreground">How to Boost Your Harvest</h3>
+              <span className="text-xs text-muted-foreground">Sorted by highest extra income</span>
             </div>
             <div className="divide-y divide-border">
               {report.improvementLevers.length === 0 ? (

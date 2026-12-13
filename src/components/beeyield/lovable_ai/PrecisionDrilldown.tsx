@@ -356,10 +356,10 @@ export default function PrecisionDrilldown({
             <Flower2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
             <div className="space-y-0.5 min-w-0">
               <div className="text-sm font-semibold text-foreground">
-                Bloom × Flight Sync: {Math.round(phenologyEval.syncIndex * 100)}% ({phenologyEval.stageMeta.code})
+                Bloom &amp; Bee Timing Match: {Math.round(phenologyEval.syncIndex * 100)}% ({phenologyEval.stageMeta.label})
               </div>
               <div className="text-xs text-muted-foreground">
-                EPP {phenologyEval.effectivePollinationPeriodDays}d · Overlap {phenologyEval.overlappingBfhHours}/{phenologyEval.receptivityWindowHours}h · Target {getEmpiricalCropBenchmark(crop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/d
+                Flowers stay open {phenologyEval.effectivePollinationPeriodDays} days · {phenologyEval.overlappingBfhHours} of {phenologyEval.receptivityWindowHours} good bee hrs/day · Target {getEmpiricalCropBenchmark(crop.id).targetBeeHoursPerHaDay} bee hrs/ha
               </div>
             </div>
           </div>

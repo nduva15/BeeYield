@@ -85,12 +85,12 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
   const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
 
   const metrics = [
-    { label: "Pollen temp", pct: Math.round(causality.factors.etaPollenTemp * 100), detail: `${ctx.ambientTempC}°C` },
-    { label: "VPD / stigma", pct: Math.round(causality.factors.etaHumidityVpd * 100), detail: `${causality.vpdKpa.toFixed(2)} kPa` },
+    { label: "Flower temp", pct: Math.round(causality.factors.etaPollenTemp * 100), detail: `${ctx.ambientTempC}°C` },
+    { label: "Air dryness", pct: Math.round(causality.factors.etaHumidityVpd * 100), detail: `${causality.vpdKpa.toFixed(2)} kPa` },
     { label: "Nectar flow", pct: Math.round(causality.factors.etaNectarViscosity * 100), detail: `${ctx.relativeHumidityPct}% RH` },
-    { label: "Pressure", pct: Math.round(causality.factors.etaBarometric * 100), detail: `${ctx.pressureDelta3hHpa >= 0 ? "+" : ""}${ctx.pressureDelta3hHpa.toFixed(1)} hPa` },
-    { label: "Forage reach", pct: Math.round(causality.factors.etaFlightForage * 100), detail: `${ctx.forageFlightRadiusM} m` },
-    { label: "Bloom sync", pct: Math.round(causality.factors.etaBloomSync * 100), detail: `BBCH ${ctx.bbchStage}` },
+    { label: "Storm shift", pct: Math.round(causality.factors.etaBarometric * 100), detail: `${ctx.pressureDelta3hHpa >= 0 ? "+" : ""}${ctx.pressureDelta3hHpa.toFixed(1)} hPa` },
+    { label: "Bee distance", pct: Math.round(causality.factors.etaFlightForage * 100), detail: `${ctx.forageFlightRadiusM} m` },
+    { label: "Bloom timing", pct: Math.round(causality.factors.etaBloomSync * 100), detail: `Stage ${ctx.bbchStage}` },
   ];
 
   const issueCount = causality.attributions.filter((a) => a.kgLostTotal > 0).length;
@@ -114,18 +114,18 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
             </span>
           </div>
           <p className="text-sm text-muted-foreground mt-0.5">
-            Projected{" "}
+            Expected harvest{" "}
             <strong className="text-foreground font-semibold">
               {causality.realizedYieldKgPerHa.toLocaleString()} kg/ha
             </strong>{" "}
             <span className="text-emerald-600 dark:text-emerald-400 font-semibold">
-              (+{causality.realizedYieldLiftPct}%)
+              (+{causality.realizedYieldLiftPct}% from bees)
             </span>
             {causality.totalRecoverableKg > 0 && (
               <>
                 {" · "}
                 <span className="text-amber-600 dark:text-amber-400 font-medium">
-                  +{causality.totalRecoverableKg.toLocaleString()} kg recoverable
+                  +{causality.totalRecoverableKg.toLocaleString()} kg you can still gain
                 </span>
               </>
             )}
@@ -166,11 +166,11 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
       {/* Mobile-First Segmented Tabs */}
       <div className="px-4 sm:px-5 pt-3 border-b border-border flex gap-1 overflow-x-auto">
         {[
-          { id: "yield" as const, label: "Yield & Packout", Icon: TrendingUp },
-          { id: "weather" as const, label: "Weather & Forage", Icon: SlidersHorizontal },
+          { id: "yield" as const, label: "Harvest & Quality", Icon: TrendingUp },
+          { id: "weather" as const, label: "Weather & Bees", Icon: SlidersHorizontal },
           {
             id: "actions" as const,
-            label: issueCount > 0 ? `Recovery (${issueCount})` : "Recovery",
+            label: issueCount > 0 ? `How to Fix (${issueCount})` : "How to Fix",
             Icon: Wrench,
           },
         ].map(({ id, label, Icon }) => (
