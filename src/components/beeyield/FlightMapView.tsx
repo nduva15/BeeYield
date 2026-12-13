@@ -11,6 +11,7 @@ import {
     CloudSun,
     Compass,
     Droplets,
+    ExternalLink,
     Flower2,
     Gauge,
     Layers,
@@ -35,7 +36,15 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { useApiaries } from '@/hooks/useApiaries';
+import { useAuth } from '@/hooks/use-auth';
 import { useDeviceId } from '@/hooks/use-device-id';
+import { supabase } from '@/integrations/supabase/client';
+import { subscribeToBeeYieldDataUpdates } from '@/lib/beeyield-data-sync';
+import {
+    ensureApiaryForageZones,
+    getCustomerForageZonesStorageKey,
+    type SyncedForageZoneRecord,
+} from '@/lib/forage-zones-sync';
 import { cn } from '@/lib/utils';
 import { beeyieldService, PublicFlightMapPayload } from '@/services/beeyieldService';
 import {
@@ -267,8 +276,11 @@ interface FlightMapViewProps {
 }
 
 const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSection = 'map' }) => {
+    const { user, beeyieldUser } = useAuth();
+    const effectiveUserId = (beeyieldUser || user)?.id || null;
     const deviceId = useDeviceId();
     const { data: apiaries = [], isLoading: apiariesLoading } = useApiaries();
+    const [forageZones, setForageZones] = useState<SyncedForageZoneRecord[]>([]);
     const [selectedApiaryId, setSelectedApiaryId] = useState('');
     const [activeSection, setActiveSection] = useState<'map' | 'counter' | 'forecast'>(initialSection);
     const [showIotCrossings, setShowIotCrossings] = useState(true);
@@ -298,6 +310,75 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
             window.removeEventListener(FLIGHT_OBS_UPDATED_EVENT, refreshObs);
         };
     }, [deviceId]);
+
+    // Sync live Forage Zones (Supabase + customer-scoped localStorage + auto-linked apiary flora)
+    useEffect(() => {
+        let alive = true;
+        const loadForageZones = async () => {
+            const storageKey = getCustomerForageZonesStorageKey(effectiveUserId, deviceId);
+            let localZones: SyncedForageZoneRecord[] = [];
+            try {
+                const raw = localStorage.getItem(storageKey);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    if (Array.isArray(parsed)) localZones = parsed;
+                }
+            } catch {
+                // non-blocking
+            }
+
+            let dbZones: SyncedForageZoneRecord[] = [];
+            if (supabase && effectiveUserId) {
+                try {
+                    const { data } = await (supabase as any)
+                        .from('forage_zones')
+                        .select('*')
+                        .eq('user_id', effectiveUserId)
+                        .order('created_at', { ascending: false });
+                    if (Array.isArray(data)) {
+                        dbZones = data;
+                    }
+                } catch {
+                    // fallback to local zones
+                }
+            }
+
+            const mergedById = new Map<string, SyncedForageZoneRecord>();
+            for (const z of [...dbZones, ...localZones]) {
+                if (z?.id && !mergedById.has(z.id)) {
+                    mergedById.set(z.id, z);
+                }
+            }
+
+            const ensured = ensureApiaryForageZones(
+                apiaries.map((ap) => ({
+                    id: String(ap.id),
+                    name: ap.name,
+                    location_name: ap.location_name,
+                    forage_type: (ap as any).forage_type || null,
+                    latitude: typeof ap.latitude === 'number' ? ap.latitude : null,
+                    longitude: typeof ap.longitude === 'number' ? ap.longitude : null,
+                })),
+                Array.from(mergedById.values()),
+                effectiveUserId,
+                deviceId,
+            );
+
+            if (alive) setForageZones(ensured);
+        };
+
+        void loadForageZones();
+        const unsubscribe = subscribeToBeeYieldDataUpdates(() => void loadForageZones());
+        const onUpdate = () => void loadForageZones();
+        window.addEventListener('beeyield_apiary_updated', onUpdate);
+        window.addEventListener('beeyield_data_updated', onUpdate);
+        return () => {
+            alive = false;
+            unsubscribe();
+            window.removeEventListener('beeyield_apiary_updated', onUpdate);
+            window.removeEventListener('beeyield_data_updated', onUpdate);
+        };
+    }, [apiaries, effectiveUserId, deviceId]);
 
     const { data: iotDevices = [] } = useQuery({
         queryKey: ['flight-map-iot-devices'],
@@ -342,9 +423,12 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         }
     }, [publicFlightMap?.apiary?.id, selectedApiaryId]);
 
+    const backendLandTypeParam =
+        selectedLandTypeId && !selectedLandTypeId.startsWith('fz:') ? selectedLandTypeId : undefined;
+
     const { data: privateFlightArea, isLoading: pageLoading, isFetching, refetch: refetchPrivate } = useQuery({
-        queryKey: ['flight-area', selectedApiaryId, selectedLandTypeId || 'default'],
-        queryFn: () => beeyieldService.getFlightAreaDashboard(selectedApiaryId, selectedLandTypeId || undefined),
+        queryKey: ['flight-area', selectedApiaryId, backendLandTypeParam || 'default'],
+        queryFn: () => beeyieldService.getFlightAreaDashboard(selectedApiaryId, backendLandTypeParam),
         enabled: hasPrivateApiaries && !!selectedApiaryId,
         staleTime: 60000,
     });
@@ -385,8 +469,71 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         longitude: Number(apiary.longitude || 0),
         hive_count: Number(apiary.hive_count || 0),
     }));
-    const landTypes = flightArea?.controls?.land_types || [];
-    const activeLandTypeId = selectedLandTypeId || flightArea?.controls?.selected_land_type_id || '';
+    const activeApiaryRecord = React.useMemo(
+        () => apiaries.find((a) => String(a.id) === String(selectedApiaryId)) || apiaries[0] || null,
+        [apiaries, selectedApiaryId],
+    );
+
+    const apiaryScopedForageZones = React.useMemo(() => {
+        if (forageZones.length === 0) return [];
+        const matched = forageZones.filter(
+            (z) => !z.apiary_id || String(z.apiary_id) === String(selectedApiaryId),
+        );
+        return matched.length > 0 ? matched : forageZones;
+    }, [forageZones, selectedApiaryId]);
+
+    const landTypes = React.useMemo(() => {
+        const zoneOptions = apiaryScopedForageZones.map((zone) => {
+            const rawDensity = Number(zone.density_score ?? 0.75);
+            const sharePct = rawDensity <= 1 ? Math.round(rawDensity * 100) : Math.round(Math.min(100, rawDensity));
+            return {
+                id: `fz:${zone.id}`,
+                zoneId: zone.id,
+                name: zone.flora_type
+                    ? `${zone.zone_name} (${zone.flora_type})`
+                    : zone.zone_name,
+                floraType: zone.flora_type,
+                zoneName: zone.zone_name,
+                season: zone.season || null,
+                radiusKm: typeof zone.radius_km === 'number' && zone.radius_km > 0 ? zone.radius_km : null,
+                estimatedSharePct: sharePct,
+                latitude: zone.latitude ?? null,
+                longitude: zone.longitude ?? null,
+                fromForageZone: true,
+            };
+        });
+        const backendTypes = (flightArea?.controls?.land_types || []).map((lt: any) => ({
+            ...lt,
+            fromForageZone: false,
+        }));
+        const seen = new Set(zoneOptions.map((z) => z.name.toLowerCase()));
+        return [
+            ...zoneOptions,
+            ...backendTypes.filter((b: any) => !seen.has(String(b.name || '').toLowerCase())),
+        ];
+    }, [apiaryScopedForageZones, flightArea?.controls?.land_types]);
+
+    const activeLandTypeId = selectedLandTypeId || flightArea?.controls?.selected_land_type_id || landTypes[0]?.id || '';
+    const activeLandType = React.useMemo(
+        () => landTypes.find((lt: any) => lt.id === activeLandTypeId) || null,
+        [landTypes, activeLandTypeId],
+    );
+    const estimatedForageSharePct = React.useMemo(() => {
+        if (activeLandType && typeof activeLandType.estimatedSharePct === 'number') {
+            return activeLandType.estimatedSharePct;
+        }
+        return Math.round(Number(flightArea?.forage?.estimated_share_pct || 0));
+    }, [activeLandType, flightArea?.forage?.estimated_share_pct]);
+
+    const handleLandTypeSelect = (value: string) => {
+        setSelectedLandTypeId(value);
+        const picked = landTypes.find((lt: any) => lt.id === value);
+        if (picked?.radiusKm && Number.isFinite(picked.radiusKm)) {
+            const clamped = Math.max(0.5, Math.min(5, Number(picked.radiusKm)));
+            setEffectiveRadiusKm(clamped);
+            setMaxRadiusKm((prev) => Math.max(prev, clamped));
+        }
+    };
     const mapCenter: [number, number] = [Number(flightArea?.map?.center?.lat || -2.4187), Number(flightArea?.map?.center?.lng || 37.9686)];
     const mapLat = mapCenter[0];
     const mapLng = mapCenter[1];
@@ -420,7 +567,21 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
     }, [mapLat, mapLng, weatherRefreshTick]);
 
     const heatmapPoints: HeatPoint[] = flightArea?.map?.heatmap_points || [];
-    const forageZonePoints = flightArea?.map?.forage_zone_points || [];
+    const forageZonePoints = React.useMemo(() => {
+        const fromUserZones = apiaryScopedForageZones
+            .filter((z) => typeof z.latitude === 'number' && typeof z.longitude === 'number')
+            .map((z) => ({
+                id: `fz:${z.id}`,
+                name: z.zone_name,
+                flora_type: z.flora_type,
+                lat: Number(z.latitude),
+                lng: Number(z.longitude),
+                radius_m: Math.round(Number(z.radius_km || 2) * 1000),
+                density_score: Number(z.density_score ?? 0.75) <= 1 ? Number(z.density_score ?? 0.75) : Number(z.density_score) / 100,
+            }));
+        if (fromUserZones.length > 0) return fromUserZones;
+        return flightArea?.map?.forage_zone_points || [];
+    }, [apiaryScopedForageZones, flightArea?.map?.forage_zone_points]);
     const allApiaries = React.useMemo(
         () =>
             (flightArea?.map?.all_apiaries || []).filter((a: any) => {
@@ -1073,15 +1234,28 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                 </div>
 
                 <div className="grid gap-4 md:grid-cols-3">
-                    {/* Land Type */}
+                    {/* Land Type & Flora (Linked to Forage Zones) */}
                     <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
-                        <div className="flex items-center justify-between">
+                        <div className="flex items-center justify-between gap-2">
                             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Land type & Flora</span>
-                            <Flower2 className="w-4 h-4 text-honey" />
+                            {onTabChange ? (
+                                <button
+                                    type="button"
+                                    onClick={() => onTabChange('forage-zones')}
+                                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-honey hover:underline cursor-pointer"
+                                    title="Open Forage Zones & Floral Resources"
+                                >
+                                    <Flower2 className="w-3.5 h-3.5" />
+                                    <span>Forage Zones</span>
+                                    <ExternalLink className="w-3 h-3" />
+                                </button>
+                            ) : (
+                                <Flower2 className="w-4 h-4 text-honey" />
+                            )}
                         </div>
-                        <Select value={activeLandTypeId} onValueChange={setSelectedLandTypeId}>
+                        <Select value={activeLandTypeId} onValueChange={handleLandTypeSelect}>
                             <SelectTrigger className="h-10 rounded-lg border border-border bg-card text-sm font-medium text-foreground">
-                                <SelectValue placeholder="Choose forage type" />
+                                <SelectValue placeholder="Choose forage zone / flora" />
                             </SelectTrigger>
                             <SelectContent className="rounded-xl border border-border bg-card text-foreground">
                                 {landTypes.map((option: any) => (
@@ -1090,15 +1264,39 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     </SelectItem>
                                 ))}
                                 {landTypes.length === 0 ? (
-                                    <div className="px-3 py-2 text-xs text-muted-foreground">
-                                        No land types available yet.
+                                    <div className="px-3 py-2 text-xs text-muted-foreground space-y-1.5">
+                                        <p>No forage zones logged for this apiary yet.</p>
+                                        {onTabChange && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onTabChange('forage-zones')}
+                                                className="text-honey font-semibold hover:underline inline-flex items-center gap-1"
+                                            >
+                                                Add Forage Zone
+                                                <ExternalLink className="w-3 h-3" />
+                                            </button>
+                                        )}
                                     </div>
                                 ) : null}
                             </SelectContent>
                         </Select>
-                        <div className="flex items-center gap-2 text-xs text-muted-foreground pt-1">
-                            <span className="h-2.5 w-2.5 rounded-full bg-honey" />
-                            <span>Estimated forage share: <strong className="text-foreground">{Math.round(Number(flightArea?.forage?.estimated_share_pct || 0))}%</strong></span>
+                        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground pt-1">
+                            <span className="inline-flex items-center gap-2">
+                                <span className="h-2.5 w-2.5 rounded-full bg-honey" />
+                                <span>
+                                    Estimated forage share:{' '}
+                                    <strong className="text-foreground">{estimatedForageSharePct}%</strong>
+                                </span>
+                            </span>
+                            {onTabChange && (
+                                <button
+                                    type="button"
+                                    onClick={() => onTabChange('forage-zones')}
+                                    className="text-[11px] font-semibold text-emerald-700 dark:text-emerald-400 hover:underline cursor-pointer"
+                                >
+                                    Manage ({apiaryScopedForageZones.length}) →
+                                </button>
+                            )}
                         </div>
                     </div>
 
@@ -1526,7 +1724,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         )}>
                             {liveWeather?.summaryText
                                 ? `Live conditions: ${liveWeather.summaryText}${siteMicroclimate ? ` · ${siteMicroclimate.topography.landformLabel} (${siteMicroclimate.topography.elevationM}m)` : ''}`
-                                : flightArea?.weather?.message || `Weather feed active for ${flightArea?.apiary?.location_name}.`}
+                                : flightArea?.weather?.message || `Weather feed active for ${flightArea?.apiary?.location_name || activeApiaryRecord?.location_name || activeApiaryRecord?.name || 'selected apiary'}.`}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
