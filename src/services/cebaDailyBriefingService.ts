@@ -1,6 +1,9 @@
 import { beeyieldService } from "@/services/beeyieldService";
 import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { resolveEastAfricaCountyBloomAlert } from "@/lib/eastAfricaBloomAlerts";
+import { getLinkedBloomPhenology, getLinkedPollinationScenario } from "@/lib/bloom-pollination-bridge";
+import { ensureApiaryForageZones, getCustomerForageZonesStorageKey } from "@/lib/florage-sync";
+import { getCebaTelemetryContext } from "@/lib/ceba-intelligence";
 
 export interface CebaBriefingPreference {
   enabled: boolean;
@@ -27,12 +30,16 @@ export interface CebaNotification {
     maxWindKmh: number | null;
     humidityPct: number | null;
     rainMm: number | null;
+    pressureHpa?: number | null;
+    pressureDelta3hHpa?: number | null;
+    pressureTrend?: "rising" | "steady" | "falling" | "rapid_drop";
     flightStatus: "Optimal" | "Moderate" | "Restricted" | "Unavailable";
   };
   created_at: string;
   dateKey: string;
   read: boolean;
   directives?: string[];
+  relatedTools?: Array<{ tab: string; label: string }>;
 }
 
 export const CEBA_NOTIS_EVENT = "beeyield-ceba-notifications-updated";
@@ -219,7 +226,8 @@ async function fetchApiaryWeatherAndWind(lat: number, lon: number) {
   const url =
     `https://api.open-meteo.com/v1/forecast?latitude=${encodeURIComponent(lat)}` +
     `&longitude=${encodeURIComponent(lon)}` +
-    `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m` +
+    `&current=temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,surface_pressure` +
+    `&hourly=surface_pressure` +
     `&daily=temperature_2m_max,temperature_2m_min,wind_speed_10m_max,precipitation_sum` +
     `&timezone=auto&forecast_days=1`;
   const res = await fetch(url);
@@ -229,13 +237,29 @@ async function fetchApiaryWeatherAndWind(lat: number, lon: number) {
   const windKmh = typeof data?.current?.wind_speed_10m === "number" ? Math.round(data.current.wind_speed_10m * 10) / 10 : null;
   const humidityPct = typeof data?.current?.relative_humidity_2m === "number" ? Math.round(data.current.relative_humidity_2m) : null;
   const rainMm = typeof data?.current?.precipitation === "number" ? Math.round(data.current.precipitation * 10) / 10 : 0;
+  const pressureHpa = typeof data?.current?.surface_pressure === "number" ? Math.round(data.current.surface_pressure * 10) / 10 : null;
   const minC = typeof data?.daily?.temperature_2m_min?.[0] === "number" ? Math.round(data.daily.temperature_2m_min[0]) : null;
   const maxC = typeof data?.daily?.temperature_2m_max?.[0] === "number" ? Math.round(data.daily.temperature_2m_max[0]) : null;
   const maxWindKmh = typeof data?.daily?.wind_speed_10m_max?.[0] === "number" ? Math.round(data.daily.wind_speed_10m_max[0]) : null;
 
+  let pressureDelta3hHpa: number | null = null;
+  let pressureTrend: "rising" | "steady" | "falling" | "rapid_drop" = "steady";
+  if (Array.isArray(data?.hourly?.surface_pressure) && data.hourly.surface_pressure.length >= 4) {
+    const nowHour = Math.min(new Date().getHours(), data.hourly.surface_pressure.length - 1);
+    const nextHour = Math.min(nowHour + 3, data.hourly.surface_pressure.length - 1);
+    const p0 = data.hourly.surface_pressure[nowHour];
+    const p3 = data.hourly.surface_pressure[nextHour];
+    if (typeof p0 === "number" && typeof p3 === "number") {
+      pressureDelta3hHpa = Math.round((p3 - p0) * 10) / 10;
+      if (pressureDelta3hHpa <= -3.0) pressureTrend = "rapid_drop";
+      else if (pressureDelta3hHpa <= -1.0) pressureTrend = "falling";
+      else if (pressureDelta3hHpa >= 1.0) pressureTrend = "rising";
+    }
+  }
+
   let flightStatus: "Optimal" | "Moderate" | "Restricted" | "Unavailable" = "Unavailable";
   if (tempC != null) {
-    if (tempC < 12 || (windKmh != null && windKmh >= 30) || (rainMm != null && rainMm >= 1.5)) {
+    if (tempC < 12 || (windKmh != null && windKmh >= 30) || (rainMm != null && rainMm >= 1.5) || pressureTrend === "rapid_drop") {
       flightStatus = "Restricted";
     } else if (tempC < 15 || tempC > 36 || (windKmh != null && windKmh >= 20) || (rainMm != null && rainMm > 0.2)) {
       flightStatus = "Moderate";
@@ -244,7 +268,7 @@ async function fetchApiaryWeatherAndWind(lat: number, lon: number) {
     }
   }
 
-  return { tempC, minC, maxC, windKmh, maxWindKmh, humidityPct, rainMm, flightStatus };
+  return { tempC, minC, maxC, windKmh, maxWindKmh, humidityPct, rainMm, pressureHpa, pressureDelta3hHpa, pressureTrend, flightStatus };
 }
 
 /**
@@ -355,8 +379,63 @@ export async function runCebaDailyBriefing(
   }
   const apiaryCountLabel = `${userApiaries.length} ${userApiaries.length === 1 ? "Apiary" : "Apiaries"}`;
   const hiveCountLabel = `${userHives.length} ${userHives.length === 1 ? "Hive" : "Hives"}`;
+  const linkedBloom = getLinkedBloomPhenology();
+  const linkedPollination = getLinkedPollinationScenario();
+  const customerForageZones = (() => {
+    try {
+      const fzKey = getCustomerForageZonesStorageKey(userId, null);
+      const raw = localStorage.getItem(fzKey);
+      const existingFz = raw ? JSON.parse(raw) : [];
+      return ensureApiaryForageZones(
+        userApiaries.map((a: any) => ({
+          id: a.id,
+          name: a.name,
+          location_name: a.location_name || a.location || null,
+          forage_type: a.forage_type || a.primary_forage || null,
+          latitude: a.latitude ?? null,
+          longitude: a.longitude ?? null,
+        })),
+        Array.isArray(existingFz) ? existingFz : [],
+        userId,
+        null
+      );
+    } catch {
+      return [];
+    }
+  })();
+
+  let liveAnomalies: Array<{ severity: string; category: string; target: string; metric: string; summary: string; recommendedAction: string }> = [];
+  try {
+    const telemetryCtx = await getCebaTelemetryContext({ id: userId }, null);
+    liveAnomalies = telemetryCtx.anomalies || [];
+  } catch {
+    liveAnomalies = [];
+  }
+
+  if (weather?.pressureTrend === "rapid_drop") {
+    severity = severity === "critical" ? "critical" : "warning";
+    directives.push(
+      `Barometric Storm Rush (${weather.pressureHpa ?? "—"} hPa, ${weather.pressureDelta3hHpa} hPa/3h): Expect brief foraging surge followed by storm lockdown — delay inspections & honey extraction.`
+    );
+  }
+  for (const anom of liveAnomalies.slice(0, 3)) {
+    if (anom.severity === "critical") severity = "critical";
+    else if (anom.severity === "warning" && severity === "info") severity = "warning";
+    directives.push(`[${anom.category.toUpperCase()} · ${anom.target}] ${anom.summary} (${anom.recommendedAction})`);
+  }
+  if (linkedBloom) {
+    directives.push(
+      `Linked Bloom (${linkedBloom.cropName} · ${linkedBloom.stageLabel}): ${linkedBloom.deploymentAction}`
+    );
+  }
+  if (linkedPollination && linkedPollination.gapHives > 0) {
+    directives.push(
+      `Pollination Stocking Gap (${linkedPollination.cropName}): ${linkedPollination.hives}/${linkedPollination.optimalHives} hives deployed (${linkedPollination.gapHives} short) — closing gap lifts yield +${linkedPollination.yieldLiftPct}%.`
+    );
+  }
+
   const weatherLine = weather
-    ? `${weather.tempC ?? "—"}°C · Wind ${weather.windKmh ?? "—"} km/h · RH ${weather.humidityPct ?? "—"}% · Flight: ${weather.flightStatus}`
+    ? `${weather.tempC ?? "—"}°C · RH ${weather.humidityPct ?? "—"}% · ${weather.pressureHpa != null ? `${weather.pressureHpa} hPa · ` : ""}Wind ${weather.windKmh ?? "—"} km/h · Flight: ${weather.flightStatus}`
     : `${apiaryCountLabel} · ${hiveCountLabel} · Add GPS coordinates for live wind & weather`;
 
   const greetingName = options.farmerName || "Beekeeper";
@@ -385,7 +464,10 @@ export async function runCebaDailyBriefing(
     `| Ambient Temp | ${weather?.tempC != null ? `${weather.tempC}°C (Range ${weather.minC ?? "—"}°–${weather.maxC ?? "—"}°C)` : "Not configured"} |`,
     `| Wind Speed | ${weather?.windKmh != null ? `${weather.windKmh} km/h (Peak ${weather.maxWindKmh ?? "—"} km/h)` : "Not configured"} |`,
     `| Humidity / Rain | ${weather?.humidityPct != null ? `${weather.humidityPct}% RH · ${weather.rainMm ?? 0} mm rain` : "Not configured"} |`,
+    `| Barometric Pressure | ${weather?.pressureHpa != null ? `${weather.pressureHpa} hPa (${weather.pressureTrend || "steady"}${weather.pressureDelta3hHpa != null ? `, ${weather.pressureDelta3hHpa >= 0 ? "+" : ""}${weather.pressureDelta3hHpa} hPa/3h` : ""})` : "Not configured"} |`,
     `| Flight Window | ${weather?.flightStatus || "Awaiting coordinates"} |`,
+    `| Forage Zones & Flora | ${customerForageZones.length > 0 ? customerForageZones.slice(0, 3).map((z) => `${z.zone_name} (${z.flora_type})`).join("; ") : "Add flora in Forage Zones"} |`,
+    `| Active IoT Anomalies | ${liveAnomalies.length > 0 ? `${liveAnomalies.length} detected` : "All sensors nominal"} |`,
     ...bloomSection,
     "",
     `### Today's Field Directives for ${greetingName}`,
@@ -410,43 +492,119 @@ export async function runCebaDailyBriefing(
     created_at: new Date().toISOString(),
     dateKey: today,
     read: false,
+    relatedTools: [
+      { tab: "bloom-phenology", label: "Bloom Phenology" },
+      { tab: "forage-zones", label: "Forage Zones" },
+      { tab: "hive-health", label: "Hive Health & IoT" },
+      { tab: "harvests", label: "Harvests" },
+    ],
   };
 
   const existing = getCebaNotifications(userId);
   const newItems: CebaNotification[] = [notification];
 
-  // Also publish a dedicated weekly County Bloom & Spray-Safety Alert notification when matched
-  if (countyBloomAlert) {
-    const weekKey = `${today.slice(0, 7)}-W${Math.ceil(new Date().getDate() / 7)}`;
-    const alreadyHasWeekly = existing.some(
-      (n) => n.category === "bloom-spray" && n.dateKey === weekKey && n.apiaryName === countyBloomAlert.county
-    );
-    if (options.force || !alreadyHasWeekly) {
-      newItems.push({
-        id: `ceba-bloom-${weekKey}-${Date.now()}`,
-        userId,
-        title: countyBloomAlert.titleEn,
-        summary: `${countyBloomAlert.summaryEn} | SW: ${countyBloomAlert.summarySw}`,
-        markdownReport: [
-          `## ${countyBloomAlert.titleEn}`,
-          `> **Season:** ${countyBloomAlert.seasonLabel}`,
-          "",
-          `- **Crops:** ${countyBloomAlert.cropsInFocus.join(", ")}`,
-          `- **Native Forage:** ${countyBloomAlert.nativeTrees.join(", ")}`,
-          `- **Stocking Rate:** ${countyBloomAlert.hivesPerAcreTip}`,
-          `- **Spray Safety (EN):** ${countyBloomAlert.sprayDirectiveEn}`,
-          `- **Tahadhari ya Dawa (SW):** ${countyBloomAlert.sprayDirectiveSw}`,
-        ].join("\n"),
-        severity: countyBloomAlert.severity,
-        category: "bloom-spray",
-        apiaryName: countyBloomAlert.county,
-        apiaryCount: userApiaries.length,
-        hiveCount: userHives.length,
-        created_at: new Date().toISOString(),
-        dateKey: weekKey,
-        read: false,
-      });
-    }
+  // Publish a DAILY Bloom, Pollination & Forage Zone notification every day
+  const alreadyHasDailyBloom = existing.some(
+    (n) => n.category === "bloom-spray" && n.dateKey === today
+  );
+  if (options.force || !alreadyHasDailyBloom) {
+    const bloomTitle = countyBloomAlert
+      ? `Daily Bloom Brief · ${countyBloomAlert.county} (${countyBloomAlert.seasonLabel})`
+      : linkedBloom
+        ? `Daily Bloom Brief · ${linkedBloom.cropName} (${linkedBloom.stageLabel})`
+        : `Daily Bloom & Forage Brief · ${apiaryLabel}`;
+    const floraListSummary = customerForageZones.length > 0
+      ? customerForageZones.slice(0, 3).map((z) => z.flora_type).join(", ")
+      : countyBloomAlert?.nativeTrees.join(", ") || "Acacia, Croton, Grevillea, Mango & Local Flora";
+    const bloomSummaryParts = [
+      countyBloomAlert ? countyBloomAlert.summaryEn : null,
+      linkedBloom ? `${linkedBloom.cropName}: ${linkedBloom.stageLabel}` : null,
+      linkedPollination ? `Pollination: ${linkedPollination.hives}/${linkedPollination.optimalHives} hives (+${linkedPollination.yieldLiftPct}% est. lift)` : null,
+      `Flora: ${floraListSummary}`,
+    ].filter(Boolean);
+
+    newItems.push({
+      id: `ceba-bloom-${today}-${Date.now()}`,
+      userId,
+      title: bloomTitle,
+      summary: bloomSummaryParts.join(" · "),
+      markdownReport: [
+        `## ${bloomTitle}`,
+        countyBloomAlert ? `> **Season:** ${countyBloomAlert.seasonLabel}` : `> **Date:** ${today}`,
+        "",
+        `- **Your Linked Forage Flora:** ${floraListSummary}`,
+        ...(linkedBloom
+          ? [
+              `- **Active Bloom Phenology:** ${linkedBloom.cropName} — ${linkedBloom.stageLabel} (${linkedBloom.intensity}% intensity)`,
+              `- **Deployment Action:** ${linkedBloom.deploymentAction}`,
+            ]
+          : []),
+        ...(linkedPollination
+          ? [
+              `- **Pollination Scenario:** ${linkedPollination.acres.toFixed(1)} ac · ${linkedPollination.hives}/${linkedPollination.optimalHives} hives · Yield Lift +${linkedPollination.yieldLiftPct}%`,
+            ]
+          : []),
+        ...(countyBloomAlert
+          ? [
+              `- **Regional Crops in Focus:** ${countyBloomAlert.cropsInFocus.join(", ")}`,
+              `- **Stocking Rate Tip:** ${countyBloomAlert.hivesPerAcreTip}`,
+              `- **Spray Safety (EN):** ${countyBloomAlert.sprayDirectiveEn}`,
+              `- **Tahadhari ya Dawa (SW):** ${countyBloomAlert.sprayDirectiveSw}`,
+            ]
+          : [
+              `- **Spray Safety (IPPM):** Spray insecticides strictly after 18:00 (dusk) during open bloom to protect foraging honeybees & stingless bees.`,
+              `- **Harvest QC Reminder:** Harvest only combs >=75–85% capped with <18.5% moisture (KS EAS 36:2020) and leave 50% for the colony.`,
+            ]),
+      ].join("\n"),
+      severity: countyBloomAlert?.severity || (linkedBloom?.stage === "peak_bloom" ? "warning" : "info"),
+      category: "bloom-spray",
+      apiaryName: countyBloomAlert?.county || apiaryLabel,
+      apiaryCount: userApiaries.length,
+      hiveCount: userHives.length,
+      created_at: new Date().toISOString(),
+      dateKey: today,
+      read: false,
+      relatedTools: [
+        { tab: "bloom-phenology", label: "Open Bloom Calendar" },
+        { tab: "forage-zones", label: "Control Forage Zones" },
+        { tab: "pollination-engine", label: "Pollination Planner" },
+      ],
+    });
+  }
+
+  // Publish a dedicated daily IoT Anomaly Digest whenever active anomalies are detected
+  const criticalOrWarnAnomalies = liveAnomalies.filter((a) => a.severity === "critical" || a.severity === "warning");
+  const alreadyHasDailyAnomaly = existing.some(
+    (n) => n.category === "hive-alert" && n.dateKey === today && n.id.startsWith("ceba-anomaly-")
+  );
+  if (criticalOrWarnAnomalies.length > 0 && (options.force || !alreadyHasDailyAnomaly)) {
+    const top = criticalOrWarnAnomalies[0];
+    newItems.push({
+      id: `ceba-anomaly-${today}-${Date.now()}`,
+      userId,
+      title: `Daily IoT & Weather Anomaly Alert (${criticalOrWarnAnomalies.length}) · ${top.target}`,
+      summary: `${top.summary} (${top.metric}) — ${top.recommendedAction}`,
+      markdownReport: [
+        `## Daily IoT & Weather Anomaly Digest — ${today}`,
+        ...criticalOrWarnAnomalies.map(
+          (a, idx) => `${idx + 1}. **[${a.severity.toUpperCase()} · ${a.category.toUpperCase()}] ${a.target} (${a.metric}):** ${a.summary} → ${a.recommendedAction}`
+        ),
+      ].join("\n"),
+      directives: criticalOrWarnAnomalies.map((a) => `${a.target} (${a.metric}): ${a.recommendedAction}`),
+      severity: criticalOrWarnAnomalies.some((a) => a.severity === "critical") ? "critical" : "warning",
+      category: "hive-alert",
+      apiaryName: apiaryLabel,
+      apiaryCount: userApiaries.length,
+      hiveCount: userHives.length,
+      created_at: new Date().toISOString(),
+      dateKey: today,
+      read: false,
+      relatedTools: [
+        { tab: "hive-health", label: "Inspect Hive Health" },
+        { tab: "sound-analysis", label: "Sound Analysis" },
+        { tab: "bfh-forecast", label: "Flight Forecast" },
+      ],
+    });
   }
 
   // Replace an earlier auto-brief from the exact same day if non-forced, otherwise prepend

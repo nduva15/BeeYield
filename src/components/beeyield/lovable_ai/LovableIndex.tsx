@@ -102,6 +102,7 @@ import HiveHealthDashboard from "./HiveHealthDashboard";
 import SupportPage from "./SupportPage";
 import { imageAnalysisService, type ImageAnalysisResponse } from "@/services/imageAnalysisService";
 import BeeVisionDotCanvas, { buildCebaVisionSummary } from "@/components/beeyield/BeeVisionDotCanvas";
+import { recommendCebaTools, type CebaToolId } from "@/lib/cebaToolLinks";
 
 type Message = {
   id: string;
@@ -308,6 +309,25 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     isSupported: voiceSupported,
     toggleListening,
   } = useVoiceInput(handleVoiceResult);
+
+  const openCebaToolById = useCallback((toolId: CebaToolId) => {
+    switch (toolId) {
+      case "bloom-phenology": setBloomPhenologyOpen(true); break;
+      case "forage-zones": setForageZonesOpen(true); break;
+      case "pollination-planning": setPollinationPlanningOpen(true); break;
+      case "pollination-calcs": setPollinationCalcsOpen(true); break;
+      case "precision-drilldown": setDrilldownOpen(true); break;
+      case "harvests": setHarvestsOpen(true); break;
+      case "sound-analysis": setSoundAnalysisOpen(true); break;
+      case "photo-triage": setPhotoTriageOpen(true); break;
+      case "hive-health": setHealthDashOpen(true); break;
+      case "varroa-sim": setVarroaSimOpen(true); break;
+      case "flight-tracker": setFlightTrackerOpen(true); break;
+      case "apiaries": setApiariesOpen(true); break;
+      case "inspections": setInspectionsOpen(true); break;
+      case "alerts": setAlertsOpen(true); break;
+    }
+  }, []);
 
   const loadConversations = useCallback(async () => {
     const list = await listCebaConversations(user?.id, deviceId);
@@ -869,7 +889,32 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                   )}
                 </div>
                 {msg.role === "assistant" && msg.content && (
-                  <MessageActions content={msg.content} />
+                  <>
+                    <MessageActions content={msg.content} />
+                    {(() => {
+                      const suggestedTools = recommendCebaTools(msg.content, 4);
+                      if (suggestedTools.length === 0) return null;
+                      return (
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mr-0.5">
+                            Open Tool:
+                          </span>
+                          {suggestedTools.map((tool) => (
+                            <button
+                              key={tool.id}
+                              type="button"
+                              title={tool.shortHint}
+                              onClick={() => openCebaToolById(tool.id)}
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors cursor-pointer"
+                            >
+                              <Sparkles className="w-3 h-3 text-emerald-600" />
+                              {tool.label}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
+                  </>
                 )}
               </div>
               {msg.role === "user" && (
