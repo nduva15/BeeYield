@@ -386,17 +386,27 @@ const PollinationEngine: React.FC<PollinationEngineProps> = ({
   );
 
   const florageCalcs = React.useMemo(() => {
-    const hectares = Math.max(0.2, effectiveAcres * 0.404686);
-    const acreM2 = effectiveAcres * 4046.86;
+    const linked = sharedCtx.precisePlacement;
+    const hectares = Math.max(
+      0.2,
+      linked && linked.hectares > 0 ? linked.hectares : effectiveAcres * 0.404686
+    );
+    const acreM2 = (linked && linked.acres > 0 ? linked.acres : effectiveAcres) * 4046.86;
     const florageMult = Math.max(0.4, florageData.multiplier);
     const activityMult = Math.max(0.3, expectedBpm / 100);
-    const singleHiveArea = Math.PI * scientificCrop.decayLambdaM * scientificCrop.decayLambdaM * florageMult * activityMult;
-    const deployedHives = Math.max(
-      1,
-      Math.round(effectiveAcres * Math.max(0.5, schemeA.hivesPerAcre || florageCropData.contractPerAc))
-    );
+    const activeLambda = linked?.effectiveDecayLambdaM || scientificCrop.decayLambdaM;
+    const singleHiveArea = Math.PI * activeLambda * activeLambda * florageMult * activityMult;
+    const deployedHives =
+      linked && linked.totalHives > 0
+        ? linked.totalHives
+        : Math.max(
+            1,
+            Math.round(effectiveAcres * Math.max(0.5, schemeA.hivesPerAcre || florageCropData.contractPerAc))
+          );
     const spatialCoverage =
-      sharedCtx.placementMeanSatPct != null
+      linked != null
+        ? Math.min(1, Math.max(0.4, linked.meanFieldSaturationPct / 100))
+        : sharedCtx.placementMeanSatPct != null
         ? Math.min(1, Math.max(0.4, sharedCtx.placementMeanSatPct / 100))
         : 0.88;
     const yieldProof = computeScientificYieldProof({
@@ -557,6 +567,9 @@ const PollinationEngine: React.FC<PollinationEngineProps> = ({
           florage_multiplier: florageCalcs.florageMult,
           activity_multiplier: florageCalcs.activityMult,
           precision_hives: florageCalcs.precisionHives,
+          precise_placement_pads: sharedCtx.precisePlacement?.pads ?? [],
+          mean_field_saturation_pct: sharedCtx.precisePlacement?.meanFieldSaturationPct ?? null,
+          cold_spot_pct: sharedCtx.precisePlacement?.coldSpotPct ?? null,
         },
       });
 

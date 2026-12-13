@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import { X, Target, Compass, FlaskConical, AlertTriangle, Flower2, Sparkles, Wind } from "lucide-react";
+import { X, Target, Compass, FlaskConical, AlertTriangle, Flower2, MapPin, Sparkles, Wind } from "lucide-react";
 import {
   SCIENTIFIC_CROPS,
   computeForageFlightBiophysics,
@@ -20,7 +20,9 @@ import {
   evaluateBloomPhenologySync,
   loadSharedPollinationContext,
   saveSharedPollinationContext,
+  subscribePollinationContext,
   type BbchFloralStage,
+  type PreciseHivePlacementSnapshot,
 } from "@/lib/pollinationPhenologyAndReports";
 import { getEmpiricalCropBenchmark } from "@/lib/pollinationBenchmarks";
 import { CropYieldCausalityPanel } from "../CropYieldCausalityPanel";
@@ -67,18 +69,58 @@ export default function PrecisionDrilldown({
   onTabChange,
 }: Props) {
   const initialCtx = useMemo(() => loadSharedPollinationContext(), []);
+  const [precisePlacement, setPrecisePlacement] = useState<PreciseHivePlacementSnapshot | null>(
+    () => initialCtx.precisePlacement
+  );
+  const [useGpsPlacement, setUseGpsPlacement] = useState<boolean>(
+    () => Boolean(initialCtx.precisePlacement && initialCtx.precisePlacement.pads.length > 0)
+  );
   const [linkedBloom, setLinkedBloom] = useState<LinkedBloomPhenology | null>(() =>
     getLinkedBloomPhenology()
   );
-  const [cropId, setCropId] = useState(() => getLinkedBloomPhenology()?.cropId || initialCtx.cropId || "mango");
-  const [acres, setAcres] = useState(Math.max(1, Math.round(initialCtx.hectares / 0.404686)));
-  const [hives, setHives] = useState(initialCtx.hives || 36);
-  const [framesPerHive, setFramesPerHive] = useState(initialCtx.framesPerHive || 8);
+  const [cropId, setCropId] = useState(
+    () =>
+      initialCtx.precisePlacement?.cropId ||
+      getLinkedBloomPhenology()?.cropId ||
+      initialCtx.cropId ||
+      "mango"
+  );
+  const [acres, setAcres] = useState(
+    Math.max(1, Math.round(initialCtx.precisePlacement?.acres || initialCtx.hectares / 0.404686))
+  );
+  const [hives, setHives] = useState(
+    initialCtx.precisePlacement?.totalHives || initialCtx.hives || 36
+  );
+  const [framesPerHive, setFramesPerHive] = useState(
+    initialCtx.precisePlacement?.framesPerHive || initialCtx.framesPerHive || 8
+  );
   const [bbchStage, setBbchStage] = useState<BbchFloralStage>(initialCtx.bbchStage || 61);
   const [fieldShape, setFieldShape] = useState<
     "square" | "rectangular_2x1" | "long_strip_4x1"
   >("rectangular_2x1");
-  const [ambientTempC, setAmbientTempC] = useState(initialCtx.ambientTempC || 29);
+  const [ambientTempC, setAmbientTempC] = useState(
+    initialCtx.precisePlacement?.ambientTempC || initialCtx.ambientTempC || 29
+  );
+
+  useEffect(() => {
+    return subscribePollinationContext((ctx) => {
+      if (ctx.precisePlacement && ctx.precisePlacement.pads.length > 0) {
+        setPrecisePlacement(ctx.precisePlacement);
+        setUseGpsPlacement(true);
+        setCropId(ctx.precisePlacement.cropId);
+        setAcres(Math.max(1, Math.round(ctx.precisePlacement.acres)));
+        setHives(ctx.precisePlacement.totalHives);
+        setFramesPerHive(ctx.precisePlacement.framesPerHive);
+        setAmbientTempC(Math.round(ctx.precisePlacement.ambientTempC));
+        setWindKmh(Math.round(ctx.precisePlacement.windKmh));
+        setWindDirDeg(Math.round(ctx.precisePlacement.windFromDeg));
+        setCompetingFloraPct(Math.round(ctx.precisePlacement.competingFloraPct));
+        if (ctx.precisePlacement.pads[0]?.entranceBearingDeg != null) {
+          setOrientationDeg(ctx.precisePlacement.pads[0].entranceBearingDeg);
+        }
+      }
+    });
+  }, []);
 
   useEffect(() => {
     return subscribeBloomPollinationSync(() => {
@@ -161,6 +203,17 @@ export default function PrecisionDrilldown({
       competingFloraPressure: competingFloraPct / 100,
     });
 
+    const activeGps = Boolean(useGpsPlacement && precisePlacement && precisePlacement.pads.length > 0);
+    const effectiveMeanSatPct = activeGps
+      ? precisePlacement!.meanFieldSaturationPct
+      : spatial.meanSaturationPct;
+    const effectiveColdSpotPct = activeGps
+      ? precisePlacement!.coldSpotPct
+      : spatial.coldSpotPct;
+    const effectiveLambdaM = activeGps
+      ? precisePlacement!.effectiveDecayLambdaM
+      : spatial.effectiveLambdaM;
+
     const proof = computeScientificYieldProof({
       crop,
       hectares,
@@ -171,7 +224,7 @@ export default function PrecisionDrilldown({
       competingFloraPressure: competingFloraPct / 100,
       spatialCoverageFactor: Math.min(
         1,
-        Math.max(0.4, spatial.meanSaturationPct / 100) * (0.7 + 0.3 * phenologyEval.syncIndex)
+        Math.max(0.4, effectiveMeanSatPct / 100) * (0.7 + 0.3 * phenologyEval.syncIndex)
       ),
     });
 
@@ -183,11 +236,17 @@ export default function PrecisionDrilldown({
       targetSpacing,
       dropsAlongL,
       dropsAlongW,
-      totalDrops,
-      hivesPerDrop,
+      totalDrops: activeGps ? precisePlacement!.pads.length : totalDrops,
+      hivesPerDrop: activeGps
+        ? Math.max(1, Math.round(hives / Math.max(1, precisePlacement!.pads.length)))
+        : hivesPerDrop,
       angleFromDownwind,
       windAlignScore,
       morningSunScore,
+      activeGps,
+      effectiveMeanSatPct,
+      effectiveColdSpotPct,
+      effectiveLambdaM,
       spatial,
       proof,
     };
@@ -203,6 +262,9 @@ export default function PrecisionDrilldown({
     orientationDeg,
     competingFloraPct,
     edgeBufferM,
+    phenologyEval.syncIndex,
+    useGpsPlacement,
+    precisePlacement,
   ]);
 
   if (!isOpen && !embedded) return null;
@@ -380,6 +442,45 @@ export default function PrecisionDrilldown({
           </select>
         </div>
 
+        {/* Precise GPS Placement Mode Bar (Removes Artificial Grid Symmetry) */}
+        <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 text-xs">
+            <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <div className="font-bold text-foreground">
+                {analysis.activeGps
+                  ? `Linked to Real Non-Symmetrical GPS Placement (${precisePlacement!.pads.length} pads · ${precisePlacement!.totalHives} hives)`
+                  : "Generic Symmetrical Grid Mode — Connect Hive Placement Map to Remove Symmetry"}
+              </div>
+              <p className="text-muted-foreground">
+                {analysis.activeGps
+                  ? `Using actual farm polygon (${precisePlacement!.acres} ac) & anisotropic GPS drops (${analysis.effectiveMeanSatPct}% saturation, ${analysis.effectiveColdSpotPct}% cold spots) instead of a rectangular grid.`
+                  : "Place exact GPS hive pads on your real field shape in Hive Placement Map to automatically drive this Precision Pollination Build."}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            {precisePlacement && precisePlacement.pads.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setUseGpsPlacement((v) => !v)}
+                className="px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-background hover:bg-muted text-xs font-bold text-foreground"
+              >
+                {useGpsPlacement ? "Compare Generic Grid" : "Use Linked GPS Polygon"}
+              </button>
+            )}
+            {onTabChange && (
+              <button
+                type="button"
+                onClick={() => onTabChange("hive-placement")}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+              >
+                {precisePlacement ? "Edit GPS Placement" : "Open Hive Placement"}
+              </button>
+            )}
+          </div>
+        </div>
+
         <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
 
         {/* Inputs */}
@@ -544,7 +645,7 @@ export default function PrecisionDrilldown({
               Mean Stigmatic Saturation
             </p>
             <p className="text-lg font-bold text-foreground font-mono">
-              {spatial.meanSaturationPct}%
+              {analysis.effectiveMeanSatPct}%
             </p>
             <p className="text-xs text-muted-foreground">
               Yield lift: +{proof.yieldLiftPct}%
@@ -554,38 +655,44 @@ export default function PrecisionDrilldown({
             <p className="text-xs text-muted-foreground">Cold-Spot Area (&lt;75%)</p>
             <p
               className={`text-lg font-bold font-mono ${
-                spatial.coldSpotPct > 15 ? "text-rose-600" : "text-emerald-600"
+                analysis.effectiveColdSpotPct > 15 ? "text-rose-600" : "text-emerald-600"
               }`}
             >
-              {spatial.coldSpotPct}% of field
+              {analysis.effectiveColdSpotPct}% of field
             </p>
             <p className="text-xs text-muted-foreground">
-              λ_eff = {spatial.effectiveLambdaM} m
+              λ_eff = {analysis.effectiveLambdaM} m
             </p>
           </div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
             <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">
-              Drop Grid ({analysis.totalDrops} drops)
+              {analysis.activeGps ? `GPS Hive Pads (${analysis.totalDrops})` : `Drop Grid (${analysis.totalDrops} drops)`}
             </p>
             <p className="text-lg font-bold text-foreground font-mono">
-              {analysis.hivesPerDrop} hives / drop
+              {analysis.hivesPerDrop} hives / pad
             </p>
             <p className="text-xs text-muted-foreground">
-              {analysis.dropsAlongL} × {analysis.dropsAlongW} @ {analysis.targetSpacing} m
+              {analysis.activeGps
+                ? "Anisotropic GPS geometry"
+                : `${analysis.dropsAlongL} × ${analysis.dropsAlongW} @ ${analysis.targetSpacing} m`}
             </p>
           </div>
         </div>
 
-        {/* Live 2D Spatial Saturation Heatmap */}
+        {/* Live 2D Spatial Saturation Heatmap (Real GPS Polygon OR Generic Grid) */}
         <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
                 <Compass className="w-4 h-4 text-amber-500" />
-                2D Spatial Pollination Saturation Heatmap ({analysis.L.toFixed(0)}m × {analysis.W.toFixed(0)}m)
+                {analysis.activeGps
+                  ? `Real Non-Symmetrical GPS Polygon & Hive Pads (${precisePlacement!.acres} ac · ${precisePlacement!.pads.length} pads)`
+                  : `2D Spatial Pollination Saturation Heatmap (${analysis.L.toFixed(0)}m × ${analysis.W.toFixed(0)}m)`}
               </h3>
               <p className="text-xs text-muted-foreground">
-                Each grid cell computes exponential decay from all {analysis.totalDrops} hive drop pads (white circles).
+                {analysis.activeGps
+                  ? "Actual irregular field boundaries and exact GPS drop coordinates synced directly from Hive Placement Map (zero symmetrical grid assumptions)."
+                  : `Each grid cell computes exponential decay from all ${analysis.totalDrops} hive drop pads (white circles).`}
               </p>
             </div>
             <div className="flex items-center gap-2 text-xs">
@@ -604,62 +711,172 @@ export default function PrecisionDrilldown({
             </div>
           </div>
 
-          <svg
-            viewBox={`0 0 ${spatial.gridCols * 30} ${spatial.gridRows * 24}`}
-            className="w-full max-h-72 rounded-xl border border-border bg-slate-950"
-          >
-            {spatial.cells.map((cell) => (
-              <g key={`${cell.col}-${cell.row}`}>
-                <rect
-                  x={cell.col * 30 + 1}
-                  y={cell.row * 24 + 1}
-                  width={28}
-                  height={22}
-                  rx={3}
-                  fill={saturationColor(cell.saturationPct)}
-                  fillOpacity={0.85}
-                />
-                <text
-                  x={cell.col * 30 + 15}
-                  y={cell.row * 24 + 15}
-                  textAnchor="middle"
-                  fontSize="8"
-                  fontWeight="bold"
-                  fill="#090d16"
-                >
-                  {cell.saturationPct}%
-                </text>
-              </g>
-            ))}
+          {analysis.activeGps && precisePlacement!.fieldPolygon.length >= 3 ? (
+            (() => {
+              const poly = precisePlacement!.fieldPolygon;
+              const pads = precisePlacement!.pads;
+              const allPts = [...poly, ...pads];
+              const minLat = Math.min(...allPts.map((p) => p.lat));
+              const maxLat = Math.max(...allPts.map((p) => p.lat));
+              const minLng = Math.min(...allPts.map((p) => p.lng));
+              const maxLng = Math.max(...allPts.map((p) => p.lng));
+              const latSpan = Math.max(0.0002, maxLat - minLat);
+              const lngSpan = Math.max(0.0002, maxLng - minLng);
+              const W_SVG = 480;
+              const H_SVG = 260;
+              const PAD = 28;
+              const project = (lat: number, lng: number) => ({
+                x: PAD + ((lng - minLng) / lngSpan) * (W_SVG - PAD * 2),
+                y: H_SVG - PAD - ((lat - minLat) / latSpan) * (H_SVG - PAD * 2),
+              });
+              const polyPoints = poly
+                .map((pt) => {
+                  const s = project(pt.lat, pt.lng);
+                  return `${s.x.toFixed(1)},${s.y.toFixed(1)}`;
+                })
+                .join(" ");
 
-            {/* Plotted Hive Drops */}
-            {spatial.dropPoints.map((dp, idx) => {
-              const px = (dp.xM / Math.max(1, analysis.L)) * (spatial.gridCols * 30);
-              const py = (dp.yM / Math.max(1, analysis.W)) * (spatial.gridRows * 24);
               return (
-                <g key={`drop-${idx}`}>
-                  <circle
-                    cx={px}
-                    cy={py}
-                    r={7}
-                    fill="#0f172a"
-                    stroke="#ffffff"
-                    strokeWidth={2}
+                <div className="space-y-3">
+                  <svg
+                    viewBox={`0 0 ${W_SVG} ${H_SVG}`}
+                    className="w-full max-h-72 rounded-xl border border-border bg-slate-950"
+                  >
+                    <polygon
+                      points={polyPoints}
+                      fill={saturationColor(precisePlacement!.meanFieldSaturationPct)}
+                      fillOpacity={0.22}
+                      stroke="#10b981"
+                      strokeWidth={2}
+                    />
+                    {pads.map((pad) => {
+                      const pos = project(pad.lat, pad.lng);
+                      const rad = ((pad.entranceBearingDeg - 90) * Math.PI) / 180;
+                      const ax = pos.x + Math.cos(rad) * 18;
+                      const ay = pos.y + Math.sin(rad) * 18;
+                      return (
+                        <g key={`gps-pad-${pad.id}`}>
+                          <circle
+                            cx={pos.x}
+                            cy={pos.y}
+                            r={26}
+                            fill={saturationColor(pad.localSaturationPct)}
+                            fillOpacity={0.28}
+                            stroke={saturationColor(pad.localSaturationPct)}
+                            strokeWidth={1.2}
+                            strokeDasharray="3 3"
+                          />
+                          <line
+                            x1={pos.x}
+                            y1={pos.y}
+                            x2={ax}
+                            y2={ay}
+                            stroke="#fbbf24"
+                            strokeWidth={2}
+                          />
+                          <circle
+                            cx={pos.x}
+                            cy={pos.y}
+                            r={7.5}
+                            fill="#ffffff"
+                            stroke="#0f172a"
+                            strokeWidth={2}
+                          />
+                          <text
+                            x={pos.x}
+                            y={pos.y + 3}
+                            textAnchor="middle"
+                            fontSize="8"
+                            fontWeight="bold"
+                            fill="#0f172a"
+                          >
+                            {pad.id}
+                          </text>
+                        </g>
+                      );
+                    })}
+                  </svg>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2 text-xs">
+                    {pads.map((pad) => (
+                      <div
+                        key={`pad-card-${pad.id}`}
+                        className="rounded-xl border border-border bg-background/70 p-2.5 flex items-center justify-between gap-2"
+                      >
+                        <div className="min-w-0">
+                          <div className="font-bold text-foreground">
+                            Pad #{pad.id} · {pad.hivesAllocated} hives
+                          </div>
+                          <div className="font-mono text-[11px] text-muted-foreground truncate">
+                            {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)} · {pad.entranceBearingDeg}° {pad.entranceCompass}
+                          </div>
+                        </div>
+                        <span className="font-mono font-bold text-emerald-700 dark:text-emerald-400 shrink-0">
+                          {pad.localSaturationPct}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              );
+            })()
+          ) : (
+            <svg
+              viewBox={`0 0 ${spatial.gridCols * 30} ${spatial.gridRows * 24}`}
+              className="w-full max-h-72 rounded-xl border border-border bg-slate-950"
+            >
+              {spatial.cells.map((cell) => (
+                <g key={`${cell.col}-${cell.row}`}>
+                  <rect
+                    x={cell.col * 30 + 1}
+                    y={cell.row * 24 + 1}
+                    width={28}
+                    height={22}
+                    rx={3}
+                    fill={saturationColor(cell.saturationPct)}
+                    fillOpacity={0.85}
                   />
                   <text
-                    x={px}
-                    y={py + 3}
+                    x={cell.col * 30 + 15}
+                    y={cell.row * 24 + 15}
                     textAnchor="middle"
-                    fontSize="7"
+                    fontSize="8"
                     fontWeight="bold"
-                    fill="#fbbf24"
+                    fill="#090d16"
                   >
-                    {dp.hives}
+                    {cell.saturationPct}%
                   </text>
                 </g>
-              );
-            })}
-          </svg>
+              ))}
+
+              {/* Plotted Hive Drops */}
+              {spatial.dropPoints.map((dp, idx) => {
+                const px = (dp.xM / Math.max(1, analysis.L)) * (spatial.gridCols * 30);
+                const py = (dp.yM / Math.max(1, analysis.W)) * (spatial.gridRows * 24);
+                return (
+                  <g key={`drop-${idx}`}>
+                    <circle
+                      cx={px}
+                      cy={py}
+                      r={7}
+                      fill="#0f172a"
+                      stroke="#ffffff"
+                      strokeWidth={2}
+                    />
+                    <text
+                      x={px}
+                      y={py + 3}
+                      textAnchor="middle"
+                      fontSize="7"
+                      fontWeight="bold"
+                      fill="#fbbf24"
+                    >
+                      {dp.hives}
+                    </text>
+                  </g>
+                );
+              })}
+            </svg>
+          )}
 
           {spatial.coldSpotPct > 15 && (
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-700 dark:text-rose-300 flex items-start gap-2">

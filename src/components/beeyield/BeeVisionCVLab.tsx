@@ -38,6 +38,14 @@ import {
   evaluateCvAnalysisForHiveFlags,
   syncFrameSenseFlagsToHive,
 } from '@/services/frameSenseHiveFlagService';
+import {
+  exportVerifiedSamplesAsJsonl,
+  loadActiveLearningQueue,
+  maybeEnqueueActiveLearningSample,
+  submitActiveLearningVerification,
+  type ActiveLearningQueueItem,
+  type ActiveLearningVerdict,
+} from '@/services/activeLearningService';
 
 type LabTab = 'scanner' | 'classifier' | 'tracker';
 
@@ -181,6 +189,8 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
   const [trackError, setTrackError] = useState<string | null>(null);
   const [trackResult, setTrackResult] = useState<EntranceTrackResponse | null>(null);
   const [cameraActive, setCameraActive] = useState(false);
+  const [alQueue, setAlQueue] = useState<ActiveLearningQueueItem[]>(() => loadActiveLearningQueue());
+  const [alWashCount, setAlWashCount] = useState<string>('');
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   const mediaStreamRef = useRef<MediaStream | null>(null);
 
@@ -268,9 +278,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         analysis_type: analysisType,
       });
       setScanResult(res);
+      const linkedHive = selectedHiveId ? hives.find((h) => h.id === selectedHiveId) : undefined;
+      const hiveCode = linkedHive
+        ? getHiveDisplayLabel(linkedHive)
+        : selectedHiveId
+          ? `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`
+          : 'Unlinked Hive';
       if (selectedHiveId) {
-        const linkedHive = hives.find((h) => h.id === selectedHiveId);
-        const hiveCode = linkedHive ? getHiveDisplayLabel(linkedHive) : `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`;
         const hiveFlag = evaluateCvAnalysisForHiveFlags({
           hiveId: selectedHiveId,
           hiveCode,
@@ -278,6 +292,19 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           source: 'beevision_cv',
         });
         void syncFrameSenseFlagsToHive(hiveFlag);
+      }
+      const predictedLabel = res.health_classification?.predicted_class || 'unknown';
+      const predictedConf = Number(res.health_classification?.confidence ?? 0.65);
+      const queuedAl = maybeEnqueueActiveLearningSample({
+        sampleId: res.analysis_id || `scan-${Date.now()}`,
+        hiveId: selectedHiveId || 'unlinked-hive',
+        hiveName: hiveCode,
+        predictedLabel,
+        confidence: predictedConf,
+        hasAlert: predictedLabel.toLowerCase() !== 'healthy' || (res.summary?.varroa_count ?? 0) > 0,
+      });
+      if (queuedAl) {
+        setAlQueue(loadActiveLearningQueue());
       }
       setScanHistory((prev) => [
         {
@@ -334,9 +361,13 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           analysis_type: analysisType,
         });
         setScanResult(res);
+      const linkedHive = selectedHiveId ? hives.find((h) => h.id === selectedHiveId) : undefined;
+      const hiveCode = linkedHive
+        ? getHiveDisplayLabel(linkedHive)
+        : selectedHiveId
+          ? `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`
+          : 'Unlinked Hive';
       if (selectedHiveId) {
-        const linkedHive = hives.find((h) => h.id === selectedHiveId);
-        const hiveCode = linkedHive ? getHiveDisplayLabel(linkedHive) : `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`;
         const hiveFlag = evaluateCvAnalysisForHiveFlags({
           hiveId: selectedHiveId,
           hiveCode,
@@ -344,6 +375,19 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           source: 'beevision_cv',
         });
         void syncFrameSenseFlagsToHive(hiveFlag);
+      }
+      const predictedLabel = res.health_classification?.predicted_class || 'unknown';
+      const predictedConf = Number(res.health_classification?.confidence ?? 0.65);
+      const queuedAl = maybeEnqueueActiveLearningSample({
+        sampleId: res.analysis_id || `scan-${Date.now()}`,
+        hiveId: selectedHiveId || 'unlinked-hive',
+        hiveName: hiveCode,
+        predictedLabel,
+        confidence: predictedConf,
+        hasAlert: predictedLabel.toLowerCase() !== 'healthy' || (res.summary?.varroa_count ?? 0) > 0,
+      });
+      if (queuedAl) {
+        setAlQueue(loadActiveLearningQueue());
       }
       } catch {
         remaining.push(item);
@@ -810,7 +854,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               <button
                 type="button"
                 disabled={!scanFile || scanLoading}
-                onClick={handleRunScan}
+                onClick={() => void handleRunScan()}
                 className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 disabled:opacity-50 text-slate-950 font-semibold text-sm transition-colors"
               >
                 {scanLoading ? (
@@ -857,6 +901,82 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   >
                     Sync Now
                   </button>
+                </div>
+              )}
+
+              {/* Phase 4: Active-Learning 1-Tap Farmer Ground-Truth Verification Queue */}
+              {alQueue.length > 0 && (
+                <div className="p-3.5 rounded-xl bg-emerald-500/5 border border-emerald-500/25 space-y-2.5 text-xs">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-bold text-emerald-700 dark:text-emerald-300">
+                      Active-Learning Ground Truth ({alQueue.filter((i) => i.status === 'pending').length} pending)
+                    </span>
+                    {alQueue.some((i) => i.verdict === 'confirmed' || i.verdict === 'false_alarm') && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const jsonl = exportVerifiedSamplesAsJsonl(alQueue);
+                          const blob = new Blob([jsonl], { type: 'application/x-ndjson' });
+                          const url = URL.createObjectURL(blob);
+                          const a = document.createElement('a');
+                          a.href = url;
+                          a.download = `kenyan_verified_active_learning_${Date.now()}.jsonl`;
+                          a.click();
+                          URL.revokeObjectURL(url);
+                        }}
+                        className="px-2.5 py-1 rounded-lg border border-emerald-500/30 bg-background hover:bg-emerald-500/10 font-semibold text-[11px]"
+                      >
+                        Export Phase 2 JSONL
+                      </button>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="number"
+                      min={0}
+                      max={100}
+                      value={alWashCount}
+                      onChange={(e) => setAlWashCount(e.target.value)}
+                      placeholder="Optional COLOSS 300-bee wash mites"
+                      className="flex-1 bg-background border border-border rounded-lg px-2.5 py-1 text-[11px]"
+                    />
+                  </div>
+                  <div className="space-y-2 max-h-48 overflow-y-auto">
+                    {alQueue.slice(0, 4).map((item) => (
+                      <div key={item.sampleId} className="p-2.5 rounded-lg border border-border/70 bg-background/80 space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-semibold text-foreground truncate">
+                            {item.hiveName} · {item.predictedLabel} ({Math.round(item.confidence * 100)}%)
+                          </span>
+                          <span className="text-[10px] uppercase font-bold text-muted-foreground">
+                            {item.status === 'synced' ? 'Synced' : item.status === 'verified_local' ? 'Verified (Local)' : 'Pending'}
+                          </span>
+                        </div>
+                        {item.status === 'pending' && (
+                          <div className="flex flex-wrap gap-1.5">
+                            {(['confirmed', 'false_alarm', 'unsure'] as ActiveLearningVerdict[]).map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                onClick={async () => {
+                                  const mites = alWashCount.trim() ? Number(alWashCount) : null;
+                                  const res = await submitActiveLearningVerification({
+                                    sampleId: item.sampleId,
+                                    verdict: v,
+                                    washMitesPer300Bees: Number.isFinite(mites as number) ? mites : null,
+                                  });
+                                  setAlQueue(res.items);
+                                }}
+                                className="px-2 py-1 rounded-md border border-border hover:border-emerald-500/50 text-[11px] font-semibold capitalize"
+                              >
+                                {v.replace('_', ' ')}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>

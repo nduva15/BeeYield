@@ -9,10 +9,12 @@ import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
 import {
   DEMO_MAKUENI_ORCHARD_POLYGON,
+  computeOptimalEntranceBearing,
   optimizeForagePatternPlacement,
   type ForageOptimizationResult,
 } from "@/lib/foragePlacementOptimizer";
 import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
+import { getScientificCrop } from "@/lib/pollinationScience";
 import {
   DEFAULT_MOA_FILTERS,
   coerceMoaFilters,
@@ -575,17 +577,155 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
         windKmh,
         windFromDeg,
         competingFloraPressure: competingFloraPct / 100,
+        forageFlightRadiusM: res.effectiveDecayLambdaM,
         placementMeanSatPct: res.meanFieldSaturationPct,
         placementColdSpotPct: res.coldSpotPct,
         placementPadCount: res.pads.length,
         placementEntranceBearingDeg: res.pads[0]?.entranceBearingDeg ?? null,
+        precisePlacement: {
+          source: "ceba_ai_optimizer",
+          updatedAtIso: new Date().toISOString(),
+          cropId: res.crop.id,
+          cropName: res.crop.name,
+          hectares: Math.max(0.5, Number(res.hectares.toFixed(2))),
+          acres: Number(res.acres.toFixed(2)),
+          totalHives: res.recommendedTotalHives,
+          framesPerHive,
+          fieldPolygon: targetPolygon,
+          pads: res.pads.map((p) => ({
+            id: p.id,
+            lat: p.lat,
+            lng: p.lng,
+            hivesAllocated: p.hivesAllocated,
+            entranceBearingDeg: p.entranceBearingDeg,
+            entranceCompass: p.entranceCompass,
+            localSaturationPct: p.localSaturationPct,
+            rationale: p.rationale,
+          })),
+          meanFieldSaturationPct: res.meanFieldSaturationPct,
+          coldSpotPct: res.coldSpotPct,
+          effectiveDecayLambdaM: res.effectiveDecayLambdaM,
+          windKmh,
+          windFromDeg,
+          ambientTempC,
+          competingFloraPct,
+        },
       });
       toast.success(
-        `CEBA AI placed ${res.pads.length} pads (${res.recommendedTotalHives} hives) — ${res.meanFieldSaturationPct}% saturation, +${res.yieldProof.yieldLiftPct}% projected yield lift.`
+        `CEBA AI placed ${res.pads.length} pads (${res.recommendedTotalHives} hives) — synced live to Planning, Calcs & Precision Builds (${res.meanFieldSaturationPct}% saturation).`
       );
     },
     [framesPerHive, windKmh, windFromDeg, ambientTempC, competingFloraPct, filteredBlooms, filteredFlights]
   );
+
+  const syncCurrentPlacementToSuite = useCallback(() => {
+    if (field.length < 3 || hives.length === 0) {
+      toast.error("Draw a field polygon (≥3 points) and place at least 1 hive pad first.");
+      return;
+    }
+    if (aiPlacement && aiPlacement.pads.length === hives.length) {
+      saveSharedPollinationContext({
+        cropId: aiPlacement.crop.id,
+        hectares: Math.max(0.5, Math.round(aiPlacement.hectares * 10) / 10),
+        hives: aiPlacement.recommendedTotalHives,
+        framesPerHive,
+        ambientTempC,
+        windKmh,
+        windFromDeg,
+        competingFloraPressure: competingFloraPct / 100,
+        forageFlightRadiusM: aiPlacement.effectiveDecayLambdaM,
+        placementMeanSatPct: aiPlacement.meanFieldSaturationPct,
+        placementColdSpotPct: aiPlacement.coldSpotPct,
+        placementPadCount: aiPlacement.pads.length,
+        placementEntranceBearingDeg: aiPlacement.pads[0]?.entranceBearingDeg ?? null,
+        precisePlacement: {
+          source: "ceba_ai_optimizer",
+          updatedAtIso: new Date().toISOString(),
+          cropId: aiPlacement.crop.id,
+          cropName: aiPlacement.crop.name,
+          hectares: Math.max(0.5, Number(aiPlacement.hectares.toFixed(2))),
+          acres: Number(aiPlacement.acres.toFixed(2)),
+          totalHives: aiPlacement.recommendedTotalHives,
+          framesPerHive,
+          fieldPolygon: field,
+          pads: aiPlacement.pads.map((p) => ({
+            id: p.id,
+            lat: p.lat,
+            lng: p.lng,
+            hivesAllocated: p.hivesAllocated,
+            entranceBearingDeg: p.entranceBearingDeg,
+            entranceCompass: p.entranceCompass,
+            localSaturationPct: p.localSaturationPct,
+            rationale: p.rationale,
+          })),
+          meanFieldSaturationPct: aiPlacement.meanFieldSaturationPct,
+          coldSpotPct: aiPlacement.coldSpotPct,
+          effectiveDecayLambdaM: aiPlacement.effectiveDecayLambdaM,
+          windKmh,
+          windFromDeg,
+          ambientTempC,
+          competingFloraPct,
+        },
+      });
+      toast.success("Synced AI GPS placement to Pollination Planning, Calcs & Precision Builds.");
+      return;
+    }
+
+    const sciCrop = getScientificCrop(cropKey);
+    const areaM2 = polygonAreaM2(field);
+    const hectares = Math.max(0.4, Number((areaM2 / 10_000).toFixed(2)));
+    const acres = Number((areaM2 / 4046.8564).toFixed(2));
+    const entranceBearingDeg = computeOptimalEntranceBearing(windFromDeg);
+    const dirs = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"];
+    const entranceCompass = dirs[Math.round((((entranceBearingDeg % 360) + 360) % 360) / 45) % 8];
+    const approxSatPct = Math.max(35, Math.min(98, Math.round(stats.coveragePct || 75)));
+    const coldSpotPct = Math.max(0, Math.round(100 - approxSatPct));
+
+    saveSharedPollinationContext({
+      cropId: sciCrop.id,
+      hectares,
+      hives: hives.length,
+      framesPerHive,
+      ambientTempC,
+      windKmh,
+      windFromDeg,
+      competingFloraPressure: competingFloraPct / 100,
+      forageFlightRadiusM: sciCrop.decayLambdaM,
+      placementMeanSatPct: approxSatPct,
+      placementColdSpotPct: coldSpotPct,
+      placementPadCount: hives.length,
+      placementEntranceBearingDeg: entranceBearingDeg,
+      precisePlacement: {
+        source: "manual_gps_map",
+        updatedAtIso: new Date().toISOString(),
+        cropId: sciCrop.id,
+        cropName: sciCrop.name,
+        hectares,
+        acres,
+        totalHives: hives.length,
+        framesPerHive,
+        fieldPolygon: field,
+        pads: hives.map((pt, idx) => ({
+          id: idx + 1,
+          lat: pt.lat,
+          lng: pt.lng,
+          hivesAllocated: 1,
+          entranceBearingDeg,
+          entranceCompass,
+          localSaturationPct: approxSatPct,
+          rationale: "Manual GPS hive drop",
+        })),
+        meanFieldSaturationPct: approxSatPct,
+        coldSpotPct,
+        effectiveDecayLambdaM: sciCrop.decayLambdaM,
+        windKmh,
+        windFromDeg,
+        ambientTempC,
+        competingFloraPct,
+      },
+    });
+    toast.success(`Synced ${hives.length} manual GPS hive drops (${acres.toFixed(1)} ac) to Planning, Calcs & Precision Builds.`);
+  }, [field, hives, aiPlacement, cropKey, framesPerHive, ambientTempC, windKmh, windFromDeg, competingFloraPct, stats.coveragePct]);
 
   const loadMakueniDemo = useCallback(() => {
     setCropKey("Mango");
@@ -625,11 +765,23 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
               </p>
             </div>
           </div>
-          {!embedded && (
-            <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Close">
-            <X className="w-4 h-4" />
-          </button>
-          )}
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={syncCurrentPlacementToSuite}
+              disabled={field.length < 3 || hives.length === 0}
+              className="px-3 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold inline-flex items-center gap-1.5 disabled:opacity-40 transition-colors"
+              title="Push exact GPS polygon and hive pads to Pollination Planning, Pollination Calcs, and Precision Builds"
+            >
+              <Sparkles className="w-3.5 h-3.5" />
+              Sync to Planning, Calcs &amp; Precision Build
+            </button>
+            {!embedded && (
+              <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center text-muted-foreground hover:text-foreground" aria-label="Close">
+              <X className="w-4 h-4" />
+            </button>
+            )}
+          </div>
         </div>
 
         <div className="flex items-center gap-2 mb-3 flex-wrap p-3 rounded-xl border border-border bg-muted/20">

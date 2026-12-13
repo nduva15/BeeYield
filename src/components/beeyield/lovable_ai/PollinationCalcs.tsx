@@ -11,6 +11,7 @@ import {
   TrendingUp,
   AlertTriangle,
   Flower2,
+  MapPin,
   Wind,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -41,6 +42,11 @@ import {
 import { IoTColonyHealthStatusCard } from "@/components/beeyield/IoTColonyHealthStatusCard";
 import { computeFrameAccountingLedger } from "@/lib/pollinationCalculations";
 import { FrameAccountingLedgerCard } from "@/components/beeyield/FrameAccountingLedgerCard";
+import {
+  loadSharedPollinationContext,
+  subscribePollinationContext,
+  type PreciseHivePlacementSnapshot,
+} from "@/lib/pollinationPhenologyAndReports";
 
 export default function PollinationCalcs({
   isOpen,
@@ -53,17 +59,41 @@ export default function PollinationCalcs({
   embedded?: boolean;
   onTabChange?: (tab: string, message?: string) => void;
 }) {
+  const initialSharedCtx = useMemo(() => loadSharedPollinationContext(), []);
+  const [precisePlacement, setPrecisePlacement] = useState<PreciseHivePlacementSnapshot | null>(
+    () => initialSharedCtx.precisePlacement
+  );
   const [linkedBloom, setLinkedBloom] = useState<LinkedBloomPhenology | null>(() =>
     getLinkedBloomPhenology()
   );
-  const [cropId, setCropId] = useState(() => getLinkedBloomPhenology()?.cropId || "mango");
-  const [hectares, setHectares] = useState(10);
-  const [currentHives, setCurrentHives] = useState(30);
-  const [framesPerHive, setFramesPerHive] = useState(8);
-  const [ambientTempC, setAmbientTempC] = useState(28);
-  const [windKmh, setWindKmh] = useState(12);
-  const [relativeHumidityPct, setRelativeHumidityPct] = useState(55);
-  const [competingFloraPct, setCompetingFloraPct] = useState(20);
+  const [cropId, setCropId] = useState(
+    () =>
+      initialSharedCtx.precisePlacement?.cropId ||
+      getLinkedBloomPhenology()?.cropId ||
+      initialSharedCtx.cropId ||
+      "mango"
+  );
+  const [hectares, setHectares] = useState(
+    () => initialSharedCtx.precisePlacement?.hectares || initialSharedCtx.hectares || 10
+  );
+  const [currentHives, setCurrentHives] = useState(
+    () => initialSharedCtx.precisePlacement?.totalHives || initialSharedCtx.hives || 30
+  );
+  const [framesPerHive, setFramesPerHive] = useState(
+    () => initialSharedCtx.precisePlacement?.framesPerHive || initialSharedCtx.framesPerHive || 8
+  );
+  const [ambientTempC, setAmbientTempC] = useState(
+    () => initialSharedCtx.precisePlacement?.ambientTempC || initialSharedCtx.ambientTempC || 28
+  );
+  const [windKmh, setWindKmh] = useState(
+    () => initialSharedCtx.precisePlacement?.windKmh || initialSharedCtx.windKmh || 12
+  );
+  const [relativeHumidityPct, setRelativeHumidityPct] = useState(
+    () => initialSharedCtx.relativeHumidityPct || 55
+  );
+  const [competingFloraPct, setCompetingFloraPct] = useState(
+    () => initialSharedCtx.precisePlacement?.competingFloraPct ?? 20
+  );
   const [transportKm, setTransportKm] = useState(45);
   const [hivesPerTruck, setHivesPerTruck] = useState(48);
   const [costPerKm, setCostPerKm] = useState(2.2);
@@ -171,6 +201,30 @@ export default function PollinationCalcs({
     }
   };
 
+  const applyPrecisePlacement = (p: PreciseHivePlacementSnapshot, silent = false) => {
+    setPrecisePlacement(p);
+    setCropId(p.cropId);
+    setHectares(Math.max(0.4, Number(p.hectares.toFixed(1))));
+    setCurrentHives(Math.max(1, p.totalHives));
+    setFramesPerHive(p.framesPerHive);
+    setAmbientTempC(Math.round(p.ambientTempC));
+    setWindKmh(Math.round(p.windKmh));
+    setCompetingFloraPct(Math.round(p.competingFloraPct));
+    if (!silent) {
+      toast.success(
+        `Applied ${p.pads.length} GPS hive pads (${p.totalHives} hives · ${p.meanFieldSaturationPct}% spatial coverage) to calculations.`
+      );
+    }
+  };
+
+  useEffect(() => {
+    return subscribePollinationContext((ctx) => {
+      if (ctx.precisePlacement) {
+        applyPrecisePlacement(ctx.precisePlacement, true);
+      }
+    });
+  }, []);
+
   useEffect(() => {
     return subscribeBloomPollinationSync(() => {
       const latest = getLinkedBloomPhenology();
@@ -198,6 +252,10 @@ export default function PollinationCalcs({
     const effectiveHealthyFrames = Number(
       Math.max(3, framesPerHive * healthGate.healthMultiplier * iotMultiplier).toFixed(1)
     );
+    const spatialCoverageFactor =
+      precisePlacement != null
+        ? Math.min(1, Math.max(0.35, precisePlacement.meanFieldSaturationPct / 100))
+        : 1.0;
     const proof = computeScientificYieldProof({
       crop,
       hectares,
@@ -206,6 +264,7 @@ export default function PollinationCalcs({
       ambientTempC,
       windKmh,
       competingFloraPressure: competingFloraPct / 100,
+      spatialCoverageFactor,
       hiveCostUsd: hiveRentalUsd,
     });
     const hivesPerAcre = Number((currentHives / Math.max(0.5, acres)).toFixed(2));
@@ -251,6 +310,7 @@ export default function PollinationCalcs({
       flight,
       hivesPerAcre,
       framesPerAcre,
+      spatialCoverageFactor,
       proof,
       gap,
       expectedHoneyKg,
@@ -277,6 +337,7 @@ export default function PollinationCalcs({
     bloomStart,
     iotHealth.hasConnectedIoT,
     iotHealth.colonyHealthMultiplier,
+    precisePlacement,
   ]);
 
   const askAi = async () => {
@@ -485,6 +546,54 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             )}
           </div>
         </div>
+
+        {/* Precise Hive Placement Sync Banner (Removes 100%-Symmetry Assumption) */}
+        {precisePlacement && precisePlacement.pads.length > 0 ? (
+          <div className="rounded-2xl border border-emerald-500/35 bg-emerald-500/10 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-start gap-2.5">
+              <MapPin className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+              <div className="text-xs space-y-0.5">
+                <div className="font-bold text-foreground">
+                  Synced with Precise Hive Placement ({precisePlacement.pads.length} GPS pads · {precisePlacement.totalHives} hives · {precisePlacement.hectares} ha)
+                </div>
+                <div className="text-muted-foreground">
+                  Calculations use actual non-symmetrical field coverage (<strong className="text-foreground">{precisePlacement.meanFieldSaturationPct}%</strong> saturation · <strong className="text-foreground">{precisePlacement.coldSpotPct}%</strong> cold spots · λ = {precisePlacement.effectiveDecayLambdaM} m) instead of uniform grid symmetry.
+                </div>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => applyPrecisePlacement(precisePlacement, false)}
+                className="px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
+              >
+                Re-Sync Pads
+              </button>
+              {onTabChange && (
+                <button
+                  type="button"
+                  onClick={() => onTabChange("hive-placement")}
+                  className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground"
+                >
+                  Edit Placement
+                </button>
+              )}
+            </div>
+          </div>
+        ) : onTabChange ? (
+          <div className="rounded-2xl border border-dashed border-border bg-muted/20 px-4 py-3 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-muted-foreground">
+              Currently assuming uniform field coverage (100% spatial symmetry). Place GPS hive pads to factor in real field shape and cold spots.
+            </span>
+            <button
+              type="button"
+              onClick={() => onTabChange("hive-placement")}
+              className="px-3 py-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 font-bold hover:bg-emerald-500/15"
+            >
+              Open Hive Placement Map
+            </button>
+          </div>
+        ) : null}
 
         {/* Live Site Microclimate, Copernicus DEM Topography & Anomaly Guard */}
         <SiteMicroclimateTopographyBanner
