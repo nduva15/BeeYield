@@ -74,7 +74,6 @@ import MarkdownRenderer from "./MarkdownRenderer";
 import BeeDiseasesPage from "./BeeDiseasesPage";
 import PollinationCharts from "./PollinationCharts";
 
-import HarvestCalculator from "./HarvestCalculator";
 import PrecisionDrilldown from "./PrecisionDrilldown";
 import { HivePlacementMap } from "./LazyMaps";
 import BeeFlightTracker from "./BeeFlightTracker";
@@ -603,9 +602,8 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       label: "Yield & pollination",
       items: [
         { label: "Harvest Logs & Verification", icon: Package, onClick: () => setHarvestsOpen(true) },
-        { label: "Harvest Calculator", icon: Calculator, onClick: () => setCalculatorOpen(true) },
         {
-          label: "Honey Yield Projection",
+          label: "Harvest & Yield Projection",
           icon: BarChart3,
           onClick: () => setYieldProjectionOpen(true),
         },
@@ -1085,10 +1083,13 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {diseasesOpen && <BeeDiseasesPage isOpen={diseasesOpen} onClose={() => setDiseasesOpen(false)} />}
       {pollinationOpen && <PollinationCharts isOpen={pollinationOpen} onClose={() => setPollinationOpen(false)} />}
 
-      {calculatorOpen && (
-        <HarvestCalculator
-          isOpen={calculatorOpen}
-          onClose={() => setCalculatorOpen(false)}
+      {(calculatorOpen || yieldProjectionOpen) && (
+        <YieldProjection
+          isOpen={calculatorOpen || yieldProjectionOpen}
+          onClose={() => {
+            setCalculatorOpen(false);
+            setYieldProjectionOpen(false);
+          }}
           onOpenPlanning={() => setPollinationPlanningOpen(true)}
         />
       )}
@@ -1118,7 +1119,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {alertsOpen && <AlertsPage isOpen={alertsOpen} onClose={() => setAlertsOpen(false)} />}
       {moaCompareOpen && <MOACompare isOpen={moaCompareOpen} onClose={() => setMoaCompareOpen(false)} />}
       {varroaSimOpen && <VarroaSimulator isOpen={varroaSimOpen} onClose={() => setVarroaSimOpen(false)} />}
-      {yieldProjectionOpen && <YieldProjection isOpen={yieldProjectionOpen} onClose={() => setYieldProjectionOpen(false)} />}
       {inspectionsOpen && <InspectionsPage isOpen={inspectionsOpen} onClose={() => setInspectionsOpen(false)} />}
       {tasksOpen && <TasksPage isOpen={tasksOpen} onClose={() => setTasksOpen(false)} />}
       {forageZonesOpen && <ForageZonesPage isOpen={forageZonesOpen} onClose={() => setForageZonesOpen(false)} />}

@@ -108,8 +108,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             label: "Yield & pollination",
             items: [
                 { id: 'harvests', label: "Harvest Logs & Verification", icon: Package, onClick: () => onTabChange('harvests') },
-                { id: 'harvest-calculator', label: "Harvest Calculator", icon: Calculator, onClick: () => onTabChange('harvest-calculator') },
-                { id: 'yield-projection', label: "Honey Yield Projection", icon: BarChart3, onClick: () => onTabChange('yield-projection') },
+                { id: 'yield-projection', label: "Harvest & Yield Projection", icon: BarChart3, onClick: () => onTabChange('yield-projection') },
                 { id: 'precision-drilldown', label: "Precision Pollination Drilldown", icon: Target, onClick: () => onTabChange('precision-drilldown') },
                 { id: 'pollination-planning-ai', label: "Pollination Planning", icon: Target, onClick: () => onTabChange('pollination-planning-ai') },
                 { id: 'pollination-calcs', label: "Pollination Calcs", icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
@@ -200,15 +199,15 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 />
 
                 {/* Content Area - Naturally Responsive Fluid Viewport */}
-                <div className="beeyield-dashboard-surface flex-1 overflow-y-auto overscroll-y-contain custom-scrollbar relative bg-muted/15 touch-pan-y">
-                    <div className="w-full max-w-[1440px] mx-auto px-3 sm:px-5 md:px-7 py-3.5 sm:py-5 md:py-6 relative z-10 overflow-x-hidden">
+                <div className="beeyield-dashboard-surface flex-1 overflow-y-auto overflow-x-hidden overscroll-y-contain custom-scrollbar relative bg-muted/15 touch-pan-y">
+                    <div className="w-full max-w-[1440px] mx-auto px-2.5 sm:px-5 md:px-7 py-3 sm:py-5 md:py-6 relative z-10 overflow-x-hidden">
                         {!isAdmin && !hideBanner && <FirstStepsBanner onTabChange={onTabChange} />}
                         <motion.div
                             key={activeTab}
                             initial={{ opacity: 0, y: 6 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ duration: 0.25, ease: [0.16, 1, 0.3, 1] }}
-                            className="w-full max-w-full overflow-x-hidden space-y-5"
+                            className="w-full max-w-full min-w-0 overflow-x-hidden space-y-4 sm:space-y-5"
                         >
                             {children}
                         </motion.div>

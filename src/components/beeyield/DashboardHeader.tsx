@@ -274,8 +274,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         title: "YIELD & POLLINATION",
         items: [
           { id: "harvests", label: "Harvest Logs & Verification", icon: Package },
-          { id: "harvest-calculator", label: "Harvest Calculator", icon: Calculator },
-          { id: "yield-projection", label: "Honey Yield Projection", icon: BarChart3 },
+          { id: "yield-projection", label: "Harvest & Yield Projection", icon: BarChart3 },
           { id: "precision-drilldown", label: "Precision Pollination Drilldown", icon: Target },
           { id: "pollination-planning-ai", label: "Pollination Planning", icon: Target },
           { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },

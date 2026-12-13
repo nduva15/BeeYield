@@ -1592,11 +1592,200 @@ export default function YieldProjection({
         <div className="p-4 sm:p-5 rounded-2xl border border-border/80 bg-card/60 shadow-sm space-y-4">
           <div className="border-b border-border/50 pb-2">
             <h3 className="text-sm font-sans font-bold text-foreground flex items-center gap-1.5">
-              <Calendar className="w-4 h-4 text-honey" /> Availability & Scale Dynamics
+              <Calculator className="w-4 h-4 text-honey" /> Fleet Attrition, Frames &amp; Flow
             </h3>
             <p className="text-xs text-muted-foreground">
-              Live scale mass surplus above hardware tare and active bloom flow window.
+              Realistic colony survival (deaths, weak hives, absconding), frame harvest math &amp; flow dates.
             </p>
+          </div>
+
+          {/* Realistic Colony Attrition & Annual Threshold */}
+          <div className="p-3 rounded-xl border border-rose-500/25 bg-rose-500/5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-foreground flex items-center gap-1.5">
+                <ShieldAlert className="w-3.5 h-3.5 text-rose-600" /> Colony Losses &amp; Threshold
+              </span>
+              <span className="font-mono text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                {calc.effectiveYieldUnits.toFixed(1)} / {calc.totalHives} productive
+              </span>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Dead Hives</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={hivesCount}
+                  value={deadHivesCount}
+                  disabled={selectedHiveId !== "all"}
+                  onChange={(e) => setDeadHivesCount(Math.max(0, Math.min(hivesCount, Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-bold text-rose-600 disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Weak Hives</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={Math.max(0, hivesCount - deadHivesCount)}
+                  value={weakHivesCount}
+                  disabled={selectedHiveId !== "all"}
+                  onChange={(e) => setWeakHivesCount(Math.max(0, Math.min(Math.max(0, hivesCount - deadHivesCount), Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-bold text-amber-600 disabled:opacity-50"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Abscond %</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={80}
+                  value={abscondingRatePct}
+                  onChange={(e) => setAbscondingRatePct(Math.max(0, Math.min(80, Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-bold text-foreground"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Seasons / Year</label>
+                <select
+                  value={seasonsPerYear}
+                  onChange={(e) => setSeasonsPerYear(Number(e.target.value))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-semibold text-foreground"
+                >
+                  <option value={1}>1 Season (Single flow)</option>
+                  <option value={2}>2 Seasons (Kenya Long+Short)</option>
+                  <option value={3}>3 Seasons (Multi-floral)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Low-Harvest Alert (kg/yr)</label>
+                <input
+                  type="number"
+                  step={0.5}
+                  min={1}
+                  max={25}
+                  value={lowHarvestThresholdKgPerYear}
+                  onChange={(e) => setLowHarvestThresholdKgPerYear(Math.max(1, Number(e.target.value) || 5))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-bold text-foreground"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Frame-Based Harvest Calculator Section */}
+          <div className="p-3 rounded-xl border border-border bg-background/70 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-foreground">Frame &amp; Crop Harvest Calc</span>
+              <span className="font-mono text-[11px] text-honey font-bold">
+                Gross {calc.frameGrossKg.toFixed(1)} kg/hive
+              </span>
+            </div>
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Hive / Frame Type</label>
+                <select
+                  value={frameType}
+                  onChange={(e) => {
+                    setFrameType(e.target.value);
+                    const spec = FRAME_TYPES.find((f) => f.name === e.target.value);
+                    if (spec && !isDeviceSynced) setTareWeightKg(spec.defaultTareKg);
+                  }}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  {FRAME_TYPES.map((f) => (
+                    <option key={f.name} value={f.name}>
+                      {f.name} ({f.kgPerFrame}kg)
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Region (Reserve)</label>
+                <select
+                  value={region}
+                  onChange={(e) => setRegion(e.target.value)}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  {Object.entries(REGION_RESERVE_KG).map(([rName, kg]) => (
+                    <option key={rName} value={rName}>
+                      {rName} ({kg}kg)
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Honey Frames</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={20}
+                  value={honeyFramesPerHive}
+                  onChange={(e) => setHoneyFramesPerHive(Math.max(0, Math.min(20, Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Capped Fill %</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={100}
+                  value={frameFillPct}
+                  onChange={(e) => setFrameFillPct(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Extract Loss %</label>
+                <input
+                  type="number"
+                  min={0}
+                  max={25}
+                  value={extractionLossPct}
+                  onChange={(e) => setExtractionLossPct(Math.max(0, Math.min(25, Number(e.target.value) || 0)))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold"
+                />
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 text-xs">
+              <div className="col-span-2">
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Primary Crop / Forage</label>
+                <select
+                  value={crop}
+                  onChange={(e) => setCrop(e.target.value)}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                >
+                  {CROP_OPTIONS.map((c) => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Acres (opt.)</label>
+                <input
+                  type="number"
+                  min={0}
+                  value={acres}
+                  onChange={(e) => setAcres(Math.max(0, Number(e.target.value) || 0))}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-mono font-semibold"
+                />
+              </div>
+            </div>
+            {acres > 0 && (
+              <div className="flex items-center justify-between text-[11px] pt-1 border-t border-border/50 text-muted-foreground">
+                <span>Frames/acre: <strong className="text-foreground">{calc.framesPerAcreStandard}</strong> std</span>
+                <span>Precision reach: <strong className="text-foreground">{calc.framesPerAcrePrecision}</strong> f/ac</span>
+                {onOpenPlanning && (
+                  <button type="button" onClick={onOpenPlanning} className="text-honey font-semibold underline">
+                    Plan Pollination
+                  </button>
+                )}
+              </div>
+            )}
           </div>
 
           {/* Colony Available Date Picker */}
@@ -1726,11 +1915,93 @@ export default function YieldProjection({
         <div className="p-4 sm:p-5 rounded-2xl border border-border/80 bg-card/60 shadow-sm space-y-4">
           <div className="border-b border-border/50 pb-2">
             <h3 className="text-sm font-sans font-bold text-foreground flex items-center gap-1.5">
-              <Scale className="w-4 h-4 text-emerald-600" /> Weight Scale & Data Dynamics
+              <Bug className="w-4 h-4 text-amber-600" /> Anomalies, Weather &amp; IoT Scale
             </h3>
             <p className="text-xs text-muted-foreground">
-              Live load-cell mass, hardware tare compensation, and diurnal nectar influx dynamics.
+              Account for Varroa, drought, pests, disease, pesticides, and live scale/weather vitals.
             </p>
+          </div>
+
+          {/* Biological & Environmental Anomalies Panel */}
+          <div className="p-3 rounded-xl border border-amber-500/30 bg-amber-500/5 space-y-2.5">
+            <div className="flex items-center justify-between text-xs">
+              <span className="font-bold text-foreground flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5 text-amber-600" /> Field Anomaly Modifiers
+              </span>
+              <span className={`font-mono text-[11px] font-bold ${calc.totalAnomalyPenaltyPct > 0 ? "text-rose-600" : "text-emerald-600"}`}>
+                {calc.totalAnomalyPenaltyPct > 0 ? `-${calc.totalAnomalyPenaltyPct}% yield impact` : "No penalty"}
+              </span>
+            </div>
+
+            {/* Varroa Load % */}
+            <div>
+              <div className="flex justify-between items-center text-[11px] mb-0.5">
+                <span className="text-muted-foreground">Varroa Mite Load (300-bee wash %)</span>
+                <span className={`font-mono font-bold ${varroaLoadPct >= 3 ? "text-rose-600" : varroaLoadPct >= 2 ? "text-amber-600" : "text-emerald-600"}`}>
+                  {varroaLoadPct.toFixed(1)}%
+                </span>
+              </div>
+              <input
+                type="range"
+                min={0}
+                max={10}
+                step={0.5}
+                value={varroaLoadPct}
+                onChange={(e) => setVarroaLoadPct(Number(e.target.value))}
+                className="w-full accent-rose-500"
+              />
+            </div>
+
+            {/* Drought & Pest Selectors */}
+            <div className="grid grid-cols-2 gap-2 text-xs">
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Drought / Dearth</label>
+                <select
+                  value={droughtSeverity}
+                  onChange={(e) => setDroughtSeverity(e.target.value as SeverityLevel)}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground"
+                >
+                  <option value="none">None (Normal rains)</option>
+                  <option value="mild">Mild Dry Spell (-25%)</option>
+                  <option value="severe">Severe Drought (-60%)</option>
+                </select>
+              </div>
+              <div>
+                <label className="text-[11px] text-muted-foreground block mb-0.5">Pests / Predators</label>
+                <select
+                  value={pestPressure}
+                  onChange={(e) => setPestPressure(e.target.value as PestPressureLevel)}
+                  className="w-full h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground"
+                >
+                  <option value="none">None / Controlled</option>
+                  <option value="moderate">Moderate SHB/Ants (-15%)</option>
+                  <option value="severe">Severe Raid/Moth (-40%)</option>
+                </select>
+              </div>
+            </div>
+
+            {/* Acute Anomaly Toggles */}
+            <div className="flex flex-wrap gap-1.5 pt-0.5">
+              {[
+                { label: "Brood Disease (-35%)", active: broodDiseaseDetected, toggle: () => setBroodDiseaseDetected((v) => !v) },
+                { label: "Queenless (-45%)", active: queenlessDetected, toggle: () => setQueenlessDetected((v) => !v) },
+                { label: "Pesticide Drift (-45%)", active: pesticideDriftEvent, toggle: () => setPesticideDriftEvent((v) => !v) },
+              ].map((chip) => (
+                <button
+                  key={chip.label}
+                  type="button"
+                  onClick={chip.toggle}
+                  className={`px-2 py-1 rounded-lg text-[11px] font-semibold border transition-all ${
+                    chip.active
+                      ? "bg-rose-600 text-white border-rose-600 shadow-xs"
+                      : "bg-background text-muted-foreground border-border hover:text-foreground"
+                  }`}
+                >
+                  {chip.active ? "● " : "+ "}
+                  {chip.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Temperature Input */}
@@ -1941,50 +2212,108 @@ export default function YieldProjection({
               </span>
             </div>
 
-            {/* 4 Stat Cards */}
+            {/* 4 Realistic Stat Cards */}
             <div className="grid grid-cols-2 gap-2.5 mb-4">
-              <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-xs uppercase font-bold text-muted-foreground block">
-                  Harvest per Hive
+              <div
+                className={`p-3.5 rounded-xl border shadow-sm ${
+                  calc.belowAnnualThreshold
+                    ? "border-rose-500/50 bg-rose-500/10"
+                    : "border-border bg-background/90"
+                }`}
+              >
+                <span className="text-[11px] uppercase font-bold text-muted-foreground block">
+                  Annual Yield / Hive
                 </span>
-                <span className="text-2xl font-sans font-bold text-emerald-600 block my-0.5">
-                  {calc.seasonKg.toFixed(1)} <span className="text-xs font-bold">kg</span>
+                <span
+                  className={`text-2xl font-sans font-bold block my-0.5 ${
+                    calc.belowAnnualThreshold ? "text-rose-600 dark:text-rose-400" : "text-emerald-600"
+                  }`}
+                >
+                  {calc.realisticAnnualPerHiveKg.toFixed(1)} <span className="text-xs font-bold">kg/yr</span>
                 </span>
-                <span className="text-xs text-muted-foreground">
-                  {calc.currentSurplusKg.toFixed(1)}kg on scale + flow
+                <span className="text-[11px] text-muted-foreground">
+                  {calc.belowAnnualThreshold
+                    ? `Below ${lowHarvestThresholdKgPerYear.toFixed(1)}kg threshold!`
+                    : `${calc.realisticAnnualPerActiveHiveKg.toFixed(1)}kg per surviving hive`}
                 </span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-xs uppercase font-bold text-muted-foreground block">
-                  Total Apiary Crop
+                <span className="text-[11px] uppercase font-bold text-muted-foreground block">
+                  Season / Hive (Real)
                 </span>
                 <span className="text-2xl font-sans font-bold text-honey block my-0.5">
-                  {Math.round(calc.totalKg).toLocaleString()}{" "}
-                  <span className="text-xs font-bold">kg</span>
+                  {calc.realisticSeasonPerTotalHiveKg.toFixed(1)} <span className="text-xs font-bold">kg</span>
                 </span>
-                <span className="text-xs text-muted-foreground">{hivesCount} hives total</span>
+                <span className="text-[11px] text-muted-foreground">
+                  P10–P90: {calc.p10SeasonPerHiveKg.toFixed(1)}–{calc.p90SeasonPerHiveKg.toFixed(1)} kg
+                </span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-xs uppercase font-bold text-muted-foreground block">
-                  Scale Inflow Rate
+                <span className="text-[11px] uppercase font-bold text-muted-foreground block">
+                  Total Apiary Crop
                 </span>
-                <span className="text-xl font-sans font-bold text-emerald-600 block my-0.5">
-                  +{calc.dailyDynamicsGainKg.toFixed(2)} <span className="text-xs font-bold">kg/d</span>
+                <span className="text-xl font-sans font-bold text-foreground block my-0.5">
+                  {calc.totalSeasonHarvestKg.toLocaleString()} <span className="text-xs font-bold">kg/szn</span>
                 </span>
-                <span className="text-xs text-muted-foreground">Diurnal data influx</span>
+                <span className="text-[11px] text-muted-foreground">
+                  ~{calc.totalAnnualHarvestKg.toLocaleString()} kg/yr ({calc.effectiveYieldUnits.toFixed(1)}/{calc.totalHives} hives)
+                </span>
               </div>
 
               <div className="p-3.5 rounded-xl border border-border bg-background/90 shadow-sm">
-                <span className="text-xs uppercase font-bold text-muted-foreground block">
-                  Gross Revenue
+                <span className="text-[11px] uppercase font-bold text-muted-foreground block">
+                  Realistic Revenue
                 </span>
                 <span className="text-xl font-sans font-bold text-emerald-600 block my-0.5">
-                  KES {Math.round(calc.revenue).toLocaleString()}
+                  KES {calc.seasonRevenueKes.toLocaleString()}
                 </span>
-                <span className="text-xs text-muted-foreground">@ KES {pricePerKg}/kg</span>
+                <span className="text-[11px] text-muted-foreground">
+                  ~KES {calc.annualRevenueKes.toLocaleString()}/yr @ {pricePerKg}
+                </span>
               </div>
+            </div>
+
+            {/* Active Anomalies & Losses Breakdown */}
+            <div className="mb-4 p-3 rounded-xl border border-border bg-background/80 space-y-2">
+              <div className="flex items-center justify-between text-xs">
+                <span className="font-bold text-foreground flex items-center gap-1.5">
+                  <AlertTriangle className="w-3.5 h-3.5 text-amber-600" />
+                  Active Anomalies &amp; Attrition ({calc.anomalies.length})
+                </span>
+                <span className="text-[11px] font-mono text-muted-foreground">
+                  Reserve: {calc.reserveHeldBackKg}kg · Loss: {extractionLossPct}%
+                </span>
+              </div>
+              {calc.anomalies.length === 0 ? (
+                <p className="text-[11px] text-emerald-700 dark:text-emerald-400">
+                  No active biological, mortality, or severe weather anomalies logged. Ethical 50/50 reserve and {extractionLossPct}% extraction loss still applied.
+                </p>
+              ) : (
+                <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
+                  {calc.anomalies.map((a) => (
+                    <div
+                      key={a.id}
+                      className={`p-2 rounded-lg border text-[11px] ${
+                        a.severity === "critical"
+                          ? "border-rose-500/35 bg-rose-500/10"
+                          : a.severity === "warning"
+                            ? "border-amber-500/35 bg-amber-500/10"
+                            : "border-border bg-muted/40"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2 font-bold text-foreground">
+                        <span>{a.label}</span>
+                        <span className={a.severity === "critical" ? "text-rose-600" : "text-amber-700 dark:text-amber-300"}>
+                          -{a.penaltyPct}%
+                        </span>
+                      </div>
+                      <p className="text-muted-foreground mt-0.5">{a.mitigation}</p>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Daily Cumulative Extraction Curve */}
@@ -2030,20 +2359,51 @@ export default function YieldProjection({
             </div>
           </div>
 
-          {/* Scale Telemetry Dynamics Transparency Panel (Zero Synthetic Math) */}
+          {/* Realistic Math & 50/50 Ethical Reserve Transparency Panel */}
           <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-muted-foreground space-y-1.5">
             <span className="font-bold text-emerald-700 dark:text-emerald-400 text-xs block flex items-center gap-1.5">
-              <Scale className="w-3.5 h-3.5 text-emerald-600" /> Direct Weight Scale Dynamics (Zero Synthetic Math)
+              <ShieldCheck className="w-3.5 h-3.5 text-emerald-600" /> Realistic Ethical Formula Breakdown
             </span>
             <p className="leading-relaxed text-foreground/90">
-              <strong>Scale Projection</strong> = <strong>Current Scale Surplus</strong> ({calc.currentSurplusKg.toFixed(1)} kg) + (<strong>Diurnal Scale Influx</strong> +{calc.dailyDynamicsGainKg.toFixed(2)} kg/d × <strong>{calc.effectiveFlowDays} Flow Days</strong>) = <strong>{calc.seasonKg.toFixed(1)} kg / colony</strong> (<strong>{Math.round(calc.totalKg).toLocaleString()} kg Apiary Total</strong>).
+              <strong>Gross</strong> ({calc.blendedGrossPerHiveKg.toFixed(1)} kg) → <strong>50/50 Ethical Cap</strong> ({calc.ethicalCapPerHiveKg.toFixed(1)} kg after {calc.reserveHeldBackKg} kg reserve) → <strong>Anomalies</strong> (×{calc.anomalyMultiplier.toFixed(2)}) → <strong>−{extractionLossPct}% Extraction</strong> = <strong>{calc.realisticSeasonPerActiveHiveKg.toFixed(1)} kg/active hive</strong>.
             </p>
             <p className="text-xs text-muted-foreground">
-              Direct data from weight scales: Gross scale mass ({scaleWeightKg.toFixed(1)} kg) minus hardware tare ({tareWeightKg.toFixed(1)} kg). Completely driven by load-cell sensor measurements and diurnal hive dynamics with zero synthetic multipliers.
+              Diluted across {calc.totalHives} registered hives ({calc.deadHivesCount} dead, {calc.weakHivesCount} weak, {abscondingRatePct}% absconding): <strong>{calc.realisticSeasonPerTotalHiveKg.toFixed(2)} kg/hive/season</strong> · <strong>{calc.realisticAnnualPerHiveKg.toFixed(2)} kg/hive/year</strong>.
             </p>
           </div>
         </div>
       </div>
+
+      {/* Ceba AI Deep Forecast Drawer (from unified Harvest Calculator) */}
+      {aiOpen && (
+        <div className="p-4 sm:p-5 rounded-2xl border border-amber-500/35 bg-card/80 shadow-sm space-y-3">
+          <div className="flex items-center justify-between border-b border-border/60 pb-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-amber-500" />
+              <h3 className="text-sm font-bold text-foreground">
+                Ceba AI Realistic Harvest &amp; Survival Assessment
+              </h3>
+            </div>
+            <button
+              type="button"
+              onClick={() => setAiOpen(false)}
+              className="p-1 rounded-lg hover:bg-muted text-muted-foreground"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+          {aiLoading && !aiText ? (
+            <div className="flex items-center gap-2 text-xs text-muted-foreground py-4">
+              <Loader2 className="w-4 h-4 animate-spin text-amber-500" />
+              Running realistic mortality, anomaly &amp; ethical reserve assessment...
+            </div>
+          ) : (
+            <div className="prose prose-sm dark:prose-invert max-w-none text-xs">
+              <MarkdownRenderer content={aiText} />
+            </div>
+          )}
+        </div>
+      )}
 
       {/* --- ENHANCED HISTORY SECTION: USER APIARIES & DEVICE-LINKED HIVES --- */}
       <div className="p-4 sm:p-5 rounded-2xl border border-border/80 bg-card/60 shadow-sm space-y-4">
@@ -2321,7 +2681,7 @@ export default function YieldProjection({
                             {/* Live/Latest Telemetry Readings Snapshot */}
                             {hive.latestMeasurement && (
                               <div className="mb-2.5">
-                                <div className="grid grid-cols-4 gap-1.5 text-center">
+                                <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-center">
                                   <div className="p-1.5 rounded-lg bg-background border border-border/70">
                                     <span className="text-xs text-muted-foreground block">
                                       Temp

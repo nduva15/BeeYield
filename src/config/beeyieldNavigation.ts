@@ -199,11 +199,11 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
       },
       {
         id: 'yield-projection',
-        label: 'Honey Yield Projection',
-        description: 'Seasonal honey harvest forecasting & batch planning',
+        label: 'Harvest & Yield Projection',
+        description: 'Unified realistic harvest calculator, mortality/anomaly adjustments & annual yield forecasting',
         icon: BarChart3,
         aliases: ['harvest-calculator', 'bee-calculator', 'yield-predict'],
-        keywords: ['forecast', 'kg', 'harvest', 'projection'],
+        keywords: ['forecast', 'kg', 'harvest', 'projection', 'calculator', 'mortality', 'anomaly'],
       },
       {
         id: 'pollination-analytics',
