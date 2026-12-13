@@ -647,7 +647,10 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
             provider: 'google',
             options: {
                 redirectTo: callbackUrl,
-                queryParams: { access_type: 'offline', prompt: 'select_account' },
+                queryParams: {
+                    access_type: 'offline',
+                    prompt: resolvedIntent === 'signup' ? 'select_account consent' : 'select_account',
+                },
             },
         });
         return { error };

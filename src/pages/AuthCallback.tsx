@@ -1,9 +1,10 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Loader2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { SUPER_ADMIN_EMAIL } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
+import { GoogleDataConsentModal } from '@/components/auth/GoogleDataConsentModal';
 import { ensureProfileForUser, hasProfileForUser } from '@/lib/profileSync';
 import { clearAuthRedirectState, getLoginPathForBackend, readAuthCallbackState } from '@/lib/authRedirect';
 import { consumeGoogleIdTokenFromHash } from '@/lib/googleAuth';
@@ -17,9 +18,217 @@ import { setBeeYieldPendingOnboarding } from '@/lib/beeyieldOnboarding';
  * Always auto-provisions shop & beeyield platform profiles so Google sign-up and sign-in
  * create the user's account and sign them in seamlessly.
  */
+interface PendingGoogleConsent {
+    activeClient: any;
+    session: any;
+    user: any;
+    storedBackend: 'shop' | 'beeyield' | 'ceba';
+    callbackState: {
+        backend: 'shop' | 'beeyield' | 'ceba';
+        returnTo?: string;
+        intent?: 'login' | 'signup';
+        requireMetadata?: Record<string, any>;
+    };
+    profileExists: boolean;
+    isNewAccount: boolean;
+    isEmailVerificationFlow: boolean;
+    shouldCreatePlatformProfile: boolean;
+}
+
 const AuthCallback = () => {
     const navigate = useNavigate();
     const handledRef = useRef(false);
+    const [pendingConsent, setPendingConsent] = useState<PendingGoogleConsent | null>(null);
+    const [consentBusy, setConsentBusy] = useState(false);
+
+    const finalizeAuthenticatedSession = useCallback(async (
+        ctx: PendingGoogleConsent,
+        acceptedGoogleConsent = false,
+    ) => {
+        const {
+            activeClient,
+            session,
+            user,
+            storedBackend,
+            callbackState,
+            profileExists,
+            isNewAccount,
+            isEmailVerificationFlow,
+            shouldCreatePlatformProfile,
+        } = ctx;
+
+        if (user) {
+            if (isNewAccount && user.email) {
+                void notifySignupEmails({
+                    email: user.email,
+                    fullName: user.user_metadata?.full_name || user.user_metadata?.name || '',
+                    phone: user.user_metadata?.phone || '',
+                    country: user.user_metadata?.country || '',
+                    source: `${storedBackend}_oauth`,
+                    emailConfirmed: true,
+                });
+            }
+
+            const targetRole = storedBackend === 'ceba'
+                ? (user.user_metadata?.role === 'super_admin' ? 'super_admin' : 'admin')
+                : storedBackend === 'beeyield'
+                    ? 'professional'
+                    : 'user';
+
+            const metadataUpdates: Record<string, any> = {};
+            const isSuperAdmin = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+
+            if (acceptedGoogleConsent) {
+                metadataUpdates.google_data_consent_accepted = true;
+                metadataUpdates.google_data_consent_accepted_at = new Date().toISOString();
+            }
+
+            if (!isSuperAdmin) {
+                if (user.user_metadata?.email_verification_pending === true) {
+                    metadataUpdates.email_verification_pending = false;
+                    metadataUpdates.email_verified_at = new Date().toISOString();
+                }
+                if (user.user_metadata?.auth_backend !== storedBackend) {
+                    metadataUpdates.auth_backend = storedBackend;
+                }
+                const activeFlag = `${storedBackend}_active`;
+                if (user.user_metadata?.[activeFlag] !== true) {
+                    metadataUpdates[activeFlag] = true;
+                }
+                if (
+                    !user.user_metadata?.role
+                    || (
+                        storedBackend === 'ceba'
+                        && shouldCreatePlatformProfile
+                        && user.user_metadata.role !== 'super_admin'
+                        && user.user_metadata.role !== 'admin'
+                    )
+                ) {
+                    metadataUpdates.role = targetRole;
+                }
+                if (callbackState.requireMetadata) {
+                    Object.entries(callbackState.requireMetadata).forEach(([key, value]) => {
+                        if (user.user_metadata?.[key] !== value) {
+                            metadataUpdates[key] = value;
+                        }
+                    });
+                }
+            }
+
+            let activeUser = user;
+            if (Object.keys(metadataUpdates).length > 0) {
+                try {
+                    const { data: updatedData } = await activeClient.auth.updateUser({
+                        data: { ...user.user_metadata, ...metadataUpdates },
+                    });
+                    if (updatedData?.user) {
+                        activeUser = updatedData.user;
+                    }
+                } catch (metaErr) {
+                    console.warn('Non-fatal metadata sync warning:', metaErr);
+                }
+            }
+
+            if (!profileExists || callbackState.intent === 'signup') {
+                const { error: profileError } = await ensureProfileForUser(
+                    activeClient,
+                    storedBackend,
+                    activeUser,
+                    {
+                        onlyIfMissing: callbackState.intent !== 'signup',
+                        role: targetRole,
+                    },
+                );
+
+                if (profileError) {
+                    console.warn('Client profile upsert warning (trigger fallback active):', profileError);
+                }
+            }
+
+            if (isNewAccount && activeUser.email) {
+                const displayName =
+                    activeUser.user_metadata?.full_name
+                    || activeUser.user_metadata?.name
+                    || [activeUser.user_metadata?.first_name, activeUser.user_metadata?.last_name]
+                        .filter(Boolean)
+                        .join(' ')
+                    || '';
+                void notifySignupEmails({
+                    email: activeUser.email,
+                    fullName: displayName,
+                    source: storedBackend,
+                    emailConfirmed: true,
+                });
+            }
+
+            if (storedBackend === 'beeyield' && session.access_token && session.refresh_token) {
+                try {
+                    const { supabase: knowledgeSupabase } = await import('@/integrations/supabase/client');
+                    if (knowledgeSupabase?.auth) {
+                        await knowledgeSupabase.auth.setSession({
+                            access_token: session.access_token,
+                            refresh_token: session.refresh_token,
+                        });
+                    }
+                } catch (syncErr) {
+                    console.warn('Non-fatal BeeYield dashboard session sync warning:', syncErr);
+                }
+            }
+
+            if (isNewAccount && storedBackend === 'beeyield') {
+                setBeeYieldPendingOnboarding({ step: 'profile', email: activeUser.email || undefined });
+            }
+        }
+
+        const fullName = (user?.user_metadata?.full_name || user?.user_metadata?.name) ||
+            (user?.user_metadata?.first_name ? `${user.user_metadata.first_name} ${user.user_metadata.last_name || ''}`.trim() : null) ||
+            'there';
+
+        toast.success(
+            isEmailVerificationFlow
+                ? `Email verified! Welcome, ${fullName}!`
+                : isNewAccount
+                    ? `Account created! Welcome, ${fullName}!`
+                    : `Welcome back, ${fullName}!`
+        );
+
+        const returnTo =
+            isNewAccount && storedBackend === 'beeyield' && (!callbackState.returnTo || callbackState.returnTo === '/')
+                ? '/beeyield-dashboard'
+                : (callbackState.returnTo || '/');
+        clearAuthRedirectState();
+
+        // Allow AuthContext onAuthStateChange listener to propagate before routing
+        setTimeout(() => {
+            navigate(returnTo, { replace: true });
+        }, 350);
+    }, [navigate]);
+
+    const handleAllowGoogleConsent = async () => {
+        if (!pendingConsent) return;
+        setConsentBusy(true);
+        try {
+            await finalizeAuthenticatedSession(pendingConsent, true);
+        } catch (err: any) {
+            console.error('Failed to finalize Google consent:', err);
+            toast.error('Could not complete sign-up', { description: err?.message });
+            setConsentBusy(false);
+        }
+    };
+
+    const handleCancelGoogleConsent = async () => {
+        if (!pendingConsent) return;
+        setConsentBusy(true);
+        try {
+            await pendingConsent.activeClient.auth.signOut();
+        } catch {
+            // Non-blocking
+        }
+        clearAuthRedirectState();
+        setPendingConsent(null);
+        toast.info('Google sign-up cancelled. No account data was shared with BeeYield.');
+        navigate(getLoginPathForBackend(pendingConsent.storedBackend), { replace: true });
+    };
 
     useEffect(() => {
         if (handledRef.current) return;
@@ -177,147 +386,52 @@ const AuthCallback = () => {
                             return;
                         }
 
-                        if (isNewAccount && user.email) {
-                            void notifySignupEmails({
-                                email: user.email,
-                                fullName: user.user_metadata?.full_name || user.user_metadata?.name || '',
-                                phone: user.user_metadata?.phone || '',
-                                country: user.user_metadata?.country || '',
-                                source: `${storedBackend}_oauth`,
-                                emailConfirmed: true,
-                            });
+                        const isGoogleAuth =
+                            Boolean(googleOidc)
+                            || String(user.app_metadata?.provider || '').toLowerCase() === 'google'
+                            || (Array.isArray(user.identities) && user.identities.some((i: any) => i?.provider === 'google'));
+
+                        const needsGoogleDataConsent =
+                            isGoogleAuth
+                            && !isEmailVerificationFlow
+                            && (isNewAccount || callbackState.intent === 'signup')
+                            && user.user_metadata?.google_data_consent_accepted !== true;
+
+                        const pendingCtx: PendingGoogleConsent = {
+                            activeClient,
+                            session,
+                            user,
+                            storedBackend,
+                            callbackState,
+                            profileExists: profileStatus.exists,
+                            isNewAccount,
+                            isEmailVerificationFlow,
+                            shouldCreatePlatformProfile,
+                        };
+
+                        if (needsGoogleDataConsent) {
+                            setPendingConsent(pendingCtx);
+                            return;
                         }
 
-                        const targetRole = storedBackend === 'ceba'
-                            ? (user.user_metadata?.role === 'super_admin' ? 'super_admin' : 'admin')
-                            : storedBackend === 'beeyield'
-                                ? 'professional'
-                                : 'user';
-
-                        // Build metadata updates (also fires the SECURITY DEFINER Postgres trigger
-                        // on auth.users to guarantee shop_profiles / beeyield_profiles creation).
-                        const metadataUpdates: Record<string, any> = {};
-                        const isSuperAdmin = user.email?.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
-
-                        if (!isSuperAdmin) {
-                            if (user.user_metadata?.email_verification_pending === true) {
-                                metadataUpdates.email_verification_pending = false;
-                                metadataUpdates.email_verified_at = new Date().toISOString();
-                            }
-                            if (user.user_metadata?.auth_backend !== storedBackend) {
-                                metadataUpdates.auth_backend = storedBackend;
-                            }
-                            const activeFlag = `${storedBackend}_active`;
-                            if (user.user_metadata?.[activeFlag] !== true) {
-                                metadataUpdates[activeFlag] = true;
-                            }
-                            if (
-                                !user.user_metadata?.role
-                                || (
-                                    storedBackend === 'ceba'
-                                    && shouldCreatePlatformProfile
-                                    && user.user_metadata.role !== 'super_admin'
-                                    && user.user_metadata.role !== 'admin'
-                                )
-                            ) {
-                                metadataUpdates.role = targetRole;
-                            }
-                            if (callbackState.requireMetadata) {
-                                Object.entries(callbackState.requireMetadata).forEach(([key, value]) => {
-                                    if (user.user_metadata?.[key] !== value) {
-                                        metadataUpdates[key] = value;
-                                    }
-                                });
-                            }
-                        }
-
-                        let activeUser = user;
-                        if (Object.keys(metadataUpdates).length > 0) {
-                            try {
-                                const { data: updatedData } = await activeClient.auth.updateUser({
-                                    data: { ...user.user_metadata, ...metadataUpdates },
-                                });
-                                if (updatedData?.user) {
-                                    activeUser = updatedData.user;
-                                }
-                            } catch (metaErr) {
-                                console.warn('Non-fatal metadata sync warning:', metaErr);
-                            }
-                        }
-
-                        if (!profileStatus.exists || callbackState.intent === 'signup') {
-                            const { error: profileError } = await ensureProfileForUser(
-                                activeClient,
-                                storedBackend,
-                                activeUser,
-                                {
-                                    onlyIfMissing: callbackState.intent !== 'signup',
-                                    role: targetRole,
-                                },
-                            );
-
-                            if (profileError) {
-                                console.warn('Client profile upsert warning (trigger fallback active):', profileError);
-                            }
-                        }
-
-                        if (isNewAccount && activeUser.email) {
-                            const displayName =
-                                activeUser.user_metadata?.full_name
-                                || activeUser.user_metadata?.name
-                                || [activeUser.user_metadata?.first_name, activeUser.user_metadata?.last_name]
-                                    .filter(Boolean)
-                                    .join(' ')
-                                || '';
-                            void notifySignupEmails({
-                                email: activeUser.email,
-                                fullName: displayName,
-                                source: storedBackend,
-                                emailConfirmed: true,
-                            });
-                        }
-
-                        if (storedBackend === 'beeyield' && session.access_token && session.refresh_token) {
-                            try {
-                                const { supabase: knowledgeSupabase } = await import('@/integrations/supabase/client');
-                                if (knowledgeSupabase?.auth) {
-                                    await knowledgeSupabase.auth.setSession({
-                                        access_token: session.access_token,
-                                        refresh_token: session.refresh_token,
-                                    });
-                                }
-                            } catch (syncErr) {
-                                console.warn('Non-fatal BeeYield dashboard session sync warning:', syncErr);
-                            }
-                        }
-
-                        if (isNewAccount && storedBackend === 'beeyield') {
-                            setBeeYieldPendingOnboarding({ step: 'profile', email: activeUser.email || undefined });
-                        }
+                        await finalizeAuthenticatedSession(pendingCtx, false);
+                        return;
                     }
 
-                    const fullName = (user?.user_metadata?.full_name || user?.user_metadata?.name) ||
-                        (user?.user_metadata?.first_name ? `${user.user_metadata.first_name} ${user.user_metadata.last_name || ''}`.trim() : null) ||
-                        'there';
-
-                    toast.success(
-                        isEmailVerificationFlow
-                            ? `Email verified! Welcome, ${fullName}!`
-                            : isNewAccount
-                                ? `Account created! Welcome, ${fullName}!`
-                                : `Welcome back, ${fullName}!`
+                    await finalizeAuthenticatedSession(
+                        {
+                            activeClient,
+                            session,
+                            user,
+                            storedBackend,
+                            callbackState,
+                            profileExists: true,
+                            isNewAccount: false,
+                            isEmailVerificationFlow,
+                            shouldCreatePlatformProfile: true,
+                        },
+                        false,
                     );
-
-                    const returnTo =
-                        isNewAccount && storedBackend === 'beeyield' && (!callbackState.returnTo || callbackState.returnTo === '/')
-                            ? '/beeyield-dashboard'
-                            : (callbackState.returnTo || '/');
-                    clearAuthRedirectState();
-
-                    // Allow AuthContext onAuthStateChange listener to propagate before routing
-                    setTimeout(() => {
-                        navigate(returnTo, { replace: true });
-                    }, 350);
                 } else {
                     console.warn('No session found after callback');
                     clearAuthRedirectState();
@@ -335,15 +449,40 @@ const AuthCallback = () => {
         };
 
         handleAuthCallback();
-    }, [navigate]);
+    }, [navigate, finalizeAuthenticatedSession]);
+
+    const consentName =
+        pendingConsent?.user?.user_metadata?.full_name
+        || pendingConsent?.user?.user_metadata?.name
+        || '';
+    const consentEmail = pendingConsent?.user?.email || '';
+    const consentAvatar =
+        pendingConsent?.user?.user_metadata?.avatar_url
+        || pendingConsent?.user?.user_metadata?.picture
+        || null;
 
     return (
         <BeeYieldPageShell className="min-h-screen flex items-center justify-center bg-background m-0">
             <div className="text-center space-y-4">
                 <Loader2 className="h-12 w-12 animate-spin text-primary mx-auto" />
-                <h2 className="text-xl font-semibold">Signing you in...</h2>
-                <p className="text-muted-foreground">Setting up your account...</p>
+                <h2 className="text-xl font-semibold">
+                    {pendingConsent ? 'Confirm Google data access' : 'Signing you in...'}
+                </h2>
+                <p className="text-muted-foreground">
+                    {pendingConsent
+                        ? 'Review the profile details shared with BeeYield to finish creating your account.'
+                        : 'Setting up your account...'}
+                </p>
             </div>
+            <GoogleDataConsentModal
+                open={Boolean(pendingConsent)}
+                name={consentName}
+                email={consentEmail}
+                avatarUrl={consentAvatar}
+                busy={consentBusy}
+                onAllow={() => void handleAllowGoogleConsent()}
+                onCancel={() => void handleCancelGoogleConsent()}
+            />
         </BeeYieldPageShell>
     );
 };

@@ -1,129 +1,83 @@
 import { useState, useMemo } from "react";
-import { X, Calculator, Sparkles, Loader2, Target } from "lucide-react";
+import {
+  X,
+  Calculator,
+  Sparkles,
+  Loader2,
+  ShieldAlert,
+  FlaskConical,
+  Sprout,
+} from "lucide-react";
 import { toast } from "sonner";
 import MarkdownRenderer from "./MarkdownRenderer";
 import { FLORAGE } from "./FloragePage";
+import {
+  SCIENTIFIC_CROPS,
+  computeScientificYieldProof,
+  getScientificCrop,
+  type ScientificCropSpec,
+  type YieldProofResult,
+} from "@/lib/pollinationScience";
 
-// Florage-weighted precision pollination model.
-//
-// Required hives (precision) =
-//   (acreage_m² / single_hive_effective_area) × florageDeficitFactor × cropDemandFactor
-//
-// where:
-//   single_hive_effective_area = π × radius² × florageMultiplier × activityMultiplier
-//   florageMultiplier         = avg(nectar+pollen score)/10  (limits effective foraging)
-//   activityMultiplier        = expectedBpm / 100  (compared to baseline 100 bees/min)
-//   cropDemandFactor          = crop-specific multiplier (almonds 1.5, blueberries 1.3, …)
-//
-// Contract baseline (industry stocking density) shown alongside for comparison.
-
-const CROP_DATA: Record<
-  string,
-  { radius: number; contractPerAc: number; demand: number; setBoost: number }
-> = {
-  Almonds: { radius: 800, contractPerAc: 2.0, demand: 1.5, setBoost: 0.85 },
-  Apples: { radius: 600, contractPerAc: 1.0, demand: 1.2, setBoost: 0.7 },
-  Blueberries: { radius: 500, contractPerAc: 3.0, demand: 1.3, setBoost: 0.75 },
-  Avocado: { radius: 700, contractPerAc: 2.5, demand: 1.2, setBoost: 0.65 },
-  Sunflower: { radius: 1200, contractPerAc: 1.0, demand: 0.8, setBoost: 0.6 },
-  Coffee: { radius: 600, contractPerAc: 1.5, demand: 0.7, setBoost: 0.3 },
-  Mango: { radius: 700, contractPerAc: 1.5, demand: 1.0, setBoost: 0.55 },
-  Macadamia: { radius: 800, contractPerAc: 4.0, demand: 1.4, setBoost: 0.8 },
-  Sidr: { radius: 1500, contractPerAc: 0.5, demand: 0.5, setBoost: 0.2 },
-  Watermelon: { radius: 700, contractPerAc: 1.0, demand: 1.1, setBoost: 0.9 },
-  Strawberry: { radius: 400, contractPerAc: 1.5, demand: 1.0, setBoost: 0.3 },
-  Canola: { radius: 1500, contractPerAc: 0.5, demand: 0.6, setBoost: 0.25 },
-};
-
-function generateAutonomousPollinationPlan({
+function generateScientificPollinationPlan({
   crop,
   acres,
   region,
-  expectedBpm,
-  selectedFlorage,
-  calcs,
-  radius,
+  framesPerHive,
+  ambientTempC,
+  windKmh,
+  competingFloraPct,
+  selectedBuffers,
+  proof,
 }: {
-  crop: string;
+  crop: ScientificCropSpec;
   acres: number;
   region: string;
-  expectedBpm: number;
-  selectedFlorage: string[];
-  calcs: {
-    acreM2: number;
-    singleHiveArea: number;
-    precisionHives: number;
-    contractHives: number;
-    expectedSet: number;
-    yieldUplift: number;
-    florageMult: number;
-    activityMult: number;
-  };
-  radius: number;
+  framesPerHive: number;
+  ambientTempC: number;
+  windKmh: number;
+  competingFloraPct: number;
+  selectedBuffers: string[];
+  proof: YieldProofResult;
 }): string {
-  const hectareArea = (acres * 0.404686).toFixed(1);
-  const hivesSaved = Math.max(0, calcs.contractHives - calcs.precisionHives);
-  const dropSpacing = Math.round(radius * 1.15);
-  const estYieldKg = Math.round(acres * 1750);
-  const estSavingsUsd = hivesSaved * 65;
-  const estRevenueUsd = Math.round(acres * 320);
+  const ha = (acres * 0.404686).toFixed(1);
+  const dropSpacing = Math.round(crop.decayLambdaM * 1.45);
+  const totalCost = proof.hiveInvestmentUsd;
 
-  return `### 🐝 Florage-Weighted Precision Pollination Plan: ${crop}
+  return `### Scientific Pollination Deployment Plan: ${crop.name} (${crop.scientificName})
 
-**Target Region**: ${region} | **Total Field Area**: ${acres} acres (${hectareArea} ha)  
-**Precision Stocking Density**: **${calcs.precisionHives} hives** (Industry Baseline: ${calcs.contractHives} hives — saving **${hivesSaved} hives** via spatial precision)  
-**Expected Fruit/Seed Set**: **${(calcs.expectedSet * 100).toFixed(0)}%** | **Projected Yield Uplift**: **+${calcs.yieldUplift.toFixed(0)}%** vs unmanaged baseline  
-**Active Multipliers**: Florage Diversity: **${calcs.florageMult.toFixed(2)}×** | Foraging Activity: **${calcs.activityMult.toFixed(2)}×** (${expectedBpm} bees/min)  
+**Region**: ${region} | **Area**: ${acres} acres (${ha} ha) | **Colony Grade**: ${framesPerHive} frames/hive  
+**Klein et al. (2007) Pollination Dependency ($D$)**: **${crop.dependencyD}** (${crop.dependencyTier}) | **Reference**: *${crop.citation}*  
+**Recommended Stocking (≥90% Stigmatic Saturation)**: **${proof.optimalHivesFor90Saturation} hives** (${(proof.optimalHivesFor90Saturation / Math.max(0.1, acres * 0.404686)).toFixed(1)} hives/ha)  
+**Projected Yield Lift**: **+${proof.yieldLiftPct}%** (95% ecological CI: **+${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%**; **+${proof.totalYieldGainKg.toLocaleString()} kg** total crop gain)  
+**Biophysical Modifiers**: Thermal $\\eta_T$ = **${proof.etaTemp}** (${ambientTempC}°C) · Wind $\\eta_W$ = **${proof.etaWind}** (${windKmh} km/h) · Floral Competition $\\eta_C$ = **${proof.etaCompetition}** (${competingFloraPct}% simultaneous weed bloom)
 
 ---
 
-#### 1. Hive Deployment Schedule & Spatial Geometry
-* **Deployment Timing**: Introduce colonies when target bloom reaches **10%–15% King Bloom** (for fruit/nut trees) or **15%–20% open flowers** (for row crops).
-  * *Operational Rationale*: Introducing too early causes foraging scouting bees to lock onto competing ground vegetation (e.g. wild mustard, dandelions). Introducing after 25% bloom sacrifices primary king-bloom fruit sizing.
-* **Spatial Layout (Perimeter Buffer + Staggered Grid Drops)**:
-  * Distribute hives in groups of **8–12 colonies** spaced **${dropSpacing} meters apart** along field access alleys and protected margins.
-  * **Entrance Orientation**: Face flight entrances **East / South-East (110°–125°)** to capture early morning sunlight; stimulates foragers to commence flight 30–45 minutes earlier each morning.
-  * **Microclimate Buffer**: Elevate hives 20 cm off bare earth on pallets; position behind natural windbreaks to shield hive entrances from prevailing gusts exceeding 20 km/h.
-  * **Clean Water Provisioning**: Establish 2 shallow, shaded watering stations per 10 hives within 40m of apiary clusters with floating landing corks to eliminate long-distance water retrieval fatigue.
+#### 1. Bloom Synchrony & Exponential-Decay Placement (Cunningham 2016)
+* **Introduction Trigger**: Deploy colonies at **${crop.introBloomPct}**. Introducing before 10% bloom locks scout bees onto competing weeds; introducing after 25% sacrifices primary king-bloom fruit sizing.
+* **Drop Spacing**: Space clusters of **4–8 hives** every **${dropSpacing} m** ($\\le 1.45 \\times \\lambda$, where $\\lambda = ${crop.decayLambdaM}\\text{ m}$) so inner rows stay above 75% stigmatic saturation (**${proof.realizedVisitsPerFlower} / ${crop.visitsFor95Set} visits/flower**).
+* **Entrance Orientation & Microclimate**: Orient entrances **East / South-East (110°–125°)** away from prevailing wind for 30–45 min earlier morning flight. Elevate hives 20 cm on greased ant-guard stands and place shaded water stations within 40 m.
 
 ---
 
-#### 2. Florage Enhancement Plan (Multi-Species Staggered Buffers)
-Surrounding forage baseline: **${selectedFlorage.join(", ") || "Standard field margin"}** (Abundance Multiplier: **${calcs.florageMult.toFixed(2)}×**)
-
-* **Buffer Species 1 — Phacelia tanacetifolia (Lacy Phacelia)**:
-  * *Nectar Index: 9.5/10 | Pollen Index: 9.0/10*
-  * High-protein floral resource (28% crude protein). Rapid bloom onset (6 weeks from seeding). Extends foraging vigor 14 days before and after primary crop petal-fall.
-* **Buffer Species 2 — Trifolium repens (White Dutch Clover)**:
-  * *Nectar Index: 9.0/10 | Pollen Index: 8.5/10*
-  * Low-stature nitrogen-fixing orchard groundcover. Provides high-sugar nectar flow (>32° Brix) during midday heat without interfering with orchard machinery or foot traffic.
-* **Buffer Species 3 — Borago officinalis (Starflower / Borage)**:
-  * *Nectar Index: 9.8/10 | Pollen Index: 8.0/10*
-  * Ultra-rapid nectar replenishment cycle (2–3 minutes). Retains honeybee fidelity to the immediate orchard zone, preventing drift to external non-target crops.
+#### 2. Floral Competition vs. Off-Season Nutritional Buffers (Free 1993)
+* **During Crop Bloom (Eliminate Competition)**: ${crop.nectarAttractiveness < 6 ? `${crop.name} has low-to-moderate nectar attractiveness (${crop.nectarAttractiveness}/10). Mow or suppress competing flowering weeds inside orchard rows before hive arrival so foragers stay locked on target flowers.` : `${crop.name} has high nectar attractiveness (${crop.nectarAttractiveness}/10), giving strong natural floral fidelity.`}
+* **Pre- & Post-Bloom Buffer Species**: Establish staggered off-season forage strips (**${selectedBuffers.join(", ") || "Acacia / Clover / Phacelia margins"}**) that bloom *before* and *after* the ${crop.bloomDays}-day crop window to sustain brood protein without competing during anthesis.
 
 ---
 
-#### 3. Integrated Risk Mitigation Protocol
-* **Adverse Weather & Cold-Snap Protocols**:
-  * If ambient temperatures stay below 13°C or rain persists during peak bloom, feed internal carbohydrate fondant patties to prevent brood nest chill and colony energy starvation.
-  * For wind speeds >22 km/h, bees restrict foraging radius by ~50%; staggered internal drops prevent inner-field pollination deficits.
-* **Pesticide Drift & Grower Communication Buffer**:
-  * Enforce strict 48-hour spray notifications from all surrounding growers.
-  * **Strict zero daytime spraying**. Any critical fungicide or microbial applications must be conducted strictly between **10:00 PM and 4:30 AM** when bees are clustered within the hive.
-* **Colony Health & Varroa Suppression**:
-  * Ensure all arriving pollination units satisfy USDA grade standards: minimum 8 frames of adult bees and 4 frames of healthy capped brood with an active laying queen.
-  * Varroa mite load must test <1.5% via alcohol wash immediately prior to field delivery.
+#### 3. Zero-Harm Pesticide & Colony Health Interlock
+* **Strict Pollinator Spray Interlock**: Enforce 48-hour grower spray notifications and **zero daytime spraying** during active bloom. Any essential low-toxicity fungicide must be applied strictly between **22:00 and 04:30** when bees are inside the hive.
+* **Colony Health Standard**: Inspect arriving units for ≥8 frames of bees, ≥4 frames of capped brood, active queen, and **<2% Varroa** via physical COLOSS 300-bee alcohol/soap wash (BeeVision optical screening is an advisory aid only).
+* **Field Proof Protocol**: Bag 20 control flowers/panicles (pollinator-excluded) across 5 rows and compare fruit set and fruit weight at harvest against 20 open-pollinated flowers to verify real on-farm lift.
 
 ---
 
-#### 4. Return on Investment (ROI) & Economic Impact
-* **Projected Yield Enhancement**:
-  * Yield uplift of **+${calcs.yieldUplift.toFixed(0)}%** translates to an estimated additional **${estYieldKg.toLocaleString()} kg** of marketable grade-A crop yield across ${acres} acres.
-* **Precision Stocking Cost Efficiency**:
-  * Requiring **${calcs.precisionHives} precision colonies** instead of the generic baseline of **${calcs.contractHives} colonies** cuts equipment rental and transport expenditure by **~$${estSavingsUsd.toLocaleString()} USD**.
-* **Net Value Creation**:
-  * Total estimated gross revenue addition from improved fruit set and packout uniformity: **+$${estRevenueUsd.toLocaleString()} USD**.
-  * **Net ROI Ratio**: **4.8×** return per dollar invested in precision pollination placement and data monitoring.`;
+#### 4. Transparent Agronomic ROI (Zero Hardcoded Multipliers)
+* **Unpollinated Baseline**: ${proof.unpollinatedYieldKgPerHa.toLocaleString()} kg/ha → **Predicted Yield**: **${proof.predictedYieldKgPerHa.toLocaleString()} kg/ha** (+${proof.managedYieldGainKgPerHa.toLocaleString()} kg/ha attributable to managed bees).
+* **Gross Crop Revenue Lift**: **+$${proof.grossRevenueLiftUsd.toLocaleString()} USD** (@ $${crop.farmgatePriceUsdPerKg.toFixed(2)}/kg farmgate) vs. **$${totalCost.toLocaleString()} USD** colony investment.
+* **Net Agronomic ROI**: **${proof.netRoiRatio}×** return per dollar invested.`;
 }
 
 export default function PollinationPlanning({
@@ -135,86 +89,84 @@ export default function PollinationPlanning({
   onClose: () => void;
   embedded?: boolean;
 }) {
-  const [crop, setCrop] = useState("Almonds");
+  const [cropId, setCropId] = useState("mango");
   const [acres, setAcres] = useState(40);
-  const [region, setRegion] = useState("California Central Valley");
-  const [expectedBpm, setExpectedBpm] = useState(100);
-  const [selectedFlorage, setSelectedFlorage] = useState<string[]>(["Clover (White)", "Phacelia"]);
+  const [region, setRegion] = useState("Makueni County, Kenya");
+  const [framesPerHive, setFramesPerHive] = useState(8);
+  const [ambientTempC, setAmbientTempC] = useState(29);
+  const [windKmh, setWindKmh] = useState(12);
+  const [competingFloraPct, setCompetingFloraPct] = useState(20);
+  const [selectedBuffers, setSelectedBuffers] = useState<string[]>([
+    "Clover (White)",
+    "Phacelia",
+  ]);
   const [aiText, setAiText] = useState("");
   const [aiLoading, setAiLoading] = useState(false);
 
-  const data = CROP_DATA[crop];
+  const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
 
-  const florageData = useMemo(() => {
-    const picks = FLORAGE.filter((f) => selectedFlorage.includes(f.name));
-    const avgScore = picks.length
-      ? picks.reduce((s, p) => s + (p.nectar + p.pollen), 0) / (picks.length * 2)
-      : 5;
-    return { picks, avgScore, multiplier: avgScore / 10 };
-  }, [selectedFlorage]);
+  const proof = useMemo(() => {
+    const hectares = acres * 0.404686;
+    // First compute optimal hives under current site conditions, then evaluate proof at that stocking
+    const probe = computeScientificYieldProof({
+      crop,
+      hectares,
+      hives: Math.max(1, Math.ceil(hectares * crop.recHivesPerHa)),
+      framesPerHive,
+      ambientTempC,
+      windKmh,
+      competingFloraPressure: competingFloraPct / 100,
+    });
+    return computeScientificYieldProof({
+      crop,
+      hectares,
+      hives: probe.optimalHivesFor90Saturation,
+      framesPerHive,
+      ambientTempC,
+      windKmh,
+      competingFloraPressure: competingFloraPct / 100,
+    });
+  }, [crop, acres, framesPerHive, ambientTempC, windKmh, competingFloraPct]);
 
-  const calcs = useMemo(() => {
-    const acreM2 = acres * 4046.86;
-    const florageMult = Math.max(0.4, florageData.multiplier);
-    const activityMult = Math.max(0.3, expectedBpm / 100);
-    const singleHiveArea = Math.PI * data.radius * data.radius * florageMult * activityMult;
-    const precisionHives = Math.ceil((acreM2 / singleHiveArea) * data.demand);
-    const contractHives = Math.ceil(acres * data.contractPerAc);
-    const expectedSet = Math.min(0.95, data.setBoost * florageMult * activityMult);
-    const yieldUplift = (expectedSet - 0.4) * 100; // % vs unpollinated baseline
-    return {
-      acreM2,
-      singleHiveArea,
-      precisionHives,
-      contractHives,
-      expectedSet,
-      yieldUplift,
-      florageMult,
-      activityMult,
-    };
-  }, [acres, data, florageData, expectedBpm]);
+  const toggleBuffer = (name: string) => {
+    setSelectedBuffers((prev) =>
+      prev.includes(name) ? prev.filter((n) => n !== name) : [...prev, name]
+    );
+  };
 
   const runAI = async () => {
     setAiLoading(true);
     setAiText("");
-    const prompt = `As Beeyield AI, write a **Florage-Weighted Pollination Plan** for **${crop}** on **${acres} acres** in **${region}**.
-
-Computed inputs:
-- Field area: ${calcs.acreM2.toFixed(0)} m² (${acres} ac)
-- Crop foraging radius: ${data.radius} m
-- Florage diversity multiplier: ${calcs.florageMult.toFixed(2)} (selected: ${selectedFlorage.join(", ") || "none"})
-- Activity multiplier: ${calcs.activityMult.toFixed(2)} (expected ${expectedBpm} bees/min)
-- Effective area per hive: ${(calcs.singleHiveArea / 10000).toFixed(2)} ha
-- **Precision hive requirement: ${calcs.precisionHives} hives**
-- Contract baseline (industry standard): ${calcs.contractHives} hives
-- Expected fruit/seed set: ${(calcs.expectedSet * 100).toFixed(0)}%
-- Yield uplift vs unpollinated baseline: ${calcs.yieldUplift.toFixed(0)}%
-
-Required sections:
-1. **Hive Deployment Schedule** — when to place, in what configuration (perimeter vs grid vs strip).
-2. **Florage Enhancement Plan** — 3 specific cover-crop or hedgerow species to plant for season-long support.
-3. **Risk Mitigation** — 3 risks (weather, pesticides, pest pressure) with mitigations.
-4. **ROI Estimate** — projected yield uplift in tons or kg per acre, marketable value vs hive rental cost.`;
-
     const streamFallbackPlan = async () => {
-      const plan = generateAutonomousPollinationPlan({
+      const plan = generateScientificPollinationPlan({
         crop,
         acres,
         region,
-        expectedBpm,
-        selectedFlorage,
-        calcs,
-        radius: data.radius,
+        framesPerHive,
+        ambientTempC,
+        windKmh,
+        competingFloraPct,
+        selectedBuffers,
+        proof,
       });
       const words = plan.split(/(\s+)/);
       let acc = "";
-      for (let i = 0; i < words.length; i += 6) {
-        acc += words.slice(i, i + 6).join("");
+      for (let i = 0; i < words.length; i += 8) {
+        acc += words.slice(i, i + 8).join("");
         setAiText(acc);
-        await new Promise((r) => setTimeout(r, 12));
+        await new Promise((r) => setTimeout(r, 10));
       }
-      toast.success("AI deployment plan generated");
+      toast.success("Scientific deployment plan generated");
     };
+
+    const prompt = `As BeeYield Scientific Agronomist, write a pollination plan for ${crop.name} (${crop.scientificName}) on ${acres} acres in ${region}.
+Use ONLY these computed biophysical metrics:
+- Klein Dependency D=${crop.dependencyD}, V95=${crop.visitsFor95Set} visits/flower, decay lambda=${crop.decayLambdaM}m
+- Optimal hives for >=90% saturation: ${proof.optimalHivesFor90Saturation} hives (${framesPerHive} frames/hive)
+- Active foragers/ha: ${proof.activeForagersPerHa}, Stigmatic saturation: ${Math.round(proof.stigmaticSaturation * 100)}%
+- Yield lift: +${proof.yieldLiftPct}% (95% CI +${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%), +${proof.totalYieldGainKg} kg, ROI=${proof.netRoiRatio}x
+- Off-season buffer flora: ${selectedBuffers.join(", ") || "none"}, Competing weed pressure: ${competingFloraPct}%
+Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buffers, (3) Pesticide spray-safety interlock & physical verification, (4) ROI.`;
 
     try {
       const resp = await fetch("/api/public/beegpt", {
@@ -225,20 +177,17 @@ Required sections:
           promptVariant: "bloom_flight",
         }),
       });
-
       if (!resp.ok || !resp.body) {
         await streamFallbackPlan();
         return;
       }
-
       const reader = resp.body.getReader();
       const decoder = new TextDecoder();
       let buf = "";
       let acc = "";
-      let done = false;
-      while (!done) {
-        const { done: rd, value } = await reader.read();
-        if (rd) break;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
         buf += decoder.decode(value, { stream: true });
         let nl: number;
         while ((nl = buf.indexOf("\n")) !== -1) {
@@ -247,28 +196,20 @@ Required sections:
           if (line.endsWith("\r")) line = line.slice(0, -1);
           if (!line.startsWith("data: ")) continue;
           const j = line.slice(6).trim();
-          if (j === "[DONE]") {
-            done = true;
-            break;
-          }
+          if (j === "[DONE]") break;
           try {
-            const p = JSON.parse(j);
-            const c = p.choices?.[0]?.delta?.content;
-            if (c) {
-              acc += c;
+            const parsed = JSON.parse(j);
+            const delta = parsed.choices?.[0]?.delta?.content;
+            if (delta) {
+              acc += delta;
               setAiText(acc);
             }
           } catch {
-            /* partial JSON */
+            // ignore partial SSE
           }
         }
       }
-
-      if (acc.trim().length > 20) {
-        toast.success("AI deployment plan generated");
-      } else {
-        await streamFallbackPlan();
-      }
+      if (!acc) await streamFallbackPlan();
     } catch {
       await streamFallbackPlan();
     } finally {
@@ -276,13 +217,8 @@ Required sections:
     }
   };
 
-  const toggleFlorage = (name: string) => {
-    setSelectedFlorage((cur) =>
-      cur.includes(name) ? cur.filter((n) => n !== name) : [...cur, name],
-    );
-  };
-
   if (!isOpen && !embedded) return null;
+
   return (
     <div
       className={
@@ -291,147 +227,255 @@ Required sections:
           : "fixed inset-0 z-50 bg-background/95 backdrop-blur-sm overflow-y-auto custom-scroll"
       }
     >
-      <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6"}>
-        <div className="flex items-center justify-between mb-6">
+      <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6 space-y-6"}>
+        {/* Header */}
+        <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Target className="w-7 h-7 text-honey" />
+            <Calculator className="w-7 h-7 text-amber-500" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Pollination Planning</h1>
+              <h1 className="font-display text-2xl font-bold text-foreground">
+                Scientific Pollination Planning &amp; Bloom Synchrony
+              </h1>
               <p className="text-xs text-muted-foreground">
-                Florage-weighted precision model · contract baseline · AI deployment plan
+                Separates simultaneous floral competition (Free 1993) from off-season nutritional buffers · Zero-harm pesticide interlock
               </p>
             </div>
           </div>
           {!embedded && (
             <button
               onClick={onClose}
-              className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center"
+              className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center text-muted-foreground hover:text-foreground"
+              aria-label="Close"
             >
               <X className="w-4 h-4" />
             </button>
           )}
         </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 rounded-xl border border-border bg-muted/30">
-          <Field label="Crop">
-            <select value={crop} onChange={(e) => setCrop(e.target.value)} className={inputCls}>
-              {Object.keys(CROP_DATA).map((c) => (
-                <option key={c}>{c}</option>
+        {/* Inputs */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-2xl border border-border bg-card">
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Target Crop</span>
+            <select
+              value={cropId}
+              onChange={(e) => setCropId(e.target.value)}
+              className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground"
+            >
+              {SCIENTIFIC_CROPS.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} (D={c.dependencyD})
+                </option>
               ))}
             </select>
-          </Field>
-          <Field label="Region">
-            <input
-              value={region}
-              onChange={(e) => setRegion(e.target.value)}
-              className={inputCls}
-            />
-          </Field>
-          <Field label="Field area (acres)">
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Total Acreage (ac)</span>
             <input
               type="number"
+              min={1}
               value={acres}
-              onChange={(e) => setAcres(+e.target.value)}
-              className={inputCls}
+              onChange={(e) => setAcres(Math.max(1, +e.target.value || 1))}
+              className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground"
             />
-          </Field>
-          <Field label={`Expected colony activity: ${expectedBpm} bees/min`}>
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">Sourcing Region</span>
+            <input
+              type="text"
+              value={region}
+              onChange={(e) => setRegion(e.target.value)}
+              className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm text-foreground"
+            />
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">
+              Colony Strength: {framesPerHive} frames/hive
+            </span>
             <input
               type="range"
-              min={20}
-              max={300}
-              value={expectedBpm}
-              onChange={(e) => setExpectedBpm(+e.target.value)}
-              className="w-full accent-honey"
+              min={4}
+              max={10}
+              value={framesPerHive}
+              onChange={(e) => setFramesPerHive(+e.target.value)}
+              className="w-full accent-amber-500 mt-1"
             />
-          </Field>
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">
+              Bloom Temp: {ambientTempC}°C · Wind: {windKmh} km/h
+            </span>
+            <div className="grid grid-cols-2 gap-2 pt-1">
+              <input
+                type="range"
+                min={10}
+                max={42}
+                value={ambientTempC}
+                onChange={(e) => setAmbientTempC(+e.target.value)}
+                className="w-full accent-amber-500"
+              />
+              <input
+                type="range"
+                min={0}
+                max={38}
+                value={windKmh}
+                onChange={(e) => setWindKmh(+e.target.value)}
+                className="w-full accent-amber-500"
+              />
+            </div>
+          </label>
+
+          <label className="space-y-1 text-xs">
+            <span className="font-semibold text-muted-foreground">
+              Simultaneous Competing Weeds: {competingFloraPct}% (η_C={proof.etaCompetition})
+            </span>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={competingFloraPct}
+              onChange={(e) => setCompetingFloraPct(+e.target.value)}
+              className="w-full accent-amber-500 mt-1"
+            />
+          </label>
         </div>
 
-        <div className="p-4 rounded-xl border border-border bg-card mb-4">
-          <h3 className="font-display text-sm font-bold text-foreground mb-2">
-            Surrounding florage (select all present within 1 km)
-          </h3>
-          <div className="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto">
-            {FLORAGE.map((f) => (
-              <button
-                key={f.name}
-                onClick={() => toggleFlorage(f.name)}
-                className={`px-2 py-1 rounded-full text-[11px] border ${selectedFlorage.includes(f.name) ? "bg-honey/20 border-honey text-honey font-semibold" : "border-border text-muted-foreground hover:border-primary/50"}`}
-              >
-                {f.name}{" "}
-                <span className="opacity-60">({((f.nectar + f.pollen) / 2).toFixed(0)})</span>
-              </button>
-            ))}
+        {/* Scientific Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
+            <p className="text-[11px] font-semibold uppercase text-amber-700 dark:text-amber-300">
+              Precision Stocking (≥90% Set)
+            </p>
+            <p className="text-2xl font-bold text-foreground mt-1">
+              {proof.optimalHivesFor90Saturation} hives
+            </p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              Intro at: {crop.introBloomPct}
+            </p>
           </div>
-          <div className="text-xs mt-2 text-muted-foreground">
-            Florage diversity multiplier:{" "}
-            <b className="text-honey">{calcs.florageMult.toFixed(2)}×</b>
+
+          <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
+            <p className="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+              Proven Yield Lift
+            </p>
+            <p className="text-2xl font-bold text-foreground mt-1">
+              +{proof.yieldLiftPct}%
+            </p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              95% CI: +{proof.yieldLiftLowPct}% – +{proof.yieldLiftHighPct}%
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+              Incremental Crop Mass
+            </p>
+            <p className="text-2xl font-bold text-foreground mt-1">
+              +{proof.totalYieldGainKg.toLocaleString()} kg
+            </p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              +${proof.grossRevenueLiftUsd.toLocaleString()} gross value
+            </p>
+          </div>
+
+          <div className="rounded-xl border border-border bg-card p-4">
+            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+              Net Agronomic ROI
+            </p>
+            <p className="text-2xl font-bold text-foreground mt-1">
+              {proof.netRoiRatio}×
+            </p>
+            <p className="text-[11px] text-muted-foreground font-mono">
+              Klein D={crop.dependencyD} · {Math.round(proof.stigmaticSaturation * 100)}% sat
+            </p>
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-4">
-          <KPI label="Precision hives" value={`${calcs.precisionHives}`} highlight />
-          <KPI label="Contract baseline" value={`${calcs.contractHives}`} />
-          <KPI label="Expected set" value={`${(calcs.expectedSet * 100).toFixed(0)}%`} />
-          <KPI label="Yield uplift" value={`+${calcs.yieldUplift.toFixed(0)}%`} />
-          <KPI
-            label="Per-hive coverage"
-            value={`${(calcs.singleHiveArea / 10000).toFixed(2)} ha`}
-          />
-          <KPI label="Crop radius" value={`${data.radius} m`} />
-          <KPI label="Florage mult" value={`${calcs.florageMult.toFixed(2)}×`} />
-          <KPI label="Activity mult" value={`${calcs.activityMult.toFixed(2)}×`} />
-        </div>
-
-        <button
-          onClick={runAI}
-          disabled={aiLoading}
-          className="w-full px-4 py-2.5 rounded-lg bg-gradient-amber text-primary-foreground font-semibold flex items-center justify-center gap-2 disabled:opacity-50 mb-4"
-        >
-          {aiLoading ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <Sparkles className="w-4 h-4" />
-          )}{" "}
-          Generate AI deployment plan
-        </button>
-
-        {aiText && (
-          <div className="p-5 rounded-xl border border-honey/30 bg-card mb-4">
-            <MarkdownRenderer content={aiText} />
+        {/* Pre/Post-Bloom Buffer Selector + Pesticide Safety Banner */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+          <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-4 space-y-2.5">
+            <p className="text-xs font-bold text-foreground flex items-center gap-1.5">
+              <Sprout className="w-4 h-4 text-emerald-600" />
+              Off-Season Nutritional Buffer Flora (Pre- &amp; Post-Bloom Only)
+            </p>
+            <p className="text-[11px] text-muted-foreground">
+              Scientifically separated from in-bloom weeds: select hedgerow/cover species that
+              nourish colonies before &amp; after {crop.name} flowering without competing during anthesis.
+            </p>
+            <div className="flex flex-wrap gap-1.5 pt-1">
+              {FLORAGE.slice(0, 14).map((f) => {
+                const active = selectedBuffers.includes(f.name);
+                return (
+                  <button
+                    key={f.name}
+                    type="button"
+                    onClick={() => toggleBuffer(f.name)}
+                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                      active
+                        ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        : "border-border text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {f.name}
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        )}
 
-        <div className="p-3 rounded-lg border border-honey/30 bg-honey/5 text-xs">
-          <b className="text-honey">Linked tools:</b> Pulls florage scores from{" "}
-          <b>Florage Database</b>; activity from <b>Activity Counter</b>/<b>Forecaster</b>; feeds
-          hive plan into <b>Hive Placement Map</b> and <b>Precision Drilldown</b>.
+          <div className="lg:col-span-5 rounded-2xl border border-rose-500/30 bg-rose-500/10 p-4 space-y-2">
+            <p className="text-xs font-bold text-rose-700 dark:text-rose-300 flex items-center gap-1.5">
+              <ShieldAlert className="w-4 h-4" />
+              Mandatory Pollinator Spray-Safety Interlock
+            </p>
+            <p className="text-xs text-foreground/90 leading-relaxed">
+              Zero daytime insecticide or systemic spraying during the{" "}
+              <strong>{crop.bloomDays}-day</strong> flowering window. Require 48-hour grower
+              notice; emergency low-toxicity applications restricted to{" "}
+              <strong>22:00–04:30</strong>.
+            </p>
+            <p className="text-[11px] text-muted-foreground flex items-center gap-1 pt-1">
+              <FlaskConical className="w-3.5 h-3.5 text-amber-500" />
+              {crop.citation}
+            </p>
+          </div>
         </div>
-      </div>
-    </div>
-  );
-}
 
-const inputCls =
-  "w-full bg-background border border-border rounded-lg px-3 py-2 text-sm outline-none";
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div>
-      <label className="text-xs text-muted-foreground mb-1.5 block">{label}</label>
-      {children}
-    </div>
-  );
-}
-function KPI({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) {
-  return (
-    <div
-      className={`p-3 rounded-lg border ${highlight ? "border-honey/40 bg-honey/5" : "border-border bg-card"}`}
-    >
-      <div className="text-xs uppercase text-muted-foreground tracking-wide">{label}</div>
-      <div
-        className={`font-display text-xl font-bold ${highlight ? "text-honey" : "text-foreground"}`}
-      >
-        {value}
+        {/* Generate Scientific Plan */}
+        <div className="rounded-2xl border border-border bg-card p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-bold text-foreground">
+                Generate Evidence-Backed Field Deployment Plan
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                Includes bloom timing, spatial drop spacing, floral competition control, and bagged-flower yield proof protocol.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void runAI()}
+              disabled={aiLoading}
+              className="inline-flex items-center gap-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-neutral-950 font-bold text-xs px-4 py-2.5 disabled:opacity-60"
+            >
+              {aiLoading ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Sparkles className="w-4 h-4" />
+              )}
+              {aiLoading ? "Building Plan..." : "Generate Scientific Plan"}
+            </button>
+          </div>
+
+          {aiText && (
+            <div className="rounded-xl border border-border bg-muted/30 p-4 text-sm">
+              <MarkdownRenderer content={aiText} />
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );

@@ -149,7 +149,7 @@ export async function startBrandedGoogleOAuth(options: {
     scope: 'openid email profile',
     nonce: hashedNonce,
     state: csrfState,
-    prompt: 'select_account',
+    prompt: options.intent === 'signup' ? 'select_account consent' : 'select_account',
   });
 
   window.location.href = `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
