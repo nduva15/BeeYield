@@ -39,6 +39,7 @@ import {
   CheckSquare,
   Compass,
   Camera,
+  Sparkles,
 } from "lucide-react";
 import {
   DropdownMenu,

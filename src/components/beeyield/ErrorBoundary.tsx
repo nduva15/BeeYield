@@ -35,12 +35,20 @@ class ErrorBoundary extends Component<Props, State> {
           <p className="text-muted-foreground text-sm max-w-md mb-6">
             The optimization engine encountered an unexpected error while rendering this view.
           </p>
-          <button
-            onClick={() => this.setState({ hasError: false })}
-            className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg text-sm font-medium transition-all"
-          >
-            Try Again
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={() => this.setState({ hasError: false, error: undefined })}
+              className="px-4 py-2 bg-muted hover:bg-muted/80 rounded-lg text-sm font-medium transition-all"
+            >
+              Try Again
+            </button>
+            <button
+              onClick={() => window.location.reload()}
+              className="px-4 py-2 bg-primary text-primary-foreground hover:opacity-90 rounded-lg text-sm font-medium transition-all"
+            >
+              Reload Page
+            </button>
+          </div>
           {this.state.error && (
             <pre className="mt-6 p-4 bg-background border border-border rounded-lg text-xs text-muted-foreground text-left overflow-auto max-w-full max-h-[150px]">
               {this.state.error.message}

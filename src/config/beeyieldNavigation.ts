@@ -224,6 +224,21 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         aliases: ['moa-viewer', 'moa-compare'],
         keywords: ['pareto', 'moa', 'compare', 'runs'],
       },
+      {
+        id: 'hpa-optimizer',
+        label: 'Performance Optimizer (HPA)',
+        description: 'Tree-density & colony-grade hives-per-acre optimizer',
+        icon: Zap,
+        keywords: ['hpa', 'optimizer', 'trees', 'grade'],
+      },
+      {
+        id: 'site-reports-tactical',
+        label: 'Pollination Audit Reports',
+        description: 'Verification certificates, Bee-Hours SLA alerts & PDF/CSV export',
+        icon: FileBarChart,
+        aliases: ['pollination-reports'],
+        keywords: ['report', 'certificate', 'audit', 'pdf', 'csv', 'sla'],
+      },
     ],
   },
   {

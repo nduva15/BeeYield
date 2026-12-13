@@ -1,9 +1,7 @@
 import React from 'react';
-import { cn } from '@/lib/utils';
 import { useSettings } from '@/contexts/SettingsContext';
-import { Sparkles, Terminal, Shield, ArrowRight, Zap, Info, Settings, X } from 'lucide-react';
+import { Sparkles, BarChart3, MapPin, Cpu, LifeBuoy, Settings, X } from 'lucide-react';
 import { motion } from 'framer-motion';
-import { glass } from './GlassTheme';
 
 interface FirstStepsBannerProps {
     onTabChange: (tab: string) => void;
@@ -21,52 +19,56 @@ const FirstStepsBanner: React.FC<FirstStepsBannerProps> = ({ onTabChange }) => {
         });
     };
 
+    const quickLinks = [
+        { label: 'Apiaries & Weather', tab: 'places', icon: MapPin },
+        { label: 'IoT & Health', tab: 'hive-health', icon: Cpu },
+        { label: 'Pollination Data', tab: 'pollination-analytics', icon: BarChart3 },
+        { label: 'Ceba AI', tab: 'assistant', icon: Sparkles },
+        { label: 'Support', tab: 'support', icon: LifeBuoy },
+        { label: 'Settings', tab: 'settings', icon: Settings },
+    ];
+
     return (
         <motion.div
-            initial={{ opacity: 0, y: -10 }}
+            initial={{ opacity: 0, y: -8 }}
             animate={{ opacity: 1, y: 0 }}
-            className="relative p-5 rounded-2xl border border-border/ bg-gradient-to-r from-[#F4D03F]/5 to-transparent mb-6 overflow-hidden"
+            className="relative p-4 sm:p-5 rounded-2xl border border-emerald-200/80 dark:border-emerald-500/25 bg-white dark:bg-card shadow-xs mb-5 overflow-hidden"
         >
             <button
+                type="button"
                 onClick={() => setShowGuides(false)}
-                className="absolute top-3 right-3 w-7 h-7 rounded-lg bg-muted/20 flex items-center justify-center text-muted-foreground hover:text-gray-700 hover:bg-[#F4D03F]/10 transition-all"
+                aria-label="Dismiss getting started guide"
+                className="absolute top-3.5 right-3.5 w-7 h-7 rounded-lg bg-neutral-100 dark:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground hover:bg-neutral-200/70 dark:hover:bg-muted/80 transition-colors cursor-pointer"
             >
                 <X className="w-3.5 h-3.5" />
             </button>
 
-            <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-4">
-                <div className="space-y-2">
-                    <div className="inline-flex items-center gap-2 px-2.5 py-1 bg-[#F4D03F]/10 rounded-lg border border-border/">
-                        <Sparkles className="w-3 h-3 text-[#F4D03F]" />
-                        <span className="text-[11px] font-semibold text-[#F4D03F]">Getting Started</span>
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pr-8">
+                <div className="space-y-1.5">
+                    <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-500/15 rounded-full border border-emerald-200 dark:border-emerald-500/30">
+                        <Sparkles className="w-3 h-3 text-[#1B9157] dark:text-emerald-400" />
+                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                            Getting Started
+                        </span>
                     </div>
-                    <h2 className="text-lg font-bold text-foreground">
+                    <h2 className="text-base sm:text-lg font-bold tracking-tight text-foreground">
                         Welcome to BeeYield
                     </h2>
-                    <p className="text-sm text-muted-foreground/90 max-w-xl leading-relaxed">
-                        Set up your apiaries, connect your IoT sensors, and start monitoring your hive fleet in real-time.
+                    <p className="text-xs sm:text-sm text-muted-foreground max-w-xl leading-relaxed">
+                        Set up your apiaries, sync live GPS microclimate weather, and monitor your colonies in real time.
                     </p>
                 </div>
-            </div>
 
-            <div className="mt-4 pt-4 border-t border-border/">
-                <p className="text-[11px] text-muted-foreground mb-3 font-medium">Quick Actions</p>
                 <div className="flex flex-wrap gap-2">
-                    {[
-                        { label: 'My Places', tab: 'places', icon: Shield },
-                        { label: 'Devices', tab: 'devices', icon: Zap },
-                        { label: 'Data', tab: 'data', icon: Terminal },
-                        { label: 'Support', tab: 'support', icon: Info },
-                        { label: 'Ceba AI', tab: 'assistant', icon: Sparkles },
-                        { label: 'Settings', tab: 'settings', icon: Settings },
-                    ].map((link) => (
+                    {quickLinks.map((link) => (
                         <button
                             key={link.tab}
+                            type="button"
                             onClick={() => handleActionClick(link.tab)}
-                            className="group flex items-center gap-2 px-3 py-2 bg-muted/20 hover:bg-[#F4D03F]/10 border border-border/ hover:border-border/ rounded-lg transition-all text-muted-foreground/90 hover:text-foreground cursor-pointer"
+                            className="group inline-flex items-center gap-1.5 px-3 py-2 bg-[#FAF8F3] dark:bg-muted/40 hover:bg-emerald-50 dark:hover:bg-emerald-500/15 border border-border hover:border-emerald-300 dark:hover:border-emerald-500/40 rounded-xl transition-all text-foreground cursor-pointer"
                         >
-                            <link.icon className="w-3.5 h-3.5 text-muted-foreground group-hover:text-[#F4D03F] transition-colors" />
-                            <span className="text-[12px] font-medium">{link.label}</span>
+                            <link.icon className="w-3.5 h-3.5 text-[#1B9157] dark:text-emerald-400 shrink-0" />
+                            <span className="text-xs font-semibold">{link.label}</span>
                         </button>
                     ))}
                 </div>
@@ -76,4 +78,3 @@ const FirstStepsBanner: React.FC<FirstStepsBannerProps> = ({ onTabChange }) => {
 };
 
 export default FirstStepsBanner;
-

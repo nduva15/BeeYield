@@ -34,39 +34,66 @@ import {
     isBeeYieldNewSignup,
 } from '@/lib/beeyieldOnboarding';
 
-// View Imports (Canonical single-tool-per-capability, all lazy-loaded)
+// View Imports (Canonical single-tool-per-capability, all lazy-loaded with chunk-retry)
 import { BeeYieldOnboardingStep } from '@/lib/beeyieldOnboarding';
-const BeeYieldOnboardingWizard = React.lazy(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
-const DashboardHomeView = React.lazy(() => import('@/components/beeyield/DashboardHomeView'));
-const ForageZonesPage = React.lazy(() => import('@/components/beeyield/lovable_ai/ForageZonesPage'));
-const LovableBeeYieldAI = React.lazy(() => import('@/components/beeyield/lovable_ai/LovableIndex'));
-const PollinationEngine = React.lazy(() => import('@/components/beeyield/PollinationEngine'));
-const MyPlacesView = React.lazy(() => import('@/components/beeyield/MyPlacesView'));
-const BeeYieldHivesView = React.lazy(() => import('@/components/beeyield/BeeYieldHivesView'));
-const FlightMapView = React.lazy(() => import('@/components/beeyield/FlightMapView'));
-const SoundAnalysis = React.lazy(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
-const ReportsExportsView = React.lazy(() => import('@/components/beeyield/ReportsExportsView'));
-const LabelGeneratorView = React.lazy(() => import('@/components/beeyield/LabelGeneratorView'));
-const PollinationLookup = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationLookup'));
-const PollinationCharts = React.lazy(() => import('@/components/beeyield/lovable_ai/PollinationCharts'));
-const BloomPhenologyEmbed = React.lazy(() => import('@/components/beeyield/lovable_ai/BloomPhenology'));
-const AlertsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/AlertsPage'));
-const ActivityCounter = React.lazy(() => import('@/components/beeyield/lovable_ai/ActivityCounter'));
-const ActivityForecaster = React.lazy(() => import('@/components/beeyield/lovable_ai/ActivityForecaster'));
-const HivePlacementMap = React.lazy(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
-const PrecisionDrilldown = React.lazy(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
-const MOAView = React.lazy(() => import('@/components/beeyield/lovable_ai/MOAView'));
-const BeeyieldCalculators = React.lazy(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
-const VarroaSimulator = React.lazy(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
-const YieldProjection = React.lazy(() => import('@/components/beeyield/lovable_ai/YieldProjection'));
-const HiveHealthDashboard = React.lazy(() => import('@/components/beeyield/lovable_ai/HiveHealthDashboard'));
-const SupportPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SupportPage'));
-const SettingsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/SettingsPage'));
-const InspectionsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/InspectionsPage'));
-const TasksPage = React.lazy(() => import('@/components/beeyield/lovable_ai/TasksPage'));
-const HarvestsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/HarvestsPage'));
-const IntegrationsPage = React.lazy(() => import('@/components/beeyield/lovable_ai/IntegrationsPage'));
-const BeeVisionCVLab = React.lazy(() => import('@/components/beeyield/BeeVisionCVLab'));
+
+function lazyWithRetry<T extends React.ComponentType<any>>(
+    importer: () => Promise<{ default: T }>
+): React.LazyExoticComponent<T> {
+    return React.lazy(async () => {
+        try {
+            const mod = await importer();
+            sessionStorage.removeItem('beeyield_chunk_reloaded');
+            return mod;
+        } catch (err) {
+            const msg = String(err instanceof Error ? err.message : err);
+            const isChunkErr =
+                msg.includes('Failed to fetch dynamically imported module') ||
+                msg.includes('Importing a module script failed') ||
+                msg.includes('Loading chunk');
+            if (isChunkErr && !sessionStorage.getItem('beeyield_chunk_reloaded')) {
+                sessionStorage.setItem('beeyield_chunk_reloaded', '1');
+                window.location.reload();
+                return new Promise(() => {});
+            }
+            throw err;
+        }
+    });
+}
+
+const BeeYieldOnboardingWizard = lazyWithRetry(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
+const DashboardHomeView = lazyWithRetry(() => import('@/components/beeyield/DashboardHomeView'));
+const ForageZonesPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ForageZonesPage'));
+const LovableBeeYieldAI = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/LovableIndex'));
+const PollinationEngine = lazyWithRetry(() => import('@/components/beeyield/PollinationEngine'));
+const HpaOptimizer = lazyWithRetry(() => import('@/components/beeyield/HpaOptimizer'));
+const PollinationReports = lazyWithRetry(() => import('@/pages/pollination/PollinationReports'));
+const MyPlacesView = lazyWithRetry(() => import('@/components/beeyield/MyPlacesView'));
+const BeeYieldHivesView = lazyWithRetry(() => import('@/components/beeyield/BeeYieldHivesView'));
+const FlightMapView = lazyWithRetry(() => import('@/components/beeyield/FlightMapView'));
+const SoundAnalysis = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
+const ReportsExportsView = lazyWithRetry(() => import('@/components/beeyield/ReportsExportsView'));
+const LabelGeneratorView = lazyWithRetry(() => import('@/components/beeyield/LabelGeneratorView'));
+const PollinationLookup = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationLookup'));
+const PollinationCharts = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationCharts'));
+const BloomPhenologyEmbed = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BloomPhenology'));
+const AlertsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/AlertsPage'));
+const ActivityCounter = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ActivityCounter'));
+const ActivityForecaster = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ActivityForecaster'));
+const HivePlacementMap = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
+const PrecisionDrilldown = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
+const MOAView = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/MOAView'));
+const BeeyieldCalculators = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
+const VarroaSimulator = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
+const YieldProjection = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/YieldProjection'));
+const HiveHealthDashboard = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HiveHealthDashboard'));
+const SupportPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/SupportPage'));
+const SettingsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/SettingsPage'));
+const InspectionsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/InspectionsPage'));
+const TasksPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/TasksPage'));
+const HarvestsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HarvestsPage'));
+const IntegrationsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/IntegrationsPage'));
+const BeeVisionCVLab = lazyWithRetry(() => import('@/components/beeyield/BeeVisionCVLab'));
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
@@ -156,17 +183,13 @@ const BeeYieldDashboard: React.FC = () => {
         trackEvent('dashboard_tab_view', { dashboard: 'beeyield', tab: activeTab });
     }, [activeTab]);
 
-    const [, startTabTransition] = React.useTransition();
-
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
         const canonical = resolveCanonicalTab(tab);
         if (canonical === 'assistant' && message) {
             setAiInitialMessage(message);
         }
         setViewParams({ message, action });
-        startTabTransition(() => {
-            setActiveTab(canonical);
-        });
+        setActiveTab(canonical);
         setSearchParams(
             (prev) => {
                 const next = new URLSearchParams(prev);
@@ -274,7 +297,7 @@ const BeeYieldDashboard: React.FC = () => {
             );
         }
         return (
-            <ErrorBoundary>
+            <ErrorBoundary key={activeTab}>
                 <React.Suspense fallback={renderToolFallback}>
                     {renderBaseContent()}
                 </React.Suspense>
@@ -355,6 +378,9 @@ const BeeYieldDashboard: React.FC = () => {
             case 'auth': navigate('/beeyield-login'); return null;
 
             case 'site-map': return renderEmbedded(<HivePlacementMap isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'hpa-optimizer': return <HpaOptimizer embedded={true} />;
+            case 'site-reports-tactical':
+            case 'pollination-reports': return <PollinationReports />;
             case 'pollination-lookup': return renderEmbedded(<PollinationLookup isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'pollination-analytics': return renderEmbedded(<PollinationCharts isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'bloom-tracking':
