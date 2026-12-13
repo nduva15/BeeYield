@@ -1,401 +1,944 @@
-import { useEffect, useState, useCallback, useMemo } from "react";
-import { X, Plane, Plus, Loader2, Sparkles, FileSpreadsheet } from "lucide-react";
-import { toast } from "sonner";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
+import {
+  Activity,
+  AlertTriangle,
+  CheckCircle2,
+  CloudSun,
+  Compass,
+  Info,
+  Loader2,
+  MapPin,
+  Pause,
+  Play,
+  Plus,
+  RotateCcw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  X,
+} from "lucide-react";
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
-import MarkdownRenderer from "./MarkdownRenderer";
-import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
-import { getForagingZone, projectPoint } from "@/lib/pollination";
+import { useApiaries } from "@/hooks/useApiaries";
+import { getLastSyncedGps } from "@/services/gpsSyncService";
+import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
+import {
+  ENTRANCE_BEHAVIOR_OPTIONS,
+  evaluateFlightObservation,
+  fetchLiveFlightWeather,
+  FLIGHT_OBS_UPDATED_EVENT,
+  loadFlightObservations,
+  persistFlightObservation,
+  type EntranceBehaviorTag,
+  type LiveFlightWeatherContext,
+  type SavedFlightObservation,
+} from "@/lib/flightAnomalyEngine";
+import { toast } from "sonner";
 
-const FLORAGE_SOURCES = [
-  "Acacia", "Almond", "Avocado", "Apple", "Blueberry", "Canola", "Clover", "Coffee",
-  "Cucurbits", "Eucalyptus", "Macadamia", "Mango", "Sidr / Ziziphus", "Sunflower", "Wildflower mix",
+const COMPASS_DIRS = [
+  { label: "N (0°)", deg: 0 },
+  { label: "NE (45°)", deg: 45 },
+  { label: "E (90°)", deg: 90 },
+  { label: "SE (135°)", deg: 135 },
+  { label: "S (180°)", deg: 180 },
+  { label: "SW (225°)", deg: 225 },
+  { label: "W (270°)", deg: 270 },
+  { label: "NW (315°)", deg: 315 },
 ];
 
-const FLORAGE_INDICATORS = ["Sparse", "Balanced", "Rich", "Diverse", "Single-source"];
-
-type Log = {
-  id: string;
-  hive_label: string;
-  observed_at: string;
-  bees_per_minute: number;
-  pollen_loads: number;
-  weather: string | null;
-  florage_source: string | null;
-  flight_distance_m: number | null;
-  notes: string | null;
-  ai_insights: string | null;
-  created_at: string;
-  hive_lat: number | null;
-  hive_lng: number | null;
-  flight_bearing_deg: number | null;
-  storage_level_pct: number | null;
-  nutrition_score: number | null;
-  florage_indicator: string | null;
-  foraging_zone: string | null;
-  run_id: string | null;
-  version_id: string | null;
-};
-
-type RunRow = { id: string; crop: string; created_at: string };
-type RunVersion = { id: string; version_label: string; created_at: string };
-
-export default function BeeFlightTracker({ isOpen, onClose, embedded = false }: { isOpen: boolean; onClose: () => void; embedded?: boolean }) {
+export default function BeeFlightTracker({
+  isOpen,
+  onClose,
+  embedded = false,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  embedded?: boolean;
+}) {
   const deviceId = useDeviceId();
-  const [logs, setLogs] = useState<Log[]>([]);
-  const [runs, setRuns] = useState<RunRow[]>([]);
-  const [versions, setVersions] = useState<RunVersion[]>([]);
-  const [selectedRunId, setSelectedRunId] = useState("");
-  const [selectedVersionId, setSelectedVersionId] = useState("current");
-  const [hiveLabel, setHiveLabel] = useState("Hive 1");
-  const [observedAt, setObservedAt] = useState(new Date().toISOString().slice(0, 16));
+  const { data: apiaries = [] } = useApiaries();
+
+  const [logs, setLogs] = useState<SavedFlightObservation[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [showAdd, setShowAdd] = useState(false);
+
+  // Real hive / GPS / live weather state (no fake hardcoded defaults)
+  const [hiveLabel, setHiveLabel] = useState("");
   const [hiveLat, setHiveLat] = useState("");
   const [hiveLng, setHiveLng] = useState("");
+  const [weatherSummary, setWeatherSummary] = useState("");
+  const [liveWeather, setLiveWeather] = useState<LiveFlightWeatherContext | null>(null);
+  const [fetchingWeather, setFetchingWeather] = useState(false);
+
+  // Dual-button field counter (15s / 30s / 60s) + manual override
+  const [sampleWindowSec, setSampleWindowSec] = useState<15 | 30 | 60>(60);
+  const [returningTaps, setReturningTaps] = useState(0);
+  const [pollenTaps, setPollenTaps] = useState(0);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [counting, setCounting] = useState(false);
+  const [manualMode, setManualMode] = useState(false);
   const [bpm, setBpm] = useState(0);
   const [pollen, setPollen] = useState(0);
-  const [weather, setWeather] = useState("Clear, 24C");
-  const [florage, setFlorage] = useState(FLORAGE_SOURCES[0]);
-  const [florageIndicator, setFlorageIndicator] = useState(FLORAGE_INDICATORS[1]);
+  const [exitingBpm, setExitingBpm] = useState("");
+  const [behaviorTag, setBehaviorTag] = useState<EntranceBehaviorTag>("normal_foraging");
   const [distance, setDistance] = useState(500);
   const [flightBearingDeg, setFlightBearingDeg] = useState(90);
-  const [storageLevelPct, setStorageLevelPct] = useState(65);
-  const [nutritionScore, setNutritionScore] = useState(72);
+  const [florage, setFlorage] = useState("");
   const [notes, setNotes] = useState("");
-  const [ai, setAi] = useState("");
-  const [aiLoading, setAiLoading] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const [counterRunning, setCounterRunning] = useState(false);
-  const [counter, setCounter] = useState(0);
-  const [secondsLeft, setSecondsLeft] = useState(60);
+  const timerStartRef = useRef<number | null>(null);
+  const carriedElapsedRef = useRef<number>(0);
 
-  useEffect(() => {
-    if (!counterRunning) return;
-    if (secondsLeft <= 0) {
-      setCounterRunning(false);
-      setBpm(counter);
-      toast.success(`Counted ${counter} bees in 60s`);
-      return;
-    }
-    const t = setTimeout(() => setSecondsLeft((seconds) => seconds - 1), 1000);
-    return () => clearTimeout(t);
-  }, [counterRunning, secondsLeft, counter]);
-
-  const startCounter = () => {
-    setCounter(0);
-    setSecondsLeft(60);
-    setCounterRunning(true);
-  };
-
-  const load = useCallback(async () => {
-    const [logRes, runRes] = await Promise.all([
-      supabase.from("bee_flight_logs").select("*").eq("device_id", deviceId).order("observed_at", { ascending: false }).limit(50),
-      supabase.from("harvest_runs").select("id,crop,created_at").eq("device_id", deviceId).order("created_at", { ascending: false }).limit(20),
-    ]);
-    if (logRes.data) setLogs(logRes.data as Log[]);
-    if (runRes.data) setRuns(runRes.data as RunRow[]);
+  const fetchLogs = useCallback(async () => {
+    setLoading(true);
+    const list = await loadFlightObservations(deviceId, 40);
+    setLogs(list);
+    setLoading(false);
   }, [deviceId]);
 
-  useEffect(() => { if (isOpen) load(); }, [isOpen, load]);
-
   useEffect(() => {
-    if (!selectedRunId) {
-      setVersions([]);
+    if (!isOpen && !embedded) return;
+    fetchLogs();
+    window.addEventListener(FLIGHT_OBS_UPDATED_EVENT, fetchLogs);
+    return () => window.removeEventListener(FLIGHT_OBS_UPDATED_EVENT, fetchLogs);
+  }, [isOpen, embedded, fetchLogs]);
+
+  // Auto-populate real user apiary/GPS coordinates when opening the tracker
+  useEffect(() => {
+    if (!isOpen && !embedded) return;
+    const syncedGps = getLastSyncedGps();
+    const firstApiary = apiaries[0];
+    if (!hiveLabel) {
+      setHiveLabel(firstApiary?.name ? `${firstApiary.name} — Hive 1` : "Hive 1");
+    }
+    if (!hiveLat && !hiveLng) {
+      const lat = firstApiary?.latitude ?? syncedGps?.latitude;
+      const lng = firstApiary?.longitude ?? syncedGps?.longitude;
+      if (lat != null && lng != null && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && !(Number(lat) === 0 && Number(lng) === 0)) {
+        setHiveLat(Number(lat).toFixed(5));
+        setHiveLng(Number(lng).toFixed(5));
+      }
+    }
+  }, [isOpen, embedded, apiaries, hiveLabel, hiveLat, hiveLng]);
+
+  const handleSyncLiveWeather = useCallback(async () => {
+    const lat = Number(hiveLat);
+    const lng = Number(hiveLng);
+    if (!Number.isFinite(lat) || !Number.isFinite(lng) || (lat === 0 && lng === 0)) {
+      toast.error("Enter or GPS-lock apiary coordinates first to load real weather.");
       return;
     }
-    (async () => {
-      const { data } = await supabase
-        .from("harvest_run_versions")
-        .select("id,version_label,created_at")
-        .eq("run_id", selectedRunId)
-        .order("created_at", { ascending: false });
-      setVersions((data || []) as RunVersion[]);
-    })();
-  }, [selectedRunId]);
-
-  const saveLog = async () => {
-    setSaving(true);
-    const anchor =
-      hiveLat && hiveLng
-        ? { lat: Number(hiveLat), lng: Number(hiveLng) }
-        : null;
-    const flightPath = anchor
-      ? [anchor, projectPoint(anchor, flightBearingDeg, distance)]
-      : null;
-
-    const { error } = await supabase.from("bee_flight_logs").insert({
-      run_id: selectedRunId || null,
-      version_id: selectedVersionId !== "current" ? selectedVersionId : null,
-      device_id: deviceId,
-      hive_label: hiveLabel,
-      observed_at: observedAt ? new Date(observedAt).toISOString() : new Date().toISOString(),
-      bees_per_minute: bpm,
-      pollen_loads: pollen,
-      weather,
-      florage_source: florage,
-      flight_distance_m: distance,
-      hive_lat: anchor?.lat ?? null,
-      hive_lng: anchor?.lng ?? null,
-      flight_bearing_deg: flightBearingDeg,
-      flight_path: flightPath,
-      foraging_zone: getForagingZone(distance),
-      storage_level_pct: storageLevelPct,
-      nutrition_score: nutritionScore,
-      florage_indicator: florageIndicator,
-      notes: notes || null,
-      ai_insights: ai || null,
-    });
-    setSaving(false);
-    if (error) {
-      toast.error("Save failed");
-      return;
-    }
-    toast.success("Flight log saved");
-    load();
-  };
-
-  const runAI = async () => {
-    setAiLoading(true);
-    setAi("");
+    setFetchingWeather(true);
     try {
-      const prompt = `As Beeyield AI, analyze this bee flight + foraging snapshot and combine it with bloom phenology context to give expert recommendations.\n\nHive: ${hiveLabel}\nObserved at: ${observedAt}\nForager rate: ${bpm} bees/min entering\nPollen loads observed: ${pollen}/min\nFlorage source: ${florage}\nFlorage indicator: ${florageIndicator}\nMean flight distance: ${distance} m\nFlight bearing: ${flightBearingDeg} degrees\nForaging zone: ${getForagingZone(distance)}\nStorage level: ${storageLevelPct}%\nNutrition score: ${nutritionScore}/100\nWeather: ${weather}\nNotes: ${notes || "(none)"}\n\nProvide: colony-strength estimate, foraging-zone health, bloom-stage inference, expected nectar inflow (kg/day), and 5 expert recommendations.`;
-      const resp = await fetch("/api/public/beegpt", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: [{ role: "user", content: prompt }], promptVariant: "flight-only" }),
-      });
-      if (!resp.ok || !resp.body) {
-        toast.error("AI request failed");
-        setAiLoading(false);
-        return;
-      }
-
-      const reader = resp.body.getReader();
-      const dec = new TextDecoder();
-      let buf = "";
-      let acc = "";
-      let done = false;
-
-      while (!done) {
-        const { done: rd, value } = await reader.read();
-        if (rd) break;
-        buf += dec.decode(value, { stream: true });
-        let nl: number;
-        while ((nl = buf.indexOf("\n")) !== -1) {
-          let line = buf.slice(0, nl);
-          buf = buf.slice(nl + 1);
-          if (line.endsWith("\r")) line = line.slice(0, -1);
-          if (!line.startsWith("data: ")) continue;
-          const json = line.slice(6).trim();
-          if (json === "[DONE]") {
-            done = true;
-            break;
-          }
-          try {
-            const parsed = JSON.parse(json);
-            const chunk = parsed.choices?.[0]?.delta?.content;
-            if (chunk) {
-              acc += chunk;
-              setAi(acc);
-            }
-          } catch {
-            // streaming partial
-          }
-        }
-      }
+      const wx = await fetchLiveFlightWeather(lat, lng);
+      setLiveWeather(wx);
+      setWeatherSummary(wx.summaryText);
+      toast.success(`Live weather loaded: ${wx.summaryText}`);
+    } catch {
+      toast.error("Could not fetch Open-Meteo live weather.");
     } finally {
-      setAiLoading(false);
+      setFetchingWeather(false);
     }
+  }, [hiveLat, hiveLng]);
+
+  const captureBrowserGps = () => {
+    if (!navigator.geolocation) {
+      toast.error("Browser geolocation is unavailable on this device.");
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        setHiveLat(lat.toFixed(5));
+        setHiveLng(lng.toFixed(5));
+        try {
+          const wx = await fetchLiveFlightWeather(lat, lng);
+          setLiveWeather(wx);
+          setWeatherSummary(wx.summaryText);
+          toast.success(`GPS & live weather locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+        } catch {
+          toast.success(`GPS locked (${lat.toFixed(4)}, ${lng.toFixed(4)})`);
+        }
+      },
+      () => toast.error("Location permission denied — enter coordinates manually.")
+    );
   };
 
-  const trend = useMemo(
+  // Drift-free field timer
+  useEffect(() => {
+    if (!counting) return;
+    timerStartRef.current = Date.now();
+    const interval = window.setInterval(() => {
+      if (timerStartRef.current == null) return;
+      const total = carriedElapsedRef.current + (Date.now() - timerStartRef.current) / 1000;
+      if (total >= sampleWindowSec) {
+        carriedElapsedRef.current = sampleWindowSec;
+        setElapsedSec(sampleWindowSec);
+        setCounting(false);
+        const factor = 60 / sampleWindowSec;
+        const finalBpm = Math.round(returningTaps * factor);
+        const finalPollen = Math.min(finalBpm, Math.round(pollenTaps * factor));
+        setBpm(finalBpm);
+        setPollen(finalPollen);
+        toast.success(`${sampleWindowSec}s count complete: ${finalBpm} bees/min (${finalPollen} with pollen)`);
+      } else {
+        setElapsedSec(Math.floor(total));
+      }
+    }, 200);
+    return () => {
+      if (timerStartRef.current != null) {
+        carriedElapsedRef.current = Math.min(
+          sampleWindowSec,
+          carriedElapsedRef.current + (Date.now() - timerStartRef.current) / 1000
+        );
+        timerStartRef.current = null;
+      }
+      window.clearInterval(interval);
+    };
+  }, [counting, sampleWindowSec, returningTaps, pollenTaps]);
+
+  const resetCounter = (newWindow?: 15 | 30 | 60) => {
+    setCounting(false);
+    timerStartRef.current = null;
+    carriedElapsedRef.current = 0;
+    setElapsedSec(0);
+    setReturningTaps(0);
+    setPollenTaps(0);
+    setManualMode(false);
+    if (newWindow) setSampleWindowSec(newWindow);
+  };
+
+  const scaleTaps = (taps: number) => {
+    if (taps === 0) return 0;
+    const sec = counting
+      ? Math.max(5, elapsedSec || 1)
+      : elapsedSec > 0
+      ? elapsedSec
+      : sampleWindowSec;
+    return Math.round((taps / sec) * 60);
+  };
+
+  const effectiveBpm = manualMode ? bpm : scaleTaps(returningTaps);
+  const effectivePollen = Math.min(effectiveBpm, manualMode ? pollen : scaleTaps(pollenTaps));
+
+  const previousBaselineBpm = useMemo(() => {
+    const sameHive = logs.filter(
+      (l) => l.hive_label.toLowerCase() === hiveLabel.trim().toLowerCase() && l.bees_per_minute > 0
+    );
+    if (sameHive.length === 0) return null;
+    const vals = sameHive.slice(0, 5).map((l) => l.bees_per_minute).sort((a, b) => a - b);
+    return vals[Math.floor(vals.length / 2)];
+  }, [logs, hiveLabel]);
+
+  const evaluation = useMemo(
     () =>
-      [...logs].reverse().map((log, index) => ({
-        idx: index + 1,
-        date: new Date(log.observed_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }),
-        bpm: log.bees_per_minute,
-        pollen: log.pollen_loads,
-      })),
-    [logs],
+      evaluateFlightObservation({
+        hiveLabel,
+        beesPerMinute: effectiveBpm,
+        pollenLoads: effectivePollen,
+        exitingPerMinute: exitingBpm.trim() !== "" ? Number(exitingBpm) : null,
+        sampleDurationSec: manualMode ? 60 : Math.max(1, elapsedSec || sampleWindowSec),
+        behaviorTag,
+        flightDistanceM: distance,
+        flightBearingDeg,
+        florageSource: florage,
+        weatherSummary,
+        weather: liveWeather ?? undefined,
+        hiveLat: hiveLat ? Number(hiveLat) : null,
+        hiveLng: hiveLng ? Number(hiveLng) : null,
+        notes,
+        previousBaselineBpm,
+      }),
+    [
+      hiveLabel,
+      effectiveBpm,
+      effectivePollen,
+      exitingBpm,
+      manualMode,
+      elapsedSec,
+      sampleWindowSec,
+      behaviorTag,
+      distance,
+      flightBearingDeg,
+      florage,
+      weatherSummary,
+      liveWeather,
+      hiveLat,
+      hiveLng,
+      notes,
+      previousBaselineBpm,
+    ]
   );
 
-  const exportCSV = () => {
-    const rows = [
-      ["hive", "observed_at", "bees_per_minute", "pollen_loads", "florage", "indicator", "weather", "distance_m", "zone", "storage_pct", "nutrition_score", "lat", "lng", "notes"],
-      ...logs.map((log) => [
-        log.hive_label,
-        log.observed_at,
-        String(log.bees_per_minute),
-        String(log.pollen_loads),
-        log.florage_source || "",
-        log.florage_indicator || "",
-        log.weather || "",
-        String(log.flight_distance_m || ""),
-        log.foraging_zone || "",
-        String(log.storage_level_pct || ""),
-        String(log.nutrition_score || ""),
-        String(log.hive_lat || ""),
-        String(log.hive_lng || ""),
-        (log.notes || "").replace(/\n/g, " "),
-      ]),
-    ];
-    const csv = rows.map((row) => row.map((cell) => `"${String(cell).replace(/"/g, '""')}"`).join(",")).join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `beeyield-flights-${Date.now()}.csv`;
-    a.click();
-    toast.success("Flights CSV exported");
+  const handleSave = async () => {
+    if (!evaluation.isPlausible) {
+      toast.error(evaluation.blockingErrors[0] || "Fix validation issues before saving.");
+      return;
+    }
+    setSaving(true);
+    const { record, errorMessage } = await persistFlightObservation({
+      deviceId,
+      input: {
+        hiveLabel,
+        beesPerMinute: effectiveBpm,
+        pollenLoads: effectivePollen,
+        exitingPerMinute: exitingBpm.trim() !== "" ? Number(exitingBpm) : null,
+        sampleDurationSec: manualMode ? 60 : Math.max(1, elapsedSec || sampleWindowSec),
+        behaviorTag,
+        flightDistanceM: distance,
+        flightBearingDeg,
+        florageSource: florage,
+        weatherSummary,
+        weather: liveWeather ?? undefined,
+        hiveLat: hiveLat ? Number(hiveLat) : null,
+        hiveLng: hiveLng ? Number(hiveLng) : null,
+        notes,
+      },
+      evaluation,
+    });
+
+    if (behaviorTag === "normal_foraging" && effectiveBpm > 0) {
+      saveSharedPollinationContext({ observedBpm: effectiveBpm });
+    }
+
+    setSaving(false);
+    setShowAdd(false);
+    setNotes("");
+    resetCounter();
+    fetchLogs();
+
+    if (record.syncStatus === "local_only") {
+      toast.warning(`Saved locally on device (${effectiveBpm} bpm). Cloud sync pending: ${errorMessage || "offline"}`);
+    } else {
+      toast.success(`Saved verified observation (${effectiveBpm} bpm, ${evaluation.pollenForagingRatioPct}% pollen)`);
+    }
   };
+
+  const deleteLog = async (id: string) => {
+    if (!id.startsWith("local-")) {
+      await supabase.from("bee_flight_logs").delete().eq("id", id);
+    }
+    setLogs((prev) => prev.filter((l) => l.id !== id));
+    toast.success("Observation removed");
+  };
+
+  const chartData = useMemo(
+    () =>
+      [...logs]
+        .reverse()
+        .slice(-14)
+        .map((l) => ({
+          time: new Date(l.observed_at).toLocaleDateString("en-US", {
+            month: "short",
+            day: "numeric",
+          }),
+          bpm: l.bees_per_minute,
+          pollen: l.pollen_loads,
+        })),
+    [logs]
+  );
+
+  const avgBpm = logs.length
+    ? Math.round(logs.reduce((s, l) => s + l.bees_per_minute, 0) / logs.length)
+    : 0;
+  const avgPollenRatio = logs.length
+    ? Math.round(
+        logs.reduce(
+          (s, l) => s + (l.bees_per_minute > 0 ? (l.pollen_loads / l.bees_per_minute) * 100 : 0),
+          0
+        ) / logs.length
+      )
+    : 0;
+  const anomalyLogCount = logs.filter(
+    (l) =>
+      (l.anomalies && l.anomalies.length > 0) ||
+      (l.ai_insights && /CRITICAL|WARNING|Robbing|Swarm|Pesticide|Low Pollen/i.test(l.ai_insights))
+  ).length;
 
   if (!isOpen && !embedded) return null;
 
-  return (
-    <div className={embedded ? "w-full space-y-6" : "fixed inset-0 z-50 bg-background/95 backdrop-blur-sm overflow-y-auto custom-scroll"}>
-      <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6"}>
-        <div className="flex items-center justify-between mb-6">
-          <div className="flex items-center gap-3">
-            <Plane className="w-7 h-7 text-honey" />
-            <div>
-              <h1 className="font-sans text-2xl font-bold text-honey">Bee Flight & Activity Tracker</h1>
-              <p className="text-xs text-muted-foreground">Foraging zones, activity counter, flight paths, and storage or nutrition indicators</p>
-            </div>
-          </div>
-          {!embedded && (
-            <button onClick={onClose} className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center">
-            <X className="w-4 h-4" />
-          </button>
-          )}
-        </div>
+  const secondsLeft = Math.max(0, sampleWindowSec - elapsedSec);
 
-        <div className="p-5 rounded-xl border border-honey/40 bg-honey/5 mb-4 flex items-center gap-4 flex-wrap">
+  const content = (
+    <motion.div
+      initial={embedded ? false : { opacity: 0, scale: 0.96, y: 12 }}
+      animate={{ opacity: 1, scale: 1, y: 0 }}
+      className={
+        embedded
+          ? "w-full bg-card border border-border rounded-2xl flex flex-col overflow-hidden"
+          : "w-full max-w-4xl max-h-[90vh] bg-card border border-border rounded-2xl shadow-2xl flex flex-col overflow-hidden"
+      }
+    >
+      {/* Header */}
+      <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-muted/30">
+        <div className="flex items-center gap-3">
+          <div className="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-500/30 flex items-center justify-center text-amber-600 dark:text-amber-400">
+            <Activity className="w-5 h-5" />
+          </div>
           <div>
-            <div className="text-xs text-muted-foreground mb-1">60-second hive entrance counter</div>
-            <div className="font-sans text-3xl font-bold text-honey">
-              {counter} <span className="text-sm text-muted-foreground">bees · {secondsLeft}s left</span>
-            </div>
+            <h2 className="text-base font-bold text-foreground">
+              Bee Flight &amp; Activity Tracker
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Realistic entrance counter, Pollen Foraging Ratio &amp; live anomaly checks (synced to Flight Map)
+            </p>
           </div>
-          {counterRunning ? (
-            <button onClick={() => setCounter((value) => value + 1)} className="flex-1 min-w-[160px] h-16 rounded-xl bg-gradient-amber text-primary-foreground text-lg font-bold">
-              +1 bee
-            </button>
-          ) : (
-            <button onClick={startCounter} className="px-5 h-12 rounded-lg border border-honey/40 text-honey hover:bg-honey/10 font-semibold">
-              Start 60s count
+        </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => setShowAdd((v) => !v)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm transition-colors"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            {showAdd ? "Close Form" : "Add Observation"}
+          </button>
+          {!embedded && (
+            <button
+              type="button"
+              onClick={onClose}
+              className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted"
+            >
+              <X className="w-4 h-4" />
             </button>
           )}
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4 p-4 rounded-xl border border-border bg-muted/30">
-          <Field label="Saved run">
-            <select value={selectedRunId} onChange={(e) => { setSelectedRunId(e.target.value); setSelectedVersionId("current"); }} className={inputCls}>
-              <option value="">Not linked to a run</option>
-              {runs.map((run) => (
-                <option key={run.id} value={run.id}>{run.crop} · {new Date(run.created_at).toLocaleDateString()}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Saved version">
-            <select value={selectedVersionId} onChange={(e) => setSelectedVersionId(e.target.value)} className={inputCls} disabled={!selectedRunId}>
-              <option value="current">Current run</option>
-              {versions.map((version) => (
-                <option key={version.id} value={version.id}>{version.version_label}</option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Hive label"><input value={hiveLabel} onChange={(e) => setHiveLabel(e.target.value)} className={inputCls} /></Field>
-          <Field label="Observed at"><input type="datetime-local" value={observedAt} onChange={(e) => setObservedAt(e.target.value)} className={inputCls} /></Field>
-          <Field label="Hive latitude"><input type="number" value={hiveLat} onChange={(e) => setHiveLat(e.target.value)} className={inputCls} placeholder="-2.4078" /></Field>
-          <Field label="Hive longitude"><input type="number" value={hiveLng} onChange={(e) => setHiveLng(e.target.value)} className={inputCls} placeholder="37.9658" /></Field>
-          <Field label="Florage source">
-            <select value={florage} onChange={(e) => setFlorage(e.target.value)} className={inputCls}>
-              {FLORAGE_SOURCES.map((source) => <option key={source}>{source}</option>)}
-            </select>
-          </Field>
-          <Field label="Florage indicator">
-            <select value={florageIndicator} onChange={(e) => setFlorageIndicator(e.target.value)} className={inputCls}>
-              {FLORAGE_INDICATORS.map((indicator) => <option key={indicator}>{indicator}</option>)}
-            </select>
-          </Field>
-          <Field label={`Bees/min entering: ${bpm}`}><input type="range" min={0} max={300} value={bpm} onChange={(e) => setBpm(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label={`Pollen loads/min: ${pollen}`}><input type="range" min={0} max={150} value={pollen} onChange={(e) => setPollen(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label={`Mean flight distance: ${distance} m`}><input type="range" min={50} max={3000} step={50} value={distance} onChange={(e) => setDistance(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label={`Flight bearing: ${flightBearingDeg}°`}><input type="range" min={0} max={359} value={flightBearingDeg} onChange={(e) => setFlightBearingDeg(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label={`Storage level: ${storageLevelPct}%`}><input type="range" min={0} max={100} value={storageLevelPct} onChange={(e) => setStorageLevelPct(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label={`Nutrition score: ${nutritionScore}/100`}><input type="range" min={0} max={100} value={nutritionScore} onChange={(e) => setNutritionScore(+e.target.value)} className="w-full accent-honey" /></Field>
-          <Field label="Weather"><input value={weather} onChange={(e) => setWeather(e.target.value)} className={inputCls} /></Field>
-          <Field label="Computed zone">
-            <input value={getForagingZone(distance)} className={inputCls} readOnly />
-          </Field>
-          <div className="md:col-span-2">
-            <Field label="Notes"><textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} className={`${inputCls} resize-y`} /></Field>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-2 mb-4">
-          <button onClick={runAI} disabled={aiLoading} className="px-4 py-2.5 rounded-lg bg-gradient-amber text-primary-foreground font-semibold flex items-center justify-center gap-2 disabled:opacity-50">
-            {aiLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />} AI flight insights
-          </button>
-          <button onClick={saveLog} disabled={saving} className="px-4 py-2.5 rounded-lg border border-honey/40 bg-honey/5 text-honey font-medium flex items-center justify-center gap-2">
-            <Plus className="w-4 h-4" /> Save log
-          </button>
-          <button onClick={exportCSV} className="px-4 py-2.5 rounded-lg border border-border flex items-center justify-center gap-2">
-            <FileSpreadsheet className="w-4 h-4" /> CSV
-          </button>
-        </div>
-
-        {ai && (
-          <div className="p-5 rounded-xl border border-honey/30 bg-card mb-4">
-            <MarkdownRenderer content={ai} />
-          </div>
-        )}
-
-        {trend.length >= 2 && (
-          <div className="p-4 rounded-xl border border-border bg-card mb-4">
-            <h3 className="font-sans text-sm font-bold text-foreground mb-2">Activity trend</h3>
-            <div className="h-56">
-              <ResponsiveContainer width="100%" height="100%">
-                <LineChart data={trend}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
-                  <XAxis dataKey="date" stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                  <YAxis stroke="hsl(var(--muted-foreground))" fontSize={11} />
-                  <Tooltip contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))" }} />
-                  <Line type="monotone" dataKey="bpm" name="bees/min" stroke="hsl(var(--honey))" strokeWidth={2} />
-                  <Line type="monotone" dataKey="pollen" name="pollen/min" stroke="hsl(var(--primary))" strokeWidth={2} />
-                </LineChart>
-              </ResponsiveContainer>
-            </div>
-          </div>
-        )}
-
-        <div className="p-4 rounded-xl border border-border bg-card">
-          <h3 className="font-sans text-sm font-bold text-foreground mb-3">Recent saved logs ({logs.length})</h3>
-          <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll">
-            {logs.map((log) => (
-              <div key={log.id} className="p-3 rounded-lg border border-border bg-muted/20 text-sm">
-                <div className="font-semibold text-foreground">{log.hive_label} · {log.bees_per_minute}/min</div>
-                <div className="text-xs text-muted-foreground">
-                  {new Date(log.observed_at).toLocaleString()} · {log.florage_source || "—"} · {log.foraging_zone || getForagingZone(log.flight_distance_m)} zone
-                </div>
-                <div className="text-xs text-muted-foreground">
-                  storage {log.storage_level_pct ?? "—"}% · nutrition {log.nutrition_score ?? "—"}/100 · {log.florage_indicator || "—"}
-                </div>
-              </div>
-            ))}
-          </div>
         </div>
       </div>
-    </div>
+
+      <div className="flex-1 overflow-y-auto p-5 space-y-5">
+        {/* Stats Strip */}
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div className="bg-muted/40 border border-border rounded-xl p-3">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Observations
+            </div>
+            <div className="text-xl font-bold text-foreground mt-0.5">{logs.length}</div>
+          </div>
+          <div className="bg-muted/40 border border-border rounded-xl p-3">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Avg Returning
+            </div>
+            <div className="text-xl font-bold text-amber-600 dark:text-amber-400 mt-0.5">
+              {avgBpm} <span className="text-xs font-normal text-muted-foreground">bees/min</span>
+            </div>
+          </div>
+          <div className="bg-muted/40 border border-border rounded-xl p-3">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Avg Pollen Ratio
+            </div>
+            <div className="text-xl font-bold text-emerald-600 dark:text-emerald-400 mt-0.5">
+              {avgPollenRatio}%
+            </div>
+          </div>
+          <div className="bg-muted/40 border border-border rounded-xl p-3">
+            <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
+              Flagged Anomalies
+            </div>
+            <div className="text-xl font-bold text-foreground mt-0.5">{anomalyLogCount}</div>
+          </div>
+        </div>
+
+        {/* Guided Add Observation Form */}
+        {showAdd && (
+          <div className="bg-muted/30 border border-amber-500/35 rounded-2xl p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-bold text-foreground">
+                Log Scientifically Validated Entrance Observation
+              </h3>
+              <span className={`px-2.5 py-0.5 rounded-full border text-xs font-bold ${evaluation.activityBand.tone}`}>
+                {evaluation.activityBand.label}
+              </span>
+            </div>
+
+            {/* Quick Field SOP */}
+            <div className="rounded-xl border border-sky-500/30 bg-sky-500/10 p-2.5 text-xs text-muted-foreground flex items-start gap-2">
+              <Info className="w-4 h-4 text-sky-600 dark:text-sky-400 shrink-0 mt-0.5" />
+              <span>
+                Stand <strong className="text-foreground">beside</strong> the hive entrance (08:30–11:30 or 14:30–16:30). Pick <strong className="text-foreground">15s</strong> for heavy traffic or <strong className="text-foreground">60s</strong> for calm hives. Tap <strong className="text-foreground">+1 With Pollen</strong> for bees carrying pollen loads so pollen never exceeds returning count.
+              </span>
+            </div>
+
+            {/* Dual Counter Panel */}
+            <div className="rounded-xl border border-border bg-card p-3.5 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5">
+                  {([15, 30, 60] as const).map((sec) => (
+                    <button
+                      key={sec}
+                      type="button"
+                      onClick={() => resetCounter(sec)}
+                      className={`px-2.5 py-1 rounded-lg border text-xs font-bold ${
+                        sampleWindowSec === sec
+                          ? "bg-emerald-600 text-white border-emerald-500"
+                          : "bg-background border-border text-muted-foreground"
+                      }`}
+                    >
+                      {sec}s
+                    </button>
+                  ))}
+                  <span className="text-xs font-mono text-muted-foreground ml-1">
+                    {counting ? `${secondsLeft}s remaining` : `${elapsedSec}/${sampleWindowSec}s`}
+                  </span>
+                </div>
+                <div className="text-xs font-mono font-bold text-foreground">
+                  {effectiveBpm} bees/min · {effectivePollen} pollen ({evaluation.pollenForagingRatioPct}%)
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualMode(false);
+                    if (!counting && secondsLeft === 0) resetCounter();
+                    setReturningTaps((c) => c + 1);
+                    if (!counting) setCounting(true);
+                  }}
+                  className="h-11 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  +1 Returning Bee ({returningTaps - pollenTaps})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setManualMode(false);
+                    if (!counting && secondsLeft === 0) resetCounter();
+                    setReturningTaps((c) => c + 1);
+                    setPollenTaps((p) => p + 1);
+                    if (!counting) setCounting(true);
+                  }}
+                  className="h-11 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs inline-flex items-center justify-center gap-1.5"
+                >
+                  <Plus className="w-4 h-4" />
+                  +1 Returning WITH Pollen ({pollenTaps})
+                </button>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setCounting((c) => !c)}
+                  className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  {counting ? <Pause className="w-3.5 h-3.5" /> : <Play className="w-3.5 h-3.5" />}
+                  {counting ? "Pause" : "Start Timer"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => resetCounter()}
+                  className="px-3 py-1.5 rounded-lg border border-border bg-background text-xs font-semibold inline-flex items-center gap-1"
+                >
+                  <RotateCcw className="w-3.5 h-3.5" />
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!manualMode) {
+                      setBpm(effectiveBpm);
+                      setPollen(effectivePollen);
+                    }
+                    setManualMode((m) => !m);
+                  }}
+                  className={`px-3 py-1.5 rounded-lg border text-xs font-semibold ${
+                    manualMode
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                      : "border-border bg-background text-foreground"
+                  }`}
+                >
+                  {manualMode ? "Using Manual Numbers" : "Enter Numbers Manually"}
+                </button>
+              </div>
+            </div>
+
+            {/* Structured Inputs */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Target Hive
+                </label>
+                <input
+                  value={hiveLabel}
+                  onChange={(e) => setHiveLabel(e.target.value)}
+                  placeholder="e.g. Kibwezi KTBH-04"
+                  className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Observed Entrance Behavior
+                </label>
+                <select
+                  value={behaviorTag}
+                  onChange={(e) => setBehaviorTag(e.target.value as EntranceBehaviorTag)}
+                  className="w-full h-9 px-2.5 rounded-xl bg-background border border-border text-xs text-foreground"
+                >
+                  {ENTRANCE_BEHAVIOR_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="text-xs font-semibold text-muted-foreground">
+                    Live Weather
+                  </label>
+                  <button
+                    type="button"
+                    onClick={handleSyncLiveWeather}
+                    disabled={fetchingWeather}
+                    className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 hover:underline inline-flex items-center gap-1"
+                  >
+                    {fetchingWeather ? <Loader2 className="w-3 h-3 animate-spin" /> : <CloudSun className="w-3 h-3" />}
+                    Auto-Fill
+                  </button>
+                </div>
+                <input
+                  value={weatherSummary}
+                  onChange={(e) => setWeatherSummary(e.target.value)}
+                  placeholder="Click Auto-Fill for Open-Meteo"
+                  className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+                />
+              </div>
+
+              {manualMode && (
+                <>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      Returning Bees / min
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={600}
+                      value={bpm}
+                      onChange={(e) => {
+                        const next = Math.max(0, Number(e.target.value) || 0);
+                        setBpm(next);
+                        if (pollen > next) setPollen(next);
+                      }}
+                      className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs font-mono text-foreground"
+                    />
+                  </div>
+                  <div>
+                    <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                      Pollen Loads / min (≤ {bpm})
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      max={bpm}
+                      value={pollen}
+                      onChange={(e) => setPollen(Math.max(0, Number(e.target.value) || 0))}
+                      className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs font-mono text-foreground"
+                    />
+                  </div>
+                </>
+              )}
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Exiting / min (optional)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  max={600}
+                  value={exitingBpm}
+                  onChange={(e) => setExitingBpm(e.target.value)}
+                  placeholder="For swarm outflow check"
+                  className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs font-mono text-foreground"
+                />
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Forage Bearing &amp; Distance (m)
+                </label>
+                <div className="flex gap-1.5">
+                  <select
+                    value={flightBearingDeg}
+                    onChange={(e) => setFlightBearingDeg(Number(e.target.value))}
+                    className="w-1/2 h-9 px-2 rounded-xl bg-background border border-border text-xs text-foreground"
+                  >
+                    {COMPASS_DIRS.map((d) => (
+                      <option key={d.deg} value={d.deg}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    max={6000}
+                    step={50}
+                    value={distance}
+                    onChange={(e) => setDistance(Math.max(0, Number(e.target.value) || 0))}
+                    className="w-1/2 h-9 px-2.5 rounded-xl bg-background border border-border text-xs font-mono text-foreground"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="text-xs font-semibold text-muted-foreground block mb-1">
+                  Primary Flora / Crop
+                </label>
+                <input
+                  value={florage}
+                  onChange={(e) => setFlorage(e.target.value)}
+                  placeholder="e.g. Acacia, Mango, Sunflower"
+                  className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+                />
+              </div>
+            </div>
+
+            {/* GPS Coordinates */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 items-end">
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                  Hive Latitude
+                </label>
+                <input
+                  type="number"
+                  step="0.0001"
+                  value={hiveLat}
+                  onChange={(e) => setHiveLat(e.target.value)}
+                  placeholder="-2.4078"
+                  className="w-full h-8 px-2.5 rounded-lg bg-background border border-border text-xs font-mono text-foreground"
+                />
+              </div>
+              <div>
+                <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                  Hive Longitude
+                </label>
+                <input
+                  type="number"
+                  step="0.0001"
+                  value={hiveLng}
+                  onChange={(e) => setHiveLng(e.target.value)}
+                  placeholder="37.9658"
+                  className="w-full h-8 px-2.5 rounded-lg bg-background border border-border text-xs font-mono text-foreground"
+                />
+              </div>
+              <button
+                type="button"
+                onClick={captureBrowserGps}
+                className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold inline-flex items-center justify-center gap-1.5"
+              >
+                <MapPin className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                Use Device GPS + Weather
+              </button>
+            </div>
+
+            <input
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Notes (pollen color, shade, ants, nearby spraying)..."
+              className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+            />
+
+            {/* Pre-save Validation & Anomaly Preview */}
+            {evaluation.blockingErrors.length > 0 && (
+              <div className="rounded-xl border border-red-500/40 bg-red-500/10 p-3 text-xs text-red-800 dark:text-red-200 space-y-1">
+                <div className="font-bold flex items-center gap-1.5">
+                  <AlertTriangle className="w-4 h-4 text-red-600 dark:text-red-400" />
+                  Fix unrealistic entries before saving:
+                </div>
+                {evaluation.blockingErrors.map((err) => (
+                  <div key={err}>• {err}</div>
+                ))}
+              </div>
+            )}
+
+            {evaluation.anomalies.length > 0 ? (
+              <div className="space-y-1.5">
+                <div className="text-xs font-bold text-foreground flex items-center gap-1.5">
+                  <ShieldAlert className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                  Anomalies Detected ({evaluation.anomalies.length})
+                </div>
+                {evaluation.anomalies.map((a) => (
+                  <div
+                    key={a.code}
+                    className={`rounded-xl border p-2.5 text-xs ${
+                      a.severity === "critical"
+                        ? "border-red-500/35 bg-red-500/10"
+                        : a.severity === "warning"
+                        ? "border-amber-500/35 bg-amber-500/10"
+                        : "border-sky-500/30 bg-sky-500/10"
+                    }`}
+                  >
+                    <div className="font-bold text-foreground">{a.title}</div>
+                    <div className="text-muted-foreground mt-0.5">{a.impact}</div>
+                    <div className="text-foreground font-medium mt-0.5">Action: {a.action}</div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>Plausible observation · No biosecurity or weather-mismatch anomalies detected.</span>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShowAdd(false)}
+                className="px-3.5 py-2 rounded-xl text-xs text-muted-foreground hover:text-foreground"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={handleSave}
+                disabled={saving || !evaluation.isPlausible}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold disabled:opacity-50"
+              >
+                {saving ? "Saving..." : "Save Verified Observation"}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Activity Trend Chart */}
+        {chartData.length > 1 && (
+          <div className="bg-muted/30 border border-border rounded-2xl p-4">
+            <div className="text-xs font-bold text-foreground mb-3">
+              Flight Activity &amp; Pollen Return Trend
+            </div>
+            <ResponsiveContainer width="100%" height={180}>
+              <AreaChart data={chartData}>
+                <CartesianGrid strokeDasharray="3 3" opacity={0.25} />
+                <XAxis dataKey="time" tick={{ fontSize: 10 }} />
+                <YAxis tick={{ fontSize: 10 }} />
+                <Tooltip />
+                <Area
+                  type="monotone"
+                  dataKey="bpm"
+                  name="Returning Bees/Min"
+                  stroke="#f59e0b"
+                  fill="#f59e0b"
+                  fillOpacity={0.2}
+                  strokeWidth={2}
+                />
+                <Area
+                  type="monotone"
+                  dataKey="pollen"
+                  name="Pollen Loads/Min"
+                  stroke="#10b981"
+                  fill="#10b981"
+                  fillOpacity={0.2}
+                  strokeWidth={2}
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+        )}
+
+        {/* Observation Ledger */}
+        {loading ? (
+          <div className="flex items-center justify-center py-10 text-muted-foreground">
+            <Loader2 className="w-5 h-5 animate-spin" />
+          </div>
+        ) : logs.length === 0 ? (
+          <div className="text-center py-12 text-muted-foreground">
+            <Activity className="w-10 h-10 mx-auto mb-2 opacity-30" />
+            <p className="text-sm font-medium text-foreground">No flight observations logged yet</p>
+            <p className="text-xs mt-1">
+              Click <strong className="text-foreground">Add Observation</strong> to run a guided 15s/30s/60s entrance count with live anomaly checks.
+            </p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {logs.map((l) => {
+              const pfr =
+                l.bees_per_minute > 0
+                  ? Math.round((l.pollen_loads / l.bees_per_minute) * 100)
+                  : 0;
+              return (
+                <div
+                  key={l.id}
+                  className="bg-muted/30 border border-border rounded-xl p-3 flex items-start justify-between gap-3"
+                >
+                  <div className="flex-1 min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-2 text-xs">
+                      <span className="font-bold text-foreground">{l.hive_label}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-500/15 text-amber-800 dark:text-amber-300 font-mono font-bold">
+                        {l.bees_per_minute} bpm
+                      </span>
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 font-mono font-bold">
+                        {l.pollen_loads} pollen ({pfr}%)
+                      </span>
+                      {l.flight_distance_m != null && (
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <Compass className="w-3 h-3" />
+                          {l.flight_distance_m}m
+                        </span>
+                      )}
+                      {l.weather && <span className="text-muted-foreground">· {l.weather}</span>}
+                    </div>
+                    {l.florage_source && (
+                      <div className="text-xs text-muted-foreground">Flora: {l.florage_source}</div>
+                    )}
+                    {l.ai_insights && (
+                      <div className="text-xs text-foreground/90 flex items-start gap-1.5">
+                        <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0 mt-0.5" />
+                        <span>{l.ai_insights}</span>
+                      </div>
+                    )}
+                    {l.notes && (
+                      <div className="text-[11px] text-muted-foreground italic">{l.notes}</div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <span className="text-[11px] text-muted-foreground">
+                      {new Date(l.observed_at).toLocaleString("en-US", {
+                        month: "short",
+                        day: "numeric",
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => deleteLog(l.id)}
+                      className="p-1 text-muted-foreground hover:text-destructive"
+                      title="Delete observation"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    </motion.div>
   );
-}
 
-const inputCls = "w-full bg-background border border-border rounded-lg px-3 py-2 text-sm outline-none";
+  if (embedded) return content;
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div>
-      <label className="text-xs text-muted-foreground mb-1.5 block">{label}</label>
-      {children}
+    <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+      {content}
     </div>
   );
 }

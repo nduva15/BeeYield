@@ -12,6 +12,7 @@ import {
     Compass,
     Droplets,
     Flower2,
+    Gauge,
     Layers,
     Loader2,
     MapPin,
@@ -20,6 +21,7 @@ import {
     PieChart,
     RefreshCw,
     Route,
+    ShieldAlert,
     Sparkles,
     Sun,
     Thermometer,
@@ -33,6 +35,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Slider } from '@/components/ui/slider';
 import { useApiaries } from '@/hooks/useApiaries';
+import { useDeviceId } from '@/hooks/use-device-id';
 import { cn } from '@/lib/utils';
 import { beeyieldService, PublicFlightMapPayload } from '@/services/beeyieldService';
 import {
@@ -46,6 +49,19 @@ import {
     subscribePollinationContext,
     type SharedPollinationContext,
 } from '@/lib/pollinationPhenologyAndReports';
+import {
+    fetchSiteMicroclimateAndTopography,
+    type SiteMicroclimateSnapshot,
+} from '@/lib/site-microclimate-topography';
+import {
+    computeRealisticFlightEnvelope,
+    fetchLiveFlightWeather,
+    FLIGHT_OBS_UPDATED_EVENT,
+    loadFlightObservations,
+    type LiveFlightWeatherContext,
+    type SavedFlightObservation,
+} from '@/lib/flightAnomalyEngine';
+import { projectPoint } from '@/lib/pollination';
 import { ColonyHealthPollinationGateCard } from './ColonyHealthPollinationGateCard';
 import { FlightActivityToolsPanel } from './FlightActivityToolsPanel';
 import { buildCebaPollinationPrompt } from '@/lib/bloom-pollination-bridge';
@@ -114,12 +130,12 @@ const FitApiaries = ({ points }: { points: Array<{ latitude: number; longitude: 
 const statusTone = (status: string) => {
     const lowered = status.toLowerCase();
     if (lowered.includes('critical') || lowered.includes('alert')) {
-        return 'bg-red-500/10 text-red-400 border-red-500/20';
+        return 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25';
     }
     if (lowered.includes('weak') || lowered.includes('warning')) {
-        return 'bg-amber-500/10 text-amber-400 border-amber-500/20';
+        return 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25';
     }
-    return 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20';
+    return 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25';
 };
 
 const formatMeters = (km: number) => `${Math.round(km * 1000)} m`;
@@ -249,14 +265,35 @@ interface FlightMapViewProps {
 }
 
 const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSection = 'map' }) => {
+    const deviceId = useDeviceId();
     const { data: apiaries = [], isLoading: apiariesLoading } = useApiaries();
     const [selectedApiaryId, setSelectedApiaryId] = useState('');
     const [activeSection, setActiveSection] = useState<'map' | 'counter' | 'forecast'>(initialSection);
     const [showIotCrossings, setShowIotCrossings] = useState(true);
+    const [showFieldObservations, setShowFieldObservations] = useState(true);
+    const [sprayLockoutActive, setSprayLockoutActive] = useState(false);
+    const [liveWeather, setLiveWeather] = useState<(LiveFlightWeatherContext & { summaryText?: string }) | null>(null);
+    const [siteMicroclimate, setSiteMicroclimate] = useState<SiteMicroclimateSnapshot | null>(null);
+    const [fieldObservations, setFieldObservations] = useState<SavedFlightObservation[]>([]);
 
     useEffect(() => {
         setActiveSection(initialSection);
     }, [initialSection]);
+
+    useEffect(() => {
+        let active = true;
+        const refreshObs = () => {
+            loadFlightObservations(deviceId, 25).then((list) => {
+                if (active) setFieldObservations(list);
+            });
+        };
+        refreshObs();
+        window.addEventListener(FLIGHT_OBS_UPDATED_EVENT, refreshObs);
+        return () => {
+            active = false;
+            window.removeEventListener(FLIGHT_OBS_UPDATED_EVENT, refreshObs);
+        };
+    }, [deviceId]);
 
     const { data: iotDevices = [] } = useQuery({
         queryKey: ['flight-map-iot-devices'],
@@ -347,6 +384,31 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
     const landTypes = flightArea?.controls?.land_types || [];
     const activeLandTypeId = selectedLandTypeId || flightArea?.controls?.selected_land_type_id || '';
     const mapCenter: [number, number] = [Number(flightArea?.map?.center?.lat || -2.4187), Number(flightArea?.map?.center?.lng || 37.9686)];
+    const mapLat = mapCenter[0];
+    const mapLng = mapCenter[1];
+
+    useEffect(() => {
+        if (!Number.isFinite(mapLat) || !Number.isFinite(mapLng) || (mapLat === 0 && mapLng === 0)) return;
+        let cancelled = false;
+        fetchLiveFlightWeather(mapLat, mapLng)
+            .then((wx) => {
+                if (!cancelled) setLiveWeather(wx);
+            })
+            .catch(() => {
+                // Keep backend fallback weather if Open-Meteo is unreachable
+            });
+        fetchSiteMicroclimateAndTopography(mapLat, mapLng)
+            .then((snap) => {
+                if (!cancelled) setSiteMicroclimate(snap);
+            })
+            .catch(() => {
+                // Keep without DEM if unavailable
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [mapLat, mapLng]);
+
     const heatmapPoints: HeatPoint[] = flightArea?.map?.heatmap_points || [];
     const forageZonePoints = flightArea?.map?.forage_zone_points || [];
     const allApiaries = flightArea?.map?.all_apiaries || [];
@@ -358,6 +420,73 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         flightArea?.route_planner?.start_options?.find((option: any) => option.id === startPointId) ||
         locationOptions.find((option: any) => option.id === startPointId) ||
         flightArea?.apiary;
+
+    const latestBroodReading = iotReadings.find((r: any) =>
+        Number.isFinite(Number(r.brood_temp ?? r.temperature))
+    );
+    const iotBroodTempC = latestBroodReading
+        ? Number(latestBroodReading.brood_temp ?? latestBroodReading.temperature)
+        : null;
+
+    const mergedWeather: LiveFlightWeatherContext = React.useMemo(
+        () => ({
+            temperatureC:
+                liveWeather?.temperatureC ??
+                siteMicroclimate?.temperatureC ??
+                (weatherCurrent.temperature_c != null ? Number(weatherCurrent.temperature_c) : null),
+            relativeHumidityPct:
+                liveWeather?.relativeHumidityPct ??
+                siteMicroclimate?.relativeHumidityPct ??
+                (weatherCurrent.humidity_pct != null ? Number(weatherCurrent.humidity_pct) : null),
+            vpdKpa: liveWeather?.vpdKpa ?? siteMicroclimate?.vpdKpa ?? null,
+            windKmh:
+                liveWeather?.windKmh ??
+                siteMicroclimate?.windKmh ??
+                (weatherCurrent.wind_speed_kmh != null ? Number(weatherCurrent.wind_speed_kmh) : null),
+            windGustsKmh: liveWeather?.windGustsKmh ?? siteMicroclimate?.windGustsKmh ?? null,
+            precipMm: liveWeather?.precipMm ?? siteMicroclimate?.precipMmToday ?? null,
+            cloudPct: liveWeather?.cloudPct ?? siteMicroclimate?.cloudPct ?? null,
+            pressureHpa: liveWeather?.pressureHpa ?? null,
+            pressureDelta3hHpa: liveWeather?.pressureDelta3hHpa ?? null,
+            uvIndex:
+                liveWeather?.uvIndex ??
+                (weatherCurrent.uv_index != null ? Number(weatherCurrent.uv_index) : null),
+            condition: liveWeather?.condition || weatherCurrent.condition || null,
+            siteMicroclimate,
+            broodTempC: iotBroodTempC,
+            sprayLockoutActive,
+        }),
+        [liveWeather, siteMicroclimate, weatherCurrent, iotBroodTempC, sprayLockoutActive]
+    );
+
+    const flightEnvelope = React.useMemo(
+        () =>
+            computeRealisticFlightEnvelope({
+                nominalRadiusM: Math.round(effectiveRadiusKm * 1000),
+                maxNominalRadiusM: Math.round(maxRadiusKm * 1000),
+                weather: mergedWeather,
+            }),
+        [effectiveRadiusKm, maxRadiusKm, mergedWeather]
+    );
+
+    // Recent (<24h) behavioral/biosecurity anomalies from field entrance observations
+    const recentObsAnomalies = React.useMemo(() => {
+        const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+        return fieldObservations
+            .filter((obs) => new Date(obs.observed_at).getTime() >= cutoff && Array.isArray(obs.anomalies) && obs.anomalies.length > 0)
+            .flatMap((obs) =>
+                (obs.anomalies || []).map((a) => ({
+                    ...a,
+                    title: `${obs.hive_label}: ${a.title}`,
+                }))
+            )
+            .slice(0, 4);
+    }, [fieldObservations]);
+
+    const allActiveAnomalies = React.useMemo(
+        () => [...flightEnvelope.anomalies, ...recentObsAnomalies],
+        [flightEnvelope.anomalies, recentObsAnomalies]
+    );
 
     const toggleHive = (hiveId: string, checked: boolean) => {
         setSelectedHiveIds((current) => {
@@ -428,6 +557,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         ['Maximum range', showMaximumRange, setShowMaximumRange],
         ['Flight heatmap', showHeatmap, setShowHeatmap],
         ['Forage potential', showForagePotential, setShowForagePotential],
+        ['Field observations', showFieldObservations, setShowFieldObservations],
     ] as const;
 
     if (loading) {
@@ -487,25 +617,69 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                 </div>
             </div>
 
-            {/* Prominent Telemetry Banner matching InspectionsPage */}
-            <div className="rounded-xl border border-emerald-500/40 bg-emerald-950/40 p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm">
+            {/* Prominent Telemetry Banner */}
+            <div className={cn(
+                'rounded-xl border p-4 sm:p-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 shadow-sm',
+                flightEnvelope.status === 'Grounded'
+                    ? 'border-red-500/40 bg-red-500/10'
+                    : flightEnvelope.status === 'Restricted'
+                    ? 'border-orange-500/40 bg-orange-500/10'
+                    : flightEnvelope.status === 'Constrained'
+                    ? 'border-amber-500/40 bg-amber-500/10'
+                    : 'border-emerald-500/35 bg-emerald-500/10'
+            )}>
                 <div className="flex items-center gap-3.5">
-                    <div className="w-10 h-10 rounded-xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md">
+                    <div className={cn(
+                        'w-10 h-10 rounded-xl text-white flex items-center justify-center shrink-0 shadow-md',
+                        flightEnvelope.status === 'Grounded'
+                            ? 'bg-red-600'
+                            : flightEnvelope.status === 'Restricted'
+                            ? 'bg-orange-600'
+                            : flightEnvelope.status === 'Constrained'
+                            ? 'bg-amber-600'
+                            : 'bg-emerald-600'
+                    )}>
                         <Compass className="w-5 h-5 text-white stroke-[2.5]" />
                     </div>
                     <div>
-                        <h3 className="font-sans text-sm sm:text-base font-bold text-white">
+                        <h3 className="font-sans text-sm sm:text-base font-bold text-foreground">
                             {flightArea?.apiary?.name || 'BeeFlight Data'}{flightArea?.apiary?.location_name ? ` · ${flightArea.apiary.location_name}` : ''}
                         </h3>
-                        <p className="text-xs text-emerald-200/90 mt-0.5">
-                            Active GPS: {Number(flightArea?.apiary?.latitude || 0).toFixed(4)}, {Number(flightArea?.apiary?.longitude || 0).toFixed(4)} · Hives: {suggestedHives.length} colonies in flight perimeter
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                            GPS: <span className="font-mono text-foreground">{Number(flightArea?.apiary?.latitude || mapLat).toFixed(4)}, {Number(flightArea?.apiary?.longitude || mapLng).toFixed(4)}</span> · {suggestedHives.length} colonies · {flightEnvelope.summary}
                         </p>
                     </div>
                 </div>
-                <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
-                        <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                        LIVE FORAGE RADAR
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                        type="button"
+                        onClick={() => setSprayLockoutActive((v) => !v)}
+                        className={cn(
+                            'px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors flex items-center gap-1.5',
+                            sprayLockoutActive
+                                ? 'bg-red-600 text-white border-red-500'
+                                : 'bg-background border-border text-muted-foreground hover:text-foreground'
+                        )}
+                        title="Toggle if nearby farm pesticide spraying is active"
+                    >
+                        <ShieldAlert className="w-3.5 h-3.5" />
+                        {sprayLockoutActive ? 'Spray Hazard: ACTIVE' : 'Report Nearby Spray'}
+                    </button>
+                    <span className={cn(
+                        'px-2.5 py-1 rounded-lg text-xs font-mono font-bold border flex items-center gap-1.5',
+                        flightEnvelope.status === 'Grounded'
+                            ? 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30'
+                            : flightEnvelope.status === 'Restricted'
+                            ? 'bg-orange-500/15 text-orange-700 dark:text-orange-300 border-orange-500/30'
+                            : flightEnvelope.status === 'Constrained'
+                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                            : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
+                    )}>
+                        <span className={cn(
+                            'w-2 h-2 rounded-full animate-pulse',
+                            flightEnvelope.status === 'Grounded' ? 'bg-red-500' : flightEnvelope.status === 'Optimal' ? 'bg-emerald-500' : 'bg-amber-500'
+                        )} />
+                        {flightEnvelope.status.toUpperCase()} ({flightEnvelope.flightEfficiencyPct}%)
                     </span>
                 </div>
             </div>
@@ -515,7 +689,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                 <div className="flex flex-wrap items-center gap-1.5">
                     {([
                         ['map', 'Live Flight Map & Crossings'],
-                        ['counter', 'Activity Counter (VPM)'],
+                        ['counter', 'Add Observation & Activity Counter'],
                         ['forecast', '7-Day Flight Forecaster (BFH)'],
                     ] as const).map(([key, label]) => (
                         <button
@@ -534,7 +708,9 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     ))}
                 </div>
                 <span className="text-xs text-muted-foreground px-2">
-                    All flight, entrance VPM &amp; BFH tools unified
+                    {allActiveAnomalies.length === 0
+                        ? '0 active anomalies · All flight, entrance VPM & BFH tools unified'
+                        : `${allActiveAnomalies.length} active flight/field anomaly alert(s)`}
                 </span>
             </div>
 
@@ -546,52 +722,179 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     longitude={Number(flightArea?.apiary?.longitude || mapCenter[1] || 37.9658)}
                     hives={suggestedHives}
                     iotDevices={iotDevices}
+                    liveWeather={mergedWeather}
                     onAskCeba={onTabChange ? (prompt) => onTabChange('assistant', prompt) : undefined}
                 />
             )}
 
-            {/* Stats Grid matching InspectionsPage */}
+            {/* Stats Grid */}
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Forage potential</span>
-                        <Flower2 className="w-4 h-4 text-honey" />
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Live flight efficiency</span>
+                        <Gauge className="w-4 h-4 text-honey" />
                     </div>
                     <p className="mt-2 font-sans text-3xl font-bold text-honey">
-                        ~{Math.round(Number(flightArea?.forage?.potential_pct || 0))}%
+                        {flightEnvelope.flightEfficiencyPct}%
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                        Forage potential ~{Math.round(Number(flightArea?.forage?.potential_pct || 0))}% · {flightEnvelope.status}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Effective radius</span>
-                        <Compass className="w-4 h-4 text-emerald-400" />
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Live effective radius</span>
+                        <Compass className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
                     </div>
-                    <p className="mt-2 font-sans text-3xl font-bold text-emerald-400">
-                        {formatMeters(effectiveRadiusKm)}
+                    <p className={cn(
+                        'mt-2 font-sans text-3xl font-bold',
+                        flightEnvelope.effectiveRadiusM === 0
+                            ? 'text-red-600 dark:text-red-400'
+                            : 'text-emerald-600 dark:text-emerald-400'
+                    )}>
+                        {flightEnvelope.effectiveRadiusM === 0 ? '0 m (Grounded)' : `${flightEnvelope.effectiveRadiusM} m`}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                        Nominal baseline: {formatMeters(effectiveRadiusKm)}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Maximum radius</span>
-                        <Maximize2 className="w-4 h-4 text-orange-400" />
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Feasible max reach</span>
+                        <Maximize2 className="w-4 h-4 text-orange-600 dark:text-orange-400" />
                     </div>
-                    <p className="mt-2 font-sans text-3xl font-bold text-orange-400">
-                        {formatMeters(maxRadiusKm)}
+                    <p className="mt-2 font-sans text-3xl font-bold text-orange-600 dark:text-orange-400">
+                        {flightEnvelope.maxReachRadiusM} m
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                        Nominal ceiling: {formatMeters(maxRadiusKm)}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Est. forage share</span>
-                        <PieChart className="w-4 h-4 text-honey" />
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Active anomalies</span>
+                        <AlertTriangle className={cn(
+                            'w-4 h-4',
+                            allActiveAnomalies.some((a) => a.severity === 'critical')
+                                ? 'text-red-600 dark:text-red-400'
+                                : allActiveAnomalies.length > 0
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                        )} />
                     </div>
                     <p className="mt-2 font-sans text-3xl font-bold text-foreground">
-                        {Math.round(Number(flightArea?.forage?.estimated_share_pct || 0))}%
+                        {allActiveAnomalies.length}
+                    </p>
+                    <p className="text-[11px] text-muted-foreground mt-1">
+                        Forage share {Math.round(Number(flightArea?.forage?.estimated_share_pct || 0))}% · {fieldObservations.length} field logs
                     </p>
                 </div>
             </div>
+
+            {/* Live Flight Anomaly Guard (Meteorological, Topographic, Biological & Field Observations) */}
+            <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                        <ShieldAlert className={cn(
+                            'w-4 h-4',
+                            allActiveAnomalies.some((a) => a.severity === 'critical')
+                                ? 'text-red-600 dark:text-red-400'
+                                : allActiveAnomalies.length > 0
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : 'text-emerald-600 dark:text-emerald-400'
+                        )} />
+                        <h3 className="text-sm font-bold text-foreground">
+                            Live Flight &amp; Field Anomaly Guard
+                        </h3>
+                        <span className="text-xs text-muted-foreground hidden sm:inline">
+                            (Daylight · Temp · Wind/Gusts · Rain · VPD/RH · Barometer Δ3h · Topography · Brood Gate · Entrance Logs)
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setActiveSection('counter')}
+                        className="px-3 py-1.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold transition-colors"
+                    >
+                        + Add Field Observation
+                    </button>
+                </div>
+
+                {allActiveAnomalies.length === 0 ? (
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs text-emerald-800 dark:text-emerald-200 flex items-center gap-2">
+                        <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                        <span>
+                            No meteorological, topographic, or biosecurity anomalies active right now. Colonies can safely operate across the full {(flightEnvelope.effectiveRadiusM / 1000).toFixed(2)} km effective radius.
+                        </span>
+                    </div>
+                ) : (
+                    <div className="grid gap-2.5 md:grid-cols-2">
+                        {allActiveAnomalies.map((anomaly, idx) => (
+                            <div
+                                key={`${anomaly.code}-${idx}`}
+                                className={cn(
+                                    'rounded-xl border p-3 text-xs space-y-1',
+                                    anomaly.severity === 'critical'
+                                        ? 'border-red-500/35 bg-red-500/10'
+                                        : anomaly.severity === 'warning'
+                                        ? 'border-amber-500/35 bg-amber-500/10'
+                                        : 'border-sky-500/30 bg-sky-500/10'
+                                )}
+                            >
+                                <div className="flex items-center justify-between gap-2">
+                                    <span className="font-bold text-foreground">{anomaly.title}</span>
+                                    <span className={cn(
+                                        'px-2 py-0.5 rounded-full text-[10px] font-bold uppercase tracking-wider shrink-0',
+                                        anomaly.severity === 'critical'
+                                            ? 'bg-red-600 text-white'
+                                            : anomaly.severity === 'warning'
+                                            ? 'bg-amber-500 text-slate-950'
+                                            : 'bg-sky-600 text-white'
+                                    )}>
+                                        {anomaly.severity}
+                                    </span>
+                                </div>
+                                <div className="font-mono text-[11px] font-semibold text-foreground/85">
+                                    {anomaly.metric} · <span className="uppercase text-muted-foreground">{anomaly.category.replace('_', ' ')}</span>
+                                </div>
+                                <p className="text-muted-foreground">{anomaly.impact}</p>
+                                <p className="text-foreground font-medium pt-0.5">
+                                    Action: {anomaly.action}
+                                </p>
+                            </div>
+                        ))}
+                    </div>
+                )}
+
+                {/* Factor Breakdown Strip */}
+                <div className="grid grid-cols-3 sm:grid-cols-7 gap-2 pt-1 text-[11px]">
+                    {([
+                        ['Daylight', flightEnvelope.factors.daylight],
+                        ['Thermal', flightEnvelope.factors.thermal],
+                        ['Wind', flightEnvelope.factors.wind],
+                        ['Rain', flightEnvelope.factors.precipitation],
+                        ['VPD/RH', flightEnvelope.factors.humidityVpd],
+                        ['Baro/Sky', flightEnvelope.factors.barometric],
+                        ['Colony', flightEnvelope.factors.colonyHealth],
+                    ] as const).map(([label, val]) => (
+                        <div key={label} className="rounded-lg border border-border bg-background/70 px-2 py-1.5 text-center">
+                            <div className="text-muted-foreground">{label}</div>
+                            <div className={cn(
+                                'font-mono font-bold',
+                                val <= 0.35
+                                    ? 'text-red-600 dark:text-red-400'
+                                    : val < 0.8
+                                    ? 'text-amber-600 dark:text-amber-400'
+                                    : 'text-emerald-600 dark:text-emerald-400'
+                            )}>
+                                {Math.round(val * 100)}%
+                            </div>
+                        </div>
+                    ))}
+                </div>
+            </section>
 
             {/* Map Layer Overlays Quick Filters matching InspectionsPage */}
             <div className="rounded-xl border border-border bg-card p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
@@ -674,8 +977,10 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     {/* Effective Radius */}
                     <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
                         <div className="flex items-end justify-between">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Effective radius</span>
-                            <span className="font-sans text-lg font-bold text-emerald-400">{formatMeters(effectiveRadiusKm)}</span>
+                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Nominal / Live radius</span>
+                            <span className="font-sans text-lg font-bold text-emerald-600 dark:text-emerald-400">
+                                {flightEnvelope.effectiveRadiusM} m
+                            </span>
                         </div>
                         <Slider
                             value={[effectiveRadiusKm]}
@@ -686,28 +991,30 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             className="py-1"
                         />
                         <div className="text-xs text-muted-foreground flex justify-between">
-                            <span>Core zone: 500m</span>
-                            <span>Limit: {formatMeters(Math.max(5, maxRadiusKm))}</span>
+                            <span>Nominal: {formatMeters(effectiveRadiusKm)}</span>
+                            <span>Core: {flightEnvelope.coreZoneRadiusM}m</span>
                         </div>
                     </div>
 
                     {/* Maximum Radius */}
                     <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
                         <div className="flex items-end justify-between">
-                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Maximum radius</span>
-                            <span className="font-sans text-lg font-bold text-orange-400">{formatMeters(maxRadiusKm)}</span>
+                            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Maximum reach</span>
+                            <span className="font-sans text-lg font-bold text-orange-600 dark:text-orange-400">
+                                {flightEnvelope.maxReachRadiusM} m
+                            </span>
                         </div>
                         <Slider
                             value={[maxRadiusKm]}
                             min={effectiveRadiusKm}
-                            max={10}
+                            max={6}
                             step={0.1}
                             onValueChange={([value]) => setMaxRadiusKm(value)}
                             className="py-1"
                         />
                         <div className="text-xs text-muted-foreground flex justify-between">
-                            <span>Min: {formatMeters(effectiveRadiusKm)}</span>
-                            <span>Extended: 10,000m</span>
+                            <span>Nominal: {formatMeters(maxRadiusKm)}</span>
+                            <span>Realistic cap: 6,000m</span>
                         </div>
                     </div>
                 </div>
@@ -723,7 +1030,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             <span>{flightArea?.apiary?.name || 'Monitoring Site'}</span>
                             <span className="text-muted-foreground font-normal">· {flightArea?.apiary?.location_name || 'Active Perimeter'}</span>
                         </div>
-                        <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                        <span className="px-2 py-0.5 rounded-full text-xs font-mono font-bold bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                             GPS LOCKED
                         </span>
                     </div>
@@ -733,20 +1040,82 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" attribution="&copy; OpenStreetMap contributors" />
                             <HeatLayer points={heatmapPoints} visible={showHeatmap} />
                             <SetView center={mapCenter} />
-                            {showMaximumRange ? (
+                            {showMaximumRange && flightEnvelope.maxReachRadiusM > 0 ? (
                                 <Circle
                                     center={mapCenter}
-                                    radius={Math.round(maxRadiusKm * 1000)}
-                                    pathOptions={{ color: '#f97316', fillColor: '#fb923c', fillOpacity: 0.08, weight: 2 }}
+                                    radius={flightEnvelope.maxReachRadiusM}
+                                    pathOptions={{ color: '#f97316', fillColor: '#fb923c', fillOpacity: 0.06, weight: 1.5, dashArray: '4 6' }}
                                 />
                             ) : null}
                             {showEffectiveArea ? (
-                                <Circle
-                                    center={mapCenter}
-                                    radius={Math.round(effectiveRadiusKm * 1000)}
-                                    pathOptions={{ color: '#10b981', fillColor: '#34d399', fillOpacity: 0.16, weight: 2 }}
-                                />
+                                <>
+                                    {/* Dashed nominal ideal baseline so contraction from anomalies is visually clear */}
+                                    <Circle
+                                        center={mapCenter}
+                                        radius={Math.round(effectiveRadiusKm * 1000)}
+                                        pathOptions={{ color: '#64748b', fillOpacity: 0, weight: 1.5, dashArray: '6 6' }}
+                                    />
+                                    {flightEnvelope.effectiveRadiusM > 0 && (
+                                        <Circle
+                                            center={mapCenter}
+                                            radius={flightEnvelope.effectiveRadiusM}
+                                            pathOptions={{
+                                                color:
+                                                    flightEnvelope.status === 'Optimal'
+                                                        ? '#10b981'
+                                                        : flightEnvelope.status === 'Constrained'
+                                                        ? '#f59e0b'
+                                                        : '#ef4444',
+                                                fillColor:
+                                                    flightEnvelope.status === 'Optimal'
+                                                        ? '#34d399'
+                                                        : flightEnvelope.status === 'Constrained'
+                                                        ? '#fbbf24'
+                                                        : '#f87171',
+                                                fillOpacity: 0.16,
+                                                weight: 2.5,
+                                            }}
+                                        />
+                                    )}
+                                </>
                             ) : null}
+                            {showFieldObservations &&
+                                fieldObservations.slice(0, 12).map((obs) => {
+                                    const startLat = obs.hive_lat ?? mapLat;
+                                    const startLng = obs.hive_lng ?? mapLng;
+                                    const dist = Math.max(80, Math.min(obs.flight_distance_m || 450, 5000));
+                                    const bearing = obs.flight_bearing_deg ?? 90;
+                                    const target = projectPoint({ lat: startLat, lng: startLng }, bearing, dist);
+                                    const hasCrit = (obs.anomalies || []).some((a) => a.severity === 'critical');
+                                    const hasWarn = (obs.anomalies || []).some((a) => a.severity === 'warning');
+                                    const stroke = hasCrit ? '#dc2626' : hasWarn ? '#d97706' : '#0284c7';
+                                    return (
+                                        <React.Fragment key={`obs-${obs.id}`}>
+                                            <Polyline
+                                                positions={[
+                                                    [startLat, startLng],
+                                                    [target.lat, target.lng],
+                                                ]}
+                                                pathOptions={{ color: stroke, weight: 2.5, opacity: 0.85, dashArray: '4 4' }}
+                                            />
+                                            <CircleMarker
+                                                center={[target.lat, target.lng]}
+                                                radius={5}
+                                                pathOptions={{ color: stroke, fillColor: stroke, fillOpacity: 0.9, weight: 1.5 }}
+                                            >
+                                                <Popup>
+                                                    <div className="space-y-1 p-1 text-slate-800 text-xs">
+                                                        <div className="font-bold">Field Obs: {obs.hive_label}</div>
+                                                        <div>{obs.bees_per_minute} bees/min · {obs.pollen_loads} pollen ({obs.bees_per_minute > 0 ? Math.round((obs.pollen_loads / obs.bees_per_minute) * 100) : 0}%)</div>
+                                                        <div>Range: {dist} m · Bearing: {bearing}°</div>
+                                                        {obs.florage_source && <div>Flora: {obs.florage_source}</div>}
+                                                        {obs.ai_insights && <div className="text-slate-600">{obs.ai_insights}</div>}
+                                                    </div>
+                                                </Popup>
+                                            </CircleMarker>
+                                        </React.Fragment>
+                                    );
+                                })}
                             <CircleMarker
                                 center={mapCenter}
                                 radius={10}
@@ -1009,48 +1378,67 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         <div className="flex items-center justify-between">
                             <h3 className="font-sans text-sm font-bold text-foreground flex items-center gap-2">
                                 <CloudSun className="w-4 h-4 text-honey" />
-                                Live Data & Weather
+                                Live Microclimate &amp; Weather
                             </h3>
-                            <span className={cn('px-2 py-0.5 rounded-full text-xs font-bold border', flightArea?.weather?.available ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20' : 'bg-red-500/10 text-red-400 border-red-500/20')}>
-                                {flightArea?.weather?.available ? 'ONLINE' : 'OFFLINE'}
+                            <span className={cn(
+                                'px-2 py-0.5 rounded-full text-xs font-bold border',
+                                liveWeather || flightArea?.weather?.available
+                                    ? 'bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/25'
+                                    : 'bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/25'
+                            )}>
+                                {liveWeather ? 'OPEN-METEO LIVE' : flightArea?.weather?.available ? 'ONLINE' : 'OFFLINE'}
                             </span>
                         </div>
 
-                        <div className={cn('rounded-xl border px-3.5 py-2.5 text-xs', flightArea?.weather?.available ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-red-500/30 bg-red-500/10 text-red-300')}>
-                            {flightArea?.weather?.message || `Weather feed active for ${flightArea?.apiary?.location_name}.`}
+                        <div className={cn(
+                            'rounded-xl border px-3.5 py-2.5 text-xs',
+                            liveWeather || flightArea?.weather?.available
+                                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200'
+                                : 'border-red-500/30 bg-red-500/10 text-red-800 dark:text-red-200'
+                        )}>
+                            {liveWeather?.summaryText
+                                ? `Live conditions: ${liveWeather.summaryText}${siteMicroclimate ? ` · ${siteMicroclimate.topography.landformLabel} (${siteMicroclimate.topography.elevationM}m)` : ''}`
+                                : flightArea?.weather?.message || `Weather feed active for ${flightArea?.apiary?.location_name}.`}
                         </div>
 
                         <div className="grid grid-cols-2 gap-2 text-xs">
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                                    <Thermometer className="w-3 h-3 text-orange-400" /> Temp
+                                    <Thermometer className="w-3 h-3 text-orange-500" /> Temp
                                 </div>
                                 <div className="font-sans text-lg font-bold text-foreground mt-1">
-                                    {weatherCurrent.temperature_c != null ? `${Math.round(Number(weatherCurrent.temperature_c))}°C` : 'N/A'}
+                                    {mergedWeather.temperatureC != null ? `${Number(mergedWeather.temperatureC).toFixed(1)}°C` : 'N/A'}
                                 </div>
                             </div>
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                                    <Droplets className="w-3 h-3 text-blue-400" /> Humidity
+                                    <Droplets className="w-3 h-3 text-blue-500" /> Humidity / VPD
                                 </div>
-                                <div className="font-sans text-lg font-bold text-foreground mt-1">
-                                    {weatherCurrent.humidity_pct != null ? `${Math.round(Number(weatherCurrent.humidity_pct))}%` : 'N/A'}
-                                </div>
-                            </div>
-                            <div className="rounded-xl border border-border bg-background/60 p-2.5">
-                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                                    <Sun className="w-3 h-3 text-amber-400" /> UV Index
-                                </div>
-                                <div className="font-sans text-lg font-bold text-foreground mt-1">
-                                    {weatherCurrent.uv_index != null ? Number(weatherCurrent.uv_index).toFixed(1) : 'N/A'}
+                                <div className="font-sans text-base font-bold text-foreground mt-1">
+                                    {mergedWeather.relativeHumidityPct != null ? `${Math.round(mergedWeather.relativeHumidityPct)}%` : 'N/A'}
+                                    {mergedWeather.vpdKpa != null && (
+                                        <span className="text-xs font-mono text-muted-foreground ml-1">({mergedWeather.vpdKpa.toFixed(1)} kPa)</span>
+                                    )}
                                 </div>
                             </div>
                             <div className="rounded-xl border border-border bg-background/60 p-2.5">
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
-                                    <Wind className="w-3 h-3 text-emerald-400" /> Condition
+                                    <Wind className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> Wind / Gusts
+                                </div>
+                                <div className="font-sans text-base font-bold text-foreground mt-1">
+                                    {mergedWeather.windKmh != null ? `${Math.round(mergedWeather.windKmh)}` : 'N/A'}
+                                    {mergedWeather.windGustsKmh != null ? `/${Math.round(mergedWeather.windGustsKmh)}` : ''} km/h
+                                </div>
+                            </div>
+                            <div className="rounded-xl border border-border bg-background/60 p-2.5">
+                                <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                    <Sun className="w-3 h-3 text-amber-500" /> Rain / Baro Δ3h
                                 </div>
                                 <div className="font-sans text-sm font-bold text-foreground truncate mt-1.5">
-                                    {weatherCurrent.condition || 'Clear Sky'}
+                                    {mergedWeather.precipMm != null ? `${mergedWeather.precipMm.toFixed(1)} mm` : '0 mm'}
+                                    {mergedWeather.pressureDelta3hHpa != null
+                                        ? ` · ${mergedWeather.pressureDelta3hHpa > 0 ? '+' : ''}${mergedWeather.pressureDelta3hHpa} hPa`
+                                        : ''}
                                 </div>
                             </div>
                         </div>
@@ -1198,8 +1586,8 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         </div>
 
                         {routePath.length > 0 ? (
-                            <div className="rounded-xl border border-emerald-500/30 bg-emerald-950/20 p-4 space-y-2">
-                                <div className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                            <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4 space-y-2">
+                                <div className="flex items-center gap-2 text-xs font-bold text-emerald-700 dark:text-emerald-300">
                                     <CheckCircle2 className="w-4 h-4" />
                                     <span>Calculated Route Itinerary ({routePath.length} IoT devices)</span>
                                 </div>

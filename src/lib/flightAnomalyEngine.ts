@@ -556,6 +556,8 @@ export interface FlightObservationInput {
   pollenLoads: number;
   exitingPerMinute?: number | null;
   sampleDurationSec?: number;
+  targetWindowSec?: number;
+  isManualEntry?: boolean;
   behaviorTag: EntranceBehaviorTag;
   flightDistanceM: number;
   flightBearingDeg?: number;
@@ -817,6 +819,26 @@ export function evaluateFlightObservation(input: FlightObservationInput): Observ
       impact:
         'Traffic during rain is usually a sudden returning cloud seeking shelter, or indicates localized dry weather differing from regional forecast.',
       action: 'Add a short field note confirming whether it was dry at the apiary or a pre-rain return rush.',
+    });
+  }
+
+  if (
+    !input.isManualEntry &&
+    input.sampleDurationSec != null &&
+    input.targetWindowSec != null &&
+    input.sampleDurationSec > 0 &&
+    input.sampleDurationSec < Math.min(15, input.targetWindowSec) &&
+    safeBpm > 0
+  ) {
+    anomalies.push({
+      code: 'short_sample_window',
+      category: 'data_quality',
+      severity: 'advisory',
+      title: `Short Count Window (${input.sampleDurationSec}s of ${input.targetWindowSec}s)`,
+      metric: `Scaled from ${input.sampleDurationSec}s`,
+      impact:
+        'Stopping the timer before 15 seconds can over- or under-estimate bees per minute due to random arrival bursts.',
+      action: 'Let the timer complete at least 15s (or full 60s) for a reliable field count.',
     });
   }
 
@@ -1175,6 +1197,182 @@ export async function persistFlightObservation(params: {
   }
 
   return { record, errorMessage };
+}
+
+/**
+ * Deletes an observation cleanly from both Supabase (when remote) and localStorage,
+ * then broadcasts an update so Flight Map and Activity Tracker refresh immediately.
+ */
+export async function deleteFlightObservation(
+  deviceId: string,
+  observationId: string
+): Promise<{ ok: boolean; errorMessage?: string }> {
+  let errorMessage: string | undefined;
+
+  if (observationId && !observationId.startsWith('local-')) {
+    try {
+      const { error } = await supabase
+        .from('bee_flight_logs')
+        .delete()
+        .eq('id', observationId);
+      if (error) {
+        errorMessage = error.message;
+      }
+    } catch (err: any) {
+      errorMessage = err?.message || 'Could not reach database';
+    }
+  }
+
+  const remaining = readLocalObservations(deviceId).filter((r) => r.id !== observationId);
+  writeLocalObservations(deviceId, remaining);
+
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new CustomEvent(FLIGHT_OBS_UPDATED_EVENT, { detail: { deletedId: observationId } }));
+  }
+
+  return { ok: !errorMessage, errorMessage };
+}
+
+// =============================================================================
+// Plain-Language Client Benefit & Action Translator
+// =============================================================================
+
+export interface ClientFlightBrief {
+  headline: string;
+  subheadline: string;
+  verdictTone: 'emerald' | 'amber' | 'orange' | 'red' | 'slate';
+  doToday: string[];
+  avoidToday: string[];
+  beekeeperBenefit: string;
+  farmerBenefit: string;
+  buyerProofBenefit: string;
+  estimatedCoverageAcres: number;
+}
+
+export function buildClientFlightBrief(
+  envelope: RealisticFlightEnvelope,
+  observations: SavedFlightObservation[]
+): ClientFlightBrief {
+  const cutoff24h = Date.now() - 24 * 60 * 60 * 1000;
+  const recentObs = observations.filter(
+    (o) => new Date(o.observed_at).getTime() >= cutoff24h
+  );
+  const obsCritical = recentObs.flatMap((o) => o.anomalies || []).filter((a) => a.severity === 'critical');
+  const envCritical = envelope.anomalies.filter((a) => a.severity === 'critical');
+  const isNight = envelope.anomalies.some((a) => a.code === 'nighttime_no_foraging');
+  const hasSpray = envelope.anomalies.some((a) => a.code === 'active_pesticide_spray_hazard');
+  const hasRain = envelope.anomalies.some((a) => a.code === 'rain_grounding' || a.code === 'light_rain_suppression');
+  const hasHeat = envelope.anomalies.some((a) => a.code === 'extreme_heat_water_diversion' || a.code === 'heatwave_stress');
+  const hasWind = envelope.anomalies.some((a) => a.code === 'wind_shear_grounding' || a.code === 'moderate_wind_drag');
+  const hasStorm = envelope.anomalies.some((a) => a.code === 'barometric_storm_drop');
+
+  // Effective area in acres: pi * r^2 / 4046.86
+  const estimatedCoverageAcres =
+    envelope.effectiveRadiusM > 0
+      ? Math.round((Math.PI * envelope.effectiveRadiusM * envelope.effectiveRadiusM) / 4046.86)
+      : 0;
+
+  let headline = 'Strong Pollination Window — Bees Working Full Range';
+  let subheadline = `Colonies can actively pollinate up to ${(envelope.effectiveRadiusM / 1000).toFixed(2)} km (~${estimatedCoverageAcres.toLocaleString()} acres) right now.`;
+  let verdictTone: ClientFlightBrief['verdictTone'] = 'emerald';
+
+  if (hasSpray || obsCritical.length > 0) {
+    headline = 'Urgent Field Action Needed — Protect Colonies Now';
+    subheadline = hasSpray
+      ? 'Nearby pesticide spraying is flagged inside the foraging zone.'
+      : obsCritical[0]?.title || 'A critical entrance anomaly was logged in the last 24 hours.';
+    verdictTone = 'red';
+  } else if (isNight) {
+    headline = 'Nighttime Rest — Zero Flight Until Sunrise';
+    subheadline = 'Bees are safely inside the hive. This is the safest window for orchard spraying or moving hives.';
+    verdictTone = 'slate';
+  } else if (envelope.status === 'Grounded' || envCritical.length > 0) {
+    headline = 'Bees Grounded by Weather — Hold Inspections & Audits';
+    subheadline = envCritical[0]?.title || 'Current weather prevents safe flight; counts taken now will look artificially low.';
+    verdictTone = 'red';
+  } else if (envelope.status === 'Restricted') {
+    headline = 'Short-Range Flight Only — Weather Stress Limiting Bees';
+    subheadline = `Flight range contracted to ${(envelope.effectiveRadiusM / 1000).toFixed(2)} km (${envelope.flightEfficiencyPct}% efficiency). Only crops near hives are getting regular visits.`;
+    verdictTone = 'orange';
+  } else if (envelope.status === 'Constrained') {
+    headline = 'Moderate Flight — Watch Weather & Midday Stress';
+    subheadline = `Bees are flying at ${envelope.flightEfficiencyPct}% efficiency (${(envelope.effectiveRadiusM / 1000).toFixed(2)} km radius), with ${envelope.anomalies.length} condition(s) to monitor.`;
+    verdictTone = 'amber';
+  }
+
+  const doToday: string[] = [];
+  const avoidToday: string[] = [];
+
+  if (hasSpray) {
+    doToday.push('Contact neighboring farms immediately to halt daytime spraying until dusk.');
+    avoidToday.push('Do not move bees into freshly sprayed blocks or open hives during drift.');
+  }
+  if (obsCritical.length > 0) {
+    doToday.push(obsCritical[0].action);
+  }
+  if (isNight) {
+    doToday.push('Use tonight for any needed hive relocation, entrance reduction, or safe orchard spraying.');
+    avoidToday.push('Do not log nighttime entrance counts as "weak colony" activity.');
+  } else if (envelope.status === 'Optimal') {
+    doToday.push('Best time to run a quick 60-second entrance count (target ≥55 bees/min & 20–45% pollen).');
+    doToday.push('Check strong hives for honey super space if nectar flow is active.');
+    avoidToday.push('Do not spray crops while honeybees are actively foraging in the canopy.');
+  } else {
+    if (hasHeat) {
+      doToday.push('Refill shaded water troughs with floating sticks/stones within 20 m of hives.');
+      avoidToday.push('Avoid opening hives during peak midday heat (>35°C) to prevent comb melt.');
+    }
+    if (hasWind || hasStorm) {
+      doToday.push('Check hive lids/weights and keep entrances sheltered from gusts.');
+      avoidToday.push('Postpone brood inspections — A. m. scutellata becomes defensive before storms and in high wind.');
+    }
+    if (hasRain) {
+      doToday.push('Wait for rain to clear and leaves to dry before counting hive traffic.');
+      avoidToday.push('Do not mistake rain-grounded hives for colony collapse.');
+    }
+  }
+
+  if (doToday.length === 0) {
+    doToday.push('Log one quick 15s–60s entrance count today to build your hive’s normal baseline.');
+  }
+  if (avoidToday.length === 0) {
+    avoidToday.push('Never stand directly in front of the hive entrance while counting — stand to the side.');
+  }
+
+  const beekeeperBenefit =
+    obsCritical.length > 0 || envCritical.length > 0
+      ? 'Saves colonies from silent losses (robbing, absconding, heat stress, or spray kills) by flagging problems days before a full frame inspection.'
+      : 'Prevents unnecessary hive openings (reducing sting/absconding stress) and spots queenlessness early when pollen return drops below 12%.';
+
+  const farmerBenefit =
+    envelope.effectiveRadiusM > 0
+      ? `Shows true crop coverage right now (${(envelope.effectiveRadiusM / 1000).toFixed(2)} km radius ≈ ${estimatedCoverageAcres.toLocaleString()} acres) so you know if bees are actually reaching your blossoms and when it is safe to spray.`
+      : 'Protects pollinators and crop yield by clearly showing when bees are grounded (safe spray/maintenance window) vs. actively pollinating.';
+
+  const avgRecentBpm =
+    observations.length > 0
+      ? Math.round(
+          observations.slice(0, 10).reduce((s, o) => s + o.bees_per_minute, 0) /
+            Math.min(10, observations.length)
+        )
+      : null;
+
+  const buyerProofBenefit =
+    observations.length > 0
+      ? `${observations.length} timestamped, weather-verified field observation(s) logged (avg ${avgRecentBpm} bees/min) — ready as transparent proof of pollination strength for farm contracts & buyers.`
+      : 'Each verified entrance count builds a timestamped, GPS- & weather-backed audit trail proving colony strength to pollination clients and honey buyers.';
+
+  return {
+    headline,
+    subheadline,
+    verdictTone,
+    doToday: doToday.slice(0, 3),
+    avoidToday: avoidToday.slice(0, 2),
+    beekeeperBenefit,
+    farmerBenefit,
+    buyerProofBenefit,
+    estimatedCoverageAcres,
+  };
 }
 
 /**
