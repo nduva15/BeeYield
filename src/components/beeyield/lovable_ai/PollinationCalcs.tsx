@@ -110,6 +110,8 @@ export default function PollinationCalcs({
     }));
   };
 
+  const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
+
   const frameLedger = useMemo(
     () =>
       computeFrameAccountingLedger(
@@ -177,8 +179,6 @@ export default function PollinationCalcs({
       if (latest?.bloomStart) setBloomStart(latest.bloomStart);
     });
   }, []);
-
-  const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
 
   const calc = useMemo(() => {
     const acres = Number((hectares * 2.47105).toFixed(1));
