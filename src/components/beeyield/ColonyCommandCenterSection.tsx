@@ -86,8 +86,12 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
 
   // Build latest Vision & Acoustic modality inputs from real local AI scan sync & FrameSense flags
   const { visionInput, acousticInput, scanCount } = useMemo(() => {
-    const scans = getLatestAiScans();
-    const frameFlags = getAllHiveFrameSenseFlags();
+    const rawScans = getLatestAiScans();
+    const scans = Array.isArray(rawScans) ? rawScans : [];
+    const rawFrameFlags = getAllHiveFrameSenseFlags();
+    const frameFlags = Array.isArray(rawFrameFlags)
+      ? rawFrameFlags
+      : Object.values(rawFrameFlags || {});
 
     const matchesScope = (hiveId?: string | null, hiveCode?: string | null) => {
       if (!activeHive) return true;
@@ -309,7 +313,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
             </button>
             <button
               type="button"
-              onClick={() => onTabChange('active-learning-hub')}
+              onClick={() => onTabChange('inspections')}
               className="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:border-sky-500/50 hover:bg-neutral-50 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
             >
               <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
