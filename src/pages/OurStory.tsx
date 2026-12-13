@@ -517,9 +517,8 @@ const OurStory = () => {
                       type="button"
                       aria-expanded={open}
                       onClick={() => setActiveTimelineYear(open ? null : m.year)}
-                      className={`w-full text-left rounded-3xl border p-5 sm:p-6 transition-all duration-300 ${
-                        open ? "border-primary/40 bg-primary/[0.03] shadow-lg" : "border-neutral-200 hover:border-primary/30 hover:shadow-md bg-white"
-                      }`}
+                      className={`w-full text-left rounded-3xl border p-5 sm:p-6 transition-all duration-300 ${open ? "border-primary/40 bg-primary/[0.03] shadow-lg" : "border-neutral-200 hover:border-primary/30 hover:shadow-md bg-white"
+                        }`}
                     >
                       <div className="flex items-start justify-between gap-4">
                         <div>
@@ -599,7 +598,7 @@ const OurStory = () => {
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 max-w-[90rem] mx-auto">
-            
+
             {/* Slideshow 1: Origin & Early In-Hive Probes */}
             <ThreePhotoSlideshow
               slides={[
@@ -803,11 +802,11 @@ const OurStory = () => {
       {/* ═══════════════════════════════════════════════════════════════
           7B. REAL APIARY ARCHIVE GALLERY
       ═══════════════════════════════════════════════════════════════ */}
-      <ApiaryGallerySection 
-        initialCategory="story" 
-        title="From 4 Inherited Hives to 184 Smart Colonies" 
-        subtitle="The authentic photographic journey of BeeYield: traditional Kamba canopy log hives received from our father, tree-trunk predator guards, and modern sheltered Langstroth yards." 
-        limit={8} 
+      <ApiaryGallerySection
+        initialCategory="story"
+        title="From 4 Inherited Hives to 184 Smart Colonies"
+        subtitle="The authentic photographic journey of BeeYield: traditional Kamba canopy log hives received from our father, tree-trunk predator guards, and modern sheltered Langstroth yards."
+        limit={8}
       />
 
       {/* ═══════════════════════════════════════════════════════════════
