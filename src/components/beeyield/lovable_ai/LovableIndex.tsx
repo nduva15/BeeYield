@@ -73,7 +73,7 @@ import MessageActions from "./MessageActions";
 import MarkdownRenderer from "./MarkdownRenderer";
 import BeeDiseasesPage from "./BeeDiseasesPage";
 import PollinationCharts from "./PollinationCharts";
-import PollinationLookup from "./PollinationLookup";
+
 import HarvestCalculator from "./HarvestCalculator";
 import PrecisionDrilldown from "./PrecisionDrilldown";
 import { HivePlacementMap } from "./LazyMaps";
@@ -86,7 +86,6 @@ import PollinationPlanning from "./PollinationPlanning";
 import PollinationCalcs from "./PollinationCalcs";
 import AlertsPage from "./AlertsPage";
 import MOACompare from "./MOACompare";
-import BeeyieldCalculators from "./BeeyieldCalculators";
 import VarroaSimulator from "./VarroaSimulator";
 import ApiariesPage from "./ApiariesPage";
 import YieldProjection from "./YieldProjection";
@@ -268,7 +267,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   const [pollinationCalcsOpen, setPollinationCalcsOpen] = useState(false);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const [moaCompareOpen, setMoaCompareOpen] = useState(false);
-  const [calculatorsOpen, setCalculatorsOpen] = useState(false);
   const [varroaSimOpen, setVarroaSimOpen] = useState(false);
   const [apiariesOpen, setApiariesOpen] = useState(false);
   const [yieldProjectionOpen, setYieldProjectionOpen] = useState(false);
@@ -631,7 +629,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           icon: BarChart3,
           onClick: () => setPollinationOpen(true),
         },
-        { label: "Stocking Density Lookup", icon: Flower2, onClick: () => setLookupOpen(true) },
       ],
     },
     {
@@ -650,11 +647,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       label: "Knowledge & reference",
       items: [
         { label: "Varroa Simulator", icon: HeartPulse, onClick: () => setVarroaSimOpen(true) },
-        {
-          label: "Beeyield Calculators",
-          icon: Calculator,
-          onClick: () => setCalculatorsOpen(true),
-        },
       ],
     },
     {
@@ -1092,7 +1084,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       {aboutOpen && <AboutModal open={aboutOpen} onOpenChange={setAboutOpen} />}
       {diseasesOpen && <BeeDiseasesPage isOpen={diseasesOpen} onClose={() => setDiseasesOpen(false)} />}
       {pollinationOpen && <PollinationCharts isOpen={pollinationOpen} onClose={() => setPollinationOpen(false)} />}
-      {lookupOpen && <PollinationLookup isOpen={lookupOpen} onClose={() => setLookupOpen(false)} />}
+
       {calculatorOpen && (
         <HarvestCalculator
           isOpen={calculatorOpen}
@@ -1125,7 +1117,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       )}
       {alertsOpen && <AlertsPage isOpen={alertsOpen} onClose={() => setAlertsOpen(false)} />}
       {moaCompareOpen && <MOACompare isOpen={moaCompareOpen} onClose={() => setMoaCompareOpen(false)} />}
-      {calculatorsOpen && <BeeyieldCalculators isOpen={calculatorsOpen} onClose={() => setCalculatorsOpen(false)} />}
       {varroaSimOpen && <VarroaSimulator isOpen={varroaSimOpen} onClose={() => setVarroaSimOpen(false)} />}
       {yieldProjectionOpen && <YieldProjection isOpen={yieldProjectionOpen} onClose={() => setYieldProjectionOpen(false)} />}
       {inspectionsOpen && <InspectionsPage isOpen={inspectionsOpen} onClose={() => setInspectionsOpen(false)} />}

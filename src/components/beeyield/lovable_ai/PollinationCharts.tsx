@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { X, FileSpreadsheet } from "lucide-react";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line, Legend, AreaChart, Area } from "recharts";
-import { SCIENTIFIC_CROPS } from "@/lib/pollinationScience";
+import { toast } from "sonner";
+import { SCIENTIFIC_CROPS, getScientificCrop } from "@/lib/pollinationScience";
 import {
   loadSharedPollinationContext,
   saveSharedPollinationContext,
@@ -9,6 +10,30 @@ import {
   type SharedPollinationContext,
 } from "@/lib/pollinationPhenologyAndReports";
 import { computeCropYieldCausality } from "@/lib/cropYieldBiophysics";
+
+type StockingCrop = {
+  name: string;
+  perAcre: [number, number];
+  perHa: [number, number];
+  framesMin: number;
+  bloomDays: [number, number];
+  notes: string;
+};
+
+const STOCKING_CROPS: StockingCrop[] = [
+  { name: "Mango", perAcre: [1.0, 2.0], perHa: [2.5, 5.0], framesMin: 6, bloomDays: [14, 28], notes: "Flies and bees co-pollinate; warm morning weather critical." },
+  { name: "Avocado (Hass)", perAcre: [1.5, 2.5], perHa: [3.7, 6.2], framesMin: 8, bloomDays: [21, 28], notes: "Dichogamous bloom (Type A/B); needs heavy bee saturation." },
+  { name: "Macadamia", perAcre: [2.0, 4.0], perHa: [5.0, 10.0], framesMin: 8, bloomDays: [21, 35], notes: "Dense racemes benefit from interior block drops." },
+  { name: "Sunflower (hybrid seed)", perAcre: [1.5, 3.0], perHa: [3.7, 7.5], framesMin: 6, bloomDays: [14, 21], notes: "Target ~1 honey bee per head during peak bloom." },
+  { name: "Watermelon", perAcre: [1.0, 3.0], perHa: [2.5, 7.5], framesMin: 6, bloomDays: [30, 60], notes: "Female flowers require 8–12 morning visits for symmetrical fruit." },
+  { name: "Coffee (Arabica)", perAcre: [1.0, 2.0], perHa: [2.5, 5.0], framesMin: 5, bloomDays: [7, 14], notes: "Boosts berry weight ~20%; short post-rain mass bloom." },
+  { name: "Citrus / Oranges", perAcre: [1.0, 2.0], perHa: [2.5, 5.0], framesMin: 6, bloomDays: [14, 21], notes: "High nectar reward; boosts fruit size and citrus honey." },
+  { name: "Beans & Green Grams", perAcre: [1.0, 1.5], perHa: [2.5, 3.7], framesMin: 6, bloomDays: [14, 21], notes: "Tripping keeled flowers increases pod fill and reduces drop." },
+  { name: "Almonds (CA)", perAcre: [2.0, 2.5], perHa: [5.0, 6.2], framesMin: 8, bloomDays: [14, 21], notes: "Grade-A >=8-frame colonies mandatory." },
+  { name: "Apples", perAcre: [1.0, 2.0], perHa: [2.5, 5.0], framesMin: 6, bloomDays: [7, 14], notes: "King bloom drives top fruit set." },
+  { name: "Blueberries (highbush)", perAcre: [3.0, 4.0], perHa: [7.5, 10.0], framesMin: 8, bloomDays: [14, 21], notes: "High stocking density boosts berry mass." },
+  { name: "Strawberry", perAcre: [1.0, 2.5], perHa: [2.5, 6.2], framesMin: 6, bloomDays: [21, 35], notes: "Under-pollination causes deformed berries." },
+];
 
 const CROP_DATA = [
   { crop: "Almonds", dependency: 100, value: 5.6 },
@@ -66,6 +91,7 @@ const PIE_COLORS = ["hsl(45, 93%, 47%)", "hsl(30, 90%, 50%)", "hsl(142, 71%, 45%
 
 const tabs = [
   { id: "biophysics", label: "Crop Weather & VPD Yield" },
+  { id: "stocking", label: "Stocking Density (PSI)" },
   { id: "crops", label: "Crop Dependencies" },
   { id: "regions", label: "Economic Value" },
   { id: "seasonal", label: "Seasonal Patterns" },
@@ -76,12 +102,70 @@ interface PollinationChartsProps {
   embedded?: boolean;
   isOpen: boolean;
   onClose: () => void;
+  initialTab?: string;
 }
 
-export default function PollinationCharts({ isOpen, onClose, embedded = false }: PollinationChartsProps) {
-  const [activeTab, setActiveTab] = useState("biophysics");
+export default function PollinationCharts({ isOpen, onClose, embedded = false, initialTab = "biophysics" }: PollinationChartsProps) {
+  const [activeTab, setActiveTab] = useState(initialTab);
+  useEffect(() => {
+    setActiveTab(initialTab);
+  }, [initialTab]);
   const [ctx, setCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
   useEffect(() => subscribePollinationContext(setCtx), []);
+
+  // Stocking Density (PSI) Lookup State
+  const [stockCropName, setStockCropName] = useState(STOCKING_CROPS[0].name);
+  const [stockArea, setStockArea] = useState(10);
+  const [stockUnit, setStockUnit] = useState<"acre" | "ha">("acre");
+  const [compareNames, setCompareNames] = useState<string[]>([STOCKING_CROPS[0].name, STOCKING_CROPS[1].name]);
+
+  const stockCrop = useMemo(
+    () => STOCKING_CROPS.find((c) => c.name === stockCropName) || STOCKING_CROPS[0],
+    [stockCropName]
+  );
+
+  const calcStocking = useCallback(
+    (c: StockingCrop) => {
+      const range = stockUnit === "acre" ? c.perAcre : c.perHa;
+      const colMin = Math.ceil(range[0] * stockArea);
+      const colMax = Math.ceil(range[1] * stockArea);
+      const framesMin = colMin * c.framesMin;
+      const framesMax = colMax * c.framesMin;
+      const acresEq = stockUnit === "acre" ? stockArea : stockArea * 2.471;
+      const totalVisits = Math.round(30_000_000 * acresEq);
+      const daysToSaturate = Math.max(1, Math.ceil(totalVisits / Math.max(1, colMax * 55_000)));
+      return { colMin, colMax, framesMin, framesMax, totalVisits, daysToSaturate };
+    },
+    [stockUnit, stockArea]
+  );
+
+  const stockResult = useMemo(() => calcStocking(stockCrop), [stockCrop, calcStocking]);
+
+  const exportStockingCSV = () => {
+    const unitLbl = stockUnit === "acre" ? "ac" : "ha";
+    const headers = ["Crop", "Hives/Acre", "Hives/Ha", `Colonies (${stockArea} ${unitLbl})`, "Frames of Bees", "Bloom Days", "Days to PSI=1.0", "Notes"];
+    const rows = compareNames.map((n) => {
+      const c = STOCKING_CROPS.find((x) => x.name === n) || STOCKING_CROPS[0];
+      const r = calcStocking(c);
+      return [
+        c.name,
+        `${c.perAcre[0]}-${c.perAcre[1]}`,
+        `${c.perHa[0]}-${c.perHa[1]}`,
+        `${r.colMin}-${r.colMax}`,
+        `${r.framesMin}-${r.framesMax}`,
+        `${c.bloomDays[0]}-${c.bloomDays[1]}`,
+        `~${r.daysToSaturate}`,
+        c.notes,
+      ];
+    });
+    const csv = [headers, ...rows].map((row) => row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")).join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `beeyield-stocking-density-${Date.now()}.csv`;
+    a.click();
+    toast.success("Stocking density CSV exported");
+  };
 
   const causality = useMemo(() => computeCropYieldCausality(ctx), [ctx]);
 
@@ -308,6 +392,173 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
                     <Area type="monotone" dataKey="bumblebees" stackId="1" stroke="hsl(280, 60%, 55%)" fill="hsl(280, 60%, 55%)" fillOpacity={0.6} name="Bumblebees" />
                   </AreaChart>
                 </ResponsiveContainer>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "stocking" && (
+            <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="font-display text-base font-bold text-foreground">
+                    Pollination Stocking Density Lookup (PSI &amp; Frames per Acre)
+                  </h3>
+                  <p className="text-xs text-muted-foreground">
+                    Instant colony stocking density, minimum frames of bees, and side-by-side crop comparison
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={exportStockingCSV}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-emerald-600" />
+                  Export CSV
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 p-4 rounded-2xl border border-border bg-muted/30">
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-muted-foreground">Crop</span>
+                  <select
+                    value={stockCropName}
+                    onChange={(e) => {
+                      const nextName = e.target.value;
+                      setStockCropName(nextName);
+                      const sci = getScientificCrop(nextName);
+                      const ha = stockUnit === "ha" ? stockArea : Number((stockArea * 0.404686).toFixed(1));
+                      saveSharedPollinationContext({ cropId: sci.id, hectares: Math.max(0.4, ha) });
+                    }}
+                    className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
+                  >
+                    {STOCKING_CROPS.map((c) => (
+                      <option key={c.name} value={c.name}>{c.name}</option>
+                    ))}
+                  </select>
+                </label>
+                <label className="text-xs space-y-1">
+                  <span className="font-semibold text-muted-foreground">Area ({stockUnit === "acre" ? "Acres" : "Hectares"})</span>
+                  <input
+                    type="number"
+                    min={1}
+                    value={stockArea}
+                    onChange={(e) => setStockArea(Math.max(1, Number(e.target.value) || 1))}
+                    className="w-full h-9 rounded-lg border border-border bg-background px-2.5 text-sm"
+                  />
+                </label>
+                <div className="text-xs space-y-1">
+                  <span className="font-semibold text-muted-foreground block">Area Unit</span>
+                  <div className="grid grid-cols-2 gap-1.5">
+                    {(["acre", "ha"] as const).map((u) => (
+                      <button
+                        key={u}
+                        type="button"
+                        onClick={() => setStockUnit(u)}
+                        className={`h-9 rounded-lg border text-xs font-semibold ${stockUnit === u ? "bg-emerald-600 text-white border-emerald-600" : "bg-background border-border text-muted-foreground"}`}
+                      >
+                        {u === "acre" ? "Acres" : "Hectares"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
+                  <div className="text-[11px] text-muted-foreground">Recommended Colonies</div>
+                  <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300">
+                    {stockResult.colMin}–{stockResult.colMax} hives
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    {stockCrop.perAcre[0]}–{stockCrop.perAcre[1]} / ac ({stockCrop.perHa[0]}–{stockCrop.perHa[1]} / ha)
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-3.5">
+                  <div className="text-[11px] text-muted-foreground">Frames of Bees Needed</div>
+                  <div className="text-xl font-bold text-foreground">
+                    {stockResult.framesMin}–{stockResult.framesMax}
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    Min {stockCrop.framesMin} frames / colony
+                  </div>
+                </div>
+                <div className="rounded-xl border border-border bg-card p-3.5">
+                  <div className="text-[11px] text-muted-foreground">Bloom Window</div>
+                  <div className="text-xl font-bold text-foreground">
+                    {stockCrop.bloomDays[0]}–{stockCrop.bloomDays[1]} days
+                  </div>
+                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                    Days to PSI=1.0: ~{stockResult.daysToSaturate}d
+                  </div>
+                </div>
+                <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
+                  <div className="text-[11px] text-muted-foreground">Agronomy Note</div>
+                  <div className="text-xs font-medium text-foreground mt-1 leading-snug">
+                    {stockCrop.notes}
+                  </div>
+                </div>
+              </div>
+
+              {/* Quick Crop Comparison Table */}
+              <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-foreground">Compare Crops (select up to 3)</span>
+                  <div className="flex flex-wrap gap-1.5">
+                    {STOCKING_CROPS.slice(0, 8).map((c) => {
+                      const active = compareNames.includes(c.name);
+                      return (
+                        <button
+                          key={c.name}
+                          type="button"
+                          onClick={() =>
+                            setCompareNames((prev) =>
+                              prev.includes(c.name)
+                                ? prev.length > 1
+                                  ? prev.filter((x) => x !== c.name)
+                                  : prev
+                                : prev.length >= 3
+                                  ? [...prev.slice(1), c.name]
+                                  : [...prev, c.name]
+                            )
+                          }
+                          className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-background border-border text-muted-foreground"}`}
+                        >
+                          {c.name}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left">
+                    <thead>
+                      <tr className="border-b border-border text-muted-foreground">
+                        <th className="py-2 pr-3">Crop</th>
+                        <th className="py-2 pr-3">Hives / Acre</th>
+                        <th className="py-2 pr-3">Hives / Ha</th>
+                        <th className="py-2 pr-3">Colonies ({stockArea} {stockUnit})</th>
+                        <th className="py-2 pr-3">Frames Needed</th>
+                        <th className="py-2">Bloom Days</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-border/60">
+                      {compareNames.map((n) => {
+                        const c = STOCKING_CROPS.find((x) => x.name === n) || STOCKING_CROPS[0];
+                        const r = calcStocking(c);
+                        return (
+                          <tr key={c.name}>
+                            <td className="py-2 pr-3 font-semibold text-foreground">{c.name}</td>
+                            <td className="py-2 pr-3">{c.perAcre[0]}–{c.perAcre[1]}</td>
+                            <td className="py-2 pr-3">{c.perHa[0]}–{c.perHa[1]}</td>
+                            <td className="py-2 pr-3 font-bold text-emerald-600">{r.colMin}–{r.colMax}</td>
+                            <td className="py-2 pr-3">{r.framesMin}–{r.framesMax}</td>
+                            <td className="py-2">{c.bloomDays[0]}–{c.bloomDays[1]}d</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             </div>
           )}

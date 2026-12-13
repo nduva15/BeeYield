@@ -280,7 +280,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "pollination-planning-ai", label: "Pollination Planning", icon: Target },
           { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },
           { id: "pollination-analytics", label: "Pollination Data & Charts", icon: BarChart3 },
-          { id: "pollination-lookup", label: "Stocking Density Lookup", icon: Flower2 },
         ],
       },
       {
@@ -296,7 +295,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         items: [
           { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
           { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
-          { id: "beeyield-calculators", label: "Beeyield Calculators", icon: Calculator },
         ],
       },
       {

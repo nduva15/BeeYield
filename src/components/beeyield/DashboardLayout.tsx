@@ -114,7 +114,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'pollination-planning-ai', label: "Pollination Planning", icon: Target, onClick: () => onTabChange('pollination-planning-ai') },
                 { id: 'pollination-calcs', label: "Pollination Calcs", icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
                 { id: 'pollination-analytics', label: "Pollination Data & Charts", icon: BarChart3, onClick: () => onTabChange('pollination-analytics') },
-                { id: 'pollination-lookup', label: "Stocking Density Lookup", icon: Flower2, onClick: () => onTabChange('pollination-lookup') },
             ]
         },
         {
@@ -130,7 +129,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
             items: [
                 { id: 'reports-exports', label: "Reports & Exports", icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
                 { id: 'varroa-simulator', label: "Varroa Simulator", icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
-                { id: 'beeyield-calculators', label: "Beeyield Calculators", icon: Calculator, onClick: () => onTabChange('beeyield-calculators') },
             ]
         },
         {

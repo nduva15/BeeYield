@@ -74,14 +74,14 @@ const FlightMapView = lazyWithRetry(() => import('@/components/beeyield/FlightMa
 const SoundAnalysis = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/SoundAnalysis'));
 const ReportsExportsView = lazyWithRetry(() => import('@/components/beeyield/ReportsExportsView'));
 const LabelGeneratorView = lazyWithRetry(() => import('@/components/beeyield/LabelGeneratorView'));
-const PollinationLookup = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationLookup'));
+
 const PollinationCharts = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationCharts'));
 const BloomPhenologyEmbed = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BloomPhenology'));
 const AlertsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/AlertsPage'));
 
 const HivePlacementMap = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
 const PrecisionDrilldown = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
-const BeeyieldCalculators = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
+const PollinationCalcs = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationCalcs'));
 const VarroaSimulator = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
 const YieldProjection = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/YieldProjection'));
 const HiveHealthDashboard = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HiveHealthDashboard'));
@@ -332,7 +332,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'precision-drilldown':
             case 'precision-pollination-grid': return renderEmbedded(<PrecisionDrilldown isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} onOpenPlanning={() => handleTabChange('pollination-engine')} />);
             case 'pollination-calcs':
-            case 'beeyield-calculators': return renderEmbedded(<BeeyieldCalculators isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab={activeTab === 'pollination-calcs' ? 'pollination' : 'feed'} onTabChange={handleTabChange} />);
+            case 'beeyield-calculators': return renderEmbedded(<PollinationCalcs isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'harvest-calculator':
             case 'bee-calculator':
             case 'yield-predict':
@@ -379,7 +379,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'hpa-optimizer': return <HpaOptimizer embedded={true} />;
             case 'site-reports-tactical':
             case 'pollination-reports': return <PollinationReports />;
-            case 'pollination-lookup': return renderEmbedded(<PollinationLookup isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'pollination-lookup': return renderEmbedded(<PollinationCharts isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="stocking" />);
             case 'pollination-analytics': return renderEmbedded(<PollinationCharts isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'bloom-tracking':
             case 'bloom-phenology': return renderEmbedded(<BloomPhenologyEmbed isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);

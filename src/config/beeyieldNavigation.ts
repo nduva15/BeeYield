@@ -190,12 +190,12 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         keywords: ['blocks', 'coverage', 'drilldown', 'orchard'],
       },
       {
-        id: 'beeyield-calculators',
-        label: 'Calculator Hub',
-        description: 'Pollination, syrup, stocking & ROI calculators',
+        id: 'pollination-calcs',
+        label: 'Pollination Calcs',
+        description: 'Scientific pollination stocking density, yield proof & ROI calculators',
         icon: Calculator,
-        aliases: ['pollination-calcs'],
-        keywords: ['calculator', 'syrup', 'roi', 'math'],
+        aliases: ['beeyield-calculators'],
+        keywords: ['calculator', 'pollination', 'stocking', 'roi', 'math'],
       },
       {
         id: 'yield-projection',
@@ -208,16 +208,10 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
       {
         id: 'pollination-analytics',
         label: 'Pollination Data & Charts',
-        description: 'Empirical crop pollination benchmarks & charts',
+        description: 'Empirical crop pollination benchmarks, charts & stocking density (PSI)',
         icon: BarChart3,
-        keywords: ['charts', 'analytics', 'benchmarks'],
-      },
-      {
-        id: 'pollination-lookup',
-        label: 'Stocking Density Lookup (PSI)',
-        description: 'Instant crop PSI & frames-per-acre reference',
-        icon: Flower2,
-        keywords: ['psi', 'lookup', 'crops', 'avocado', 'mango'],
+        aliases: ['pollination-lookup'],
+        keywords: ['charts', 'analytics', 'benchmarks', 'psi', 'stocking', 'density', 'lookup'],
       },
       {
         id: 'hpa-optimizer',
