@@ -255,59 +255,59 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const navCategories = React.useMemo(
     () => [
       {
-        title: "APIARY OPERATIONS",
+        title: t("cat_apiary_ops"),
         items: [
-          { id: "home", label: "Dashboard Home", icon: Home },
-          { id: "beeyield", label: "Hives & Colonies", icon: Hexagon },
-          { id: "assistant", label: "Ceba AI", icon: Hexagon },
-          { id: "apiaries-weather", label: "Apiaries & Live Weather", icon: Compass },
-          { id: "hive-health", label: "Hive Health Dashboard", icon: HeartPulse },
-          { id: "inspections", label: "Inspections & Diagnostics", icon: ClipboardList },
-          { id: "tasks", label: "My Tasks & Schedules", icon: CheckSquare },
-          { id: "beevision-lab", label: "Image Analysis", icon: ScanEye },
-          { id: "sound-analysis", label: "Sound Analysis", icon: AudioLines },
-          { id: "sensor-alerts", label: "Alerts", icon: Bug },
-          { id: "site-map", label: "Hive Placement Map", icon: MapPin },
+          { id: "home", label: t("tool_home"), icon: Home },
+          { id: "beeyield", label: t("tool_beeyield"), icon: Hexagon },
+          { id: "assistant", label: t("tool_assistant"), icon: Hexagon },
+          { id: "apiaries-weather", label: t("tool_apiaries_weather"), icon: Compass },
+          { id: "hive-health", label: t("tool_hive_health"), icon: HeartPulse },
+          { id: "inspections", label: t("tool_inspections"), icon: ClipboardList },
+          { id: "tasks", label: t("tool_tasks"), icon: CheckSquare },
+          { id: "beevision-lab", label: t("tool_beevision_lab"), icon: ScanEye },
+          { id: "sound-analysis", label: t("tool_sound_analysis"), icon: AudioLines },
+          { id: "sensor-alerts", label: t("tool_sensor_alerts"), icon: Bug },
+          { id: "site-map", label: t("tool_site_map"), icon: MapPin },
         ],
       },
       {
-        title: "YIELD & POLLINATION",
+        title: t("cat_yield_pollination"),
         items: [
-          { id: "harvests", label: "Harvest Logs & Verification", icon: Package },
-          { id: "yield-projection", label: "Harvest & Yield Projection", icon: BarChart3 },
-          { id: "precision-drilldown", label: "Precision Pollination Drilldown", icon: Target },
-          { id: "pollination-planning-ai", label: "Pollination Planning", icon: Target },
-          { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },
-          { id: "pollination-analytics", label: "Pollination Data & Charts", icon: BarChart3 },
+          { id: "harvests", label: t("tool_harvests"), icon: Package },
+          { id: "yield-projection", label: t("tool_yield_projection"), icon: BarChart3 },
+          { id: "precision-drilldown", label: t("tool_precision_drilldown"), icon: Target },
+          { id: "pollination-planning-ai", label: t("tool_pollination_planning"), icon: Target },
+          { id: "pollination-calcs", label: t("tool_pollination_calcs"), icon: Calculator },
+          { id: "pollination-analytics", label: t("tool_pollination_analytics"), icon: BarChart3 },
         ],
       },
       {
-        title: "BLOOM & FLIGHT",
+        title: t("cat_bloom_flight"),
         items: [
-          { id: "bloom-phenology", label: "Bloom Phenology", icon: Sprout },
-          { id: "flight-map", label: "Flight Map & Activity Hub", icon: Navigation },
-          { id: "forage-zones", label: "Forage Zones & Floral Resources", icon: Flower2 },
+          { id: "bloom-phenology", label: t("tool_bloom_phenology"), icon: Sprout },
+          { id: "flight-map", label: t("tool_flight_map"), icon: Navigation },
+          { id: "forage-zones", label: t("tool_forage_zones"), icon: Flower2 },
         ],
       },
       {
-        title: "KNOWLEDGE & REFERENCE",
+        title: t("cat_knowledge"),
         items: [
-          { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
-          { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
+          { id: "reports-exports", label: t("tool_reports_exports"), icon: BarChart3 },
+          { id: "varroa-simulator", label: t("tool_varroa_simulator"), icon: HeartPulse },
         ],
       },
       {
-        title: "BUSINESS & DEVICES",
+        title: t("cat_business_devices"),
         items: [
-          { id: "label-generator", label: "Label Generator & QR Codes", icon: Tag },
-          { id: "integrations", label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug },
-          { id: "support", label: "Support & Tickets", icon: LifeBuoy },
-          { id: "settings", label: "Settings — Control Center", icon: Settings },
-          { id: "auth", label: "Sign in / Sign up", icon: LogIn },
+          { id: "label-generator", label: t("tool_label_generator"), icon: Tag },
+          { id: "integrations", label: t("tool_integrations"), icon: Plug },
+          { id: "support", label: t("tool_support"), icon: LifeBuoy },
+          { id: "settings", label: t("tool_settings"), icon: Settings },
+          { id: "auth", label: t("tool_auth"), icon: LogIn },
         ],
       },
     ],
-    [],
+    [t],
   );
 
   const filteredCategories = React.useMemo(() => {
@@ -571,6 +571,26 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <FieldTimezoneIndicator />
         </div>
 
+        {/* Quick Language Switcher: English <-> Finnish (Suomi) */}
+        <button
+          type="button"
+          onClick={() => {
+            const next = language === "FI" ? "EN" : "FI";
+            setLanguage(next);
+            toast.success(
+              next === "FI"
+                ? "Kieli vaihdettu: Suomi (FI)"
+                : "Language switched to English (EN)",
+            );
+          }}
+          className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 dark:hover:border-amber-500/50 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer shrink-0"
+          aria-label="Switch dashboard language between English and Finnish"
+          title={language === "FI" ? "Vaihda kieli: English (EN)" : "Switch language to Finnish (Suomi)"}
+        >
+          <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+          <span>{language === "FI" ? "FI" : "EN"}</span>
+        </button>
+
         {/* Quick Action: New Record Button (Pops out New Record Modal with Add Hives and Add Apiary forms) */}
 
         <button
@@ -588,10 +608,43 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           title="Create new record (Add Hive Colony or Add Apiary Site)"
         >
           <Plus className="w-4 h-4 pointer-events-none stroke-[2.5]" />
-          <span className="hidden sm:inline pointer-events-none select-none">New Record</span>
+          <span className="hidden sm:inline pointer-events-none select-none">{t("new_record")}</span>
         </button>
 
         {/* Notifications Center */}
+        {/* 1-Click English / Kiswahili Switcher */}
+        <div
+          data-no-translate="true"
+          className="inline-flex items-center h-9 sm:h-10 p-0.5 rounded-xl bg-stone-100/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 shrink-0"
+          role="group"
+          aria-label="Switch language between English and Kiswahili"
+        >
+          <button
+            type="button"
+            onClick={() => setLanguage("EN")}
+            className={cn(
+              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer",
+              language !== "SW"
+                ? "bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-xs"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
+            )}
+          >
+            EN
+          </button>
+          <button
+            type="button"
+            onClick={() => setLanguage("SW")}
+            className={cn(
+              "h-8 sm:h-9 px-2 sm:px-2.5 rounded-lg text-[11px] sm:text-xs font-bold transition-colors cursor-pointer",
+              language === "SW"
+                ? "bg-emerald-600 text-white shadow-xs"
+                : "text-stone-500 dark:text-stone-400 hover:text-stone-800 dark:hover:text-stone-200"
+            )}
+          >
+            SW
+          </button>
+        </div>
+
         <NotificationsPopover
           cebaNotis={cebaNotis}
           setCebaNotis={setCebaNotis}

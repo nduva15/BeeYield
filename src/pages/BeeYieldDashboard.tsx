@@ -22,6 +22,7 @@ import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { trackEvent, trackPageView } from '@/lib/analytics';
 import DashboardLayout from '@/components/beeyield/DashboardLayout';
+import DashboardSwahiliTranslator from '@/components/beeyield/DashboardSwahiliTranslator';
 import { NavItem } from '@/components/beeyield/DashboardSidebar';
 import { useLanguage } from '@/contexts/LanguageContext';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
@@ -452,9 +453,11 @@ const BeeYieldDashboard: React.FC = () => {
             activeTab={activeTab}
             userId={effectiveUser?.id}
         >
-            <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
-                {renderContent()}
-            </DashboardLayout>
+            <DashboardSwahiliTranslator>
+                <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
+                    {renderContent()}
+                </DashboardLayout>
+            </DashboardSwahiliTranslator>
         </BeeYieldWorkspaceProvider>
     );
 };
