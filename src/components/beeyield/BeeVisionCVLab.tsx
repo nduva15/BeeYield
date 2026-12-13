@@ -239,22 +239,26 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
     };
   }, [scanPreviewUrl, cropPreviewUrl]);
 
-  const handleSelectScanFile = (file: File | null) => {
+  const handleSelectScanFile = (file: File | null, autoAnalyze = false) => {
     if (!file) return;
     if (scanPreviewUrl) URL.revokeObjectURL(scanPreviewUrl);
     setScanFile(file);
     setScanPreviewUrl(URL.createObjectURL(file));
     setScanResult(null);
     setScanError(null);
+    if (autoAnalyze) {
+      void handleRunScan(file);
+    }
   };
 
-  const handleRunScan = async () => {
-    if (!scanFile) return;
+  const handleRunScan = async (fileOverride?: File) => {
+    const targetFile = fileOverride || scanFile;
+    if (!targetFile) return;
     setScanLoading(true);
     setScanError(null);
     try {
       const formData = new FormData();
-      formData.append('image', scanFile);
+      formData.append('image', targetFile);
       formData.append('enable_tta', String(enableTta));
       if (selectedHiveId) formData.append('hive_id', selectedHiveId);
       if (selectedApiaryId) formData.append('apiary_id', selectedApiaryId);
@@ -699,6 +703,19 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 <p className="text-xs text-muted-foreground mt-1">
                   Supports JPG, PNG, WebP up to 15 MB
                 </p>
+              </label>
+
+              {/* Direct 1-Tap Rear Camera Capture + Auto-Analyze */}
+              <label className="flex items-center justify-center gap-2 w-full py-2.5 px-4 rounded-xl border border-emerald-500/40 bg-emerald-500/10 hover:bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-bold cursor-pointer transition-colors">
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleSelectScanFile(e.target.files?.[0] || null, true)}
+                />
+                <Camera className="w-4 h-4" />
+                Capture &amp; Analyze Photo with Camera
               </label>
 
               {/* Apiary & Hive Context Selector */}

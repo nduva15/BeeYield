@@ -46,6 +46,7 @@ import {
 import {
     evaluateBloomPhenologySync,
     loadSharedPollinationContext,
+    saveSharedPollinationContext,
     subscribePollinationContext,
     type SharedPollinationContext,
 } from '@/lib/pollinationPhenologyAndReports';
@@ -54,6 +55,7 @@ import {
     type SiteMicroclimateSnapshot,
 } from '@/lib/site-microclimate-topography';
 import {
+    buildClientFlightBrief,
     computeRealisticFlightEnvelope,
     fetchLiveFlightWeather,
     FLIGHT_OBS_UPDATED_EVENT,
@@ -272,6 +274,8 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
     const [showIotCrossings, setShowIotCrossings] = useState(true);
     const [showFieldObservations, setShowFieldObservations] = useState(true);
     const [sprayLockoutActive, setSprayLockoutActive] = useState(false);
+    const [showPlainGuide, setShowPlainGuide] = useState(false);
+    const [weatherRefreshTick, setWeatherRefreshTick] = useState(0);
     const [liveWeather, setLiveWeather] = useState<(LiveFlightWeatherContext & { summaryText?: string }) | null>(null);
     const [siteMicroclimate, setSiteMicroclimate] = useState<SiteMicroclimateSnapshot | null>(null);
     const [fieldObservations, setFieldObservations] = useState<SavedFlightObservation[]>([]);
@@ -392,7 +396,13 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         let cancelled = false;
         fetchLiveFlightWeather(mapLat, mapLng)
             .then((wx) => {
-                if (!cancelled) setLiveWeather(wx);
+                if (cancelled) return;
+                setLiveWeather(wx);
+                saveSharedPollinationContext({
+                    ...(wx.temperatureC != null ? { ambientTempC: Number(wx.temperatureC.toFixed(1)) } : {}),
+                    ...(wx.windKmh != null ? { windKmh: Math.round(wx.windKmh) } : {}),
+                    ...(wx.precipMm != null ? { precipMm: Number(wx.precipMm.toFixed(1)) } : {}),
+                });
             })
             .catch(() => {
                 // Keep backend fallback weather if Open-Meteo is unreachable
@@ -407,12 +417,23 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
         return () => {
             cancelled = true;
         };
-    }, [mapLat, mapLng]);
+    }, [mapLat, mapLng, weatherRefreshTick]);
 
     const heatmapPoints: HeatPoint[] = flightArea?.map?.heatmap_points || [];
     const forageZonePoints = flightArea?.map?.forage_zone_points || [];
-    const allApiaries = flightArea?.map?.all_apiaries || [];
-    const weatherCurrent = flightArea?.weather?.current || {};
+    const allApiaries = React.useMemo(
+        () =>
+            (flightArea?.map?.all_apiaries || []).filter((a: any) => {
+                const lat = Number(a?.latitude);
+                const lng = Number(a?.longitude);
+                return Number.isFinite(lat) && Number.isFinite(lng) && !(lat === 0 && lng === 0);
+            }),
+        [flightArea?.map?.all_apiaries]
+    );
+    const weatherCurrent = React.useMemo(
+        () => flightArea?.weather?.current || {},
+        [flightArea?.weather]
+    );
     const suggestedHives = flightArea?.route_planner?.suggested_hives || [];
     const statusOptions = ['all', ...Object.keys(flightArea?.route_planner?.status_summary || {})];
     const filteredHives = statusFilter === 'all' ? suggestedHives : suggestedHives.filter((hive: any) => hive.status === statusFilter);
@@ -486,6 +507,11 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
     const allActiveAnomalies = React.useMemo(
         () => [...flightEnvelope.anomalies, ...recentObsAnomalies],
         [flightEnvelope.anomalies, recentObsAnomalies]
+    );
+
+    const clientBrief = React.useMemo(
+        () => buildClientFlightBrief(flightEnvelope, fieldObservations),
+        [flightEnvelope, fieldObservations]
     );
 
     const toggleHive = (hiveId: string, checked: boolean) => {
@@ -595,12 +621,13 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     <button
                         type="button"
                         onClick={() => {
+                            setWeatherRefreshTick((t) => t + 1);
                             if (hasPrivateApiaries) refetchPrivate();
                             else refetchPublic();
                         }}
                         disabled={isFetching}
                         className="p-2 rounded-xl border border-border hover:bg-card text-muted-foreground hover:text-foreground transition-colors"
-                        title="Refresh Flight Data"
+                        title="Refresh Flight Data & Live Weather"
                     >
                         <RefreshCw className={`w-4 h-4 ${isFetching ? 'animate-spin text-honey' : ''}`} />
                     </button>
@@ -793,6 +820,107 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     </p>
                 </div>
             </div>
+
+            {/* Plain-Language Client Benefit & Action Card */}
+            <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div className="space-y-1">
+                        <div className="text-[11px] font-bold uppercase tracking-wider text-honey">
+                            What This Means For You Today
+                        </div>
+                        <h3 className="text-base sm:text-lg font-bold text-foreground">
+                            {clientBrief.headline}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                            {clientBrief.subheadline}
+                        </p>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setShowPlainGuide((v) => !v)}
+                        className="px-3 py-1.5 rounded-xl border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground shrink-0"
+                    >
+                        {showPlainGuide ? 'Hide Metric Guide' : 'Explain Metrics Simply'}
+                    </button>
+                </div>
+
+                {/* Do Today vs Avoid Today */}
+                <div className="grid gap-3 md:grid-cols-2">
+                    <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5 space-y-1.5">
+                        <div className="text-xs font-bold text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+                            <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                            Recommended Today
+                        </div>
+                        <ul className="space-y-1 text-xs text-foreground">
+                            {clientBrief.doToday.map((item) => (
+                                <li key={item} className="flex items-start gap-2">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-600 mt-1.5 shrink-0" />
+                                    <span>{item}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                    <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5 space-y-1.5">
+                        <div className="text-xs font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+                            <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400" />
+                            Avoid Today
+                        </div>
+                        <ul className="space-y-1 text-xs text-foreground">
+                            {clientBrief.avoidToday.map((item) => (
+                                <li key={item} className="flex items-start gap-2">
+                                    <span className="h-1.5 w-1.5 rounded-full bg-amber-600 mt-1.5 shrink-0" />
+                                    <span>{item}</span>
+                                </li>
+                            ))}
+                        </ul>
+                    </div>
+                </div>
+
+                {/* Concrete Client Benefits */}
+                <div className="grid gap-3 md:grid-cols-3 text-xs">
+                    <div className="rounded-xl border border-border bg-background/70 p-3 space-y-1">
+                        <div className="font-bold text-foreground">For Beekeepers (Save Colonies)</div>
+                        <p className="text-muted-foreground leading-relaxed">{clientBrief.beekeeperBenefit}</p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-background/70 p-3 space-y-1">
+                        <div className="font-bold text-foreground">For Farmers (Protect Yield)</div>
+                        <p className="text-muted-foreground leading-relaxed">{clientBrief.farmerBenefit}</p>
+                    </div>
+                    <div className="rounded-xl border border-border bg-background/70 p-3 space-y-1">
+                        <div className="font-bold text-foreground">For Buyers (Verified Proof)</div>
+                        <p className="text-muted-foreground leading-relaxed">{clientBrief.buyerProofBenefit}</p>
+                    </div>
+                </div>
+
+                {showPlainGuide && (
+                    <div className="rounded-xl border border-border bg-muted/40 p-3.5 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3 text-xs">
+                        <div>
+                            <div className="font-bold text-foreground">Effective Radius (m)</div>
+                            <p className="text-muted-foreground">How far your bees can realistically fly right now after wind, heat, rain, and daylight are factored in.</p>
+                        </div>
+                        <div>
+                            <div className="font-bold text-foreground">Bees/Min (BPM)</div>
+                            <p className="text-muted-foreground">Workers landing per minute. 55–120 is healthy active foraging; &lt;15 in warm sun means inspect the hive.</p>
+                        </div>
+                        <div>
+                            <div className="font-bold text-foreground">Pollen Ratio (PFR %)</div>
+                            <p className="text-muted-foreground">Share of returning bees carrying pollen. 20–45% means active brood; &lt;12% in good weather warns of queenlessness or pollen dearth.</p>
+                        </div>
+                        <div>
+                            <div className="font-bold text-foreground">Dry Air Stress (VPD kPa)</div>
+                            <p className="text-muted-foreground">Above 2.5 kPa means dry air is drying up flower nectar fast — bees work best in early morning hours.</p>
+                        </div>
+                        <div>
+                            <div className="font-bold text-foreground">Pressure Drop (Baro Δ3h)</div>
+                            <p className="text-muted-foreground">A drop of -2 hPa or more signals an approaching storm; bees rush home and get more defensive.</p>
+                        </div>
+                        <div>
+                            <div className="font-bold text-foreground">Bee Flight Hours (BFH)</div>
+                            <p className="text-muted-foreground">Total good working hours available today for bees to pollinate flowers and gather nectar.</p>
+                        </div>
+                    </div>
+                )}
+            </section>
 
             {/* Live Flight Anomaly Guard (Meteorological, Topographic, Biological & Field Observations) */}
             <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-sm space-y-3">

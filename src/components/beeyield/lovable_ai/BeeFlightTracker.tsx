@@ -27,12 +27,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
-import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { useApiaries } from "@/hooks/useApiaries";
+import { beeyieldService } from "@/services/beeyieldService";
 import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 import {
+  deleteFlightObservation,
   ENTRANCE_BEHAVIOR_OPTIONS,
   evaluateFlightObservation,
   fetchLiveFlightWeather,
@@ -69,6 +70,8 @@ export default function BeeFlightTracker({
   const { data: apiaries = [] } = useApiaries();
 
   const [logs, setLogs] = useState<SavedFlightObservation[]>([]);
+  const [userHives, setUserHives] = useState<Array<{ id: string; name: string }>>([]);
+  const [selectedHiveOption, setSelectedHiveOption] = useState("__custom__");
   const [loading, setLoading] = useState(true);
   const [showAdd, setShowAdd] = useState(false);
 
@@ -99,6 +102,36 @@ export default function BeeFlightTracker({
 
   const timerStartRef = useRef<number | null>(null);
   const carriedElapsedRef = useRef<number>(0);
+  const returningTapsRef = useRef<number>(0);
+  const pollenTapsRef = useRef<number>(0);
+
+  useEffect(() => {
+    returningTapsRef.current = returningTaps;
+    pollenTapsRef.current = pollenTaps;
+  }, [returningTaps, pollenTaps]);
+
+  useEffect(() => {
+    if (!isOpen && !embedded) return;
+    let active = true;
+    beeyieldService
+      .getHives()
+      .then((rows: any[]) => {
+        if (!active || !Array.isArray(rows) || rows.length === 0) return;
+        const mapped = rows.map((h, i) => ({
+          id: String(h.id || i),
+          name: String(h.name || h.hive_code || `Hive ${i + 1}`),
+        }));
+        setUserHives(mapped);
+        setSelectedHiveOption((cur) => (cur === "__custom__" ? mapped[0].name : cur));
+        setHiveLabel((cur) => cur || mapped[0].name);
+      })
+      .catch(() => {
+        // Offline or unauthenticated — keep custom input
+      });
+    return () => {
+      active = false;
+    };
+  }, [isOpen, embedded]);
 
   const fetchLogs = useCallback(async () => {
     setLoading(true);
@@ -176,7 +209,7 @@ export default function BeeFlightTracker({
     );
   };
 
-  // Drift-free field timer
+  // Drift-free field timer — uses refs so rapid button taps never restart the interval
   useEffect(() => {
     if (!counting) return;
     timerStartRef.current = Date.now();
@@ -188,8 +221,8 @@ export default function BeeFlightTracker({
         setElapsedSec(sampleWindowSec);
         setCounting(false);
         const factor = 60 / sampleWindowSec;
-        const finalBpm = Math.round(returningTaps * factor);
-        const finalPollen = Math.min(finalBpm, Math.round(pollenTaps * factor));
+        const finalBpm = Math.round(returningTapsRef.current * factor);
+        const finalPollen = Math.min(finalBpm, Math.round(pollenTapsRef.current * factor));
         setBpm(finalBpm);
         setPollen(finalPollen);
         toast.success(`${sampleWindowSec}s count complete: ${finalBpm} bees/min (${finalPollen} with pollen)`);
@@ -207,7 +240,7 @@ export default function BeeFlightTracker({
       }
       window.clearInterval(interval);
     };
-  }, [counting, sampleWindowSec, returningTaps, pollenTaps]);
+  }, [counting, sampleWindowSec]);
 
   const resetCounter = (newWindow?: 15 | 30 | 60) => {
     setCounting(false);
@@ -250,6 +283,8 @@ export default function BeeFlightTracker({
         pollenLoads: effectivePollen,
         exitingPerMinute: exitingBpm.trim() !== "" ? Number(exitingBpm) : null,
         sampleDurationSec: manualMode ? 60 : Math.max(1, elapsedSec || sampleWindowSec),
+        targetWindowSec: sampleWindowSec,
+        isManualEntry: manualMode,
         behaviorTag,
         flightDistanceM: distance,
         flightBearingDeg,
@@ -327,9 +362,7 @@ export default function BeeFlightTracker({
   };
 
   const deleteLog = async (id: string) => {
-    if (!id.startsWith("local-")) {
-      await supabase.from("bee_flight_logs").delete().eq("id", id);
-    }
+    await deleteFlightObservation(deviceId, id);
     setLogs((prev) => prev.filter((l) => l.id !== id));
     toast.success("Observation removed");
   };
@@ -570,12 +603,41 @@ export default function BeeFlightTracker({
                 <label className="text-xs font-semibold text-muted-foreground block mb-1">
                   Target Hive
                 </label>
-                <input
-                  value={hiveLabel}
-                  onChange={(e) => setHiveLabel(e.target.value)}
-                  placeholder="e.g. Kibwezi KTBH-04"
-                  className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
-                />
+                {userHives.length > 0 ? (
+                  <div className="space-y-1.5">
+                    <select
+                      value={selectedHiveOption}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setSelectedHiveOption(v);
+                        if (v !== "__custom__") setHiveLabel(v);
+                      }}
+                      className="w-full h-9 px-2.5 rounded-xl bg-background border border-border text-xs text-foreground"
+                    >
+                      {userHives.map((h) => (
+                        <option key={h.id} value={h.name}>
+                          {h.name}
+                        </option>
+                      ))}
+                      <option value="__custom__">+ Custom hive name...</option>
+                    </select>
+                    {selectedHiveOption === "__custom__" && (
+                      <input
+                        value={hiveLabel}
+                        onChange={(e) => setHiveLabel(e.target.value)}
+                        placeholder="e.g. Kibwezi KTBH-04"
+                        className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+                      />
+                    )}
+                  </div>
+                ) : (
+                  <input
+                    value={hiveLabel}
+                    onChange={(e) => setHiveLabel(e.target.value)}
+                    placeholder="e.g. Kibwezi KTBH-04"
+                    className="w-full h-9 px-3 rounded-xl bg-background border border-border text-xs text-foreground"
+                  />
+                )}
               </div>
 
               <div>

@@ -410,6 +410,37 @@ export function evaluateBloomPhenologySync(params: {
 // Shared Cross-Tool Pollination Context (Live Sync across Dashboard Pages)
 // ===========================================================================
 
+export interface PrecisePlacementPad {
+  id: number;
+  lat: number;
+  lng: number;
+  hivesAllocated: number;
+  entranceBearingDeg: number;
+  entranceCompass: string;
+  localSaturationPct: number;
+  rationale?: string;
+}
+
+export interface PreciseHivePlacementSnapshot {
+  source: "ceba_ai_optimizer" | "manual_gps_map";
+  updatedAtIso: string;
+  cropId: string;
+  cropName: string;
+  hectares: number;
+  acres: number;
+  totalHives: number;
+  framesPerHive: number;
+  fieldPolygon: Array<{ lat: number; lng: number }>;
+  pads: PrecisePlacementPad[];
+  meanFieldSaturationPct: number;
+  coldSpotPct: number;
+  effectiveDecayLambdaM: number;
+  windKmh: number;
+  windFromDeg: number;
+  ambientTempC: number;
+  competingFloraPct: number;
+}
+
 export interface SharedPollinationContext {
   cropId: string;
   region: string;
@@ -439,6 +470,8 @@ export interface SharedPollinationContext {
   placementColdSpotPct: number | null;
   placementPadCount: number | null;
   placementEntranceBearingDeg: number | null;
+  /** Full non-symmetrical GPS polygon & placed hive pads shared across Planning, Calcs & Precision Builds */
+  precisePlacement: PreciseHivePlacementSnapshot | null;
   updatedAtIso: string;
 }
 
@@ -469,6 +502,7 @@ export const DEFAULT_SHARED_POLLINATION_CONTEXT: SharedPollinationContext = {
   placementColdSpotPct: null,
   placementPadCount: null,
   placementEntranceBearingDeg: null,
+  precisePlacement: null,
   updatedAtIso: new Date().toISOString(),
 };
 
@@ -563,9 +597,14 @@ export function buildExpertPollinationReport(
     observedDailyBfhHours: ctx.observedDailyBfhHours,
   });
 
-  // Run CEBA AI anisotropic forage placement on the scaled orchard geometry
+  // Run CEBA AI anisotropic forage placement on the user's real drawn polygon when linked
+  const activePolygon =
+    ctx.precisePlacement && ctx.precisePlacement.fieldPolygon.length >= 3
+      ? ctx.precisePlacement.fieldPolygon
+      : DEMO_MAKUENI_ORCHARD_POLYGON;
+
   const spatialPlacement = optimizeForagePatternPlacement({
-    fieldPolygon: DEMO_MAKUENI_ORCHARD_POLYGON,
+    fieldPolygon: activePolygon,
     cropName: crop.name,
     framesPerHive: ctx.framesPerHive,
     ambientTempC: ctx.ambientTempC,
