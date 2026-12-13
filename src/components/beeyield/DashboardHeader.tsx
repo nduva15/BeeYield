@@ -533,7 +533,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         {workspace && (
           <button
             type="button"
-            onClick={() => handleTabSelect("system-diagnostics")}
+            onClick={() => handleTabSelect("hive-health")}
             className={cn(
               "hidden 2xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer",
               !workspace.online
@@ -542,7 +542,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                   ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
                   : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15",
             )}
-            title="Open System Diagnostics & AI Model Health"
+            title="Open Hive Health & AI Telemetry"
           >
             {workspace.online ? (
               <Wifi className="w-3.5 h-3.5 shrink-0" />
