@@ -128,6 +128,21 @@ const KNOWLEDGE_TRIGGERS = [
   "spray safety",
   "barometric",
   "storm rush",
+  "ks eas 36",
+  "eas 36",
+  "kebs",
+  "hmf",
+  "diastase",
+  "baringo",
+  "prosopis",
+  "mathenge",
+  "uganda",
+  "rwanda",
+  "burundi",
+  "calliandra",
+  "icipe",
+  "kalro",
+  "honey potential",
 ];
 
 export function isClientPersonalAccountQuery(query: string): boolean {

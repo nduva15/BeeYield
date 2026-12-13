@@ -1356,27 +1356,34 @@ Sign in to your BeeYield account to view your registered honey harvests, certifi
     const weatherList = Object.values(ctx.weatherByApiary);
     if (weatherList.length > 0) {
       const rows = weatherList.map((w) => {
-        return `| **${w.apiaryName}** | Lat: ${w.latitude.toFixed(2)}, Lon: ${w.longitude.toFixed(2)} | **${w.outsideTemp}°C** (${w.todayMin}°C – ${w.todayMax}°C) | **${w.outsideHumidity}%** | **${w.outsideWind} km/h** | ${w.conditionText} | **${w.flightViability.toUpperCase()}** |`;
+        const pres = w.pressureHpa !== undefined
+          ? `${w.pressureHpa} hPa (${w.pressureTrend || "steady"})`
+          : "N/A";
+        return `| **${w.apiaryName}** | **${w.outsideTemp}°C** (${w.todayMin}–${w.todayMax}°C) | **${w.outsideHumidity}%** | **${w.outsideWind} km/h** | ${pres} | ${w.next24hRainMm ?? 0} mm | ${w.conditionText} | **${w.flightViability.toUpperCase()}** |`;
       }).join("\n");
 
       const primary = weatherList[0];
-      return `### 🌦️ Ceba AI Outside Weather & Foraging Viability
+      const weatherAnomalies = (ctx.anomalies || []).filter((a) => a.category === "weather" || a.category === "pressure");
+      const anomalyBlock = weatherAnomalies.length
+        ? `\n\n#### 3. Active Weather & Barometric Anomalies\n${weatherAnomalies.map((a) => `* **[${a.severity.toUpperCase()}] ${a.target} (${a.metric}):** ${a.summary} → *${a.recommendedAction}*`).join("\n")}`
+        : "";
+      return `### 🌦️ Ceba AI Outside Weather, Barometric Pressure & Foraging Viability
 
 **Apiary Microclimate Grid**: Live Open-Meteo Data  
-**Primary Apiary**: **${primary.apiaryName}** (${primary.outsideTemp}°C, Wind: ${primary.outsideWind} km/h, ${primary.conditionText})  
+**Primary Apiary**: **${primary.apiaryName}** (${primary.outsideTemp}°C, RH ${primary.outsideHumidity}%, Pressure: ${primary.pressureHpa ?? "N/A"} hPa, Wind: ${primary.outsideWind} km/h, ${primary.conditionText})  
 
 ---
 
-#### 1. Outside Weather by Apiary Location
-| Apiary Site | Coordinates | Ambient Temp | Relative Humidity | Wind Velocity | Sky Condition | Foraging Flight Viability |
-|:---|:---|:---|:---|:---|:---|:---|
+#### 1. Outside Weather & Pressure by Apiary Location
+| Apiary Site | Ambient Temp | RH | Wind | Barometric Pressure | 24h Rain | Sky Condition | Flight Viability |
+|:---|:---|:---|:---|:---|:---|:---|:---|
 ${rows}
 
 ---
 
-#### 2. Foraging Flight Viability Analysis
+#### 2. Foraging Flight & Nectar Brix Analysis
 * **Status:** **${primary.flightViability.toUpperCase()}** — ${primary.flightViabilityReason}
-* **Nectar Secretion**: Temperature and solar conditions support peak worker flight trajectories without thermal exhaustion.`;
+* **Nectar °Brix Outlook:** ${primary.nectarBrixOutlook || "Standard nectar secretion conditions."}${anomalyBlock}`;
     }
 
     return `### 🌦️ Ceba AI Outside Weather & Foraging Viability
@@ -1408,19 +1415,27 @@ Your account currently has no active Apisense Brood Sentinels or scale data hard
 
     if (!user.isGuest && ctx.syncedDevices.length > 0) {
       const rows = ctx.syncedDevices.map((d) => {
-        return `| **${d.serial}** | ${d.hiveCode || "Assigned"} | **${d.syncStatus.toUpperCase()}** | ${nz(d.batteryPct, "%")} | **${nz(d.broodTempC, "°C")}** | ${nz(d.internalHumidityPct, "%")} | **${nz(d.hiveWeightKg, " kg")}** | ${nz(d.acousticHz, " Hz")} |`;
+        return `| **${d.serial}** | ${d.hiveCode || "Assigned"} | **${d.syncStatus.toUpperCase()}** | ${nz(d.batteryPct, "%")} | **${nz(d.broodTempC, "°C")}** | ${nz(d.internalHumidityPct, "%")} | ${nz(d.pressureHpa ?? null, " hPa")} | **${nz(d.hiveWeightKg, " kg")}** | ${nz(d.acousticHz, " Hz")} |`;
       }).join("\n");
 
-      return `### 📡 Ceba AI IoT Sensor Data — ${user.name}
+      const deltaBlock = (ctx.sensorDeltas || []).length > 0
+        ? `\n\n#### 2. Recent Rate-of-Change Deltas (Temp / RH / Pressure / Weight / WCRAW)\n| Hive | Window | ΔTemp | ΔRH | ΔPressure | ΔWeight | Est. WCRAW |\n|:---|:---|:---|:---|:---|:---|:---|\n${ctx.sensorDeltas.slice(0, 10).map((dl) => `| **${dl.hiveCode}** | ${dl.windowHours}h | ${dl.tempDeltaC !== null ? `${dl.tempDeltaC >= 0 ? "+" : ""}${dl.tempDeltaC}°C` : "N/A"} | ${dl.humidityDeltaPct !== null ? `${dl.humidityDeltaPct >= 0 ? "+" : ""}${dl.humidityDeltaPct}%` : "N/A"} | ${dl.pressureDeltaHpa !== null ? `${dl.pressureDeltaHpa >= 0 ? "+" : ""}${dl.pressureDeltaHpa} hPa` : "N/A"} | ${dl.weightDeltaKg !== null ? `${dl.weightDeltaKg >= 0 ? "+" : ""}${dl.weightDeltaKg} kg` : "N/A"} | ${dl.wcrawGPerDay !== null ? `${dl.wcrawGPerDay >= 0 ? "+" : ""}${dl.wcrawGPerDay} g/day` : "N/A"} |`).join("\n")}`
+        : "";
+
+      const anomalyBlock = (ctx.anomalies || []).length > 0
+        ? `\n\n#### 3. Active IoT & Weather Anomalies (${ctx.anomalies.length})\n${ctx.anomalies.slice(0, 10).map((a) => `* **[${a.severity.toUpperCase()} · ${a.category.toUpperCase()}] ${a.target} (${a.metric}):** ${a.summary} → *${a.recommendedAction}*`).join("\n")}`
+        : "\n\n#### 3. Active IoT & Weather Anomalies\n* All monitored hives are within nominal brood temperature (32–37°C), humidity (40–75%), weight, and acoustic envelopes.";
+
+      return `### 📡 Ceba AI IoT Sensor Telemetry, Deltas & Anomalies — ${user.name}
 
 **Active Synced IoT Devices**: **${ctx.syncedDevices.length} Hardware Devices Synchronized**  
 
 ---
 
 #### 1. Live Synced Device Fleet Data
-| Device Serial | Linked Stand | Status | Battery | Brood Temp | Core Humidity | Hive Weight | Acoustic Frequency |
-|:---|:---|:---|:---|:---|:---|:---|:---|
-${rows}`;
+| Device Serial | Linked Stand | Status | Battery | Brood Temp | Core RH | Pressure | Hive Weight | Acoustic Hz |
+|:---|:---|:---|:---|:---|:---|:---|:---|:---|
+${rows}${deltaBlock}${anomalyBlock}`;
     }
 
     return `### 📡 Ceba AI IoT Sensor Data (Guest Preview)
@@ -1512,7 +1527,7 @@ export function buildCebaScopedContextPayload(ctx: CebaTelemetryContext): CebaSc
           node_id: `node_w_${ap.id.slice(0, 4)}`,
           temp_c: weather.outsideTemp,
           humidity_pct: weather.outsideHumidity,
-          barometric_press_hpa: null,
+          barometric_press_hpa: weather.pressureHpa ?? null,
           bloom_status: ctx.bloomPhenology?.stageLabel ?? null,
         }
         : null,
@@ -1521,6 +1536,8 @@ export function buildCebaScopedContextPayload(ctx: CebaTelemetryContext): CebaSc
 
   const queriedHivesTelemetry = ctx.hives.map((h, idx) => {
     const matchedDev = ctx.syncedDevices.find((d) => d.hiveId === h.id || d.hiveCode === h.hive_code);
+    const matchedDelta = (ctx.sensorDeltas || []).find((dl) => dl.hiveId === h.id || dl.hiveCode === h.hive_code);
+    const hiveAnomaly = (ctx.anomalies || []).find((a) => a.target === h.hive_code || a.target === matchedDev?.hiveCode);
     return {
       hive_id: h.id || `hv_${idx + 1}`,
       hive_name: (h as any).hive_name || (h as any).nickname || (h as any).name || h.hive_code || `Hive #${idx + 1}`,
@@ -1529,9 +1546,9 @@ export function buildCebaScopedContextPayload(ctx: CebaTelemetryContext): CebaSc
         brood_temp_c: matchedDev?.broodTempC ?? h.latest_temp ?? null,
         humidity_pct: matchedDev?.internalHumidityPct ?? h.latest_humidity ?? null,
         weight_kg: matchedDev?.hiveWeightKg ?? h.latest_weight ?? null,
-        daily_weight_delta_kg: null,
+        daily_weight_delta_kg: matchedDelta?.weightDeltaKg ?? null,
         acoustic_frequency_hz: matchedDev?.acousticHz ?? null,
-        pest_flag: "No pest data recorded",
+        pest_flag: hiveAnomaly ? `${hiveAnomaly.category}: ${hiveAnomaly.summary}` : "No pest data recorded",
       },
     };
   });
