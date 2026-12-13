@@ -78,8 +78,7 @@ const PollinationLookup = lazyWithRetry(() => import('@/components/beeyield/lova
 const PollinationCharts = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PollinationCharts'));
 const BloomPhenologyEmbed = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BloomPhenology'));
 const AlertsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/AlertsPage'));
-const ActivityCounter = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ActivityCounter'));
-const ActivityForecaster = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ActivityForecaster'));
+
 const HivePlacementMap = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
 const PrecisionDrilldown = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
 const MOAView = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/MOAView'));
@@ -340,12 +339,12 @@ const BeeYieldDashboard: React.FC = () => {
             case 'yield-predict':
             case 'yield-projection': return renderEmbedded(<YieldProjection isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'activity-counter':
-            case 'vpm-counter': return renderEmbedded(<ActivityCounter isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'vpm-counter': return <FlightMapView onTabChange={handleTabChange} initialSection="counter" />;
             case 'activity-forecast':
-            case 'bfh-forecast': return renderEmbedded(<ActivityForecaster isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'bfh-forecast': return <FlightMapView onTabChange={handleTabChange} initialSection="forecast" />;
             case 'moa-viewer':
-            case 'moa-compare':
-            case 'moa-view': return renderEmbedded(<MOAView isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'moa-view': return <PollinationEngine onTabChange={handleTabChange} embedded={true} initialSection="moa" />;
+            case 'moa-compare': return <PollinationEngine onTabChange={handleTabChange} embedded={true} initialSection="moa-compare" />;
             case 'forage-zones':
             case 'forage-zones-page': return renderEmbedded(<ForageZonesPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
 

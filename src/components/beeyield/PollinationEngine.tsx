@@ -93,6 +93,7 @@ import {
   ChevronDown,
   ChevronUp,
   Hexagon,
+  Layers,
   Leaf,
   Loader2,
   MapPin,
@@ -101,6 +102,7 @@ import {
   TrendingUp,
   X,
   Zap,
+  ArrowLeftRight,
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { toast } from 'sonner';
@@ -138,6 +140,9 @@ import {
 } from '@/lib/pollinationPhenologyAndReports';
 import { getEmpiricalCropBenchmark } from '@/lib/pollinationBenchmarks';
 import { CropYieldCausalityPanel } from './CropYieldCausalityPanel';
+
+const LazyMOAView = React.lazy(() => import('@/components/beeyield/lovable_ai/MOAView'));
+const LazyMOACompare = React.lazy(() => import('@/components/beeyield/lovable_ai/MOACompare'));
 
 type ForageReferencePlant = { name: string; nectar: number; pollen: number };
 
@@ -202,6 +207,8 @@ interface PollinationEngineProps {
   onClose?: () => void;
   /** When true renders inline for dashboard embedding (no overlay shell). */
   embedded?: boolean;
+  /** Initial workspace sub-tab inside Pollination Planning. */
+  initialSection?: 'planner' | 'moa' | 'moa-compare';
 }
 
 interface Scenario {
@@ -282,7 +289,14 @@ const PollinationEngine: React.FC<PollinationEngineProps> = ({
   isOpen,
   onClose,
   embedded,
+  initialSection = 'planner',
 }) => {
+  // ── Top-level workspace tab: Planner | MOA View | MOA Run Comparison
+  const [plannerTab, setPlannerTab] = React.useState<'planner' | 'moa' | 'moa-compare'>(initialSection);
+  React.useEffect(() => {
+    setPlannerTab(initialSection);
+  }, [initialSection]);
+
   // ── Mode: "external" = typed fields (no apiary), "apiary" = database-driven
   const [mode, setMode] = React.useState<'apiary' | 'external'>('apiary');
 
@@ -630,6 +644,53 @@ Required sections:
   // ── Render
   const content = (
     <div className="space-y-6 relative z-10 pb-20">
+
+      {/* ── Workspace Tabs: Planner | MOA View | MOA Run Comparison ── */}
+      <div className="border-b border-border flex items-center gap-1 overflow-x-auto">
+        {[
+          { id: 'planner' as const, label: 'Pollination Planner', Icon: Target },
+          { id: 'moa' as const, label: 'MOA View', Icon: Layers },
+          { id: 'moa-compare' as const, label: 'MOA Run Comparison', Icon: ArrowLeftRight },
+        ].map(({ id, label, Icon }) => (
+          <button
+            key={id}
+            type="button"
+            onClick={() => setPlannerTab(id)}
+            className={cn(
+              'h-10 px-4 text-xs sm:text-sm font-semibold inline-flex items-center gap-1.5 whitespace-nowrap border-b-2 -mb-px transition-colors shrink-0',
+              plannerTab === id
+                ? 'border-primary text-foreground'
+                : 'border-transparent text-muted-foreground hover:text-foreground'
+            )}
+          >
+            <Icon className="w-4 h-4" />
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {plannerTab === 'moa' ? (
+        <React.Suspense
+          fallback={
+            <div className="min-h-[320px] rounded-2xl border border-border bg-card flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" /> Loading MOA View...
+            </div>
+          }
+        >
+          <LazyMOAView isOpen={true} onClose={() => setPlannerTab('planner')} embedded={true} />
+        </React.Suspense>
+      ) : plannerTab === 'moa-compare' ? (
+        <React.Suspense
+          fallback={
+            <div className="min-h-[320px] rounded-2xl border border-border bg-card flex items-center justify-center gap-2 text-xs text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" /> Loading MOA Run Comparison...
+            </div>
+          }
+        >
+          <LazyMOACompare isOpen={true} onClose={() => setPlannerTab('planner')} embedded={true} />
+        </React.Suspense>
+      ) : (
+        <>
 
       {/* ── Live Scientific Yield Proof & Bloom-Flight Sync Banner ──── */}
       <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
@@ -1109,9 +1170,11 @@ Required sections:
       </div>
 
       {/* ── Linked tools footer ────────────────────────────────────── */}
-      <div className="p-3 rounded-lg border border-honey/30 bg-honey/5 text-xs">
-        <b className="text-honey">Linked tools:</b> Pulls activity from <b>Activity Counter</b>/<b>Forecaster</b> and feeds hive plans into <b>Hive Placement Map</b> and <b>Precision Drilldown</b>.
+      <div className="p-3 rounded-lg border border-border bg-card text-xs text-muted-foreground">
+        <strong className="text-foreground">Linked tools:</strong> Pulls activity from <strong className="text-foreground">Activity Counter</strong>/<strong className="text-foreground">Forecaster</strong> and feeds hive plans into <strong className="text-foreground">Hive Placement Map</strong> and <strong className="text-foreground">Precision Drilldown</strong>.
       </div>
+        </>
+      )}
     </div>
   );
 
