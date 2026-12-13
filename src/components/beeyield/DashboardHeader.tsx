@@ -281,8 +281,6 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },
           { id: "pollination-analytics", label: "Pollination Data & Charts", icon: BarChart3 },
           { id: "pollination-lookup", label: "Stocking Density Lookup", icon: Flower2 },
-          { id: "moa-view", label: "MOA — Multi-Objective View", icon: Layers },
-          { id: "moa-compare", label: "MOA Run Comparison", icon: Layers },
         ],
       },
       {

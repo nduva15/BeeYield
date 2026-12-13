@@ -175,8 +175,11 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
           'precision-pollination-home',
           'pollination-planning',
           'pollination-planning-ai',
+          'moa-view',
+          'moa-viewer',
+          'moa-compare',
         ],
-        keywords: ['orchard', 'crops', 'stocking', 'density', 'klein'],
+        keywords: ['orchard', 'crops', 'stocking', 'density', 'klein', 'moa', 'pareto', 'compare'],
       },
       {
         id: 'precision-drilldown',
@@ -215,14 +218,6 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         description: 'Instant crop PSI & frames-per-acre reference',
         icon: Flower2,
         keywords: ['psi', 'lookup', 'crops', 'avocado', 'mango'],
-      },
-      {
-        id: 'moa-view',
-        label: 'MOA — Multi-Objective View',
-        description: 'Multi-objective pollination & run comparison analysis',
-        icon: Layers,
-        aliases: ['moa-viewer', 'moa-compare'],
-        keywords: ['pareto', 'moa', 'compare', 'runs'],
       },
       {
         id: 'hpa-optimizer',

@@ -81,7 +81,6 @@ const AlertsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/
 
 const HivePlacementMap = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HivePlacementMap'));
 const PrecisionDrilldown = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/PrecisionDrilldown'));
-const MOAView = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/MOAView'));
 const BeeyieldCalculators = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/BeeyieldCalculators'));
 const VarroaSimulator = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/VarroaSimulator'));
 const YieldProjection = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/YieldProjection'));

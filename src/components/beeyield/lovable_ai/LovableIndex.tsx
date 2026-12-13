@@ -632,8 +632,6 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           onClick: () => setPollinationOpen(true),
         },
         { label: "Stocking Density Lookup", icon: Flower2, onClick: () => setLookupOpen(true) },
-        { label: "MOA — Multi-Objective View", icon: Layers, onClick: () => setMoaOpen(true) },
-        { label: "MOA Run Comparison", icon: Layers, onClick: () => setMoaCompareOpen(true) },
       ],
     },
     {

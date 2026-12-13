@@ -115,8 +115,6 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'pollination-calcs', label: "Pollination Calcs", icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
                 { id: 'pollination-analytics', label: "Pollination Data & Charts", icon: BarChart3, onClick: () => onTabChange('pollination-analytics') },
                 { id: 'pollination-lookup', label: "Stocking Density Lookup", icon: Flower2, onClick: () => onTabChange('pollination-lookup') },
-                { id: 'moa-view', label: "MOA — Multi-Objective View", icon: Layers, onClick: () => onTabChange('moa-view') },
-                { id: 'moa-compare', label: "MOA Run Comparison", icon: Layers, onClick: () => onTabChange('moa-compare') },
             ]
         },
         {
