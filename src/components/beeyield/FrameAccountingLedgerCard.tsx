@@ -27,15 +27,17 @@ export const FrameAccountingLedgerCard: React.FC<FrameAccountingLedgerCardProps>
 }) => {
   if (!ledger.hasData) {
     return (
-      <div className="rounded-2xl border border-border bg-card p-5 space-y-3">
+      <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4 sm:p-5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-amber-500" />
+            <div className="w-7 h-7 rounded-lg bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center shrink-0">
+              <Layers className="w-3.5 h-3.5 text-amber-600" />
+            </div>
             <h3 className="text-sm font-bold text-foreground">
               Per-Hive Frame-by-Frame Accounting (Frames Per Acre Model)
             </h3>
           </div>
-          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
+          <span className="inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/20">
             <WifiOff className="w-3 h-3" />
             No IoT · No Frame Data
           </span>
@@ -43,22 +45,22 @@ export const FrameAccountingLedgerCard: React.FC<FrameAccountingLedgerCardProps>
         <p className="text-xs text-muted-foreground leading-relaxed">
           Every frame in every hive (adult bee frames, brood frames driving pollen demand, food stores, and empty frames) is accounted for once IoT hive sensors are connected. Connect an ApiSense or PLIP device to populate live frame-level FPA accounting.
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
-          <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-            <div className="text-[11px] text-muted-foreground">Accounted Bee Frames</div>
-            <div className="text-base font-bold text-foreground">—</div>
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 text-xs">
+          <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
+            <div className="text-[11px] text-muted-foreground font-medium">Accounted Bee Frames</div>
+            <div className="text-base font-bold text-foreground tabular-nums mt-0.5">—</div>
           </div>
-          <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-            <div className="text-[11px] text-muted-foreground">Brood Frames (Pollen)</div>
-            <div className="text-base font-bold text-foreground">—</div>
+          <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
+            <div className="text-[11px] text-muted-foreground font-medium">Brood Frames (Pollen)</div>
+            <div className="text-base font-bold text-foreground tabular-nums mt-0.5">—</div>
           </div>
-          <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-            <div className="text-[11px] text-muted-foreground">Effective FPA</div>
-            <div className="text-base font-bold text-foreground">—</div>
+          <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
+            <div className="text-[11px] text-muted-foreground font-medium">Effective FPA</div>
+            <div className="text-base font-bold text-foreground tabular-nums mt-0.5">—</div>
           </div>
-          <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
-            <div className="text-[11px] text-muted-foreground">Target Total Frames</div>
-            <div className="text-base font-bold text-foreground">
+          <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
+            <div className="text-[11px] text-muted-foreground font-medium">Target Total Frames</div>
+            <div className="text-base font-bold text-foreground tabular-nums mt-0.5">
               {totalAcres > 0 ? `${ledger.targetTotalFrames} fr` : "—"}
             </div>
           </div>
@@ -70,11 +72,13 @@ export const FrameAccountingLedgerCard: React.FC<FrameAccountingLedgerCardProps>
   const fpaMet = ledger.effectiveFpa >= targetFpa;
 
   return (
-    <div className="rounded-2xl border border-emerald-500/25 bg-card p-5 space-y-4">
+    <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/25 bg-white dark:bg-card shadow-xs p-4 sm:p-5 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">
-            <Layers className="w-4 h-4 text-emerald-600" />
+            <div className="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 flex items-center justify-center shrink-0">
+              <Layers className="w-3.5 h-3.5 text-[#1B9157]" />
+            </div>
             <h3 className="text-sm font-bold text-foreground">
               Per-Hive Frame-by-Frame Accounting (Frames Per Acre Model)
             </h3>
@@ -86,8 +90,8 @@ export const FrameAccountingLedgerCard: React.FC<FrameAccountingLedgerCardProps>
         <span
           className={`inline-flex items-center gap-1 text-[11px] font-bold px-2.5 py-1 rounded-full border ${
             fpaMet
-              ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-              : "bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-500/30"
+              ? "bg-emerald-50 dark:bg-emerald-500/10 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-500/30"
+              : "bg-amber-50 dark:bg-amber-500/10 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-500/30"
           }`}
         >
           {fpaMet ? <CheckCircle2 className="w-3.5 h-3.5" /> : <AlertTriangle className="w-3.5 h-3.5" />}
@@ -98,41 +102,41 @@ export const FrameAccountingLedgerCard: React.FC<FrameAccountingLedgerCardProps>
       </div>
 
       {/* Top 5 Frame Accounting Summary Cards */}
-      <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-xs">
-        <div className="rounded-xl border border-border bg-muted/20 p-3">
-          <div className="text-[11px] text-muted-foreground">Accounted Bee Frames</div>
-          <div className="text-lg font-bold text-foreground">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
+        <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/20 p-3">
+          <div className="text-[11px] text-muted-foreground font-medium">Accounted Bee Frames</div>
+          <div className="text-lg font-bold text-foreground tabular-nums mt-0.5">
             {ledger.totalBeeFrames}
             <span className="text-[11px] font-normal text-muted-foreground"> / {ledger.totalBoxCapacityFrames} slots</span>
           </div>
         </div>
-        <div className="rounded-xl border border-border bg-muted/20 p-3">
-          <div className="text-[11px] text-muted-foreground">Brood Frames (Pollen)</div>
-          <div className="text-lg font-bold text-amber-600">
+        <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/20 p-3">
+          <div className="text-[11px] text-muted-foreground font-medium">Brood Frames (Pollen)</div>
+          <div className="text-lg font-bold text-amber-700 dark:text-amber-400 tabular-nums mt-0.5">
             {ledger.totalBroodFrames}
             <span className="text-[11px] font-normal text-muted-foreground"> fr</span>
           </div>
         </div>
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-          <div className="text-[11px] text-muted-foreground">Effective Pollinating</div>
-          <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 p-3">
+          <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium">Effective Pollinating</div>
+          <div className="text-lg font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-0.5">
             {ledger.totalEffectivePollinatingFrames}
             <span className="text-[11px] font-normal text-muted-foreground"> fr</span>
           </div>
         </div>
-        <div className="rounded-xl border border-border bg-muted/20 p-3">
-          <div className="text-[11px] text-muted-foreground">Effective FPA / Target</div>
-          <div className="text-lg font-bold text-foreground">
+        <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/20 p-3">
+          <div className="text-[11px] text-muted-foreground font-medium">Effective FPA / Target</div>
+          <div className="text-lg font-bold text-foreground tabular-nums mt-0.5">
             {ledger.effectiveFpa}
             <span className="text-[11px] font-normal text-muted-foreground"> / {targetFpa} FPA</span>
           </div>
         </div>
-        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/5 p-3">
-          <div className="text-[11px] text-muted-foreground flex items-center gap-1">
-            <Sparkles className="w-3 h-3 text-emerald-600" />
+        <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 p-3">
+          <div className="text-[11px] text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-1">
+            <Sparkles className="w-3 h-3 text-[#1B9157]" />
             FPA Benefit
           </div>
-          <div className="text-lg font-bold text-emerald-700 dark:text-emerald-300">
+          <div className="text-lg font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-0.5">
             {ledger.equivalentBoxesSavedVsWeak > 0
               ? `${ledger.equivalentBoxesSavedVsWeak} fewer boxes`
               : `${ledger.gradeAHives}/${ledger.hiveCount} Grade-A`}

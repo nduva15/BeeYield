@@ -632,31 +632,31 @@ Required sections:
     <div className="space-y-6 relative z-10 pb-20">
 
       {/* ── Live Scientific Yield Proof & Bloom-Flight Sync Banner ──── */}
-      <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
-              Live Scientific Proof · Synced with Bloom Phenology &amp; Flight Envelope
+      <div className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3.5">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="text-sm sm:text-base font-bold text-foreground">
+              {scientificCrop.name} · {phenologyEval.stageMeta.code}
             </div>
-            <div className="text-sm font-semibold text-foreground mt-0.5">
-              {scientificCrop.name} (<em>{scientificCrop.scientificName}</em>) · {phenologyEval.stageMeta.code} · EPP {phenologyEval.effectivePollinationPeriodDays}d · {phenologyEval.overlappingBfhHours}h BFH/day
+            <div className="text-xs text-muted-foreground mt-0.5">
+              EPP {phenologyEval.effectivePollinationPeriodDays}d · {phenologyEval.overlappingBfhHours}h BFH/day · Target {getEmpiricalCropBenchmark(scientificCrop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/d
             </div>
           </div>
           {onTabChange && (
-            <div className="flex flex-wrap gap-1.5">
-              <button onClick={() => onTabChange('bloom-tracking')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-background hover:bg-muted">
-                Bloom Phenology
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+              <button onClick={() => onTabChange('bloom-tracking')} className="h-9 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0">
+                Bloom
               </button>
-              <button onClick={() => onTabChange('precision-drilldown')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-background hover:bg-muted">
-                Drill-Down Grid
+              <button onClick={() => onTabChange('precision-drilldown')} className="h-9 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0">
+                Drill-Down
               </button>
-              <button onClick={() => onTabChange('pollination-calcs')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-background hover:bg-muted">
-                Calculations
+              <button onClick={() => onTabChange('pollination-calcs')} className="h-9 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0">
+                Calcs
               </button>
-              <button onClick={() => onTabChange('site-map')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-background hover:bg-muted">
-                CEBA Hive Map
+              <button onClick={() => onTabChange('site-map')} className="h-9 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0">
+                Hive Map
               </button>
-              <button onClick={() => onTabChange('flight-map')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold border border-border bg-background hover:bg-muted">
+              <button onClick={() => onTabChange('flight-map')} className="h-9 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0">
                 Flight Map
               </button>
               <button
@@ -704,55 +704,46 @@ Required sections:
                     })
                   );
                 }}
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-[11px] font-bold bg-amber-500 text-slate-950 hover:bg-amber-400"
+                className="h-9 inline-flex items-center gap-1 px-3 rounded-xl text-xs font-semibold border border-border bg-background hover:bg-muted whitespace-nowrap shrink-0"
               >
-                <Sparkles className="w-3 h-3" />
-                Ask Ceba AI
+                <Sparkles className="w-3.5 h-3.5 text-amber-500" />
+                Ask Ceba
               </button>
-              <button onClick={() => onTabChange('site-reports-tactical')} className="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emerald-600 text-white hover:bg-emerald-500">
-                Expert Report
+              <button onClick={() => onTabChange('site-reports-tactical')} className="h-9 px-3.5 rounded-xl text-xs font-semibold bg-primary text-primary-foreground hover:opacity-90 whitespace-nowrap shrink-0">
+                Report
               </button>
             </div>
           )}
         </div>
         <ColonyHealthPollinationGateCard onTabChange={onTabChange} />
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-2 text-xs">
-          <div className="p-2.5 rounded-xl bg-background/80 border border-border">
-            <div className="text-[10px] uppercase text-muted-foreground">Yield Lift (95% CI)</div>
-            <div className="text-base font-bold text-emerald-600">+{florageCalcs.yieldUplift.toFixed(1)}%</div>
-            <div className="text-[10px] text-muted-foreground">+{florageCalcs.yieldLiftLowPct}% to +{florageCalcs.yieldLiftHighPct}%</div>
+        <div className="grid grid-cols-2 lg:grid-cols-5 gap-2.5 text-xs">
+          <div className="p-3 rounded-xl bg-background/60 border border-border">
+            <div className="text-xs text-muted-foreground">Yield Lift</div>
+            <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">+{florageCalcs.yieldUplift.toFixed(1)}%</div>
+            <div className="text-[11px] text-muted-foreground">CI +{florageCalcs.yieldLiftLowPct}–{florageCalcs.yieldLiftHighPct}%</div>
           </div>
-          <div className="p-2.5 rounded-xl bg-background/80 border border-border">
-            <div className="text-[10px] uppercase text-muted-foreground">Incremental Harvest</div>
-            <div className="text-base font-bold text-foreground">+{florageCalcs.totalYieldGainKg.toLocaleString()} kg</div>
-            <div className="text-[10px] text-muted-foreground">+${florageCalcs.grossRevenueLiftUsd.toLocaleString()} gross</div>
+          <div className="p-3 rounded-xl bg-background/60 border border-border">
+            <div className="text-xs text-muted-foreground">Harvest Gain</div>
+            <div className="text-lg font-bold text-foreground tabular-nums">+{florageCalcs.totalYieldGainKg.toLocaleString()} kg</div>
+            <div className="text-[11px] text-muted-foreground">+${florageCalcs.grossRevenueLiftUsd.toLocaleString()}</div>
           </div>
-          <div className="p-2.5 rounded-xl bg-background/80 border border-border">
-            <div className="text-[10px] uppercase text-muted-foreground">Stigmatic Saturation</div>
-            <div className="text-base font-bold text-foreground">{Math.round(florageCalcs.expectedSet * 100)}%</div>
-            <div className="text-[10px] text-muted-foreground">{florageCalcs.realizedVisitsPerFlower} / {florageCalcs.visitsFor95Set} visits/flw</div>
+          <div className="p-3 rounded-xl bg-background/60 border border-border">
+            <div className="text-xs text-muted-foreground">Saturation</div>
+            <div className="text-lg font-bold text-foreground tabular-nums">{Math.round(florageCalcs.expectedSet * 100)}%</div>
+            <div className="text-[11px] text-muted-foreground">{florageCalcs.realizedVisitsPerFlower} / {florageCalcs.visitsFor95Set} visits</div>
           </div>
-          <div className="p-2.5 rounded-xl bg-background/80 border border-border">
-            <div className="text-[10px] uppercase text-muted-foreground">Bloom × Flight Sync</div>
-            <div className={cn("text-base font-bold", phenologyEval.syncStatus === 'optimal' ? 'text-emerald-600' : phenologyEval.syncStatus === 'moderate' ? 'text-amber-600' : 'text-red-600')}>
+          <div className="p-3 rounded-xl bg-background/60 border border-border">
+            <div className="text-xs text-muted-foreground">Bloom Sync</div>
+            <div className={cn("text-lg font-bold tabular-nums", phenologyEval.syncStatus === 'optimal' ? 'text-emerald-600' : phenologyEval.syncStatus === 'moderate' ? 'text-amber-600' : 'text-red-600')}>
               {florageCalcs.syncPct}%
             </div>
-            <div className="text-[10px] text-muted-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h overlap</div>
+            <div className="text-[11px] text-muted-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h</div>
           </div>
-          <div className="p-2.5 rounded-xl bg-background/80 border border-border">
-            <div className="text-[10px] uppercase text-muted-foreground">90% Target Stocking</div>
-            <div className="text-base font-bold text-primary">{florageCalcs.precisionHives} hives</div>
-            <div className="text-[10px] text-muted-foreground">ROI {florageCalcs.netRoiRatio.toFixed(1)}× · {sharedCtx.ambientTempC}°C / {sharedCtx.windKmh} km/h</div>
+          <div className="p-3 rounded-xl bg-background/60 border border-border col-span-2 lg:col-span-1">
+            <div className="text-xs text-muted-foreground">90% Stocking</div>
+            <div className="text-lg font-bold text-foreground tabular-nums">{florageCalcs.precisionHives} hives</div>
+            <div className="text-[11px] text-muted-foreground">ROI {florageCalcs.netRoiRatio.toFixed(1)}×</div>
           </div>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-muted-foreground pt-1 border-t border-emerald-500/20">
-          <span>
-            <strong className="text-foreground">Empirical Benchmark:</strong> {getEmpiricalCropBenchmark(scientificCrop.id).publishedYieldLiftRange} · Target{" "}
-            <strong className="text-foreground">{getEmpiricalCropBenchmark(scientificCrop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/day</strong> ({getEmpiricalCropBenchmark(scientificCrop.id).targetVisitsPer100FlowersMin} visits/100 flw/min)
-          </span>
-          <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-            Packout: {getEmpiricalCropBenchmark(scientificCrop.id).qualityPackoutImpact}
-          </span>
         </div>
       </div>
 

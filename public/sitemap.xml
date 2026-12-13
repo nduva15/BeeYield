@@ -73,6 +73,12 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://www.beeyield.com/learn</loc>
+    <lastmod>2026-12-13</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
+  </url>
+  <url>
     <loc>https://www.beeyield.com/diseases</loc>
     <lastmod>2026-12-13</lastmod>
     <changefreq>monthly</changefreq>
@@ -115,7 +121,7 @@
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://www.beeyield.com/technology</loc>
+    <loc>https://www.beeyield.com/tools</loc>
     <lastmod>2026-12-13</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>

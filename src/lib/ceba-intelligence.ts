@@ -51,7 +51,7 @@ import {
   ensureApiaryForageZones,
   getCustomerForageZonesStorageKey,
   type SyncedForageZoneRecord,
-} from "@/lib/florage-sync";
+} from "@/lib/forage-zones-sync";
 
 export interface HiveWeatherSummary {
   apiaryId: string;

@@ -117,25 +117,25 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
     <div className={embedded ? "w-full" : "fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm"} onClick={embedded ? undefined : onClose}>
       <div className={embedded ? "bg-card border border-border rounded-2xl shadow-sm w-full max-w-full overflow-hidden flex flex-col" : "bg-card border border-border rounded-2xl shadow-xl w-full max-w-5xl max-h-[90vh] overflow-hidden mx-4 flex flex-col"} onClick={(e) => e.stopPropagation()}>
         {/* Header */}
-        <div className="flex items-center justify-between border-b border-border px-6 py-4 flex-shrink-0">
+        <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-4 flex-shrink-0">
           <div>
-            <h2 className="font-display text-lg font-bold text-foreground">🌸 Pollination Data & Analytics</h2>
-            <p className="text-xs text-muted-foreground">Interactive charts • Crop dependencies • Economic impact • Seasonal trends</p>
+            <h2 className="font-display text-base sm:text-lg font-bold text-foreground">Pollination Data &amp; Analytics</h2>
+            <p className="text-xs text-muted-foreground">Crop weather curves, pollination dependency, and colony trends</p>
           </div>
           {!embedded && (
-            <button onClick={onClose} className="w-8 h-8 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
-            <X className="w-4 h-4" />
-          </button>
+            <button onClick={onClose} className="w-9 h-9 rounded-lg hover:bg-muted flex items-center justify-center text-muted-foreground hover:text-foreground transition-colors">
+              <X className="w-4 h-4" />
+            </button>
           )}
         </div>
 
         {/* Tabs */}
-        <div className="px-6 pt-3 flex gap-2 flex-shrink-0 border-b border-border pb-3">
+        <div className="px-4 sm:px-6 pt-3 flex gap-2 flex-shrink-0 border-b border-border pb-3 overflow-x-auto">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setActiveTab(t.id)}
-              className={`text-xs px-3 py-1.5 rounded-lg border transition-all ${activeTab === t.id ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
+              className={`h-9 text-xs px-3.5 rounded-xl border whitespace-nowrap shrink-0 font-semibold transition-all ${activeTab === t.id ? "bg-primary text-primary-foreground border-primary" : "border-border text-muted-foreground hover:border-primary/50 hover:text-foreground"}`}
             >
               {t.label}
             </button>
@@ -143,7 +143,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false }:
         </div>
 
         {/* Chart content */}
-        <div className="flex-1 overflow-y-auto custom-scroll p-6">
+        <div className="flex-1 overflow-y-auto custom-scroll p-4 sm:p-6">
           {activeTab === "biophysics" && (
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">

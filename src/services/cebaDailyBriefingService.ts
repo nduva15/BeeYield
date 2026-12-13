@@ -2,7 +2,7 @@ import { beeyieldService } from "@/services/beeyieldService";
 import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { resolveEastAfricaCountyBloomAlert } from "@/lib/eastAfricaBloomAlerts";
 import { getLinkedBloomPhenology, getLinkedPollinationScenario } from "@/lib/bloom-pollination-bridge";
-import { ensureApiaryForageZones, getCustomerForageZonesStorageKey } from "@/lib/florage-sync";
+import { ensureApiaryForageZones, getCustomerForageZonesStorageKey } from "@/lib/forage-zones-sync";
 import { getCebaTelemetryContext } from "@/lib/ceba-intelligence";
 
 export interface CebaBriefingPreference {

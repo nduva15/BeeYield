@@ -351,35 +351,33 @@ export default function PrecisionDrilldown({
         </div>
 
         {/* Bloom Phenology × Flight Synchronization Strip */}
-        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-          <div className="flex items-start gap-3">
-            <Flower2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
-            <div className="space-y-0.5">
-              <div className="text-xs font-bold text-foreground">
-                Bloom × Flight Sync: {Math.round(phenologyEval.syncIndex * 100)}% · {phenologyEval.stageMeta.code} ({phenologyEval.stageMeta.label})
+        <div className="rounded-2xl border border-border bg-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <Flower2 className="w-4 h-4 text-emerald-600 mt-0.5 shrink-0" />
+            <div className="space-y-0.5 min-w-0">
+              <div className="text-sm font-semibold text-foreground">
+                Bloom × Flight Sync: {Math.round(phenologyEval.syncIndex * 100)}% ({phenologyEval.stageMeta.code})
               </div>
-              <div className="text-[11px] text-muted-foreground">
-                EPP: <strong className="text-foreground">{phenologyEval.effectivePollinationPeriodDays}d</strong> (Ovule {phenologyEval.ovuleLongevityDays}d − Tube {phenologyEval.pollenTubeDays}d) · Diurnal Overlap: <strong className="text-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h</strong> · Target: <strong className="text-foreground">{getEmpiricalCropBenchmark(crop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/day</strong> ({getEmpiricalCropBenchmark(crop.id).targetVisitsPer100FlowersMin} visits/100 flw/min)
+              <div className="text-xs text-muted-foreground">
+                EPP {phenologyEval.effectivePollinationPeriodDays}d · Overlap {phenologyEval.overlappingBfhHours}/{phenologyEval.receptivityWindowHours}h · Target {getEmpiricalCropBenchmark(crop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/d
               </div>
             </div>
           </div>
-          <div className="flex items-center gap-2 shrink-0">
-            <span className="text-[11px] font-semibold text-muted-foreground">BBCH Stage:</span>
-            <select
-              value={bbchStage}
-              onChange={(e) => setBbchStage(Number(e.target.value) as BbchFloralStage)}
-              className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground"
-            >
-              {(Object.keys(BBCH_STAGE_META) as unknown as BbchFloralStage[]).map((code) => {
-                const n = Number(code) as BbchFloralStage;
-                return (
-                  <option key={n} value={n}>
-                    {BBCH_STAGE_META[n].code} — {BBCH_STAGE_META[n].label}
-                  </option>
-                );
-              })}
-            </select>
-          </div>
+          <select
+            value={bbchStage}
+            onChange={(e) => setBbchStage(Number(e.target.value) as BbchFloralStage)}
+            aria-label="BBCH bloom stage"
+            className="w-full sm:w-auto h-10 rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground shrink-0"
+          >
+            {(Object.keys(BBCH_STAGE_META) as unknown as BbchFloralStage[]).map((code) => {
+              const n = Number(code) as BbchFloralStage;
+              return (
+                <option key={n} value={n}>
+                  {BBCH_STAGE_META[n].code} — {BBCH_STAGE_META[n].label}
+                </option>
+              );
+            })}
+          </select>
         </div>
 
         <ColonyHealthPollinationGateCard onTabChange={onTabChange} />

@@ -4,21 +4,13 @@ import {
   Download,
   CheckCircle2,
   AlertTriangle,
-  Flower2,
-  MapPin,
-  TrendingUp,
   Printer,
   FileJson,
-  BookOpen,
   Compass,
-  Thermometer,
-  Wind,
-  Sparkles,
   Award,
-  ShieldCheck,
   Clock,
+  SlidersHorizontal,
 } from "lucide-react";
-import { motion } from "framer-motion";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { glass, PageHeader } from "@/components/beeyield/GlassTheme";
@@ -51,14 +43,17 @@ function downloadTextFile(content: string, filename: string, mime: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+type ReportTab = "overview" | "weather" | "pads" | "benchmarks";
+
 const PollinationReports: React.FC = () => {
   const [ctx, setCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
+  const [activeTab, setActiveTab] = useState<ReportTab>("overview");
+  const [showParams, setShowParams] = useState(false);
 
   useEffect(() => subscribePollinationContext(setCtx), []);
 
   const updateCtx = (patch: Partial<SharedPollinationContext>) => {
-    const next = saveSharedPollinationContext(patch);
-    setCtx(next);
+    setCtx(saveSharedPollinationContext(patch));
   };
 
   const report = useMemo(() => buildExpertPollinationReport(ctx), [ctx]);
@@ -86,594 +81,526 @@ const PollinationReports: React.FC = () => {
     const win = window.open("", "_blank");
     if (!win) {
       downloadTextFile(html, `${report.reportId}.html`, "text/html;charset=utf-8;");
-      toast.success("Downloaded Expert Report HTML (popup blocked — open to print PDF)");
+      toast.success("Downloaded report HTML (open to print PDF)");
       return;
     }
     win.document.open();
     win.document.write(html);
     win.document.close();
     setTimeout(() => win.print(), 300);
-    toast.success(`Opened printable Expert Pollination Report (${report.reportId})`);
   };
 
   const handleExportCsv = () => {
     const csv = exportExpertReportCsv(report, exportExtras);
     downloadTextFile(csv, `${report.reportId}-geodata.csv`, "text/csv;charset=utf-8;");
-    toast.success("Exported Expert Pollination Audit & GPS Pad Geodata (.CSV)");
+    toast.success("Exported CSV report");
   };
 
   const handleExportJson = () => {
     downloadTextFile(
-      JSON.stringify(report, null, 2),
+      JSON.stringify({ report, enterprise, causality }, null, 2),
       `${report.reportId}-audit.json`,
       "application/json;charset=utf-8;"
     );
-    toast.success("Exported full Scientific Audit JSON Bundle");
+    toast.success("Exported JSON audit");
   };
 
-  const readinessTone =
-    report.readinessScore >= 85
-      ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-      : report.readinessScore >= 70
-      ? "bg-lime-500/10 text-lime-700 dark:text-lime-300 border-lime-500/30"
-      : report.readinessScore >= 52
-      ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-      : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30";
+  const statusTone = enterprise.complianceStatus.startsWith("CERTIFIED")
+    ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+    : enterprise.complianceStatus.startsWith("CONDITIONAL")
+    ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+    : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30";
 
   return (
-    <motion.div
-      initial={{ opacity: 0 }}
-      animate={{ opacity: 1 }}
-      className={cn(glass.page, "space-y-6")}
-    >
+    <div className={cn(glass.page, "space-y-5 pb-16")}>
       <PageHeader
         icon={FileBarChart}
-        label="Expert Agronomic Reports"
-        title={
-          <>
-            Expert <span className="text-primary">Pollination Reports</span>
-          </>
-        }
-        subtitle="Live peer-reviewed yield proof, Bloom Phenology (GDD/BBCH/EPP) synchronization, CEBA AI anisotropic GPS drop pads, and ranked yield-improvement levers."
+        label="Pollination Reports"
+        title="Pollination Audit"
+        subtitle={`${report.crop.name} · ${ctx.hectares} ha · ${ctx.hives} hives · ${report.phenology.stageMeta.code}`}
         actions={
-          <div className="flex flex-wrap gap-2">
-            <button onClick={handlePrintHtml} className={cn(glass.btnPrimary, "gap-2")}>
-              <Printer className="w-4 h-4" />
-              Print / Save PDF
+          <div className="flex items-center gap-2 flex-wrap w-full sm:w-auto">
+            <button
+              type="button"
+              onClick={() => setShowParams((s) => !s)}
+              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              {showParams ? "Hide Inputs" : "Edit Inputs"}
             </button>
-            <button onClick={handleExportCsv} className={cn(glass.btnSecondary, "gap-2")}>
-              <Download className="w-4 h-4 text-primary" />
-              Export CSV
+            <button
+              type="button"
+              onClick={handlePrintHtml}
+              className="h-10 px-3.5 rounded-xl bg-primary text-primary-foreground hover:opacity-90 text-xs font-semibold inline-flex items-center gap-1.5"
+            >
+              <Printer className="w-3.5 h-3.5" />
+              PDF
             </button>
-            <button onClick={handleExportJson} className={cn(glass.btnSecondary, "gap-2")}>
-              <FileJson className="w-4 h-4 text-primary" />
-              Audit JSON
+            <button
+              type="button"
+              onClick={handleExportCsv}
+              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+            >
+              <Download className="w-3.5 h-3.5" />
+              CSV
+            </button>
+            <button
+              type="button"
+              onClick={handleExportJson}
+              className="h-10 px-3 rounded-xl border border-border bg-card hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5"
+            >
+              <FileJson className="w-3.5 h-3.5" />
+              JSON
             </button>
           </div>
         }
       />
 
-      {/* Synchronized Field & Weather Parameter Bar */}
-      <section className={cn(glass.section, "p-4 sm:p-5 space-y-4 relative z-10")}>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <Sparkles className="w-4 h-4 text-primary" />
-            Live Synced Orchard &amp; Phenology Parameters (Updates All Tools)
-          </div>
-          <span className={cn("px-3 py-1 rounded-full text-xs font-bold border", readinessTone)}>
-            Pollination Readiness: {report.readinessScore}/100 · {report.readinessGrade}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3 text-xs">
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Crop</span>
-            <select
-              value={ctx.cropId}
-              onChange={(e) => updateCtx({ cropId: e.target.value })}
-              className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-            >
-              {SCIENTIFIC_CROPS.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.name}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Bloom Stage (BBCH)</span>
-            <select
-              value={ctx.bbchStage}
-              onChange={(e) => updateCtx({ bbchStage: Number(e.target.value) as BbchFloralStage })}
-              className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-            >
-              {(Object.keys(BBCH_STAGE_META) as unknown as BbchFloralStage[]).map((code) => {
-                const n = Number(code) as BbchFloralStage;
-                return (
-                  <option key={n} value={n}>
-                    {BBCH_STAGE_META[n].code} ({BBCH_STAGE_META[n].openBloomPct}%)
+      {/* Collapsible Field Parameter Editor (Clean 2-col on phone, 6-col on desktop) */}
+      {showParams && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3 text-xs">
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Crop</span>
+              <select
+                value={ctx.cropId}
+                onChange={(e) => updateCtx({ cropId: e.target.value })}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                {SCIENTIFIC_CROPS.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
                   </option>
-                );
-              })}
-            </select>
-          </label>
+                ))}
+              </select>
+            </label>
 
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Orchard Area (ha)</span>
-            <input
-              type="number"
-              min={0.5}
-              step={0.5}
-              value={ctx.hectares}
-              onChange={(e) => updateCtx({ hectares: Math.max(0.5, Number(e.target.value) || 0.5) })}
-              className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-            />
-          </label>
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Bloom stage</span>
+              <select
+                value={ctx.bbchStage}
+                onChange={(e) => updateCtx({ bbchStage: Number(e.target.value) as BbchFloralStage })}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              >
+                {(Object.keys(BBCH_STAGE_META) as unknown as BbchFloralStage[]).map((code) => {
+                  const n = Number(code) as BbchFloralStage;
+                  return (
+                    <option key={n} value={n}>
+                      {BBCH_STAGE_META[n].code} ({BBCH_STAGE_META[n].openBloomPct}%)
+                    </option>
+                  );
+                })}
+              </select>
+            </label>
 
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Deployed Hives</span>
-            <input
-              type="number"
-              min={1}
-              value={ctx.hives}
-              onChange={(e) => updateCtx({ hives: Math.max(1, Number(e.target.value) || 1) })}
-              className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-            />
-          </label>
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Area (ha)</span>
+              <input
+                type="number"
+                min={0.5}
+                step={0.5}
+                value={ctx.hectares}
+                onChange={(e) => updateCtx({ hectares: Math.max(0.5, Number(e.target.value) || 0.5) })}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              />
+            </label>
 
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Frames / Hive</span>
-            <input
-              type="number"
-              min={4}
-              max={10}
-              value={ctx.framesPerHive}
-              onChange={(e) =>
-                updateCtx({ framesPerHive: Math.min(10, Math.max(4, Number(e.target.value) || 8)) })
-              }
-              className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-            />
-          </label>
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Hives</span>
+              <input
+                type="number"
+                min={1}
+                value={ctx.hives}
+                onChange={(e) => updateCtx({ hives: Math.max(1, Number(e.target.value) || 1) })}
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              />
+            </label>
 
-          <label className="space-y-1">
-            <span className="font-semibold text-muted-foreground">Temp °C / Wind km/h</span>
-            <div className="grid grid-cols-2 gap-1.5">
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Frames / hive</span>
+              <input
+                type="number"
+                min={4}
+                max={10}
+                value={ctx.framesPerHive}
+                onChange={(e) =>
+                  updateCtx({ framesPerHive: Math.min(10, Math.max(4, Number(e.target.value) || 8)) })
+                }
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
+              />
+            </label>
+
+            <label className="space-y-1.5">
+              <span className="font-medium text-muted-foreground">Temp (°C)</span>
               <input
                 type="number"
                 value={ctx.ambientTempC}
                 onChange={(e) => updateCtx({ ambientTempC: Number(e.target.value) || 25 })}
-                className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-                title="Ambient Temperature °C"
+                className="w-full h-10 rounded-xl border border-border bg-background px-3 text-sm text-foreground"
               />
-              <input
-                type="number"
-                value={ctx.windKmh}
-                onChange={(e) => updateCtx({ windKmh: Math.max(0, Number(e.target.value) || 0) })}
-                className="w-full h-9 rounded-lg border border-border bg-background px-2 text-foreground"
-                title="Wind Speed km/h"
-              />
-            </div>
-          </label>
-        </div>
-      </section>
-
-      {/* Executive KPI Summary Strip */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 relative z-10">
-        <div className={cn(glass.section, "p-5 space-y-1")}>
-          <div className={glass.microLabel}>Projected Yield Lift (Garibaldi 2013)</div>
-          <div className="text-2xl font-extrabold text-emerald-600">
-            +{report.yieldProof.yieldLiftPct}%
+            </label>
           </div>
-          <div className="text-xs text-muted-foreground">
-            95% Ecological CI: +{report.yieldProof.yieldLiftLowPct}% to +{report.yieldProof.yieldLiftHighPct}%
+        </section>
+      )}
+
+      {/* 4 Crisp KPI Cards (2x2 on phone, 4-col on desktop) */}
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Realized Yield</div>
+          <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
+            {causality.realizedYieldKgPerHa.toLocaleString()} <span className="text-xs font-normal text-muted-foreground">kg/ha</span>
+          </div>
+          <div className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+            +{causality.realizedYieldLiftPct}% · +${causality.realizedGrossRevenueLiftUsd.toLocaleString()}
           </div>
         </div>
 
-        <div className={cn(glass.section, "p-5 space-y-1")}>
-          <div className={glass.microLabel}>Incremental Harvest &amp; Value</div>
-          <div className="text-2xl font-extrabold text-foreground">
-            +{report.yieldProof.totalYieldGainKg.toLocaleString()} kg
-          </div>
-          <div className="text-xs text-muted-foreground">
-            +${report.yieldProof.grossRevenueLiftUsd.toLocaleString()} USD · Net ROI{" "}
-            <strong className="text-emerald-600">{report.yieldProof.netRoiRatio.toFixed(1)}×</strong>
-          </div>
-        </div>
-
-        <div className={cn(glass.section, "p-5 space-y-1")}>
-          <div className={glass.microLabel}>Delivered Bee-Hours / ha / day</div>
-          <div className="text-2xl font-extrabold text-primary">
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Bee-Hours / ha / day</div>
+          <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {enterprise.deliveredBeeHoursPerHaDay}
-            <span className="text-xs font-semibold text-muted-foreground"> / {enterprise.targetBeeHoursPerHaDay}</span>
+            <span className="text-xs font-normal text-muted-foreground"> / {enterprise.targetBeeHoursPerHaDay}</span>
           </div>
           <div className="text-xs text-muted-foreground">
-            {enterprise.beeHoursFulfillmentPct}% target · {enterprise.estimatedVisitsPer100FlowersMin} visits/100 flw/min
+            {enterprise.estimatedVisitsPer100FlowersMin} visits / 100 flw / min
           </div>
         </div>
 
-        <div className={cn(glass.section, "p-5 space-y-1")}>
-          <div className={glass.microLabel}>Quality / Export Packout Score</div>
-          <div className="text-2xl font-extrabold text-foreground">
-            {enterprise.qualityPackoutScore}/100
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Packout &amp; Readiness</div>
+          <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
+            {report.readinessScore}/100
           </div>
-          <div className="text-xs text-muted-foreground">
-            {enterprise.colonyGrade} ({enterprise.colonyStrengthPctOfStandard}% USDA std)
+          <div className="text-xs text-muted-foreground truncate">
+            {enterprise.colonyGrade.split(" (")[0]} · Packout {enterprise.qualityPackoutScore}
           </div>
         </div>
 
-        <div className={cn(glass.section, "p-5 space-y-1")}>
-          <div className={glass.microLabel}>Bloom × Flight Sync (EPP Audit)</div>
-          <div className="text-2xl font-extrabold text-amber-600">
+        <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+          <div className="text-xs text-muted-foreground">Bloom × Flight Sync</div>
+          <div className="text-xl sm:text-2xl font-bold text-foreground tabular-nums">
             {Math.round(report.phenology.syncIndex * 100)}%
           </div>
           <div className="text-xs text-muted-foreground">
-            {report.phenology.overlappingBfhHours}h BFH · EPP {report.phenology.effectivePollinationPeriodDays}d ·{" "}
-            {report.phenology.stageMeta.code}
+            {report.phenology.overlappingBfhHours}h BFH · EPP {report.phenology.effectivePollinationPeriodDays}d
           </div>
         </div>
       </div>
 
-      {/* Grower Pollination Verification Certificate & Active SLA Risk Alerts */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 relative z-10">
-        {/* Auditable Verification Certificate */}
-        <section className={cn(glass.section, "p-5 space-y-4 border-emerald-500/30")}>
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center shrink-0">
-                <Award className="w-5 h-5 text-emerald-600" />
-              </div>
-              <div>
-                <h3 className="text-sm font-bold text-foreground">
-                  Grower Pollination Verification Certificate
-                </h3>
-                <p className="text-[11px] text-muted-foreground font-mono">
-                  {enterprise.certificateId} · Export Packhouse &amp; Contract Proof
-                </p>
-              </div>
-            </div>
-            <span
-              className={cn(
-                "px-2.5 py-1 rounded-full text-[10px] font-bold border",
-                enterprise.complianceStatus.startsWith("CERTIFIED")
-                  ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
-                  : enterprise.complianceStatus.startsWith("CONDITIONAL")
-                  ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
-                  : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30"
-              )}
-            >
-              {enterprise.complianceStatus}
-            </span>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2.5 text-xs">
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
-              <div className="text-[10px] uppercase text-muted-foreground">Seasonal Bee-Hours / ha</div>
-              <div className="font-bold text-foreground mt-0.5">
-                {enterprise.projectedSeasonalBeeHoursPerHa.toLocaleString()} Bee-Hrs/ha
-              </div>
-            </div>
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
-              <div className="text-[10px] uppercase text-muted-foreground">Colony Pollination Grade</div>
-              <div className="font-bold text-foreground mt-0.5">{enterprise.colonyGrade}</div>
-            </div>
-            <div className="p-2.5 rounded-xl bg-muted/40 border border-border col-span-2">
-              <div className="text-[10px] uppercase text-muted-foreground">Published Quality &amp; Packout Proof ({enterprise.benchmark.cropName})</div>
-              <div className="font-medium text-foreground mt-0.5">{enterprise.benchmark.qualityPackoutImpact}</div>
-              <div className="text-[11px] text-muted-foreground mt-0.5">{enterprise.benchmark.wildSynergyNote}</div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2 text-[11px] text-emerald-700 dark:text-emerald-300 bg-emerald-500/5 border border-emerald-500/20 rounded-xl p-2.5">
-            <ShieldCheck className="w-4 h-4 shrink-0" />
-            <span>
-              Published benchmark ({enterprise.benchmark.literatureRef}):{" "}
-              <strong>{enterprise.benchmark.publishedYieldLiftRange}</strong> · {enterprise.benchmark.fruitSetImpact}
-            </span>
-          </div>
-        </section>
-
-        {/* Active Pollination SLA Risk Alerts */}
-        <section className={cn(glass.section, "p-5 space-y-3")}>
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-amber-500" />
-              <h3 className="text-sm font-bold text-foreground">
-                Active Pollination SLA Deficit Alerts ({enterprise.slaAlerts.length})
-              </h3>
-            </div>
-            <span className="text-[11px] text-muted-foreground">Real-time Field Blind-Spot Guard</span>
-          </div>
-
-          {enterprise.slaAlerts.length === 0 ? (
-            <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center gap-3 text-xs text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              <div>
-                <strong>Zero Active SLA Breaches.</strong> In-field Bee-Hours, Grade-A colony strength, spatial coverage, and bloom synchronization all meet export pollination standards.
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-2.5 max-h-[260px] overflow-y-auto pr-1">
-              {enterprise.slaAlerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className={cn(
-                    "p-3 rounded-xl border text-xs space-y-1",
-                    alert.severity === "critical"
-                      ? "bg-red-500/10 border-red-500/30"
-                      : "bg-amber-500/10 border-amber-500/30"
-                  )}
-                >
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-bold text-foreground">{alert.title}</span>
-                    <span className="inline-flex items-center gap-1 text-[10px] font-bold px-2 py-0.5 rounded-full bg-background/80 border border-border">
-                      <Clock className="w-3 h-3" /> Act in {alert.slaDeadlineHours}h
-                    </span>
-                  </div>
-                  <div className="text-muted-foreground">{alert.metric}</div>
-                  <div className="text-foreground font-medium">{alert.action}</div>
-                  <div className="text-[11px] font-bold text-red-600 dark:text-red-400">
-                    Yield at Risk: −{alert.kgAtRisk.toLocaleString()} kg (−${alert.usdAtRisk.toLocaleString()} USD)
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
+      {/* Scrollable Mobile-First Report Tabs */}
+      <div className="border-b border-border flex gap-1 overflow-x-auto">
+        {[
+          { id: "overview" as const, label: "Certificate & Alerts" },
+          { id: "weather" as const, label: "Weather & Yield" },
+          { id: "pads" as const, label: `GPS Pads (${report.spatialPlacement.pads.length})` },
+          { id: "benchmarks" as const, label: "Crop Benchmarks" },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={cn(
+              "h-10 px-4 text-xs sm:text-sm font-semibold whitespace-nowrap border-b-2 -mb-px transition-colors",
+              activeTab === tab.id
+                ? "border-primary text-foreground"
+                : "border-transparent text-muted-foreground hover:text-foreground"
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      {/* Two-Column Deep Audits: Bloom Phenology + Spatial Placement */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 relative z-10">
-        {/* Bloom Phenology & Flight Audit */}
-        <section className={cn(glass.section, "overflow-hidden")}>
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-emerald-500/5">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-                <Flower2 className="w-4 h-4 text-emerald-600" />
+      {/* Tab 1: Certificate, SLA Alerts & Ranked Yield Levers */}
+      {activeTab === "overview" && (
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            {/* Verification Certificate */}
+            <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <Award className="w-5 h-5 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <h3 className="text-sm font-bold text-foreground">Verification Certificate</h3>
+                    <p className="text-xs text-muted-foreground font-mono truncate">
+                      {enterprise.certificateId}
+                    </p>
+                  </div>
+                </div>
+                <span className={cn("px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0", statusTone)}>
+                  {enterprise.complianceStatus.split(" (")[0]}
+                </span>
               </div>
-              <div>
-                <h4 className="text-sm font-bold text-foreground">
-                  Bloom Phenology &amp; EPP Synchronization Audit
-                </h4>
-                <p className="text-[11px] text-muted-foreground">
-                  Williams (1965) EPP × Vicens &amp; Bosch (2000) Flight Envelope
-                </p>
+
+              <dl className="divide-y divide-border text-xs sm:text-sm">
+                <div className="py-2.5 flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Seasonal Bee-Hours</dt>
+                  <dd className="font-semibold text-foreground">{enterprise.projectedSeasonalBeeHoursPerHa.toLocaleString()} / ha</dd>
+                </div>
+                <div className="py-2.5 flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Colony Grade</dt>
+                  <dd className="font-semibold text-foreground">{enterprise.colonyGrade}</dd>
+                </div>
+                <div className="py-2.5 flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Bloom Window</dt>
+                  <dd className="font-semibold text-foreground text-right">{report.phenology.phenology.eastAfricaWindow}</dd>
+                </div>
+                <div className="py-2.5 flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Packout Effect</dt>
+                  <dd className="font-medium text-foreground text-right max-w-[60%]">{enterprise.benchmark.qualityPackoutImpact}</dd>
+                </div>
+              </dl>
+            </section>
+
+            {/* SLA Deficit Alerts */}
+            <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+              <div className="flex items-center justify-between">
+                <h3 className="text-sm font-bold text-foreground">
+                  SLA Alerts ({enterprise.slaAlerts.length})
+                </h3>
+                <span className="text-xs text-muted-foreground">Actionable deficits</span>
+              </div>
+
+              {enterprise.slaAlerts.length === 0 ? (
+                <div className="p-4 rounded-xl bg-emerald-500/5 border border-emerald-500/20 flex items-center gap-3 text-sm text-emerald-700 dark:text-emerald-300">
+                  <CheckCircle2 className="w-5 h-5 shrink-0" />
+                  <span>All Bee-Hours, colony strength, spatial coverage, and bloom targets are met.</span>
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {enterprise.slaAlerts.map((alert) => (
+                    <div
+                      key={alert.id}
+                      className="p-3.5 rounded-xl border border-border bg-background/60 space-y-1.5"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2 min-w-0">
+                          <AlertTriangle
+                            className={cn(
+                              "w-4 h-4 shrink-0",
+                              alert.severity === "critical" ? "text-red-500" : "text-amber-500"
+                            )}
+                          />
+                          <span className="text-xs sm:text-sm font-semibold text-foreground">
+                            {alert.title}
+                          </span>
+                        </div>
+                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground shrink-0">
+                          <Clock className="w-3 h-3" /> {alert.slaDeadlineHours}h
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted-foreground pl-6">{alert.action}</p>
+                      <div className="text-xs font-semibold text-red-600 dark:text-red-400 pl-6">
+                        At risk: −{alert.kgAtRisk.toLocaleString()} kg (−${alert.usdAtRisk.toLocaleString()})
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </section>
+          </div>
+
+          {/* Ranked Improvement Levers */}
+          <section className="rounded-2xl border border-border bg-card overflow-hidden">
+            <div className="px-4 sm:px-5 py-3.5 border-b border-border flex items-center justify-between">
+              <h3 className="text-sm font-bold text-foreground">Top Yield Recovery Levers</h3>
+              <span className="text-xs text-muted-foreground">Ranked by revenue lift</span>
+            </div>
+            <div className="divide-y divide-border">
+              {report.improvementLevers.length === 0 ? (
+                <div className="p-5 text-sm text-muted-foreground">
+                  All parameters are currently within optimal scientific bounds.
+                </div>
+              ) : (
+                report.improvementLevers.map((lever) => (
+                  <div
+                    key={lever.id}
+                    className="p-4 sm:px-5 flex flex-col sm:flex-row sm:items-center justify-between gap-2"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="text-sm font-semibold text-foreground">{lever.title}</div>
+                      <div className="text-xs text-muted-foreground">
+                        {lever.currentState} → <span className="text-foreground font-medium">{lever.targetState}</span>
+                      </div>
+                    </div>
+                    <div className="sm:text-right shrink-0">
+                      <div className="text-sm font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
+                        +{lever.projectedAdditionalKg.toLocaleString()} kg
+                      </div>
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        +${lever.projectedAdditionalUsd.toLocaleString()}
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        </div>
+      )}
+
+      {/* Tab 2: Crop Weather, VPD, Pressure & Forage Yield Causality */}
+      {activeTab === "weather" && <CropYieldCausalityPanel showCropSelector={true} />}
+
+      {/* Tab 3: GPS Pads (Mobile Cards + Desktop Table) */}
+      {activeTab === "pads" && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <div className="p-3 rounded-xl bg-muted/30 border border-border">
+              <div className="text-xs text-muted-foreground">Coverage</div>
+              <div className="text-lg font-bold text-emerald-600">
+                {report.spatialPlacement.meanFieldSaturationPct}%
               </div>
             </div>
-            <span className={cn(glass.badge, "bg-emerald-500/10 text-emerald-600 border-emerald-500/20")}>
-              {report.phenology.stageMeta.code}
-            </span>
+            <div className="p-3 rounded-xl bg-muted/30 border border-border">
+              <div className="text-xs text-muted-foreground">Cold Spots</div>
+              <div className="text-lg font-bold text-foreground">
+                {report.spatialPlacement.coldSpotPct}%
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-muted/30 border border-border">
+              <div className="text-xs text-muted-foreground">Decay λ_eff</div>
+              <div className="text-lg font-bold text-foreground">
+                {report.spatialPlacement.effectiveDecayLambdaM} m
+              </div>
+            </div>
           </div>
-          <div className="p-5 space-y-3 text-xs">
-            {[
-              { label: "Floral Stage", value: `${report.phenology.stageMeta.label} (${report.phenology.stageMeta.openBloomPct}% open)` },
-              { label: "Daily Thermal Time (GDD)", value: `+${report.phenology.dailyGdd} °C·d (T_base ${report.phenology.phenology.baseTempC}°C)` },
-              {
-                label: "Effective Pollination Period (EPP)",
-                value: `${report.phenology.effectivePollinationPeriodDays} days (Ovule ${report.phenology.ovuleLongevityDays}d − Pollen tube ${report.phenology.pollenTubeDays}d)`,
-              },
-              {
-                label: "Diurnal Flight × Stigma Overlap",
-                value: `${report.phenology.overlappingBfhHours}h / ${report.phenology.receptivityWindowHours}h (${report.phenology.phenology.peakReceptivityStartHour}:00–${report.phenology.phenology.peakReceptivityEndHour}:00)`,
-              },
-              { label: "East Africa Bloom Window", value: report.phenology.phenology.eastAfricaWindow },
-            ].map((row, idx) => (
-              <div key={idx} className="flex justify-between gap-4 py-2 border-b border-border last:border-b-0">
-                <span className="text-muted-foreground font-medium">{row.label}</span>
-                <span className="font-semibold text-foreground text-right">{row.value}</span>
+
+          {/* Mobile Stacked Pad Cards */}
+          <div className="space-y-2.5 md:hidden">
+            {report.spatialPlacement.pads.map((pad) => (
+              <div
+                key={pad.id}
+                className="rounded-xl border border-border bg-background/60 p-3.5 flex items-center justify-between gap-3"
+              >
+                <div className="space-y-0.5 min-w-0">
+                  <div className="text-sm font-semibold text-foreground">
+                    Pad #{pad.id} · {pad.hivesAllocated} hives
+                  </div>
+                  <div className="text-xs font-mono text-muted-foreground truncate">
+                    {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+                  </div>
+                </div>
+                <div className="text-right shrink-0">
+                  <div className="text-sm font-bold text-emerald-600">{pad.localSaturationPct}%</div>
+                  <div className="text-xs text-muted-foreground inline-flex items-center gap-1">
+                    <Compass className="w-3 h-3" /> {pad.entranceBearingDeg}° {pad.entranceCompass}
+                  </div>
+                </div>
               </div>
             ))}
-            <div className="p-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-foreground leading-relaxed">
-              <strong className="text-amber-700 dark:text-amber-300">Agronomic Prescription:</strong>{" "}
-              {report.phenology.prescription}
-            </div>
           </div>
-        </section>
 
-        {/* CEBA AI Anisotropic Spatial Coverage Audit */}
-        <section className={cn(glass.section, "overflow-hidden")}>
-          <div className="px-5 py-4 border-b border-border flex items-center justify-between bg-primary/5">
-            <div className="flex items-center gap-3">
-              <div className="w-9 h-9 rounded-xl bg-primary/10 border border-primary/20 flex items-center justify-center">
-                <MapPin className="w-4 h-4 text-primary" />
-              </div>
-              <div>
-                <h4 className="text-sm font-bold text-foreground">
-                  CEBA AI Forage-Pattern &amp; GPS Pad Audit
-                </h4>
-                <p className="text-[11px] text-muted-foreground">
-                  Cunningham (2016) Decay + Riley (2005) Upwind Odor-Plume Vector
-                </p>
-              </div>
-            </div>
-            <span className={cn(glass.badge, "py-1")}>
-              {report.spatialPlacement.pads.length} Optimal Pads
-            </span>
-          </div>
-          <div className="p-5 space-y-4">
-            <div className="grid grid-cols-3 gap-2 text-xs">
-              <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
-                <div className="text-[10px] text-muted-foreground uppercase">Mean Coverage</div>
-                <div className="text-base font-bold text-emerald-600">
-                  {report.spatialPlacement.meanFieldSaturationPct}%
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
-                <div className="text-[10px] text-muted-foreground uppercase">Cold Spots (&lt;75%)</div>
-                <div className="text-base font-bold text-foreground">
-                  {report.spatialPlacement.coldSpotPct}%
-                </div>
-              </div>
-              <div className="p-2.5 rounded-xl bg-muted/40 border border-border">
-                <div className="text-[10px] text-muted-foreground uppercase">Decay λ_eff</div>
-                <div className="text-base font-bold text-primary">
-                  {report.spatialPlacement.effectiveDecayLambdaM} m
-                </div>
-              </div>
-            </div>
-
-            <div className="overflow-x-auto">
-              <table className="w-full text-xs">
-                <thead>
-                  <tr className="border-b border-border text-muted-foreground text-left">
-                    <th className="py-2 pr-2">Pad</th>
-                    <th className="py-2 pr-2">GPS Coordinates</th>
-                    <th className="py-2 pr-2">Hives</th>
-                    <th className="py-2 pr-2">Entrance</th>
-                    <th className="py-2 text-right">Sat %</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {report.spatialPlacement.pads.slice(0, 8).map((pad) => (
-                    <tr key={pad.id} className="hover:bg-muted/20">
-                      <td className="py-2 pr-2 font-semibold text-foreground">Pad #{pad.id}</td>
-                      <td className="py-2 pr-2 font-mono text-[11px] text-muted-foreground">
-                        {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
-                      </td>
-                      <td className="py-2 pr-2 font-semibold">{pad.hivesAllocated}</td>
-                      <td className="py-2 pr-2">
-                        <span className="inline-flex items-center gap-1">
-                          <Compass className="w-3 h-3 text-primary" />
-                          {pad.entranceBearingDeg}° {pad.entranceCompass}
-                        </span>
-                      </td>
-                      <td className="py-2 text-right font-bold text-emerald-600">
-                        {pad.localSaturationPct}%
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </section>
-      </div>
-
-      {/* Individual Crop Weather, Humidity/VPD, Barometric Pressure & Forage Causality */}
-      <div className="relative z-10">
-        <CropYieldCausalityPanel showCropSelector={false} />
-      </div>
-
-      {/* Counterfactual Yield-Improvement Levers (How to Unlock More Yield) */}
-      <section className={cn(glass.section, "overflow-hidden relative z-10")}>
-        <div className="px-5 py-4 border-b border-border flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center">
-              <TrendingUp className="w-4 h-4 text-emerald-600" />
-            </div>
-            <div>
-              <h3 className="text-sm font-bold text-foreground">
-                Counterfactual Yield-Improvement Levers (Ranked by Marginal Revenue)
-              </h3>
-              <p className="text-[11px] text-muted-foreground">
-                Quantified extra harvest unlocked by fixing each biophysical bottleneck
-              </p>
-            </div>
-          </div>
-          <div className="flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="inline-flex items-center gap-1">
-              <Thermometer className="w-3.5 h-3.5" /> {ctx.ambientTempC}°C
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Wind className="w-3.5 h-3.5" /> {ctx.windKmh} km/h
-            </span>
-          </div>
-        </div>
-
-        <div className="divide-y divide-border">
-          {report.improvementLevers.length === 0 ? (
-            <div className="p-6 flex items-center gap-3 text-sm text-emerald-700 dark:text-emerald-300">
-              <CheckCircle2 className="w-5 h-5 shrink-0" />
-              All colony strength, stocking density, bloom timing, and weed-competition levers are at optimal scientific thresholds.
-            </div>
-          ) : (
-            report.improvementLevers.map((lever) => (
-              <div
-                key={lever.id}
-                className="px-5 py-4 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-muted/20 transition-colors"
-              >
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <span className={cn(glass.badge, "text-[10px]")}>{lever.category}</span>
-                    <span className="text-sm font-bold text-foreground">{lever.title}</span>
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    <strong className="text-foreground">Shift:</strong> {lever.currentState} →{" "}
-                    <strong className="text-emerald-600">{lever.targetState}</strong>
-                  </p>
-                  <p className="text-[11px] text-muted-foreground">{lever.scientificBasis}</p>
-                </div>
-                <div className="flex md:flex-col items-end justify-between shrink-0 text-right">
-                  <div className="text-base font-extrabold text-emerald-600">
-                    +{lever.projectedAdditionalKg.toLocaleString()} kg
-                  </div>
-                  <div className="text-xs font-semibold text-foreground">
-                    +${lever.projectedAdditionalUsd.toLocaleString()} USD
-                  </div>
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </section>
-
-      {/* Peer-Reviewed Crop Pollination Research Benchmarks */}
-      <section className={cn(glass.section, "p-5 space-y-3 relative z-10 overflow-hidden")}>
-        <div className="flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            <BookOpen className="w-4 h-4 text-primary" />
-            Peer-Reviewed Global &amp; East African Crop Pollination Benchmarks
-          </div>
-          <span className="text-[11px] text-muted-foreground">Click any crop to switch live audit</span>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs">
-            <thead>
-              <tr className="border-b border-border text-left text-muted-foreground">
-                <th className="py-2 pr-3">Crop</th>
-                <th className="py-2 pr-3">Published Yield Lift</th>
-                <th className="py-2 pr-3">Target Bee-Hrs/ha/d</th>
-                <th className="py-2 pr-3">Target Visits/100 Flw/Min</th>
-                <th className="py-2 pr-3">Quality &amp; Packout Effect</th>
-                <th className="py-2">Reference</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border">
-              {Object.values(EMPIRICAL_CROP_BENCHMARKS).map((b) => (
-                <tr
-                  key={b.cropId}
-                  onClick={() => updateCtx({ cropId: b.cropId })}
-                  className={cn(
-                    "cursor-pointer transition-colors hover:bg-muted/30",
-                    ctx.cropId === b.cropId && "bg-emerald-500/10"
-                  )}
-                >
-                  <td className="py-2 pr-3 font-bold text-foreground whitespace-nowrap">{b.cropName}</td>
-                  <td className="py-2 pr-3 font-semibold text-emerald-600">{b.publishedYieldLiftRange}</td>
-                  <td className="py-2 pr-3 font-mono">{b.targetBeeHoursPerHaDay}</td>
-                  <td className="py-2 pr-3 font-mono">{b.targetVisitsPer100FlowersMin}</td>
-                  <td className="py-2 pr-3 text-muted-foreground">{b.qualityPackoutImpact}</td>
-                  <td className="py-2 text-[11px] text-muted-foreground whitespace-nowrap">{b.literatureRef}</td>
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border text-left text-xs text-muted-foreground">
+                  <th className="py-2 pr-3">Pad</th>
+                  <th className="py-2 pr-3">GPS Coordinates</th>
+                  <th className="py-2 pr-3">Hives</th>
+                  <th className="py-2 pr-3">Entrance Bearing</th>
+                  <th className="py-2 text-right">Local Saturation</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {report.spatialPlacement.pads.map((pad) => (
+                  <tr key={pad.id} className="hover:bg-muted/20">
+                    <td className="py-2.5 pr-3 font-semibold">Pad #{pad.id}</td>
+                    <td className="py-2.5 pr-3 font-mono text-xs text-muted-foreground">
+                      {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+                    </td>
+                    <td className="py-2.5 pr-3">{pad.hivesAllocated}</td>
+                    <td className="py-2.5 pr-3">
+                      <span className="inline-flex items-center gap-1 text-xs">
+                        <Compass className="w-3.5 h-3.5 text-primary" />
+                        {pad.entranceBearingDeg}° {pad.entranceCompass}
+                      </span>
+                    </td>
+                    <td className="py-2.5 text-right font-semibold text-emerald-600">
+                      {pad.localSaturationPct}%
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
-      {/* Peer-Reviewed Citations Footer */}
-      <section className={cn(glass.section, "p-5 space-y-2 relative z-10")}>
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-muted-foreground">
-          <BookOpen className="w-4 h-4 text-primary" />
-          Peer-Reviewed Scientific Methodology &amp; Citations ({report.reportId})
-        </div>
-        <ul className="grid grid-cols-1 md:grid-cols-2 gap-1.5 text-[11px] text-muted-foreground list-disc pl-4">
-          {report.citations.map((c, idx) => (
-            <li key={idx}>{c}</li>
-          ))}
-        </ul>
-      </section>
-    </motion.div>
+      {/* Tab 4: Peer-Reviewed Crop Benchmarks (Mobile Cards + Desktop Table) */}
+      {activeTab === "benchmarks" && (
+        <section className="rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <h3 className="text-sm font-bold text-foreground">Published Crop Benchmarks</h3>
+            <span className="text-xs text-muted-foreground">Tap any crop to switch audit</span>
+          </div>
+
+          {/* Mobile Cards */}
+          <div className="space-y-2.5 md:hidden">
+            {Object.values(EMPIRICAL_CROP_BENCHMARKS).map((b) => (
+              <button
+                key={b.cropId}
+                type="button"
+                onClick={() => updateCtx({ cropId: b.cropId })}
+                className={cn(
+                  "w-full text-left rounded-xl border p-3.5 space-y-1 transition-colors",
+                  ctx.cropId === b.cropId
+                    ? "border-primary bg-primary/5"
+                    : "border-border bg-background/60"
+                )}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-sm font-bold text-foreground">{b.cropName}</span>
+                  <span className="text-xs font-mono text-muted-foreground">
+                    {b.targetBeeHoursPerHaDay} Bee-Hrs/d
+                  </span>
+                </div>
+                <div className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                  {b.publishedYieldLiftRange}
+                </div>
+                <div className="text-xs text-muted-foreground">{b.qualityPackoutImpact}</div>
+              </button>
+            ))}
+          </div>
+
+          {/* Desktop Table */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="border-b border-border text-left text-muted-foreground">
+                  <th className="py-2 pr-3">Crop</th>
+                  <th className="py-2 pr-3">Published Yield Lift</th>
+                  <th className="py-2 pr-3">Bee-Hrs/ha/d</th>
+                  <th className="py-2 pr-3">Visits/100 Flw/m</th>
+                  <th className="py-2 pr-3">Packout Effect</th>
+                  <th className="py-2">Reference</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {Object.values(EMPIRICAL_CROP_BENCHMARKS).map((b) => (
+                  <tr
+                    key={b.cropId}
+                    onClick={() => updateCtx({ cropId: b.cropId })}
+                    className={cn(
+                      "cursor-pointer hover:bg-muted/30 transition-colors",
+                      ctx.cropId === b.cropId && "bg-primary/5"
+                    )}
+                  >
+                    <td className="py-2.5 pr-3 font-semibold text-foreground whitespace-nowrap">{b.cropName}</td>
+                    <td className="py-2.5 pr-3 font-medium text-emerald-600">{b.publishedYieldLiftRange}</td>
+                    <td className="py-2.5 pr-3 font-mono">{b.targetBeeHoursPerHaDay}</td>
+                    <td className="py-2.5 pr-3 font-mono">{b.targetVisitsPer100FlowersMin}</td>
+                    <td className="py-2.5 pr-3 text-muted-foreground">{b.qualityPackoutImpact}</td>
+                    <td className="py-2.5 text-muted-foreground whitespace-nowrap">{b.literatureRef}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
   );
 };
 
