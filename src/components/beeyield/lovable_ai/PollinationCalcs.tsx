@@ -28,6 +28,7 @@ import {
   type LinkedBloomPhenology,
 } from "@/lib/bloom-pollination-bridge";
 import { ColonyHealthPollinationGateCard } from "@/components/beeyield/ColonyHealthPollinationGateCard";
+import { CropYieldCausalityPanel } from "@/components/beeyield/CropYieldCausalityPanel";
 import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
 import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
 import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
@@ -765,6 +766,9 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </div>
           </div>
         </div>
+
+        {/* Individual Crop Weather, VPD, Barometric Pressure & Forage Yield Causality */}
+        <CropYieldCausalityPanel showCropSelector={false} />
 
         {/* AI Scientific Brief */}
         <div className="rounded-2xl border border-border bg-card p-5 space-y-3">

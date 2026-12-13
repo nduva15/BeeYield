@@ -137,6 +137,7 @@ import {
   type SharedPollinationContext,
 } from '@/lib/pollinationPhenologyAndReports';
 import { getEmpiricalCropBenchmark } from '@/lib/pollinationBenchmarks';
+import { CropYieldCausalityPanel } from './CropYieldCausalityPanel';
 
 type ForageReferencePlant = { name: string; nectar: number; pollen: number };
 
@@ -754,6 +755,9 @@ Required sections:
           </span>
         </div>
       </div>
+
+      {/* ── Individual Crop Weather, VPD, Pressure & Forage Yield Causality ── */}
+      <CropYieldCausalityPanel showCropSelector={true} />
 
       {/* ── Mode Toggle ─────────────────────────────────────────────── */}
       <div className="flex items-center gap-2 p-1 rounded-xl bg-muted/30 border border-border w-fit">

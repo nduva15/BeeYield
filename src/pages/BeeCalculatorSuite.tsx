@@ -10,6 +10,12 @@ import SEO from '@/components/SEO';
 import { cn } from '@/lib/utils';
 import VarroaWashInterpreter from '@/components/calculators/VarroaWashInterpreter';
 import { calculateHealthyHiveIndex, calculatePollinationMetrics, HealthyHiveInputs } from '@/lib/pollinationCalculations';
+import {
+    fetchLiveIoTColonyHealth,
+    summarizeIoTColonyHealth,
+    type IoTColonyHealthSummary,
+} from '@/lib/iot-colony-health-sync';
+import { IoTColonyHealthStatusCard } from '@/components/beeyield/IoTColonyHealthStatusCard';
 
 type FeedRatio = '1:1' | '2:1';
 
@@ -66,6 +72,28 @@ const BeeCalculatorSuite = () => {
     const [laneTurns, setLaneTurns] = React.useState(12);
     const [siteSpacingMeters, setSiteSpacingMeters] = React.useState(220);
 
+    const [iotHealth, setIotHealth] = React.useState<IoTColonyHealthSummary>(() =>
+        summarizeIoTColonyHealth([], []),
+    );
+    const [iotLoading, setIotLoading] = React.useState(false);
+
+    const refreshIoTHealth = React.useCallback(async () => {
+        setIotLoading(true);
+        try {
+            const summary = await fetchLiveIoTColonyHealth(economicFrames);
+            setIotHealth(summary);
+            if (summary.hasConnectedIoT && summary.connectedDeviceCount > 0) {
+                setEconomicHives(summary.connectedDeviceCount);
+            }
+        } finally {
+            setIotLoading(false);
+        }
+    }, [economicFrames]);
+
+    React.useEffect(() => {
+        void refreshIoTHealth();
+    }, [refreshIoTHealth]);
+
     const economicMetrics = React.useMemo(() => calculatePollinationMetrics({
         totalAcres: economicAcres,
         targetFpa,
@@ -73,8 +101,10 @@ const BeeCalculatorSuite = () => {
         bloomIntensity,
         forageCondition,
         weatherRisk,
-        hives: Array.from({ length: economicHives }).map(() => ({ frameCount: economicFrames, isStrong: true, isLarge: economicFrames >= 10 })),
-    }), [bloomIntensity, economicAcres, economicFrames, economicHives, forageCondition, targetFpa, weatherRisk]);
+        hives: iotHealth.hiveUnits,
+        colonyHealthMultiplier: iotHealth.colonyHealthMultiplier ?? undefined,
+        requireIoT: true,
+    }), [bloomIntensity, economicAcres, economicFrames, forageCondition, iotHealth.colonyHealthMultiplier, iotHealth.hiveUnits, targetFpa, weatherRisk]);
 
     const healthyHiveMetrics = React.useMemo(() => calculateHealthyHiveIndex(healthInputs), [healthInputs]);
 
@@ -103,6 +133,12 @@ const BeeCalculatorSuite = () => {
                 title={<>Precision <span className="text-[#F4D03F]">Forecasting</span></>}
                 subtitle="Feeding math | Weather-normalized pollination | Deployment calculus"
                 actions={<Button className={cn(glass.btnSecondary, 'h-9 text-xs')} aria-label="Open audit history" title="Audit history"><History className="w-3.5 h-3.5" />Audit History</Button>}
+            />
+
+            <IoTColonyHealthStatusCard
+                summary={iotHealth}
+                loading={iotLoading}
+                onRefresh={() => void refreshIoTHealth()}
             />
 
             <Tabs defaultValue="economic" className="w-full">
@@ -141,10 +177,10 @@ const BeeCalculatorSuite = () => {
 
                         <div className="xl:col-span-7 grid grid-cols-1 md:grid-cols-2 gap-4">
                             {[
-                                { label: 'Readiness score', value: `${economicMetrics.readinessScore}%`, icon: ShieldCheck, tone: 'text-[#1B9157]' },
-                                { label: 'Effective FPA', value: economicMetrics.effectiveFPA.toString(), icon: Activity, tone: 'text-[#F4D03F]' },
-                                { label: 'Coverage gap', value: `${economicMetrics.coverageGapHives} hives`, icon: Flower2, tone: 'text-amber-600' },
-                                { label: 'Marginal gain per hive', value: `${economicMetrics.marginalGainPerHive} FPA`, icon: Gauge, tone: 'text-sky-600' },
+                                { label: 'Readiness score', value: economicMetrics.hasData ? `${economicMetrics.readinessScore}%` : '—', icon: ShieldCheck, tone: 'text-[#1B9157]' },
+                                { label: 'Effective Hives / Acre', value: economicMetrics.hasData ? economicMetrics.effectiveHivesPerAcre.toString() : '—', icon: Activity, tone: 'text-[#F4D03F]' },
+                                { label: 'Coverage gap', value: economicMetrics.hasData ? `${economicMetrics.coverageGapHives} hives` : '—', icon: Flower2, tone: 'text-amber-600' },
+                                { label: 'Effective FPA', value: economicMetrics.hasData ? `${economicMetrics.effectiveFPA} FPA` : '—', icon: Gauge, tone: 'text-sky-600' },
                             ].map((item) => (
                                 <Card key={item.label} className={cn(glass.card, 'bg-white/50 border-[#F4D03F]/10')}>
                                     <CardContent className="p-5 space-y-3">
@@ -157,20 +193,20 @@ const BeeCalculatorSuite = () => {
                             <Card className={cn(glass.card, 'md:col-span-2 bg-[#1A1A1A] border-transparent text-white')}>
                                 <CardContent className="p-6 space-y-5">
                                     <div className="flex items-center justify-between">
-                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-bold tracking-tight mt-2">${projectedPollinationRevenue.toLocaleString()}</h3></div>
-                                        <Badge className="bg-white/10 text-white border border-white/10">ROI {projectedRoi}%</Badge>
+                                        <div><p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Projected season upside</p><h3 className="text-2xl font-bold tracking-tight mt-2">{economicMetrics.hasData ? `$${projectedPollinationRevenue.toLocaleString()}` : '—'}</h3></div>
+                                        <Badge className="bg-white/10 text-white border border-white/10">{economicMetrics.hasData ? `ROI ${projectedRoi}%` : 'No IoT Data'}</Badge>
                                     </div>
                                     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                         {[
-                                            { label: 'Fruit set forecast', value: `${economicMetrics.predictedFruitSetPercent}%` },
-                                            { label: 'Yield lift', value: `${economicMetrics.projectedYieldLiftPercent}%` },
-                                            { label: 'Flight hours normalized', value: `${economicMetrics.normalizedFlightHours} h` },
+                                            { label: 'Fruit set forecast', value: economicMetrics.hasData ? `${economicMetrics.predictedFruitSetPercent}%` : '—' },
+                                            { label: 'Yield lift', value: economicMetrics.hasData ? `${economicMetrics.projectedYieldLiftPercent}%` : '—' },
+                                            { label: 'Flight hours normalized', value: economicMetrics.hasData ? `${economicMetrics.normalizedFlightHours} h` : '—' },
                                         ].map((item) => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/5 p-4"><p className="text-[11px] font-bold uppercase tracking-wide text-white/50">{item.label}</p><p className="mt-2 text-xl font-bold">{item.value}</p></div>)}
                                     </div>
                                     <div className="rounded-2xl border border-[#F4D03F]/20 bg-[#F4D03F]/10 p-4 space-y-2">
                                         <p className="text-xs font-bold uppercase tracking-wide text-[#F4D03F]">Recommendation</p>
                                         <p className="text-sm font-semibold leading-relaxed">{economicMetrics.recommendation}</p>
-                                        <p className="text-[11px] text-white/70">Recommended contract band: {economicMetrics.recommendedHivesLow}-{economicMetrics.recommendedHivesHigh} hives.</p>
+                                        <p className="text-[11px] text-white/70">{economicMetrics.hasData ? `Recommended contract band: ${economicMetrics.recommendedHivesLow}-${economicMetrics.recommendedHivesHigh} hives.` : 'Connect an IoT hive sensor to compute live contract recommendations.'}</p>
                                     </div>
                                 </CardContent>
                             </Card>

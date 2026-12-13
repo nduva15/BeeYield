@@ -23,6 +23,7 @@ import {
   type BbchFloralStage,
 } from "@/lib/pollinationPhenologyAndReports";
 import { getEmpiricalCropBenchmark } from "@/lib/pollinationBenchmarks";
+import { CropYieldCausalityPanel } from "../CropYieldCausalityPanel";
 
 interface Props {
   embedded?: boolean;
@@ -673,6 +674,9 @@ export default function PrecisionDrilldown({
             </div>
           )}
         </div>
+
+        {/* Individual Crop Weather, VPD, Pressure & Forage Yield Causality */}
+        <CropYieldCausalityPanel showCropSelector={false} />
 
         {/* Worked Scientific Equations */}
         <div className="rounded-2xl border border-border bg-card p-5 space-y-2 text-xs text-muted-foreground">

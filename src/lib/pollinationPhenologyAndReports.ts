@@ -417,6 +417,12 @@ export interface SharedPollinationContext {
   hives: number;
   framesPerHive: number;
   ambientTempC: number;
+  /** Ambient Relative Humidity (10..100%) for Magnus-Tetens VPD calculation */
+  relativeHumidityPct: number;
+  /** Local surface barometric pressure (hPa; ~1013 sea level, ~840-940 highlands) */
+  surfacePressureHpa: number;
+  /** 3-hour barometric pressure trend (hPa/3h; <= -2.5 signals approaching storm front) */
+  pressureDelta3hHpa: number;
   windKmh: number;
   windFromDeg: number;
   precipMm: number;
@@ -426,6 +432,8 @@ export interface SharedPollinationContext {
   hiveCostUsd: number;
   observedBpm: number | null;
   observedDailyBfhHours: number | null;
+  /** Effective forage flight radius observed/planned (meters) */
+  forageFlightRadiusM: number;
   /** Optional summary from CEBA AI HivePlacementMap run */
   placementMeanSatPct: number | null;
   placementColdSpotPct: number | null;
@@ -444,6 +452,9 @@ export const DEFAULT_SHARED_POLLINATION_CONTEXT: SharedPollinationContext = {
   hives: 48,
   framesPerHive: 8,
   ambientTempC: 29,
+  relativeHumidityPct: 58,
+  surfacePressureHpa: 938,
+  pressureDelta3hHpa: -0.4,
   windKmh: 14,
   windFromDeg: 95,
   precipMm: 0,
@@ -453,6 +464,7 @@ export const DEFAULT_SHARED_POLLINATION_CONTEXT: SharedPollinationContext = {
   hiveCostUsd: 45,
   observedBpm: 95,
   observedDailyBfhHours: 6.4,
+  forageFlightRadiusM: 260,
   placementMeanSatPct: null,
   placementColdSpotPct: null,
   placementPadCount: null,

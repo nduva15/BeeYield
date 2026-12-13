@@ -38,6 +38,7 @@ import {
   computeEnterprisePollinationMetrics,
   EMPIRICAL_CROP_BENCHMARKS,
 } from "@/lib/pollinationBenchmarks";
+import { CropYieldCausalityPanel } from "@/components/beeyield/CropYieldCausalityPanel";
 
 function downloadTextFile(content: string, filename: string, mime: string) {
   const blob = new Blob([content], { type: mime });
@@ -528,6 +529,11 @@ const PollinationReports: React.FC = () => {
             </div>
           </div>
         </section>
+      </div>
+
+      {/* Individual Crop Weather, Humidity/VPD, Barometric Pressure & Forage Causality */}
+      <div className="relative z-10">
+        <CropYieldCausalityPanel showCropSelector={false} />
       </div>
 
       {/* Counterfactual Yield-Improvement Levers (How to Unlock More Yield) */}

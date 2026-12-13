@@ -19,6 +19,7 @@ import {
 } from "@/lib/pollinationScience";
 import { SiteMicroclimateTopographyBanner } from "@/components/beeyield/SiteMicroclimateTopographyBanner";
 import type { SiteMicroclimateSnapshot } from "@/lib/site-microclimate-topography";
+import { CropYieldCausalityPanel } from "@/components/beeyield/CropYieldCausalityPanel";
 
 function generateScientificPollinationPlan({
   crop,
@@ -438,6 +439,9 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
             </p>
           </div>
         </div>
+
+        {/* Individual Crop Weather, VPD, Barometric Pressure & Forage Yield Causality */}
+        <CropYieldCausalityPanel showCropSelector={false} />
 
         {/* Pre/Post-Bloom Buffer Selector + Pesticide Safety Banner */}
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">

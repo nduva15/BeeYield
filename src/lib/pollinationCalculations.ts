@@ -2,6 +2,10 @@ export interface HiveUnit {
     frameCount: number;
     isStrong?: boolean;
     isLarge?: boolean;
+    /** Optional IoT-derived colony health score (0-100); healthy bees = full effective frames */
+    healthScore?: number;
+    /** True when derived from a live connected IoT hive sensor */
+    iotSynced?: boolean;
 }
 
 export interface CalculationInputs {
@@ -12,13 +16,21 @@ export interface CalculationInputs {
     bloomIntensity?: number;       // 0.0 - 1.5   (1 = peak bloom)
     forageCondition?: number;      // 0.0 - 1.0   (1 = no competition)
     weatherRisk?: number;          // 0.0 - 1.0   (0 = perfect weather)
+    /** Optional global IoT colony health multiplier (0.35 - 1.10) */
+    colonyHealthMultiplier?: number;
+    /** When true, enforces strict No-IoT, No-Data gating (never synthesizes hives) */
+    requireIoT?: boolean;
 }
 
 export interface PollinationMetrics {
+    hasData: boolean;
     totalFrames: number;
     effectiveFrames: number;
     framesPerAcre: number;
     effectiveFPA: number;
+    hivesPerAcre: number;
+    effectiveHivesPerAcre: number;
+    colonyHealthFactor: number;
     pollinationEfficacy: number;
     predictedFruitSetPercent: number;
     projectedYieldLiftPercent: number;
@@ -63,25 +75,61 @@ export const calculatePollinationMetrics = (inputs: CalculationInputs): Pollinat
     const forage = clamp(inputs.forageCondition ?? 1, 0.1, 1.2); // 0.1 = heavy competition, 1.0 = clear
     const weatherRisk = clamp(inputs.weatherRisk ?? 0.2, 0, 0.8); // probability of adverse conditions
 
-    // Derive hive inventory
+    // Strict No-IoT, No-Data gate: when IoT sync is required and no IoT hives are connected, return empty metrics
+    if (inputs.requireIoT && (!inputs.hives || inputs.hives.length === 0)) {
+        return {
+            hasData: false,
+            totalFrames: 0,
+            effectiveFrames: 0,
+            framesPerAcre: 0,
+            effectiveFPA: 0,
+            hivesPerAcre: 0,
+            effectiveHivesPerAcre: 0,
+            colonyHealthFactor: 0,
+            pollinationEfficacy: 0,
+            predictedFruitSetPercent: 0,
+            projectedYieldLiftPercent: 0,
+            normalizedFlightHours: 0,
+            recommendation: 'No IoT device connected — connect an ApiSense or PLIP hive sensor to stream live Hives-per-Acre data.',
+            hivesRequired: 0,
+            totalFramesRequired: 0,
+            recommendedHivesLow: 0,
+            recommendedHivesHigh: 0,
+            saturationRisk: 'low',
+            coverageGapFrames: 0,
+            coverageGapHives: 0,
+            readinessScore: 0,
+            marginalGainPerHive: 0,
+        };
+    }
+
+    // Derive hive inventory with colony health weighting (healthy bees = healthy colonies)
     let totalFrames = 0;
     let hiveCount = 0;
+    let healthFactorSum = 0;
 
     if (inputs.hives && inputs.hives.length > 0) {
         inputs.hives.forEach((hive) => {
             const strengthBoost = hive.isStrong ? 1.1 : 1.0;
             const sizeBoost = hive.isLarge ? 1.05 : 1.0;
-            totalFrames += hive.frameCount * strengthBoost * sizeBoost;
+            const unitHealthFactor = typeof hive.healthScore === 'number'
+                ? clamp(hive.healthScore >= 90 ? 1.0 + ((hive.healthScore - 90) / 10) * 0.08 : hive.healthScore / 90, 0.35, 1.08)
+                : clamp(inputs.colonyHealthMultiplier ?? 1.0, 0.35, 1.1);
+            totalFrames += hive.frameCount * strengthBoost * sizeBoost * unitHealthFactor;
+            healthFactorSum += unitHealthFactor;
             hiveCount += 1;
         });
     } else {
         const avgFrames = inputs.averageFramesPerHive && inputs.averageFramesPerHive > 0
             ? inputs.averageFramesPerHive
             : 8;
-        hiveCount = Math.max(1, Math.round((acres * targetFpa) / avgFrames));
-        totalFrames = hiveCount * avgFrames;
+        const globalHealth = clamp(inputs.colonyHealthMultiplier ?? 1.0, 0.35, 1.1);
+        hiveCount = Math.max(1, Math.round((acres * targetFpa) / (avgFrames * globalHealth)));
+        totalFrames = hiveCount * avgFrames * globalHealth;
+        healthFactorSum = hiveCount * globalHealth;
     }
 
+    const colonyHealthFactor = hiveCount > 0 ? Number((healthFactorSum / hiveCount).toFixed(2)) : 0;
     const avgFramesPerHive = hiveCount > 0 ? totalFrames / hiveCount : (inputs.averageFramesPerHive || 8);
     const totalFramesRequired = acres * targetFpa;
 
@@ -93,6 +141,8 @@ export const calculatePollinationMetrics = (inputs: CalculationInputs): Pollinat
     const effectiveFrames = totalFrames * bloomMultiplier * forageMultiplier * weatherMultiplier;
     const framesPerAcre = acres > 0 ? totalFrames / acres : 0;
     const effectiveFPA = acres > 0 ? effectiveFrames / acres : 0;
+    const hivesPerAcre = acres > 0 ? hiveCount / acres : 0;
+    const effectiveHivesPerAcre = acres > 0 ? (hiveCount * colonyHealthFactor * bloomMultiplier * forageMultiplier * weatherMultiplier) / acres : 0;
 
     // Sigmoid converts effective FPA to probability-like efficacy
     const ratio = targetFpa > 0 ? effectiveFPA / targetFpa : 0;
@@ -122,10 +172,14 @@ export const calculatePollinationMetrics = (inputs: CalculationInputs): Pollinat
     }
 
     return {
+        hasData: true,
         totalFrames: Math.round(totalFrames),
         effectiveFrames: Math.round(effectiveFrames),
         framesPerAcre: Number(framesPerAcre.toFixed(1)),
         effectiveFPA: Number(effectiveFPA.toFixed(1)),
+        hivesPerAcre: Number(hivesPerAcre.toFixed(2)),
+        effectiveHivesPerAcre: Number(effectiveHivesPerAcre.toFixed(2)),
+        colonyHealthFactor,
         pollinationEfficacy: clamp(pollinationEfficacy, 0, 100),
         predictedFruitSetPercent,
         projectedYieldLiftPercent,

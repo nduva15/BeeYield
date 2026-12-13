@@ -48,6 +48,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { BeeYieldPageHeader, BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { SiteMicroclimateTopographyBanner } from '@/components/beeyield/SiteMicroclimateTopographyBanner';
 import type { SiteMicroclimateSnapshot } from '@/lib/site-microclimate-topography';
+import { summarizeIoTColonyHealth } from '@/lib/iot-colony-health-sync';
+import { IoTColonyHealthStatusCard } from '@/components/beeyield/IoTColonyHealthStatusCard';
 import { jsPDF } from 'jspdf';
 import { beePollinationData } from '@/data/beePollinationData';
 import { useHives } from '@/hooks/useHives';
@@ -252,18 +254,15 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
     const [selectedMapHiveId, setSelectedMapHiveId] = React.useState<string | null>(null);
     const [searchTerm, setSearchTerm] = React.useState('');
 
-    // Calc Engine State
+    // Calc Engine State (strict No-IoT, No-Data: zero synthetic hives)
     const [calcInputs, setCalcInputs] = React.useState<CalculationInputs>({
         totalAcres: 0,
         targetFpa: 12,
         averageFramesPerHive: 8,
         bloomIntensity: 1,
         forageCondition: 1,
-        hives: Array.from({ length: 6 }).map((_, i) => ({
-            frameCount: 8 + (i % 2),
-            isStrong: i % 3 !== 0,
-            isLarge: i % 4 === 0
-        }))
+        hives: [],
+        requireIoT: true,
     });
 
     const [deployments, setDeployments] = React.useState<any[]>([]);
@@ -856,7 +855,21 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
         [readings, selectedDeviceId]
     );
 
-    const metrics = React.useMemo(() => calculatePollinationMetrics(calcInputs), [calcInputs]);
+    const iotHealth = React.useMemo(
+        () => summarizeIoTColonyHealth(filteredDevices, readings, calcInputs.averageFramesPerHive || 8),
+        [filteredDevices, readings, calcInputs.averageFramesPerHive]
+    );
+
+    const metrics = React.useMemo(
+        () =>
+            calculatePollinationMetrics({
+                ...calcInputs,
+                hives: iotHealth.hiveUnits,
+                colonyHealthMultiplier: iotHealth.colonyHealthMultiplier ?? undefined,
+                requireIoT: true,
+            }),
+        [calcInputs, iotHealth.hiveUnits, iotHealth.colonyHealthMultiplier]
+    );
     const deployedFrames = React.useMemo(
         () => deployments.reduce((sum, deployment) => sum + ((deployment.hive_count_deployed || 0) * (calcInputs.averageFramesPerHive || 8)), 0),
         [deployments, calcInputs.averageFramesPerHive]
@@ -1002,6 +1015,9 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                 onApplyLiveToModel={(snap) => applyLiveSiteToPrecisionModel(snap, false)}
             />
 
+            {/* Strict IoT Colony Health Sync (Healthy Bees = Healthy Colonies · No IoT, No Data) */}
+            <IoTColonyHealthStatusCard summary={iotHealth} />
+
             <div className="grid grid-cols-1 xl:grid-cols-[1.15fr_1.15fr_0.9fr] gap-4">
                 <div className={cn(glass.card, "p-4 bg-muted/ border-[#1B9157]/10 shadow-sm")}>
                     <div className="flex items-center justify-between mb-3">
@@ -1059,7 +1075,9 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                         </div>
                         <div className="text-right">
                             <p className="text-[11px] font-bold text-white/40 uppercase tracking-wide">Efficacy</p>
-                            <p className="text-xl font-bold text-[#F4D03F]">{metrics.pollinationEfficacy}%</p>
+                            <p className="text-xl font-bold text-[#F4D03F]">
+                                {metrics.hasData ? `${metrics.pollinationEfficacy}%` : '—'}
+                            </p>
                         </div>
                     </div>
                 </div>
@@ -1421,36 +1439,36 @@ const PrecisionPollinationView: React.FC<PrecisionPollinationViewProps> = ({
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#1A1A1A] space-y-2 shadow-sm border-border/")}>
                                       <p className={glass.microLabel}>Guaranteed Strength</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-bold tracking-tighter text-foreground tabular-nums">{metrics.totalFramesRequired}</p>
+                                        <p className="text-3xl font-bold tracking-tighter text-foreground tabular-nums">{metrics.hasData ? metrics.totalFramesRequired : '—'}</p>
                                         <span className="text-xs font-bold text-foreground/30">Total Frames</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#1B9157] space-y-2 shadow-sm border-border/ bg-[#1B9157]/5")}>
                                       <p className={glass.microLabel}>Deployment Scale</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-bold tracking-tighter text-[#1B9157] tabular-nums">{metrics.hivesRequired}</p>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#1B9157] tabular-nums">{metrics.hasData ? metrics.hivesRequired : '—'}</p>
                                         <span className="text-xs font-bold text-[#1B9157]/40">Boxes Required</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#F4D03F] space-y-2 shadow-sm border-border/")}>
                                       <p className={glass.microLabel}>Effective Force</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-bold tracking-tighter text-[#F4D03F] tabular-nums">{metrics.effectiveFrames}</p>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#F4D03F] tabular-nums">{metrics.hasData ? metrics.effectiveFrames : '—'}</p>
                                         <span className="text-xs font-bold text-[#F4D03F]/60">Adj. Frames</span>
                                       </div>
                                    </div>
                                    <div className={cn(glass.card, "p-5 border-l-4 border-l-[#10b981] space-y-2 shadow-sm border-border/ bg-[#10b981]/5")}>
                                       <p className={glass.microLabel}>Pollination Efficacy</p>
                                       <div className="flex items-baseline gap-2">
-                                        <p className="text-3xl font-bold tracking-tighter text-[#10b981] tabular-nums">{metrics.pollinationEfficacy}</p>
-                                        <span className="text-xs font-bold text-[#10b981]/60">%</span>
+                                        <p className="text-3xl font-bold tracking-tighter text-[#10b981] tabular-nums">{metrics.hasData ? metrics.pollinationEfficacy : '—'}</p>
+                                        <span className="text-xs font-bold text-[#10b981]/60">{metrics.hasData ? '%' : 'No IoT'}</span>
                                       </div>
                                    </div>
                                 </div>
                                 <div className={cn(glass.card, "p-5 grid grid-cols-3 gap-6 shadow-sm border-border/")}>
                                    {[
-                                       { l: 'FPA Matrix', v: calcInputs.targetFpa, c: 'text-foreground' },
-                                       { l: 'Eff. FPA', v: metrics.effectiveFPA, c: 'text-[#F4D03F]' },
+                                       { l: 'Hives / Acre', v: metrics.hasData ? metrics.effectiveHivesPerAcre : '—', c: 'text-foreground' },
+                                       { l: 'Eff. FPA', v: metrics.hasData ? metrics.effectiveFPA : '—', c: 'text-[#F4D03F]' },
                                        { l: 'Orchard Size', v: calcInputs.totalAcres + ' ac', c: 'text-[#1B9157]' }
                                    ].map((m, i) => (
                                        <div key={i} className="text-center space-y-1">
