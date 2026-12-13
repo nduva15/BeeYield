@@ -90,10 +90,10 @@ import {
   runCebaDailyBriefing,
 } from "@/services/cebaDailyBriefingService";
 import { NotificationsPopover } from "./NotificationsPopover";
-import { BEEYIELD_NAV_GROUPS, findNavItem } from "@/config/beeyieldNavigation";
+import { findNavItem } from "@/config/beeyieldNavigation";
 import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
 import { DashboardCommandPalette } from "./DashboardCommandPalette";
-import { Wifi, WifiOff } from "lucide-react";
+import { Wifi, WifiOff, ScanEye } from "lucide-react";
 
 
 interface DashboardHeaderProps {
@@ -253,15 +253,68 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   ]);
 
   const navCategories = React.useMemo(
-    () =>
-      BEEYIELD_NAV_GROUPS.map((group) => ({
-        title: group.label.toUpperCase(),
-        items: group.items.map((item) => ({
-          id: item.id,
-          label: item.label,
-          icon: item.icon,
-        })),
-      })),
+    () => [
+      {
+        title: "APIARY OPERATIONS",
+        items: [
+          { id: "home", label: "Dashboard Home", icon: Home },
+          { id: "beeyield", label: "Hives & Colonies", icon: Hexagon },
+          { id: "assistant", label: "Ceba AI", icon: Hexagon },
+          { id: "apiaries-weather", label: "Apiaries & Live Weather", icon: Compass },
+          { id: "hive-health", label: "Hive Health Dashboard", icon: HeartPulse },
+          { id: "inspections", label: "Inspections & Diagnostics", icon: ClipboardList },
+          { id: "tasks", label: "My Tasks & Schedules", icon: CheckSquare },
+          { id: "beevision-lab", label: "BeeVision CV Lab", icon: ScanEye },
+          { id: "sound-analysis", label: "Acoustic Audit (Sound Analysis)", icon: AudioLines },
+          { id: "sensor-alerts", label: "Alerts", icon: Bug },
+          { id: "site-map", label: "Hive Placement Map", icon: MapPin },
+        ],
+      },
+      {
+        title: "YIELD & POLLINATION",
+        items: [
+          { id: "harvests", label: "Harvest Logs & Verification", icon: Package },
+          { id: "harvest-calculator", label: "Harvest Calculator", icon: Calculator },
+          { id: "yield-projection", label: "Honey Yield Projection", icon: BarChart3 },
+          { id: "precision-drilldown", label: "Precision Pollination Drilldown", icon: Target },
+          { id: "pollination-planning-ai", label: "Pollination Planning", icon: Target },
+          { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },
+          { id: "pollination-analytics", label: "Pollination Data & Charts", icon: BarChart3 },
+          { id: "pollination-lookup", label: "Stocking Density Lookup", icon: Flower2 },
+          { id: "moa-view", label: "MOA — Multi-Objective View", icon: Layers },
+          { id: "moa-compare", label: "MOA Run Comparison", icon: Layers },
+        ],
+      },
+      {
+        title: "BLOOM & FLIGHT",
+        items: [
+          { id: "bloom-phenology", label: "Bloom Phenology", icon: Sprout },
+          { id: "flight-tracker", label: "Bee Flight & Activity Tracker", icon: Plane },
+          { id: "flight-map", label: "Flight Map (Live Aerial Range)", icon: Navigation },
+          { id: "vpm-counter", label: "Activity Counter (IoT Synced)", icon: Camera },
+          { id: "bfh-forecast", label: "Bee Activity Forecaster", icon: BarChart3 },
+          { id: "forage-zones", label: "Forage Zones & Floral Resources", icon: Flower2 },
+        ],
+      },
+      {
+        title: "KNOWLEDGE & REFERENCE",
+        items: [
+          { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
+          { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
+          { id: "beeyield-calculators", label: "Beeyield Calculators", icon: Calculator },
+        ],
+      },
+      {
+        title: "BUSINESS & DEVICES",
+        items: [
+          { id: "label-generator", label: "Label Generator & QR Codes", icon: Tag },
+          { id: "integrations", label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug },
+          { id: "support", label: "Support & Tickets", icon: LifeBuoy },
+          { id: "settings", label: "Settings — Control Center", icon: Settings },
+          { id: "auth", label: "Sign in / Sign up", icon: LogIn },
+        ],
+      },
+    ],
     [],
   );
 
@@ -276,7 +329,19 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       .filter((c) => c.items.length > 0);
   }, [navCategories, dropdownQuery]);
 
-  const currentItem = findNavItem(activeTab) || navItems.find((i) => i.id === activeTab);
+  const currentItem =
+    navCategories
+      .flatMap((c) => c.items)
+      .find(
+        (i) =>
+          i.id === activeTab ||
+          ((activeTab === "beeyield" || activeTab === "hives") &&
+            (i.id === "beeyield" || i.id === "hives")) ||
+          ((activeTab === "places" || activeTab === "apiaries" || activeTab === "apiaries-weather") &&
+            i.id === "apiaries-weather"),
+      ) ||
+    findNavItem(activeTab) ||
+    navItems.find((i) => i.id === activeTab);
   const CurrentIcon =
     currentItem?.icon ||
     (activeTab === "home"

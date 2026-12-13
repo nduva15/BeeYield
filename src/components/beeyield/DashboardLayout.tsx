@@ -9,8 +9,35 @@ import { useAuth } from '@/contexts/AuthContext';
 import { OfflineStatusBanner } from '@/components/common/OfflineStatusBanner';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
-import { LogIn, LogOut } from 'lucide-react';
-import { BEEYIELD_NAV_GROUPS } from '@/config/beeyieldNavigation';
+import {
+    AudioLines,
+    BarChart3,
+    Bug,
+    Calculator,
+    Camera,
+    CheckSquare,
+    ClipboardList,
+    Compass,
+    FileBarChart,
+    Flower2,
+    HeartPulse,
+    Hexagon,
+    Home,
+    Layers,
+    LifeBuoy,
+    LogIn,
+    LogOut,
+    MapPin,
+    Navigation,
+    Package,
+    Plane,
+    Plug,
+    ScanEye,
+    Settings,
+    Sprout,
+    Tag,
+    Target,
+} from 'lucide-react';
 
 export type DeviceMode = 'auto' | 'phone' | 'pad' | 'laptop';
 
@@ -60,34 +87,76 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
         });
     };
 
-    const toolGroups: ToolGroup[] = useMemo(() => {
-        const mapped: ToolGroup[] = BEEYIELD_NAV_GROUPS.map((group) => ({
-            label: group.label,
-            items: group.items.map((item) => ({
-                id: item.id,
-                label: item.label,
-                icon: item.icon,
-                onClick: () => onTabChange(item.id),
-            })),
-        }));
-        const lastGroup = mapped[mapped.length - 1];
-        if (lastGroup) {
-            lastGroup.items.push(
-                currentUser
-                    ? {
-                        label: `Sign out (${currentUser.email || 'Logged in'})`,
-                        icon: LogOut,
-                        onClick: onLogout,
-                    }
-                    : {
-                        label: 'Sign in / Sign up',
-                        icon: LogIn,
-                        onClick: () => onTabChange('auth'),
-                    },
-            );
+    const toolGroups: ToolGroup[] = useMemo(() => [
+        {
+            label: "Apiary operations",
+            items: [
+                { id: 'home', label: "Dashboard Home", icon: Home, onClick: () => onTabChange('home') },
+                { id: 'beeyield', label: "Hives & Colonies", icon: Hexagon, onClick: () => onTabChange('beeyield') },
+                { id: 'assistant', label: "Ceba AI", icon: Hexagon, onClick: () => onTabChange('assistant') },
+                { id: 'apiaries-weather', label: "Apiaries & Live Weather", icon: Compass, onClick: () => onTabChange('apiaries-weather') },
+                { id: 'hive-health', label: "Hive Health Dashboard", icon: HeartPulse, onClick: () => onTabChange('hive-health') },
+                { id: 'inspections', label: "Inspections & Diagnostics", icon: ClipboardList, onClick: () => onTabChange('inspections') },
+                { id: 'tasks', label: "My Tasks & Schedules", icon: CheckSquare, onClick: () => onTabChange('tasks') },
+                { id: 'beevision-lab', label: "BeeVision CV Lab", icon: ScanEye, onClick: () => onTabChange('beevision-lab') },
+                { id: 'sound-analysis', label: "Acoustic Audit (Sound Analysis)", icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
+                { id: 'sensor-alerts', label: "Alerts", icon: Bug, onClick: () => onTabChange('sensor-alerts') },
+                { id: 'site-map', label: "Hive Placement Map", icon: MapPin, onClick: () => onTabChange('site-map') },
+            ]
+        },
+        {
+            label: "Yield & pollination",
+            items: [
+                { id: 'harvests', label: "Harvest Logs & Verification", icon: Package, onClick: () => onTabChange('harvests') },
+                { id: 'harvest-calculator', label: "Harvest Calculator", icon: Calculator, onClick: () => onTabChange('harvest-calculator') },
+                { id: 'yield-projection', label: "Honey Yield Projection", icon: BarChart3, onClick: () => onTabChange('yield-projection') },
+                { id: 'precision-drilldown', label: "Precision Pollination Drilldown", icon: Target, onClick: () => onTabChange('precision-drilldown') },
+                { id: 'pollination-planning-ai', label: "Pollination Planning", icon: Target, onClick: () => onTabChange('pollination-planning-ai') },
+                { id: 'pollination-calcs', label: "Pollination Calcs", icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
+                { id: 'pollination-analytics', label: "Pollination Data & Charts", icon: BarChart3, onClick: () => onTabChange('pollination-analytics') },
+                { id: 'pollination-lookup', label: "Stocking Density Lookup", icon: Flower2, onClick: () => onTabChange('pollination-lookup') },
+                { id: 'moa-view', label: "MOA — Multi-Objective View", icon: Layers, onClick: () => onTabChange('moa-view') },
+                { id: 'moa-compare', label: "MOA Run Comparison", icon: Layers, onClick: () => onTabChange('moa-compare') },
+            ]
+        },
+        {
+            label: "Bloom & flight",
+            items: [
+                { id: 'bloom-phenology', label: "Bloom Phenology", icon: Sprout, onClick: () => onTabChange('bloom-phenology') },
+                { id: 'flight-tracker', label: "Bee Flight & Activity Tracker", icon: Plane, onClick: () => onTabChange('flight-tracker') },
+                { id: 'flight-map', label: "Flight Map (Live Aerial Range)", icon: Navigation, onClick: () => onTabChange('flight-map') },
+                { id: 'vpm-counter', label: "Activity Counter (IoT Synced)", icon: Camera, onClick: () => onTabChange('vpm-counter') },
+                { id: 'bfh-forecast', label: "Bee Activity Forecaster", icon: BarChart3, onClick: () => onTabChange('bfh-forecast') },
+                { id: 'forage-zones', label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => onTabChange('forage-zones') },
+            ]
+        },
+        {
+            label: "Knowledge & reference",
+            items: [
+                { id: 'reports-exports', label: "Reports & Exports", icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
+                { id: 'varroa-simulator', label: "Varroa Simulator", icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
+                { id: 'beeyield-calculators', label: "Beeyield Calculators", icon: Calculator, onClick: () => onTabChange('beeyield-calculators') },
+            ]
+        },
+        {
+            label: "Business & devices",
+            items: [
+                { id: 'label-generator', label: "Label Generator & QR Codes", icon: Tag, onClick: () => onTabChange('label-generator') },
+                { id: 'integrations', label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug, onClick: () => onTabChange('integrations') },
+                { id: 'support', label: "Support & Tickets", icon: LifeBuoy, onClick: () => onTabChange('support') },
+                { id: 'settings', label: "Settings — Control Center", icon: Settings, onClick: () => onTabChange('settings') },
+                currentUser ? {
+                    label: `Sign out (${currentUser.email || 'Logged in'})`,
+                    icon: LogOut,
+                    onClick: onLogout,
+                } : {
+                    label: "Sign in / Sign up",
+                    icon: LogIn,
+                    onClick: () => onTabChange('auth'),
+                },
+            ]
         }
-        return mapped;
-    }, [onTabChange, currentUser, onLogout]);
+    ], [onTabChange, currentUser, onLogout]);
 
     return (
         <div className="flex h-[100dvh] min-h-[100dvh] w-full bg-background overflow-hidden font-sans text-foreground selection:bg-primary/30 selection:text-foreground">
