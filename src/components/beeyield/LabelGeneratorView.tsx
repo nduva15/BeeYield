@@ -57,6 +57,7 @@ import { Loader2 } from "lucide-react";
 import { glass, GlassStatCard } from "./GlassTheme";
 import { useApiaries, useHives } from "@/hooks/useApiaries";
 import { useHarvests, useBatches } from "@/hooks/useHarvests";
+import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { motion, AnimatePresence } from "framer-motion";
 import {
@@ -344,6 +345,8 @@ const defaultDesign: LabelDesign = {
 
 const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) => {
   const { t } = useLanguage();
+  const { user, beeyieldUser } = useAuth();
+  const activeUserId = (beeyieldUser || user)?.id || "";
   const [design, setDesign] = React.useState<LabelDesign>(defaultDesign);
   const [savedDesigns, setSavedDesigns] = React.useState<LabelDesign[]>([]);
   const [isGenerating, setIsGenerating] = React.useState(false);
@@ -356,7 +359,18 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
   const apiaries = (apiariesData as any[]) ?? EMPTY_APIARIES;
   const hives = hivesData ?? EMPTY_HIVES;
   const harvests = harvestsData ?? EMPTY_HARVESTS;
-  const honeyBatches = (batchesData as any[]) ?? EMPTY_HARVESTS;
+  const honeyBatches = React.useMemo(() => {
+    const raw = (batchesData as any[]) ?? EMPTY_HARVESTS;
+    if (!activeUserId) return EMPTY_HARVESTS;
+    const userHarvestCodes = new Set(
+      harvests.map((h) => String(h.batch_code || "").trim()).filter(Boolean),
+    );
+    return raw.filter((b: any) => {
+      if (b?.user_id && String(b.user_id) !== String(activeUserId)) return false;
+      if (b?.user_id && String(b.user_id) === String(activeUserId)) return true;
+      return Boolean(b?.batch_code && userHarvestCodes.has(String(b.batch_code).trim()));
+    });
+  }, [batchesData, activeUserId, harvests]);
   const [selectedApiaryId, setSelectedApiaryId] = React.useState<string>("");
   const [selectedHiveId, setSelectedHiveId] = React.useState<string>("");
   const [selectedHarvestId, setSelectedHarvestId] = React.useState<string>("");

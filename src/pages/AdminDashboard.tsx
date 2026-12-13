@@ -2444,11 +2444,43 @@ const AdminDashboard: React.FC = () => {
 
                         {/* --- BATCHES TAB --- */}
                         <TabsContent value="batches" className="space-y-5">
+                            {(() => {
+                                const q = batchSearch.trim().toLowerCase();
+                                const selectedFarmerObj = batchFarmerFilter !== 'all'
+                                    ? linkedFarmerDirectory.find((b) => b.id === batchFarmerFilter)
+                                    : null;
+                                const scopedBatches = batches.filter((batch) => {
+                                    if (batchYearFilter !== 'all' && String(batch.harvest_year || '') !== batchYearFilter) return false;
+                                    if (selectedFarmerObj && !selectedFarmerObj.batches.some((fb) => (fb.id && fb.id === batch.id) || (fb.batch_code && fb.batch_code === batch.batch_code))) {
+                                        return false;
+                                    }
+                                    if (!q) return true;
+                                    return [
+                                        batch.batch_code,
+                                        batch.honey_type,
+                                        batch.farmer_name,
+                                        batch.farmer_email,
+                                        batch.hive_code,
+                                        batch.apiary_name,
+                                        batch.location_county,
+                                        batch.location_name,
+                                    ].filter(Boolean).join(' ').toLowerCase().includes(q);
+                                });
+                                const scopedVolumeKg = scopedBatches.reduce((s, b) => s + (Number(b.quantity_kg) || 0), 0);
+                                const scopedVerified = scopedBatches.filter((b) => String(b.status || '').toLowerCase() === 'verified' || Boolean(b.block_hash)).length;
+                                const scopedProducers = new Set(scopedBatches.map((b) => b.farmer_email || b.farmer_name).filter(Boolean)).size;
+
+                                return (
+                                    <>
                             <PageHeader
                                 icon={Database}
                                 label="Traceability Ledger"
-                                title="Honey Batches"
-                                subtitle="Verifiable harvest batches linked directly to producer accounts, apiaries, and hives."
+                                title={selectedFarmerObj ? `${selectedFarmerObj.name}'s Honey Batches` : "Customer Honey Batches"}
+                                subtitle={
+                                    selectedFarmerObj
+                                        ? `Showing strictly ${selectedFarmerObj.name}'s own batches (${scopedBatches.length}) and yield (${scopedVolumeKg.toFixed(1)} kg).`
+                                        : "Grouped per customer so each producer's own batches and volume stay isolated. Click any customer row to inspect their batches."
+                                }
                                 actions={
                                     <Button onClick={() => setIsBatchModalOpen(true)} className={glass.btnPrimary}>
                                         <Plus className="mr-1.5 h-4 w-4" /> Add Batch
@@ -2457,29 +2489,37 @@ const AdminDashboard: React.FC = () => {
                             />
 
                             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-                                <GlassStatCard label="Total Batches" value={batches.length} icon={Database} color="text-[#f59e0b]" />
                                 <GlassStatCard
-                                    label="Total Volume"
-                                    value={`${batches.reduce((s, b) => s + (Number(b.quantity_kg) || 0), 0).toFixed(1)} kg`}
+                                    label={selectedFarmerObj ? "Customer Batches" : "Matched Batches"}
+                                    value={scopedBatches.length}
+                                    icon={Database}
+                                    color="text-[#f59e0b]"
+                                />
+                                <GlassStatCard
+                                    label={selectedFarmerObj ? "Customer Volume" : "Matched Volume"}
+                                    value={`${scopedVolumeKg.toFixed(1)} kg`}
                                     icon={Package}
                                     color="text-emerald-500"
                                     index={1}
                                 />
                                 <GlassStatCard
                                     label="Verified Batches"
-                                    value={batches.filter((b) => String(b.status || '').toLowerCase() === 'verified' || Boolean(b.block_hash)).length}
+                                    value={scopedVerified}
                                     icon={CheckCircle2}
                                     color="text-sky-500"
                                     index={2}
                                 />
                                 <GlassStatCard
-                                    label="Linked Producers"
-                                    value={new Set(batches.map((b) => b.farmer_email || b.farmer_name).filter(Boolean)).size}
+                                    label={selectedFarmerObj ? "Selected Customer" : "Customers w/ Batches"}
+                                    value={selectedFarmerObj ? 1 : scopedProducers}
                                     icon={Users}
                                     color="text-amber-500"
                                     index={3}
                                 />
                             </div>
+                                    </>
+                                );
+                            })()}
 
                             <div className={cn(glass.filterBar, "flex-col sm:flex-row sm:items-center justify-between")}>
                                 <div className="relative w-full sm:max-w-xs">

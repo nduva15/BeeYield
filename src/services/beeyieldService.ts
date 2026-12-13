@@ -1675,27 +1675,71 @@ async function getBatchesFromSupabase(filters?: {
   year?: number;
   limit?: number;
 }): Promise<BatchView[]> {
-  if (!sb) return [];
+  const userId = await getBeeYieldUserId();
+  if (!sb || !userId) return [];
 
   const harvests = await getHarvestsFromSupabase(
     filters?.year ? { year: filters.year } : undefined,
   );
-  const harvestBatchCodes = harvests
-    .map((harvest) => harvest.batch_code)
-    .filter(Boolean) as string[];
-  if (!harvestBatchCodes.length) return [];
+  const harvestBatchCodes = Array.from(
+    new Set(
+      harvests
+        .map((harvest) => harvest.batch_code)
+        .filter(Boolean) as string[],
+    ),
+  );
 
-  let query = sb
-    .from("honey_batches")
-    .select("*")
-    .in("batch_code", harvestBatchCodes)
-    .order("harvest_date", { ascending: false });
+  // 1. Fetch honey_batches directly owned by this customer (if user_id column exists)
+  let directUserBatches: any[] = [];
+  try {
+    let directQuery = sb
+      .from("honey_batches")
+      .select("*")
+      .eq("user_id", userId)
+      .order("harvest_date", { ascending: false });
+    if (filters?.honey_type) directQuery = directQuery.eq("honey_type", filters.honey_type);
+    if (filters?.year) {
+      directQuery = directQuery
+        .gte("harvest_date", `${filters.year}-01-01`)
+        .lt("harvest_date", `${filters.year + 1}-01-01`);
+    }
+    if (filters?.limit) directQuery = directQuery.limit(filters.limit);
+    const { data, error } = await directQuery;
+    if (!error && Array.isArray(data)) {
+      directUserBatches = data;
+    }
+  } catch {
+    // Column user_id may not exist on legacy honey_batches schemas; fall back to harvest-owned codes below
+  }
 
-  if (filters?.honey_type) query = query.eq("honey_type", filters.honey_type);
-  if (filters?.limit) query = query.limit(filters.limit);
+  // 2. Fetch honey_batches matching THIS user's harvest batch codes, strictly excluding other users' rows
+  let matchedByHarvestCode: any[] = [];
+  if (harvestBatchCodes.length > 0) {
+    let query = sb
+      .from("honey_batches")
+      .select("*")
+      .in("batch_code", harvestBatchCodes)
+      .order("harvest_date", { ascending: false });
 
-  const { data, error } = await query;
-  const dbBatches = (!error && Array.isArray(data)) ? data : [];
+    if (filters?.honey_type) query = query.eq("honey_type", filters.honey_type);
+    if (filters?.limit) query = query.limit(filters.limit);
+
+    const { data, error } = await query;
+    if (!error && Array.isArray(data)) {
+      matchedByHarvestCode = data.filter(
+        (row: any) => !row?.user_id || String(row.user_id) === String(userId),
+      );
+    }
+  }
+
+  const dbBatchesById = new Map<string, any>();
+  for (const row of [...directUserBatches, ...matchedByHarvestCode]) {
+    const k = String(row?.batch_code || row?.id || "");
+    if (k && !dbBatchesById.has(k)) dbBatchesById.set(k, row);
+  }
+  const dbBatches = Array.from(dbBatchesById.values());
+  if (!dbBatches.length && !harvests.length) return [];
+
   const harvestByBatchCode = new Map(harvests.map((harvest) => [harvest.batch_code, harvest]));
   const seenCodes = new Set<string>();
 
@@ -3375,12 +3419,17 @@ export const beeyieldService = {
       });
     }
 
-    // 2. Fetch authenticated user-specific harvests directly from Supabase
+    // 2. Strictly require an authenticated user — never leak global harvests to guests
+    const userId = await getBeeYieldUserId();
+    if (!userId) return [];
+
+    // 3. Fetch authenticated user-specific harvests directly from Supabase
     const sbHarvests = await getHarvestsFromSupabase(filters);
-    if (Array.isArray(sbHarvests) && sbHarvests.length > 0) {
+    if (sb) {
       const seen = new Set<string>();
       const deduped: Harvest[] = [];
       for (const item of sbHarvests) {
+        if ((item as any).user_id && String((item as any).user_id) !== String(userId)) continue;
         const key = getNormalizedHarvestKey(item);
         if (!seen.has(key)) {
           seen.add(key);
@@ -3390,18 +3439,22 @@ export const beeyieldService = {
       return deduped;
     }
 
-    // 3. Optional backend REST API fallback
+    // 4. Optional backend REST API fallback (only when Supabase client is unavailable)
     let apiHarvests: Harvest[] = [];
     try {
       const data = await apiGet<Harvest[]>("beeyield/harvests", filters as any);
       if (Array.isArray(data) && data.length > 0) {
-        apiHarvests = data.map((record: any) => mapHarvestRecord(record));
+        apiHarvests = data
+          .filter((record: any) => !record?.user_id || String(record.user_id) === String(userId))
+          .map((record: any) => mapHarvestRecord(record));
       }
     } catch (error) {
       try {
         const data = await apiGet<Harvest[]>("harvests", filters as any);
         if (Array.isArray(data) && data.length > 0) {
-          apiHarvests = data.map((record: any) => mapHarvestRecord(record));
+          apiHarvests = data
+            .filter((record: any) => !record?.user_id || String(record.user_id) === String(userId))
+            .map((record: any) => mapHarvestRecord(record));
         }
       } catch (fallbackErr) {
         // non-blocking
@@ -3421,7 +3474,7 @@ export const beeyieldService = {
       return deduped;
     }
 
-    // 4. Never fall back to global/shared localStorage harvests (strict per-user isolation)
+    // 5. Never fall back to global/shared localStorage harvests (strict per-user isolation)
     return [];
   },
 
@@ -3430,10 +3483,15 @@ export const beeyieldService = {
     year?: number;
     limit?: number;
   }): Promise<BatchView[]> {
-    const sbBatches = await getBatchesFromSupabase(filters);
-    if (Array.isArray(sbBatches) && sbBatches.length > 0) {
-      return sbBatches;
+    const userId = await getBeeYieldUserId();
+    if (!userId) return [];
+
+    // When Supabase is configured, strictly return ONLY this customer's batches
+    // (even when empty — never fall back to a global endpoint that could leak other customers' batches)
+    if (sb) {
+      return await getBatchesFromSupabase(filters);
     }
+
     try {
       const params: any = {};
       if (filters?.honey_type) params.honey_type = filters.honey_type;
@@ -3441,7 +3499,9 @@ export const beeyieldService = {
       if (filters?.limit) params.limit = filters.limit;
       const data = await apiGet<BatchView[]>("beeyield/batches", params);
       if (Array.isArray(data) && data.length > 0) {
-        return data.map((record: any) => mapBatchRecord(record));
+        return data
+          .filter((record: any) => !record?.user_id || String(record.user_id) === String(userId))
+          .map((record: any) => mapBatchRecord(record));
       }
     } catch {
       // Non-blocking: empty array for users with no batches yet

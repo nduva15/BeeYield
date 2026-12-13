@@ -624,7 +624,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
               Harvest Batches & Production Ledger
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
-              Cryptographically verified batch extractions across <strong className="text-foreground">{isTimothy ? "184 managed Langstroth hives (184 Active Producing Colonies)" : `${stats.managedHives} managed hives`}</strong>. Cumulative extraction total: <strong className="text-honey font-bold">{isTimothy ? "843.0 kg" : `${stats.totalYield} kg`}</strong> export-grade raw honey. Primary Forage: <strong className="text-foreground">Acacia, Neem, Maize, Mango & Forest Multifloral</strong>.
+              Cryptographically verified batch extractions across <strong className="text-foreground">{stats.managedHives} managed hives</strong>. Cumulative extraction total: <strong className="text-honey font-bold">{stats.totalYield} kg</strong> across <strong className="text-foreground">{stats.totalBatches} personal batch(es)</strong>.
             </p>
           </div>
 
@@ -1026,9 +1026,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground max-w-[320px] truncate"
                 >
                   <option value="all">
-                    {isTimothy
-                      ? `All 184 Stands (${rows.length} verified batches • 843.0 kg)`
-                      : `All Hives (${rows.length} batches • ${stats.totalYield} kg)`}
+                    {`All Hives (${rows.length} batches • ${stats.totalYield} kg)`}
                   </option>
                   {hivesSummary.map((h) => (
                     <option key={h.name} value={h.name}>
@@ -1318,7 +1316,7 @@ Provide: (1) Official Codex/KEBS compliance verdict, (2) Shelf-stability & moist
                   <tr className="bg-honey/10 font-bold">
                     <td className="py-3 px-3 text-foreground">Cumulative Total</td>
                     <td className="py-3 px-3 text-foreground">Acacia, Neem, Maize, Mango & Forest Multifloral</td>
-                    <td className="py-3 px-3 font-mono">{isTimothy ? "423 extraction lots" : `${stats.totalBatches} extraction lots`}</td>
+                    <td className="py-3 px-3 font-mono">{stats.totalBatches} extraction lots</td>
                     <td className="py-3 px-3 font-mono font-bold text-honey text-sm">{isTimothy ? "843.0 kg" : `${stats.totalYield} kg`}</td>
                     <td className="py-3 px-3 text-emerald-600 dark:text-emerald-400">100% KEBS Certified</td>
                     <td className="py-3 px-3 text-right text-muted-foreground">{isTimothy ? "Timothy Nduva" : (profile?.full_name || "Apiary Ledger")}</td>

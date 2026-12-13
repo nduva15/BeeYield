@@ -571,7 +571,40 @@ async def get_batch_views_for_user(
 
     normalized_harvests = [_normalize_harvest(row) for row in deduped_harvests.values()]
     batch_codes = [row.get("batch_code") for row in normalized_harvests if row.get("batch_code")]
-    batch_rows = await db_select("honey_batches", filters={"batch_code": batch_codes}, limit=max(limit, len(batch_codes) or 1), token=lookup_token) if batch_codes else []
+
+    # Include honey_batches directly owned by this customer plus those matching their harvest codes,
+    # strictly excluding any row explicitly owned by a different user_id (prevents shared-code collisions).
+    direct_batch_rows: list[dict[str, Any]] = []
+    try:
+        direct_batch_rows = await db_select(
+            "honey_batches",
+            filters={"user_id": [user_id]},
+            limit=max(limit, 1000),
+            token=lookup_token,
+        )
+    except Exception:
+        direct_batch_rows = []
+
+    matched_code_rows = (
+        await db_select(
+            "honey_batches",
+            filters={"batch_code": batch_codes},
+            limit=max(limit, len(batch_codes) or 1),
+            token=lookup_token,
+        )
+        if batch_codes
+        else []
+    )
+    batch_rows: list[dict[str, Any]] = []
+    seen_batch_keys: set[str] = set()
+    for row in [*direct_batch_rows, *matched_code_rows]:
+        owner = row.get("user_id")
+        if owner and str(owner) != str(user_id):
+            continue
+        code_key = str(row.get("batch_code") or row.get("id") or "")
+        if code_key and code_key not in seen_batch_keys:
+            seen_batch_keys.add(code_key)
+            batch_rows.append(row)
 
     harvest_by_code = {row.get("batch_code"): row for row in normalized_harvests if row.get("batch_code")}
     batch_by_code = {row.get("batch_code"): row for row in batch_rows if row.get("batch_code")}

@@ -231,9 +231,13 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
   });
   const [savingHive, setSavingHive] = useState(false);
 
-  // Step 5: Harvests & Batches Form
+  // Step 5: Harvests & Batches Form (user-scoped batch prefix prevents cross-customer code collisions)
+  const userBatchTag = React.useMemo(() => {
+    const rawId = (userId || '').replace(/[^a-zA-Z0-9]/g, '');
+    return rawId ? rawId.slice(0, 4).toUpperCase() : 'USR';
+  }, [userId]);
   const [harvestForm, setHarvestForm] = useState({
-    batch_code: `BATCH-${new Date().getFullYear()}-01`,
+    batch_code: `BATCH-${new Date().getFullYear()}-${userBatchTag}-01`,
     harvest_date: new Date().toISOString().split('T')[0],
     quantity_kg: 0,
     leave_half_for_bees: true,
@@ -608,7 +612,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       const qty = Number(harvestForm.quantity_kg);
       const batchCode =
         harvestForm.batch_code.trim().toUpperCase() ||
-        `BATCH-${new Date().getFullYear()}-${String(addedBatchesCount + 1).padStart(2, '0')}`;
+        `BATCH-${new Date().getFullYear()}-${userBatchTag}-${String(addedBatchesCount + 1).padStart(2, '0')}`;
 
       const { error } = await beeyieldService.createHarvest({
         hive_id: targetHiveId,
@@ -637,7 +641,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       if (addAnother) {
         setHarvestForm((prev) => ({
           ...prev,
-          batch_code: `BATCH-${new Date().getFullYear()}-${String(nextBatchNum + 1).padStart(2, '0')}`,
+          batch_code: `BATCH-${new Date().getFullYear()}-${userBatchTag}-${String(nextBatchNum + 1).padStart(2, '0')}`,
           notes: '',
         }));
       } else {

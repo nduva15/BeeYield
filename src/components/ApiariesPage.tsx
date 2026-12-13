@@ -6754,24 +6754,67 @@ export function ApiaryDetailModal({
     return isTimothyUser(user, profile) ? CANONICAL_KIBWEZI_HIVES : [];
   });
 
-  // Load user-specific harvests with fallback
+  // Load strictly this customer's own harvests for this apiary (never global/hardcoded totals)
   const [harvestsList, setHarvestsList] = useState<ApiaryHarvestItem[]>(() => {
     try {
       const stored = localStorage.getItem(getStorageKey(userKey, apiary.id, "harvests"));
       if (stored) {
         const parsed = JSON.parse(stored);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          if (apiary.id === "apiary-kibwezi" && (parsed.length < 423 || isTimothyUser(user, profile))) {
-            return CANONICAL_KIBWEZI_HARVESTS;
-          }
           return parsed;
         }
       }
     } catch {
       // fallback
     }
-    return isTimothyUser(user, profile) ? CANONICAL_KIBWEZI_HARVESTS : [];
+    return [];
   });
+
+  // Sync live customer-specific harvests for this apiary from Supabase
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const loadUserApiaryHarvests = async () => {
+      try {
+        const activeSb = supabaseBeeYield || supabase;
+        const { data, error } = await (activeSb as any)
+          .from("harvests")
+          .select("*")
+          .eq("user_id", user.id)
+          .order("harvest_date", { ascending: false });
+        if (!active || error || !Array.isArray(data)) return;
+        const apiaryHiveIds = new Set(hivesList.map((h) => h.id));
+        const scoped = data.filter((r: any) => {
+          if (r.apiary_id && String(r.apiary_id) === String(apiary.id)) return true;
+          if (r.hive_id && apiaryHiveIds.has(String(r.hive_id))) return true;
+          return !r.apiary_id && !r.hive_id;
+        });
+        const mapped: ApiaryHarvestItem[] = scoped.map((r: any) => ({
+          id: String(r.id),
+          batch: String(r.batch_code || r.batch || r.id),
+          hiveCode: r.hive_code || r.hive_label || undefined,
+          harvested_on: String(r.harvest_date || r.harvested_on || new Date().toISOString().slice(0, 10)).slice(0, 10),
+          honey_type: String(r.honey_type || "Raw Honey"),
+          quantity_kg: Number(r.quantity_kg ?? r.weight_kg ?? 0) || 0,
+          moisture_pct: Number(r.moisture_content_percent ?? r.moisture_pct ?? 17.5) || 17.5,
+          color_grade: String(r.color_grade || "Amber"),
+          quality_grade: String(r.quality_grade || "Export Grade A"),
+        }));
+        setHarvestsList(mapped);
+        try {
+          localStorage.setItem(getStorageKey(userKey, apiary.id, "harvests"), JSON.stringify(mapped));
+        } catch {
+          // ignore
+        }
+      } catch {
+        // non-blocking
+      }
+    };
+    void loadUserApiaryHarvests();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, apiary.id, userKey]);
 
   // Sync to Supabase & localStorage whenever hives change
   const saveHivesUserScoped = useCallback(
