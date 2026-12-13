@@ -43,6 +43,7 @@ import {
     syncGpsCoordinates,
     type SyncedGpsRecord,
 } from '@/services/gpsSyncService';
+import { ColonyCommandCenterSection } from './ColonyCommandCenterSection';
 
 
 interface DashboardHomeViewProps {
@@ -627,6 +628,15 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         </button>
                     </div>
                 }
+            />
+
+            {/* 4-Modality Colony Command Center: Fusion Verdict, Pollination Gate & Pan-African Microclimate */}
+            <ColonyCommandCenterSection
+                primaryApiary={primaryApiary}
+                devices={devices}
+                readings={readings}
+                broodTempC={agronomicInputs.temperature_c}
+                onTabChange={onTabChange}
             />
 
 

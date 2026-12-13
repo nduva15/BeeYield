@@ -1,16 +1,24 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  AudioLines,
   CheckCircle2,
   Cpu,
   Database,
   RefreshCw,
+  ScanEye,
   Server,
+  ShieldAlert,
   Wifi,
   WifiOff,
   XCircle,
 } from 'lucide-react';
 import { imageAnalysisService, type VisionModelStatus } from '@/services/imageAnalysisService';
+import {
+  dashboardCommandService,
+  type DashboardSystemStatus,
+} from '@/services/dashboardCommandService';
+import { getLatestAiScans } from '@/lib/beeyield-ai-scan-sync';
 import { API_V1_URL } from '@/services/api';
 import { supabase } from '@/lib/supabase';
 
@@ -21,11 +29,19 @@ interface ServiceCheck {
   latencyMs?: number;
 }
 
-export default function SystemDiagnosticsPanel({ embedded = false }: { embedded?: boolean }) {
+export default function SystemDiagnosticsPanel({
+  embedded = false,
+  onTabChange,
+}: {
+  embedded?: boolean;
+  onTabChange?: (tab: string) => void;
+}) {
   const [checking, setChecking] = useState(false);
   const [online, setOnline] = useState(() => (typeof navigator !== 'undefined' ? navigator.onLine : true));
   const [checks, setChecks] = useState<ServiceCheck[]>([]);
   const [mlStatus, setMlStatus] = useState<VisionModelStatus | null>(null);
+  const [systemStatus, setSystemStatus] = useState<DashboardSystemStatus | null>(null);
+  const [cachedScansCount, setCachedScansCount] = useState<number>(() => getLatestAiScans().length);
 
   useEffect(() => {
     const onOnline = () => setOnline(true);
@@ -86,6 +102,21 @@ export default function SystemDiagnosticsPanel({ embedded = false }: { embedded?
         ? `Ready (${status.classifier_mode} | TTA ${status.tta_enabled ? 'ON' : 'OFF'} | ${status.device})`
         : 'Offline (start services/ml-api on port 8002 and set VITE_ML_API_URL)',
       latencyMs: status ? mlLatency : undefined,
+    });
+
+    // 4) Unified BeeYield Command Center AI & Infrastructure Status
+    const tCmd = performance.now();
+    const cmdStatus = await dashboardCommandService.getSystemStatus();
+    const cmdLatency = Math.round(performance.now() - tCmd);
+    setSystemStatus(cmdStatus);
+    setCachedScansCount(getLatestAiScans().length);
+    nextChecks.push({
+      label: 'Unified AI Governance API',
+      ok: Boolean(cmdStatus && cmdStatus.status === 'operational'),
+      detail: cmdStatus
+        ? `BeeHealthAI v${cmdStatus.vision.version} (${cmdStatus.vision.onnx_deployed ? 'ONNX active' : 'awaiting ONNX'}) · BeeSound ${cmdStatus.acoustic.engine}`
+        : 'Command Center status endpoint unreachable',
+      latencyMs: cmdStatus ? cmdLatency : undefined,
     });
 
     setChecks(nextChecks);
@@ -172,6 +203,90 @@ export default function SystemDiagnosticsPanel({ embedded = false }: { embedded?
                 {cls}
               </span>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Unified BeeHealthAI v2.0 + BeeSound Edge + Infrastructure & Active Learning Strip */}
+      {systemStatus && (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <ScanEye className="w-4 h-4 text-emerald-500" />
+                {systemStatus.vision.system} v{systemStatus.vision.version}
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  systemStatus.vision.onnx_deployed
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {systemStatus.vision.onnx_deployed
+                  ? `ONNX Active (${systemStatus.vision.onnx_filename})`
+                  : 'ONNX Pending Training'}
+              </span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              {systemStatus.vision.class_count}-class BeeImage taxonomy · {systemStatus.vision.tta_views}-view TTA
+              {systemStatus.vision.backbone ? ` · Backbone: ${systemStatus.vision.backbone}` : ''}
+            </p>
+            {systemStatus.vision.limitations_disclosure && (
+              <p className="text-[11px] leading-relaxed text-amber-800 dark:text-amber-300 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-2 flex items-start gap-2">
+                <ShieldAlert className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+                <span>{systemStatus.vision.limitations_disclosure}</span>
+              </p>
+            )}
+          </div>
+
+          <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-sm font-semibold text-foreground flex items-center gap-2">
+                <AudioLines className="w-4 h-4 text-amber-500" />
+                BeeSound Edge Acoustic ({systemStatus.acoustic.version})
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-semibold border ${
+                  systemStatus.acoustic.checkpoint_loaded
+                    ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-600 dark:text-emerald-400'
+                    : 'bg-amber-500/10 border-amber-500/30 text-amber-700 dark:text-amber-300'
+                }`}
+              >
+                {systemStatus.acoustic.checkpoint_loaded ? systemStatus.acoustic.engine : 'DSP Fallback'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              <span className="px-2 py-1 rounded-lg bg-muted border border-border text-foreground">
+                CNPG RW Pooler: {systemStatus.infrastructure.cnpg_rw_configured ? 'Configured' : 'Supabase Primary'}
+              </span>
+              <span className="px-2 py-1 rounded-lg bg-muted border border-border text-foreground">
+                Ceba Gemini: {systemStatus.infrastructure.ceba_gemini_configured ? 'Configured' : 'Deterministic Fallback'}
+              </span>
+              <span className="px-2 py-1 rounded-lg bg-muted border border-border text-foreground">
+                Cached Field AI Scans: {cachedScansCount}
+              </span>
+            </div>
+
+            {onTabChange && (
+              <div className="flex flex-wrap gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => onTabChange('active-learning-hub')}
+                  className="px-3 py-1.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-xs font-semibold text-amber-800 dark:text-amber-300 cursor-pointer"
+                >
+                  Open Active Learning Hub
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTabChange('hardware-ops-ota')}
+                  className="px-3 py-1.5 rounded-xl bg-muted hover:bg-muted/80 border border-border text-xs font-semibold text-foreground cursor-pointer"
+                >
+                  Hardware Ops &amp; OTA
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}

@@ -24,7 +24,7 @@ router = APIRouter()
 
 
 def _inspect_deployed_artifacts() -> Dict[str, Any]:
-    repo_root = Path(__file__).resolve().parents[4]
+    repo_root = Path(__file__).resolve().parents[5]
 
     # Vision ONNX artifact check
     onnx_candidates = [

@@ -1,7 +1,9 @@
 import React from 'react';
 import ErrorBoundary from '@/components/beeyield/ErrorBoundary';
 import { useAuth } from '@/contexts/AuthContext';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
+import { BEEYIELD_NAV_GROUPS, resolveCanonicalTab } from '@/config/beeyieldNavigation';
+import { BeeYieldWorkspaceProvider } from '@/contexts/BeeYieldWorkspaceContext';
 import { beeyieldService, IoTDevice, SensorReading, Apiary, Hive } from '@/services/beeyieldService';
 import { useApiaries, useHives } from '@/hooks/useApiaries';
 import { useDevices } from '@/hooks/useDevices';
@@ -88,6 +90,7 @@ const BeeYieldDashboard: React.FC = () => {
     const { user, loading: authLoading, signOut, beeyieldUser } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
+    const [searchParams, setSearchParams] = useSearchParams();
     const { t } = useLanguage();
     const { moduleFlags } = useSettings();
     const effectiveUser = beeyieldUser || user;
@@ -95,8 +98,9 @@ const BeeYieldDashboard: React.FC = () => {
 
     const isDirectAiRoute = location.pathname === '/beeyield-ai' || location.pathname === '/assistant';
     const [activeTab, setActiveTab] = React.useState(() => {
-        const params = new URLSearchParams(window.location.search);
-        return params.get('tab') || (isDirectAiRoute ? 'assistant' : 'home');
+        const paramTab = searchParams.get('tab');
+        if (paramTab) return resolveCanonicalTab(paramTab);
+        return isDirectAiRoute ? 'assistant' : 'home';
     });
     const [aiInitialMessage, setAiInitialMessage] = React.useState<string | null>(null);
     const [viewParams, setViewParams] = React.useState<{ message?: string, action?: string } | null>(null);
@@ -170,15 +174,30 @@ const BeeYieldDashboard: React.FC = () => {
 
     const [, startTabTransition] = React.useTransition();
 
-    const handleTabChange = (tab: string, message?: string, action?: string) => {
-        if (tab === 'assistant' && message) {
+    const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
+        const canonical = resolveCanonicalTab(tab);
+        if (canonical === 'assistant' && message) {
             setAiInitialMessage(message);
         }
         setViewParams({ message, action });
         startTabTransition(() => {
-            setActiveTab(tab);
+            setActiveTab(canonical);
         });
-    };
+        setSearchParams(
+            (prev) => {
+                const next = new URLSearchParams(prev);
+                if (canonical === 'home') {
+                    next.delete('tab');
+                } else {
+                    next.set('tab', canonical);
+                }
+                next.delete('message');
+                next.delete('action');
+                return next;
+            },
+            { replace: false },
+        );
+    }, [setSearchParams]);
 
     const handleLogout = async () => {
         await signOut();
@@ -189,18 +208,20 @@ const BeeYieldDashboard: React.FC = () => {
     const refreshTelemetryData = React.useCallback(async () => {}, []);
 
     React.useEffect(() => {
-        const params = new URLSearchParams(window.location.search);
-        const tab = params.get('tab');
-        const message = params.get('message');
-        const action = params.get('action');
-        if (tab) {
-            setActiveTab(tab);
+        const tab = searchParams.get('tab');
+        const message = searchParams.get('message');
+        const action = searchParams.get('action');
+        const resolved = tab ? resolveCanonicalTab(tab) : (isDirectAiRoute ? 'assistant' : 'home');
+        if (resolved !== activeTab) {
+            setActiveTab(resolved);
+        }
+        if (message || action) {
             setViewParams({ message: message || undefined, action: action || undefined });
         }
         if (message) {
             setAiInitialMessage(message);
         }
-    }, []);
+    }, [searchParams, isDirectAiRoute]);
 
     React.useEffect(() => {
         if (authLoading || loading || !effectiveUser) return;
@@ -211,83 +232,20 @@ const BeeYieldDashboard: React.FC = () => {
         }
     }, [authLoading, loading, effectiveEmail, effectiveUser]);
 
-    const navItems: NavItem[] = React.useMemo(() => [
-        { id: 'home', label: 'Home', icon: Home },
-        { id: 'assistant', label: 'Ceba AI', icon: Hexagon },
-        {
-            id: 'beeyield',
-            label: 'Apiaries & Hives',
-            icon: Hexagon,
-            submenuItems: [
-                { id: 'places', label: 'Apiaries', icon: MapPin },
-                { id: 'hives', label: 'My Hives', icon: Hexagon },
-                { id: 'inspections', label: 'Inspections', icon: Search },
-                { id: 'harvests', label: 'Harvests', icon: Hand },
-                { id: 'task', label: 'My Tasks', icon: ClipboardList },
-                { id: 'notes', label: 'My Notes', icon: FileText },
-            ]
-        },
-        {
-            id: 'beevision-lab',
-            label: 'Diagnostics AI',
-            icon: ScanEye,
-            submenuItems: [
-                { id: 'beevision-lab', label: 'BeeVision CV Lab', icon: ScanEye },
-                { id: 'sound', label: 'Acoustic Monitor', icon: Volume2 },
-                { id: 'varroa', label: 'Varroa Tracker & Sim', icon: TrendingUp },
-                { id: 'hive-health', label: 'Hive Health Scorecard', icon: Heart },
-                { id: 'sensor-alerts', label: 'Sensor Alerts', icon: Bell },
-                { id: 'active-learning-hub', label: 'Active Learning Hub', icon: CheckCircle2 },
-            ]
-        },
-        {
-            id: 'precision-pollination-folder',
-            label: 'Pollination & Yield',
-            icon: Calculator,
-            submenuItems: [
-                {
-                    title: 'Planning & Yield',
-                    items: [
-                        { id: 'pollination-engine', label: 'Pollination Planner', icon: Cpu },
-                        { id: 'pollination-grid', label: 'Precision Pollination Grid', icon: LayoutGrid },
-                        { id: 'hpa-optimizer', label: 'Performance Optimizer', icon: Zap },
-                        { id: 'beeyield-calculators', label: 'Calculator Hub', icon: Calculator },
-                        { id: 'yield-projection', label: 'Honey Yield Projection', icon: BarChart3 },
-                    ]
-                },
-                {
-                    title: 'Maps, Forage & Phenology',
-                    items: [
-                        { id: 'site-map', label: 'Hive Placement Map', icon: MapPin },
-                        { id: 'forage-zones', label: 'Forage Zones', icon: Crosshair },
-                        { id: 'flight-map', label: 'Flight Map', icon: Navigation },
-                        { id: 'bloom-tracking', label: 'Bloom Phenology', icon: Zap },
-                    ]
-                },
-                {
-                    title: 'Analytics & Reports',
-                    items: [
-                        { id: 'pollination-analytics', label: 'Pollination Data', icon: BarChart3 },
-                        { id: 'pollination-lookup', label: 'PSI Lookup', icon: Search },
-                        { id: 'vpm-counter', label: 'Activity Counter', icon: Camera },
-                        { id: 'bfh-forecast', label: 'Activity Forecast', icon: Zap },
-                        { id: 'moa-view', label: 'MOA View', icon: Layers },
-                        { id: 'site-reports-tactical', label: 'Pollination Reports', icon: FileBarChart },
-                    ]
-                },
-            ]
-        },
-        { id: 'reports-exports', label: 'Reports & Exports', icon: FileBarChart },
-        { id: 'label-generator', label: 'Labels & QR Codes', icon: Tag },
-        { id: 'requests', label: 'My Requests', icon: HelpCircle },
-        { id: 'buy', label: 'Buy BeeYield Hub', icon: Cpu },
-        { id: 'integrations', label: 'Integrations', icon: Puzzle },
-        { id: 'hardware-ops-ota', label: 'Hardware Ops & OTA', icon: Cpu },
-        { id: 'system-diagnostics', label: 'System Diagnostics', icon: Server },
-        { id: 'support', label: 'Support', icon: LifeBuoy },
-        { id: 'preferences', label: 'Language & Units', icon: Globe },
-        { id: 'settings', label: 'Settings', icon: Settings },
-    ], []);
+    const navItems: NavItem[] = React.useMemo(
+        () =>
+            BEEYIELD_NAV_GROUPS.map((group) => ({
+                id: group.id,
+                label: group.label,
+                icon: group.items[0]?.icon || Home,
+                submenuItems: group.items.map((item) => ({
+                    id: item.id,
+                    label: item.label,
+                    icon: item.icon,
+                })),
+            })),
+        [],
+    );
 
     const renderToolFallback = (
         <div className="w-full min-h-[320px] rounded-2xl border border-border bg-card/60 p-8 flex flex-col items-center justify-center gap-3 text-muted-foreground">
@@ -407,7 +365,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'hive-health':
             case 'sensor-vitals': return renderEmbedded(<HiveHealthDashboard isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'system-diagnostics':
-                return renderEmbedded(<SystemDiagnosticsPanel embedded={true} />);
+                return renderEmbedded(<SystemDiagnosticsPanel embedded={true} onTabChange={handleTabChange} />);
             case 'active-learning-hub':
                 return renderEmbedded(<ActiveLearningVerificationHub />);
             case 'hardware-ops-ota':
@@ -487,9 +445,18 @@ const BeeYieldDashboard: React.FC = () => {
     }
 
     return (
-        <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
-            {renderContent()}
-        </DashboardLayout>
+        <BeeYieldWorkspaceProvider
+            apiaries={apiaries}
+            hives={hives}
+            devices={devices}
+            readings={readings}
+            activeTab={activeTab}
+            userId={effectiveUser?.id}
+        >
+            <DashboardLayout activeTab={activeTab} onTabChange={handleTabChange} onLogout={handleLogout} navItems={navItems} hideHeader={!!onboardingStep} hideSidebar={true} hideBanner={!!onboardingStep}>
+                {renderContent()}
+            </DashboardLayout>
+        </BeeYieldWorkspaceProvider>
     );
 };
 

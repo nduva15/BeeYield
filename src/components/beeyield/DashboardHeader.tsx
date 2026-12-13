@@ -90,6 +90,10 @@ import {
   runCebaDailyBriefing,
 } from "@/services/cebaDailyBriefingService";
 import { NotificationsPopover } from "./NotificationsPopover";
+import { BEEYIELD_NAV_GROUPS, findNavItem } from "@/config/beeyieldNavigation";
+import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
+import { DashboardCommandPalette } from "./DashboardCommandPalette";
+import { Wifi, WifiOff } from "lucide-react";
 
 
 interface DashboardHeaderProps {
@@ -131,6 +135,8 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   const [isAddHiveOpen, setIsAddHiveOpen] = React.useState(false);
   const [isNewRecordModalOpen, setIsNewRecordModalOpen] = React.useState(false);
   const [newRecordInitialTab, setNewRecordInitialTab] = React.useState<"apiary" | "hive">("hive");
+  const [commandPaletteOpen, setCommandPaletteOpen] = React.useState(false);
+  const workspace = useBeeYieldWorkspace();
 
   React.useEffect(() => {
     let isScrolled = false;
@@ -247,67 +253,15 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
   ]);
 
   const navCategories = React.useMemo(
-    () => [
-      {
-        title: "APIARY OPERATIONS",
-        items: [
-          { id: "home", label: "Dashboard Home", icon: Home },
-          { id: "beeyield", label: "Hives & Colonies", icon: Hexagon },
-          { id: "assistant", label: "Ceba AI", icon: Hexagon },
-          { id: "apiaries-weather", label: "Apiaries & Live Weather", icon: Compass },
-          { id: "hive-health", label: "Hive Health Dashboard", icon: HeartPulse },
-          { id: "inspections", label: "Inspections & Diagnostics", icon: ClipboardList },
-          { id: "tasks", label: "My Tasks & Schedules", icon: CheckSquare },
-          { id: "sound-analysis", label: "Acoustic Audit (Sound Analysis)", icon: AudioLines },
-          { id: "sensor-alerts", label: "Alerts", icon: Bug },
-          { id: "site-map", label: "Hive Placement Map", icon: MapPin },
-        ],
-      },
-      {
-        title: "YIELD & POLLINATION",
-        items: [
-          { id: "harvests", label: "Harvest Logs & Verification", icon: Package },
-          { id: "harvest-calculator", label: "Harvest Calculator", icon: Calculator },
-          { id: "yield-projection", label: "Honey Yield Projection", icon: BarChart3 },
-          { id: "precision-drilldown", label: "Precision Pollination Drilldown", icon: Target },
-          { id: "pollination-planning-ai", label: "Pollination Planning", icon: Target },
-          { id: "pollination-calcs", label: "Pollination Calcs", icon: Calculator },
-          { id: "pollination-analytics", label: "Pollination Data & Charts", icon: BarChart3 },
-          { id: "pollination-lookup", label: "Stocking Density Lookup", icon: Flower2 },
-          { id: "moa-view", label: "MOA — Multi-Objective View", icon: Layers },
-          { id: "moa-compare", label: "MOA Run Comparison", icon: Layers },
-        ],
-      },
-      {
-        title: "BLOOM & FLIGHT",
-        items: [
-          { id: "bloom-phenology", label: "Bloom Phenology", icon: Sprout },
-          { id: "flight-tracker", label: "Bee Flight & Activity Tracker", icon: Plane },
-          { id: "flight-map", label: "Flight Map (Live Aerial Range)", icon: Navigation },
-          { id: "vpm-counter", label: "Activity Counter (IoT Synced)", icon: Camera },
-          { id: "bfh-forecast", label: "Bee Activity Forecaster", icon: BarChart3 },
-          { id: "forage-zones", label: "Forage Zones & Floral Resources", icon: Flower2 },
-        ],
-      },
-      {
-        title: "KNOWLEDGE & REFERENCE",
-        items: [
-          { id: "reports-exports", label: "Reports & Exports", icon: BarChart3 },
-          { id: "varroa-simulator", label: "Varroa Simulator", icon: HeartPulse },
-          { id: "beeyield-calculators", label: "Beeyield Calculators", icon: Calculator },
-        ],
-      },
-      {
-        title: "BUSINESS & DEVICES",
-        items: [
-          { id: "label-generator", label: "Label Generator & QR Codes", icon: Tag },
-          { id: "integrations", label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug },
-          { id: "support", label: "Support & Tickets", icon: LifeBuoy },
-          { id: "settings", label: "Settings — Control Center", icon: Settings },
-          { id: "auth", label: "Sign in / Sign up", icon: LogIn },
-        ],
-      },
-    ],
+    () =>
+      BEEYIELD_NAV_GROUPS.map((group) => ({
+        title: group.label.toUpperCase(),
+        items: group.items.map((item) => ({
+          id: item.id,
+          label: item.label,
+          icon: item.icon,
+        })),
+      })),
     [],
   );
 
@@ -322,15 +276,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
       .filter((c) => c.items.length > 0);
   }, [navCategories, dropdownQuery]);
 
-  const currentItem =
-    navCategories
-      .flatMap((c) => c.items)
-      .find(
-        (i) =>
-          i.id === activeTab ||
-          ((activeTab === "beeyield" || activeTab === "hives") &&
-            (i.id === "beeyield" || i.id === "hives")),
-      ) || navItems.find((i) => i.id === activeTab);
+  const currentItem = findNavItem(activeTab) || navItems.find((i) => i.id === activeTab);
   const CurrentIcon =
     currentItem?.icon ||
     (activeTab === "home"
@@ -477,20 +423,91 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         </DropdownMenu>
       </div>
 
-      {/* Right: Search, Quick Action, Alerts, Profile */}
-      <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
-        {/* Search Bar (Desktop) */}
-        <div className="relative hidden xl:flex items-center gap-2 px-3 py-1.5 bg-stone-100/80 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 rounded-2xl w-48 group-focus-within/search:w-64 transition-all group/search">
-          <Search className="w-4 h-4 text-stone-400 group-focus-within/search:text-amber-500 transition-colors" />
-          <input
-            type="text"
-            placeholder="Search..."
-            className="bg-transparent border-none outline-none text-xs text-stone-900 dark:text-white placeholder:text-stone-400 w-full"
-          />
-          <kbd className="hidden md:inline text-xs text-stone-400 bg-stone-200/60 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
+      {/* Right: Workspace Apiary/Hive Switcher, Command Palette, AI/Sync Status, Quick Action, Alerts, Profile */}
+      <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Global Active Apiary & Hive Context Switcher */}
+        {workspace && workspace.apiaries.length > 0 && (
+          <div className="hidden md:flex items-center gap-1 bg-stone-100/90 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 rounded-xl px-2 py-1">
+            <MapPin className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+            <select
+              aria-label="Active workspace apiary"
+              value={workspace.selectedApiaryId}
+              onChange={(e) => workspace.setSelectedApiaryId(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-stone-800 dark:text-stone-100 outline-none max-w-[130px] truncate cursor-pointer"
+            >
+              {workspace.apiaries.map((ap) => (
+                <option key={ap.id} value={ap.id} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
+                  {ap.name}
+                </option>
+              ))}
+            </select>
+            {workspace.apiaryHives.length > 0 && (
+              <>
+                <span className="text-stone-300 dark:text-stone-700 text-xs">/</span>
+                <select
+                  aria-label="Active workspace hive"
+                  value={workspace.selectedHiveId}
+                  onChange={(e) => workspace.setSelectedHiveId(e.target.value)}
+                  className="bg-transparent text-xs font-medium text-stone-600 dark:text-stone-300 outline-none max-w-[100px] truncate cursor-pointer"
+                >
+                  <option value="" className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
+                    All Hives ({workspace.apiaryHives.length})
+                  </option>
+                  {workspace.apiaryHives.map((h) => (
+                    <option key={h.id} value={h.id} className="bg-white dark:bg-stone-900 text-stone-900 dark:text-white">
+                      {h.hive_code || h.name}
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Live AI & Field Sync Health Pill */}
+        {workspace && (
+          <button
+            type="button"
+            onClick={() => handleTabSelect("system-diagnostics")}
+            className={cn(
+              "hidden 2xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer",
+              !workspace.online
+                ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
+                : workspace.systemStatus?.vision.onnx_deployed || workspace.systemStatus?.acoustic.checkpoint_loaded
+                  ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
+                  : "bg-amber-500/10 border-amber-500/30 text-amber-800 dark:text-amber-300 hover:bg-amber-500/15",
+            )}
+            title="Open System Diagnostics & AI Model Health"
+          >
+            {workspace.online ? (
+              <Wifi className="w-3.5 h-3.5 shrink-0" />
+            ) : (
+              <WifiOff className="w-3.5 h-3.5 shrink-0" />
+            )}
+            <span>
+              {!workspace.online
+                ? "Offline"
+                : workspace.systemStatus?.vision.onnx_deployed
+                  ? "AI ONNX Live"
+                  : "AI Ready"}
+            </span>
+          </button>
+        )}
+
+        {/* Command Palette Trigger (Desktop ⌘K) */}
+        <button
+          type="button"
+          onClick={() => setCommandPaletteOpen(true)}
+          className="hidden xl:flex items-center gap-2 px-3 py-1.5 bg-stone-100/80 dark:bg-stone-900/90 border border-stone-200/90 dark:border-stone-800 hover:border-amber-400 dark:hover:border-amber-500/50 rounded-2xl w-44 transition-all text-left cursor-pointer"
+          aria-label="Open Command Palette"
+          title="Jump to any tool, apiary, or hive (Ctrl+K)"
+        >
+          <Search className="w-4 h-4 text-stone-400 shrink-0" />
+          <span className="text-xs text-stone-400 flex-1 truncate">Quick jump...</span>
+          <kbd className="text-[10px] font-mono text-stone-500 bg-stone-200/70 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
             ⌘K
           </kbd>
-        </div>
+        </button>
 
         {/* Field Orchard Solar Timezone */}
         <div className="hidden lg:block">
@@ -804,6 +821,14 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <RegionalPreferencesCard />
         </DialogContent>
       </Dialog>
+
+      {/* Global Ctrl+K / Cmd+K Command Palette */}
+      <DashboardCommandPalette
+        open={commandPaletteOpen}
+        onOpenChange={setCommandPaletteOpen}
+        activeTab={activeTab}
+        onTabChange={onTabChange}
+      />
     </header>
   );
 };
