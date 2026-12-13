@@ -307,6 +307,24 @@ export function optimizeForagePatternPlacement(
     }
   }
 
+  // Precompute normalized anisotropic spatial density per candidate pad so total
+  // forager trips are conserved (mean kernel over demand points = 1.0) while
+  // preserving true Cunningham exponential spatial heterogeneity & cold spots.
+  const candKernels: Float64Array[] = candidates.map((cand) => {
+    const arr = new Float64Array(demandPts.length);
+    let sum = 0;
+    for (let i = 0; i < demandPts.length; i++) {
+      const kVal = anisoKernel(cand, demandPts[i]);
+      arr[i] = kVal;
+      sum += kVal;
+    }
+    const meanK = Math.max(0.22, sum / Math.max(1, demandPts.length));
+    for (let i = 0; i < demandPts.length; i++) {
+      arr[i] = arr[i] / meanK;
+    }
+    return arr;
+  });
+
   // Greedy submodular maximization of weighted stigmatic saturation
   const kSat = Math.log(20);
   const frameMult = Math.max(3, inputs.framesPerHive) / 8.0;
@@ -358,9 +376,10 @@ export function optimizeForagePatternPlacement(
         continue;
       }
 
+      const kern = candKernels[cIdx];
       let score = 0;
       for (let i = 0; i < demandPts.length; i++) {
-        const vNew = currentVisits[i] + perPadAmplitude * anisoKernel(cand, demandPts[i]);
+        const vNew = currentVisits[i] + perPadAmplitude * kern[i];
         const sat = 1.0 - Math.exp((-kSat * vNew) / crop.visitsFor95Set);
         score += demandPts[i].weight * sat;
       }
@@ -374,8 +393,9 @@ export function optimizeForagePatternPlacement(
     if (bestCandIdx === -1) break;
     selectedIndices.push(bestCandIdx);
     const chosen = candidates[bestCandIdx];
+    const chosenKern = candKernels[bestCandIdx];
     for (let i = 0; i < demandPts.length; i++) {
-      currentVisits[i] += perPadAmplitude * anisoKernel(chosen, demandPts[i]);
+      currentVisits[i] += perPadAmplitude * chosenKern[i];
     }
     const gainPct = Math.max(0, (bestObj - prevObj) * 100);
     prevObj = bestObj;

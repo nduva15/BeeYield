@@ -1,5 +1,5 @@
 import { Fragment, useState, useMemo, useEffect, useRef, useCallback } from "react";
-import { X, MapPin, Trash2, Save, Loader2, Plus, Layers, FileDown, MessageSquare, Send, GitBranch, Flower2, Plane, Activity } from "lucide-react";
+import { X, MapPin, Trash2, Save, Loader2, Plus, Layers, FileDown, MessageSquare, Send, GitBranch, Flower2, Plane, Activity, Sparkles, Compass, Copy } from "lucide-react";
 import { MapContainer, TileLayer, Marker, Polygon, Circle, Polyline, useMapEvents, useMap } from "react-leaflet";
 import L from "leaflet";
 import { toast } from "sonner";
@@ -7,6 +7,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
 import html2canvas from "html2canvas";
 import jsPDF from "jspdf";
+import {
+  DEMO_MAKUENI_ORCHARD_POLYGON,
+  optimizeForagePatternPlacement,
+  type ForageOptimizationResult,
+} from "@/lib/foragePlacementOptimizer";
 import {
   DEFAULT_MOA_FILTERS,
   coerceMoaFilters,
@@ -206,8 +211,13 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
   const [field, setField] = useState<LatLng[]>([]);
   const [hives, setHives] = useState<LatLng[]>([]);
   const [mode, setMode] = useState<Mode>("field");
-  const [cropKey, setCropKey] = useState<string>("Almonds");
+  const [cropKey, setCropKey] = useState<string>("Mango");
   const [framesPerHive, setFramesPerHive] = useState(8);
+  const [windKmh, setWindKmh] = useState(12);
+  const [windFromDeg, setWindFromDeg] = useState(90);
+  const [ambientTempC, setAmbientTempC] = useState(29);
+  const [competingFloraPct, setCompetingFloraPct] = useState(20);
+  const [aiPlacement, setAiPlacement] = useState<ForageOptimizationResult | null>(null);
   const [tile, setTile] = useState<"sat" | "street">("sat");
   const [savedRunId, setSavedRunId] = useState<string>(initialRunId || "");
   const [savedRuns, setSavedRuns] = useState<{ id: string; crop: string; created_at: string }[]>([]);
@@ -520,6 +530,69 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
     return [...field, ...hives, ...bloomPoints, ...flightPoints, ...commentPoints];
   }, [field, hives, filteredBlooms, filteredFlights, comments]);
 
+  const runCebaPlacement = useCallback(
+    (targetPolygon: LatLng[], targetCrop: string) => {
+      if (targetPolygon.length < 3) {
+        toast.error("Draw at least 3 field corners first (or click Load Makueni Demo Orchard).");
+        return;
+      }
+      const res = optimizeForagePatternPlacement({
+        fieldPolygon: targetPolygon,
+        cropName: targetCrop,
+        framesPerHive,
+        windKmh,
+        windFromDeg,
+        ambientTempC,
+        competingFloraPct,
+        bloomHotspots: filteredBlooms
+          .filter((b) => b.anchor_lat != null && b.anchor_lng != null)
+          .map((b) => ({
+            lat: b.anchor_lat as number,
+            lng: b.anchor_lng as number,
+            intensity: b.intensity,
+          })),
+        flightLogs: filteredFlights
+          .filter((f) => f.hive_lat != null && f.hive_lng != null)
+          .map((f) => ({
+            lat: f.hive_lat as number,
+            lng: f.hive_lng as number,
+            bearingDeg: f.flight_bearing_deg,
+            distanceM: f.flight_distance_m,
+            beesPerMinute: f.bees_per_minute,
+            pollenLoads: f.pollen_loads,
+          })),
+      });
+      if (!res) return;
+      setAiPlacement(res);
+      setHives(res.pads.map((p) => ({ lat: p.lat, lng: p.lng })));
+      toast.success(
+        `CEBA AI placed ${res.pads.length} pads (${res.recommendedTotalHives} hives) — ${res.meanFieldSaturationPct}% saturation, +${res.yieldProof.yieldLiftPct}% projected yield lift.`
+      );
+    },
+    [framesPerHive, windKmh, windFromDeg, ambientTempC, competingFloraPct, filteredBlooms, filteredFlights]
+  );
+
+  const loadMakueniDemo = useCallback(() => {
+    setCropKey("Mango");
+    setField(DEMO_MAKUENI_ORCHARD_POLYGON);
+    runCebaPlacement(DEMO_MAKUENI_ORCHARD_POLYGON, "Mango");
+  }, [runCebaPlacement]);
+
+  const copyGpsPadPlan = useCallback(() => {
+    if (!aiPlacement) return;
+    const lines = [
+      `CEBA AI Precision Hive Placement Plan — ${aiPlacement.crop.name} (${aiPlacement.hectares} ha)`,
+      aiPlacement.scientificSummary,
+      "",
+      ...aiPlacement.pads.map(
+        (p) =>
+          `Pad #${p.id}: (${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}) | ${p.hivesAllocated} hives | Entrance: ${p.entranceBearingDeg}° ${p.entranceCompass} | ${p.rationale}`
+      ),
+    ];
+    void navigator.clipboard?.writeText(lines.join("\n"));
+    toast.success("Copied GPS pad coordinates & entrance bearings to clipboard");
+  }, [aiPlacement]);
+
   if (!isOpen && !embedded) return null;
 
   return (
@@ -602,6 +675,93 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
           </button>
         </div>
 
+        {/* CEBA AI Forage-Pattern Auto-Placement Controls */}
+        {!readOnly && (
+          <div className="mb-3 p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Sparkles className="w-4 h-4 text-emerald-600" />
+                <span className="text-xs font-bold text-foreground">
+                  CEBA AI Forage-Pattern Hive Placement Optimizer
+                </span>
+                <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                  Anisotropic wind/odor-plume kernel + submodular cold-spot elimination
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={loadMakueniDemo}
+                  className="px-3 h-8 rounded-lg border border-border bg-background text-xs font-semibold text-foreground hover:border-emerald-500"
+                >
+                  Load Makueni Demo Orchard
+                </button>
+                <button
+                  type="button"
+                  onClick={() => runCebaPlacement(field, cropKey)}
+                  className="px-3.5 h-8 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Run CEBA AI Placement
+                </button>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted-foreground">Wind: {windKmh} km/h</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={36}
+                  value={windKmh}
+                  onChange={(e) => setWindKmh(+e.target.value)}
+                  className="w-full accent-emerald-600"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted-foreground">Wind FROM: {windFromDeg}°</span>
+                <select
+                  value={windFromDeg}
+                  onChange={(e) => setWindFromDeg(+e.target.value)}
+                  className="w-full h-7 rounded border border-border bg-background px-2 text-xs"
+                >
+                  <option value={0}>N (0°)</option>
+                  <option value={45}>NE (45°)</option>
+                  <option value={90}>E (90°)</option>
+                  <option value={135}>SE (135°)</option>
+                  <option value={180}>S (180°)</option>
+                  <option value={225}>SW (225°)</option>
+                  <option value={270}>W (270°)</option>
+                  <option value={315}>NW (315°)</option>
+                </select>
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted-foreground">Temp: {ambientTempC}°C</span>
+                <input
+                  type="range"
+                  min={12}
+                  max={42}
+                  value={ambientTempC}
+                  onChange={(e) => setAmbientTempC(+e.target.value)}
+                  className="w-full accent-emerald-600"
+                />
+              </label>
+              <label className="space-y-1">
+                <span className="text-[11px] text-muted-foreground">Competing Weeds: {competingFloraPct}%</span>
+                <input
+                  type="range"
+                  min={0}
+                  max={100}
+                  value={competingFloraPct}
+                  onChange={(e) => setCompetingFloraPct(+e.target.value)}
+                  className="w-full accent-emerald-600"
+                />
+              </label>
+            </div>
+          </div>
+        )}
+
         <div className="grid grid-cols-2 md:grid-cols-5 gap-2 mb-3">
           <Stat label="Field corners" value={`${field.length}`} />
           <Stat label="Field area" value={`${stats.acres.toFixed(2)} ac`} highlight />
@@ -633,8 +793,22 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                       icon={hiveIcon}
                       eventHandlers={{ click: () => setFocus({ kind: "hive", label: `Hive ${index + 1}`, point: hive }) }}
                     />
-                    <Circle center={[hive.lat, hive.lng]} radius={radius} pathOptions={{ color: "hsl(43,74%,49%)", fillColor: "hsl(43,74%,49%)", fillOpacity: 0.05, weight: 1, dashArray: "4 4" }} />
+                    <Circle
+                      center={[hive.lat, hive.lng]}
+                      radius={aiPlacement ? aiPlacement.effectiveDecayLambdaM : radius}
+                      pathOptions={{ color: aiPlacement ? "#10b981" : "hsl(43,74%,49%)", fillColor: aiPlacement ? "#10b981" : "hsl(43,74%,49%)", fillOpacity: 0.08, weight: 1.5, dashArray: "4 4" }}
+                    />
                   </Fragment>
+                ))}
+                {aiPlacement?.corridors.map((c) => (
+                  <Polyline
+                    key={`corridor-${c.padId}`}
+                    positions={[
+                      [c.from.lat, c.from.lng],
+                      [c.to.lat, c.to.lng],
+                    ]}
+                    pathOptions={{ color: "#10b981", weight: 3, opacity: 0.9 }}
+                  />
                 ))}
                 {comments.filter((comment) => comment.anchor_lat != null && comment.anchor_lng != null).map((comment) => (
                   <Marker
@@ -673,8 +847,63 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
               </MapContainer>
             </div>
             <p className="text-xs text-muted-foreground mt-2">
-              Click hive, bloom, flight, or comment pins to sync the right-side MOA panels to that location and time window.
+              {aiPlacement
+                ? aiPlacement.scientificSummary
+                : "Click the map to add field corners, drop hives, or pin comments."}
             </p>
+
+            {aiPlacement && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-card p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                      <Compass className="w-4 h-4 text-emerald-600" />
+                      CEBA AI GPS Hive-Pad Deployment Plan ({aiPlacement.pads.length} pads · {aiPlacement.recommendedTotalHives} hives)
+                    </h3>
+                    <p className="text-[11px] text-muted-foreground">
+                      Mean saturation: <strong>{aiPlacement.meanFieldSaturationPct}%</strong> · Cold spots: <strong>{aiPlacement.coldSpotPct}%</strong> · Projected yield lift: <strong>+{aiPlacement.yieldProof.yieldLiftPct}%</strong> (95% CI +{aiPlacement.yieldProof.yieldLiftLowPct}%–+{aiPlacement.yieldProof.yieldLiftHighPct}%) · ROI: <strong>{aiPlacement.yieldProof.netRoiRatio}×</strong>
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={copyGpsPadPlan}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border text-xs font-semibold text-foreground hover:border-emerald-500"
+                  >
+                    <Copy className="w-3.5 h-3.5" />
+                    Copy GPS Plan
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs text-left border-collapse">
+                    <thead>
+                      <tr className="border-b border-border text-[11px] text-muted-foreground">
+                        <th className="py-1.5 pr-3">Pad</th>
+                        <th className="py-1.5 pr-3">GPS Coordinates</th>
+                        <th className="py-1.5 pr-3">Hives</th>
+                        <th className="py-1.5 pr-3">Entrance</th>
+                        <th className="py-1.5">Forage-Pattern Rationale</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {aiPlacement.pads.map((pad) => (
+                        <tr key={pad.id} className="border-b border-border/50 last:border-none">
+                          <td className="py-2 pr-3 font-bold text-emerald-600">#{pad.id}</td>
+                          <td className="py-2 pr-3 font-mono text-foreground">
+                            {pad.lat.toFixed(5)}, {pad.lng.toFixed(5)}
+                          </td>
+                          <td className="py-2 pr-3 font-bold">{pad.hivesAllocated}</td>
+                          <td className="py-2 pr-3 font-mono">
+                            {pad.entranceBearingDeg}° {pad.entranceCompass}
+                          </td>
+                          <td className="py-2 text-muted-foreground">{pad.rationale}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="xl:col-span-2 space-y-4">

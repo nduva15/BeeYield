@@ -762,7 +762,7 @@ async def list_forage_zones(
     local_zones = _read_local_zones()
     local_matching = [
         z for z in local_zones
-        if str(z.get("user_id")) == str(user_id) or not z.get("user_id")
+        if str(z.get("user_id")) == str(user_id)
     ]
     if apiary_id and apiary_id != "all":
         local_matching = [z for z in local_matching if str(z.get("apiary_id")) == str(apiary_id)]
@@ -792,7 +792,7 @@ async def get_forage_zone(
     token: Optional[str] = Depends(get_token),
 ):
     try:
-        rows = await db_select("forage_zones", filters={"id": zone_id}, limit=1, token=token)
+        rows = await db_select("forage_zones", filters={"id": zone_id, "user_id": user_id}, limit=1, token=token)
         if rows and isinstance(rows, list):
             return rows[0]
     except Exception as e:
@@ -800,7 +800,7 @@ async def get_forage_zone(
 
     local_zones = _read_local_zones()
     for z in local_zones:
-        if str(z.get("id")) == str(zone_id):
+        if str(z.get("id")) == str(zone_id) and str(z.get("user_id")) == str(user_id):
             return z
 
     raise HTTPException(status_code=404, detail="Forage zone not found")
@@ -853,10 +853,10 @@ async def update_forage_zone(
 
     existing_record: dict = {}
     try:
-        rows = await db_select("forage_zones", filters={"id": zone_id}, limit=1, token=token)
+        rows = await db_select("forage_zones", filters={"id": zone_id, "user_id": user_id}, limit=1, token=token)
         if rows and isinstance(rows, list):
             existing_record = rows[0]
-            await db_update("forage_zones", patch, {"id": zone_id}, token=token)
+            await db_update("forage_zones", patch, {"id": zone_id, "user_id": user_id}, token=token)
     except Exception as e:
         logger.warning(f"Notice: Supabase update notice: {e}")
 
@@ -864,7 +864,7 @@ async def update_forage_zone(
     found = False
     updated_record: dict = {}
     for idx, z in enumerate(local_zones):
-        if str(z.get("id")) == str(zone_id):
+        if str(z.get("id")) == str(zone_id) and str(z.get("user_id")) == str(user_id):
             local_zones[idx] = {**z, **patch}
             updated_record = local_zones[idx]
             found = True
@@ -886,12 +886,15 @@ async def delete_forage_zone(
     token: Optional[str] = Depends(get_token),
 ):
     try:
-        await db_delete("forage_zones", {"id": zone_id}, token=token)
+        await db_delete("forage_zones", {"id": zone_id, "user_id": user_id}, token=token)
     except Exception as e:
         logger.warning(f"Notice: Supabase delete notice: {e}")
 
     local_zones = _read_local_zones()
-    local_zones = [z for z in local_zones if str(z.get("id")) != str(zone_id)]
+    local_zones = [
+        z for z in local_zones
+        if not (str(z.get("id")) == str(zone_id) and str(z.get("user_id")) == str(user_id))
+    ]
     _write_local_zones(local_zones)
     return None
 

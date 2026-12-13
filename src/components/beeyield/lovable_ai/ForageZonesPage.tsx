@@ -33,6 +33,16 @@ import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { downloadReportPdf, safeName } from "@/lib/report-pdf";
 import { normalizeApiaryName, deduplicateApiaries, CANONICAL_APIARY_NAME } from "@/lib/apiary-normalization";
+import {
+  ensureApiaryForageZones,
+  getCustomerForageZonesStorageKey,
+  markAutoZoneDismissed,
+  parseForageNames,
+  syncApiaryForageToFlorage,
+} from "@/lib/florage-sync";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const isUuid = (val?: string | null): boolean => Boolean(val && UUID_REGEX.test(val));
 
 export type ForageZone = {
   id: string;
@@ -55,6 +65,8 @@ export type ForageZone = {
 type ApiaryOption = {
   id: string;
   name: string;
+  location_name?: string | null;
+  forage_type?: string | null;
   latitude?: number | null;
   longitude?: number | null;
 };
@@ -147,38 +159,81 @@ export default function ForageZonesView({
 
   const userEmail = user?.email || "";
 
-  // Load apiaries
-  const loadApiaries = useCallback(async () => {
+  const storageKey = useMemo(
+    () => getCustomerForageZonesStorageKey(user?.id, deviceId),
+    [user?.id, deviceId]
+  );
+
+  // Load customer's own apiaries (API + customer-scoped localStorage fallback)
+  const loadApiaries = useCallback(async (): Promise<ApiaryOption[]> => {
+    const collected: ApiaryOption[] = [];
+    const seenIds = new Set<string>();
+
+    const pushApiary = (raw: any) => {
+      if (!raw?.id || seenIds.has(String(raw.id))) return;
+      seenIds.add(String(raw.id));
+      collected.push({
+        id: String(raw.id),
+        name: normalizeApiaryName(raw.name || "Unnamed Apiary"),
+        location_name: raw.location_name || raw.location || null,
+        forage_type: raw.forage_type || raw.primary_forage || null,
+        latitude: raw.latitude != null ? Number(raw.latitude) : null,
+        longitude: raw.longitude != null ? Number(raw.longitude) : null,
+      });
+    };
+
     try {
-      if (!user?.id) {
-        setApiaries([]);
-        return;
-      }
-      const data = await beeyieldService.getApiaries();
-      if (data && Array.isArray(data) && data.length > 0) {
-        const clean = deduplicateApiaries(
-          data.map((d: any) => ({
-            id: d.id,
-            name: normalizeApiaryName(d.name),
-            latitude: d.latitude ?? null,
-            longitude: d.longitude ?? null,
-          }))
-        );
-        setApiaries(clean);
-      } else {
-        setApiaries([]);
+      if (user?.id) {
+        const data = await beeyieldService.getApiaries();
+        if (data && Array.isArray(data)) {
+          data.forEach(pushApiary);
+        }
       }
     } catch {
-      setApiaries([]);
+      // Fall through to customer-scoped local apiaries
     }
+
+    // Merge freshly added customer-scoped local apiaries (so flora & coords show immediately)
+    try {
+      const userKey = user?.id || "default_user";
+      const localRaw = localStorage.getItem(`beeyield_user_apiaries_${userKey}`);
+      if (localRaw) {
+        const parsed = JSON.parse(localRaw);
+        if (Array.isArray(parsed)) {
+          for (const item of parsed) {
+            const existing = collected.find(
+              (a) => a.id === String(item?.id) || a.name.toLowerCase() === normalizeApiaryName(item?.name || "").toLowerCase()
+            );
+            if (existing) {
+              // Enrich backend apiary with locally saved flora/location if missing
+              if (!existing.forage_type && (item?.forage_type || item?.primary_forage)) {
+                existing.forage_type = item.forage_type || item.primary_forage;
+              }
+              if (!existing.location_name && (item?.location_name || item?.location)) {
+                existing.location_name = item.location_name || item.location;
+              }
+            } else {
+              pushApiary(item);
+            }
+          }
+        }
+      }
+    } catch {
+      // Non-blocking
+    }
+
+    const clean = deduplicateApiaries(collected);
+    setApiaries(clean);
+    return clean;
   }, [user?.id]);
 
-  // 1. Fetch data from backend with multi-level fallback
-  const loadData = useCallback(async () => {
+  // 1. Fetch customer's own forage zones + auto-sync zones from added apiaries & flora
+  const loadData = useCallback(async (overrideApiaries?: ApiaryOption[]) => {
     setLoading(true);
+    const activeApiaries = overrideApiaries ?? (await loadApiaries());
     let loaded: ForageZone[] = [];
 
-    // Attempt Backend API
+    // Attempt Backend API (strictly scoped by x-user-id / x-device-id)
     try {
       const headers: Record<string, string> = {};
       if (user?.id) headers["x-user-id"] = user.id;
@@ -188,7 +243,7 @@ export default function ForageZonesView({
       if (res.ok) {
         const data = await res.json();
         if (Array.isArray(data)) {
-          loaded = data;
+          loaded = data.filter((z: ForageZone) => !user?.id || !z.user_id || z.user_id === user.id);
         }
       }
     } catch (e) {
@@ -196,18 +251,14 @@ export default function ForageZonesView({
     }
 
     // Attempt Supabase fallback if backend empty
-    if (loaded.length === 0) {
+    if (loaded.length === 0 && user?.id) {
       try {
-        let query = (supabase as any)
+        const { data, error } = await (supabase as any)
           .from("forage_zones")
           .select("*")
+          .eq("user_id", user.id)
           .order("created_at", { ascending: false });
 
-        if (user?.id) {
-          query = query.eq("user_id", user.id);
-        }
-
-        const { data, error } = await query;
         if (!error && Array.isArray(data) && data.length > 0) {
           loaded = data;
         }
@@ -216,15 +267,15 @@ export default function ForageZonesView({
       }
     }
 
-    // LocalStorage fallback
+    // Customer-scoped LocalStorage merge (each customer has their own isolated key)
     try {
-      const raw = localStorage.getItem("beeyield_local_forage_zones_v1");
+      const raw = localStorage.getItem(storageKey);
       if (raw) {
         const localItems: ForageZone[] = JSON.parse(raw);
         if (Array.isArray(localItems)) {
           const seen = new Set(loaded.map((z) => z.id));
           for (const it of localItems) {
-            if (!seen.has(it.id)) {
+            if (!seen.has(it.id) && (!user?.id || !it.user_id || it.user_id === user.id)) {
               loaded.push(it);
               seen.add(it.id);
             }
@@ -233,45 +284,59 @@ export default function ForageZonesView({
       }
     } catch { void 0; }
 
-    setZones(loaded);
+    // Auto-populate controllable forage zones from customer's added apiaries & their flora
+    const synced = ensureApiaryForageZones(activeApiaries, loaded, user?.id, deviceId) as ForageZone[];
+    setZones(synced);
     setLoading(false);
-  }, [user?.id, deviceId]);
+  }, [user?.id, deviceId, storageKey, loadApiaries]);
 
   useEffect(() => {
-    void loadApiaries();
     void loadData();
-  }, [loadApiaries, loadData]);
+  }, [loadData]);
 
   useEffect(() => {
-    return subscribeToBeeYieldDataUpdates(() => {
-      void loadApiaries();
-    });
-  }, [loadApiaries]);
+    const refreshAll = () => {
+      void loadData();
+    };
+    const unsubscribe = subscribeToBeeYieldDataUpdates(refreshAll);
+    window.addEventListener("beeyield_apiary_updated", refreshAll);
+    window.addEventListener("beeyield_data_updated", refreshAll);
+    window.addEventListener("beeyield:florage:changed", refreshAll);
+    return () => {
+      unsubscribe();
+      window.removeEventListener("beeyield_apiary_updated", refreshAll);
+      window.removeEventListener("beeyield_data_updated", refreshAll);
+      window.removeEventListener("beeyield:florage:changed", refreshAll);
+    };
+  }, [loadData]);
 
-  // Set default apiary in draft
+  // Set default apiary & flora in draft when apiaries load
   useEffect(() => {
     if (!draft.apiary_id && apiaries.length > 0) {
+      const first = apiaries[0];
       setDraft((prev) => ({
         ...prev,
-        apiary_id: apiaries[0].id,
-        latitude: apiaries[0].latitude ? String(apiaries[0].latitude) : prev.latitude,
-        longitude: apiaries[0].longitude ? String(apiaries[0].longitude) : prev.longitude,
+        apiary_id: first.id,
+        flora_type: first.forage_type || prev.flora_type,
+        latitude: first.latitude != null ? String(first.latitude) : prev.latitude,
+        longitude: first.longitude != null ? String(first.longitude) : prev.longitude,
       }));
     }
   }, [apiaries, draft.apiary_id]);
 
-  // Reset form
-  const resetForm = () => {
+  // Reset form (optionally pre-filled for a specific apiary)
+  const resetForm = (forApiary?: ApiaryOption) => {
+    const target = forApiary || apiaries[0];
     setEditingId(null);
     setDraft({
-      apiary_id: apiaries[0]?.id || "",
-      zone_name: "",
-      flora_type: "Acacia tortilis (Umbrella Thorn)",
+      apiary_id: target?.id || "",
+      zone_name: forApiary ? `${forApiary.name} — Forage Zone` : "",
+      flora_type: target?.forage_type || "Acacia tortilis (Umbrella Thorn)",
       season: "Current Bloom Peak",
       radius_km: 1.5,
       density_score: 0.75,
-      latitude: apiaries[0]?.latitude ? String(apiaries[0].latitude) : "",
-      longitude: apiaries[0]?.longitude ? String(apiaries[0].longitude) : "",
+      latitude: target?.latitude != null ? String(target.latitude) : "",
+      longitude: target?.longitude != null ? String(target.longitude) : "",
       notes: "",
     });
     setAiText("");
@@ -371,13 +436,15 @@ Zone Notes: ${draft.notes || "None"}`;
       console.warn("Backend forage zone sync notice:", err);
     }
 
-    // 2. Supabase DB Sync
+    // 2. Supabase DB Sync (guard UUID columns so local/auto IDs never trigger a 400 error)
     try {
-      if (editingId) {
-        await (supabase as any)
+      const sbApiaryId = isUuid(currentRecord.apiary_id) ? currentRecord.apiary_id : null;
+      const sbZoneId = isUuid(zoneId) ? zoneId : crypto.randomUUID();
+      if (editingId && isUuid(editingId)) {
+        const { error: updateErr } = await (supabase as any)
           .from("forage_zones")
           .update({
-            apiary_id: currentRecord.apiary_id,
+            apiary_id: sbApiaryId,
             zone_name: currentRecord.zone_name,
             flora_type: currentRecord.flora_type,
             season: currentRecord.season,
@@ -389,10 +456,12 @@ Zone Notes: ${draft.notes || "None"}`;
             updated_at: new Date().toISOString(),
           })
           .eq("id", editingId);
-      } else {
+        if (updateErr) console.warn("Supabase forage zone update notice:", updateErr.message);
+      } else if (user?.id) {
         const payload: any = {
-          id: zoneId,
-          apiary_id: currentRecord.apiary_id,
+          id: sbZoneId,
+          user_id: user.id,
+          apiary_id: sbApiaryId,
           zone_name: currentRecord.zone_name,
           flora_type: currentRecord.flora_type,
           season: currentRecord.season,
@@ -404,16 +473,16 @@ Zone Notes: ${draft.notes || "None"}`;
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         };
-        if (user?.id) payload.user_id = user.id;
-        await (supabase as any).from("forage_zones").insert(payload);
+        const { error: insertErr } = await (supabase as any).from("forage_zones").insert(payload);
+        if (insertErr) console.warn("Supabase forage zone insert notice:", insertErr.message);
       }
     } catch (e) {
       console.warn("Supabase forage zone sync notice:", e);
     }
 
-    // 3. LocalStorage Sync
+    // 3. Customer-Scoped LocalStorage Sync & Florage Library Sync
     try {
-      const stored: ForageZone[] = JSON.parse(localStorage.getItem("beeyield_local_forage_zones_v1") || "[]");
+      const stored: ForageZone[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
       let nextLocal: ForageZone[];
       if (editingId) {
         nextLocal = stored.map((z) => (z.id === editingId ? currentRecord : z));
@@ -423,7 +492,17 @@ Zone Notes: ${draft.notes || "None"}`;
       } else {
         nextLocal = [currentRecord, ...stored.filter((z) => z.id !== zoneId)];
       }
-      localStorage.setItem("beeyield_local_forage_zones_v1", JSON.stringify(nextLocal));
+      localStorage.setItem(storageKey, JSON.stringify(nextLocal));
+
+      const linkedApiary = apiaries.find((a) => a.id === currentRecord.apiary_id);
+      if (currentRecord.flora_type) {
+        void syncApiaryForageToFlorage(
+          linkedApiary?.name || currentRecord.zone_name,
+          linkedApiary?.location_name || "Kenya",
+          currentRecord.flora_type,
+          deviceId
+        );
+      }
     } catch { void 0; }
 
     // 4. Update UI
@@ -459,17 +538,22 @@ Zone Notes: ${draft.notes || "None"}`;
     }
 
     // 2. Supabase DB
-    try {
-      await (supabase as any).from("forage_zones").delete().eq("id", targetId);
-    } catch (e) {
-      console.warn("Supabase delete notice:", e);
+    if (isUuid(targetId)) {
+      try {
+        await (supabase as any).from("forage_zones").delete().eq("id", targetId);
+      } catch (e) {
+        console.warn("Supabase delete notice:", e);
+      }
     }
 
-    // 3. LocalStorage
+    // 3. Customer-Scoped LocalStorage + dismiss auto-zone if applicable
+    if (targetId.startsWith("auto-apiary-zone-")) {
+      markAutoZoneDismissed(targetId, user?.id, deviceId);
+    }
     try {
-      const stored: ForageZone[] = JSON.parse(localStorage.getItem("beeyield_local_forage_zones_v1") || "[]");
+      const stored: ForageZone[] = JSON.parse(localStorage.getItem(storageKey) || "[]");
       const next = stored.filter((z) => z.id !== targetId);
-      localStorage.setItem("beeyield_local_forage_zones_v1", JSON.stringify(next));
+      localStorage.setItem(storageKey, JSON.stringify(next));
     } catch { void 0; }
 
     toast.success("Forage zone deleted");
@@ -565,6 +649,49 @@ Zone Notes: ${draft.notes || "None"}`;
 
     return { total, highDensity, avgRadius, uniqueApiaries };
   }, [zones]);
+
+  // Dynamic flora filter chips combining the customer's added apiary flora + zones + defaults
+  const dynamicFloraFilters = useMemo(() => {
+    const customSet = new Set<string>();
+    for (const ap of apiaries) {
+      for (const plant of parseForageNames(ap.forage_type)) {
+        customSet.add(plant);
+      }
+    }
+    for (const z of zones) {
+      for (const plant of parseForageNames(z.flora_type)) {
+        customSet.add(plant);
+      }
+    }
+    const defaults = ["Acacia", "Citrus", "Mango", "Wildflower", "Coffee", "Macadamia"];
+    const merged = Array.from(customSet);
+    for (const d of defaults) {
+      if (!merged.some((m) => m.toLowerCase() === d.toLowerCase())) {
+        merged.push(d);
+      }
+    }
+    return ["all", ...merged.slice(0, 10)];
+  }, [apiaries, zones]);
+
+  const dynamicFormFloraPresets = useMemo(() => {
+    const seen = new Set<string>();
+    const out: string[] = [];
+    for (const ap of apiaries) {
+      for (const plant of parseForageNames(ap.forage_type)) {
+        if (!seen.has(plant.toLowerCase())) {
+          seen.add(plant.toLowerCase());
+          out.push(plant);
+        }
+      }
+    }
+    for (const p of FLORA_PRESETS) {
+      if (!seen.has(p.toLowerCase())) {
+        seen.add(p.toLowerCase());
+        out.push(p);
+      }
+    }
+    return out.slice(0, 10);
+  }, [apiaries]);
 
   // Filtered list
   const filteredZones = useMemo(() => {
@@ -836,22 +963,21 @@ Zone Notes: ${draft.notes || "None"}`;
                 value={draft.apiary_id}
                 onChange={(e) => {
                   const val = e.target.value;
-                  setDraft((prev) => ({ ...prev, apiary_id: val }));
                   const selected = apiaries.find((a) => a.id === val);
-                  if (selected && selected.latitude && selected.longitude) {
-                    setDraft((prev) => ({
-                      ...prev,
-                      latitude: String(selected.latitude),
-                      longitude: String(selected.longitude),
-                    }));
-                  }
+                  setDraft((prev) => ({
+                    ...prev,
+                    apiary_id: val,
+                    flora_type: selected?.forage_type || prev.flora_type,
+                    latitude: selected?.latitude != null ? String(selected.latitude) : prev.latitude,
+                    longitude: selected?.longitude != null ? String(selected.longitude) : prev.longitude,
+                  }));
                 }}
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:border-emerald-500"
               >
                 <option value="">-- Select Apiary --</option>
                 {apiaries.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name}
+                    {a.name}{a.forage_type ? ` — ${a.forage_type}` : ""}
                   </option>
                 ))}
               </select>
@@ -899,7 +1025,7 @@ Zone Notes: ${draft.notes || "None"}`;
                 className="w-full rounded-lg border border-border bg-background px-3 py-2 text-foreground focus:outline-none focus:border-emerald-500 mb-1.5"
               />
               <div className="flex flex-wrap gap-1">
-                {FLORA_PRESETS.slice(0, 6).map((preset) => (
+                {dynamicFormFloraPresets.map((preset) => (
                   <button
                     key={preset}
                     type="button"
@@ -911,7 +1037,7 @@ Zone Notes: ${draft.notes || "None"}`;
                         : "bg-muted/40 border-border/50 text-muted-foreground hover:text-foreground"
                     )}
                   >
-                    {preset.split(" ")[0]}
+                    {preset.length > 24 ? `${preset.slice(0, 22)}…` : preset}
                   </button>
                 ))}
               </div>
@@ -1042,6 +1168,78 @@ Zone Notes: ${draft.notes || "None"}`;
         </div>
       )}
 
+      {/* Customer's Added Apiaries & Linked Flora Quick-Control Bar */}
+      {apiaries.length > 0 && (
+        <div className="rounded-2xl border border-border/60 bg-card/70 p-3.5 space-y-2.5 shadow-xs">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+              <MapPin className="w-3.5 h-3.5 text-emerald-600" />
+              <span>Your Apiaries & Linked Flora</span>
+              <span className="text-[11px] font-normal text-muted-foreground">
+                (Click an apiary to filter or add/control its forage zones)
+              </span>
+            </div>
+            {apiaryFilter !== "all" && (
+              <button
+                type="button"
+                onClick={() => setApiaryFilter("all")}
+                className="text-[11px] font-semibold text-emerald-700 hover:underline"
+              >
+                Show All Apiaries
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {apiaries.map((ap) => {
+              const apZonesCount = zones.filter((z) => z.apiary_id === ap.id).length;
+              const isSelected = apiaryFilter === ap.id;
+              const floraList = parseForageNames(ap.forage_type);
+              return (
+                <div
+                  key={ap.id}
+                  title={`${ap.name}${ap.location_name ? ` (${ap.location_name})` : ""} — Flora: ${ap.forage_type || "Not specified yet"} • ${apZonesCount} forage ${apZonesCount === 1 ? "zone" : "zones"}`}
+                  className={cn(
+                    "group flex items-center gap-2 rounded-xl border px-3 py-1.5 text-xs transition-all",
+                    isSelected
+                      ? "border-emerald-500 bg-emerald-50 text-emerald-950 shadow-xs"
+                      : "border-border/70 bg-background/80 hover:border-emerald-400/70"
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setApiaryFilter(isSelected ? "all" : ap.id)}
+                    className="flex items-center gap-2 text-left cursor-pointer"
+                  >
+                    <span className="font-semibold text-foreground">{ap.name}</span>
+                    {floraList.length > 0 && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                        <Flower2 className="w-2.5 h-2.5" />
+                        {floraList.slice(0, 2).join(", ")}
+                        {floraList.length > 2 ? ` +${floraList.length - 2}` : ""}
+                      </span>
+                    )}
+                    <span className="text-[10px] text-muted-foreground">
+                      ({apZonesCount})
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title={`Add forage zone for ${ap.name}`}
+                    onClick={() => {
+                      resetForm(ap);
+                      setShowForm(true);
+                    }}
+                    className="ml-0.5 rounded-md p-1 text-emerald-700 hover:bg-emerald-500/15 transition-colors cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
       {/* Search Bar & Quick Filters */}
       <div className="space-y-2.5">
         <div className="flex flex-col sm:flex-row gap-2.5">
@@ -1083,7 +1281,7 @@ Zone Notes: ${draft.notes || "None"}`;
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
           <span className="text-muted-foreground text-[11px] font-medium mr-1">Flora:</span>
-          {["all", "Acacia", "Citrus", "Mango", "Wildflower", "Coffee", "Macadamia"].map((sp) => (
+          {dynamicFloraFilters.map((sp) => (
             <button
               key={sp}
               onClick={() => setSpeciesFilter(sp)}

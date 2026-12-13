@@ -300,6 +300,155 @@ export async function syncApiaryForageToFlorage(
 }
 
 /**
+ * Returns a strict per-customer localStorage key for forage zones.
+ */
+export function getCustomerForageZonesStorageKey(
+  userId?: string | null,
+  deviceId?: string | null
+): string {
+  const owner = (userId || deviceId || "anon").replace(/[^a-zA-Z0-9_-]/g, "_");
+  return `beeyield_local_forage_zones_v2_${owner}`;
+}
+
+export function getCustomerDismissedAutoZonesKey(
+  userId?: string | null,
+  deviceId?: string | null
+): string {
+  const owner = (userId || deviceId || "anon").replace(/[^a-zA-Z0-9_-]/g, "_");
+  return `beeyield_dismissed_auto_forage_zones_v1_${owner}`;
+}
+
+export function getDismissedAutoZoneIds(
+  userId?: string | null,
+  deviceId?: string | null
+): Set<string> {
+  try {
+    const raw = localStorage.getItem(getCustomerDismissedAutoZonesKey(userId, deviceId));
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw);
+    return new Set(Array.isArray(parsed) ? parsed.map(String) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+export function markAutoZoneDismissed(
+  zoneId: string,
+  userId?: string | null,
+  deviceId?: string | null
+): void {
+  try {
+    const key = getCustomerDismissedAutoZonesKey(userId, deviceId);
+    const set = getDismissedAutoZoneIds(userId, deviceId);
+    set.add(zoneId);
+    localStorage.setItem(key, JSON.stringify(Array.from(set)));
+  } catch {
+    // Non-blocking
+  }
+}
+
+export interface AutoSyncApiaryInput {
+  id: string;
+  name: string;
+  location_name?: string | null;
+  forage_type?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
+}
+
+export interface SyncedForageZoneRecord {
+  id: string;
+  user_id?: string;
+  apiary_id?: string | null;
+  zone_name: string;
+  flora_type: string;
+  latitude?: number | null;
+  longitude?: number | null;
+  radius_km?: number | null;
+  density_score?: number | null;
+  season?: string | null;
+  notes?: string | null;
+  ai_insights?: string | null;
+  created_at?: string;
+  updated_at?: string | null;
+}
+
+/**
+ * Ensures every customer apiary with flora has a controllable ForageZone record
+ * stored under that customer's own isolated forage zones key.
+ */
+export function ensureApiaryForageZones(
+  apiaries: AutoSyncApiaryInput[],
+  existingZones: SyncedForageZoneRecord[],
+  userId?: string | null,
+  deviceId?: string | null
+): SyncedForageZoneRecord[] {
+  const dismissed = getDismissedAutoZoneIds(userId, deviceId);
+  const existingByApiaryId = new Set(
+    existingZones.map((z) => z.apiary_id).filter(Boolean) as string[]
+  );
+  const existingIds = new Set(existingZones.map((z) => z.id));
+
+  const created: SyncedForageZoneRecord[] = [];
+  const nowIso = new Date().toISOString();
+
+  for (const ap of apiaries) {
+    if (!ap?.id || !ap?.name) continue;
+    const floraRaw = (ap.forage_type || "").trim();
+    if (!floraRaw) continue;
+
+    const autoId = `auto-apiary-zone-${ap.id}`;
+    if (dismissed.has(autoId) || existingIds.has(autoId) || existingByApiaryId.has(ap.id)) {
+      continue;
+    }
+
+    const plants = parseForageNames(floraRaw);
+    const primaryProfile = plants.length > 0 ? resolveBotanicalProfile(plants[0], ap.name, ap.location_name || undefined) : null;
+    const radiusKm = primaryProfile ? Math.max(0.5, Math.min(6.0, Number((primaryProfile.radius / 1000).toFixed(1)))) : 2.0;
+
+    const zone: SyncedForageZoneRecord = {
+      id: autoId,
+      user_id: userId || undefined,
+      apiary_id: ap.id,
+      zone_name: `${ap.name} — Apiary Forage`,
+      flora_type: floraRaw,
+      latitude: ap.latitude ?? null,
+      longitude: ap.longitude ?? null,
+      radius_km: radiusKm,
+      density_score: 0.75,
+      season: primaryProfile?.bloom || "Current Bloom Peak",
+      notes: ap.location_name
+        ? `Auto-linked from apiary "${ap.name}" (${ap.location_name}). Edit or adjust radius/density anytime.`
+        : `Auto-linked from apiary "${ap.name}". Edit or adjust radius/density anytime.`,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+
+    created.push(zone);
+    existingIds.add(autoId);
+    existingByApiaryId.add(ap.id);
+  }
+
+  if (created.length > 0) {
+    try {
+      const storageKey = getCustomerForageZonesStorageKey(userId, deviceId);
+      const raw = localStorage.getItem(storageKey);
+      const stored: SyncedForageZoneRecord[] = raw ? JSON.parse(raw) : [];
+      const storedIds = new Set(Array.isArray(stored) ? stored.map((z) => z.id) : []);
+      const merged = [
+        ...created.filter((z) => !storedIds.has(z.id)),
+        ...(Array.isArray(stored) ? stored : []),
+      ];
+      localStorage.setItem(storageKey, JSON.stringify(merged));
+    } catch {
+      // Non-blocking
+    }
+  }
+
+  return [...created, ...existingZones];
+}
+
+/**
  * Scans all user apiaries and ensures all forage plants are registered in Florage Database
  */
 export async function syncAllApiariesToFlorage(
@@ -317,15 +466,8 @@ export async function syncAllApiariesToFlorage(
     }
   } catch {}
 
-  // Fallback canonical Kibwezi Apiary if no local apiaries exist
   if (apiariesList.length === 0) {
-    apiariesList = [
-      {
-        name: "BeeYield Apiary in Kibwezi Kenya",
-        location_name: "Kibwezi, Makueni County, Kenya",
-        forage_type: "Acacia, Neem, Maize, Mango & Forest Multifloral",
-      },
-    ];
+    return [];
   }
 
   const allSynced: FlorageRecord[] = [];
@@ -333,7 +475,7 @@ export async function syncAllApiariesToFlorage(
     if (ap.forage_type) {
       const synced = await syncApiaryForageToFlorage(
         ap.name || "BeeYield Apiary",
-        ap.location_name || "Kibwezi, Kenya",
+        ap.location_name || "Kenya",
         ap.forage_type,
         deviceId
       );

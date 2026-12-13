@@ -26,7 +26,12 @@ import { syncGpsCoordinates } from "@/services/gpsSyncService";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useDeviceId } from "@/hooks/use-device-id";
-import { syncApiaryForageToFlorage } from "@/lib/florage-sync";
+import {
+  ensureApiaryForageZones,
+  getCustomerForageZonesStorageKey,
+  syncApiaryForageToFlorage,
+} from "@/lib/florage-sync";
+import { notifyBeeYieldDataUpdated } from "@/lib/beeyield-data-sync";
 import { autoSyncRecord } from "@/lib/integration-sync";
 import type { ApiarySite as BaseApiarySite } from "@/components/ApiariesPage";
 
@@ -369,10 +374,33 @@ export function AddApiaryModal({
       // Non-blocking
     }
 
-    // 4. Sync Florage Ecosystem
+    // 4. Sync Florage Ecosystem & Customer-Scoped Forage Zones
     if (newSite.forage_type) {
       try {
-        syncApiaryForageToFlorage(newSite.name, newSite.forage_type);
+        void syncApiaryForageToFlorage(
+          newSite.name,
+          newSite.location_name || "Kenya",
+          newSite.forage_type,
+          deviceId
+        );
+        const fzKey = getCustomerForageZonesStorageKey(user?.id, deviceId);
+        const existingRaw = localStorage.getItem(fzKey);
+        const existingZones = existingRaw ? JSON.parse(existingRaw) : [];
+        ensureApiaryForageZones(
+          [
+            {
+              id: newSite.id,
+              name: newSite.name,
+              location_name: newSite.location_name,
+              forage_type: newSite.forage_type,
+              latitude: newSite.latitude,
+              longitude: newSite.longitude,
+            },
+          ],
+          Array.isArray(existingZones) ? existingZones : [],
+          user?.id,
+          deviceId
+        );
       } catch {
         // Non-blocking
       }
@@ -399,6 +427,7 @@ export function AddApiaryModal({
     });
 
     // 6. Real-time Cross-Page Event Dispatching
+    notifyBeeYieldDataUpdated("apiaries");
     if (typeof window !== "undefined") {
       window.dispatchEvent(
         new CustomEvent("beeyield_apiary_updated", {
