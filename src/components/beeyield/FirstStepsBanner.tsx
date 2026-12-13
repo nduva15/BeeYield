@@ -47,7 +47,7 @@ const FirstStepsBanner: React.FC<FirstStepsBannerProps> = ({ onTabChange }) => {
                 <div className="space-y-1.5">
                     <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 bg-emerald-50 dark:bg-emerald-500/15 rounded-full border border-emerald-200 dark:border-emerald-500/30">
                         <Sparkles className="w-3 h-3 text-[#1B9157] dark:text-emerald-400" />
-                        <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
+                        <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-300">
                             Getting Started
                         </span>
                     </div>

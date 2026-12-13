@@ -105,7 +105,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({
     return (
         <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-3 sm:gap-4 pb-4 sm:pb-5 border-b border-border relative mb-5 sm:mb-6">
             <div className="space-y-1.5 min-w-0">
-                <div className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-semibold border", bg, color, borderColor)}>
+                <div className={cn("inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-semibold border", bg, color, borderColor)}>
                     <Icon className="w-3 h-3 shrink-0" />
                     {displayLabel}
                 </div>
@@ -156,7 +156,7 @@ export const GlassStatCard: React.FC<GlassStatCardProps> = ({ label, value, icon
                     </div>
                     <p className={cn(glass.microLabel, "text-right truncate")}>{humanizeLabel(label)}</p>
                 </div>
-                <h3 className="text-xl sm:text-2xl font-extrabold font-display text-foreground tabular-nums tracking-tight leading-none truncate">
+                <h3 className="text-xl sm:text-2xl font-extrabold font-sans text-foreground tabular-nums tracking-tight leading-none truncate">
                     {value}
                 </h3>
             </div>
@@ -211,7 +211,7 @@ export const GlassModal: React.FC<GlassModalProps> = ({
                                 </div>
                                 <div className="space-y-0.5">
                                     <h2 className="text-xs font-bold text-foreground uppercase tracking-wide">{title}</h2>
-                                    {subtitle && <p className="text-[11px] font-bold text-primary">{subtitle}</p>}
+                                    {subtitle && <p className="text-xs font-bold text-primary">{subtitle}</p>}
                                 </div>
                             </div>
                             {!hideClose && (
@@ -295,7 +295,7 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
                         <Icon className="w-6 h-6" />
                     </div>
                     <div className="space-y-1 pt-1">
-                        <p className="text-[11px] font-bold text-muted-foreground leading-relaxed">
+                        <p className="text-xs font-bold text-muted-foreground leading-relaxed">
                             {message}
                         </p>
                     </div>
@@ -304,7 +304,7 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
                 <div className="flex justify-end gap-3 pt-4 border-t border-border">
                     <button
                         onClick={onClose}
-                        className={cn(glass.btnSecondary, "h-11 px-6 text-[11px] font-bold")}
+                        className={cn(glass.btnSecondary, "h-11 px-6 text-xs font-bold")}
                         disabled={isLoading}
                     >
                         {cancelLabel}
@@ -313,7 +313,7 @@ export const GlassConfirmModal: React.FC<GlassConfirmModalProps> = ({
                         onClick={onConfirm}
                         disabled={isLoading}
                         className={cn(
-                            "h-11 px-8 rounded-xl font-bold text-[11px] transition-all flex items-center gap-2 shadow-xl",
+                            "h-11 px-8 rounded-xl font-bold text-xs transition-all flex items-center gap-2 shadow-xl",
                             config.btnClass,
                             isLoading && "opacity-50 cursor-not-allowed"
                         )}

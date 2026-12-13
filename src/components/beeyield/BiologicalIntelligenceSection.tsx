@@ -129,7 +129,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
                 whileInView="show"
                 viewport={{ once: true, amount: 0.5 }}
                 transition={{ duration: 0.5, delay: i * 0.1 }}
-                className="group flex items-start gap-4 p-5 rounded-3xl bg-white/90 backdrop-blur border border-neutral-200/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 hover:border-[#1B9157]/40 transition-all"
+                className="group flex items-start gap-4 p-5 rounded-2xl bg-white/90 backdrop-blur border border-neutral-200/80 shadow-sm hover:shadow-lg hover:-translate-y-0.5 hover:border-[#1B9157]/40 transition-all"
               >
                 <div className="shrink-0 w-12 h-12 rounded-2xl bg-[#1B9157]/10 text-[#1B9157] flex items-center justify-center group-hover:bg-[#1B9157] group-hover:text-white transition-colors">
                   <item.icon className="w-6 h-6" />
@@ -191,7 +191,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
             transition={{ duration: 0.6 }}
             className="space-y-6"
           >
-            <h3 className="text-3xl sm:text-4xl font-bold tracking-tighter leading-tight text-neutral-900">
+            <h3 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-neutral-900">
               The future of resilient agriculture starts with{" "}
               <span className="text-[#1B9157]">healthier bees.</span>
             </h3>
@@ -245,7 +245,7 @@ export const BiologicalIntelligenceSection: React.FC<BiologicalIntelligenceSecti
               <span className="absolute -left-[46px] top-1 w-8 h-8 rounded-full bg-[#1B9157] text-white flex items-center justify-center shadow-md ring-4 ring-[#FFFDF7]">
                 <Sprout className="w-4 h-4" />
               </span>
-              <div className="p-6 rounded-3xl bg-white/90 border border-[#1B9157]/20 shadow-sm">
+              <div className="p-6 rounded-2xl bg-white/90 border border-[#1B9157]/20 shadow-sm">
                 <p className="text-lg font-bold text-neutral-900 tracking-tight leading-snug">
                   This is BeeYield: starting with bees, advancing Biological Intelligence, and building a more
                   resilient future for agriculture.

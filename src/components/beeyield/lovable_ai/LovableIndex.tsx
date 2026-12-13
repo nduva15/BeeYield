@@ -723,7 +723,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
             </div>
             <img src={beeyieldLogo} alt="Ceba AI" className="h-9 w-auto" />
             <div className="hidden sm:block">
-              <div className="font-display font-bold text-foreground text-base leading-tight">
+              <div className="font-sans font-bold text-foreground text-base leading-tight">
                 Ceba AI
               </div>
               <div className="text-xs text-muted-foreground">
@@ -793,7 +793,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
           {messages.length === 0 && (
             <div className="flex flex-col items-center justify-center h-full text-center animate-fade-in max-w-3xl mx-auto w-full">
               <img src={beeyieldLogo} alt="Ceba AI" className="h-16 w-auto mb-4 opacity-90" />
-              <h1 className="font-display text-3xl font-bold text-honey mb-2">
+              <h1 className="font-sans text-3xl font-bold text-honey mb-2">
                 Welcome to Ceba AI
               </h1>
               <p className="text-muted-foreground max-w-xl mb-6 text-sm leading-relaxed">
@@ -828,7 +828,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
               <div className="flex flex-col gap-1 max-w-[80%]">
                 {msg.imagePreview && msg.beeVisionResult ? (
                   <div className="rounded-xl border border-amber-500/30 bg-card p-2.5 space-y-2 self-end w-full max-w-md">
-                    <div className="flex items-center justify-between text-[11px]">
+                    <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-amber-500">
                         Image Analysis Overlay
                       </span>
@@ -875,7 +875,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                       if (suggestedTools.length === 0) return null;
                       return (
                         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-                          <span className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mr-0.5">
+                          <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground mr-0.5">
                             Open Tool:
                           </span>
                           {suggestedTools.map((tool) => (
@@ -884,7 +884,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                               type="button"
                               title={tool.shortHint}
                               onClick={() => openCebaToolById(tool.id)}
-                              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/10 hover:bg-emerald-500/20 px-2.5 py-1 text-xs font-semibold text-emerald-800 transition-colors cursor-pointer"
                             >
                               <Sparkles className="w-3 h-3 text-emerald-600" />
                               {tool.label}
@@ -1068,7 +1068,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
               Ceba AI — Real-Time Hive Activity, Harvest Batches, Weather & IoT Sensor Intelligence
               science
             </p>
-            <div className="flex flex-wrap items-center justify-center gap-2 text-[11px] text-muted-foreground/80">
+            <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground/80">
               <span className="text-amber-400 font-semibold uppercase tracking-wider text-xs">Partners:</span>
               <span className="text-foreground/80">Farmers</span>
               <span>•</span>

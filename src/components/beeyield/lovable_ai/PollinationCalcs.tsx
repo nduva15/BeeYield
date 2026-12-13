@@ -394,7 +394,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
               <Calculator className="w-5 h-5" />
             </div>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold tracking-tight text-foreground">
+              <h1 className="font-sans text-xl sm:text-2xl font-bold tracking-tight text-foreground">
                 Scientific Pollination Calculators &amp; Yield Proof
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -533,7 +533,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 <Wind className="w-3.5 h-3.5" />
                 Hives/Acre &amp; Flight Biophysics ({calc.acres} ac)
               </span>
-              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/15">
+              <span className="uppercase text-xs px-2 py-0.5 rounded-full bg-emerald-600/15">
                 {calc.flight.flightStatus} · {calc.flight.effectiveFlightHoursPerDay} h/d
               </span>
             </div>
@@ -658,49 +658,49 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
         {/* Scientific Proof KPI Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
           <div className="rounded-2xl border border-emerald-200 dark:border-emerald-500/30 bg-white dark:bg-card shadow-xs p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+            <p className="text-xs font-bold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
               Projected Yield Lift
             </p>
             <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               +{p.yieldLiftPct}%
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               95% CI: +{p.yieldLiftLowPct}% – +{p.yieldLiftHighPct}%
             </p>
           </div>
 
           <div className="rounded-2xl border border-amber-200 dark:border-amber-500/30 bg-white dark:bg-card shadow-xs p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+            <p className="text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
               Stigmatic Saturation S(v)
             </p>
             <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {Math.round(p.stigmaticSaturation * 100)}%
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               {p.realizedVisitsPerFlower} / {crop.visitsFor95Set} visits/flower
             </p>
           </div>
 
           <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Optimal Hives (≥90% Set)
             </p>
             <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {p.optimalHivesFor90Saturation} hives
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               {calc.gap > 0 ? `+${calc.gap} short` : `${Math.abs(calc.gap)} surplus`} · {p.activeForagersPerHa.toLocaleString()} foragers/ha
             </p>
           </div>
 
           <div className="rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs p-4">
-            <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
               Agronomic ROI
             </p>
             <p className="text-2xl font-bold text-foreground tabular-nums mt-1">
               {calc.netRoi}×
             </p>
-            <p className="text-[11px] text-muted-foreground mt-0.5 font-mono">
+            <p className="text-xs text-muted-foreground mt-0.5 font-mono">
               +${p.grossRevenueLiftUsd.toLocaleString()} vs ${calc.totalProgrammeCostUsd.toLocaleString()}
             </p>
           </div>
@@ -714,7 +714,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 <TrendingUp className="w-4 h-4 text-emerald-600" />
                 Diminishing-Returns Pollination Response Curve
               </h3>
-              <span className="text-[11px] font-mono text-muted-foreground">
+              <span className="text-xs font-mono text-muted-foreground">
                 S(v) = 1 − e^(−ln(20)·v / V95)
               </span>
             </div>
@@ -784,7 +784,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
 
             <div className="grid grid-cols-3 gap-2 text-xs">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Distance (km)</span>
+                <span className="text-xs text-muted-foreground">Distance (km)</span>
                 <input
                   type="number"
                   min={0}
@@ -794,7 +794,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Hives/truck</span>
+                <span className="text-xs text-muted-foreground">Hives/truck</span>
                 <input
                   type="number"
                   min={1}
@@ -804,7 +804,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Hive $/season</span>
+                <span className="text-xs text-muted-foreground">Hive $/season</span>
                 <input
                   type="number"
                   min={0}
@@ -817,13 +817,13 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
 
             <div className="grid grid-cols-2 gap-2 text-xs">
               <div className="rounded-lg bg-muted/40 p-2.5">
-                <p className="text-[11px] text-muted-foreground">Round-trip transport</p>
+                <p className="text-xs text-muted-foreground">Round-trip transport</p>
                 <p className="font-mono font-bold text-foreground">
                   {calc.trucksNeeded} truck(s) · ${calc.transportCost}
                 </p>
               </div>
               <div className="rounded-lg bg-muted/40 p-2.5">
-                <p className="text-[11px] text-muted-foreground">Surplus Honey (50/50)</p>
+                <p className="text-xs text-muted-foreground">Surplus Honey (50/50)</p>
                 <p className="font-mono font-bold text-foreground">
                   ~{calc.expectedHoneyKg} kg
                 </p>
@@ -831,7 +831,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             </div>
 
             {ambientTempC >= 35 && (
-              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-[11px] text-amber-800 dark:text-amber-300 flex items-start gap-2">
+              <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-xs text-amber-800 dark:text-amber-300 flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>
                   Dryland heat stress ({ambientTempC}°C): foragers divert to water collection for
@@ -841,7 +841,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             )}
 
             <div className="space-y-1.5">
-              <p className="text-[11px] font-bold uppercase text-muted-foreground flex items-center gap-1.5">
+              <p className="text-xs font-bold uppercase text-muted-foreground flex items-center gap-1.5">
                 <Calendar className="w-3.5 h-3.5 text-amber-500" />
                 Bloom &amp; Harvest Timeline ({crop.bloomDays}d bloom)
               </p>

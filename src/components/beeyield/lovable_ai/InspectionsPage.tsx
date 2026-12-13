@@ -141,7 +141,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
     <button
       type="button"
       onClick={onClick}
-      className={`px-2.5 py-1 rounded-full text-[11px] border transition-colors ${
+      className={`px-2.5 py-1 rounded-full text-xs border transition-colors ${
         active
           ? "bg-honey/20 border-honey text-honey font-semibold"
           : "bg-card border-border text-muted-foreground hover:border-honey/40"
@@ -861,7 +861,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
             <ClipboardList className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-foreground">Inspection <span className="text-honey">History</span></h1>
+            <h1 className="font-sans text-2xl font-bold text-foreground">Inspection <span className="text-honey">History</span></h1>
             <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
               <span>Personal account inspection ledger</span>
               {user?.email && (
@@ -909,7 +909,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
               <Plus className="w-5 h-5 text-white stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-white">
+              <h3 className="font-sans text-sm sm:text-base font-bold text-white">
                 Add Diagnostic & Inspection Record
               </h3>
               <p className="text-xs text-emerald-200/90 mt-0.5">
@@ -942,10 +942,10 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</span>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</span>
               <s.icon className={`w-4 h-4 ${s.tone}`} />
             </div>
-            <p className={`mt-2 font-display text-3xl font-bold ${s.tone}`}>{s.value}</p>
+            <p className={`mt-2 font-sans text-3xl font-bold ${s.tone}`}>{s.value}</p>
           </div>
         ))}
       </div>
@@ -955,13 +955,13 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-honey" />
           <span className="font-bold text-foreground">Hive Setup (8 – 12 Frames):</span>
-          <span className="text-muted-foreground text-[11px]">Filtered by frame architecture</span>
+          <span className="text-muted-foreground text-xs">Filtered by frame architecture</span>
         </div>
         <div className="flex items-center gap-1.5 overflow-x-auto">
           <button
             type="button"
             onClick={() => setFrameFilter("all")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
               frameFilter === "all"
                 ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey shadow-sm"
                 : "bg-background border-border text-muted-foreground hover:border-honey/40"
@@ -972,7 +972,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
           <button
             type="button"
             onClick={() => setFrameFilter("8")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
               frameFilter === "8"
                 ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey shadow-sm"
                 : "bg-background border-border text-muted-foreground hover:border-honey/40"
@@ -983,7 +983,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
           <button
             type="button"
             onClick={() => setFrameFilter("10")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
               frameFilter === "10"
                 ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey shadow-sm"
                 : "bg-background border-border text-muted-foreground hover:border-honey/40"
@@ -994,7 +994,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
           <button
             type="button"
             onClick={() => setFrameFilter("12")}
-            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
               frameFilter === "12"
                 ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 border-honey shadow-sm"
                 : "bg-background border-border text-muted-foreground hover:border-honey/40"
@@ -1014,10 +1014,10 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                 {editingId ? <Pencil className="w-4 h-4 text-white" /> : <Plus className="w-4 h-4 text-white stroke-[2.5]" />}
               </div>
               <div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-white tracking-wide">
+                <h2 className="font-sans text-sm sm:text-base font-bold text-white tracking-wide">
                   {editingId ? "Edit Hive Diagnostic" : "Add Diagnostic Record"}
                 </h2>
-                <p className="text-[11px] text-emerald-100">
+                <p className="text-xs text-emerald-100">
                   {editingId ? `Hive: ${draft.hive_label} (${draft.batch || "No Batch"})` : "Record new hive diagnostic & colony data"}
                 </p>
               </div>
@@ -1044,7 +1044,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
               <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                 <MapPin className="w-3.5 h-3.5 text-emerald-500" /> Select Apiary & Hive Diagnostic Target
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Active target: <strong className="text-emerald-600 dark:text-emerald-400">{draft.location}</strong> • <strong className="text-honey">{draft.hive_label}</strong>
               </span>
             </div>
@@ -1127,7 +1127,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                 <button
                   type="button"
                   onClick={() => handleHiveSelect(selectedHiveCode)}
-                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold flex items-center gap-1 transition-colors shadow-sm"
+                  className="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center gap-1 transition-colors shadow-sm"
                 >
                   <RefreshCw className="w-3 h-3" /> Re-sync Live Vitals
                 </button>
@@ -1142,7 +1142,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground truncate">
                     {draft.queen_status ? (draft.queen_seen ? "Sighted" : "Not Sighted") : "Pending Inspection"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {draft.queen_marking || draft.queen_status || "No historical record"}
                   </p>
                 </div>
@@ -1155,7 +1155,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground">
                     {draft.temperature_c != null ? `${draft.temperature_c} °C` : "—"}
                   </p>
-                  <p className={`text-[11px] font-medium ${draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
+                  <p className={`text-xs font-medium ${draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
                     {draft.temperature_c != null ? (draft.temperature_c >= 34.5 && draft.temperature_c <= 35.5 ? "Optimal 34.5–35.5 °C" : "Outside core range") : "Awaiting Sensor"}
                   </p>
                 </div>
@@ -1168,7 +1168,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground">
                     {draft.humidity_pct != null ? `${draft.humidity_pct} % RH` : "—"}
                   </p>
-                  <p className={`text-[11px] font-medium ${draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
+                  <p className={`text-xs font-medium ${draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "text-emerald-600 dark:text-emerald-400" : "text-amber-600 dark:text-amber-400") : "text-muted-foreground"}`}>
                     {draft.humidity_pct != null ? (draft.humidity_pct >= 55 && draft.humidity_pct <= 65 ? "Healthy brood nest" : "Venting required") : "Awaiting Sensor"}
                   </p>
                 </div>
@@ -1181,7 +1181,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground">
                     {draft.weight_kg != null ? `${draft.weight_kg} kg` : "—"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground font-medium">
+                  <p className="text-xs text-muted-foreground font-medium">
                     {draft.weight_kg != null ? "Data Scale" : "No Scale Linked"}
                   </p>
                 </div>
@@ -1194,7 +1194,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground truncate">
                     {draft.weather ? draft.weather.split("•")[0].trim() : "—"}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {draft.weather ? (draft.location || "Apiary weather") : "No Weather Data"}
                   </p>
                 </div>
@@ -1207,7 +1207,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                   <p className="font-bold text-foreground truncate">
                     {draft.varroa_sighting ? draft.varroa_sighting : (draft.temperature_c != null ? "Clean (0 Detected)" : "—")}
                   </p>
-                  <p className="text-[11px] text-muted-foreground truncate">
+                  <p className="text-xs text-muted-foreground truncate">
                     {draft.varroa_sighting || draft.temperature_c != null ? "Optical Sensor Data" : "Sensor not paired"}
                   </p>
                 </div>
@@ -1221,7 +1221,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
               <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                 <Activity className="w-3.5 h-3.5 text-rose-500" /> Colony Biometrics & Data Measurements
               </span>
-              <span className="text-[11px] text-muted-foreground">Adjust readings based on physical inspection</span>
+              <span className="text-xs text-muted-foreground">Adjust readings based on physical inspection</span>
             </div>
 
             <div className="grid md:grid-cols-4 gap-3">
@@ -1342,7 +1342,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
               <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                 <Layers className="w-3.5 h-3.5 text-honey" /> Hive Frame Configuration (8 – 12 Frame Standard Architecture)
               </span>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 Configured: <strong className="text-honey">{draft.total_frames} frames</strong> ({draft.brood_frames} brood + {draft.honey_frames} honey)
               </span>
             </div>
@@ -1501,7 +1501,7 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
           <div className="w-12 h-12 rounded-2xl bg-honey/10 border border-honey/30 flex items-center justify-center text-honey mx-auto mb-3">
             <ClipboardList className="w-6 h-6" />
           </div>
-          <h3 className="font-display text-base font-bold text-foreground">
+          <h3 className="font-sans text-base font-bold text-foreground">
             {rows.length === 0 ? "No Inspections Logged Yet" : "No Inspections Match Your Filter"}
           </h3>
           <p className="mt-1 text-xs text-muted-foreground max-w-md mx-auto">
@@ -1534,14 +1534,14 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                     onClick={() => setExpanded(expanded === r.id ? null : r.id)}
                     className="flex flex-wrap items-center gap-3 text-left flex-1 min-w-0"
                   >
-                    <span className={`px-2 py-0.5 rounded-full border text-[11px] font-medium ${healthTone(r.colony_health)}`}>{r.colony_health}</span>
+                    <span className={`px-2 py-0.5 rounded-full border text-xs font-medium ${healthTone(r.colony_health)}`}>{r.colony_health}</span>
                     <span className="font-semibold text-sm text-foreground">{r.hive_label}</span>
                     <span className="text-xs text-muted-foreground">{r.location || "—"}</span>
                     <span className="text-xs text-muted-foreground">{r.inspected_on}</span>
                     <span className="text-xs text-muted-foreground">Varroa {r.varroa_count}</span>
                     <span className="text-xs text-honey font-medium">{frameTotal} frames ({r.brood_frames} brood · {r.honey_frames} honey)</span>
                     {(r.issues ?? []).length > 0 && (
-                      <span className="text-[11px] text-orange-400">{(r.issues ?? []).length} issue{(r.issues ?? []).length > 1 ? "s" : ""}</span>
+                      <span className="text-xs text-orange-400">{(r.issues ?? []).length} issue{(r.issues ?? []).length > 1 ? "s" : ""}</span>
                     )}
                   </button>
                   <div className="flex items-center gap-2 ml-auto">
@@ -1552,12 +1552,12 @@ Provide: (1) Official Diagnostic assessment and confidence, (2) Frame utilizatio
                       title="Edit Inspection"
                     >
                       <Pencil className="w-3.5 h-3.5" />
-                      <span className="hidden sm:inline text-[11px]">Edit</span>
+                      <span className="hidden sm:inline text-xs">Edit</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => setExpanded(expanded === r.id ? null : r.id)}
-                      className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1"
+                      className="text-xs text-muted-foreground hover:text-foreground px-2 py-1"
                     >
                       {expanded === r.id ? "Hide" : "Details"}
                     </button>

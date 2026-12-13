@@ -225,7 +225,7 @@ const HpaOptimizer: React.FC<HpaOptimizerProps> = ({ embedded = false }) => {
                     type="button"
                     onClick={() => setVariety(crop.crop_name)}
                     className={cn(
-                      'flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-[11px] font-bold transition-all',
+                      'flex w-full items-center justify-between rounded-xl border px-4 py-3 text-left text-xs font-bold transition-all',
                       variety === crop.crop_name
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border bg-card text-foreground hover:border-primary/30',

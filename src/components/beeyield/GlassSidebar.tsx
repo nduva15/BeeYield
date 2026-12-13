@@ -101,7 +101,7 @@ const GlassSidebar: React.FC<GlassSidebarProps> = ({
                         <div className="flex-1 min-w-0">
                             <div className="flex items-center justify-between gap-1">
                                 <span className="text-xs font-bold text-foreground truncate group-hover:text-[#F4D03F] transition-colors">{fullName}</span>
-                                <span className="text-[11px] font-bold text-[#F4D03F] bg-[#F4D03F]/10 border border-[#F4D03F]/25 px-1.5 py-0.2 rounded-full shrink-0">Operator</span>
+                                <span className="text-xs font-bold text-[#F4D03F] bg-[#F4D03F]/10 border border-[#F4D03F]/25 px-1.5 py-0.2 rounded-full shrink-0">Operator</span>
                             </div>
                             <span className="text-xs text-muted-foreground truncate font-mono block mt-0.5">{user?.email || 'Signed-in Operator'}</span>
                         </div>

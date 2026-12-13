@@ -296,9 +296,11 @@ const BeeYieldDashboard: React.FC = () => {
         }
         return (
             <ErrorBoundary key={activeTab}>
-                <React.Suspense fallback={renderToolFallback}>
-                    {renderBaseContent()}
-                </React.Suspense>
+                <div data-beeyield-dashboard="true" className="w-full max-w-full">
+                    <React.Suspense fallback={renderToolFallback}>
+                        {renderBaseContent()}
+                    </React.Suspense>
+                </div>
             </ErrorBoundary>
         );
     };

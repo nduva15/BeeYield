@@ -307,7 +307,7 @@ export const FlightActivityToolsPanel: React.FC<Props> = ({
             </div>
 
             <div className="rounded-2xl border border-border bg-muted/30 p-4 flex flex-col items-center justify-center text-center">
-              <div className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
+              <div className="text-xs uppercase tracking-wider text-muted-foreground font-semibold">
                 {running ? `Counting (${secondsLeft}s left)` : "Projected Bees / Min"}
               </div>
               <div className="text-4xl font-bold text-foreground font-mono my-1">

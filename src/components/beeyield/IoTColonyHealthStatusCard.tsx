@@ -37,7 +37,7 @@ export const IoTColonyHealthStatusCard: React.FC<IoTColonyHealthStatusCardProps>
               type="button"
               onClick={onRefresh}
               disabled={loading}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
               Check IoT Sync
@@ -47,7 +47,7 @@ export const IoTColonyHealthStatusCard: React.FC<IoTColonyHealthStatusCardProps>
         <p className="text-xs text-muted-foreground leading-relaxed">
           {summary.statusMessage}
         </p>
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5 text-[11px]">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-0.5 text-xs">
           <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 px-3 py-2.5">
             <div className="text-muted-foreground font-medium">Colony Health</div>
             <div className="font-bold text-sm text-foreground tabular-nums mt-0.5">—</div>
@@ -77,11 +77,11 @@ export const IoTColonyHealthStatusCard: React.FC<IoTColonyHealthStatusCardProps>
             <HeartPulse className="w-3.5 h-3.5 text-[#1B9157]" />
           </div>
           <span>{summary.statusLabel}</span>
-          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-600/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
+          <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-600/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
             {summary.connectedDeviceCount} Live Sensor{summary.connectedDeviceCount === 1 ? "" : "s"}
           </span>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex items-center gap-2 text-xs text-muted-foreground">
           {summary.lastSyncedAt && (
             <span className="inline-flex items-center gap-1">
               <Signal className="w-3 h-3 text-[#1B9157]" />
@@ -93,7 +93,7 @@ export const IoTColonyHealthStatusCard: React.FC<IoTColonyHealthStatusCardProps>
               type="button"
               onClick={onRefresh}
               disabled={loading}
-              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:border-emerald-500/50 text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:border-emerald-500/50 text-xs font-semibold text-foreground transition-colors cursor-pointer"
             >
               <RefreshCw className={`w-3 h-3 ${loading ? "animate-spin" : ""}`} />
               Sync
@@ -104,7 +104,7 @@ export const IoTColonyHealthStatusCard: React.FC<IoTColonyHealthStatusCardProps>
 
       <p className="text-xs text-muted-foreground">{summary.statusMessage}</p>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-[11px]">
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2.5 text-xs">
         <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/20 bg-emerald-50/50 dark:bg-emerald-500/10 px-3 py-2.5">
           <div className="text-emerald-800 dark:text-emerald-300 font-medium flex items-center gap-1">
             <HeartPulse className="w-3 h-3 text-[#1B9157]" />

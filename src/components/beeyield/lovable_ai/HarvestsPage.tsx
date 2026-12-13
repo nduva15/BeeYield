@@ -608,16 +608,16 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                 <User className="w-3.5 h-3.5 text-honey" />
                 {operatorName || "Beekeeper"}
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">
                 <Award className="w-3 h-3 text-emerald-500" />
                 Private Harvest Ledger
               </span>
-              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-muted text-muted-foreground border border-border">
+              <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-muted text-muted-foreground border border-border">
                 <MapPin className="w-3 h-3 text-honey" />
                 Apiary Extraction Ledger
               </span>
             </div>
-            <h1 className="text-2xl sm:text-3xl font-bold font-display text-foreground tracking-tight">
+            <h1 className="text-2xl sm:text-3xl font-bold font-sans text-foreground tracking-tight">
               Harvest Batches & Production Ledger
             </h1>
             <p className="text-xs sm:text-sm text-muted-foreground max-w-2xl">
@@ -646,20 +646,20 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
         {/* Quick Highlights Bar */}
         <div className="mt-5 pt-4 border-t border-border/60 grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Recorded Total</span>
-            <p className="font-bold text-base font-display text-honey">{stats.totalKg.toFixed(1)} kg</p>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">Recorded Total</span>
+            <p className="font-bold text-base font-sans text-honey">{stats.totalKg.toFixed(1)} kg</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Harvest Batches</span>
-            <p className="font-bold text-base font-display text-foreground">{stats.count} Batches</p>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">Harvest Batches</span>
+            <p className="font-bold text-base font-sans text-foreground">{stats.count} Batches</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Harvested Hives</span>
-            <p className="font-bold text-base font-display text-foreground">{stats.managedHives} Hives</p>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">Harvested Hives</span>
+            <p className="font-bold text-base font-sans text-foreground">{stats.managedHives} Hives</p>
           </div>
           <div>
-            <span className="text-[11px] uppercase tracking-wider text-muted-foreground">Average Moisture</span>
-            <p className="font-bold text-base font-display text-emerald-500">{stats.avgMoisture}</p>
+            <span className="text-xs uppercase tracking-wider text-muted-foreground">Average Moisture</span>
+            <p className="font-bold text-base font-sans text-emerald-500">{stats.avgMoisture}</p>
           </div>
         </div>
       </div>
@@ -730,7 +730,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                 {editingId ? <Pencil className="w-5 h-5 text-white" /> : <Plus className="w-5 h-5 text-white stroke-[2.5]" />}
               </div>
               <div>
-                <h2 className="font-display text-base font-bold text-white tracking-wide">
+                <h2 className="font-sans text-base font-bold text-white tracking-wide">
                   {editingId ? "Edit Harvest Batch Record" : "Record New Harvest Extraction"}
                 </h2>
                 <p className="text-xs text-emerald-100">
@@ -893,7 +893,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
             </div>
 
             <div className="space-y-2">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Processing & Quality Checks Applied</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Processing & Quality Checks Applied</p>
               <div className="flex flex-wrap gap-1.5">
                 {PROCESSING_OPTIONS.map((a) => (
                   <button
@@ -976,7 +976,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                     <CalendarDays className="w-4 h-4 text-honey" />
                     <span className="font-bold text-xs text-foreground uppercase tracking-wider">Annual Season Filter</span>
                   </div>
-                  <span className="text-[11px] text-muted-foreground">Select season to filter batches</span>
+                  <span className="text-xs text-muted-foreground">Select season to filter batches</span>
                 </div>
 
                 <div className="flex items-center gap-1.5 overflow-x-auto pb-1 custom-scrollbar">
@@ -1029,7 +1029,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                     <button
                       type="button"
                       onClick={() => { setSelectedYear("all"); setSelectedHive("all"); }}
-                      className="text-[11px] text-honey hover:underline flex items-center gap-1 font-semibold"
+                      className="text-xs text-honey hover:underline flex items-center gap-1 font-semibold"
                     >
                       Reset filters (Showing {filtered.length} of {rows.length} batches)
                     </button>
@@ -1213,7 +1213,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
           <div className="rounded-xl border border-border bg-card p-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-border">
               <div>
-                <h2 className="text-base font-bold font-display text-foreground flex items-center gap-2">
+                <h2 className="text-base font-bold font-sans text-foreground flex items-center gap-2">
                   <Layers className="w-4 h-4 text-honey" /> Batches Harvested Per Hive
                 </h2>
                 <p className="text-xs text-muted-foreground">
@@ -1244,7 +1244,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                             Rank #{idx + 1}
                           </span>
                         </div>
-                        <p className="text-[11px] text-muted-foreground">{h.name}</p>
+                        <p className="text-xs text-muted-foreground">{h.name}</p>
                       </div>
                       <div className="text-right">
                         <p className="font-mono font-bold text-sm text-honey">{h.kg} kg</p>
@@ -1252,7 +1252,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
                       </div>
                     </div>
 
-                    <div className="pt-2 border-t border-border/50 flex items-center justify-between text-[11px] text-muted-foreground">
+                    <div className="pt-2 border-t border-border/50 flex items-center justify-between text-xs text-muted-foreground">
                       <span>Avg {h.avgMoisture}% moisture</span>
                       <span>Last: {h.lastDate}</span>
                     </div>
@@ -1281,7 +1281,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
         <div className="space-y-4">
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
             <div>
-              <h2 className="text-base font-bold font-display text-foreground flex items-center gap-2">
+              <h2 className="text-base font-bold font-sans text-foreground flex items-center gap-2">
                 <BarChart3 className="w-4 h-4 text-honey" /> Annual Production Summary
               </h2>
               <p className="text-xs text-muted-foreground">
@@ -1296,7 +1296,7 @@ Provide: (1) Codex/export compliance verdict, (2) Shelf-stability & moisture ana
             ) : (
               <div className="overflow-x-auto">
                 <table className="w-full text-xs text-left">
-                  <thead className="text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
+                  <thead className="text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                     <tr>
                       <th className="py-2.5 px-3">Season Year</th>
                       <th className="py-2.5 px-3">Primary Floral Origin</th>

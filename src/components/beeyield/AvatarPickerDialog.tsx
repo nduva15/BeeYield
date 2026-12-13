@@ -142,7 +142,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-stone-950/70 backdrop-blur-md animate-in fade-in-0 duration-200">
       <div
-        className="w-full max-w-xl max-h-[92vh] flex flex-col bg-white dark:bg-[#1C1917] rounded-3xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
+        className="w-full max-w-xl max-h-[92vh] flex flex-col bg-white dark:bg-[#1C1917] rounded-2xl border border-stone-200 dark:border-stone-800 shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
@@ -152,7 +152,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
               <Sparkles className="w-5 h-5" />
             </div>
             <div>
-              <h2 className="text-base sm:text-lg font-bold font-display text-stone-900 dark:text-stone-100 flex items-center gap-2">
+              <h2 className="text-base sm:text-lg font-bold font-sans text-stone-900 dark:text-stone-100 flex items-center gap-2">
                 Profile Avatar & Photo
                 <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-500/10 text-amber-700 dark:text-amber-300 border border-amber-500/20">
                   Backend Synced
@@ -260,7 +260,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
                     key={cat.id}
                     type="button"
                     onClick={() => setCategoryFilter(cat.id)}
-                    className={`px-3 py-1 rounded-full text-[11px] font-semibold transition-all whitespace-nowrap ${
+                    className={`px-3 py-1 rounded-full text-xs font-semibold transition-all whitespace-nowrap ${
                       categoryFilter === cat.id
                         ? "bg-amber-500 text-white font-bold shadow-xs"
                         : "bg-stone-100 dark:bg-stone-800 text-stone-600 dark:text-stone-400 hover:bg-stone-200 dark:hover:bg-stone-700"
@@ -316,7 +316,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
               {/* Dropzone / Upload Area */}
               <div
                 onClick={() => fileInputRef.current?.click()}
-                className="border-2 border-dashed border-stone-300 dark:border-stone-700 hover:border-amber-500 dark:hover:border-amber-400 rounded-3xl p-6 sm:p-8 text-center cursor-pointer transition-all bg-stone-50/40 dark:bg-stone-900/30 hover:bg-amber-50/30 dark:hover:bg-amber-950/10 group flex flex-col items-center justify-center"
+                className="border-2 border-dashed border-stone-300 dark:border-stone-700 hover:border-amber-500 dark:hover:border-amber-400 rounded-2xl p-6 sm:p-8 text-center cursor-pointer transition-all bg-stone-50/40 dark:bg-stone-900/30 hover:bg-amber-50/30 dark:hover:bg-amber-950/10 group flex flex-col items-center justify-center"
               >
                 <input
                   ref={fileInputRef}
@@ -328,14 +328,14 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
 
                 {uploadPreview ? (
                   <div className="space-y-3">
-                    <div className="w-24 h-24 rounded-3xl overflow-hidden mx-auto shadow-lg ring-4 ring-amber-500/20 group-hover:scale-105 transition-transform">
+                    <div className="w-24 h-24 rounded-2xl overflow-hidden mx-auto shadow-lg ring-4 ring-amber-500/20 group-hover:scale-105 transition-transform">
                       <img src={uploadPreview} alt="Preview" className="w-full h-full object-cover" />
                     </div>
                     <div>
                       <p className="text-xs font-bold text-stone-900 dark:text-stone-100">
                         {uploadFile?.name}
                       </p>
-                      <p className="text-[11px] text-stone-500 dark:text-stone-400">
+                      <p className="text-xs text-stone-500 dark:text-stone-400">
                         {((uploadFile?.size || 0) / 1024).toFixed(1)} KB • Click to choose a different photo
                       </p>
                     </div>
@@ -360,7 +360,7 @@ export const AvatarPickerDialog: React.FC<AvatarPickerDialogProps> = ({
               {/* Upload Tips */}
               <div className="p-3.5 rounded-2xl bg-stone-100/70 dark:bg-stone-900/60 border border-stone-200/80 dark:border-stone-800 text-xs text-stone-600 dark:text-stone-400 flex items-start gap-2.5">
                 <ShieldCheck className="w-4 h-4 text-emerald-600 dark:text-emerald-400 flex-shrink-0 mt-0.5" />
-                <p className="text-[11px] leading-relaxed">
+                <p className="text-xs leading-relaxed">
                   Your photo will be automatically optimized, synchronized across Supabase profiles, and displayed on your harvest certificates, inspection sign-offs, and dashboard headers.
                 </p>
               </div>

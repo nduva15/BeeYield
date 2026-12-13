@@ -585,9 +585,9 @@ export default function BloomPhenology({
               <Flower2 className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2 flex-wrap">
+              <h1 className="font-sans text-xl sm:text-2xl font-bold text-foreground flex items-center gap-2 flex-wrap">
                 Bloom Phenology &amp; Pollination Synchrony
-                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
+                <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-700 border border-emerald-500/30">
                   BBCH · GDD · EPP · BFH
                 </span>
               </h1>
@@ -800,11 +800,11 @@ export default function BloomPhenology({
               <h2 className="text-sm font-bold text-foreground">
                 BBCH Universal Phenological Stage (Meier 2001)
               </h2>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Select observed orchard stage to compute exact GDD countdown, EPP synchrony &amp; spray lockout.
               </p>
             </div>
-            <span className={`px-2.5 py-1 rounded-full border text-[11px] font-bold ${kleinBadgeColor}`}>
+            <span className={`px-2.5 py-1 rounded-full border text-xs font-bold ${kleinBadgeColor}`}>
               Klein et al. (2007): {selectedCrop.kleinDependence} ({selectedCrop.yieldLossWithoutBees} loss w/o bees)
             </span>
           </div>
@@ -825,19 +825,19 @@ export default function BloomPhenology({
                   }`}
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-xs font-black text-foreground">
+                    <span className="font-mono text-xs font-bold text-foreground">
                       BBCH {st.code}
                     </span>
                     {isMoveIn && (
-                      <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700">
+                      <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-700">
                         MOVE-IN
                       </span>
                     )}
                   </div>
-                  <p className="text-[10px] font-semibold text-foreground/90 mt-1 line-clamp-2 leading-tight">
+                  <p className="text-xs font-semibold text-foreground/90 mt-1 line-clamp-2 leading-tight">
                     {st.name}
                   </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5">{st.openBloomPct}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{st.openBloomPct}</p>
                 </button>
               );
             })}
@@ -847,26 +847,26 @@ export default function BloomPhenology({
         {/* Scientific KPI Summary Grid */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase">
               <span>Hive Move-In (BBCH {selectedCrop.placementBbch})</span>
               <Clock className="w-4 h-4 text-emerald-600" />
             </div>
-            <p className="text-2xl font-black text-emerald-600">
+            <p className="text-2xl font-bold text-emerald-600">
               {assessment.daysToMoveIn === 0 ? "ACTIVE NOW" : `${assessment.daysToMoveIn} Days`}
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Trigger: {selectedCrop.placementTriggerPct} · Peak in{" "}
               {assessment.daysToPeak === 0 ? "Active" : `${assessment.daysToPeak}d`}
             </p>
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase">
               <span>EPP × Foraging Synchrony</span>
               <Sun className="w-4 h-4 text-amber-600" />
             </div>
             <p
-              className={`text-2xl font-black ${
+              className={`text-2xl font-bold ${
                 assessment.eppRisk === "High"
                   ? "text-rose-600"
                   : assessment.eppRisk === "Moderate"
@@ -876,33 +876,33 @@ export default function BloomPhenology({
             >
               {assessment.synchronyScore}/100 ({assessment.eppRisk} Risk)
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               EPP: {selectedCrop.eppDays[0]}–{selectedCrop.eppDays[1]} days · Avg {assessment.avgForagingHours} BFH/day
             </p>
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase">
               <span>Weather-Adjusted Stocking</span>
               <Layers className="w-4 h-4 text-amber-600" />
             </div>
-            <p className="text-2xl font-black text-foreground">
+            <p className="text-2xl font-bold text-foreground">
               {assessment.weatherAdjustedHives} Hives
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {assessment.recommendedFramesTotal} active frames ({acreage} ac @ {framesPerHive} fr/hive)
             </p>
           </div>
 
           <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
-            <div className="flex items-center justify-between text-[11px] font-bold text-muted-foreground uppercase">
+            <div className="flex items-center justify-between text-xs font-bold text-muted-foreground uppercase">
               <span>Thermal Rate (GDD/Day)</span>
               <Thermometer className="w-4 h-4 text-orange-500" />
             </div>
-            <p className="text-2xl font-black text-orange-600">
+            <p className="text-2xl font-bold text-orange-600">
               +{assessment.avgDailyGdd} GDD/d
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               T_base {selectedCrop.tBaseC}°C · T_upper {selectedCrop.tUpperC}°C · {weatherSource}
             </p>
           </div>
@@ -917,7 +917,7 @@ export default function BloomPhenology({
                 <h2 className="text-sm font-bold text-foreground">
                   7-Day Thermal Time (GDD) &amp; Bee-Foraging Hours (BFH)
                 </h2>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {assessment.eppRiskReason}
                 </p>
               </div>
@@ -941,7 +941,7 @@ export default function BloomPhenology({
             <div className="overflow-x-auto">
               <table className="w-full text-xs">
                 <thead>
-                  <tr className="border-b border-border text-[10px] uppercase text-muted-foreground text-left">
+                  <tr className="border-b border-border text-xs uppercase text-muted-foreground text-left">
                     <th className="py-1.5 pr-2">Date</th>
                     <th className="py-1.5 pr-2">Temp</th>
                     <th className="py-1.5 pr-2">Wind</th>
@@ -974,7 +974,7 @@ export default function BloomPhenology({
                       </td>
                       <td className="py-1.5">
                         <span
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                          className={`px-2 py-0.5 rounded-full text-xs font-bold ${
                             row.flightStatus === "Optimal"
                               ? "bg-emerald-500/15 text-emerald-700"
                               : row.flightStatus === "Restricted"
@@ -995,7 +995,7 @@ export default function BloomPhenology({
           {/* Right: Floral Biology, Dichogamy & Citations */}
           <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
+              <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
                 Floral Biology &amp; Pollination Mechanics
               </p>
               <h2 className="text-base font-bold text-foreground">
@@ -1043,7 +1043,7 @@ export default function BloomPhenology({
                 <p className="font-bold text-emerald-800 dark:text-emerald-300">
                   Synchronous Protogynous Dichogamy (Type A × Type B)
                 </p>
-                <div className="grid grid-cols-1 gap-1.5 text-[11px]">
+                <div className="grid grid-cols-1 gap-1.5 text-xs">
                   <div className="p-2 rounded-lg bg-background border border-border">
                     <p className="font-bold text-foreground">{selectedCrop.dichogamy.typeALabel}</p>
                     <p className="text-muted-foreground">{selectedCrop.dichogamy.typeAMorning}</p>
@@ -1055,7 +1055,7 @@ export default function BloomPhenology({
                     <p className="text-muted-foreground">{selectedCrop.dichogamy.typeBAfternoon}</p>
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   <strong>Optimal Temp:</strong> {selectedCrop.dichogamy.optimalTempC}.{" "}
                   {selectedCrop.dichogamy.coolDisruptionNote}
                 </p>
@@ -1064,11 +1064,11 @@ export default function BloomPhenology({
 
             {/* Peer-Reviewed Citations */}
             <div className="pt-2 border-t border-border space-y-1.5">
-              <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+              <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                 <BookOpen className="w-3.5 h-3.5" />
                 Peer-Reviewed Sources
               </p>
-              <ul className="space-y-1 text-[11px] text-muted-foreground">
+              <ul className="space-y-1 text-xs text-muted-foreground">
                 {selectedCrop.citations.map((cite) => (
                   <li key={cite}>• {cite}</li>
                 ))}
@@ -1083,7 +1083,7 @@ export default function BloomPhenology({
           <div className="lg:col-span-7 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                <p className="text-xs font-bold uppercase tracking-wider text-emerald-600">
                   Garibaldi (2013/2016) · Cunningham (2016) · Klein (2007)
                 </p>
                 <h2 className="text-sm font-bold text-foreground">
@@ -1093,7 +1093,7 @@ export default function BloomPhenology({
               <button
                 type="button"
                 onClick={() => setDeployedHives(assessment.weatherAdjustedHives)}
-                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 text-[11px] font-bold"
+                className="px-2.5 py-1 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-700 text-xs font-bold"
               >
                 Auto-Set Optimal ({assessment.weatherAdjustedHives} Hives)
               </button>
@@ -1136,32 +1136,32 @@ export default function BloomPhenology({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
               <div className="rounded-xl border border-border bg-muted/30 p-3">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">Pollination Saturation</p>
-                <p className={`text-xl font-black mt-0.5 ${yieldPlan.pollinationSaturationPct >= 85 ? "text-emerald-600" : yieldPlan.pollinationSaturationPct >= 65 ? "text-amber-600" : "text-rose-600"}`}>
+                <p className="text-xs font-bold uppercase text-muted-foreground">Pollination Saturation</p>
+                <p className={`text-xl font-bold mt-0.5 ${yieldPlan.pollinationSaturationPct >= 85 ? "text-emerald-600" : yieldPlan.pollinationSaturationPct >= 65 ? "text-amber-600" : "text-rose-600"}`}>
                   {yieldPlan.pollinationSaturationPct}%
                 </p>
-                <p className="text-[10px] text-muted-foreground">Spatial: {yieldPlan.spatialRetentionPct}%</p>
+                <p className="text-xs text-muted-foreground">Spatial: {yieldPlan.spatialRetentionPct}%</p>
               </div>
               <div className="rounded-xl border border-border bg-muted/30 p-3">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">Predicted Yield Lift</p>
-                <p className="text-xl font-black text-emerald-600 mt-0.5">
+                <p className="text-xs font-bold uppercase text-muted-foreground">Predicted Yield Lift</p>
+                <p className="text-xl font-bold text-emerald-600 mt-0.5">
                   +{(yieldPlan.yieldGainKg / 1000).toFixed(1)} t
                 </p>
-                <p className="text-[10px] text-muted-foreground">+{yieldPlan.yieldLiftPct}% vs. no bees</p>
+                <p className="text-xs text-muted-foreground">+{yieldPlan.yieldLiftPct}% vs. no bees</p>
               </div>
               <div className="rounded-xl border border-border bg-muted/30 p-3">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">Est. Revenue Lift</p>
-                <p className="text-xl font-black text-amber-600 mt-0.5">
+                <p className="text-xs font-bold uppercase text-muted-foreground">Est. Revenue Lift</p>
+                <p className="text-xl font-bold text-amber-600 mt-0.5">
                   ${yieldPlan.revenueLiftUsd.toLocaleString()}
                 </p>
-                <p className="text-[10px] text-muted-foreground">≈ KES {yieldPlan.revenueLiftKes.toLocaleString()}</p>
+                <p className="text-xs text-muted-foreground">≈ KES {yieldPlan.revenueLiftKes.toLocaleString()}</p>
               </div>
               <div className="rounded-xl border border-border bg-muted/30 p-3">
-                <p className="text-[10px] font-bold uppercase text-muted-foreground">Surplus Honey / Drops</p>
-                <p className="text-xl font-black text-foreground mt-0.5">
+                <p className="text-xs font-bold uppercase text-muted-foreground">Surplus Honey / Drops</p>
+                <p className="text-xl font-bold text-foreground mt-0.5">
                   {yieldPlan.surplusHoneyKg} kg
                 </p>
-                <p className="text-[10px] text-muted-foreground">{yieldPlan.recommendedDrops} pallet drop{yieldPlan.recommendedDrops === 1 ? "" : "s"}</p>
+                <p className="text-xs text-muted-foreground">{yieldPlan.recommendedDrops} pallet drop{yieldPlan.recommendedDrops === 1 ? "" : "s"}</p>
               </div>
             </div>
 
@@ -1181,7 +1181,7 @@ export default function BloomPhenology({
           <div className="lg:col-span-5 rounded-2xl border border-border bg-card p-4 sm:p-5 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">
+                <p className="text-xs font-bold uppercase tracking-wider text-amber-600">
                   UC ANR · FAO · ICIPE Standards
                 </p>
                 <h2 className="text-sm font-bold text-foreground">
@@ -1216,11 +1216,11 @@ export default function BloomPhenology({
                     <div className="space-y-0.5 text-xs">
                       <div className="flex items-center gap-1.5 flex-wrap">
                         <span className="font-bold text-foreground">{item.title}</span>
-                        <span className="text-[9px] font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
+                        <span className="text-xs font-bold px-1.5 py-0.5 rounded bg-muted text-muted-foreground">
                           {item.role}
                         </span>
                       </div>
-                      <p className="text-[11px] text-muted-foreground leading-snug">{item.detail}</p>
+                      <p className="text-xs text-muted-foreground leading-snug">{item.detail}</p>
                     </div>
                   </button>
                 );
@@ -1236,7 +1236,7 @@ export default function BloomPhenology({
               <h2 className="text-sm font-bold text-foreground">
                 Log Field Bloom Observation &amp; Run CEBA AI Phenology Briefing
               </h2>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 Records link directly to your saved pollination runs and export cleanly to CSV.
               </p>
             </div>
@@ -1398,13 +1398,13 @@ export default function BloomPhenology({
                   >
                     <div className="flex items-center justify-between font-bold text-foreground">
                       <span>{o.crop}</span>
-                      <span className="font-mono text-[11px] text-amber-600">{o.intensity}%</span>
+                      <span className="font-mono text-xs text-amber-600">{o.intensity}%</span>
                     </div>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {o.region} · {o.observed_on}
                       {o.zone_label ? ` · ${o.zone_label}` : ""}
                     </p>
-                    {o.notes && <p className="text-[11px] text-foreground/80 line-clamp-2">{o.notes}</p>}
+                    {o.notes && <p className="text-xs text-foreground/80 line-clamp-2">{o.notes}</p>}
                   </div>
                 ))}
               </div>
@@ -1419,7 +1419,7 @@ export default function BloomPhenology({
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <label className="block space-y-1">
-      <span className="block text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+      <span className="block text-xs font-bold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
       {children}

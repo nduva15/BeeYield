@@ -805,7 +805,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <Flower2 className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-foreground tabular-nums">{stats.total}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">Active forage zones</div>
+          <div className="text-xs text-muted-foreground mt-0.5">Active forage zones</div>
         </div>
 
         <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
@@ -814,7 +814,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <Sparkles className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-[#1B9157] dark:text-emerald-400 tabular-nums">{stats.highDensity}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">Bloom density ≥ 70%</div>
+          <div className="text-xs text-muted-foreground mt-0.5">Bloom density ≥ 70%</div>
         </div>
 
         <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
@@ -823,7 +823,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <Activity className="w-4 h-4 text-amber-600 dark:text-amber-400" />
           </div>
           <div className="text-2xl font-bold text-foreground tabular-nums">{stats.avgRadius} <span className="text-sm font-normal text-muted-foreground">km</span></div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">~{(Math.PI * Math.pow(parseFloat(stats.avgRadius) || 1.5, 2)).toFixed(1)} km² per zone</div>
+          <div className="text-xs text-muted-foreground mt-0.5">~{(Math.PI * Math.pow(parseFloat(stats.avgRadius) || 1.5, 2)).toFixed(1)} km² per zone</div>
         </div>
 
         <div className="rounded-2xl border border-border/80 bg-white dark:bg-card p-4 shadow-xs">
@@ -832,7 +832,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <MapPin className="w-4 h-4 text-[#1B9157] dark:text-emerald-400" />
           </div>
           <div className="text-2xl font-bold text-foreground tabular-nums">{stats.uniqueApiaries}</div>
-          <div className="text-[11px] text-muted-foreground mt-0.5">Connected apiary yards</div>
+          <div className="text-xs text-muted-foreground mt-0.5">Connected apiary yards</div>
         </div>
       </div>
 
@@ -867,7 +867,7 @@ Zone Notes: ${draft.notes || "None"}`;
                 <span>BeeGPT Floral & Forage Intelligence</span>
               </div>
               {aiStreaming && (
-                <span className="flex items-center gap-1.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-300">
+                <span className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 dark:text-emerald-300">
                   <Loader2 className="w-3 h-3 animate-spin" />
                   Generating botanical advice...
                 </span>
@@ -883,7 +883,7 @@ Zone Notes: ${draft.notes || "None"}`;
                     setAiPrompt(prompt);
                     void runAiAdvisor(prompt);
                   }}
-                  className="px-3 py-1 rounded-full text-[11px] border border-emerald-300/90 dark:border-emerald-700/60 bg-white dark:bg-emerald-900/40 hover:bg-emerald-100/90 dark:hover:bg-emerald-800/60 text-emerald-950 dark:text-emerald-100 font-semibold shadow-xs transition-all active:scale-95"
+                  className="px-3 py-1 rounded-full text-xs border border-emerald-300/90 dark:border-emerald-700/60 bg-white dark:bg-emerald-900/40 hover:bg-emerald-100/90 dark:hover:bg-emerald-800/60 text-emerald-950 dark:text-emerald-100 font-semibold shadow-xs transition-all active:scale-95"
                 >
                   {prompt}
                 </button>
@@ -917,7 +917,7 @@ Zone Notes: ${draft.notes || "None"}`;
 
             {aiText && (
               <div className="mt-2 p-3.5 rounded-xl bg-white dark:bg-background/90 border border-emerald-200 dark:border-emerald-800/50 text-xs space-y-2 shadow-sm">
-                <div className="flex items-center justify-between text-[11px] text-muted-foreground border-b border-border/40 pb-1.5">
+                <div className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/40 pb-1.5">
                   <span className="font-bold text-emerald-950 dark:text-emerald-300">Field Advice & Calculations</span>
                   <button
                     type="button"
@@ -1002,7 +1002,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <div className="space-y-1 md:col-span-2">
               <div className="flex items-center justify-between">
                 <label className="font-medium text-foreground">Flora Species / Dominant Crop *</label>
-                <span className="text-[11px] text-muted-foreground">Select preset or type custom</span>
+                <span className="text-xs text-muted-foreground">Select preset or type custom</span>
               </div>
               <input
                 type="text"
@@ -1018,7 +1018,7 @@ Zone Notes: ${draft.notes || "None"}`;
                     type="button"
                     onClick={() => setDraft((prev) => ({ ...prev, flora_type: preset }))}
                     className={cn(
-                      "px-2 py-0.5 rounded text-[11px] border transition-colors",
+                      "px-2 py-0.5 rounded text-xs border transition-colors",
                       draft.flora_type === preset
                         ? "bg-emerald-100 dark:bg-emerald-900/50 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-bold"
                         : "bg-muted/40 border-border/50 text-muted-foreground hover:text-foreground"
@@ -1084,7 +1084,7 @@ Zone Notes: ${draft.notes || "None"}`;
                   <button
                     type="button"
                     onClick={handleUseCurrentLocation}
-                    className="text-[11px] text-emerald-400 hover:underline flex items-center gap-1"
+                    className="text-xs text-emerald-400 hover:underline flex items-center gap-1"
                   >
                     <Compass className="w-3 h-3" />
                     Use Device GPS
@@ -1092,7 +1092,7 @@ Zone Notes: ${draft.notes || "None"}`;
                   <button
                     type="button"
                     onClick={copyApiaryCoords}
-                    className="text-[11px] text-muted-foreground hover:text-foreground flex items-center gap-1"
+                    className="text-xs text-muted-foreground hover:text-foreground flex items-center gap-1"
                   >
                     <MapPin className="w-3 h-3" />
                     Copy Apiary
@@ -1162,7 +1162,7 @@ Zone Notes: ${draft.notes || "None"}`;
             <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
               <MapPin className="w-3.5 h-3.5 text-emerald-600" />
               <span>Your Apiaries & Linked Flora</span>
-              <span className="text-[11px] font-normal text-muted-foreground">
+              <span className="text-xs font-normal text-muted-foreground">
                 (Click an apiary to filter or add/control its forage zones)
               </span>
             </div>
@@ -1170,7 +1170,7 @@ Zone Notes: ${draft.notes || "None"}`;
               <button
                 type="button"
                 onClick={() => setApiaryFilter("all")}
-                className="text-[11px] font-semibold text-emerald-700 hover:underline"
+                className="text-xs font-semibold text-emerald-700 hover:underline"
               >
                 Show All Apiaries
               </button>
@@ -1199,13 +1199,13 @@ Zone Notes: ${draft.notes || "None"}`;
                   >
                     <span className="font-semibold text-foreground">{ap.name}</span>
                     {floraList.length > 0 && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-medium text-emerald-800">
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2 py-0.5 text-xs font-medium text-emerald-800">
                         <Flower2 className="w-2.5 h-2.5" />
                         {floraList.slice(0, 2).join(", ")}
                         {floraList.length > 2 ? ` +${floraList.length - 2}` : ""}
                       </span>
                     )}
-                    <span className="text-[10px] text-muted-foreground">
+                    <span className="text-xs text-muted-foreground">
                       ({apZonesCount})
                     </span>
                   </button>
@@ -1267,13 +1267,13 @@ Zone Notes: ${draft.notes || "None"}`;
 
         {/* Filter Pills */}
         <div className="flex flex-wrap items-center gap-1.5 text-xs">
-          <span className="text-muted-foreground text-[11px] font-medium mr-1">Flora:</span>
+          <span className="text-muted-foreground text-xs font-medium mr-1">Flora:</span>
           {dynamicFloraFilters.map((sp) => (
             <button
               key={sp}
               onClick={() => setSpeciesFilter(sp)}
               className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] border transition-colors",
+                "px-2.5 py-1 rounded-full text-xs border transition-colors",
                 speciesFilter === sp
                   ? "bg-emerald-100 dark:bg-emerald-900/50 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-bold"
                   : "bg-card/60 border-border/60 text-muted-foreground hover:border-emerald-500/40"
@@ -1283,7 +1283,7 @@ Zone Notes: ${draft.notes || "None"}`;
             </button>
           ))}
 
-          <span className="text-muted-foreground text-[11px] font-medium ml-2 mr-1">Density:</span>
+          <span className="text-muted-foreground text-xs font-medium ml-2 mr-1">Density:</span>
           {[
             { id: "all", label: "All" },
             { id: "high", label: "High (≥70%)" },
@@ -1294,7 +1294,7 @@ Zone Notes: ${draft.notes || "None"}`;
               key={d.id}
               onClick={() => setDensityFilter(d.id)}
               className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] border transition-colors",
+                "px-2.5 py-1 rounded-full text-xs border transition-colors",
                 densityFilter === d.id
                   ? "bg-emerald-100 dark:bg-emerald-900/50 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-bold"
                   : "bg-card/60 border-border/60 text-muted-foreground hover:border-emerald-500/40"
@@ -1304,13 +1304,13 @@ Zone Notes: ${draft.notes || "None"}`;
             </button>
           ))}
 
-          <span className="text-muted-foreground text-[11px] font-medium ml-2 mr-1">Season:</span>
+          <span className="text-muted-foreground text-xs font-medium ml-2 mr-1">Season:</span>
           {["all", "Current Bloom Peak", "Wet Season Flow (Apr - Jun)", "Dry Season Dearth Forage"].map((s) => (
             <button
               key={s}
               onClick={() => setSeasonFilter(s)}
               className={cn(
-                "px-2.5 py-1 rounded-full text-[11px] border transition-colors",
+                "px-2.5 py-1 rounded-full text-xs border transition-colors",
                 seasonFilter === s
                   ? "bg-emerald-100 dark:bg-emerald-900/50 border-emerald-500 text-emerald-950 dark:text-emerald-100 font-bold"
                   : "bg-card/60 border-border/60 text-muted-foreground hover:border-emerald-500/40"
@@ -1406,7 +1406,7 @@ Zone Notes: ${draft.notes || "None"}`;
 
                 {/* Density Bar */}
                 <div className="space-y-1">
-                  <div className="flex justify-between text-[11px] text-muted-foreground">
+                  <div className="flex justify-between text-xs text-muted-foreground">
                     <span>Floral Abundance Meter</span>
                     <span className="font-medium text-foreground">{((zone.density_score ?? 0.5) * 100).toFixed(0)}%</span>
                   </div>
@@ -1419,7 +1419,7 @@ Zone Notes: ${draft.notes || "None"}`;
                 </div>
 
                 {/* Details Badges */}
-                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                <div className="flex flex-wrap gap-1.5 text-xs">
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-muted/60 text-muted-foreground border border-border/40">
                     <Activity className="w-3 h-3 text-amber-400" />
                     {radius} km radius (~{areaKm2} km²)
@@ -1442,7 +1442,7 @@ Zone Notes: ${draft.notes || "None"}`;
 
                 {/* Coordinates & Map Link */}
                 {zone.latitude && zone.longitude && (
-                  <div className="flex items-center justify-between text-[11px] bg-muted/30 px-3 py-1.5 rounded-lg border border-border/40 text-muted-foreground">
+                  <div className="flex items-center justify-between text-xs bg-muted/30 px-3 py-1.5 rounded-lg border border-border/40 text-muted-foreground">
                     <span className="flex items-center gap-1 font-mono">
                       <Compass className="w-3 h-3 text-emerald-400" />
                       {zone.latitude.toFixed(4)}, {zone.longitude.toFixed(4)}
@@ -1483,7 +1483,7 @@ Zone Notes: ${draft.notes || "None"}`;
                   <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/40 bg-emerald-50/70 dark:bg-emerald-950/20 p-2.5 text-xs space-y-1.5">
                     <button
                       onClick={() => setExpandedZoneAi((prev) => ({ ...prev, [zone.id]: !prev[zone.id] }))}
-                      className="w-full flex items-center justify-between text-emerald-900 dark:text-emerald-300 font-bold text-[11px]"
+                      className="w-full flex items-center justify-between text-emerald-900 dark:text-emerald-300 font-bold text-xs"
                     >
                       <span className="flex items-center gap-1">
                         <Sparkles className="w-3 h-3" />
@@ -1545,7 +1545,7 @@ Zone Notes: ${draft.notes || "None"}`;
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm overflow-y-auto p-4 sm:p-6 lg:p-8">
       <div className="min-h-full flex items-start justify-center">
-        <div className="w-full max-w-7xl bg-card border border-border/80 rounded-3xl p-6 sm:p-8 shadow-2xl">
+        <div className="w-full max-w-7xl bg-card border border-border/80 rounded-2xl p-6 sm:p-8 shadow-2xl">
           {content}
         </div>
       </div>

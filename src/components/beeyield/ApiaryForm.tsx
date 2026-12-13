@@ -124,36 +124,36 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-5">
                     <div className="space-y-2">
-                        <Label className="text-[11px] font-bold text-muted-foreground/70 ml-2">Site Identifier*</Label>
+                        <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Site Identifier*</Label>
                         <Input
                             value={formData.name}
                             onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                             placeholder="Acacia Valley 01"
-                            className={cn(glass.input, "px-4 h-10 text-[11px] font-bold tracking-wider w-full")}
+                            className={cn(glass.input, "px-4 h-10 text-xs font-bold tracking-wider w-full")}
                         />
                     </div>
 
                     <div className="space-y-2">
                         <Label className="text-xs font-semibold text-muted-foreground ml-2">Placement</Label>
                         <Select value={formData.type} onValueChange={(val) => setFormData({ ...formData, type: val })}>
-                            <SelectTrigger className="h-10 border-border/ bg-white px-4 rounded-xl font-bold text-[11px] transition-all hover:border-border/ focus:ring-0 w-full">
+                            <SelectTrigger className="h-10 border-border/ bg-white px-4 rounded-xl font-bold text-xs transition-all hover:border-border/ focus:ring-0 w-full">
                                 <div className="flex items-center gap-3">
                                     <Target className="w-3.5 h-3.5 text-[#F4D03F]" />
                                     <SelectValue placeholder="Select type" />
                                 </div>
                             </SelectTrigger>
                             <SelectContent className="bg-muted/ backdrop-blur-md border-border/ rounded-xl overflow-hidden shadow-2xl">
-                                <SelectItem value="permanent" className="text-[11px] font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Permanent Site</SelectItem>
-                                <SelectItem value="migratory" className="text-[11px] font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Migratory Site</SelectItem>
-                                <SelectItem value="breeding" className="text-[11px] font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Breeding Site</SelectItem>
-                                <SelectItem value="quarantine" className="text-[11px] font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Isolation Site</SelectItem>
+                                <SelectItem value="permanent" className="text-xs font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Permanent Site</SelectItem>
+                                <SelectItem value="migratory" className="text-xs font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Migratory Site</SelectItem>
+                                <SelectItem value="breeding" className="text-xs font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Breeding Site</SelectItem>
+                                <SelectItem value="quarantine" className="text-xs font-bold focus:bg-[#F4D03F]/10 focus:text-foreground">Isolation Site</SelectItem>
                             </SelectContent>
                         </Select>
                     </div>
 
                     <div className="grid grid-cols-2 gap-4">
                         <div className="space-y-2">
-                            <Label className="text-[11px] font-bold text-muted-foreground/70 ml-2">Unit Capacity</Label>
+                            <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Unit Capacity</Label>
                             <div className="relative">
                                 <Hexagon className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#F4D03F]/40" />
                                 <Input
@@ -161,12 +161,12 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                     value={formData.expected_hives || ''}
                                     onChange={(e) => setFormData({ ...formData, expected_hives: parseInt(e.target.value) || 0 })}
                                     placeholder="0"
-                                    className="h-10 pl-10 font-bold text-[11px] bg-white border-border/ rounded-xl tabular-nums w-full"
+                                    className="h-10 pl-10 font-bold text-xs bg-white border-border/ rounded-xl tabular-nums w-full"
                                 />
                             </div>
                         </div>
                         <div className="space-y-2">
-                            <Label className="text-[11px] font-bold text-muted-foreground/70 ml-2">Area (AC)</Label>
+                            <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Area (AC)</Label>
                             <div className="relative">
                                 <Sprout className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-[#1B9157]/40" />
                                 <Input
@@ -175,7 +175,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                     value={formData.size_acres || ''}
                                     onChange={(e) => setFormData({ ...formData, size_acres: parseFloat(e.target.value) || 0 })}
                                     placeholder="0.0"
-                                    className="h-10 pl-10 font-bold text-[11px] bg-white border-border/ rounded-xl tabular-nums w-full"
+                                    className="h-10 pl-10 font-bold text-xs bg-white border-border/ rounded-xl tabular-nums w-full"
                                 />
                             </div>
                         </div>
@@ -226,7 +226,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                     <Popup className="font-bold border-none shadow-xl rounded-xl">
                                         <div className="p-2 text-center">
                                             <p className="text-xs font-bold text-[#1B9157]">Deployment Pivot</p>
-                                            <p className="text-[11px] text-muted-foreground/70">Drag to exact hive site</p>
+                                            <p className="text-xs text-muted-foreground/70">Drag to exact hive site</p>
                                         </div>
                                     </Popup>
                                 </Marker>
@@ -237,7 +237,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                     <div className="relative flex-1">
                                         <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-3 h-3 text-muted-foreground/70" />
                                         <input 
-                                            className="w-full bg-muted/ backdrop-blur-md border border-border/ rounded-lg py-1.5 pl-8 pr-3 text-[11px] font-bold shadow-lg focus:outline-none focus:ring-2 focus:ring-[#F4D03F]/20 transition-all"
+                                            className="w-full bg-muted/ backdrop-blur-md border border-border/ rounded-lg py-1.5 pl-8 pr-3 text-xs font-bold shadow-lg focus:outline-none focus:ring-2 focus:ring-[#F4D03F]/20 transition-all"
                                             placeholder="Search exact location..."
                                             value={searchQuery}
                                             onChange={(e) => setSearchQuery(e.target.value)}
@@ -249,7 +249,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                     <button
                                         onClick={handleSearch}
                                         disabled={isSearching}
-                                        className="px-3 bg-[#F4D03F] text-foreground rounded-lg text-[11px] font-bold shadow-lg hover:bg-[#E5C335] transition-all disabled:opacity-50 flex items-center gap-1.5"
+                                        className="px-3 bg-[#F4D03F] text-foreground rounded-lg text-xs font-bold shadow-lg hover:bg-[#E5C335] transition-all disabled:opacity-50 flex items-center gap-1.5"
                                     >
                                         {isSearching ? <RefreshCw className="w-2.5 h-2.5 animate-spin" /> : <Search className="w-2.5 h-2.5" />}
                                         SEARCH
@@ -260,7 +260,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                         
                         <div className="grid grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-bold text-muted-foreground/70 ml-1 uppercase">Latitude</Label>
+                                <Label className="text-xs font-bold text-muted-foreground/70 ml-1 uppercase">Latitude</Label>
                                 <Input 
                                     type="number"
                                     step="any"
@@ -270,7 +270,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
                                 />
                             </div>
                             <div className="space-y-1">
-                                <Label className="text-[11px] font-bold text-muted-foreground/70 ml-1 uppercase">Longitude</Label>
+                                <Label className="text-xs font-bold text-muted-foreground/70 ml-1 uppercase">Longitude</Label>
                                 <Input 
                                     type="number"
                                     step="any"
@@ -285,7 +285,7 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
             </div>
 
             <div className="space-y-2">
-                <Label className="text-[11px] font-bold text-muted-foreground/70 ml-2">Operational Notes</Label>
+                <Label className="text-xs font-bold text-muted-foreground/70 ml-2">Operational Notes</Label>
                 <Textarea
                     value={formData.notes}
                     onChange={(e) => setFormData({ ...formData, notes: e.target.value })}
@@ -297,14 +297,14 @@ export const ApiaryForm: React.FC<ApiaryFormProps> = ({ apiary, onSuccess, onCan
             <div className="flex justify-end gap-3 pt-6 border-t border-border/">
                 <button
                     onClick={onCancel}
-                    className={cn(glass.btnSecondary, "h-11 px-6 text-[11px] font-bold")}
+                    className={cn(glass.btnSecondary, "h-11 px-6 text-xs font-bold")}
                 >
                     Discard_Draft
                 </button>
                 <button
                     onClick={handleSubmit}
                     disabled={isPending}
-                    className={cn(glass.btnPrimary, "h-11 px-10 text-[11px] font-bold shadow-xl shadow-[#F4D03F]/10")}
+                    className={cn(glass.btnPrimary, "h-11 px-10 text-xs font-bold shadow-xl shadow-[#F4D03F]/10")}
                 >
                     {isPending ? (
                         <RefreshCw className="w-4 h-4 animate-spin mr-2" />

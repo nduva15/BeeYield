@@ -277,7 +277,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                             <FileBarChart className="w-5 h-5" />
                         </div>
                         <div>
-                            <h1 className="font-display text-2xl font-bold text-foreground">
+                            <h1 className="font-sans text-2xl font-bold text-foreground">
                                 Reports <span className="text-amber-500">& Exports</span>
                             </h1>
                             <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
@@ -285,7 +285,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                 {user?.email && (
                                     <>
                                         <span>•</span>
-                                        <span className="font-mono text-[11px] text-foreground/80">{user.email}</span>
+                                        <span className="font-mono text-xs text-foreground/80">{user.email}</span>
                                     </>
                                 )}
                             </p>
@@ -324,40 +324,40 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                     <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-amber-500/50 transition-all">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Total exports</span>
+                            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Total exports</span>
                             <FileSpreadsheet className="w-4 h-4 text-amber-500" />
                         </div>
-                        <p className="mt-2 font-display text-2xl sm:text-3xl font-bold text-amber-500">
+                        <p className="mt-2 font-sans text-2xl sm:text-3xl font-bold text-amber-500">
                             {filteredReports.length}
                         </p>
                     </div>
 
                     <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-emerald-500/50 transition-all">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Active schedules</span>
+                            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Active schedules</span>
                             <Clock className="w-4 h-4 text-emerald-500" />
                         </div>
-                        <p className="mt-2 font-display text-2xl sm:text-3xl font-bold text-emerald-500">
+                        <p className="mt-2 font-sans text-2xl sm:text-3xl font-bold text-emerald-500">
                             {filteredSchedules.filter((s) => s.is_active).length}
                         </p>
                     </div>
 
                     <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-amber-500/50 transition-all">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Monitored scope</span>
+                            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Monitored scope</span>
                             <MapPin className="w-4 h-4 text-amber-500" />
                         </div>
-                        <p className="mt-2 font-display text-lg sm:text-2xl font-bold text-foreground truncate">
+                        <p className="mt-2 font-sans text-lg sm:text-2xl font-bold text-foreground truncate">
                             {apiaries.length} <span className="text-xs text-muted-foreground font-normal">apiaries</span> • {hives.length} <span className="text-xs text-muted-foreground font-normal">hives</span>
                         </p>
                     </div>
 
                     <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-blue-500/50 transition-all">
                         <div className="flex items-center justify-between">
-                            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">Export formats</span>
+                            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">Export formats</span>
                             <ShieldCheck className="w-4 h-4 text-blue-500" />
                         </div>
-                        <p className="mt-2 font-display text-xl sm:text-2xl font-bold text-blue-500">
+                        <p className="mt-2 font-sans text-xl sm:text-2xl font-bold text-blue-500">
                             PDF & XLSX
                         </p>
                     </div>
@@ -371,16 +371,16 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                         <div className="flex items-center justify-between border-b border-border pb-3">
                             <div className="flex items-center gap-2.5">
                                 <SlidersHorizontal className="w-4 h-4 text-amber-500" />
-                                <h3 className="font-display text-base font-bold text-foreground">Configure Report Generation</h3>
+                                <h3 className="font-sans text-base font-bold text-foreground">Configure Report Generation</h3>
                             </div>
-                            <span className="text-[11px] font-semibold text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full border border-border">
+                            <span className="text-xs font-semibold text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full border border-border">
                                 {selectedSections.length} sections selected
                             </span>
                         </div>
 
                         {/* Scope Presets & Inputs */}
                         <div className="space-y-3">
-                            <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                            <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                 Date Scope Window
                             </label>
                             <div className="flex flex-wrap items-center gap-2">
@@ -414,7 +414,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                         {/* Location Selectors: Apiary and Hive */}
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1.5">
-                                <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                                <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                     Apiary Location
                                 </label>
                                 <Select value={selectedPlace} onValueChange={(val) => { setSelectedPlace(val); setSelectedHive('all'); }}>
@@ -433,7 +433,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                             </div>
 
                             <div className="space-y-1.5">
-                                <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                                <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                     Target Hive
                                 </label>
                                 <Select value={selectedHive} onValueChange={setSelectedHive} disabled={availableHives.length === 0}>
@@ -454,7 +454,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
 
                         {/* Data Sections Checkboxes */}
                         <div className="space-y-2.5">
-                            <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                            <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                 Included Report Sections
                             </label>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -535,7 +535,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                             <div className="flex items-center justify-between border-b border-border pb-3">
                                 <div className="flex items-center gap-2.5">
                                     <Calendar className="w-4 h-4 text-emerald-500" />
-                                    <h3 className="font-display text-base font-bold text-foreground">
+                                    <h3 className="font-sans text-base font-bold text-foreground">
                                         {editingScheduleId ? 'Edit Recurring Schedule' : 'Automated Schedule'}
                                     </h3>
                                 </div>
@@ -550,7 +550,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
 
                             <div className="space-y-3">
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                                    <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                         Schedule Name
                                     </label>
                                     <Input
@@ -562,7 +562,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                                    <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                         Distribution Frequency
                                     </label>
                                     <Select
@@ -583,7 +583,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] uppercase font-bold tracking-wider text-muted-foreground">
+                                    <label className="text-xs uppercase font-bold tracking-wider text-muted-foreground">
                                         Recipient Email Addresses
                                     </label>
                                     <div className="relative">
@@ -630,7 +630,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                         <div className="p-4 sm:p-5 border-b border-border bg-muted/20 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                                 <FileSpreadsheet className="w-4 h-4 text-emerald-500" />
-                                <h3 className="font-display text-sm font-bold text-foreground">Generated Reports Ledger</h3>
+                                <h3 className="font-sans text-sm font-bold text-foreground">Generated Reports Ledger</h3>
                             </div>
                             <span className="text-xs font-semibold font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full border border-border">
                                 {filteredReports.length} files
@@ -648,7 +648,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                         <FileSpreadsheet className="w-5 h-5" />
                                     </div>
                                     <p className="text-xs font-bold text-foreground">No reports generated yet</p>
-                                    <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                                    <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                                         Select your parameters above and click Export to compile your first apiculture audit ledger.
                                     </p>
                                 </div>
@@ -673,7 +673,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                                             {report.report_type.replace(/_/g, ' ').toUpperCase()}
                                                         </span>
                                                         <span className={cn(
-                                                            "text-[11px] font-extrabold uppercase px-1.5 py-0.5 rounded border",
+                                                            "text-xs font-extrabold uppercase px-1.5 py-0.5 rounded border",
                                                             isPdf ? "bg-amber-500/15 border-amber-500/30 text-amber-700 dark:text-amber-300" : "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                                                         )}>
                                                             {report.file_format || (isPdf ? 'PDF' : 'XLSX')}
@@ -709,7 +709,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                         <div className="p-4 sm:p-5 border-b border-border bg-muted/20 flex items-center justify-between">
                             <div className="flex items-center gap-2.5">
                                 <Calendar className="w-4 h-4 text-amber-500" />
-                                <h3 className="font-display text-sm font-bold text-foreground">Scheduled Automated Distributions</h3>
+                                <h3 className="font-sans text-sm font-bold text-foreground">Scheduled Automated Distributions</h3>
                             </div>
                             <span className="text-xs font-semibold font-mono text-muted-foreground bg-muted/40 px-2 py-0.5 rounded-full border border-border">
                                 {filteredSchedules.length} active
@@ -727,7 +727,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                         <Calendar className="w-5 h-5" />
                                     </div>
                                     <p className="text-xs font-bold text-foreground">No recurring schedules configured</p>
-                                    <p className="text-[11px] text-muted-foreground max-w-xs mx-auto">
+                                    <p className="text-xs text-muted-foreground max-w-xs mx-auto">
                                         Use the schedule builder on the right to automate daily, weekly, or monthly delivery to your team.
                                     </p>
                                 </div>
@@ -741,7 +741,7 @@ const ReportsExportsView: React.FC<ReportsExportsViewProps> = ({ onTabChange }) 
                                             <div className="flex items-center gap-2">
                                                 <p className="text-xs font-bold text-foreground truncate">{schedule.name}</p>
                                                 <span className={cn(
-                                                    "text-[11px] font-extrabold uppercase px-2 py-0.5 rounded-full border",
+                                                    "text-xs font-extrabold uppercase px-2 py-0.5 rounded-full border",
                                                     schedule.is_active
                                                         ? "bg-emerald-500/15 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
                                                         : "bg-muted border-border text-muted-foreground"

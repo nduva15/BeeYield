@@ -267,7 +267,7 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
           <div className="flex items-center gap-3">
             <Calculator className="w-7 h-7 text-amber-500" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-sans text-2xl font-bold text-foreground">
                 Scientific Pollination Planning &amp; Bloom Synchrony
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -392,49 +392,49 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
         {/* Scientific Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4">
-            <p className="text-[11px] font-semibold uppercase text-amber-700 dark:text-amber-300">
+            <p className="text-xs font-semibold uppercase text-amber-700 dark:text-amber-300">
               Precision Stocking (≥90% Set)
             </p>
             <p className="text-2xl font-bold text-foreground mt-1">
               {proof.optimalHivesFor90Saturation} hives
             </p>
-            <p className="text-[11px] text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground font-mono">
               Intro at: {crop.introBloomPct}
             </p>
           </div>
 
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4">
-            <p className="text-[11px] font-semibold uppercase text-emerald-700 dark:text-emerald-300">
+            <p className="text-xs font-semibold uppercase text-emerald-700 dark:text-emerald-300">
               Proven Yield Lift
             </p>
             <p className="text-2xl font-bold text-foreground mt-1">
               +{proof.yieldLiftPct}%
             </p>
-            <p className="text-[11px] text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground font-mono">
               95% CI: +{proof.yieldLiftLowPct}% – +{proof.yieldLiftHighPct}%
             </p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
               Incremental Crop Mass
             </p>
             <p className="text-2xl font-bold text-foreground mt-1">
               +{proof.totalYieldGainKg.toLocaleString()} kg
             </p>
-            <p className="text-[11px] text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground font-mono">
               +${proof.grossRevenueLiftUsd.toLocaleString()} gross value
             </p>
           </div>
 
           <div className="rounded-xl border border-border bg-card p-4">
-            <p className="text-[11px] font-semibold uppercase text-muted-foreground">
+            <p className="text-xs font-semibold uppercase text-muted-foreground">
               Net Agronomic ROI
             </p>
             <p className="text-2xl font-bold text-foreground mt-1">
               {proof.netRoiRatio}×
             </p>
-            <p className="text-[11px] text-muted-foreground font-mono">
+            <p className="text-xs text-muted-foreground font-mono">
               Klein D={crop.dependencyD} · {Math.round(proof.stigmaticSaturation * 100)}% sat
             </p>
           </div>
@@ -450,7 +450,7 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
               <Sprout className="w-4 h-4 text-emerald-600" />
               Off-Season Nutritional Buffer Flora (Pre- &amp; Post-Bloom Only)
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Scientifically separated from in-bloom weeds: select hedgerow/cover species that
               nourish colonies before &amp; after {crop.name} flowering without competing during anthesis.
             </p>
@@ -477,7 +477,7 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
                     key={name}
                     type="button"
                     onClick={() => toggleBuffer(name)}
-                    className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                    className={`px-2.5 py-1 rounded-full text-xs font-semibold border transition ${
                       active
                         ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : "border-border text-muted-foreground hover:text-foreground"
@@ -501,7 +501,7 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
               notice; emergency low-toxicity applications restricted to{" "}
               <strong>22:00–04:30</strong>.
             </p>
-            <p className="text-[11px] text-muted-foreground flex items-center gap-1 pt-1">
+            <p className="text-xs text-muted-foreground flex items-center gap-1 pt-1">
               <FlaskConical className="w-3.5 h-3.5 text-amber-500" />
               {crop.citation}
             </p>

@@ -502,9 +502,9 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             <SettingsIcon className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl font-bold font-display text-foreground flex items-center gap-2">
+            <h1 className="text-xl font-bold font-sans text-foreground flex items-center gap-2">
               Apiary & System Settings
-              <span className="text-[11px] font-normal px-2 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/20">
+              <span className="text-xs font-normal px-2 py-0.5 rounded-full bg-honey/10 text-honey border border-honey/20">
                 v2.4.0
               </span>
             </h1>
@@ -550,7 +550,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
       <div className="space-y-6">
         {tab === "profile" && (
           <form onSubmit={saveProfile} className="rounded-xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-display text-lg text-honey">User Profile</h2>
+            <h2 className="font-sans text-lg text-honey">User Profile</h2>
             <p className="text-xs text-muted-foreground">Manage your operator credentials, contact info, and role assignment.</p>
 
             {/* Account Status Card */}
@@ -566,7 +566,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                       Cloud Synced
                     </span>
                   </div>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Connected as <strong className="font-semibold text-foreground">{effectiveEmail}</strong>. Profile changes synchronize with database.
                   </p>
                 </div>
@@ -730,7 +730,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
 
         {tab === "modules" && (
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-display text-lg text-honey">Active System Modules</h2>
+            <h2 className="font-sans text-lg text-honey">Active System Modules</h2>
             <p className="text-xs text-muted-foreground">Select capability groups active for your IoT devices and reporting suite.</p>
             <div className="space-y-3">
               {MODULES.map((m) => (
@@ -756,7 +756,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
 
         {tab === "alerting" && (
           <div className="rounded-xl border border-border bg-card p-5 space-y-4">
-            <h2 className="font-display text-lg text-honey">Alert Triggers & Push Delivery</h2>
+            <h2 className="font-sans text-lg text-honey">Alert Triggers & Push Delivery</h2>
             <p className="text-xs text-muted-foreground">Configure acoustic anomalies, sensor threshold excursions, and queen failure notifications.</p>
             <div className="space-y-3">
               {ALERTS.map((a) => (
@@ -783,7 +783,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
         {tab === "security" && (
           <div className="space-y-4">
             <div className="rounded-xl border border-border bg-card p-5 space-y-3">
-              <h2 className="font-display text-lg text-honey">Collaborative Access Links</h2>
+              <h2 className="font-sans text-lg text-honey">Collaborative Access Links</h2>
               <p className="text-xs text-muted-foreground">
                 Generate signed, read-only dashboard links to share yield data with agronomists or farm managers.
               </p>
@@ -814,7 +814,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             </div>
 
             <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-5 space-y-3">
-              <h2 className="font-display text-lg text-red-400">Data Erasure & Reset</h2>
+              <h2 className="font-sans text-lg text-red-400">Data Erasure & Reset</h2>
               <p className="text-xs text-muted-foreground">
                 Permanently remove your BeeYield profile and all device-scoped records on this device. This cannot be undone.
               </p>
@@ -857,7 +857,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                       Standard Access
                     </span>
                   </div>
-                  <h2 className="text-xl font-bold font-display text-foreground">Subscriptions & Commercial Billing</h2>
+                  <h2 className="text-xl font-bold font-sans text-foreground">Subscriptions & Commercial Billing</h2>
                   <p className="text-xs text-muted-foreground max-w-xl">
                     Recurring subscription plans and commercial data tiers will be configured here. All core apicultural tools, inspections, and harvest tracking modules are currently unlocked.
                   </p>
@@ -874,7 +874,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             <div className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
-                  <h3 className="text-base font-bold font-display text-foreground flex items-center gap-2">
+                  <h3 className="text-base font-bold font-sans text-foreground flex items-center gap-2">
                     <CreditCard className="w-4 h-4 text-honey" /> Payment Cards
                   </h3>
                   <p className="text-xs text-muted-foreground">
@@ -895,7 +895,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                 <div className="py-10 text-center rounded-xl border border-dashed border-border bg-background/50">
                   <CreditCard className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
                   <p className="text-xs font-medium text-foreground">No payment cards on file</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm mx-auto">
+                  <p className="text-xs text-muted-foreground mt-0.5 max-w-sm mx-auto">
                     You can add a payment card whenever you wish to purchase supplies or activate advanced services.
                   </p>
                 </div>
@@ -918,7 +918,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                             <p className="text-sm font-bold font-mono text-foreground">
                               •••• •••• •••• {c.last4}
                             </p>
-                            <p className="text-[11px] text-muted-foreground uppercase">
+                            <p className="text-xs text-muted-foreground uppercase">
                               {c.cardholderName} • Exp {c.expMonth}/{c.expYear}
                             </p>
                           </div>
@@ -940,7 +940,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                             Set as Default
                           </button>
                         ) : (
-                          <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                          <span className="text-xs text-muted-foreground flex items-center gap-1">
                             <Check className="w-3 h-3 text-honey" /> Primary method
                           </span>
                         )}
@@ -965,7 +965,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             <div className="rounded-xl border border-border bg-card p-5 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="text-base font-bold font-display text-foreground flex items-center gap-2">
+                  <h3 className="text-base font-bold font-sans text-foreground flex items-center gap-2">
                     <FileText className="w-4 h-4 text-honey" /> Invoices & Receipts
                   </h3>
                   <p className="text-xs text-muted-foreground">Download past billing statements and official tax invoices.</p>
@@ -976,14 +976,14 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                 <div className="py-10 text-center rounded-xl border border-dashed border-border bg-background/50">
                   <FileText className="w-8 h-8 text-muted-foreground/40 mx-auto mb-2" />
                   <p className="text-xs font-medium text-foreground">No invoices or receipts yet</p>
-                  <p className="text-[11px] text-muted-foreground mt-0.5 max-w-sm mx-auto">
+                  <p className="text-xs text-muted-foreground mt-0.5 max-w-sm mx-auto">
                     Statements, tax invoices, and payment receipts will be generated and archived here after commercial transactions.
                   </p>
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left">
-                    <thead className="text-[11px] uppercase tracking-wider text-muted-foreground border-b border-border">
+                    <thead className="text-xs uppercase tracking-wider text-muted-foreground border-b border-border">
                       <tr>
                         <th className="py-2.5 px-3">Date</th>
                         <th className="py-2.5 px-3">Invoice ID</th>
@@ -1038,7 +1038,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   />
                   <div>
                     <div className="flex items-center gap-2">
-                      <h2 className="text-xl font-bold font-display text-foreground">
+                      <h2 className="text-xl font-bold font-sans text-foreground">
                         About BeeYield AI
                       </h2>
                       <span className="text-xs font-bold px-2 py-0.5 rounded-full bg-honey/15 text-honey border border-honey/30">
@@ -1070,7 +1070,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                  <h3 className="font-sans text-base font-bold text-foreground flex items-center gap-2">
                     <Globe className="w-4 h-4 text-honey" />
                     Global Apiculture Benchmarks
                   </h3>
@@ -1078,7 +1078,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     Aggregated research datasets, international registries, and worldwide pollination indices
                   </p>
                 </div>
-                <span className="text-[11px] text-muted-foreground/80 font-mono hidden sm:inline-block">
+                <span className="text-xs text-muted-foreground/80 font-mono hidden sm:inline-block">
                   Verified Research Sources
                 </span>
               </div>
@@ -1097,7 +1097,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                     className="p-4 rounded-xl border border-border/80 bg-background/50 hover:bg-muted/30 transition-all text-center flex flex-col items-center justify-center group"
                   >
                     <div className="text-2xl mb-1.5 transition-transform group-hover:scale-110">{s.icon}</div>
-                    <div className="font-display text-lg font-bold text-honey tracking-tight">{s.value}</div>
+                    <div className="font-sans text-lg font-bold text-honey tracking-tight">{s.value}</div>
                     <div className="text-xs font-semibold text-foreground mt-0.5">{s.label}</div>
                     <div className="text-xs text-muted-foreground mt-0.5">{s.note}</div>
                   </div>
@@ -1108,7 +1108,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             {/* Capabilities Grid */}
             <div className="rounded-2xl border border-border bg-card p-6 space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground flex items-center gap-2">
+                <h3 className="font-sans text-base font-bold text-foreground flex items-center gap-2">
                   <Sparkles className="w-4 h-4 text-honey" />
                   Core AI Intelligence Capabilities
                 </h3>
@@ -1174,7 +1174,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
             <div className="p-5 rounded-2xl border border-honey/30 bg-honey/5 space-y-3">
               <div className="flex items-center gap-2">
                 <span className="text-base">⚡</span>
-                <h3 className="font-display text-sm font-bold text-honey">
+                <h3 className="font-sans text-sm font-bold text-honey">
                   Apiculture & Entomology Quick Facts
                 </h3>
               </div>
@@ -1233,7 +1233,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                 <div className="space-y-1 text-center sm:text-left">
                   <div className="flex items-center justify-center sm:justify-start gap-2">
                     <Heart className="w-4 h-4 text-honey" />
-                    <span className="font-display font-bold text-sm text-foreground">
+                    <span className="font-sans font-bold text-sm text-foreground">
                       From 4 Hives to 184 — The BeeYield Journey
                     </span>
                   </div>
@@ -1277,7 +1277,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   Intelligent Hives <ExternalLink className="w-3 h-3" />
                 </a>
               </div>
-              <p className="text-[11px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 BeeYield AI — Specialized exclusively in bees, honey, apiculture engineering, and precision pollination science.
               </p>
             </div>
@@ -1290,7 +1290,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
       <Dialog open={isCardModalOpen} onOpenChange={setIsCardModalOpen}>
         <DialogContent className="max-w-md p-6 bg-card border-border rounded-2xl shadow-2xl">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold font-display flex items-center gap-2 text-foreground">
+            <DialogTitle className="text-lg font-bold font-sans flex items-center gap-2 text-foreground">
               <CreditCard className="w-5 h-5 text-honey" /> Add Payment Card
             </DialogTitle>
             <DialogDescription className="text-xs text-muted-foreground">
@@ -1318,13 +1318,13 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
               </p>
               <div className="flex items-end justify-between pt-1 text-xs">
                 <div>
-                  <p className="text-[11px] uppercase tracking-wider text-neutral-400">Cardholder</p>
+                  <p className="text-xs uppercase tracking-wider text-neutral-400">Cardholder</p>
                   <p className="font-semibold tracking-wider uppercase text-neutral-200 truncate max-w-[170px]">
                     {cardholderName || "OPERATOR NAME"}
                   </p>
                 </div>
                 <div className="text-right">
-                  <p className="text-[11px] uppercase tracking-wider text-neutral-400">Expires</p>
+                  <p className="text-xs uppercase tracking-wider text-neutral-400">Expires</p>
                   <p className="font-mono font-semibold text-neutral-200">
                     {cardExp || "MM/YY"}
                   </p>

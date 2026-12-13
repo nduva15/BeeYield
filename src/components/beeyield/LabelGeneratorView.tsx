@@ -907,45 +907,45 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-2">
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-amber-500/50 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
               Total labels
             </span>
             <Tag className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="mt-2 font-display text-2xl sm:text-3xl font-bold text-amber-500">
+          <p className="mt-2 font-sans text-2xl sm:text-3xl font-bold text-amber-500">
             {savedDesigns.length}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-emerald-500/50 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
               Packaging compliance
             </span>
             <ShieldCheck className="w-4 h-4 text-emerald-500" />
           </div>
-          <p className="mt-2 font-display text-2xl sm:text-3xl font-bold text-emerald-500">
+          <p className="mt-2 font-sans text-2xl sm:text-3xl font-bold text-emerald-500">
             {design.productName && design.weight && design.batchNumber ? "100%" : "85%"}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-amber-500/50 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
               Active batch
             </span>
             <Grid className="w-4 h-4 text-amber-500" />
           </div>
-          <p className="mt-2 font-display text-lg sm:text-2xl font-bold text-foreground truncate font-mono">
+          <p className="mt-2 font-sans text-lg sm:text-2xl font-bold text-foreground truncate font-mono">
             {design.batchNumber || "BEE-2026-001"}
           </p>
         </div>
         <div className="rounded-xl border border-border bg-card p-4 shadow-sm hover:border-blue-500/50 transition-all">
           <div className="flex items-center justify-between">
-            <span className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
+            <span className="text-xs uppercase tracking-wide text-muted-foreground font-semibold">
               Print resolution
             </span>
             <Activity className="w-4 h-4 text-blue-500" />
           </div>
-          <p className="mt-2 font-display text-2xl sm:text-3xl font-bold text-blue-500">300 DPI</p>
+          <p className="mt-2 font-sans text-2xl sm:text-3xl font-bold text-blue-500">300 DPI</p>
         </div>
       </div>
 
@@ -1079,7 +1079,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                     <Calendar className="w-4 h-4 text-[#F4D03F]/70" />
                     <p className="text-[12px] font-semibold text-foreground/70">Harvest history</p>
                   </div>
-                  <Badge className="bg-muted/30 border border-border/60 text-foreground font-semibold text-[11px]">
+                  <Badge className="bg-muted/30 border border-border/60 text-foreground font-semibold text-xs">
                     {selectedHiveId ? `${filteredHarvestsByBatch.length}` : "—"}
                   </Badge>
                 </div>
@@ -1126,7 +1126,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                             <p className="text-[12px] font-semibold text-foreground truncate">
                               {label}
                             </p>
-                            <p className="text-[11px] text-muted-foreground font-medium truncate">
+                            <p className="text-xs text-muted-foreground font-medium truncate">
                               {date}
                               {kg ? ` • ${kg}` : ""}
                             </p>
@@ -1263,7 +1263,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                           <div className="flex items-start justify-between gap-3">
                             <div className="min-w-0">
                               <p className="text-xs font-semibold text-foreground/60">{row.k}</p>
-                              <p className="text-[11px] font-semibold text-foreground whitespace-pre-wrap mt-1 leading-relaxed">
+                              <p className="text-xs font-semibold text-foreground whitespace-pre-wrap mt-1 leading-relaxed">
                                 {row.v}
                               </p>
                             </div>
@@ -1283,7 +1283,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                       <div className="grid grid-cols-1 gap-3">
                         <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] font-bold text-foreground/60">
+                            <p className="text-xs font-bold text-foreground/60">
                               Tasting notes
                             </p>
                             <button
@@ -1294,7 +1294,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                                   (labelPack.tasting_notes || []).join("\n"),
                                 )
                               }
-                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-[11px] font-bold flex items-center gap-1.5"
+                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-xs font-bold flex items-center gap-1.5"
                             >
                               <Copy className="w-3 h-3" />
                               COPY
@@ -1304,7 +1304,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                             {(labelPack.tasting_notes || []).map((n, idx) => (
                               <li
                                 key={idx}
-                                className="text-[11px] font-semibold text-foreground/80"
+                                className="text-xs font-semibold text-foreground/80"
                               >
                                 - {n}
                               </li>
@@ -1314,7 +1314,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
 
                         <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] font-bold text-foreground/60">
+                            <p className="text-xs font-bold text-foreground/60">
                               Sustainability claims
                             </p>
                             <button
@@ -1325,7 +1325,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                                   (labelPack.sustainability_claims || []).join("\n"),
                                 )
                               }
-                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-[11px] font-bold flex items-center gap-1.5"
+                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-xs font-bold flex items-center gap-1.5"
                             >
                               <Copy className="w-3 h-3" />
                               COPY
@@ -1335,7 +1335,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                             {(labelPack.sustainability_claims || []).map((n, idx) => (
                               <li
                                 key={idx}
-                                className="text-[11px] font-semibold text-foreground/80"
+                                className="text-xs font-semibold text-foreground/80"
                               >
                                 - {n}
                               </li>
@@ -1345,13 +1345,13 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
 
                         <div className="rounded-xl border border-border/60 bg-muted/30 p-3">
                           <div className="flex items-center justify-between gap-3">
-                            <p className="text-[11px] font-bold text-foreground/60">Pairings</p>
+                            <p className="text-xs font-bold text-foreground/60">Pairings</p>
                             <button
                               type="button"
                               onClick={() =>
                                 copyToClipboard("Pairings", (labelPack.pairings || []).join("\n"))
                               }
-                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-[11px] font-bold flex items-center gap-1.5"
+                              className="h-7 px-2.5 rounded-lg bg-white border border-border/60 hover:border-border/60 hover:bg-[#F4D03F]/5 transition-all text-xs font-bold flex items-center gap-1.5"
                             >
                               <Copy className="w-3 h-3" />
                               COPY
@@ -1361,7 +1361,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                             {(labelPack.pairings || []).map((n, idx) => (
                               <li
                                 key={idx}
-                                className="text-[11px] font-semibold text-foreground/80"
+                                className="text-xs font-semibold text-foreground/80"
                               >
                                 - {n}
                               </li>
@@ -1435,7 +1435,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                 <h3 className={glass.sectionTitle}>Label Preview (300 DPI High Resolution)</h3>
               </div>
               <div className="flex items-center gap-2">
-                <div className="flex items-center gap-1 bg-background/60 p-1 rounded-xl border border-border/50 text-[11px] overflow-x-auto max-w-[280px] sm:max-w-none no-scrollbar">
+                <div className="flex items-center gap-1 bg-background/60 p-1 rounded-xl border border-border/50 text-xs overflow-x-auto max-w-[280px] sm:max-w-none no-scrollbar">
                   {SIZE_PRESETS.map((p) => {
                     const isSelected =
                       p.shape === "Oval"
@@ -1587,7 +1587,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                                   className="w-4 h-4"
                                   style={{ color: design.accentColor }}
                                 />
-                                <span className="text-[11px] font-bold tracking-tight">
+                                <span className="text-xs font-bold tracking-tight">
                                   BeeYield
                                 </span>
                               </div>
@@ -1624,7 +1624,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                           <p
                             className={cn(
                               "leading-relaxed opacity-75 font-medium line-clamp-2",
-                              previewWidth < 460 ? "text-[11px]" : "text-xs",
+                              previewWidth < 460 ? "text-xs" : "text-xs",
                             )}
                           >
                             {design.marketingNote}
@@ -1643,7 +1643,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                             <p className="opacity-70 truncate">
                               {design.address || design.country || "Kenyan Apiculture Reserve"}
                             </p>
-                            <div className="flex items-center gap-3 pt-0.5 text-[11px] opacity-60 font-mono font-bold">
+                            <div className="flex items-center gap-3 pt-0.5 text-xs opacity-60 font-mono font-bold">
                               {design.showBatchNumber && (
                                 <span>LOT: {design.batchNumber || "BEE-BATCH-01"}</span>
                               )}
@@ -1653,7 +1653,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
 
                           {/* Net Weight Pill */}
                           <div className="shrink-0 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-xl bg-black/5 dark:bg-white/10 border border-current/15 text-right shadow-sm">
-                            <p className="text-[11px] opacity-60 font-bold uppercase tracking-wider">
+                            <p className="text-xs opacity-60 font-bold uppercase tracking-wider">
                               Net Weight
                             </p>
                             <p
@@ -1687,7 +1687,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                               <ShieldCheck className="w-3 h-3 text-emerald-600 shrink-0" />
                               Traceability Verified
                             </span>
-                            <div className="px-1.5 py-0.5 rounded bg-neutral-900 text-amber-300 font-mono font-bold text-[11px] tracking-wide truncate border border-amber-500/40">
+                            <div className="px-1.5 py-0.5 rounded bg-neutral-900 text-amber-300 font-mono font-bold text-xs tracking-wide truncate border border-amber-500/40">
                               BATCH: {design.batchNumber || "BEE-2026-001"}
                             </div>
                           </div>
@@ -1716,7 +1716,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
 
                           {/* Scan Callout */}
                           <div className="w-full space-y-0.5">
-                            <div className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-950 font-bold text-[11px] tracking-wider uppercase border border-amber-500/30 truncate">
+                            <div className="px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-950 font-bold text-xs tracking-wider uppercase border border-amber-500/30 truncate">
                               📷 Scan To Verify
                             </div>
                             <p className="text-[6.5px] font-mono text-neutral-500 truncate">
@@ -1899,7 +1899,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                       <c.icon className={cn("w-3.5 h-3.5", c.color)} />
                       <span className="text-xs font-semibold">{c.label}</span>
                     </div>
-                    <span className={cn("text-[11px] font-bold", c.color)}>{c.status}</span>
+                    <span className={cn("text-xs font-bold", c.color)}>{c.status}</span>
                   </div>
                 ))}
               </div>
@@ -1942,7 +1942,7 @@ const LabelGeneratorView: React.FC<LabelGeneratorViewProps> = ({ onTabChange }) 
                     <div className="w-full h-1 rounded-full opacity-20 bg-current" />
                     <div className="w-2/3 h-1 rounded-full opacity-10 bg-current" />
                   </div>
-                  <p className="text-[11px] font-bold text-center truncate">{tmp.name}</p>
+                  <p className="text-xs font-bold text-center truncate">{tmp.name}</p>
                 </button>
               ))}
             </div>

@@ -65,7 +65,7 @@ export const AcousticDomainControls: React.FC<{
     runtimeStatus,
 }) => (
     <div className="rounded-xl border border-border/80 bg-muted/20 p-3 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
             <span className="font-bold text-foreground flex items-center gap-1.5">
                 <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
                 Edge v4 Domain Conditioning &amp; Provenance
@@ -144,7 +144,7 @@ export const LiveQualityCoachStrip: React.FC<{ metrics: LiveQualityMetrics | nul
                     <Radio className="w-3.5 h-3.5 animate-pulse" />
                     Live Quality Coach: {metrics.coachTip}
                 </span>
-                <span className="font-mono text-[11px] uppercase">
+                <span className="font-mono text-xs uppercase">
                     SNR {metrics.snrDb} dB · Bee {Math.round(metrics.beeBandLock * 100)}% · Clip {(metrics.clippingRatio * 100).toFixed(1)}%
                     {metrics.windWarning ? ` · Wind ${metrics.windRatio}x` : ''}
                 </span>
@@ -169,7 +169,7 @@ export const CebaTriageChecklistStrip: React.FC<{
                     Ceba AI Multi-Modal Field Triage
                 </p>
                 {crossHive && (
-                    <p className="text-[11px] text-muted-foreground flex items-center gap-1 mt-0.5">
+                    <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                         <Layers className="w-3 h-3 text-[#1B9157]" />
                         {crossHive.summary}
                     </p>
@@ -191,7 +191,7 @@ export const CebaTriageChecklistStrip: React.FC<{
                 <div key={q.id} className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="min-w-0">
                         <p className="font-semibold text-foreground">{q.question}</p>
-                        <p className="text-[11px] text-muted-foreground">{q.whyItMatters}</p>
+                        <p className="text-xs text-muted-foreground">{q.whyItMatters}</p>
                     </div>
                     <div className="flex items-center gap-1.5 shrink-0">
                         {(['Yes', 'No', 'Unsure'] as const).map((ans) => (
@@ -199,7 +199,7 @@ export const CebaTriageChecklistStrip: React.FC<{
                                 key={ans}
                                 type="button"
                                 onClick={() => onAnswer(q.id, ans)}
-                                className={`px-2.5 py-1 rounded-md border text-[11px] font-bold transition-colors ${
+                                className={`px-2.5 py-1 rounded-md border text-xs font-bold transition-colors ${
                                     answers[q.id] === ans
                                         ? 'bg-[#1B9157] text-white border-[#1B9157]'
                                         : 'bg-background border-border text-muted-foreground hover:text-foreground'
@@ -372,7 +372,7 @@ export const GroundTruthVerificationCard: React.FC<{
             {/* Live Peer-Reviewed Acoustic Biomarker & Evidence-Tier Panel */}
             <div className="rounded-lg border border-border/70 bg-muted/20 p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-foreground flex items-center gap-1.5">
+                    <span className="text-xs font-bold text-foreground flex items-center gap-1.5">
                         <ShieldCheck className="w-3.5 h-3.5 text-[#1B9157]" />
                         Peer-Reviewed Acoustic Biomarkers &amp; Evidence Tiers
                     </span>
@@ -380,28 +380,28 @@ export const GroundTruthVerificationCard: React.FC<{
                         Tier A: Acoustics · Tier B: Confounders · Tier C: Physical Check
                     </span>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
                     <div className={`rounded-lg border px-2.5 py-1.5 ${osbhAlert ? 'border-amber-500/40 bg-amber-500/10' : 'border-emerald-500/30 bg-emerald-500/5'}`}>
                         <div className="text-xs text-muted-foreground font-semibold">OSBH 500/250 Hz</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.osbh.ratio}</div>
-                        <div className="text-[11px] text-muted-foreground">{osbhAlert ? '≥0.60 queen-missing' : '<0.60 normal'}</div>
+                        <div className="text-xs text-muted-foreground">{osbhAlert ? '≥0.60 queen-missing' : '<0.60 normal'}</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${f0InRange ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
                         <div className="text-xs text-muted-foreground font-semibold">Wingbeat f0</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.fundamentalHz} Hz</div>
-                        <div className="text-[11px] text-muted-foreground">Ref 180–285 Hz</div>
+                        <div className="text-xs text-muted-foreground">Ref 180–285 Hz</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${hnrGood ? 'border-emerald-500/30 bg-emerald-500/5' : 'border-amber-500/40 bg-amber-500/10'}`}>
                         <div className="text-xs text-muted-foreground font-semibold">Harmonicity (HNR)</div>
                         <div className="font-mono font-extrabold text-foreground">{analysis.aggregate.hnrDb} dB</div>
-                        <div className="text-[11px] text-muted-foreground">{hnrGood ? '≥6 dB clear lock' : 'Noisy / broadband'}</div>
+                        <div className="text-xs text-muted-foreground">{hnrGood ? '≥6 dB clear lock' : 'Noisy / broadband'}</div>
                     </div>
                     <div className={`rounded-lg border px-2.5 py-1.5 ${analysis.piping.detected || analysis.hissing.detected ? 'border-amber-500/40 bg-amber-500/10' : 'border-border/70 bg-background/60'}`}>
                         <div className="text-xs text-muted-foreground font-semibold">Piping / Hissing</div>
                         <div className="font-mono font-extrabold text-foreground">
                             {analysis.piping.detected ? `${analysis.piping.tootingEvents}T/${analysis.piping.quackingEvents}Q` : '0'} · {analysis.hissing.events}H
                         </div>
-                        <div className="text-[11px] text-muted-foreground">Michelsen 1986 SED</div>
+                        <div className="text-xs text-muted-foreground">Michelsen 1986 SED</div>
                     </div>
                 </div>
             </div>
@@ -413,7 +413,7 @@ export const GroundTruthVerificationCard: React.FC<{
                         <h4 className="text-xs font-bold text-foreground">
                             Verify Physical Finding (Active Learning Loop)
                         </h4>
-                        <p className="text-[11px] text-muted-foreground">
+                        <p className="text-xs text-muted-foreground">
                             Label what you observed in the brood frames to calibrate future East African LOHO accuracy.
                         </p>
                     </div>
@@ -421,7 +421,7 @@ export const GroundTruthVerificationCard: React.FC<{
                 <button
                     type="button"
                     onClick={handleExportScientificReport}
-                    className="h-8 px-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-[11px] font-bold inline-flex items-center gap-1.5 transition-colors"
+                    className="h-8 px-2.5 rounded-lg border border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
                     title="Download Markdown scientific acoustic report"
                 >
                     <Download className="w-3.5 h-3.5" />
@@ -453,7 +453,7 @@ export const GroundTruthVerificationCard: React.FC<{
                         ))}
                     </div>
 
-                    <div className="flex flex-wrap gap-2 text-[11px]">
+                    <div className="flex flex-wrap gap-2 text-xs">
                         {[
                             { label: 'Queen seen', val: queenSeen, set: setQueenSeen },
                             { label: 'Day-old eggs', val: eggsSeen, set: setEggsSeen },

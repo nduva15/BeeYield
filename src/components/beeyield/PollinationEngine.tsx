@@ -257,7 +257,7 @@ const CircularGauge: React.FC<{ value: number; max: number; label: string; accen
           {Math.round(pct * 100)}%
         </text>
       </svg>
-      <p className="text-[11px] font-bold uppercase tracking-wide text-muted-foreground/70">{label}</p>
+      <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground/70">{label}</p>
     </div>
   );
 };
@@ -276,7 +276,7 @@ const Field = ({ label, children }: { label: string; children: React.ReactNode }
 const KPI = ({ label, value, highlight }: { label: string; value: string; highlight?: boolean }) => (
   <div className={`p-3 rounded-lg border ${highlight ? 'border-honey/40 bg-honey/5' : 'border-border bg-card'}`}>
     <div className="text-xs uppercase text-muted-foreground tracking-wide">{label}</div>
-    <div className={`font-display text-xl font-bold ${highlight ? 'text-honey' : 'text-foreground'}`}>{value}</div>
+    <div className={`font-sans text-xl font-bold ${highlight ? 'text-honey' : 'text-foreground'}`}>{value}</div>
   </div>
 );
 
@@ -781,29 +781,29 @@ Required sections:
           <div className="p-3 rounded-xl bg-background/60 border border-border">
             <div className="text-xs text-muted-foreground">Yield Lift</div>
             <div className="text-lg font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">+{florageCalcs.yieldUplift.toFixed(1)}%</div>
-            <div className="text-[11px] text-muted-foreground">CI +{florageCalcs.yieldLiftLowPct}–{florageCalcs.yieldLiftHighPct}%</div>
+            <div className="text-xs text-muted-foreground">CI +{florageCalcs.yieldLiftLowPct}–{florageCalcs.yieldLiftHighPct}%</div>
           </div>
           <div className="p-3 rounded-xl bg-background/60 border border-border">
             <div className="text-xs text-muted-foreground">Harvest Gain</div>
             <div className="text-lg font-bold text-foreground tabular-nums">+{florageCalcs.totalYieldGainKg.toLocaleString()} kg</div>
-            <div className="text-[11px] text-muted-foreground">+${florageCalcs.grossRevenueLiftUsd.toLocaleString()}</div>
+            <div className="text-xs text-muted-foreground">+${florageCalcs.grossRevenueLiftUsd.toLocaleString()}</div>
           </div>
           <div className="p-3 rounded-xl bg-background/60 border border-border">
             <div className="text-xs text-muted-foreground">Saturation</div>
             <div className="text-lg font-bold text-foreground tabular-nums">{Math.round(florageCalcs.expectedSet * 100)}%</div>
-            <div className="text-[11px] text-muted-foreground">{florageCalcs.realizedVisitsPerFlower} / {florageCalcs.visitsFor95Set} visits</div>
+            <div className="text-xs text-muted-foreground">{florageCalcs.realizedVisitsPerFlower} / {florageCalcs.visitsFor95Set} visits</div>
           </div>
           <div className="p-3 rounded-xl bg-background/60 border border-border">
             <div className="text-xs text-muted-foreground">Bloom Sync</div>
             <div className={cn("text-lg font-bold tabular-nums", phenologyEval.syncStatus === 'optimal' ? 'text-emerald-600' : phenologyEval.syncStatus === 'moderate' ? 'text-amber-600' : 'text-red-600')}>
               {florageCalcs.syncPct}%
             </div>
-            <div className="text-[11px] text-muted-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h</div>
+            <div className="text-xs text-muted-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h</div>
           </div>
           <div className="p-3 rounded-xl bg-background/60 border border-border col-span-2 lg:col-span-1">
             <div className="text-xs text-muted-foreground">90% Stocking</div>
             <div className="text-lg font-bold text-foreground tabular-nums">{florageCalcs.precisionHives} hives</div>
-            <div className="text-[11px] text-muted-foreground">ROI {florageCalcs.netRoiRatio.toFixed(1)}×</div>
+            <div className="text-xs text-muted-foreground">ROI {florageCalcs.netRoiRatio.toFixed(1)}×</div>
           </div>
         </div>
       </div>
@@ -953,7 +953,7 @@ Required sections:
                     key={f.name}
                     onClick={() => toggleFlorage(f.name)}
                     className={cn(
-                      'px-2.5 py-1 rounded-full text-[11px] border transition-all',
+                      'px-2.5 py-1 rounded-full text-xs border transition-all',
                       selectedFlorage.includes(f.name)
                         ? 'bg-honey/20 border-honey text-honey font-semibold'
                         : 'border-border text-muted-foreground hover:border-primary/50'
@@ -1228,7 +1228,7 @@ Required sections:
           <div className="flex items-center gap-3">
             <Target className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Pollination Planning</h1>
+              <h1 className="font-sans text-2xl font-bold text-honey">Pollination Planning</h1>
               <p className="text-xs text-muted-foreground">Florage-weighted precision model · scenario comparison · AI deployment plan</p>
             </div>
           </div>

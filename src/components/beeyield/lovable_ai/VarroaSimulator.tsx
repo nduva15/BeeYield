@@ -126,7 +126,7 @@ export default function VarroaSimulator({
             <Microscope className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-display text-xl sm:text-2xl font-bold text-foreground">
+            <h1 className="font-sans text-xl sm:text-2xl font-bold text-foreground">
               Varroa <span className="text-honey">Simulator</span>
             </h1>
             <p className="text-xs text-muted-foreground">
@@ -135,7 +135,7 @@ export default function VarroaSimulator({
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-2 self-end sm:self-auto">
-          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-[11px] font-semibold">
+          <span className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 text-xs font-semibold">
             <ShieldCheck className="w-3.5 h-3.5" />
             Synced to Pollination Health Gate
           </span>
@@ -204,7 +204,7 @@ export default function VarroaSimulator({
       {mode !== "scenario" && (
         <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="font-display text-sm font-bold text-foreground">Treatment events</h3>
+            <h3 className="font-sans text-sm font-bold text-foreground">Treatment events</h3>
             <div className="flex items-center gap-2">
               <button
                 onClick={addTreatment}
@@ -289,7 +289,7 @@ function DetView({ data, treatments }: { data: { day: number; mites: number; loa
     <div className="space-y-4">
       <KPIs peak={peak} finalMites={data[data.length - 1].mites} finalBees={data[data.length - 1].bees} treatments={treatments.length} />
       <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-display text-sm font-bold text-foreground mb-3">Mite & bee population (logistic)</h3>
+        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite & bee population (logistic)</h3>
         <div className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height={300}>
             <AreaChart data={data}>
@@ -306,7 +306,7 @@ function DetView({ data, treatments }: { data: { day: number; mites: number; loa
         </div>
       </div>
       <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-display text-sm font-bold text-foreground mb-3">Mite load % (3% threshold = treat)</h3>
+        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite load % (3% threshold = treat)</h3>
         <div className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height={220}>
             <LineChart data={data}>
@@ -329,7 +329,7 @@ function StoView({ data, treatments }: { data: { day: number; mites: number; loa
     <div className="space-y-4">
       <KPIs peak={peak} finalMites={data[data.length - 1].mites} finalBees={data[data.length - 1].bees} treatments={treatments.length} />
       <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-display text-sm font-bold text-foreground mb-3">Stochastic mite trajectory</h3>
+        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Stochastic mite trajectory</h3>
         <div className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={data}>
@@ -363,7 +363,7 @@ function ScenarioView({ results }: { results: { name: string; data: { day: numbe
   return (
     <div className="space-y-4">
       <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-display text-sm font-bold text-foreground mb-3">Mite load % — 3 strategies overlaid</h3>
+        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Mite load % — 3 strategies overlaid</h3>
         <div className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height={300}>
             <LineChart data={merged}>
@@ -380,7 +380,7 @@ function ScenarioView({ results }: { results: { name: string; data: { day: numbe
         </div>
       </div>
       <div className="p-4 sm:p-5 rounded-2xl border border-border/70 bg-card/60 shadow-sm overflow-hidden">
-        <h3 className="font-display text-sm font-bold text-foreground mb-3">Outcome comparison</h3>
+        <h3 className="font-sans text-sm font-bold text-foreground mb-3">Outcome comparison</h3>
         <div className="w-full min-w-0 overflow-hidden">
           <ResponsiveContainer width="100%" height={220}>
             <BarChart data={summary}>
@@ -419,7 +419,7 @@ function Kpi({ label, value, accent }: { label: string; value: string | number; 
   return (
     <div className="p-4 rounded-2xl border border-border/70 bg-card/60 shadow-sm">
       <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</div>
-      <div className={`text-2xl font-display font-bold mt-1 ${cls}`}>{value}</div>
+      <div className={`text-2xl font-sans font-bold mt-1 ${cls}`}>{value}</div>
     </div>
   );
 }

@@ -414,7 +414,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             align="start"
             sideOffset={8}
             collisionPadding={8}
-            className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-3xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-2xl text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 touch-pan-y"
+            className="w-[min(calc(100vw-16px),340px)] sm:w-84 max-h-[75vh] overflow-y-auto rounded-2xl border border-stone-200/90 dark:border-stone-800 p-3 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-2xl text-stone-900 dark:text-stone-100 z-[120] custom-scrollbar ring-1 ring-black/5 dark:ring-white/5 animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 touch-pan-y"
           >
             {/* Search tools input */}
             <div className="p-1 mb-2.5 border-b border-stone-100 dark:border-stone-800/80">
@@ -528,7 +528,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             type="button"
             onClick={() => handleTabSelect("hive-health")}
             className={cn(
-              "hidden 2xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-[11px] font-semibold transition-colors cursor-pointer",
+              "hidden 2xl:inline-flex items-center gap-1.5 h-9 px-2.5 rounded-xl border text-xs font-semibold transition-colors cursor-pointer",
               !workspace.online
                 ? "bg-rose-500/10 border-rose-500/30 text-rose-700 dark:text-rose-300"
                 : workspace.systemStatus?.vision.onnx_deployed || workspace.systemStatus?.acoustic.checkpoint_loaded
@@ -562,7 +562,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
         >
           <Search className="w-4 h-4 text-stone-400 shrink-0" />
           <span className="text-xs text-stone-400 flex-1 truncate">Quick jump...</span>
-          <kbd className="text-[10px] font-mono text-stone-500 bg-stone-200/70 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
+          <kbd className="text-xs font-mono text-stone-500 bg-stone-200/70 dark:bg-stone-800 px-1.5 py-0.5 rounded border border-stone-300/60 dark:border-stone-700">
             ⌘K
           </kbd>
         </button>
@@ -622,7 +622,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                       className="w-full h-full object-cover rounded-[10px]"
                     />
                   ) : (
-                    <div className="w-full h-full rounded-[10px] flex items-center justify-center bg-amber-500 text-white font-bold text-[11px]">
+                    <div className="w-full h-full rounded-[10px] flex items-center justify-center bg-amber-500 text-white font-bold text-xs">
                       {userName.charAt(0).toUpperCase()}
                     </div>
                   )}
@@ -640,7 +640,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             align="end"
             sideOffset={8}
             collisionPadding={8}
-            className="w-[min(calc(100vw-16px),320px)] rounded-3xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
+            className="w-[min(calc(100vw-16px),320px)] rounded-2xl border border-stone-200/90 dark:border-stone-800 p-2.5 shadow-2xl bg-white/98 dark:bg-[#181512]/98 backdrop-blur-md text-stone-900 dark:text-stone-100 z-[120] animate-in fade-in-0 zoom-in-95 data-[side=bottom]:slide-in-from-top-2 ring-1 ring-black/5 dark:ring-white/5"
           >
             {/* User Identity Header Card */}
             <div className="p-3 mb-2 rounded-2xl bg-gradient-to-br from-amber-500/10 via-amber-500/5 to-transparent border border-amber-500/20 dark:border-amber-500/15">
@@ -679,11 +679,11 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                     <p className="text-xs sm:text-sm font-bold text-stone-900 dark:text-white truncate">
                       {userFullName || userName}
                     </p>
-                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-[11px] font-bold uppercase tracking-wider">
+                    <span className="px-1.5 py-0.5 rounded-full bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold uppercase tracking-wider">
                       Owner
                     </span>
                   </div>
-                  <p className="text-[11px] text-stone-500 dark:text-stone-400 truncate mt-0.5">
+                  <p className="text-xs text-stone-500 dark:text-stone-400 truncate mt-0.5">
                     {userEmail || "Verified Apiary Owner"}
                   </p>
                 </div>
@@ -788,7 +788,7 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
               {/* Quick Appearance / Theme Toggle item */}
               <div className="px-3 py-2 text-xs flex items-center justify-between rounded-2xl bg-stone-50 dark:bg-stone-900/60 border border-stone-200/60 dark:border-stone-800/80 my-1">
-                <span className="text-[11px] font-medium text-stone-600 dark:text-stone-400 flex items-center gap-2">
+                <span className="text-xs font-medium text-stone-600 dark:text-stone-400 flex items-center gap-2">
                   {theme === "dark" ? (
                     <Moon className="w-3.5 h-3.5 text-amber-400" />
                   ) : (

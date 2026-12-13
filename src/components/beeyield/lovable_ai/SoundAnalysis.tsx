@@ -171,7 +171,7 @@ function ModelCard() {
       <summary className="cursor-pointer text-xs font-semibold text-honey flex items-center gap-1.5">
         <Cpu className="w-3.5 h-3.5" /> Model card &amp; how the confidence score is computed
       </summary>
-      <div className="mt-3 space-y-3 text-[11px] text-muted-foreground">
+      <div className="mt-3 space-y-3 text-xs text-muted-foreground">
         <div className="grid sm:grid-cols-2 gap-2">
           {[
             ["Model", MODEL_META.name],
@@ -742,7 +742,7 @@ export default function SoundAnalysis({
           <div className="flex items-center gap-3">
             <AudioWaveform className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Sound Analysis</h1>
+              <h1 className="font-sans text-2xl font-bold text-honey">Sound Analysis</h1>
               <p className="text-xs text-muted-foreground">
                 On-device bee-sound health &amp; disease detection
               </p>
@@ -765,7 +765,7 @@ export default function SoundAnalysis({
                   <button
                     type="button"
                     onClick={() => setIsCustomHive(false)}
-                    className="text-[11px] text-honey hover:underline"
+                    className="text-xs text-honey hover:underline"
                   >
                     Select from hives
                   </button>
@@ -773,7 +773,7 @@ export default function SoundAnalysis({
                   <button
                     type="button"
                     onClick={() => setIsCustomHive(true)}
-                    className="text-[11px] text-muted-foreground hover:text-foreground underline decoration-dotted"
+                    className="text-xs text-muted-foreground hover:text-foreground underline decoration-dotted"
                   >
                     Custom code
                   </button>
@@ -814,7 +814,7 @@ export default function SoundAnalysis({
               )}
             </div>
             <div className="ml-auto flex items-center gap-2">
-              <span className={`px-2.5 py-1 rounded-full text-[11px] border ${recording ? "text-red-400 border-red-500/40 bg-red-500/10" : analyzing ? "text-honey border-honey/40 bg-honey/10" : "text-muted-foreground border-border"}`}>
+              <span className={`px-2.5 py-1 rounded-full text-xs border ${recording ? "text-red-400 border-red-500/40 bg-red-500/10" : analyzing ? "text-honey border-honey/40 bg-honey/10" : "text-muted-foreground border-border"}`}>
                 {recording ? `Recording ${elapsed}s` : analyzing ? "Analysing off-thread…" : result ? "Scan complete" : "Scanner standby"}
               </span>
               {pendingOfflineCount > 0 && user?.id && (
@@ -833,7 +833,7 @@ export default function SoundAnalysis({
                       toast.info("Still offline — queued items will sync automatically");
                     }
                   }}
-                  className="px-2.5 py-1 rounded-full text-[11px] font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
+                  className="px-2.5 py-1 rounded-full text-xs font-semibold border border-amber-500/40 bg-amber-500/10 text-amber-600 dark:text-amber-300 hover:bg-amber-500/20 transition-colors"
                 >
                   {syncingOffline ? "Syncing…" : `${pendingOfflineCount} offline queued · Sync`}
                 </button>
@@ -880,7 +880,7 @@ export default function SoundAnalysis({
               onChange={(e) => { const f = e.target.files?.[0]; if (f) void runAnalysis(f); e.target.value = ""; }} />
             {analyzing && <span className="text-xs text-muted-foreground flex items-center gap-1.5"><Loader2 className="w-3.5 h-3.5 animate-spin" /> Running DSP chain…</span>}
           </div>
-          <p className="mt-3 text-[11px] text-muted-foreground">
+          <p className="mt-3 text-xs text-muted-foreground">
             Record 10–30 s at the hive entrance with the phone 10 cm from the flight board. Zero-phase 100 Hz–8 kHz bandpass,
             STFT (1024/256) Welch PSD, YIN harmonic pitch &amp; HNR, and harmonic overtone-verified queen piping (tooting vs. quacking).
           </p>
@@ -909,11 +909,11 @@ export default function SoundAnalysis({
 
             <div className="grid md:grid-cols-4 gap-3">
               <div className={`rounded-xl border p-4 ${result.health.inconclusive ? "text-amber-400 border-amber-500/40 bg-amber-500/10" : stateTone(result.health.state)}`}>
-                <span className="text-[11px] uppercase tracking-wide opacity-80 flex items-center gap-1"><Activity className="w-3 h-3" /> Health state</span>
-                <p className="mt-1 font-display text-2xl font-bold">
+                <span className="text-xs uppercase tracking-wide opacity-80 flex items-center gap-1"><Activity className="w-3 h-3" /> Health state</span>
+                <p className="mt-1 font-sans text-2xl font-bold">
                   {result.health.inconclusive ? "Inconclusive" : result.health.state}
                 </p>
-                <p className="text-[11px] opacity-80">
+                <p className="text-xs opacity-80">
                   {result.health.inconclusive
                     ? `Tentative: ${result.health.state} (${(result.health.confidence * 100).toFixed(0)}%)`
                     : `${(result.health.confidence * 100).toFixed(1)}% confidence`}
@@ -925,11 +925,11 @@ export default function SoundAnalysis({
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Crown className="w-3 h-3" /> Queen piping</span>
-                <p className={`mt-1 font-display text-2xl font-bold ${result.piping.detected ? "text-honey" : "text-muted-foreground"}`}>
+                <span className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Crown className="w-3 h-3" /> Queen piping</span>
+                <p className={`mt-1 font-sans text-2xl font-bold ${result.piping.detected ? "text-honey" : "text-muted-foreground"}`}>
                   {result.piping.detected ? "Detected" : "None"}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   {result.piping.tootingEvents} toot · {result.piping.quackingEvents} quack · {(result.piping.confidence * 100).toFixed(0)}%
                 </p>
                 {result.piping.peakHarmonicHz && (
@@ -937,22 +937,22 @@ export default function SoundAnalysis({
                 )}
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> YIN Pitch (f0)</span>
-                <p className="mt-1 font-display text-2xl font-bold text-honey">
+                <span className="text-xs uppercase tracking-wide text-muted-foreground flex items-center gap-1"><Radio className="w-3 h-3" /> YIN Pitch (f0)</span>
+                <p className="mt-1 font-sans text-2xl font-bold text-honey">
                   {result.aggregate.fundamentalHz > 0 ? `${result.aggregate.fundamentalHz.toFixed(0)} Hz` : `${result.aggregate.dominantFreq.toFixed(0)} Hz`}
                 </p>
-                <p className="text-[11px] text-muted-foreground truncate">
+                <p className="text-xs text-muted-foreground truncate">
                   {result.aggregate.fundamentalHz > 0 ? `±${result.aggregate.fundamentalIqrHz.toFixed(0)} Hz IQR · ` : ""}{result.species.name}
                 </p>
               </div>
               <div className="rounded-xl border border-border bg-card p-4">
-                <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Signal quality</span>
-                <p className={`mt-1 font-display text-2xl font-bold uppercase ${
+                <span className="text-xs uppercase tracking-wide text-muted-foreground">Signal quality</span>
+                <p className={`mt-1 font-sans text-2xl font-bold uppercase ${
                   result.quality.qualityGrade === "good" ? "text-emerald-400" : result.quality.qualityGrade === "fair" ? "text-honey" : "text-red-400"
                 }`}>
                   {result.quality.qualityGrade}
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   SNR {result.quality.snrDb.toFixed(1)} dB · HNR {result.quality.hnrDb.toFixed(1)} dB
                 </p>
                 <p className="text-xs text-muted-foreground/80 mt-0.5">
@@ -987,16 +987,16 @@ export default function SoundAnalysis({
                     </span>
                   </div>
                 </div>
-                <p className="text-[11px] text-muted-foreground">{baselineDrift.summary}</p>
+                <p className="text-xs text-muted-foreground">{baselineDrift.summary}</p>
                 {baselineDrift.placementMismatchWarning && (
-                  <p className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
+                  <p className="mt-1.5 text-xs text-amber-600 dark:text-amber-400 bg-amber-500/10 border border-amber-500/25 rounded-lg px-2.5 py-1.5">
                     {baselineDrift.placementMismatchWarning}
                   </p>
                 )}
                 {baselineDrift.metrics.length > 0 && (
                   <div className="mt-2.5 grid sm:grid-cols-2 lg:grid-cols-5 gap-2">
                     {baselineDrift.metrics.map((m) => (
-                      <div key={m.metric} className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-[11px]">
+                      <div key={m.metric} className="rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs">
                         <p className="text-xs text-muted-foreground truncate">{m.metric}</p>
                         <p className="font-semibold text-foreground">
                           {m.current}{m.unit} <span className="text-xs font-normal text-muted-foreground">(base {m.baselineMedian}{m.unit})</span>
@@ -1013,7 +1013,7 @@ export default function SoundAnalysis({
 
             {/* Spectrum */}
             <div className="rounded-xl border border-border bg-card p-4">
-              <p className="text-[11px] uppercase tracking-wide text-muted-foreground mb-2">Welch PSD spectral signature (100 Hz – 8 kHz)</p>
+              <p className="text-xs uppercase tracking-wide text-muted-foreground mb-2">Welch PSD spectral signature (100 Hz – 8 kHz)</p>
               <div className="flex items-end gap-[2px] h-24">
                 {result.spectrum.map((s) => (
                   <div key={s.freq} title={`${s.freq} Hz`} style={{ height: `${Math.max(2, s.magnitude * 100)}%` }}
@@ -1071,7 +1071,7 @@ export default function SoundAnalysis({
                     <div className="mt-1.5 h-1.5 rounded-full bg-border overflow-hidden">
                       <div className="h-full bg-honey" style={{ width: `${d.score * 100}%` }} />
                     </div>
-                    <p className="mt-2 text-[11px] text-muted-foreground">{d.rationale}</p>
+                    <p className="mt-2 text-xs text-muted-foreground">{d.rationale}</p>
                     <p className="text-xs text-muted-foreground/70 mt-0.5">Marker — {d.acousticMarker}</p>
                   </div>
                 ))}
@@ -1149,7 +1149,7 @@ export default function SoundAnalysis({
         )}
 
         {/* History */}
-        <h2 className="font-display text-lg text-honey mb-2">Scan archive</h2>
+        <h2 className="font-sans text-lg text-honey mb-2">Scan archive</h2>
         {history.length === 0 ? (
           <p className="text-xs text-muted-foreground">No archived scans yet.</p>
         ) : (
@@ -1158,7 +1158,7 @@ export default function SoundAnalysis({
               const top = (Array.isArray(h.disease_predictions) ? (h.disease_predictions as Disease[])[0] : null);
               return (
                 <div key={h.id} className="rounded-xl border border-border bg-card p-3 flex flex-wrap items-center gap-3 text-xs">
-                  <span className={`px-2 py-0.5 rounded-full border text-[11px] ${stateTone(h.health_state)}`}>{h.health_state}</span>
+                  <span className={`px-2 py-0.5 rounded-full border text-xs ${stateTone(h.health_state)}`}>{h.health_state}</span>
                   <span className="font-semibold text-foreground">{h.hive_label}</span>
                   <span className="text-muted-foreground">{new Date(h.recorded_at).toLocaleString()}</span>
                   <span className="text-muted-foreground">{h.duration_sec}s · {h.segments} windows</span>

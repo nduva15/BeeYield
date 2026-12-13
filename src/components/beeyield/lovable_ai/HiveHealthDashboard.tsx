@@ -217,7 +217,7 @@ function VitalSensorScannerView({
       </div>
 
       {errorMsg && (
-        <div className="p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-[11px] text-destructive space-y-1">
+        <div className="p-2.5 rounded-xl bg-destructive/10 border border-destructive/20 text-xs text-destructive space-y-1">
           <p className="font-semibold">Camera Notice</p>
           <p>{errorMsg}</p>
         </div>
@@ -235,7 +235,7 @@ function VitalSensorScannerView({
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
-          className="px-3 py-1.5 rounded-xl border border-border bg-stone-50 hover:bg-stone-100 text-stone-700 text-[11px] font-semibold flex items-center gap-1.5 transition-colors"
+          className="px-3 py-1.5 rounded-xl border border-border bg-stone-50 hover:bg-stone-100 text-stone-700 text-xs font-semibold flex items-center gap-1.5 transition-colors"
         >
           <Upload className="w-3.5 h-3.5 text-amber-600" />
           Upload QR photo / image
@@ -243,7 +243,7 @@ function VitalSensorScannerView({
         <button
           type="button"
           onClick={onCancel}
-          className="text-[11px] text-muted-foreground hover:text-foreground underline decoration-dotted"
+          className="text-xs text-muted-foreground hover:text-foreground underline decoration-dotted"
         >
           Switch to manual code
         </button>
@@ -908,7 +908,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 ))}
               </select>
               {hivesList.length === 0 && (
-                <span className="text-[11px] text-muted-foreground italic">
+                <span className="text-xs text-muted-foreground italic">
                   (0 hives registered in database)
                 </span>
               )}
@@ -918,7 +918,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
               <button
                 onClick={handleUseLocation}
                 disabled={isLocating}
-                className={`h-8 px-2.5 rounded-lg border flex items-center gap-1.5 transition-all font-mono text-[11px] ${
+                className={`h-8 px-2.5 rounded-lg border flex items-center gap-1.5 transition-all font-mono text-xs ${
                   gpsSyncedLive
                     ? "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold"
                     : "border-border bg-stone-50 hover:bg-stone-100 text-muted-foreground hover:text-foreground"
@@ -961,7 +961,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     Availability: <strong>{activeColonyAvailability || (hivesList.length > 0 ? "Dedicated Honey Production" : "Not Set")}</strong>
                   </span>
                   {activeSensorSerial && (
-                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-900 border border-emerald-300 font-semibold font-mono text-[11px] flex items-center gap-1.5">
+                    <span className="px-2.5 py-1 rounded-lg bg-emerald-500/10 text-emerald-900 border border-emerald-300 font-semibold font-mono text-xs flex items-center gap-1.5">
                       <Wifi className="w-3.5 h-3.5 text-emerald-600" />
                       Serial: {activeSensorSerial}
                     </span>
@@ -977,7 +977,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     setPairScanMode("scan");
                     setPairSensorModalOpen(true);
                   }}
-                  className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-[11px] font-semibold flex items-center gap-1 transition-all"
+                  className="px-2.5 py-1 rounded-lg bg-amber-50 hover:bg-amber-100 border border-amber-300 text-amber-800 text-xs font-semibold flex items-center gap-1 transition-all"
                 >
                   <QrCode className="w-3 h-3 text-amber-600" />
                   {isHardwareSensorConnected ? "Change Sensor" : "+ Pair VitalSensor"}
@@ -994,10 +994,10 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <ShieldCheck className="w-3.5 h-3.5 text-amber-500" />
                 <span>Health Index</span>
               </div>
-              <div className="text-2xl font-bold font-display text-foreground my-1">
+              <div className="text-2xl font-bold font-sans text-foreground my-1">
                 {latestHealth !== undefined ? `${latestHealth}%` : "—"}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {latestHealth !== undefined ? "From physical audit" : "Awaiting first audit"}
               </p>
             </div>
@@ -1008,10 +1008,10 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <FileText className="w-3.5 h-3.5 text-amber-500" />
                 <span>Inspections</span>
               </div>
-              <div className="text-2xl font-bold font-display text-foreground my-1">
+              <div className="text-2xl font-bold font-sans text-foreground my-1">
                 {inspections.length}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {inspections.length === 0 ? "0 recorded" : `${inspections.length} logged by owner`}
               </p>
             </div>
@@ -1022,10 +1022,10 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <Waves className="w-3.5 h-3.5 text-amber-500" />
                 <span>Sound Analysis</span>
               </div>
-              <div className="text-2xl font-bold font-display text-foreground my-1">
+              <div className="text-2xl font-bold font-sans text-foreground my-1">
                 {acousticAudits.length}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {acousticAudits.length === 0 ? "0 archived" : `${acousticAudits.length} archived`}
               </p>
             </div>
@@ -1036,12 +1036,12 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <Bug className="w-3.5 h-3.5 text-amber-500" />
                 <span>Varroa (Sensor)</span>
               </div>
-              <div className="text-2xl font-bold font-display text-foreground my-1">
+              <div className="text-2xl font-bold font-sans text-foreground my-1">
                 {isHardwareSensorConnected
                   ? (latestVarroa !== undefined ? `${latestVarroa}` : "0 Mites")
                   : "—"}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isHardwareSensorConnected
                   ? (latestVarroa !== undefined ? "Sensor detected mites" : "Sensor active • Clean hive")
                   : "Sensor required to detect"}
@@ -1054,12 +1054,12 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <AlertTriangle className="w-3.5 h-3.5 text-orange-500" />
                 <span>Asian Hornet Alert</span>
               </div>
-              <div className="text-2xl font-bold font-display text-foreground my-1">
+              <div className="text-2xl font-bold font-sans text-foreground my-1">
                 {isHardwareSensorConnected
                   ? (latestAsianHornet !== undefined && latestAsianHornet > 0 ? `${latestAsianHornet} Sighted` : "0 Detected")
                   : "—"}
               </div>
-              <p className="text-[11px] text-muted-foreground truncate">
+              <p className="text-xs text-muted-foreground truncate">
                 {isHardwareSensorConnected
                   ? (latestAsianHornet !== undefined && latestAsianHornet > 0 ? "Vespa velutina entrance alert" : "Entrance sensor clear")
                   : "Sensor required to detect"}
@@ -1076,7 +1076,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                   In-Hive Data (Physical IoT Sensors)
                 </h3>
               </div>
-              <span className="text-[11px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {isHardwareSensorConnected
                   ? "✓ Active Hardware Link"
                   : "0 Connected Sensors • No internal data"}
@@ -1242,12 +1242,12 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                   <h4 className="font-bold text-xs uppercase tracking-wider text-foreground">
                     Ambient Apiary Weather (Open-Meteo Live API)
                   </h4>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Outdoor atmospheric conditions across {apiaryName} • Verified live weather feed
                   </p>
                 </div>
               </div>
-              <span className="text-[11px] font-mono px-2 py-0.5 rounded-md bg-white border border-border text-muted-foreground">
+              <span className="text-xs font-mono px-2 py-0.5 rounded-md bg-white border border-border text-muted-foreground">
                 Updated {ambientWeather?.lastUpdated || "Live"}
               </span>
             </div>
@@ -1325,7 +1325,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                       <span className="font-mono text-amber-600 font-bold block">
                         {r.health_index !== undefined ? `${r.health_index}% Health` : "Audited"}
                       </span>
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-xs text-muted-foreground">
                         {new Date(r.recorded_at).toLocaleDateString()}
                       </span>
                     </div>
@@ -1338,7 +1338,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                 <p className="text-xs font-medium text-foreground">
                   No colony health inspections logged yet for your apiary.
                 </p>
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Tap 'Log Assessment' above to record your first hive evaluation.
                 </p>
               </div>
@@ -1527,11 +1527,11 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     <div key={r.id} className="text-xs flex justify-between items-center p-2.5 rounded-lg bg-muted/40">
                       <div>
                         <span className="font-medium text-foreground block">{r.hive_name}</span>
-                        {r.notes && <span className="text-[11px] text-muted-foreground italic truncate block max-w-xs">{r.notes}</span>}
+                        {r.notes && <span className="text-xs text-muted-foreground italic truncate block max-w-xs">{r.notes}</span>}
                       </div>
                       <div className="text-right">
                         <span className="font-mono text-amber-600 font-bold block">{r.health_index}% Health</span>
-                        <span className="text-[11px] text-muted-foreground">{new Date(r.recorded_at).toLocaleDateString()}</span>
+                        <span className="text-xs text-muted-foreground">{new Date(r.recorded_at).toLocaleDateString()}</span>
                       </div>
                     </div>
                   ))}
@@ -1556,7 +1556,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     <div key={r.id} className="text-xs flex justify-between items-center p-2.5 rounded-lg bg-muted/40">
                       <div>
                         <span className="font-medium text-foreground block">{r.hive_name}</span>
-                        <span className="text-[11px] text-amber-600 font-medium">Acoustic VitalSensor Link</span>
+                        <span className="text-xs text-amber-600 font-medium">Acoustic VitalSensor Link</span>
                       </div>
                       <span className="text-muted-foreground">{new Date(r.recorded_at).toLocaleDateString()}</span>
                     </div>
@@ -1573,13 +1573,13 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       {/* New Record Modal (Full Form with Colony Strength & Colony Availability) */}
       {newRecordOpen && (
         <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl border border-border w-full max-w-lg p-6 shadow-2xl space-y-4 my-auto">
+          <div className="bg-white rounded-2xl border border-border w-full max-w-lg p-6 shadow-2xl space-y-4 my-auto">
             <div className="flex items-center justify-between border-b pb-3">
               <div className="flex items-center gap-2">
                 <HeartPulse className="w-5 h-5 text-amber-500" />
                 <div>
                   <h3 className="font-bold text-base text-foreground">Log Hive Assessment</h3>
-                  <p className="text-[11px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Owner evaluation for Colony Strength, Availability & Health
                   </p>
                 </div>
@@ -1785,7 +1785,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
       {/* Quick Pair VitalSensor Modal with Live QR Scanner */}
       {pairSensorModalOpen && (
         <div className="fixed inset-0 z-60 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4 overflow-y-auto animate-in fade-in-50">
-          <div className="bg-white rounded-3xl border border-border w-full max-w-lg p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
+          <div className="bg-white rounded-2xl border border-border w-full max-w-lg p-5 sm:p-6 shadow-2xl space-y-4 my-auto">
             {/* Header */}
             <div className="flex items-start justify-between border-b pb-3">
               <div className="flex items-center gap-2.5">
@@ -1796,7 +1796,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                   <h3 className="font-bold text-base text-foreground leading-tight">
                     Scan & Pair VitalSensor Hardware
                   </h3>
-                  <p className="text-[11px] text-muted-foreground mt-0.5">
+                  <p className="text-xs text-muted-foreground mt-0.5">
                     Scan device QR code or enter waterproof casing serial
                   </p>
                 </div>
@@ -1877,7 +1877,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                       setPairingSerial("");
                       setPairScanMode("scan");
                     }}
-                    className="text-[11px] text-amber-700 font-semibold hover:underline"
+                    className="text-xs text-amber-700 font-semibold hover:underline"
                   >
                     Rescan QR
                   </button>
@@ -1946,7 +1946,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
                     <p className="font-bold flex items-center gap-1.5">
                       {val.isValid ? "✓ In-Hive Hardware Verified" : "⚠ Invalid or Mismatched Serial"}
                     </p>
-                    <p className="text-[11px] mt-0.5">
+                    <p className="text-xs mt-0.5">
                       {val.isValid
                         ? `Valid sensor format recognized (${val.cleanSerial}). Ready to mount.`
                         : val.error}
@@ -1998,7 +1998,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
   if (embedded) {
     return (
-      <div className="w-full bg-[#FAF9F5] text-foreground border border-[#E7E5E4] rounded-3xl shadow-sm flex flex-col overflow-hidden">
+      <div className="w-full bg-[#FAF9F5] text-foreground border border-[#E7E5E4] rounded-2xl shadow-sm flex flex-col overflow-hidden">
         {content}
       </div>
     );
@@ -2006,7 +2006,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
 
   return (
     <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <div className="bg-[#FAF9F5] text-foreground border border-[#E7E5E4] rounded-3xl w-full max-w-5xl shadow-2xl flex flex-col my-auto max-h-[94vh] overflow-hidden">
+      <div className="bg-[#FAF9F5] text-foreground border border-[#E7E5E4] rounded-2xl w-full max-w-5xl shadow-2xl flex flex-col my-auto max-h-[94vh] overflow-hidden">
         {content}
       </div>
     </div>

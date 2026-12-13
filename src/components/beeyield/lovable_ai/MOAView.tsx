@@ -294,7 +294,7 @@ Required sections:
             <Layers className="w-4 h-4" />
           </div>
           <div>
-            <h1 className="font-display text-base font-bold text-foreground leading-tight">Multi-Objective Apiary View</h1>
+            <h1 className="font-sans text-base font-bold text-foreground leading-tight">Multi-Objective Apiary View</h1>
             <p className="text-xs text-muted-foreground">Map · bloom · flight · coverage · diagnostics — synced per version</p>
           </div>
         </div>
@@ -335,7 +335,7 @@ Required sections:
             Yield: <strong className="text-foreground">{moaCausality.realizedYieldKgPerHa.toLocaleString()} kg/ha</strong> · VPD {moaCausality.vpdKpa.toFixed(2)} kPa · EPP {moaPheno.effectivePollinationPeriodDays}d
           </span>
         </div>
-        <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+        <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
           {sharedCtx.bbchStage >= 61 && sharedCtx.bbchStage <= 65
             ? "SPRAY LOCKOUT ACTIVE (BBCH 61–65) — Nighttime Only 22:00–04:30"
             : `Spray Advisory: ${moaPheno.stageMeta.hiveAction}`}
@@ -440,7 +440,7 @@ Required sections:
                 <button onClick={runDiagnostics} disabled={diagLoading} className="w-full mb-2 px-3 py-1.5 rounded-md bg-gradient-amber text-primary-foreground text-xs font-semibold flex items-center justify-center gap-1 disabled:opacity-50">
                   {diagLoading ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sparkles className="w-3 h-3" />} Run AI diagnostics
                 </button>
-                {diagnostics ? <div className="text-xs"><MarkdownRenderer content={diagnostics} /></div> : <p className="text-[11px] text-muted-foreground">Click above to generate gap analysis, placement actions, and feeding/florage plan.</p>}
+                {diagnostics ? <div className="text-xs"><MarkdownRenderer content={diagnostics} /></div> : <p className="text-xs text-muted-foreground">Click above to generate gap analysis, placement actions, and feeding/florage plan.</p>}
               </Panel>
             )}
             <Panel icon={<MapPin className="w-4 h-4 text-honey" />} title="Run Summary">
@@ -458,7 +458,7 @@ Required sections:
 function Panel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <div className="rounded-xl border border-border bg-card p-3">
-      <div className="flex items-center gap-2 mb-2">{icon}<h3 className="font-display text-xs font-bold text-foreground">{title}</h3></div>
+      <div className="flex items-center gap-2 mb-2">{icon}<h3 className="font-sans text-xs font-bold text-foreground">{title}</h3></div>
       <div className="space-y-1.5">{children}</div>
     </div>
   );

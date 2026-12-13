@@ -166,8 +166,8 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
       <div className="flex flex-wrap items-center gap-3 mb-4">
         <History className="w-5 h-5 text-honey" />
         <div>
-          <h2 className="font-display text-lg text-honey">Record sync timeline</h2>
-          <p className="text-[11px] text-muted-foreground">
+          <h2 className="font-sans text-lg text-honey">Record sync timeline</h2>
+          <p className="text-xs text-muted-foreground">
             Every inspection and acoustic audit, and exactly what reached Shopify and QuickBooks.
           </p>
         </div>
@@ -175,18 +175,18 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
           {([["all", "All"], ["inspection", "Inspections"], ["acoustic", "Acoustic"], ["failed", `Failures${failedCount ? ` (${failedCount})` : ""}`]] as const).map(
             ([id, label]) => (
               <button key={id} onClick={() => setFilter(id as typeof filter)}
-                className={`px-2.5 py-1 rounded-full text-[11px] border ${filter === id ? "bg-honey/20 border-honey text-honey" : "border-border text-muted-foreground hover:border-honey/40"}`}>
+                className={`px-2.5 py-1 rounded-full text-xs border ${filter === id ? "bg-honey/20 border-honey text-honey" : "border-border text-muted-foreground hover:border-honey/40"}`}>
                 {label}
               </button>
             ),
           )}
           <button onClick={() => void load()} disabled={loading}
-            className="px-2.5 py-1 rounded-full text-[11px] border border-border text-muted-foreground flex items-center gap-1 disabled:opacity-50">
+            className="px-2.5 py-1 rounded-full text-xs border border-border text-muted-foreground flex items-center gap-1 disabled:opacity-50">
             {loading ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Refresh
           </button>
           {failedCount > 0 && (
             <button onClick={retryAllFailed} disabled={busy !== ""}
-              className="px-2.5 py-1 rounded-full text-[11px] bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 font-semibold flex items-center gap-1 disabled:opacity-50">
+              className="px-2.5 py-1 rounded-full text-xs bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40 font-semibold flex items-center gap-1 disabled:opacity-50">
               {busy === "all" ? <Loader2 className="w-3 h-3 animate-spin" /> : <RefreshCw className="w-3 h-3" />} Re-sync all failures
             </button>
           )}
@@ -209,7 +209,7 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
                     : <AudioLines className="w-4 h-4 text-honey" />}
                   <span className="text-sm font-medium text-foreground">{item.hive}</span>
                   <span className="px-2 py-0.5 rounded-full border border-border text-xs text-muted-foreground">{item.status}</span>
-                  <span className="text-[11px] text-muted-foreground">{item.title}</span>
+                  <span className="text-xs text-muted-foreground">{item.title}</span>
                   <span className="ml-auto text-xs text-muted-foreground/70">{new Date(item.when).toLocaleString()}</span>
                 </div>
 
@@ -218,7 +218,7 @@ export default function SyncTimeline({ deviceId }: { deviceId: string }) {
                     const o = outcomeFor(item.id, p.id);
                     const key = `${item.id}:${p.id}`;
                     return (
-                      <div key={p.id} className={`rounded-lg border p-2 text-[11px] ${outcomeTone(o.state)}`}>
+                      <div key={p.id} className={`rounded-lg border p-2 text-xs ${outcomeTone(o.state)}`}>
                         <div className="flex items-center gap-1.5">
                           <OutcomeIcon state={o.state} />
                           <span className="font-semibold">{p.name}</span>

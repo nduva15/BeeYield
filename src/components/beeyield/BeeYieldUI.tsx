@@ -266,7 +266,7 @@ export function BeeYieldFormField({
       </Label>
       {children}
       {error ? (
-        <p className="text-[11px] font-semibold text-red-600">{error}</p>
+        <p className="text-xs font-semibold text-red-600">{error}</p>
       ) : hint ? (
         <p className="text-xs text-muted-foreground">{hint}</p>
       ) : null}

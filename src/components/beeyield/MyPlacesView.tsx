@@ -199,7 +199,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                         ].map((s, i) => (
                             <div key={i} className="bg-muted/ border border-border/ p-3 rounded-xl flex flex-col gap-1 relative overflow-hidden group hover:border-border/ transition-all backdrop-blur-sm shadow-sm">
                                 <div className="flex items-center justify-between relative z-10">
-                                    <span className="text-[11px] font-bold text-muted-foreground/70">{s.label}</span>
+                                    <span className="text-xs font-bold text-muted-foreground/70">{s.label}</span>
                                     <s.icon className={cn("w-3.5 h-3.5", s.color)} />
                                 </div>
                                 <span className={cn("text-xl font-bold tracking-tight tabular-nums relative z-10", s.color)}>{s.value}</span>
@@ -210,7 +210,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                     <div className={cn(glass.card, "p-4 bg-muted/ border-border/ backdrop-blur-md")}>
                         <div className="space-y-1">
                             <h3 className="text-xs font-bold text-foreground">Analytics</h3>
-                            <p className="text-[11px] font-bold text-muted-foreground/70">
+                            <p className="text-xs font-bold text-muted-foreground/70">
                                 No synthetic charts. Add real data/harvest data to populate analytics.
                             </p>
                         </div>
@@ -228,7 +228,7 @@ const ApiaryDetailView = ({ apiary, setViewingApiary, onTabChange }: { apiary: A
                                 <div className="flex items-center justify-between p-4 border-b border-border/ bg-[#F4D03F][0.02]">
                                     <div className="space-y-0.5">
                                         <h3 className="text-xs font-bold text-foreground">Asset Matrix</h3>
-                                        <p className="text-[11px] font-bold text-muted-foreground/70">High-Density Grid</p>
+                                        <p className="text-xs font-bold text-muted-foreground/70">High-Density Grid</p>
                                     </div>
                                     <div className="flex bg-[#F4D03F]/5 p-1 rounded-lg gap-1 border border-border/ shadow-inner">
                                         <button

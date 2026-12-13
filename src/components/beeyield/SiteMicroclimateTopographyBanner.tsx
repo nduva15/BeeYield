@@ -152,7 +152,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
             <p className="text-xs font-bold text-foreground truncate">
               Live Site Microclimate, Topography &amp; Anomaly Guard · {coords.label}
             </p>
-            <p className="text-[11px] text-muted-foreground font-mono truncate">
+            <p className="text-xs text-muted-foreground font-mono truncate">
               {coords.lat.toFixed(4)}, {coords.lng.toFixed(4)}
               {snapshot ? ` · ${snapshot.source}` : " · Loading Copernicus DEM & Open-Meteo..."}
             </p>
@@ -167,7 +167,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
                 onApplyLiveToModel(snapshot);
                 toast.success("Applied live site Temp, RH, Wind & Topography to model");
               }}
-              className="px-3 py-1.5 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-[11px] font-semibold transition-colors cursor-pointer"
+              className="px-3 py-1.5 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold transition-colors cursor-pointer"
             >
               Apply Live Weather to Model
             </button>
@@ -175,7 +175,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
           <button
             type="button"
             onClick={handleSyncGps}
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-[11px] font-semibold text-foreground transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border bg-neutral-50 dark:bg-background hover:bg-neutral-100 dark:hover:bg-muted text-xs font-semibold text-foreground transition-colors cursor-pointer"
           >
             <MapPin className="w-3 h-3 text-amber-600" />
             Sync GPS
@@ -196,45 +196,45 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
         <>
           <div className={`grid gap-2.5 ${compact ? "grid-cols-2 sm:grid-cols-4" : "grid-cols-2 sm:grid-cols-3 lg:grid-cols-6"}`}>
             <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
+              <div className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
                 <Mountain className="w-3 h-3 text-[#1B9157]" />
                 Elevation
               </div>
               <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">{snapshot.topography.elevationM} m</p>
-              <p className="text-[10px] text-muted-foreground">Lapse {snapshot.topography.lapseRateOffsetC}°C</p>
+              <p className="text-xs text-muted-foreground">Lapse {snapshot.topography.lapseRateOffsetC}°C</p>
             </div>
 
             <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
+              <div className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
                 <Compass className="w-3 h-3 text-amber-600" />
                 Slope / Aspect
               </div>
               <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                 {snapshot.topography.slopePct}% · {snapshot.topography.aspectCardinal}
               </p>
-              <p className="text-[10px] text-muted-foreground truncate">{snapshot.topography.landformLabel}</p>
+              <p className="text-xs text-muted-foreground truncate">{snapshot.topography.landformLabel}</p>
             </div>
 
             <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
+              <div className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
                 <Thermometer className="w-3 h-3 text-orange-500" />
                 Temp (Min–Max)
               </div>
               <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">{snapshot.temperatureC}°C</p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {snapshot.tempMinTodayC}–{snapshot.tempMaxTodayC}°C
               </p>
             </div>
 
             <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
-              <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
+              <div className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
                 <Droplets className="w-3 h-3 text-sky-600" />
                 RH &amp; VPD
               </div>
               <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                 {snapshot.relativeHumidityPct}% · {snapshot.vpdKpa} kPa
               </p>
-              <p className="text-[10px] text-muted-foreground">
+              <p className="text-xs text-muted-foreground">
                 {snapshot.vpdKpa >= 2.5 ? "High evaporation" : "Healthy nectar moisture"}
               </p>
             </div>
@@ -242,27 +242,27 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
             {!compact && (
               <>
                 <div className="rounded-xl border border-border/70 bg-[#FAF8F3] dark:bg-muted/30 p-3">
-                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-muted-foreground">
+                  <div className="flex items-center gap-1 text-xs font-bold uppercase text-muted-foreground">
                     <Wind className="w-3 h-3 text-indigo-500" />
                     Wind / Gusts
                   </div>
                   <p className="text-sm font-bold text-foreground tabular-nums mt-0.5">
                     {snapshot.windKmh} / {snapshot.windGustsKmh} km/h
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Terrain ×{snapshot.topography.windExposureMultiplier}
                   </p>
                 </div>
 
                 <div className="rounded-xl border border-emerald-200 dark:border-emerald-500/25 bg-emerald-50/50 dark:bg-emerald-500/10 p-3">
-                  <div className="flex items-center gap-1 text-[10px] font-bold uppercase text-emerald-800 dark:text-emerald-300">
+                  <div className="flex items-center gap-1 text-xs font-bold uppercase text-emerald-800 dark:text-emerald-300">
                     <ShieldCheck className="w-3 h-3 text-[#1B9157]" />
                     Site Factor
                   </div>
                   <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300 tabular-nums mt-0.5">
                     {Math.round(snapshot.combinedSiteMultiplier * 100)}%
                   </p>
-                  <p className="text-[10px] text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     {snapshot.anomalies.length} active anomal{snapshot.anomalies.length === 1 ? "y" : "ies"}
                   </p>
                 </div>
@@ -287,7 +287,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
                     <p className="font-bold">
                       {anom.title} <span className="font-mono font-normal">({anom.metric})</span>
                     </p>
-                    <p className="text-[11px] opacity-90">
+                    <p className="text-xs opacity-90">
                       {anom.impact} <strong>Action:</strong> {anom.mitigation}
                     </p>
                   </div>
@@ -295,7 +295,7 @@ export const SiteMicroclimateTopographyBanner: React.FC<SiteMicroclimateTopograp
               ))}
             </div>
           ) : (
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
+            <p className="text-xs text-emerald-700 dark:text-emerald-300 flex items-center gap-1.5">
               <ShieldCheck className="w-3.5 h-3.5" />
               Zero microclimate or topographic anomalies detected · Recommended entrance orientation:{" "}
               <strong>{snapshot.topography.recommendedEntranceBearing}</strong>

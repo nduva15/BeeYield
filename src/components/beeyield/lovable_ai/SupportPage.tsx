@@ -262,7 +262,7 @@ export default function SupportPage({
       <div className={embedded ? "w-full space-y-6" : "max-w-6xl mx-auto p-6"}>
         <div className="flex items-start justify-between mb-6">
           <div>
-            <h2 className="font-display text-2xl font-bold">
+            <h2 className="font-sans text-2xl font-bold">
               Support <span className="text-honey">Page View</span>
             </h2>
             <p className="text-sm text-muted-foreground">
@@ -298,7 +298,7 @@ export default function SupportPage({
         </div>
 
         <div className="rounded-xl border border-border p-5 mb-6">
-          <h3 className="font-display text-lg font-bold mb-1">
+          <h3 className="font-sans text-lg font-bold mb-1">
             Contact <span className="text-honey">Support</span>
           </h3>
           <p className="text-sm text-muted-foreground mb-4">
@@ -507,7 +507,7 @@ export default function SupportPage({
                         <span className="font-mono text-xs text-honey font-bold">
                           {t.id.slice(0, 8).toUpperCase()}
                         </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded-full border border-border bg-muted/30 text-muted-foreground">
+                        <span className="text-xs px-2 py-0.5 rounded-full border border-border bg-muted/30 text-muted-foreground">
                           {t.category}
                         </span>
                         <span
@@ -532,7 +532,7 @@ export default function SupportPage({
                     <div className="flex items-center gap-1.5">
                       <button
                         onClick={() => advance(t)}
-                        className={`px-2.5 py-1 rounded-md border text-[11px] uppercase tracking-wide font-bold flex items-center gap-1 transition-all ${
+                        className={`px-2.5 py-1 rounded-md border text-xs uppercase tracking-wide font-bold flex items-center gap-1 transition-all ${
                           t.status === "resolved"
                             ? "bg-emerald-500/10 text-emerald-400 border-emerald-500/30"
                             : t.status === "in progress"
@@ -727,10 +727,10 @@ export default function SupportPage({
 function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl border border-border p-4 bg-card">
-      <p className="text-[11px] uppercase tracking-wide text-muted-foreground">
+      <p className="text-xs uppercase tracking-wide text-muted-foreground">
         {label}
       </p>
-      <p className="mt-1 font-display text-2xl font-bold text-foreground">
+      <p className="mt-1 font-sans text-2xl font-bold text-foreground">
         {value}
       </p>
     </div>

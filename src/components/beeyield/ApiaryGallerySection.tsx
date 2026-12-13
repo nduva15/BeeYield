@@ -192,7 +192,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                     {photo.subtitle}
                   </p>
                 </div>
-                <div className="mt-3 pt-3 border-t border-neutral-200 flex items-center justify-between text-[11px] text-neutral-500">
+                <div className="mt-3 pt-3 border-t border-neutral-200 flex items-center justify-between text-xs text-neutral-500">
                   <span className="capitalize font-medium text-neutral-500">
                     {photo.category.replace('_', ' ')}
                   </span>

@@ -1122,19 +1122,19 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
 
                 <dl className="grid grid-cols-3 gap-2 text-center">
                   <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-[11px] opacity-75">{t.sharpness}</dt>
+                    <dt className="text-xs opacity-75">{t.sharpness}</dt>
                     <dd className="text-sm font-bold">
                       {opticalReport.tenengradScore.toFixed(1)}
                     </dd>
                   </div>
                   <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-[11px] opacity-75">{t.glareShadow}</dt>
+                    <dt className="text-xs opacity-75">{t.glareShadow}</dt>
                     <dd className="text-sm font-bold">
                       {opticalReport.clippedPct.toFixed(1)}%
                     </dd>
                   </div>
                   <div className="rounded-lg bg-white/70 p-2">
-                    <dt className="text-[11px] opacity-75">{t.oodProb}</dt>
+                    <dt className="text-xs opacity-75">{t.oodProb}</dt>
                     <dd className="text-sm font-bold">
                       {Math.round(opticalReport.oodBeeCombProb * 100)}%
                     </dd>
@@ -1220,7 +1220,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
               )}
               <div className="space-y-1.5 text-xs text-slate-700">
                 <p>{triageResult.queenAnalysis.advisoryMessage}</p>
-                <div className="flex flex-wrap gap-2 pt-1 font-mono text-[11px]">
+                <div className="flex flex-wrap gap-2 pt-1 font-mono text-xs">
                   {triageResult.queenAnalysis.queenDetected && (
                     <span className="rounded bg-white px-2 py-0.5 border border-purple-200 text-purple-900">
                       Retinue: {triageResult.queenAnalysis.retinueWorkerCount} workers
@@ -1251,7 +1251,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
 
             <dl className="grid grid-cols-3 gap-2 text-center text-xs">
               <div className="rounded-lg bg-slate-50 p-2">
-                <dt className="text-[11px] text-slate-500">
+                <dt className="text-xs text-slate-500">
                   {locale === "sw" ? "Wafanyakazi" : "Workers"}
                 </dt>
                 <dd className="text-sm font-bold text-slate-900">
@@ -1259,7 +1259,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                 </dd>
               </div>
               <div className="rounded-lg bg-slate-50 p-2">
-                <dt className="text-[11px] text-slate-500">
+                <dt className="text-xs text-slate-500">
                   {locale === "sw" ? "Madume (Drones)" : "Drones"}
                 </dt>
                 <dd className="text-sm font-bold text-blue-700">
@@ -1267,7 +1267,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                 </dd>
               </div>
               <div className="rounded-lg bg-slate-50 p-2">
-                <dt className="text-[11px] text-slate-500">
+                <dt className="text-xs text-slate-500">
                   {locale === "sw" ? "Ufunikaji" : "Comb Coverage"}
                 </dt>
                 <dd className="text-sm font-bold text-emerald-800">
@@ -1276,7 +1276,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
               </div>
             </dl>
 
-            <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-[11px] text-slate-700 flex flex-wrap items-center justify-between gap-2">
+            <div className="rounded-lg bg-slate-50 border border-slate-200 px-3 py-2 text-xs text-slate-700 flex flex-wrap items-center justify-between gap-2">
               <span>
                 {locale === "sw"
                   ? `Kadirio la Liebefeld (${hiveType.toUpperCase()}):`
@@ -1322,7 +1322,7 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
                     alt={`Native 128px bee crop ${crop.id}`}
                     className="h-24 w-full rounded object-cover"
                   />
-                  <div className="mt-1.5 space-y-0.5 text-[11px]">
+                  <div className="mt-1.5 space-y-0.5 text-xs">
                     <div className="flex justify-between font-semibold text-rose-700">
                       <span>Varroa</span>
                       <span>{Math.round(crop.phoreticVarroaProb * 100)}%</span>

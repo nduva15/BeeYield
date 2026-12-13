@@ -93,7 +93,7 @@ export default function MOACompare({ isOpen, onClose, embedded = false }: { isOp
           <div className="flex items-center gap-3">
             <ArrowLeftRight className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">MOA Run Comparison</h1>
+              <h1 className="font-sans text-2xl font-bold text-honey">MOA Run Comparison</h1>
               <p className="text-xs text-muted-foreground">Overlay two saved version snapshots side-by-side and diff forecast, layout, and filters</p>
             </div>
           </div>

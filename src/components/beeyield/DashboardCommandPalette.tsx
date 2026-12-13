@@ -187,7 +187,7 @@ export const DashboardCommandPalette: React.FC<DashboardCommandPaletteProps> = (
             aria-label="Search tools, apiaries, and hives"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
-          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-muted border border-border text-[10px] font-mono text-muted-foreground">
+          <kbd className="hidden sm:inline-flex items-center px-1.5 py-0.5 rounded bg-white dark:bg-muted border border-border text-xs font-mono text-muted-foreground">
             ESC
           </kbd>
           <button
@@ -208,7 +208,7 @@ export const DashboardCommandPalette: React.FC<DashboardCommandPaletteProps> = (
           ) : (
             Object.entries(grouped).map(([groupLabel, groupItems]) => (
               <div key={groupLabel} className="space-y-0.5">
-                <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                <p className="px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
                   {groupLabel}
                 </p>
                 {groupItems.map((act) => {
@@ -236,12 +236,12 @@ export const DashboardCommandPalette: React.FC<DashboardCommandPaletteProps> = (
                         <div className="flex items-center gap-2">
                           <span className="text-xs font-semibold truncate">{act.label}</span>
                           {act.isActive && (
-                            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 text-[9px] font-bold">
+                            <span className="px-1.5 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-400 text-xs font-bold">
                               Active
                             </span>
                           )}
                         </div>
-                        <p className="text-[11px] text-muted-foreground truncate">{act.subtitle}</p>
+                        <p className="text-xs text-muted-foreground truncate">{act.subtitle}</p>
                       </div>
                       <ArrowRight className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
                     </button>
@@ -252,7 +252,7 @@ export const DashboardCommandPalette: React.FC<DashboardCommandPaletteProps> = (
           )}
         </div>
 
-        <div className="px-4 py-2.5 border-t border-border bg-[#FAF8F3] dark:bg-muted/20 flex items-center justify-between text-[10px] text-muted-foreground">
+        <div className="px-4 py-2.5 border-t border-border bg-[#FAF8F3] dark:bg-muted/20 flex items-center justify-between text-xs text-muted-foreground">
           <span>↑↓ Navigate · ↵ Open · Esc Close</span>
           <span className="font-medium text-foreground/80">
             {workspace?.selectedApiary ? `Apiary: ${workspace.selectedApiary.name}` : 'All Apiaries'}

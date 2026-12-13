@@ -662,7 +662,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   Upload Bee or Brood Frame Photo
                 </h2>
                 {scanPreviewUrl && (
-                  <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background p-0.5 text-[11px]">
+                  <div className="inline-flex items-center gap-1 rounded-lg border border-border bg-background p-0.5 text-xs">
                     {([
                       { id: 'dots_and_boxes', label: 'Dots + Boxes' },
                       { id: 'dots', label: 'Dots Only' },
@@ -859,7 +859,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                           Score {item.health_score}/100 • {item.bee_count} det.
                         </span>
                       </div>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {item.created_at ? new Date(item.created_at).toLocaleTimeString() : 'Just now'}
                       </span>
                     </div>
@@ -973,25 +973,25 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
               <>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-[11px] text-muted-foreground uppercase">Health Score</p>
+                    <p className="text-xs text-muted-foreground uppercase">Health Score</p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
                       {scanResult.results.health_score}/100
                     </p>
                   </div>
                   <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-[11px] text-muted-foreground uppercase">Status</p>
+                    <p className="text-xs text-muted-foreground uppercase">Status</p>
                     <p className="text-lg font-bold text-amber-500 mt-1">
                       {scanResult.results.health_status}
                     </p>
                   </div>
                   <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-[11px] text-muted-foreground uppercase">Detections</p>
+                    <p className="text-xs text-muted-foreground uppercase">Detections</p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
                       {scanResult.results.bee_count}
                     </p>
                   </div>
                   <div className="rounded-xl border border-border bg-card p-3.5">
-                    <p className="text-[11px] text-muted-foreground uppercase">Latency</p>
+                    <p className="text-xs text-muted-foreground uppercase">Latency</p>
                     <p className="text-2xl font-bold text-foreground mt-0.5">
                       {scanResult.processing_time_ms}ms
                     </p>
@@ -1119,7 +1119,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     <p className="text-2xl font-mono font-bold text-amber-500">
                       {(cropResult.confidence * 100).toFixed(1)}%
                     </p>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       {cropResult.classifier_mode} • TTA {cropResult.tta_enabled ? 'ON' : 'OFF'} • {cropResult.processing_time_ms}ms
                     </p>
                   </div>
@@ -1129,7 +1129,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   <div className="p-3 rounded-xl border border-border bg-muted/20 space-y-2">
                     <div className="flex items-center justify-between text-xs">
                       <span className="font-semibold text-foreground">Grad-CAM Attention Overlay</span>
-                      <span className="font-mono text-[11px] text-muted-foreground">
+                      <span className="font-mono text-xs text-muted-foreground">
                         {cropResult.explanation_method}
                       </span>
                     </div>
@@ -1233,7 +1233,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 <select
                   value={inwardSide}
                   onChange={(e) => setInwardSide(e.target.value as 'top' | 'bottom' | 'left' | 'right')}
-                  className="rounded-md border border-border bg-background px-2 py-0.5 text-[11px]"
+                  className="rounded-md border border-border bg-background px-2 py-0.5 text-xs"
                 >
                   <option value="top">IN = Top (↑)</option>
                   <option value="bottom">IN = Bottom (↓)</option>
@@ -1241,7 +1241,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   <option value="right">IN = Right (→)</option>
                 </select>
               </div>
-              <label className="text-[11px] text-muted-foreground flex justify-between">
+              <label className="text-xs text-muted-foreground flex justify-between">
                 <span>Gate Position</span>
                 <span className="font-mono text-foreground">{Math.round(gatePosNorm * 100)}%</span>
               </label>
@@ -1343,7 +1343,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                   <span className="font-semibold text-foreground capitalize">
                     Behavior: {(trackResult.behavior_state || 'low_activity').replace(/_/g, ' ')}
                   </span>
-                  <span className="font-mono text-[11px] text-muted-foreground">
+                  <span className="font-mono text-xs text-muted-foreground">
                     {trackResult.fps ?? burstFps} FPS · {trackResult.duration_s ?? 0}s ·{' '}
                     {trackResult.px_per_mm != null ? `${trackResult.px_per_mm.toFixed(1)} px/mm` : 'uncalibrated scale'} ·{' '}
                     tortuosity {trackResult.mean_tortuosity?.toFixed(2) ?? '1.00'}
@@ -1351,14 +1351,14 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                 </div>
 
                 {trackResult.suppressed_metrics && trackResult.suppressed_metrics.length > 0 && (
-                  <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-[11px] text-cyan-800 dark:text-cyan-300">
+                  <div className="rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2 text-xs text-cyan-800 dark:text-cyan-300">
                     Resolution-gated off at current camera distance: {trackResult.suppressed_metrics.join(', ')}
                   </div>
                 )}
 
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                   <div className="p-3 rounded-xl border border-border bg-emerald-500/10">
-                    <p className="text-[11px] text-emerald-700 dark:text-emerald-400">IN Flux</p>
+                    <p className="text-xs text-emerald-700 dark:text-emerald-400">IN Flux</p>
                     <p className="text-2xl font-bold text-emerald-700 dark:text-emerald-400">
                       {trackResult.in_count ?? 0}
                     </p>
@@ -1367,7 +1367,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-sky-500/10">
-                    <p className="text-[11px] text-sky-700 dark:text-sky-400">OUT Flux</p>
+                    <p className="text-xs text-sky-700 dark:text-sky-400">OUT Flux</p>
                     <p className="text-2xl font-bold text-sky-700 dark:text-sky-400">
                       {trackResult.out_count ?? 0}
                     </p>
@@ -1376,7 +1376,7 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-amber-500/10">
-                    <p className="text-[11px] text-amber-700 dark:text-amber-400">Pollen Ratio (PFR)</p>
+                    <p className="text-xs text-amber-700 dark:text-amber-400">Pollen Ratio (PFR)</p>
                     <p className="text-2xl font-bold text-amber-700 dark:text-amber-400">
                       {trackResult.pollen_foraging_ratio != null
                         ? `${Math.round(trackResult.pollen_foraging_ratio * 100)}%`
@@ -1387,26 +1387,26 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-[11px] text-muted-foreground">Confirmed Tracks</p>
+                    <p className="text-xs text-muted-foreground">Confirmed Tracks</p>
                     <p className="text-2xl font-bold text-foreground">{trackResult.unique_tracks}</p>
                     <p className="text-xs font-mono text-muted-foreground">
                       {trackResult.guard_fanning_tracks ?? 0} guard/fan
                     </p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-red-500/10">
-                    <p className="text-[11px] text-red-600 dark:text-red-400">Varroa (k-of-n)</p>
+                    <p className="text-xs text-red-600 dark:text-red-400">Varroa (k-of-n)</p>
                     <p className="text-2xl font-bold text-red-600 dark:text-red-400">{trackResult.varroa_alerts}</p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-orange-500/10">
-                    <p className="text-[11px] text-orange-600 dark:text-orange-400">DWV (k-of-n)</p>
+                    <p className="text-xs text-orange-600 dark:text-orange-400">DWV (k-of-n)</p>
                     <p className="text-2xl font-bold text-orange-600 dark:text-orange-400">{trackResult.dwv_alerts}</p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-amber-500/10">
-                    <p className="text-[11px] text-amber-600 dark:text-amber-400">Wasp Invaders</p>
+                    <p className="text-xs text-amber-600 dark:text-amber-400">Wasp Invaders</p>
                     <p className="text-2xl font-bold text-amber-600 dark:text-amber-400">{trackResult.wasp_invaders}</p>
                   </div>
                   <div className="p-3 rounded-xl border border-border bg-muted/20">
-                    <p className="text-[11px] text-muted-foreground">Avg Health Score</p>
+                    <p className="text-xs text-muted-foreground">Avg Health Score</p>
                     <p className="text-2xl font-bold text-foreground">{trackResult.average_health_score}/100</p>
                   </div>
                 </div>

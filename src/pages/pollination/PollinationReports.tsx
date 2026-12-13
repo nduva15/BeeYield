@@ -327,7 +327,7 @@ const PollinationReports: React.FC = () => {
                     </p>
                   </div>
                 </div>
-                <span className={cn("px-2.5 py-1 rounded-full text-[11px] font-semibold border shrink-0", statusTone)}>
+                <span className={cn("px-2.5 py-1 rounded-full text-xs font-semibold border shrink-0", statusTone)}>
                   {enterprise.complianceStatus.split(" (")[0]}
                 </span>
               </div>
@@ -385,7 +385,7 @@ const PollinationReports: React.FC = () => {
                             {alert.title}
                           </span>
                         </div>
-                        <span className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground shrink-0">
+                        <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground shrink-0">
                           <Clock className="w-3 h-3" /> {alert.slaDeadlineHours}h
                         </span>
                       </div>

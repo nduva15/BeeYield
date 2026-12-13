@@ -203,7 +203,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
         {/* Header */}
         <div className="flex items-center justify-between border-b border-border px-4 sm:px-6 py-4 flex-shrink-0">
           <div>
-            <h2 className="font-display text-base sm:text-lg font-bold text-foreground">Pollination Data &amp; Analytics</h2>
+            <h2 className="font-sans text-base sm:text-lg font-bold text-foreground">Pollination Data &amp; Analytics</h2>
             <p className="text-xs text-muted-foreground">Crop weather curves, pollination dependency, and colony trends</p>
           </div>
           {!embedded && (
@@ -232,7 +232,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
             <div className="space-y-6">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-base font-bold text-foreground">
+                  <h3 className="font-sans text-base font-bold text-foreground">
                     {causality.crop.name} — Live Temperature &amp; Humidity/VPD Yield Response
                   </h3>
                   <p className="text-xs text-muted-foreground">
@@ -303,7 +303,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
           {activeTab === "crops" && (
             <div className="space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground mb-1">Crop Pollination Dependency (%)</h3>
+                <h3 className="font-sans text-base font-bold text-foreground mb-1">Crop Pollination Dependency (%)</h3>
                 <p className="text-xs text-muted-foreground mb-4">Percentage of crop yield dependent on bee pollination</p>
               </div>
               <div className="h-[400px]">
@@ -341,7 +341,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
           {activeTab === "regions" && (
             <div className="space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground mb-1">Economic Value of Pollination by Region</h3>
+                <h3 className="font-sans text-base font-bold text-foreground mb-1">Economic Value of Pollination by Region</h3>
                 <p className="text-xs text-muted-foreground mb-4">Annual pollination services value in billions USD</p>
               </div>
               <div className="flex flex-col md:flex-row gap-6 items-center">
@@ -376,7 +376,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
           {activeTab === "seasonal" && (
             <div className="space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground mb-1">Seasonal Pollination Activity Index</h3>
+                <h3 className="font-sans text-base font-bold text-foreground mb-1">Seasonal Pollination Activity Index</h3>
                 <p className="text-xs text-muted-foreground mb-4">Relative pollination activity by pollinator type throughout the year (Northern Hemisphere)</p>
               </div>
               <div className="h-[400px]">
@@ -400,7 +400,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
             <div className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <h3 className="font-display text-base font-bold text-foreground">
+                  <h3 className="font-sans text-base font-bold text-foreground">
                     Pollination Stocking Density Lookup (PSI &amp; Frames per Acre)
                   </h3>
                   <p className="text-xs text-muted-foreground">
@@ -465,34 +465,34 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
 
               <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Recommended Colonies</div>
+                  <div className="text-xs text-muted-foreground">Recommended Colonies</div>
                   <div className="text-xl font-bold text-emerald-700 dark:text-emerald-300">
                     {stockResult.colMin}–{stockResult.colMax} hives
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     {stockCrop.perAcre[0]}–{stockCrop.perAcre[1]} / ac ({stockCrop.perHa[0]}–{stockCrop.perHa[1]} / ha)
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Frames of Bees Needed</div>
+                  <div className="text-xs text-muted-foreground">Frames of Bees Needed</div>
                   <div className="text-xl font-bold text-foreground">
                     {stockResult.framesMin}–{stockResult.framesMax}
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Min {stockCrop.framesMin} frames / colony
                   </div>
                 </div>
                 <div className="rounded-xl border border-border bg-card p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Bloom Window</div>
+                  <div className="text-xs text-muted-foreground">Bloom Window</div>
                   <div className="text-xl font-bold text-foreground">
                     {stockCrop.bloomDays[0]}–{stockCrop.bloomDays[1]} days
                   </div>
-                  <div className="text-[11px] text-muted-foreground mt-0.5">
+                  <div className="text-xs text-muted-foreground mt-0.5">
                     Days to PSI=1.0: ~{stockResult.daysToSaturate}d
                   </div>
                 </div>
                 <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3.5">
-                  <div className="text-[11px] text-muted-foreground">Agronomy Note</div>
+                  <div className="text-xs text-muted-foreground">Agronomy Note</div>
                   <div className="text-xs font-medium text-foreground mt-1 leading-snug">
                     {stockCrop.notes}
                   </div>
@@ -521,7 +521,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
                                   : [...prev, c.name]
                             )
                           }
-                          className={`px-2.5 py-1 rounded-full border text-[11px] font-semibold ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-background border-border text-muted-foreground"}`}
+                          className={`px-2.5 py-1 rounded-full border text-xs font-semibold ${active ? "bg-emerald-600 text-white border-emerald-600" : "bg-background border-border text-muted-foreground"}`}
                         >
                           {c.name}
                         </button>
@@ -566,7 +566,7 @@ export default function PollinationCharts({ isOpen, onClose, embedded = false, i
           {activeTab === "losses" && (
             <div className="space-y-4">
               <div>
-                <h3 className="font-display text-base font-bold text-foreground mb-1">US Annual Colony Loss Rate (%)</h3>
+                <h3 className="font-sans text-base font-bold text-foreground mb-1">US Annual Colony Loss Rate (%)</h3>
                 <p className="text-xs text-muted-foreground mb-4">Managed honey bee colony losses reported by the Bee Informed Partnership</p>
               </div>
               <div className="h-[400px]">

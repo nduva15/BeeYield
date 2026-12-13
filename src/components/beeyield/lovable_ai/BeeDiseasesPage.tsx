@@ -159,7 +159,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
             <AlertTriangle className="w-5 h-5" />
           </div>
           <div>
-            <h2 className="font-display text-xl sm:text-2xl font-bold text-foreground">Bee Diseases (Editable)</h2>
+            <h2 className="font-sans text-xl sm:text-2xl font-bold text-foreground">Bee Diseases (Editable)</h2>
             <p className="text-xs text-muted-foreground">{rows.length} diseases · CRUD + CSV · per-device + global defaults</p>
           </div>
         </div>
@@ -180,7 +180,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
         <Quote className="w-4 h-4 sm:w-5 sm:h-5 text-amber-500 shrink-0 mt-0.5 sm:mt-0" />
         <p className="text-xs sm:text-sm font-medium text-foreground italic">
           “Bees are guardians of biodiversity, invisible partners in agriculture, and lifelines for human survival.”
-          <span className="ml-2 font-bold text-emerald-600 dark:text-emerald-400 not-italic text-[11px] sm:text-xs tracking-wide">
+          <span className="ml-2 font-bold text-emerald-600 dark:text-emerald-400 not-italic text-xs sm:text-xs tracking-wide">
             — Timothy Nduva, Founder & CEO
           </span>
         </p>
@@ -237,7 +237,7 @@ export default function BeeDiseasesPage({ isOpen, onClose, embedded = false }: {
                     <button onClick={() => setExpanded(isExp ? null : r.id)} className="flex-1 flex items-center gap-3 text-left">
                       <span className={`text-xs px-2 py-0.5 rounded-full border font-medium ${SEV_COLOR[r.severity] || "border-border"}`}>{r.severity}</span>
                       <div className="min-w-0">
-                        <h4 className="text-sm font-semibold text-foreground truncate">{r.name} {r.is_default && <span className="ml-1 text-[11px] px-1.5 py-0.5 rounded bg-muted text-muted-foreground">DEFAULT</span>}</h4>
+                        <h4 className="text-sm font-semibold text-foreground truncate">{r.name} {r.is_default && <span className="ml-1 text-xs px-1.5 py-0.5 rounded bg-muted text-muted-foreground">DEFAULT</span>}</h4>
                         <p className="text-xs text-muted-foreground truncate">{r.pathogen} · {r.type}</p>
                       </div>
                       {isExp ? <ChevronUp className="w-4 h-4 text-muted-foreground ml-auto" /> : <ChevronDown className="w-4 h-4 text-muted-foreground ml-auto" />}

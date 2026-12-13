@@ -450,7 +450,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         <Navigation className="w-5 h-5" />
                     </div>
                     <div>
-                        <h1 className="font-display text-2xl font-bold text-foreground">
+                        <h1 className="font-sans text-2xl font-bold text-foreground">
                             Bee Flight <span className="text-honey">Area</span>
                         </h1>
                         <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
@@ -494,7 +494,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         <Compass className="w-5 h-5 text-white stroke-[2.5]" />
                     </div>
                     <div>
-                        <h3 className="font-display text-sm sm:text-base font-bold text-white">
+                        <h3 className="font-sans text-sm sm:text-base font-bold text-white">
                             {flightArea?.apiary?.name || 'BeeFlight Data'}{flightArea?.apiary?.location_name ? ` · ${flightArea.apiary.location_name}` : ''}
                         </h3>
                         <p className="text-xs text-emerald-200/90 mt-0.5">
@@ -503,7 +503,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
-                    <span className="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
+                    <span className="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 flex items-center gap-1.5">
                         <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
                         LIVE FORAGE RADAR
                     </span>
@@ -533,7 +533,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                         </button>
                     ))}
                 </div>
-                <span className="text-[11px] text-muted-foreground px-2">
+                <span className="text-xs text-muted-foreground px-2">
                     All flight, entrance VPM &amp; BFH tools unified
                 </span>
             </div>
@@ -554,40 +554,40 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Forage potential</span>
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Forage potential</span>
                         <Flower2 className="w-4 h-4 text-honey" />
                     </div>
-                    <p className="mt-2 font-display text-3xl font-bold text-honey">
+                    <p className="mt-2 font-sans text-3xl font-bold text-honey">
                         ~{Math.round(Number(flightArea?.forage?.potential_pct || 0))}%
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Effective radius</span>
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Effective radius</span>
                         <Compass className="w-4 h-4 text-emerald-400" />
                     </div>
-                    <p className="mt-2 font-display text-3xl font-bold text-emerald-400">
+                    <p className="mt-2 font-sans text-3xl font-bold text-emerald-400">
                         {formatMeters(effectiveRadiusKm)}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Maximum radius</span>
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Maximum radius</span>
                         <Maximize2 className="w-4 h-4 text-orange-400" />
                     </div>
-                    <p className="mt-2 font-display text-3xl font-bold text-orange-400">
+                    <p className="mt-2 font-sans text-3xl font-bold text-orange-400">
                         {formatMeters(maxRadiusKm)}
                     </p>
                 </div>
 
                 <div className="rounded-xl border border-border bg-card p-4">
                     <div className="flex items-center justify-between">
-                        <span className="text-[11px] uppercase tracking-wide text-muted-foreground">Est. forage share</span>
+                        <span className="text-xs uppercase tracking-wide text-muted-foreground">Est. forage share</span>
                         <PieChart className="w-4 h-4 text-honey" />
                     </div>
-                    <p className="mt-2 font-display text-3xl font-bold text-foreground">
+                    <p className="mt-2 font-sans text-3xl font-bold text-foreground">
                         {Math.round(Number(flightArea?.forage?.estimated_share_pct || 0))}%
                     </p>
                 </div>
@@ -598,7 +598,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                 <div className="flex items-center gap-2">
                     <Layers className="w-4 h-4 text-honey" />
                     <span className="font-bold text-foreground">Flight Map Overlays:</span>
-                    <span className="text-muted-foreground text-[11px]">Toggle data and forage layers</span>
+                    <span className="text-muted-foreground text-xs">Toggle data and forage layers</span>
                 </div>
                 <div className="flex items-center gap-1.5 overflow-x-auto">
                     {layerButtons.map(([label, active, setter]) => (
@@ -606,7 +606,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             key={label}
                             type="button"
                             onClick={() => setter((v) => !v)}
-                            className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border flex items-center gap-1.5 ${
+                            className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border flex items-center gap-1.5 ${
                                 active
                                     ? 'bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40'
                                     : 'bg-background border-border text-muted-foreground hover:border-honey/40 hover:text-foreground'
@@ -675,7 +675,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
                         <div className="flex items-end justify-between">
                             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Effective radius</span>
-                            <span className="font-display text-lg font-bold text-emerald-400">{formatMeters(effectiveRadiusKm)}</span>
+                            <span className="font-sans text-lg font-bold text-emerald-400">{formatMeters(effectiveRadiusKm)}</span>
                         </div>
                         <Slider
                             value={[effectiveRadiusKm]}
@@ -685,7 +685,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             onValueChange={([value]) => setEffectiveRadiusKm(value)}
                             className="py-1"
                         />
-                        <div className="text-[11px] text-muted-foreground flex justify-between">
+                        <div className="text-xs text-muted-foreground flex justify-between">
                             <span>Core zone: 500m</span>
                             <span>Limit: {formatMeters(Math.max(5, maxRadiusKm))}</span>
                         </div>
@@ -695,7 +695,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     <div className="rounded-xl border border-border bg-background/50 p-4 space-y-3">
                         <div className="flex items-end justify-between">
                             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Maximum radius</span>
-                            <span className="font-display text-lg font-bold text-orange-400">{formatMeters(maxRadiusKm)}</span>
+                            <span className="font-sans text-lg font-bold text-orange-400">{formatMeters(maxRadiusKm)}</span>
                         </div>
                         <Slider
                             value={[maxRadiusKm]}
@@ -705,7 +705,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                             onValueChange={([value]) => setMaxRadiusKm(value)}
                             className="py-1"
                         />
-                        <div className="text-[11px] text-muted-foreground flex justify-between">
+                        <div className="text-xs text-muted-foreground flex justify-between">
                             <span>Min: {formatMeters(effectiveRadiusKm)}</span>
                             <span>Extended: 10,000m</span>
                         </div>
@@ -755,7 +755,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 <Popup>
                                     <div className="space-y-1 p-1 text-slate-800">
                                         <div className="text-xs font-bold">{flightArea?.apiary?.name}</div>
-                                        <div className="text-[11px] text-slate-600">{flightArea?.apiary?.location_name}</div>
+                                        <div className="text-xs text-slate-600">{flightArea?.apiary?.location_name}</div>
                                     </div>
                                 </Popup>
                             </CircleMarker>
@@ -776,7 +776,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     <Popup>
                                         <div className="space-y-1 p-1 text-slate-800">
                                             <div className="text-xs font-bold">{point.name}</div>
-                                            <div className="text-[11px] text-slate-600">Status: {point.status}</div>
+                                            <div className="text-xs text-slate-600">Status: {point.status}</div>
                                         </div>
                                     </Popup>
                                 </CircleMarker>
@@ -799,7 +799,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                           <Popup>
                                               <div className="space-y-1 p-1 text-slate-800">
                                                   <div className="text-xs font-bold">{zone.name}</div>
-                                                  <div className="text-[11px] text-slate-600">{zone.flora_type || 'Forage zone'}</div>
+                                                  <div className="text-xs text-slate-600">{zone.flora_type || 'Forage zone'}</div>
                                               </div>
                                           </Popup>
                                       </Circle>
@@ -875,7 +875,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                                         }}
                                                     >
                                                         <Popup>
-                                                            <div className="space-y-1 p-1 text-slate-800 text-[11px]">
+                                                            <div className="space-y-1 p-1 text-slate-800 text-xs">
                                                                 <div className="font-bold">
                                                                     Bee Crossing: {zone.name || 'Forage Corridor'}
                                                                 </div>
@@ -896,7 +896,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     </div>
 
                     <div className="border-t border-border px-5 py-3 text-xs text-muted-foreground flex flex-wrap items-center justify-between gap-3 bg-card/50">
-                        <div className="flex items-center gap-1.5 uppercase tracking-wider text-[11px] font-semibold text-muted-foreground">
+                        <div className="flex items-center gap-1.5 uppercase tracking-wider text-xs font-semibold text-muted-foreground">
                             <Compass className="w-3.5 h-3.5 text-honey" />
                             <span>Geographical Coordinates:</span>
                         </div>
@@ -905,7 +905,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 type="button"
                                 onClick={() => setShowIotCrossings((v) => !v)}
                                 className={cn(
-                                    'px-2.5 py-1 rounded-lg border text-[11px] font-semibold transition-colors',
+                                    'px-2.5 py-1 rounded-lg border text-xs font-semibold transition-colors',
                                     showIotCrossings
                                         ? 'border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300'
                                         : 'border-border bg-background text-muted-foreground'
@@ -924,7 +924,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                             })
                                         )
                                     }
-                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold"
+                                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold"
                                 >
                                     <Sparkles className="w-3 h-3" />
                                     Ask Ceba AI
@@ -959,7 +959,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     <Route className="w-3.5 h-3.5 text-amber-500" />
                                     IoT-Synced Bee Crossing Zones ({(forageZonePoints || []).length} corridors)
                                 </span>
-                                <span className="text-[11px] font-normal text-muted-foreground">
+                                <span className="text-xs font-normal text-muted-foreground">
                                     {iotDevices.length > 0
                                         ? `${iotDevices.length} live IoT sensor(s) synced`
                                         : 'Apiary anchor telemetry'}
@@ -981,7 +981,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     return (
                                         <div
                                             key={`ledger-${zone.id || idx}`}
-                                            className="rounded-lg border border-border/80 bg-card p-2.5 text-[11px] flex items-center justify-between gap-2"
+                                            className="rounded-lg border border-border/80 bg-card p-2.5 text-xs flex items-center justify-between gap-2"
                                         >
                                             <div className="min-w-0">
                                                 <div className="font-bold text-foreground truncate">
@@ -1007,7 +1007,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                     {/* Live Telemetry & Weather */}
                     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-4">
                         <div className="flex items-center justify-between">
-                            <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
+                            <h3 className="font-sans text-sm font-bold text-foreground flex items-center gap-2">
                                 <CloudSun className="w-4 h-4 text-honey" />
                                 Live Data & Weather
                             </h3>
@@ -1025,7 +1025,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Thermometer className="w-3 h-3 text-orange-400" /> Temp
                                 </div>
-                                <div className="font-display text-lg font-bold text-foreground mt-1">
+                                <div className="font-sans text-lg font-bold text-foreground mt-1">
                                     {weatherCurrent.temperature_c != null ? `${Math.round(Number(weatherCurrent.temperature_c))}°C` : 'N/A'}
                                 </div>
                             </div>
@@ -1033,7 +1033,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Droplets className="w-3 h-3 text-blue-400" /> Humidity
                                 </div>
-                                <div className="font-display text-lg font-bold text-foreground mt-1">
+                                <div className="font-sans text-lg font-bold text-foreground mt-1">
                                     {weatherCurrent.humidity_pct != null ? `${Math.round(Number(weatherCurrent.humidity_pct))}%` : 'N/A'}
                                 </div>
                             </div>
@@ -1041,7 +1041,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Sun className="w-3 h-3 text-amber-400" /> UV Index
                                 </div>
-                                <div className="font-display text-lg font-bold text-foreground mt-1">
+                                <div className="font-sans text-lg font-bold text-foreground mt-1">
                                     {weatherCurrent.uv_index != null ? Number(weatherCurrent.uv_index).toFixed(1) : 'N/A'}
                                 </div>
                             </div>
@@ -1049,7 +1049,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                 <div className="text-xs uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                     <Wind className="w-3 h-3 text-emerald-400" /> Condition
                                 </div>
-                                <div className="font-display text-sm font-bold text-foreground truncate mt-1.5">
+                                <div className="font-sans text-sm font-bold text-foreground truncate mt-1.5">
                                     {weatherCurrent.condition || 'Clear Sky'}
                                 </div>
                             </div>
@@ -1065,7 +1065,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
 
                     {/* Educational Guidance */}
                     <div className="rounded-2xl border border-border bg-card p-5 shadow-sm space-y-3">
-                        <h3 className="font-display text-sm font-bold text-foreground flex items-center gap-2">
+                        <h3 className="font-sans text-sm font-bold text-foreground flex items-center gap-2">
                             <Sparkles className="w-4 h-4 text-honey" />
                             Apiculture Radar Guidance
                         </h3>
@@ -1085,7 +1085,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-5">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
                     <div>
-                        <h2 className="font-display text-xl font-bold text-foreground">
+                        <h2 className="font-sans text-xl font-bold text-foreground">
                             Economic Route <span className="text-honey">Planner</span>
                         </h2>
                         <p className="text-xs text-muted-foreground mt-0.5">
@@ -1140,7 +1140,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                         key={status}
                                         type="button"
                                         onClick={() => setStatusFilter(status)}
-                                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${
+                                        className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${
                                             statusFilter === status
                                                 ? 'bg-emerald-600 text-white border-emerald-500/40 shadow-sm'
                                                 : 'bg-card border-border text-muted-foreground hover:border-honey/40 hover:text-foreground'
@@ -1207,7 +1207,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     {routePath.map((point, index) => (
                                         <div key={`${point.id}-${index}`} className="flex items-center justify-between rounded-lg bg-card border border-border px-3 py-1.5 text-xs text-foreground">
                                             <span className="font-medium">{index + 1}. {point.name}</span>
-                                            <span className="text-[11px] font-mono text-muted-foreground">{point.type === 'origin' ? 'Start Base' : point.status || 'Waypoint'}</span>
+                                            <span className="text-xs font-mono text-muted-foreground">{point.type === 'origin' ? 'Start Base' : point.status || 'Waypoint'}</span>
                                         </div>
                                     ))}
                                 </div>
@@ -1221,7 +1221,7 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-4">
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
                     <div>
-                        <h2 className="font-display text-xl font-bold text-foreground">
+                        <h2 className="font-sans text-xl font-bold text-foreground">
                             All Apiaries <span className="text-honey">Overview</span>
                         </h2>
                         <p className="text-xs text-muted-foreground mt-0.5">
@@ -1266,8 +1266,8 @@ const FlightMapView: React.FC<FlightMapViewProps> = ({ onTabChange, initialSecti
                                     <Popup>
                                         <div className="space-y-1 p-1 text-slate-800">
                                             <div className="text-xs font-bold">{apiary.name}</div>
-                                            <div className="text-[11px] text-slate-600">{apiary.location_name}</div>
-                                            <div className="text-[11px] text-slate-600">{apiary.hive_count} hive(s)</div>
+                                            <div className="text-xs text-slate-600">{apiary.location_name}</div>
+                                            <div className="text-xs text-slate-600">{apiary.hive_count} hive(s)</div>
                                         </div>
                                     </Popup>
                                 </CircleMarker>
@@ -1310,7 +1310,7 @@ const FlightBioSyncBanner: React.FC = () => {
         <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                    <div className="text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
                         Vicens &amp; Bosch (2000) Flight Envelope × Bloom Phenology Sync
                     </div>
                     <p className="text-xs text-muted-foreground mt-0.5">
@@ -1318,7 +1318,7 @@ const FlightBioSyncBanner: React.FC = () => {
                     </p>
                 </div>
                 <span className={cn(
-                    "px-2.5 py-1 rounded-full text-[11px] font-bold border",
+                    "px-2.5 py-1 rounded-full text-xs font-bold border",
                     pheno.syncStatus === 'optimal'
                         ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
                         : pheno.syncStatus === 'moderate'
@@ -1330,24 +1330,24 @@ const FlightBioSyncBanner: React.FC = () => {
             </div>
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
                 <div className="rounded-xl bg-background/80 border border-border p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">Flight Efficiency (η_T·η_W)</div>
+                    <div className="text-xs uppercase text-muted-foreground">Flight Efficiency (η_T·η_W)</div>
                     <div className="text-base font-bold text-foreground">{flightEffPct}%</div>
-                    <div className="text-[10px] text-muted-foreground">Temp {Math.round(etaTemp * 100)}% · Wind {Math.round(etaWind * 100)}%</div>
+                    <div className="text-xs text-muted-foreground">Temp {Math.round(etaTemp * 100)}% · Wind {Math.round(etaWind * 100)}%</div>
                 </div>
                 <div className="rounded-xl bg-background/80 border border-border p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">Effective Decay λ_eff</div>
+                    <div className="text-xs uppercase text-muted-foreground">Effective Decay λ_eff</div>
                     <div className="text-base font-bold text-emerald-600">{effectiveLambdaM} m</div>
-                    <div className="text-[10px] text-muted-foreground">Cunningham (2016) 63% reach</div>
+                    <div className="text-xs text-muted-foreground">Cunningham (2016) 63% reach</div>
                 </div>
                 <div className="rounded-xl bg-background/80 border border-border p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">Overlapping BFH</div>
+                    <div className="text-xs uppercase text-muted-foreground">Overlapping BFH</div>
                     <div className="text-base font-bold text-foreground">{pheno.overlappingBfhHours} h/day</div>
-                    <div className="text-[10px] text-muted-foreground">of {pheno.receptivityWindowHours}h stigma receptivity</div>
+                    <div className="text-xs text-muted-foreground">of {pheno.receptivityWindowHours}h stigma receptivity</div>
                 </div>
                 <div className="rounded-xl bg-background/80 border border-border p-2.5">
-                    <div className="text-[10px] uppercase text-muted-foreground">Effective Pollination (EPP)</div>
+                    <div className="text-xs uppercase text-muted-foreground">Effective Pollination (EPP)</div>
                     <div className="text-base font-bold text-amber-600">{pheno.effectivePollinationPeriodDays} days</div>
-                    <div className="text-[10px] text-muted-foreground">GDD +{pheno.dailyGdd} °C·d/day</div>
+                    <div className="text-xs text-muted-foreground">GDD +{pheno.dailyGdd} °C·d/day</div>
                 </div>
             </div>
         </section>

@@ -617,7 +617,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
           <div className="flex items-center gap-3">
             <MapPin className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">
+              <h1 className="font-sans text-2xl font-bold text-honey">
                 Precision Hive Placement Map {readOnly && <span className="text-xs text-muted-foreground ml-2">(read-only)</span>}
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -699,7 +699,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 <span className="text-xs font-bold text-foreground">
                   CEBA AI Forage-Pattern Hive Placement Optimizer
                 </span>
-                <span className="text-[11px] text-muted-foreground hidden sm:inline">
+                <span className="text-xs text-muted-foreground hidden sm:inline">
                   Anisotropic wind/odor-plume kernel + submodular cold-spot elimination
                 </span>
               </div>
@@ -724,7 +724,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Wind: {windKmh} km/h</span>
+                <span className="text-xs text-muted-foreground">Wind: {windKmh} km/h</span>
                 <input
                   type="range"
                   min={0}
@@ -735,7 +735,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Wind FROM: {windFromDeg}°</span>
+                <span className="text-xs text-muted-foreground">Wind FROM: {windFromDeg}°</span>
                 <select
                   value={windFromDeg}
                   onChange={(e) => setWindFromDeg(+e.target.value)}
@@ -752,7 +752,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 </select>
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Temp: {ambientTempC}°C</span>
+                <span className="text-xs text-muted-foreground">Temp: {ambientTempC}°C</span>
                 <input
                   type="range"
                   min={12}
@@ -763,7 +763,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 />
               </label>
               <label className="space-y-1">
-                <span className="text-[11px] text-muted-foreground">Competing Weeds: {competingFloraPct}%</span>
+                <span className="text-xs text-muted-foreground">Competing Weeds: {competingFloraPct}%</span>
                 <input
                   type="range"
                   min={0}
@@ -875,7 +875,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                       <Compass className="w-4 h-4 text-emerald-600" />
                       CEBA AI GPS Hive-Pad Deployment Plan ({aiPlacement.pads.length} pads · {aiPlacement.recommendedTotalHives} hives)
                     </h3>
-                    <p className="text-[11px] text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                       Mean saturation: <strong>{aiPlacement.meanFieldSaturationPct}%</strong> · Cold spots: <strong>{aiPlacement.coldSpotPct}%</strong> · Projected yield lift: <strong>+{aiPlacement.yieldProof.yieldLiftPct}%</strong> (95% CI +{aiPlacement.yieldProof.yieldLiftLowPct}%–+{aiPlacement.yieldProof.yieldLiftHighPct}%) · ROI: <strong>{aiPlacement.yieldProof.netRoiRatio}×</strong>
                     </p>
                   </div>
@@ -892,7 +892,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
                 <div className="overflow-x-auto">
                   <table className="w-full text-xs text-left border-collapse">
                     <thead>
-                      <tr className="border-b border-border text-[11px] text-muted-foreground">
+                      <tr className="border-b border-border text-xs text-muted-foreground">
                         <th className="py-1.5 pr-3">Pad</th>
                         <th className="py-1.5 pr-3">GPS Coordinates</th>
                         <th className="py-1.5 pr-3">Hives</th>
@@ -923,7 +923,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
 
           <div className="xl:col-span-2 space-y-4">
             <section className="p-4 rounded-xl border border-border bg-card">
-              <h3 className="font-display text-sm font-bold text-foreground mb-3">MOA filters</h3>
+              <h3 className="font-sans text-sm font-bold text-foreground mb-3">MOA filters</h3>
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-1 gap-3">
                 <Field label="Crop">
                   <input value={moaFilters.crop} onChange={(event) => setMoaFilters((prev) => ({ ...prev, crop: event.target.value }))} className={inputCls} />
@@ -997,7 +997,7 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
 
         {savedRunId && moaFilters.showComments && (
           <section className="mt-6 p-5 rounded-xl border border-border bg-card">
-            <h3 className="font-display text-base font-bold text-foreground mb-3 flex items-center gap-2">
+            <h3 className="font-sans text-base font-bold text-foreground mb-3 flex items-center gap-2">
               <MessageSquare className="w-4 h-4 text-honey" /> Threaded comments ({comments.length})
             </h3>
             <div className="space-y-2 mb-4">
@@ -1053,7 +1053,7 @@ function CommentNode({
       {comment.anchor_lat != null && comment.anchor_lng != null && (
         <button
           onClick={() => onFocus({ kind: "comment", label: comment.author_name, point: { lat: comment.anchor_lat as number, lng: comment.anchor_lng as number } })}
-          className="mt-2 text-[11px] text-primary hover:underline"
+          className="mt-2 text-xs text-primary hover:underline"
         >
           Focus map on {comment.anchor_lat.toFixed(5)}, {comment.anchor_lng.toFixed(5)}
         </button>
@@ -1073,7 +1073,7 @@ function CommentNode({
 function Panel({ icon, title, children }: { icon: React.ReactNode; title: string; children: React.ReactNode }) {
   return (
     <section className="p-4 rounded-xl border border-border bg-card">
-      <div className="flex items-center gap-2 mb-3">{icon}<h3 className="font-display text-sm font-bold text-foreground">{title}</h3></div>
+      <div className="flex items-center gap-2 mb-3">{icon}<h3 className="font-sans text-sm font-bold text-foreground">{title}</h3></div>
       <div className="space-y-2">{children}</div>
     </section>
   );
@@ -1082,8 +1082,8 @@ function Panel({ icon, title, children }: { icon: React.ReactNode; title: string
 function Stat({ label, value, highlight = false }: { label: string; value: string; highlight?: boolean }) {
   return (
     <div className={`p-3 rounded-xl border ${highlight ? "border-honey/40 bg-honey/5" : "border-border bg-muted/30"}`}>
-      <div className="text-[11px] text-muted-foreground mb-0.5">{label}</div>
-      <div className={`font-display text-base font-bold ${highlight ? "text-honey" : "text-foreground"}`}>{value}</div>
+      <div className="text-xs text-muted-foreground mb-0.5">{label}</div>
+      <div className={`font-sans text-base font-bold ${highlight ? "text-honey" : "text-foreground"}`}>{value}</div>
     </div>
   );
 }

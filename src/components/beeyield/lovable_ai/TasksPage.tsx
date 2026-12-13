@@ -569,7 +569,7 @@ Provide concise, bulleted steps:
             <CheckSquare className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="font-display text-2xl font-bold text-foreground">
+            <h1 className="font-sans text-2xl font-bold text-foreground">
               My <span className="text-honey">Tasks</span>
             </h1>
             <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
@@ -618,7 +618,7 @@ Provide concise, bulleted steps:
               <Plus className="w-5 h-5 text-white stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-white">
+              <h3 className="font-sans text-sm sm:text-base font-bold text-white">
                 Add Apiary Field Task & Operation
               </h3>
               <p className="text-xs text-emerald-200/90 mt-0.5">
@@ -651,10 +651,10 @@ Provide concise, bulleted steps:
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</span>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</span>
               <s.icon className={`w-4 h-4 ${s.tone}`} />
             </div>
-            <p className={`mt-2 font-display text-3xl font-bold ${s.tone}`}>{s.value}</p>
+            <p className={`mt-2 font-sans text-3xl font-bold ${s.tone}`}>{s.value}</p>
           </div>
         ))}
       </div>
@@ -692,14 +692,14 @@ Provide concise, bulleted steps:
 
         {/* Category & Priority Filter Chips */}
         <div className="flex flex-wrap items-center gap-2 pt-1">
-          <span className="text-[11px] text-muted-foreground font-medium flex items-center gap-1">
+          <span className="text-xs text-muted-foreground font-medium flex items-center gap-1">
             <Tag className="w-3 h-3 text-honey" /> Priority:
           </span>
           {["all", "high", "medium", "low"].map((p) => (
             <button
               key={p}
               onClick={() => setPriorityFilter(p)}
-              className={`px-2 py-0.5 rounded-md text-[11px] capitalize border transition-colors ${
+              className={`px-2 py-0.5 rounded-md text-xs capitalize border transition-colors ${
                 priorityFilter === p
                   ? "bg-honey/20 border-honey text-honey font-bold"
                   : "bg-card border-border text-muted-foreground hover:border-honey/40"
@@ -709,13 +709,13 @@ Provide concise, bulleted steps:
             </button>
           ))}
 
-          <span className="text-[11px] text-muted-foreground font-medium ml-2 flex items-center gap-1">
+          <span className="text-xs text-muted-foreground font-medium ml-2 flex items-center gap-1">
             <Layers className="w-3 h-3 text-honey" /> Category:
           </span>
           <select
             value={categoryFilter}
             onChange={(e) => setCategoryFilter(e.target.value)}
-            className="px-2 py-1 rounded-md text-[11px] bg-card border border-border text-foreground focus:border-honey focus:outline-none"
+            className="px-2 py-1 rounded-md text-xs bg-card border border-border text-foreground focus:border-honey focus:outline-none"
           >
             <option value="all">All Categories</option>
             {CATEGORIES.map((c) => (
@@ -733,7 +733,7 @@ Provide concise, bulleted steps:
           <div className="flex items-center justify-between pb-3 border-b border-border">
             <div className="flex items-center gap-2">
               <CheckSquare className="w-4 h-4 text-honey" />
-              <h3 className="font-display font-bold text-sm text-foreground">
+              <h3 className="font-sans font-bold text-sm text-foreground">
                 {editingId ? "Edit Field Task" : "Add New Field Task"}
               </h3>
             </div>
@@ -919,7 +919,7 @@ Provide concise, bulleted steps:
           <div className="w-12 h-12 rounded-full bg-muted/60 flex items-center justify-center mx-auto text-muted-foreground">
             <CheckSquare className="w-6 h-6 opacity-60" />
           </div>
-          <h3 className="font-display text-base font-bold text-foreground">No Field Tasks Logged Yet</h3>
+          <h3 className="font-sans text-base font-bold text-foreground">No Field Tasks Logged Yet</h3>
           <p className="text-xs text-muted-foreground max-w-sm mx-auto">
             {query || statusFilter !== "all" || priorityFilter !== "all"
               ? "No tasks match your current search and filter criteria."
@@ -972,7 +972,7 @@ Provide concise, bulleted steps:
                     <div className="space-y-1 min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h4
-                          className={`font-display text-sm sm:text-base font-bold text-foreground truncate ${
+                          className={`font-sans text-sm sm:text-base font-bold text-foreground truncate ${
                             t.is_completed ? "line-through text-muted-foreground" : ""
                           }`}
                         >
@@ -996,7 +996,7 @@ Provide concise, bulleted steps:
                         <p className="text-xs text-muted-foreground line-clamp-2 pt-0.5">{t.description}</p>
                       )}
 
-                      <div className="flex flex-wrap items-center gap-3 pt-1 text-[11px] text-muted-foreground">
+                      <div className="flex flex-wrap items-center gap-3 pt-1 text-xs text-muted-foreground">
                         <span
                           className={`flex items-center gap-1 font-medium ${
                             isOverdue
@@ -1067,7 +1067,7 @@ Provide concise, bulleted steps:
                 {/* Expanded AI Insights */}
                 {expandedAiTaskId === t.id && t.ai_insights && (
                   <div className="mt-3 pt-3 border-t border-border text-xs bg-background/50 rounded-lg p-3">
-                    <div className="flex items-center gap-1.5 text-honey font-semibold mb-1 text-[11px]">
+                    <div className="flex items-center gap-1.5 text-honey font-semibold mb-1 text-xs">
                       <Sparkles className="w-3 h-3" /> Field SOP & Procedure:
                     </div>
                     <MarkdownRenderer content={t.ai_insights} />

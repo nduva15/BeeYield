@@ -257,7 +257,7 @@ export default function BeeFlightTracker({ isOpen, onClose, embedded = false }: 
           <div className="flex items-center gap-3">
             <Plane className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Bee Flight & Activity Tracker</h1>
+              <h1 className="font-sans text-2xl font-bold text-honey">Bee Flight & Activity Tracker</h1>
               <p className="text-xs text-muted-foreground">Foraging zones, activity counter, flight paths, and storage or nutrition indicators</p>
             </div>
           </div>
@@ -271,7 +271,7 @@ export default function BeeFlightTracker({ isOpen, onClose, embedded = false }: 
         <div className="p-5 rounded-xl border border-honey/40 bg-honey/5 mb-4 flex items-center gap-4 flex-wrap">
           <div>
             <div className="text-xs text-muted-foreground mb-1">60-second hive entrance counter</div>
-            <div className="font-display text-3xl font-bold text-honey">
+            <div className="font-sans text-3xl font-bold text-honey">
               {counter} <span className="text-sm text-muted-foreground">bees · {secondsLeft}s left</span>
             </div>
           </div>
@@ -352,7 +352,7 @@ export default function BeeFlightTracker({ isOpen, onClose, embedded = false }: 
 
         {trend.length >= 2 && (
           <div className="p-4 rounded-xl border border-border bg-card mb-4">
-            <h3 className="font-display text-sm font-bold text-foreground mb-2">Activity trend</h3>
+            <h3 className="font-sans text-sm font-bold text-foreground mb-2">Activity trend</h3>
             <div className="h-56">
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trend}>
@@ -369,7 +369,7 @@ export default function BeeFlightTracker({ isOpen, onClose, embedded = false }: 
         )}
 
         <div className="p-4 rounded-xl border border-border bg-card">
-          <h3 className="font-display text-sm font-bold text-foreground mb-3">Recent saved logs ({logs.length})</h3>
+          <h3 className="font-sans text-sm font-bold text-foreground mb-3">Recent saved logs ({logs.length})</h3>
           <div className="space-y-2 max-h-72 overflow-y-auto custom-scroll">
             {logs.map((log) => (
               <div key={log.id} className="p-3 rounded-lg border border-border bg-muted/20 text-sm">

@@ -132,7 +132,7 @@ export default function ChatHistory({
         } z-40 w-80 max-w-[min(22rem,calc(100vw-2rem))] max-h-[min(28rem,65vh)] rounded-2xl bg-card border border-border flex flex-col shadow-xl overflow-hidden animate-in fade-in zoom-in-95 duration-150`}
       >
         <div className="px-3.5 py-3 border-b border-border flex items-center justify-between gap-2 bg-muted/30">
-          <h2 className="font-display font-bold text-foreground text-xs sm:text-sm">Chat History</h2>
+          <h2 className="font-sans font-bold text-foreground text-xs sm:text-sm">Chat History</h2>
           <div className="flex items-center gap-1.5">
             <button
               type="button"

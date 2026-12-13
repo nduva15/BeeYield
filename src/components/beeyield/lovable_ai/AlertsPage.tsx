@@ -302,7 +302,7 @@ export default function AlertsPage({
 
       <div className="grid md:grid-cols-2 gap-5">
         <div>
-          <h3 className="text-[11px] uppercase tracking-wider text-stone-400 font-semibold mb-2.5">
+          <h3 className="text-xs uppercase tracking-wider text-stone-400 font-semibold mb-2.5">
             Active rules ({rules.length})
           </h3>
           <div className="space-y-2.5">
@@ -364,7 +364,7 @@ export default function AlertsPage({
 
         <div>
           <div className="flex items-center justify-between mb-2.5">
-            <h3 className="text-[11px] uppercase tracking-wider text-stone-400 font-semibold">
+            <h3 className="text-xs uppercase tracking-wider text-stone-400 font-semibold">
               Recent events ({events.length})
             </h3>
             <span className="text-[10.5px] font-mono text-stone-400">Orchard Solar Time</span>
@@ -430,14 +430,14 @@ export default function AlertsPage({
                           <span className="text-[13.5px] font-bold tracking-[-0.01em] text-stone-900 dark:text-white truncate">
                             {e.hive_label}
                           </span>
-                          <span className="text-[11px] text-stone-400 font-mono">· {e.metric}</span>
+                          <span className="text-xs text-stone-400 font-mono">· {e.metric}</span>
                         </div>
 
                         <p className="text-[12.5px] text-stone-700 dark:text-stone-300 leading-relaxed">
                           {e.message}
                         </p>
 
-                        <div className="text-[11px] text-stone-400 font-mono tabular-nums">
+                        <div className="text-xs text-stone-400 font-mono tabular-nums">
                           {formatOrchardTime(e.created_at, "full")}
                         </div>
 
@@ -446,7 +446,7 @@ export default function AlertsPage({
                             <button
                               type="button"
                               onClick={() => onTabChange(directAction.tab)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition-colors cursor-pointer"
                             >
                               <span>{directAction.label}</span>
                               <ArrowRight className="w-3 h-3" />
@@ -465,7 +465,7 @@ export default function AlertsPage({
                                 });
                                 onTabChange("assistant", prompt, "notification-assist");
                               }}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 text-stone-700 dark:text-stone-200 text-[11px] font-semibold transition-colors cursor-pointer"
+                              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-stone-200 dark:border-stone-700 bg-white dark:bg-stone-800 hover:bg-stone-50 text-stone-700 dark:text-stone-200 text-xs font-semibold transition-colors cursor-pointer"
                             >
                               <Sparkles className="w-3 h-3 text-emerald-600" />
                               <span>Ask Ceba</span>
@@ -503,7 +503,7 @@ export default function AlertsPage({
 
   return (
     <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6 overflow-y-auto">
-      <div className="bg-white dark:bg-[#161513] border border-stone-200/80 dark:border-stone-800 rounded-3xl w-full max-w-5xl shadow-2xl p-5 sm:p-6 overflow-y-auto max-h-[90vh] my-auto">
+      <div className="bg-white dark:bg-[#161513] border border-stone-200/80 dark:border-stone-800 rounded-2xl w-full max-w-5xl shadow-2xl p-5 sm:p-6 overflow-y-auto max-h-[90vh] my-auto">
         {content}
       </div>
     </div>

@@ -31,7 +31,7 @@ class ErrorBoundary extends Component<Props, State> {
       return (
         <div className="flex flex-col items-center justify-center p-8 m-4 rounded-xl border border-destructive/20 bg-destructive/5 text-center animate-fade-in">
           <AlertTriangle className="w-12 h-12 text-destructive mb-4" />
-          <h2 className="text-xl font-display font-bold text-foreground mb-2">Something went wrong</h2>
+          <h2 className="text-xl font-sans font-bold text-foreground mb-2">Something went wrong</h2>
           <p className="text-muted-foreground text-sm max-w-md mb-6">
             The optimization engine encountered an unexpected error while rendering this view.
           </p>

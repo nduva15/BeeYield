@@ -971,7 +971,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-sans text-2xl font-bold text-foreground">
                 Hives & <span className="text-honey">Colonies Directory</span>
               </h1>
               <span className="px-2 py-0.5 rounded-full bg-honey/10 text-honey text-xs font-bold border border-honey/20">
@@ -1031,7 +1031,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               <Plus className="w-5 h-5 text-white stroke-[2.5]" />
             </div>
             <div>
-              <h3 className="font-display text-sm sm:text-base font-bold text-white">
+              <h3 className="font-sans text-sm sm:text-base font-bold text-white">
                 Register Hive Colony & Architecture
               </h3>
               <p className="text-xs text-emerald-200/90 mt-0.5">
@@ -1060,10 +1060,10 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
         ].map((s) => (
           <div key={s.label} className="rounded-xl border border-border bg-card p-4">
             <div className="flex items-center justify-between">
-              <span className="text-[11px] uppercase tracking-wide text-muted-foreground">{s.label}</span>
+              <span className="text-xs uppercase tracking-wide text-muted-foreground">{s.label}</span>
               <s.icon className={`w-4 h-4 ${s.tone}`} />
             </div>
-            <p className={`mt-2 font-display text-3xl font-bold ${s.tone}`}>{s.value}</p>
+            <p className={`mt-2 font-sans text-3xl font-bold ${s.tone}`}>{s.value}</p>
           </div>
         ))}
       </div>
@@ -1073,7 +1073,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
         <div className="flex items-center gap-2">
           <Layers className="w-4 h-4 text-honey" />
           <span className="font-bold text-foreground">Hive Setup (8 – 12 Frames):</span>
-          <span className="text-muted-foreground text-[11px]">Filtered by frame architecture & apiary</span>
+          <span className="text-muted-foreground text-xs">Filtered by frame architecture & apiary</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1082,7 +1082,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("all"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "all"
+              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "all"
                   ? "bg-honey/20 text-honey border border-honey/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -1092,7 +1092,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("active"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "active"
+              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "active"
                   ? "bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -1102,7 +1102,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => { setViewMode("hives"); setStatusFilter("standby"); }}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "standby"
+              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${viewMode === "hives" && statusFilter === "standby"
                   ? "bg-stone-500/20 text-stone-300 border border-stone-500/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -1112,7 +1112,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setViewMode("devices")}
-              className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all flex items-center gap-1.5 ${viewMode === "devices"
+              className={`px-2.5 py-1 rounded-md text-xs font-bold transition-all flex items-center gap-1.5 ${viewMode === "devices"
                   ? "bg-honey/20 text-honey border border-honey/30 shadow-sm"
                   : "text-muted-foreground hover:text-foreground"
                 }`}
@@ -1126,7 +1126,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setFrameFilter("all")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "all"
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${frameFilter === "all"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
                 }`}
@@ -1136,7 +1136,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setFrameFilter("8")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "8"
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${frameFilter === "8"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
                 }`}
@@ -1146,7 +1146,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setFrameFilter("10")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "10"
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${frameFilter === "10"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
                 }`}
@@ -1156,7 +1156,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <button
               type="button"
               onClick={() => setFrameFilter("12")}
-              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition-all border ${frameFilter === "12"
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition-all border ${frameFilter === "12"
                   ? "bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 text-white font-bold shadow-md border border-emerald-500/40"
                   : "bg-background border-border text-muted-foreground hover:border-honey/40"
                 }`}
@@ -1169,7 +1169,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           <select
             value={selectedPlace}
             onChange={(e) => setSelectedPlace(e.target.value)}
-            className="bg-background border border-border rounded-lg px-2.5 py-1 text-[11px] font-semibold text-foreground focus:ring-1 focus:ring-honey"
+            className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs font-semibold text-foreground focus:ring-1 focus:ring-honey"
           >
             <option value="all">All Apiary Sites</option>
             {apiaries.map((a) => (
@@ -1194,10 +1194,10 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 )}
               </div>
               <div>
-                <h2 className="font-display text-sm sm:text-base font-bold text-white tracking-wide">
+                <h2 className="font-sans text-sm sm:text-base font-bold text-white tracking-wide">
                   {editingId ? "Edit Hive Colony" : "Register Hive Colony"}
                 </h2>
-                <p className="text-[11px] text-emerald-100">
+                <p className="text-xs text-emerald-100">
                   {editingId
                     ? `Hive: ${draft.hive_code}`
                     : "Configure colony architecture, frame count & IoT data"}
@@ -1224,7 +1224,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                   <MapPin className="w-3.5 h-3.5 text-honey" /> Colony Assignment & Identity
                 </span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Binding colony to physical apiary site
                 </span>
               </div>
@@ -1282,7 +1282,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                 <span className="font-bold text-xs text-foreground flex items-center gap-1.5">
                   <Layers className="w-3.5 h-3.5 text-honey" /> Hive Frame Configuration (8 – 12 Frame Architecture)
                 </span>
-                <span className="text-[11px] text-muted-foreground">
+                <span className="text-xs text-muted-foreground">
                   Configured: <strong className="text-honey">{draft.frame_count} frames</strong> ({draft.brood_frames} brood + {draft.honey_frames} honey)
                 </span>
               </div>
@@ -1562,7 +1562,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
             <div className="w-12 h-12 rounded-2xl bg-honey/10 border border-honey/30 flex items-center justify-center text-honey mx-auto mb-3">
               <Hexagon className="w-6 h-6" />
             </div>
-            <h3 className="font-display text-base font-bold text-foreground">
+            <h3 className="font-sans text-base font-bold text-foreground">
               {hives.length === 0
                 ? "No Hives or Colonies Registered Yet"
                 : "No Hives Match Your Filter"}
@@ -1611,7 +1611,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       className="flex flex-wrap items-center gap-3 text-left flex-1 min-w-0"
                     >
                       <span
-                        className={`px-2 py-0.5 rounded-full border text-[11px] font-bold ${healthTone(
+                        className={`px-2 py-0.5 rounded-full border text-xs font-bold ${healthTone(
                           hasColony ? "Active" : "Standby"
                         )}`}
                       >
@@ -1620,7 +1620,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                       <span className="font-bold text-sm text-foreground">{h.hive_code}</span>
 
                       {apisenseDev && (
-                        <span className="inline-flex items-center gap-1.5 text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm">
+                        <span className="inline-flex items-center gap-1.5 text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border border-emerald-500/20 shadow-sm">
                           <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                           Apisense {apisenseDev.serial_number}: {apisenseDev.battery_percentage}% | {apisenseDev.rssi_dbm} dBm
                         </span>
@@ -1640,15 +1640,15 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         </span>
                       )}
                       {harvest && harvest.totalKg > 0 ? (
-                        <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-bold">
+                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-bold">
                           {harvest.totalKg} kg harvested ({harvest.batches} batch{harvest.batches > 1 ? "es" : ""})
                         </span>
                       ) : hasColony ? (
-                        <span className="text-[11px] text-muted-foreground">
+                        <span className="text-xs text-muted-foreground">
                           Active colony
                         </span>
                       ) : (
-                        <span className="text-[11px] text-stone-400">
+                        <span className="text-xs text-stone-400">
                           Standby stand (Awaiting swarm)
                         </span>
                       )}
@@ -1662,7 +1662,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         title="Schedule Inspection"
                       >
                         <ClipboardList className="w-3.5 h-3.5" />
-                        <span className="hidden sm:inline text-[11px]">Inspect</span>
+                        <span className="hidden sm:inline text-xs">Inspect</span>
                       </button>
                       <button
                         type="button"
@@ -1671,7 +1671,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         title="Notes"
                       >
                         <FileText className="w-3.5 h-3.5 pointer-events-none select-none" />
-                        <span className="hidden sm:inline text-[11px] pointer-events-none select-none">Notes</span>
+                        <span className="hidden sm:inline text-xs pointer-events-none select-none">Notes</span>
                       </button>
                       <button
                         type="button"
@@ -1694,7 +1694,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         ) : (
                           <Layers className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 pointer-events-none select-none" />
                         )}
-                        <span className="hidden md:inline text-[11px] pointer-events-none select-none">
+                        <span className="hidden md:inline text-xs pointer-events-none select-none">
                           {hiveFrameFlags[h.id]?.flagged
                             ? hiveFrameFlags[h.id]?.miteDetected
                               ? "Mites Flagged"
@@ -1709,7 +1709,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         title="Syrup Nutrition Calculator"
                       >
                         <Droplets className="w-3.5 h-3.5 text-blue-600 dark:text-blue-400 pointer-events-none select-none" />
-                        <span className="hidden md:inline text-[11px] pointer-events-none select-none">Syrup</span>
+                        <span className="hidden md:inline text-xs pointer-events-none select-none">Syrup</span>
                       </button>
                       <button
                         type="button"
@@ -1718,7 +1718,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         title="Edit Hive Colony"
                       >
                         <Pencil className="w-3.5 h-3.5 pointer-events-none select-none" />
-                        <span className="hidden sm:inline text-[11px] pointer-events-none select-none">Edit</span>
+                        <span className="hidden sm:inline text-xs pointer-events-none select-none">Edit</span>
                       </button>
                       <button
                         type="button"
@@ -1727,7 +1727,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                             setExpanded(expanded === h.id ? null : h.id);
                           });
                         }}
-                        className="text-[11px] text-muted-foreground hover:text-foreground px-2 py-1 select-none active:scale-95 transition-transform"
+                        className="text-xs text-muted-foreground hover:text-foreground px-2 py-1 select-none active:scale-95 transition-transform"
                       >
                         {expanded === h.id ? "Hide" : "Details"}
                       </button>
@@ -1757,7 +1757,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                     .then(d => toast.success(`Synced ${d.serial_number} via BLE! Battery: ${d.battery_percentage}%`))
                                     .catch(e => toast.error(e.message));
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-semibold text-[11px] hover:bg-primary/90 transition cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-primary text-primary-foreground font-semibold text-xs hover:bg-primary/90 transition cursor-pointer"
                               >
                                 <Bluetooth className="w-3 h-3" /> BLE Sync
                               </button>
@@ -1769,7 +1769,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                                     .then(d => toast.success(`Cloud Proxy verified for ${d.serial_number}! Report: ${d.last_report}`))
                                     .catch(e => toast.error(e.message));
                                 }}
-                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-foreground font-semibold text-[11px] hover:bg-muted transition cursor-pointer"
+                                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-border text-foreground font-semibold text-xs hover:bg-muted transition cursor-pointer"
                               >
                                 <Cloud className="w-3 h-3 text-blue-500" /> Cloud Sync
                               </button>
@@ -1832,14 +1832,14 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         <p className="flex items-center gap-1.5">
                           <Radio className="w-3.5 h-3.5 text-stone-500 shrink-0" />
                           <span className="text-muted-foreground">Hardware:</span>{" "}
-                          <strong className="text-foreground text-[11px]">
+                          <strong className="text-foreground text-xs">
                             {h.has_sensors ? "IoT Active" : "No Sensors (Physical Ledger)"}
                           </strong>
                         </p>
                         <p className="flex items-center gap-1.5">
                           <ClipboardList className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
                           <span className="text-muted-foreground">Inspection Mode:</span>{" "}
-                          <strong className="text-foreground text-[11px]">
+                          <strong className="text-foreground text-xs">
                             Physical Ledger
                           </strong>
                         </p>
@@ -2029,7 +2029,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                         </td>
                         <td className="px-5 py-3">
                           {linkedHive ? (
-                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold text-[11px] inline-flex items-center gap-1">
+                            <span className="px-2 py-0.5 rounded-md bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-semibold text-xs inline-flex items-center gap-1">
                               <ShieldCheck className="w-3 h-3" /> HIVE: {linkedHive.hive_code}
                             </span>
                           ) : (
@@ -2094,7 +2094,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           >
             <div className="flex justify-between items-start border-b border-border pb-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-foreground">
+                <h2 className="font-sans text-lg font-bold text-foreground">
                   Schedule <span className="text-honey">Inspection</span>
                 </h2>
                 <p className="text-xs text-muted-foreground">
@@ -2182,7 +2182,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
           >
             <div className="flex justify-between items-start border-b border-border pb-3">
               <div>
-                <h2 className="font-display text-lg font-bold text-foreground">
+                <h2 className="font-sans text-lg font-bold text-foreground">
                   Hive <span className="text-honey">Notes & Observations</span>
                 </h2>
                 <p className="text-xs text-muted-foreground">

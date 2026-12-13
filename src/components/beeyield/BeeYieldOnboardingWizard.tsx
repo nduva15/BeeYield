@@ -746,7 +746,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       {/* QR Camera Scanner Modal */}
       {isScannerOpen && (
         <div className="fixed inset-0 z-[100] bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="w-full max-w-lg bg-white border border-neutral-200 rounded-3xl shadow-2xl p-6 space-y-4">
+          <div className="w-full max-w-lg bg-white border border-neutral-200 rounded-2xl shadow-2xl p-6 space-y-4">
             <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
               <div className="flex items-center gap-2.5">
                 <div className="w-9 h-9 rounded-xl bg-beeyield-green/10 text-beeyield-green flex items-center justify-center">
@@ -831,7 +831,7 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
       </div>
 
       {/* Main Step Card */}
-      <div className="bg-white border border-neutral-200 rounded-3xl shadow-sm p-6 sm:p-8">
+      <div className="bg-white border border-neutral-200 rounded-2xl shadow-sm p-6 sm:p-8">
         {/* ============================================================
             STEP 1: YOUR DETAILS (NAME, PHONE, LOCATION, DETAILS)
         ============================================================ */}

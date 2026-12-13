@@ -12,17 +12,17 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
         remarkPlugins={[remarkGfm]}
         components={{
           h1: ({ children }) => (
-            <h1 className="text-lg sm:text-xl font-extrabold font-display tracking-tight text-foreground mt-5 mb-2.5 pb-1.5 border-b border-border/60 first:mt-0">
+            <h1 className="text-lg sm:text-xl font-extrabold font-sans tracking-tight text-foreground mt-5 mb-2.5 pb-1.5 border-b border-border/60 first:mt-0">
               {children}
             </h1>
           ),
           h2: ({ children }) => (
-            <h2 className="text-base sm:text-lg font-bold font-display tracking-tight text-foreground mt-4 mb-2 pb-1 border-b border-border/40 first:mt-0">
+            <h2 className="text-base sm:text-lg font-bold font-sans tracking-tight text-foreground mt-4 mb-2 pb-1 border-b border-border/40 first:mt-0">
               {children}
             </h2>
           ),
           h3: ({ children }) => (
-            <h3 className="text-sm sm:text-[15px] font-bold text-foreground mt-3.5 mb-1.5 first:mt-0">
+            <h3 className="text-sm sm:text-base font-bold text-foreground mt-3.5 mb-1.5 first:mt-0">
               {children}
             </h3>
           ),
@@ -85,7 +85,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
           hr: () => <hr className="my-4 border-border/60" />,
           table: ({ children }) => (
             <div className="my-4 w-full overflow-x-auto rounded-xl border border-border/80 bg-card/70 shadow-sm">
-              <table className="w-full border-collapse text-left text-xs sm:text-[13px]">
+              <table className="w-full border-collapse text-left text-xs sm:text-sm">
                 {children}
               </table>
             </div>
@@ -104,7 +104,7 @@ export default function MarkdownRenderer({ content }: MarkdownRendererProps) {
             </tr>
           ),
           th: ({ children }) => (
-            <th className="px-3.5 py-2.5 text-left text-[11px] font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
+            <th className="px-3.5 py-2.5 text-left text-xs font-bold uppercase tracking-wider text-foreground whitespace-nowrap">
               {children}
             </th>
           ),

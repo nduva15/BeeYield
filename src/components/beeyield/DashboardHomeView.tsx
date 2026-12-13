@@ -64,7 +64,7 @@ interface DashboardHomeViewProps {
 function ProfileRow({ label, value }: { label: string; value: React.ReactNode }) {
     return (
         <div className="flex items-center justify-between gap-4 py-2.5 border-b border-border/60 last:border-b-0">
-            <span className="text-[11px] font-semibold text-muted-foreground uppercase tracking-wider shrink-0">
+            <span className="text-xs font-semibold text-muted-foreground uppercase tracking-wider shrink-0">
                 {label}
             </span>
             <span className="text-xs font-semibold text-foreground text-right truncate">
@@ -771,7 +771,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             <div className={cn('w-9 h-9 rounded-xl border flex items-center justify-center shrink-0', card.accent)}>
                                 <card.icon className="w-4 h-4" />
                             </div>
-                            <span className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                            <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                 {card.label}
                             </span>
                         </div>
@@ -802,12 +802,12 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
                             <div className="space-y-1 min-w-0">
                                 <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
+                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
                                         <Sun className="h-3 w-3 text-amber-600 shrink-0" />
                                         Open-Meteo Live Weather
                                     </span>
                                     {syncedGps && (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
                                             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
                                             Synced to Live GPS
                                         </span>
@@ -818,7 +818,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 </h3>
                                 <p className="text-xs text-muted-foreground font-medium flex flex-wrap items-center gap-1.5">
                                     <MapPin className={cn('w-3.5 h-3.5 shrink-0', syncedGps ? 'text-[#1B9157]' : 'text-amber-600')} />
-                                    <span className="truncate font-mono text-[11px]">
+                                    <span className="truncate font-mono text-xs">
                                         {primaryApiary?.location_name ? `${primaryApiary.location_name}` : ''}
                                         {primaryApiary?.location_name && hasLiveCoords ? ' · ' : ''}
                                         {hasLiveCoords
@@ -900,7 +900,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 </div>
 
                                 {weather && (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold text-[11px] whitespace-nowrap">
+                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold text-xs whitespace-nowrap">
                                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                         {weather.currentTemp >= 14 && weather.currentTemp <= 36 ? 'Optimal Inspection Window' : 'Check Field Conditions'}
                                     </span>
@@ -908,7 +908,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             </div>
 
                             <div className="space-y-2 pt-3 border-t border-border/60">
-                                <p className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                     Hourly Microclimate Forecast
                                 </p>
                                 {(weather?.hourly || []).length > 0 ? (
@@ -920,7 +920,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                     key={idx}
                                                     className="flex flex-col items-center gap-1 text-center py-2 px-2.5 sm:px-1 rounded-xl bg-white dark:bg-card border border-border/70 min-w-[58px] sm:min-w-0 shrink-0 sm:shrink"
                                                 >
-                                                    <span className="text-[11px] font-medium text-muted-foreground whitespace-nowrap">
+                                                    <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
                                                         {slot.time}
                                                     </span>
                                                     <Icon className="w-4 h-4 text-amber-500 shrink-0" />
@@ -943,10 +943,10 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="md:col-span-5 rounded-2xl border border-border/70 bg-[#FAF8F3]/60 dark:bg-muted/20 p-4 flex flex-col justify-between space-y-3">
                             <div>
                                 <div className="flex items-center justify-between mb-3">
-                                    <h4 className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
                                         5-Day Outlook
                                     </h4>
-                                    <span className="text-[11px] text-muted-foreground font-mono">
+                                    <span className="text-xs text-muted-foreground font-mono">
                                         {weather?.lastUpdated ? `Updated ${weather.lastUpdated}` : 'Live API'}
                                     </span>
                                 </div>
@@ -958,13 +958,13 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
                                         return (
                                             <div key={dIdx} className="grid grid-cols-12 items-center gap-2 text-xs">
-                                                <span className="col-span-3 font-semibold text-foreground text-[11px] truncate">
+                                                <span className="col-span-3 font-semibold text-foreground text-xs truncate">
                                                     {dayItem.day}
                                                 </span>
                                                 <div className="col-span-1 flex justify-center">
                                                     <Icon className="w-3.5 h-3.5 text-amber-500" />
                                                 </div>
-                                                <span className="col-span-2 text-right text-muted-foreground font-medium text-[11px] tabular-nums">
+                                                <span className="col-span-2 text-right text-muted-foreground font-medium text-xs tabular-nums">
                                                     {dayItem.min}°
                                                 </span>
                                                 <div className="col-span-4 px-1">
@@ -978,7 +978,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                         />
                                                     </div>
                                                 </div>
-                                                <span className="col-span-2 text-left font-bold text-foreground text-[11px] tabular-nums">
+                                                <span className="col-span-2 text-left font-bold text-foreground text-xs tabular-nums">
                                                     {dayItem.max}°
                                                 </span>
                                             </div>
@@ -992,7 +992,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 </div>
                             </div>
 
-                            <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px]">
+                            <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs">
                                 <span className="flex items-center gap-1 font-semibold text-[#1B9157] dark:text-emerald-400">
                                     {weather ? (
                                         <>
@@ -1101,7 +1101,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                     <div className="font-bold text-xs text-foreground truncate group-hover:text-[#1B9157] transition-colors">
                                         {v.label}
                                     </div>
-                                    <div className="text-[11px] text-muted-foreground truncate mt-0.5">
+                                    <div className="text-xs text-muted-foreground truncate mt-0.5">
                                         {v.sub}
                                     </div>
                                 </div>
@@ -1121,7 +1121,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="min-w-0">
                             <h3 className="text-sm sm:text-base font-bold text-foreground flex flex-wrap items-center gap-2">
                                 <span>Hive Inspections &amp; Colony Diagnostics</span>
-                                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
+                                <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
                                     {loadedHives.length} Verified Colonies
                                 </span>
                             </h3>
@@ -1161,7 +1161,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 className="rounded-xl border border-border/70 bg-[#FAF8F3]/70 dark:bg-muted/25 hover:border-[#1B9157]/40 hover:bg-white dark:hover:bg-card transition-all p-3.5 sm:p-4 space-y-1 text-left cursor-pointer"
                             >
                                 <div className="flex items-center justify-between gap-2">
-                                    <span className="text-[11px] uppercase tracking-wider font-bold text-muted-foreground">
+                                    <span className="text-xs uppercase tracking-wider font-bold text-muted-foreground">
                                         {s.label}
                                     </span>
                                     <s.icon className={cn('w-4 h-4 shrink-0', s.tone)} />
@@ -1169,7 +1169,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 <p className={cn('text-lg sm:text-2xl font-bold tracking-tight tabular-nums', s.tone)}>
                                     {s.value}
                                 </p>
-                                <p className="text-[11px] text-muted-foreground font-medium truncate">{s.desc}</p>
+                                <p className="text-xs text-muted-foreground font-medium truncate">{s.desc}</p>
                             </button>
                         ))}
                     </div>
@@ -1177,7 +1177,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                     <div className="space-y-3">
                         <div className="flex items-center justify-between">
                             <span className="text-xs font-bold text-foreground">Recent Colony Health Diagnostics</span>
-                            <span className="text-[11px] text-muted-foreground">Live inspection reports</span>
+                            <span className="text-xs text-muted-foreground">Live inspection reports</span>
                         </div>
                         {recentInspections.length > 0 ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -1242,12 +1242,12 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                         {hiveCode}
                                                     </span>
                                                     {r.isFrameSense && (
-                                                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-[10px] font-bold shrink-0">
+                                                        <span className="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold shrink-0">
                                                             FrameSense
                                                         </span>
                                                     )}
                                                 </div>
-                                                <span className={cn('px-2 py-0.5 rounded-full text-[11px] font-semibold border shrink-0', badgeClass)}>
+                                                <span className={cn('px-2 py-0.5 rounded-full text-xs font-semibold border shrink-0', badgeClass)}>
                                                     {health}
                                                 </span>
                                             </div>
@@ -1281,12 +1281,12 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                     </span>
                                                 </div>
                                                 {r.flagged && r.notes && (
-                                                    <p className="pt-1 text-[11px] font-semibold text-rose-700 dark:text-rose-400 leading-snug">
+                                                    <p className="pt-1 text-xs font-semibold text-rose-700 dark:text-rose-400 leading-snug">
                                                         Issue: {r.notes}
                                                     </p>
                                                 )}
                                             </div>
-                                            <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground font-mono">
+                                            <div className="mt-3 pt-2.5 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground font-mono">
                                                 <span>{dateStr}</span>
                                                 <span className="text-[#1B9157] dark:text-emerald-400 font-semibold group-hover:underline">
                                                     Inspect →
@@ -1337,7 +1337,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             </div>
                             <div>
                                 <h3 className="text-sm font-bold text-foreground">Apiaries</h3>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     {loadedApiaries.length} {loadedApiaries.length === 1 ? 'active site' : 'active sites'}
                                 </p>
                             </div>
@@ -1372,13 +1372,13 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                             {a.name}
                                                         </div>
                                                         {gpsRec && (
-                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-[10px] font-bold">
+                                                            <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-500/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300 text-xs font-bold">
                                                                 <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
                                                                 Live GPS
                                                             </span>
                                                         )}
                                                     </div>
-                                                    <div className="text-[11px] text-muted-foreground mt-0.5 flex items-center gap-1 truncate">
+                                                    <div className="text-xs text-muted-foreground mt-0.5 flex items-center gap-1 truncate">
                                                         <MapPin className="w-3 h-3 shrink-0" />
                                                         <span className="truncate">
                                                             {a.location_name || 'Location recorded'}
@@ -1388,7 +1388,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                         </span>
                                                     </div>
                                                 </div>
-                                                <span className="text-amber-800 dark:text-amber-300 font-bold text-[11px] px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 shrink-0 tabular-nums">
+                                                <span className="text-amber-800 dark:text-amber-300 font-bold text-xs px-2 py-0.5 rounded-full bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 shrink-0 tabular-nums">
                                                     {count} {count === 1 ? 'Hive' : 'Hives'}
                                                 </span>
                                             </div>
@@ -1397,7 +1397,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                         {apiaryHives.length > 0 ? (
                                             <div className="mt-2.5 pt-2.5 border-t border-border/60">
                                                 <div className="flex items-center justify-between mb-1.5">
-                                                    <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
+                                                    <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-1">
                                                         <Hexagon className="w-2.5 h-2.5 text-amber-600" /> Colonies
                                                     </span>
                                                     <button
@@ -1406,7 +1406,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                             e.stopPropagation();
                                                             onTabChange('inspections');
                                                         }}
-                                                        className="text-[11px] font-semibold text-[#1B9157] dark:text-emerald-400 hover:underline cursor-pointer"
+                                                        className="text-xs font-semibold text-[#1B9157] dark:text-emerald-400 hover:underline cursor-pointer"
                                                     >
                                                         Inspect all →
                                                     </button>
@@ -1422,7 +1422,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                                     e.stopPropagation();
                                                                     onTabChange('inspections', code);
                                                                 }}
-                                                                className="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-card hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-foreground border border-border hover:border-[#1B9157]/40 transition-colors cursor-pointer"
+                                                                className="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-white dark:bg-card hover:bg-emerald-50 dark:hover:bg-emerald-500/15 text-foreground border border-border hover:border-[#1B9157]/40 transition-colors cursor-pointer"
                                                                 title={`${code} · Click to inspect colony`}
                                                             >
                                                                 <Hexagon className="w-2.5 h-2.5 text-amber-600" />
@@ -1437,7 +1437,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                                 e.stopPropagation();
                                                                 onTabChange('beeyield');
                                                             }}
-                                                            className="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 cursor-pointer"
+                                                            className="text-xs font-semibold px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-500/15 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-500/30 cursor-pointer"
                                                         >
                                                             +{apiaryHives.length - 6} more
                                                         </button>
@@ -1445,7 +1445,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                                 </div>
                                             </div>
                                         ) : (
-                                            <div className="mt-2 pt-2 border-t border-border/60 flex items-center justify-between text-[11px]">
+                                            <div className="mt-2 pt-2 border-t border-border/60 flex items-center justify-between text-xs">
                                                 <span className="text-muted-foreground">0 hives mapped</span>
                                                 <button
                                                     type="button"
@@ -1491,7 +1491,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 <h3 className="text-sm font-bold text-foreground group-hover:text-[#1B9157] transition-colors">
                                     Hives
                                 </h3>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     {loadedHives.length} managed {loadedHives.length === 1 ? 'colony' : 'colonies'}
                                 </p>
                             </div>
@@ -1517,11 +1517,11 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                         <div className="font-bold text-xs text-foreground truncate group-hover:text-[#1B9157] transition-colors">
                                             {h.hive_code || (h as any).name || 'Colony'} {h.hive_type ? `(${h.hive_type})` : ''}
                                         </div>
-                                        <div className="text-[11px] text-muted-foreground truncate">
+                                        <div className="text-xs text-muted-foreground truncate">
                                             {h.apiary_name || h.apiary?.name || primaryApiary?.name || 'Managed Apiary'}
                                         </div>
                                     </div>
-                                    <span className="text-[11px] text-[#1B9157] dark:text-emerald-400 font-semibold inline-flex items-center gap-1 shrink-0">
+                                    <span className="text-xs text-[#1B9157] dark:text-emerald-400 font-semibold inline-flex items-center gap-1 shrink-0">
                                         <ShieldCheck className="w-3 h-3" />
                                         {(h as any).health_status || 'Active'}
                                     </span>
@@ -1556,7 +1556,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                 <h3 className="text-sm font-bold text-foreground group-hover:text-[#1B9157] transition-colors">
                                     Traceability Batches
                                 </h3>
-                                <p className="text-[11px] text-muted-foreground">
+                                <p className="text-xs text-muted-foreground">
                                     {batches.length} personal {batches.length === 1 ? 'batch' : 'batches'}
                                 </p>
                             </div>
@@ -1582,7 +1582,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                         <div className="font-mono font-bold text-xs text-foreground truncate group-hover:text-[#1B9157] transition-colors">
                                             {b.batch_code || b.id}
                                         </div>
-                                        <div className="text-[11px] text-muted-foreground truncate">
+                                        <div className="text-xs text-muted-foreground truncate">
                                             {b.honey_type || (b as any).floral_source || 'Raw Honey'}
                                         </div>
                                     </div>

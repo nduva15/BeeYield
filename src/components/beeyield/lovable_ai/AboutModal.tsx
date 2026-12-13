@@ -62,7 +62,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-w-2xl max-h-[85vh] overflow-y-auto custom-scroll">
         <DialogHeader>
-          <DialogTitle className="text-2xl font-display text-honey flex items-center gap-3">
+          <DialogTitle className="text-2xl font-sans text-honey flex items-center gap-3">
             <img src={beeyieldLogo} alt="BeeYield Logo" className="h-8 w-auto object-contain" />
             <span>About Beeyield AI</span>
           </DialogTitle>
@@ -78,15 +78,15 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
 
           {/* Stats Grid */}
           <div>
-            <h3 className="font-display text-base font-bold text-foreground mb-3">
+            <h3 className="font-sans text-base font-bold text-foreground mb-3">
               Global Bee Data
             </h3>
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               {stats.map((s) => (
                 <div key={s.label} className="knowledge-card rounded-xl p-3 text-center">
                   <div className="text-xl mb-1">{s.icon}</div>
-                  <div className="font-display text-lg font-bold text-honey">{s.value}</div>
-                  <div className="text-[11px] text-muted-foreground leading-tight">{s.label}</div>
+                  <div className="font-sans text-lg font-bold text-honey">{s.value}</div>
+                  <div className="text-xs text-muted-foreground leading-tight">{s.label}</div>
                 </div>
               ))}
             </div>
@@ -94,7 +94,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
 
           {/* Capabilities */}
           <div>
-            <h3 className="font-display text-base font-bold text-foreground mb-3">Capabilities</h3>
+            <h3 className="font-sans text-base font-bold text-foreground mb-3">Capabilities</h3>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               {capabilities.map((c) => (
                 <div
@@ -115,7 +115,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
 
           {/* Quick Facts */}
           <div className="p-4 rounded-xl border border-primary/20 bg-primary/5">
-            <h3 className="font-display text-sm font-bold text-honey mb-2">⚡ Quick Bee Facts</h3>
+            <h3 className="font-sans text-sm font-bold text-honey mb-2">⚡ Quick Bee Facts</h3>
             <ul className="text-xs text-muted-foreground space-y-1.5">
               <li>
                 🏆 Oldest honey found:{" "}
@@ -160,7 +160,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
             </Link>
           </div>
 
-          <p className="text-[11px] text-muted-foreground text-center">
+          <p className="text-xs text-muted-foreground text-center">
             Beeyield AI — Specialized exclusively in bees, honey, apiculture, and pollination
             science
           </p>

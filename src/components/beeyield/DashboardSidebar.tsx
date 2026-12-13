@@ -70,7 +70,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
             return (
                 <div key={item.title} className="mt-6 mb-2">
                     <div className="px-8 py-2">
-                        <span className="text-[11px] font-bold text-primary/40 uppercase tracking-wide">{item.title}</span>
+                        <span className="text-xs font-bold text-primary/40 uppercase tracking-wide">{item.title}</span>
                     </div>
                     {item.items.map(subItem => renderNavItem(subItem, depth + 1))}
                 </div>
@@ -141,18 +141,18 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                             <img src="/favicon.svg" alt="BeeYield Dashboard" className="w-9 h-9 object-contain" onError={(e) => { (e.target as HTMLImageElement).src = "/favicon-192.png"; }} />
                         </div>
                         <div className="flex flex-col">
-                            <span className="text-2xl font-bold text-foreground tracking-tighter leading-none">BeeYield <span className="text-primary">Dashboard</span></span>
-                            <span className="text-[11px] font-bold text-primary mt-1 uppercase tracking-wide">Operational Intelligence OS</span>
+                            <span className="text-2xl font-bold text-foreground tracking-tight leading-none">BeeYield <span className="text-primary">Dashboard</span></span>
+                            <span className="text-xs font-bold text-primary mt-1 uppercase tracking-wide">Operational Intelligence OS</span>
                         </div>
                     </div>
                 </div>
 
                 <div className="flex-1 overflow-hidden flex flex-col">
                     <div className="h-10 flex items-center justify-between border-b border-border bg-muted/10 px-8">
-                        <span className="text-[11px] font-bold text-muted-foreground/70 tracking-wider">WORKSPACE</span>
+                        <span className="text-xs font-bold text-muted-foreground/70 tracking-wider">WORKSPACE</span>
                         <div className="flex items-center gap-2">
                             <div className="w-1.5 h-1.5 rounded-full bg-green-500 animate-pulse" />
-                            <span className="text-[11px] font-bold text-green-500 uppercase tracking-tighter">Synchronized</span>
+                            <span className="text-xs font-bold text-green-500 uppercase tracking-tight">Synchronized</span>
                         </div>
                     </div>
                     <ScrollArea className="flex-1">
@@ -178,7 +178,7 @@ const DashboardSidebar: React.FC<DashboardSidebarProps> = ({
                         <span className="text-xs font-bold">Sign Out</span>
                     </button>
                     <div className="pt-2 flex justify-center">
-                        <span className="text-[11px] font-bold text-muted-foreground/40">© 2026 BeeYield Dashboard Platform</span>
+                        <span className="text-xs font-bold text-muted-foreground/40">© 2026 BeeYield Dashboard Platform</span>
                     </div>
                 </div>
             </aside>

@@ -408,7 +408,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                   style={{ backgroundColor: item.dotColor }}
                 />
                 <span>{item.label}</span>
-                <span className="font-mono text-[11px] opacity-80">
+                <span className="font-mono text-xs opacity-80">
                   ({layerCounts[item.key]})
                 </span>
               </button>
@@ -417,7 +417,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
         </div>
 
         {/* Auto-Calibrated px/mm Scale Readout */}
-        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-[11px] font-mono text-slate-700">
+        <span className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-mono text-slate-700">
           <Ruler className="h-3.5 w-3.5 text-amber-600" />
           {payload.scale.pxPerMm != null
             ? `${payload.scale.pxPerMm.toFixed(1)} px/mm (${payload.scale.method})`
@@ -471,7 +471,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
             aria-label={t.minConfLabel}
             className="w-28 sm:w-36 accent-amber-600 cursor-pointer"
           />
-          <span className="w-10 text-right font-mono text-[11px] font-semibold text-slate-900">
+          <span className="w-10 text-right font-mono text-xs font-semibold text-slate-900">
             {minConfidence.toFixed(2)}
           </span>
         </label>
@@ -484,7 +484,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
           <div className="space-y-0.5">
             <p className="font-medium leading-snug">{resolutionGuidance}</p>
             {payload.suppressedCategories.length > 0 && (
-              <p className="text-[11px] text-cyan-800">
+              <p className="text-xs text-cyan-800">
                 {t.suppressedLabel}{" "}
                 <span className="font-mono">
                   {payload.suppressedCategories.join(", ")}
@@ -734,7 +734,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                 <h4 className="text-sm font-bold text-slate-900">
                   {locale === "sw" ? selectedDot.labelSw : selectedDot.labelEn}
                 </h4>
-                <p className="text-[11px] text-slate-500">
+                <p className="text-xs text-slate-500">
                   {t.popoverTitle}
                   {selectedDot.subLabel ? ` · ${selectedDot.subLabel}` : ""}
                 </p>
@@ -760,7 +760,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
                   className="h-full w-full object-cover"
                 />
               ) : (
-                <div className="flex h-full w-full items-center justify-center text-[11px] text-slate-400">
+                <div className="flex h-full w-full items-center justify-center text-xs text-slate-400">
                   128×128 px
                 </div>
               )}
@@ -808,7 +808,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
               </div>
 
               {verdictsByDotId[selectedDot.id] && (
-                <p className="text-[11px] font-medium text-emerald-800">
+                <p className="text-xs font-medium text-emerald-800">
                   {verdictsByDotId[selectedDot.id] === "correct"
                     ? t.savedCorrect
                     : t.savedWrong}
@@ -816,7 +816,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
               )}
 
               {selectedDot.requiresPhysicalConfirmation && (
-                <p className="rounded-lg bg-slate-50 border border-slate-200 p-2 text-[11px] text-slate-600 leading-relaxed">
+                <p className="rounded-lg bg-slate-50 border border-slate-200 p-2 text-xs text-slate-600 leading-relaxed">
                   {CLINICAL_DISCLOSURE[locale]}
                 </p>
               )}
@@ -824,7 +824,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
           </div>
         </div>
       ) : (
-        <p className="text-[11px] text-slate-500 flex items-center gap-1.5">
+        <p className="text-xs text-slate-500 flex items-center gap-1.5">
           <Crosshair className="h-3.5 w-3.5 text-amber-600" />
           {t.tapHint}
         </p>
@@ -833,14 +833,14 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
       {/* Honest Composite Colony Health Indicators Strip */}
       <dl className="grid grid-cols-2 sm:grid-cols-5 gap-2 text-center text-xs">
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <dt className="text-[11px] text-slate-500">{t.visibleBees}</dt>
+          <dt className="text-xs text-slate-500">{t.visibleBees}</dt>
           <dd className="mt-0.5 text-sm font-bold text-slate-900">
             {health.visibleBees}
           </dd>
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <dt className="text-[11px] text-slate-500 flex items-center justify-center gap-1">
+          <dt className="text-xs text-slate-500 flex items-center justify-center gap-1">
             <Crown className="h-3 w-3 text-purple-600" />
             {t.queenLabel}
           </dt>
@@ -854,7 +854,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <dt className="text-[11px] text-slate-500">{t.eggsLabel}</dt>
+          <dt className="text-xs text-slate-500">{t.eggsLabel}</dt>
           <dd
             className={`mt-0.5 text-xs font-bold ${
               health.eggsConfirmed === true
@@ -873,11 +873,11 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <dt className="text-[11px] text-slate-500">{t.healthyBrood}</dt>
+          <dt className="text-xs text-slate-500">{t.healthyBrood}</dt>
           <dd className="mt-0.5 text-sm font-bold text-emerald-700">
             {health.healthyBroodCells}
             {health.broodCellHealthRatio != null && (
-              <span className="ml-1 text-[11px] font-normal text-slate-500">
+              <span className="ml-1 text-xs font-normal text-slate-500">
                 ({Math.round(health.broodCellHealthRatio * 100)}%)
               </span>
             )}
@@ -885,7 +885,7 @@ export const FrameSenseDotOverlay: React.FC<FrameSenseDotOverlayProps> = ({
         </div>
 
         <div className="rounded-xl border border-slate-200 bg-slate-50 p-2.5">
-          <dt className="text-[11px] text-slate-500">{t.mitesFlagged}</dt>
+          <dt className="text-xs text-slate-500">{t.mitesFlagged}</dt>
           <dd
             className={`mt-0.5 text-sm font-bold ${
               health.verifiedMiteDots > 0 ? "text-rose-700" : "text-slate-900"

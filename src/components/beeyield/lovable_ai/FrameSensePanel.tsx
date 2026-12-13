@@ -296,7 +296,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
                 : "BeeYield FrameSense — 4-Layer Comb, Cell-Dot & Bee Census"}
             </h3>
             {analysis.aiEnhanced && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-semibold text-emerald-800">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-800">
                 <Sparkles className="h-3 w-3" />
                 AI Fused
               </span>
@@ -396,7 +396,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
         ].map((ind) => (
           <span
             key={ind.label}
-            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold ${
+            className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${
               ind.active
                 ? ind.tone === "red"
                   ? "bg-red-100 text-red-800 border border-red-200"
@@ -450,7 +450,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
           <span className="font-semibold text-stone-800">
             {isSw ? "Mgawanyo wa Eneo la Sega (100%)" : "Comb Surface Area Breakdown (100%)"}
           </span>
-          <div className="flex flex-wrap gap-3 text-[11px] font-semibold">
+          <div className="flex flex-wrap gap-3 text-xs font-semibold">
             <span className="text-pink-700">Brood: {analysis.broodAreaPct}%</span>
             <span className="text-amber-700">Reserves: {analysis.reservesAreaPct}%</span>
             <span className="text-cyan-700">Empty: {analysis.emptyAreaPct}%</span>
@@ -495,7 +495,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
                 key={cls}
                 type="button"
                 onClick={() => toggleClass(cls)}
-                className={`flex items-center justify-between rounded-lg border px-2 py-1 text-left text-[11px] transition-opacity ${
+                className={`flex items-center justify-between rounded-lg border px-2 py-1 text-left text-xs transition-opacity ${
                   hidden
                     ? "border-stone-200 bg-stone-100 opacity-45"
                     : "border-stone-200 bg-white hover:border-amber-400"
@@ -523,17 +523,17 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
       <div className="grid grid-cols-3 gap-2 text-center">
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="text-lg font-bold text-stone-900">{analysis.workersCount}</div>
-          <div className="text-[11px] text-stone-500">{isSw ? "Nyuki Wafanyakazi" : "Workers"}</div>
+          <div className="text-xs text-stone-500">{isSw ? "Nyuki Wafanyakazi" : "Workers"}</div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="text-lg font-bold text-stone-900">{analysis.dronesCount}</div>
-          <div className="text-[11px] text-stone-500">{isSw ? "Nyuki Madume" : "Drones"}</div>
+          <div className="text-xs text-stone-500">{isSw ? "Nyuki Madume" : "Drones"}</div>
         </div>
         <div className="rounded-xl border border-stone-200 bg-stone-50 p-2">
           <div className="text-lg font-bold text-stone-900">
             {analysis.queenDetected ? "1" : "0"}
           </div>
-          <div className="text-[11px] text-stone-500">{isSw ? "Malkia" : "Queen"}</div>
+          <div className="text-xs text-stone-500">{isSw ? "Malkia" : "Queen"}</div>
         </div>
       </div>
 
@@ -597,7 +597,7 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
         </div>
 
         {sessionSummary && (
-          <div className="text-[11px] font-semibold text-stone-700">
+          <div className="text-xs font-semibold text-stone-700">
             {sessionSummary.count} side(s) weighted: Brood {sessionSummary.brood}% • Reserves{" "}
             {sessionSummary.reserves}% • Empty {sessionSummary.empty}% • {sessionSummary.totalBees} bees
           </div>

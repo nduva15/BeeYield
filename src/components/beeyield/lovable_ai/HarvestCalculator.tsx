@@ -384,7 +384,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
           <div className="flex items-center gap-3">
             <Calculator className="w-7 h-7 text-honey" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-honey">Harvest Calculator</h1>
+              <h1 className="font-sans text-2xl font-bold text-honey">Harvest Calculator</h1>
               <p className="text-xs text-muted-foreground">BeeYield Harvest Math • Frame yield × HHI × 50/50 ethical rule</p>
             </div>
           </div>
@@ -411,7 +411,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
         {historyOpen && (
           <div className="mb-6 p-4 rounded-xl border border-border bg-card">
             <div className="flex items-center justify-between mb-3 flex-wrap gap-2">
-              <h3 className="font-display text-sm font-bold text-foreground">Saved harvest runs</h3>
+              <h3 className="font-sans text-sm font-bold text-foreground">Saved harvest runs</h3>
               <label className="flex items-center gap-2 text-xs text-muted-foreground cursor-pointer select-none">
                 <input
                   type="checkbox"
@@ -664,10 +664,10 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
             <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
               <Calculator className="w-3 h-3" /> Frames/acre · <b className="text-foreground">Standard</b>
             </div>
-            <div className="font-display text-xl font-bold text-foreground">
+            <div className="font-sans text-xl font-bold text-foreground">
               {acres > 0 ? framesPerAcreStandard.toFixed(2) : "—"}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-1">
+            <div className="text-xs text-muted-foreground mt-1">
               total frames ({totalFrames}) ÷ {acres || 0} acres
             </div>
           </div>
@@ -675,10 +675,10 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
             <div className="text-xs text-muted-foreground mb-1 flex items-center gap-1.5">
               <Target className="w-3 h-3 text-honey" /> Frames/acre · <b className="text-honey">Precision</b>
             </div>
-            <div className="font-display text-xl font-bold text-honey">
+            <div className="font-sans text-xl font-bold text-honey">
               {framesPerAcrePrecision.toFixed(2)}
             </div>
-            <div className="text-[11px] text-muted-foreground mt-1">
+            <div className="text-xs text-muted-foreground mt-1">
               4046.86 m² ÷ (π × {cropRadius}²) × {framesPerHive} frames/hive
             </div>
           </div>
@@ -758,7 +758,7 @@ export default function HarvestCalculator({ isOpen, onClose, embedded = false, o
 
         {aiOpen && (
           <div className="p-5 rounded-xl border border-honey/30 bg-card">
-            <h3 className="font-display text-base font-bold text-honey mb-3">
+            <h3 className="font-sans text-base font-bold text-honey mb-3">
               Beeyield AI Forecast
               <span className="ml-2 text-xs font-normal text-muted-foreground">Variant: {PROMPT_VARIANTS.find((variant) => variant.id === promptVariant)?.label}</span>
             </h3>
@@ -791,7 +791,7 @@ function Stat({ label, value, highlight = false }: { label: string; value: strin
   return (
     <div className={`p-4 rounded-xl border ${highlight ? "border-honey/40 bg-honey/5" : "border-border bg-muted/30"}`}>
       <div className="text-xs text-muted-foreground mb-1">{label}</div>
-      <div className={`font-display text-xl font-bold ${highlight ? "text-honey" : "text-foreground"}`}>{value}</div>
+      <div className={`font-sans text-xl font-bold ${highlight ? "text-honey" : "text-foreground"}`}>{value}</div>
     </div>
   );
 }

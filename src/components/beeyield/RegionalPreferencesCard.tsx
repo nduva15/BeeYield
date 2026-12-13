@@ -79,7 +79,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                         {title}
                     </h3>
                     {subtitle && (
-                        <p className="text-[11px] text-stone-500 dark:text-stone-400 mt-0.5">
+                        <p className="text-xs text-stone-500 dark:text-stone-400 mt-0.5">
                             {subtitle}
                         </p>
                     )}
@@ -141,7 +141,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
 
             {/* Language Selection Modal */}
             <Dialog open={activeModal === 'language'} onOpenChange={(open) => !open && setActiveModal(null)}>
-                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-3xl p-6">
+                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">
                             <Globe className="w-5 h-5 text-amber-600" />
@@ -171,7 +171,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                                         <span className="text-xl shrink-0">{lang.flag}</span>
                                         <div>
                                             <p className="text-sm font-semibold">{lang.name}</p>
-                                            <p className="text-[11px] text-stone-500 dark:text-stone-400">{lang.nativeName}</p>
+                                            <p className="text-xs text-stone-500 dark:text-stone-400">{lang.nativeName}</p>
                                         </div>
                                     </div>
                                     {isSelected && (
@@ -188,7 +188,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
 
             {/* Temperature Unit Selection Modal */}
             <Dialog open={activeModal === 'temp'} onOpenChange={(open) => !open && setActiveModal(null)}>
-                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-3xl p-6">
+                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">
                             <Thermometer className="w-5 h-5 text-amber-600" />
@@ -221,7 +221,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                                                 {opt.symbol}
                                             </span>
                                         </div>
-                                        <p className="text-[11px] text-stone-500 dark:text-stone-400">{opt.desc}</p>
+                                        <p className="text-xs text-stone-500 dark:text-stone-400">{opt.desc}</p>
                                     </div>
                                     {isSelected && (
                                         <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0">
@@ -237,7 +237,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
 
             {/* Weight Unit Selection Modal */}
             <Dialog open={activeModal === 'weight'} onOpenChange={(open) => !open && setActiveModal(null)}>
-                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-3xl p-6">
+                <DialogContent className="sm:max-w-md bg-white dark:bg-stone-950 border border-stone-200 dark:border-stone-800 rounded-2xl p-6">
                     <DialogHeader>
                         <DialogTitle className="text-lg font-bold flex items-center gap-2 text-stone-900 dark:text-stone-100">
                             <Scale className="w-5 h-5 text-amber-600" />
@@ -270,7 +270,7 @@ export const RegionalPreferencesCard: React.FC<RegionalPreferencesCardProps> = (
                                                 {opt.symbol}
                                             </span>
                                         </div>
-                                        <p className="text-[11px] text-stone-500 dark:text-stone-400">{opt.desc}</p>
+                                        <p className="text-xs text-stone-500 dark:text-stone-400">{opt.desc}</p>
                                     </div>
                                     {isSelected && (
                                         <div className="w-6 h-6 rounded-full bg-amber-500 text-white flex items-center justify-center shrink-0">

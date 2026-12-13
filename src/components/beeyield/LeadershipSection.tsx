@@ -103,7 +103,7 @@ export const LeadershipSection: React.FC = () => (
               </div>
 
               {/* Bottom Micro-Badge on Image */}
-              <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-white text-[11px] font-medium pointer-events-none">
+              <div className="absolute bottom-3.5 left-4 right-4 flex items-center justify-between text-white text-xs font-medium pointer-events-none">
                 <span className="bg-black/60 backdrop-blur-md px-3 py-1 rounded-full text-white/95 font-semibold text-xs flex items-center gap-1.5 shadow-sm">
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   Active Co-Founder
@@ -117,7 +117,7 @@ export const LeadershipSection: React.FC = () => (
             {/* Content Details Section Below Portrait */}
             <div className="p-6 pt-3 flex flex-col flex-1 justify-between">
               <div>
-                <p className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide mb-1.5">
+                <p className="text-xs font-bold text-emerald-700 dark:text-emerald-400 uppercase tracking-wide mb-1.5">
                   {member.role}
                 </p>
 

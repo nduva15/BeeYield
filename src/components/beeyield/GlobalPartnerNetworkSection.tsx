@@ -92,7 +92,7 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
           </span>
           <h2
             id={`${id}-heading`}
-            className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tighter leading-[1.02] text-neutral-900"
+            className="text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight leading-[1.02] text-neutral-900"
           >
             Building a{" "}
             <span className="relative inline-block">
@@ -188,7 +188,7 @@ export const GlobalPartnerNetworkSection: React.FC<GlobalPartnerNetworkSectionPr
             transition={{ duration: 0.6, delay: 0.15 }}
             className="space-y-6 pt-8 lg:pt-0"
           >
-            <h3 className="text-3xl sm:text-4xl font-bold tracking-tighter leading-tight text-neutral-900">
+            <h3 className="text-3xl sm:text-4xl font-bold tracking-tight leading-tight text-neutral-900">
               Science in the lab, <span className="text-[#1B9157]">proof in the field.</span>
             </h3>
             <p className="text-neutral-600 leading-relaxed text-base sm:text-lg">

@@ -84,7 +84,7 @@ function MetricCard(props: {
                 </div>
             </div>
             <div className="mt-4 flex items-center justify-between">
-                <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider', sourceTone(source))}>
+                <span className={cn('inline-flex rounded-md border px-2 py-0.5 text-xs font-bold uppercase tracking-wider', sourceTone(source))}>
                     {sourceLabel(source)}
                 </span>
                 <div className="h-1 w-1 rounded-full bg-border group-hover:bg-primary/40 transition-colors" />
@@ -183,11 +183,11 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                     </div>
                     <div>
                         <h3 className="text-xs font-bold text-foreground uppercase tracking-wide">{title}</h3>
-                        <p className="text-[11px] font-bold text-primary">Operational Environmental Scan</p>
+                        <p className="text-xs font-bold text-primary">Operational Environmental Scan</p>
                     </div>
                 </div>
                 <div className="hidden sm:flex items-center gap-2">
-                    <Badge variant="outline" className="bg-muted/30 text-[11px] font-bold py-0 h-6 border-border/">
+                    <Badge variant="outline" className="bg-muted/30 text-xs font-bold py-0 h-6 border-border/">
                         Open-Meteo Live Weather API
                     </Badge>
                 </div>
@@ -196,7 +196,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
             <div className="p-5 space-y-6">
                 <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
                     <div className="flex items-end gap-4 shrink-0">
-                        <p className="text-5xl font-bold tracking-tighter text-foreground tabular-nums">
+                        <p className="text-5xl font-bold tracking-tight text-foreground tabular-nums">
                             {formatTemperature(current?.temperature_c)}
                         </p>
                         <div className="mb-1.5 space-y-0.5">
@@ -216,7 +216,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
                                 >
                                     <p className="text-xs font-bold text-muted-foreground/80 uppercase">{formatHour(point?.timestamp)}</p>
                                     <p className="mt-1 text-lg font-bold text-foreground tabular-nums">{formatTemperature(point?.temperature_c)}</p>
-                                    <p className="mt-1 text-[11px] font-bold text-primary/70 uppercase truncate">{point?.condition || '---'}</p>
+                                    <p className="mt-1 text-xs font-bold text-primary/70 uppercase truncate">{point?.condition || '---'}</p>
                                 </div>
                             ))}
                         </div>

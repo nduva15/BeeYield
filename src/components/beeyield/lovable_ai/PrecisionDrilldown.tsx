@@ -232,7 +232,7 @@ export default function PrecisionDrilldown({
           <div className="flex items-center gap-3">
             <Target className="w-7 h-7 text-amber-500" />
             <div>
-              <h1 className="font-display text-2xl font-bold text-foreground">
+              <h1 className="font-sans text-2xl font-bold text-foreground">
                 Precision Pollination Spatial Drilldown
               </h1>
               <p className="text-xs text-muted-foreground">
@@ -339,7 +339,7 @@ export default function PrecisionDrilldown({
                 <Wind className="w-3.5 h-3.5 text-[#1B9157]" />
                 Hives/Acre &amp; Flight Biophysics
               </span>
-              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-600/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
+              <span className="uppercase text-xs px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-600/15 border border-emerald-200 dark:border-emerald-500/30 text-emerald-800 dark:text-emerald-300">
                 {flight.flightStatus} · {flight.effectiveFlightHoursPerDay} h/d
               </span>
             </div>
@@ -517,7 +517,7 @@ export default function PrecisionDrilldown({
                   key={d.label}
                   type="button"
                   onClick={() => setWindDirDeg(d.deg)}
-                  className={`text-[11px] py-1 rounded border font-semibold ${
+                  className={`text-xs py-1 rounded border font-semibold ${
                     windDirDeg === d.deg
                       ? "border-amber-500 bg-amber-500/15 text-amber-600 dark:text-amber-300"
                       : "border-border text-muted-foreground hover:text-foreground"
@@ -533,25 +533,25 @@ export default function PrecisionDrilldown({
         {/* KPI Grid */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <div className="rounded-xl border border-border bg-card p-3.5">
-            <p className="text-[11px] text-muted-foreground">Field Dimensions</p>
+            <p className="text-xs text-muted-foreground">Field Dimensions</p>
             <p className="text-lg font-bold text-foreground font-mono">
               {analysis.L.toFixed(0)} × {analysis.W.toFixed(0)} m
             </p>
-            <p className="text-[11px] text-muted-foreground">{analysis.hectares.toFixed(1)} ha</p>
+            <p className="text-xs text-muted-foreground">{analysis.hectares.toFixed(1)} ha</p>
           </div>
           <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3.5">
-            <p className="text-[11px] text-emerald-700 dark:text-emerald-300 font-semibold">
+            <p className="text-xs text-emerald-700 dark:text-emerald-300 font-semibold">
               Mean Stigmatic Saturation
             </p>
             <p className="text-lg font-bold text-foreground font-mono">
               {spatial.meanSaturationPct}%
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               Yield lift: +{proof.yieldLiftPct}%
             </p>
           </div>
           <div className="rounded-xl border border-border bg-card p-3.5">
-            <p className="text-[11px] text-muted-foreground">Cold-Spot Area (&lt;75%)</p>
+            <p className="text-xs text-muted-foreground">Cold-Spot Area (&lt;75%)</p>
             <p
               className={`text-lg font-bold font-mono ${
                 spatial.coldSpotPct > 15 ? "text-rose-600" : "text-emerald-600"
@@ -559,18 +559,18 @@ export default function PrecisionDrilldown({
             >
               {spatial.coldSpotPct}% of field
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               λ_eff = {spatial.effectiveLambdaM} m
             </p>
           </div>
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3.5">
-            <p className="text-[11px] text-amber-700 dark:text-amber-300 font-semibold">
+            <p className="text-xs text-amber-700 dark:text-amber-300 font-semibold">
               Drop Grid ({analysis.totalDrops} drops)
             </p>
             <p className="text-lg font-bold text-foreground font-mono">
               {analysis.hivesPerDrop} hives / drop
             </p>
-            <p className="text-[11px] text-muted-foreground">
+            <p className="text-xs text-muted-foreground">
               {analysis.dropsAlongL} × {analysis.dropsAlongW} @ {analysis.targetSpacing} m
             </p>
           </div>
@@ -588,7 +588,7 @@ export default function PrecisionDrilldown({
                 Each grid cell computes exponential decay from all {analysis.totalDrops} hive drop pads (white circles).
               </p>
             </div>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-xs">
               <span className="inline-flex items-center gap-1">
                 <span className="w-2.5 h-2.5 rounded-sm bg-emerald-500" /> ≥90%
               </span>
@@ -702,7 +702,7 @@ export default function PrecisionDrilldown({
             Predicted yield <span className="font-mono text-foreground">{proof.predictedYieldKgPerHa.toLocaleString()} kg/ha</span>{" "}
             (+{proof.yieldLiftPct}%, 95% CI +{proof.yieldLiftLowPct}%–+{proof.yieldLiftHighPct}%) vs wild-only baseline.
           </p>
-          <p className="text-[11px] italic pt-1 border-t border-border/60">
+          <p className="text-xs italic pt-1 border-t border-border/60">
             Citation: {crop.citation} · {crop.biologyNote}
           </p>
         </div>

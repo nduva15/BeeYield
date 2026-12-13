@@ -185,7 +185,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
             </p>
           </div>
 
-          <p className="text-[11px] text-[#476785] dark:text-[#7D9FBD] pt-1 border-t border-[#D0E8F8]/60 dark:border-[#1E3A52]/60">
+          <p className="text-xs text-[#476785] dark:text-[#7D9FBD] pt-1 border-t border-[#D0E8F8]/60 dark:border-[#1E3A52]/60">
             {currentData.isCurrent
               ? "Apisense scale data tracks daily nectar intake (+1.8 kg) and nighttime water evaporation (drying). Ready to extract once weight plateaus and moisture stabilizes <18%."
               : `Certified extraction records from Season ${currentData.year}. Verified against Apisense data scales and refractometer logs.`}
@@ -314,7 +314,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
                 <button
                   type="button"
                   onClick={handleResetConfirmation}
-                  className="text-[11px] text-stone-500 hover:text-stone-700 underline"
+                  className="text-xs text-stone-500 hover:text-stone-700 underline"
                   title="Reset confirmation for demo"
                 >
                   Reset
@@ -386,7 +386,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
       {/* Confirmation Modal */}
       {showConfirmModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-xs animate-in fade-in">
-          <div className="bg-[#FAF4EE] dark:bg-[#1E1B18] border border-[#EFE8DE] dark:border-stone-800 rounded-3xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
+          <div className="bg-[#FAF4EE] dark:bg-[#1E1B18] border border-[#EFE8DE] dark:border-stone-800 rounded-2xl p-5 sm:p-6 max-w-md w-full shadow-2xl space-y-4">
             <div className="flex items-center justify-between pb-2 border-b border-[#EFE8DE] dark:border-stone-800">
               <div className="flex items-center gap-2">
                 <div className="w-9 h-9 rounded-xl bg-amber-500/20 text-amber-700 dark:text-amber-400 flex items-center justify-center">
@@ -425,7 +425,7 @@ export const ApisenseHarvestWeightCard: React.FC<ApisenseHarvestWeightCardProps>
                   <span className="font-mono text-foreground">01.10.2026, 11:40</span>
                 </div>
               </div>
-              <p className="text-[#8E8880] text-[11px] leading-relaxed">
+              <p className="text-[#8E8880] text-xs leading-relaxed">
                 Confirming this event records an authentic harvest batch in your certified ledger and marks the scale estimate as confirmed.
               </p>
             </div>

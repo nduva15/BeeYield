@@ -50,7 +50,7 @@ export const HivesTable: React.FC<HivesTableProps> = ({ data, onRowClick }) => {
                         <span className="text-sm font-bold text-foreground tracking-tight uppercase">{row.getValue('hive_code')}</span>
                         <div className="flex items-center gap-1">
                             <Binary className="w-2.5 h-2.5 text-[#F4D03F]/40" />
-                            <span className="text-[11px] font-bold text-muted-foreground/70">Firmware v5.2</span>
+                            <span className="text-xs font-bold text-muted-foreground/70">Firmware v5.2</span>
                         </div>
                     </div>
                 </div>
@@ -134,7 +134,7 @@ export const HivesTable: React.FC<HivesTableProps> = ({ data, onRowClick }) => {
                     <div className="flex items-center gap-4 justify-end group/bat">
                         <div className="flex flex-col items-end gap-1.5">
                             <div className="flex items-center gap-2">
-                                <span className="text-[11px] font-bold text-muted-foreground/70">PWR: </span>
+                                <span className="text-xs font-bold text-muted-foreground/70">PWR: </span>
                                 <span className="text-xs font-bold tabular-nums text-foreground">{batVal}%</span>
                             </div>
                             <div className="w-16 h-1 bg-gray-100 rounded-full overflow-hidden border border-border/">
