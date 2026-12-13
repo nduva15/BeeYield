@@ -98,8 +98,8 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
                 { id: 'hive-health', label: "Hive Health Dashboard", icon: HeartPulse, onClick: () => onTabChange('hive-health') },
                 { id: 'inspections', label: "Inspections & Diagnostics", icon: ClipboardList, onClick: () => onTabChange('inspections') },
                 { id: 'tasks', label: "My Tasks & Schedules", icon: CheckSquare, onClick: () => onTabChange('tasks') },
-                { id: 'beevision-lab', label: "BeeVision CV Lab", icon: ScanEye, onClick: () => onTabChange('beevision-lab') },
-                { id: 'sound-analysis', label: "Acoustic Audit (Sound Analysis)", icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
+                { id: 'beevision-lab', label: "Image Analysis", icon: ScanEye, onClick: () => onTabChange('beevision-lab') },
+                { id: 'sound-analysis', label: "Sound Analysis", icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
                 { id: 'sensor-alerts', label: "Alerts", icon: Bug, onClick: () => onTabChange('sensor-alerts') },
                 { id: 'site-map', label: "Hive Placement Map", icon: MapPin, onClick: () => onTabChange('site-map') },
             ]
