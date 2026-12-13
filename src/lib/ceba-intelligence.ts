@@ -33,6 +33,7 @@ import {
 import { CANONICAL_TIMOTHY_HARVESTS } from "@/data/canonicalHarvests";
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
 import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "@/lib/ceba-knowledge";
+import { buildScientificRagContext } from "@/lib/ceba-scientific-corpus";
 import {
   SCIENTIFIC_CROPS,
   computeForageFlightBiophysics,
@@ -804,8 +805,9 @@ export function compactCebaTelemetryContext(ctx: CebaTelemetryContext): CebaTele
   };
 }
 
-export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
+export function buildCebaContextPrompt(ctx: CebaTelemetryContext, query?: string): string {
   const { user } = ctx;
+  const ragBlock = buildScientificRagContext(query);
 
   // -------------------------------------------------------------
   // PROMPT FOR NEW USER / OTHER USER: STRICT DATA ISOLATION
@@ -917,6 +919,8 @@ ${forageZoneLines || "No custom forage zones logged yet — advise adding flora 
 
 ### 🌸 7. SCIENTIFIC POLLINATION, BLOOM PHENOLOGY & FLIGHT BIOPHYSICS
 ${pollinationLines}
+
+${ragBlock}
 `.trim();
   }
 

@@ -10,6 +10,7 @@
 import { beeHealthData } from "@/data/beeHealthData";
 import { beeSpeciesData } from "@/data/beeSpeciesData";
 import { beePollinationData } from "@/data/beePollinationData";
+import { retrieveScientificCorpusEntries } from "@/lib/ceba-scientific-corpus";
 
 const PERSONAL_PHRASES = [
   "my hive",
@@ -138,6 +139,30 @@ const KNOWLEDGE_TRIGGERS = [
   "mathenge",
   "uganda",
   "rwanda",
+  "apiary siting",
+  "apiary location",
+  "beehive location",
+  "locations of beehives",
+  "where to put hives",
+  "hive placement",
+  "distance decay",
+  "bee space",
+  "4.9mm",
+  "4.9 mm",
+  "cell size",
+  "cashew",
+  "passionfruit",
+  "sesame",
+  "blueberry",
+  "almond",
+  "apple",
+  "coloss",
+  "icipe",
+  "ropy test",
+  "alcohol wash",
+  "windbreak",
+  "pesticide buffer",
+  "nectar viscosity",
   "burundi",
   "calliandra",
   "icipe",
@@ -369,7 +394,19 @@ export function matchClientKnowledgeAnswer(query: string): string | null {
     return `### 🐝 Major Bee Species & Subspecies (${Object.keys(beeSpeciesData).length} Profiles, 20,000+ Worldwide)\n\n| Species | Origin | Temperament | Honey Yield |\n|:---|:---|:---|:---|\n${rows}`;
   }
 
-  // 2. Core Lovable encyclopedia topics
+  // 2. Peer-reviewed scientific corpus retrieval (Precision Pollination, Hive Placement,
+  //    Beehive Engineering, Apiary Siting, Diseases/IPM, East Africa & Flight Biophysics)
+  const corpusHits = retrieveScientificCorpusEntries(lower, 2);
+  if (corpusHits.length > 0) {
+    return corpusHits
+      .map(
+        (hit) =>
+          `${hit.summaryMarkdown}\n\n*Scientific References: ${hit.citations.join(" · ")}*`
+      )
+      .join("\n\n---\n\n");
+  }
+
+  // 3. Core Lovable encyclopedia topics
   for (const topic of CORE_TOPICS) {
     if (topic.match.some((kw) => lower.includes(kw))) {
       return topic.answer;
