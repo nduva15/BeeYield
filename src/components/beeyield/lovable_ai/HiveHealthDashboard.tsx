@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { beeyieldService } from "@/services/beeyieldService";
 import { subscribeToBeeYieldDataUpdates } from "@/lib/beeyield-data-sync";
-import { syncGpsCoordinates, subscribeToGpsSync } from "@/services/gpsSyncService";
+import { getLastSyncedGps, syncGpsCoordinates, subscribeToGpsSync } from "@/services/gpsSyncService";
 import { useAuth } from "@/hooks/use-auth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -262,7 +262,13 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
     (user ? "Apiary Owner" : "Guest Beekeeper");
 
   const [selectedHive, setSelectedHive] = useState<string>("all");
-  const [coords, setCoords] = useState<string>("");
+  const initialSyncedGps = getLastSyncedGps();
+  const [coords, setCoords] = useState<string>(
+    initialSyncedGps
+      ? `${initialSyncedGps.latitude.toFixed(4)}, ${initialSyncedGps.longitude.toFixed(4)}`
+      : ""
+  );
+  const [gpsSyncedLive, setGpsSyncedLive] = useState<boolean>(Boolean(initialSyncedGps));
   const [apiaryName, setApiaryName] = useState<string>(CANONICAL_APIARY_NAME);
   const [isLocating, setIsLocating] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -666,6 +672,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
   useEffect(() => {
     return subscribeToGpsSync((record) => {
       setCoords(`${record.latitude.toFixed(4)}, ${record.longitude.toFixed(4)}`);
+      setGpsSyncedLive(true);
       void fetchAmbientWeather(record.latitude, record.longitude);
     });
   }, [fetchAmbientWeather]);
@@ -681,6 +688,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
           const lon = pos.coords.longitude;
           const newCoords = `${lat.toFixed(4)}, ${lon.toFixed(4)}`;
           setCoords(newCoords);
+          setGpsSyncedLive(true);
           setIsLocating(false);
           void fetchAmbientWeather(lat, lon);
           void syncGpsCoordinates({
@@ -688,7 +696,7 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
             longitude: lon,
             source: "hive_health",
           });
-          toast.success("GPS coordinates updated & synchronized across your apiaries and live weather");
+          toast.success(`Apiary synced to live GPS: ${newCoords}`);
         },
         () => {
           setIsLocating(false);
@@ -910,11 +918,23 @@ export default function HiveHealthDashboard({ isOpen, onClose, embedded = false 
               <button
                 onClick={handleUseLocation}
                 disabled={isLocating}
-                className="h-8 px-2.5 rounded-lg border border-border bg-stone-50 hover:bg-stone-100 flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition-all font-mono text-[11px]"
+                className={`h-8 px-2.5 rounded-lg border flex items-center gap-1.5 transition-all font-mono text-[11px] ${
+                  gpsSyncedLive
+                    ? "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 font-semibold"
+                    : "border-border bg-stone-50 hover:bg-stone-100 text-muted-foreground hover:text-foreground"
+                }`}
                 title="Synchronize live GPS for Open-Meteo Weather"
               >
-                {isLocating ? <Loader2 className="w-3 h-3 animate-spin" /> : <Sun className="w-3 h-3 text-amber-500" />}
-                {coords}
+                {isLocating ? (
+                  <Loader2 className="w-3 h-3 animate-spin" />
+                ) : gpsSyncedLive ? (
+                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                ) : (
+                  <Sun className="w-3 h-3 text-amber-500" />
+                )}
+                {gpsSyncedLive
+                  ? `Live GPS Synced · ${coords}`
+                  : coords || "Sync Live GPS"}
               </button>
             </div>
           </div>

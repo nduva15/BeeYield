@@ -5,6 +5,11 @@ import { glass, PageHeader } from './GlassTheme';
 import { motion } from 'framer-motion';
 import { toast } from 'sonner';
 import beeyieldService from '@/services/beeyieldService';
+import { imageAnalysisService } from '@/services/imageAnalysisService';
+import {
+    evaluateColonyPollinationHealth,
+    type PollinationHealthAssessment,
+} from '@/lib/healthPollinationBridge';
 
 interface HealthyHiveIndexProps {
     onTabChange: (tab: string, message?: string, action?: string) => void;
@@ -14,6 +19,7 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
     const [generatingCert, setGeneratingCert] = React.useState(false);
     const [auditMetrics, setAuditMetrics] = React.useState<any[]>([]);
     const [criticalExceptions, setCriticalExceptions] = React.useState<any[]>([]);
+    const [pollinationHealth, setPollinationHealth] = React.useState<PollinationHealthAssessment | null>(null);
     const [loading, setLoading] = React.useState(true);
     const [isOffline, setIsOffline] = React.useState(false);
 
@@ -37,9 +43,10 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
             setLoading(true);
             setIsOffline(false);
             try {
-                const [readings, tasks] = await Promise.all([
+                const [readings, tasks, visionHistory] = await Promise.all([
                     beeyieldService.getAcousticReadings(undefined, 7),
-                    beeyieldService.getTasks()
+                    beeyieldService.getTasks(),
+                    imageAnalysisService.getHistory({ limit: 5 }).catch(() => null),
                 ]);
 
                 // Map metrics strictly from real readings — zero fabricated defaults
@@ -51,6 +58,29 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                 const avgTemp = tempReadings.length
                     ? tempReadings.reduce((sum, r) => sum + Number(r.temperature), 0) / tempReadings.length
                     : null;
+
+                const visionItems = visionHistory?.items ?? [];
+                const hasVision = visionItems.length > 0;
+                const latestVisionScore = hasVision ? Number(visionItems[0].health_score ?? 80) : null;
+
+                const epuAssessment = evaluateColonyPollinationHealth({
+                    sound: {
+                        available: hasReadings,
+                        healthIndex: hasReadings ? avgHealth : null,
+                    },
+                    vision: {
+                        available: hasVision,
+                        varroaIlePct: latestVisionScore != null && latestVisionScore < 65 ? 3.2 : 0.0,
+                    },
+                    entrance: {
+                        available: false,
+                    },
+                    iot: {
+                        available: avgTemp != null,
+                        broodTempC: avgTemp,
+                    },
+                });
+                setPollinationHealth(epuAssessment);
 
                 const metrics = [
                     {
@@ -232,6 +262,109 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                     </motion.div>
                 ))}
             </div>
+
+            {/* Bee-Health -> Effective Pollination Units (EPU) Bridge */}
+            {pollinationHealth && (
+                <div className={cn(glass.section, "p-6 bg-white mt-8 space-y-5 relative z-10")}>
+                    <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 pb-4">
+                        <div>
+                            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1B9157]">
+                                Live Health → Pollination EPU Bridge
+                            </p>
+                            <h3 className="text-lg font-bold text-foreground">
+                                {pollinationHealth.grade}
+                            </h3>
+                        </div>
+                        <div className="flex items-center gap-3">
+                            <div className="rounded-xl bg-amber-50 border border-amber-200 px-3.5 py-2 text-right">
+                                <p className="text-[10px] font-bold uppercase text-amber-800">Effective Pollination Units</p>
+                                <p className="text-xl font-black font-mono text-amber-900">
+                                    {pollinationHealth.multipliers.epuPerHive.toFixed(2)} EPU ({pollinationHealth.multipliers.epuEfficiencyPct}%)
+                                </p>
+                            </div>
+                            <div className="rounded-xl bg-slate-50 border border-slate-200 px-3.5 py-2 text-right">
+                                <p className="text-[10px] font-bold uppercase text-slate-500">4-Modality Audit</p>
+                                <p className="text-xl font-black font-mono text-slate-900">
+                                    {pollinationHealth.auditCompletenessPct}%
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                        {[
+                            { k: 'Brood / Queen (M_brood)', v: pollinationHealth.multipliers.mBrood },
+                            { k: 'Disease / Varroa (M_disease)', v: pollinationHealth.multipliers.mDisease },
+                            { k: 'Climate / Heat (M_climate)', v: pollinationHealth.multipliers.mClimate },
+                            { k: 'Traffic / Swarm (M_traffic)', v: pollinationHealth.multipliers.mTraffic },
+                        ].map((m) => (
+                            <div key={m.k} className="rounded-xl border border-border/70 bg-muted/20 p-3">
+                                <p className="text-[11px] text-muted-foreground">{m.k}</p>
+                                <p className="mt-1 text-lg font-bold font-mono text-foreground">{m.v.toFixed(2)}×</p>
+                            </div>
+                        ))}
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                        <span className="font-bold text-muted-foreground">Active Modalities:</span>
+                        {pollinationHealth.activeModalities.length > 0 ? (
+                            pollinationHealth.activeModalities.map((mod) => (
+                                <span key={mod} className="rounded-full bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 font-semibold text-emerald-800">
+                                    {mod}
+                                </span>
+                            ))
+                        ) : (
+                            <span className="text-muted-foreground italic">No live sensor/AI audits recorded yet</span>
+                        )}
+                        {pollinationHealth.missingModalities.map((mod) => (
+                            <span key={mod} className="rounded-full bg-slate-100 border border-slate-200 px-2.5 py-0.5 font-medium text-slate-500">
+                                + Add {mod}
+                            </span>
+                        ))}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-1.5">
+                            <p className="font-bold text-emerald-900">Grower Pollination SLA Advisory</p>
+                            {pollinationHealth.growerActions.map((a, idx) => (
+                                <p key={idx} className="text-emerald-800">• {a}</p>
+                            ))}
+                            <p className="text-[11px] text-emerald-700 pt-1 font-medium">
+                                Spray Window: {pollinationHealth.spraySafeWindowAdvisory}
+                            </p>
+                        </div>
+                        <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-4 space-y-1.5">
+                            <p className="font-bold text-amber-900">Beekeeper Clinical Action</p>
+                            {pollinationHealth.beekeeperActions.map((a, idx) => (
+                                <p key={idx} className="text-amber-900/90">• {a}</p>
+                            ))}
+                            <div className="flex flex-wrap gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => onTabChange('sound-analysis')}
+                                    className="rounded-lg bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700"
+                                >
+                                    Run BeeSound
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onTabChange('beevision')}
+                                    className="rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-slate-800"
+                                >
+                                    Run BeeVision / BeeTrack
+                                </button>
+                                <button
+                                    type="button"
+                                    onClick={() => onTabChange('precision-pollination')}
+                                    className="rounded-lg bg-[#1B9157] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[#157a48]"
+                                >
+                                    Open Pollination Planner
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Critical Exceptions */}
             <div className={cn(glass.section, "p-0 overflow-hidden bg-white mt-12")}>

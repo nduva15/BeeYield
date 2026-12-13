@@ -7,6 +7,7 @@
  */
 
 import type { FrameSenseAnalysis } from "@/lib/framesense-engine";
+import type { PollinationHealthAssessment } from "@/lib/healthPollinationBridge";
 
 export type PollinationGrade =
   | "Grade A — Export Ready"
@@ -24,6 +25,8 @@ export interface PollinationCertificateInput {
   analysis: FrameSenseAnalysis;
   liebefeldMin?: number;
   liebefeldMax?: number;
+  /** Optional 4-modality BeeSound + BeeVision + BeeTrack + ApiSense/PLIP health assessment */
+  healthAssessment?: PollinationHealthAssessment | null;
 }
 
 export interface PollinationCertificateData {
@@ -34,6 +37,9 @@ export interface PollinationCertificateData {
   issuedAtIso: string;
   validUntilIso: string;
   summary: string;
+  epuPerHive?: number | null;
+  epuEfficiencyPct?: number | null;
+  activeModalities?: string[];
 }
 
 export function gradePollinationStrength(analysis: FrameSenseAnalysis): PollinationGrade {
@@ -76,6 +82,10 @@ export function buildPollinationCertificate(
   const certificateCode = `BEE-POL-${dateStamp}-${hash.slice(0, 6)}`;
   const verificationUrl = `https://www.beeyield.com/verify/pollination/${certificateCode}`;
 
+  const epuPerHive = input.healthAssessment?.multipliers.epuPerHive ?? null;
+  const epuEfficiencyPct = input.healthAssessment?.multipliers.epuEfficiencyPct ?? null;
+  const activeModalities = input.healthAssessment?.activeModalities ?? ["BeeVision"];
+
   return {
     certificateCode,
     verificationUrl,
@@ -83,7 +93,10 @@ export function buildPollinationCertificate(
     grade,
     issuedAtIso: now.toISOString(),
     validUntilIso: validUntil.toISOString(),
-    summary: `Verified ${input.hiveType.toUpperCase()} colony (${input.hiveId}) for ${input.cropType} pollination in ${input.county}: ${input.analysis.broodAreaPct}% brood, ${input.analysis.reservesAreaPct}% reserves, ${input.analysis.totalBees} visible bees.`,
+    epuPerHive,
+    epuEfficiencyPct,
+    activeModalities,
+    summary: `Verified ${input.hiveType.toUpperCase()} colony (${input.hiveId}) for ${input.cropType} pollination in ${input.county}: ${input.analysis.broodAreaPct}% brood, ${input.analysis.reservesAreaPct}% reserves, ${input.analysis.totalBees} visible bees${epuEfficiencyPct != null ? `, ${epuEfficiencyPct}% EPU efficiency` : ""}.`,
   };
 }
 
@@ -145,6 +158,8 @@ export function openPrintablePollinationCertificate(
       <tr><td class="k">Hive ID &amp; Architecture</td><td>${input.hiveId} (${input.hiveType.toUpperCase()})</td></tr>
       <tr><td class="k">Cells Classified / Readable Area</td><td>${input.analysis.totalCells} cells • ${input.analysis.readablePct}% readable comb</td></tr>
       <tr><td class="k">Queen &amp; Swarm Indicators</td><td>Queen spotted: ${input.analysis.queenDetected ? "Yes" : "Not visible (normal)"} • Queen cells: ${input.analysis.queenCellCount} • Eggs (&lt;3d): ${input.analysis.indicators.eggsPresent ? "Yes" : "Check physically"}</td></tr>
+      <tr><td class="k">Effective Pollination Unit (EPU)</td><td>${cert.epuPerHive != null ? `<strong>${cert.epuPerHive.toFixed(2)} EPU</strong> (${cert.epuEfficiencyPct}% of Grade-A standard)` : "Not audited (pair BeeSound/BeeTrack/IoT for full EPU)"}</td></tr>
+      <tr><td class="k">Verified Sensing Modalities</td><td>${(cert.activeModalities || ["BeeVision"]).join(" • ")}</td></tr>
       <tr><td class="k">Verification Hash</td><td><code>${cert.verificationHash}</code></td></tr>
       <tr><td class="k">Issued / Valid Until</td><td>${cert.issuedAtIso.slice(0, 10)} → ${cert.validUntilIso.slice(0, 10)}</td></tr>
     </table>

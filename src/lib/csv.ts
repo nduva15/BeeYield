@@ -11,39 +11,63 @@ export function toCSV(rows: Record<string, unknown>[], cols?: string[]): string 
 }
 
 export function fromCSV(text: string): Record<string, string>[] {
-  const lines = text.replace(/\r/g, "").split("\n").filter((l) => l.trim().length);
+  const cleaned = text.replace(/^\uFEFF/, "").replace(/\r\n/g, "\n").replace(/\r/g, "\n");
+  const lines = cleaned.split("\n").filter((l) => l.trim().length > 0);
   if (lines.length < 2) return [];
+
+  // Auto-detect comma vs semicolon delimiter (Excel regional CSV exports)
+  const firstLine = lines[0];
+  const commaCount = (firstLine.match(/,/g) || []).length;
+  const semiCount = (firstLine.match(/;/g) || []).length;
+  const delimiter = semiCount > commaCount ? ";" : ",";
+
   const parseLine = (line: string) => {
     const out: string[] = [];
-    let cur = "", inQ = false;
+    let cur = "";
+    let inQ = false;
     for (let i = 0; i < line.length; i++) {
       const c = line[i];
       if (inQ) {
-        if (c === '"' && line[i + 1] === '"') { cur += '"'; i++; }
-        else if (c === '"') inQ = false;
-        else cur += c;
+        if (c === '"' && line[i + 1] === '"') {
+          cur += '"';
+          i++;
+        } else if (c === '"') {
+          inQ = false;
+        } else {
+          cur += c;
+        }
       } else {
-        if (c === ',') { out.push(cur); cur = ""; }
-        else if (c === '"') inQ = true;
-        else cur += c;
+        if (c === delimiter) {
+          out.push(cur.trim());
+          cur = "";
+        } else if (c === '"') {
+          inQ = true;
+        } else {
+          cur += c;
+        }
       }
     }
-    out.push(cur);
+    out.push(cur.trim());
     return out;
   };
-  const headers = parseLine(lines[0]);
+
+  const headers = parseLine(lines[0]).map((h) => h.replace(/^\uFEFF/, "").trim());
   return lines.slice(1).map((l) => {
     const cells = parseLine(l);
     const o: Record<string, string> = {};
-    headers.forEach((h, i) => (o[h] = cells[i] ?? ""));
+    headers.forEach((h, i) => {
+      if (h) o[h] = (cells[i] ?? "").trim();
+    });
     return o;
   });
 }
 
 export function downloadCSV(filename: string, csv: string) {
-  const blob = new Blob([csv], { type: "text/csv" });
+  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
-  a.href = url; a.download = filename; a.click();
+  a.href = url;
+  a.download = filename;
+  a.click();
   URL.revokeObjectURL(url);
 }

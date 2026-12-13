@@ -33,6 +33,7 @@ import Logo from '@/assets/Logo.png';
 import { supabase } from '@/integrations/supabase/client';
 import { supabaseBeeYield } from '@/lib/supabase';
 import beeyieldService, { Apiary, Hive } from '@/services/beeyieldService';
+import { syncGpsCoordinates } from '@/services/gpsSyncService';
 import { useAuth } from '@/contexts/AuthContext';
 import { DeviceQrCameraScanner } from '@/components/common/DeviceQrCameraScanner';
 import { extractCleanSerial } from '@/services/deviceReadingService';
@@ -475,13 +476,21 @@ export const BeeYieldOnboardingWizard: React.FC<BeeYieldOnboardingWizardProps> =
     setIsDetectingGps(true);
     navigator.geolocation.getCurrentPosition(
       (pos) => {
+        const lat = Number(pos.coords.latitude.toFixed(6));
+        const lon = Number(pos.coords.longitude.toFixed(6));
         setApiaryForm((prev) => ({
           ...prev,
-          latitude: Number(pos.coords.latitude.toFixed(4)),
-          longitude: Number(pos.coords.longitude.toFixed(4)),
+          latitude: lat,
+          longitude: lon,
         }));
+        void syncGpsCoordinates({
+          latitude: lat,
+          longitude: lon,
+          apiaryName: apiaryForm.name || undefined,
+          source: 'onboarding_wizard',
+        });
         setIsDetectingGps(false);
-        toast.success('GPS coordinates captured');
+        toast.success(`GPS synced to live location: ${lat.toFixed(4)}°, ${lon.toFixed(4)}°`);
       },
       (err) => {
         setIsDetectingGps(false);

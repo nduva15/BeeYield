@@ -1,22 +1,40 @@
-import { useState } from "react";
-import { X, Calculator, Save, Beaker, Box, DollarSign, HelpCircle } from "lucide-react";
+import { useState, useEffect } from "react";
+import { X, Calculator, Save, Beaker, Box, DollarSign, HelpCircle, Flower2 } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
+import PollinationCalcs from "./PollinationCalcs";
 
-// Beeyield-flavored calculators (distinct from screenshot reference).
-// Categories: Feeding, Equipment & sizing, Economics & ROI, Quizzes & decision tools.
+// Beeyield-flavored calculators (scientific pollination biophysics + apiary tools).
+// Categories: Pollination Science, Feeding, Equipment & sizing, Economics & ROI, Quizzes & decision tools.
 
 const TABS = [
+  { key: "pollination", label: "Pollination & Yield Science", Icon: Flower2 },
   { key: "feed", label: "Feeding", Icon: Beaker },
   { key: "equip", label: "Equipment & sizing", Icon: Box },
   { key: "econ", label: "Economics & ROI", Icon: DollarSign },
   { key: "quiz", label: "Quizzes & decisions", Icon: HelpCircle },
 ];
 
-export default function BeeyieldCalculators({ isOpen, onClose, embedded = false }: { isOpen: boolean; onClose: () => void; embedded?: boolean }) {
+export default function BeeyieldCalculators({
+  isOpen,
+  onClose,
+  embedded = false,
+  initialTab = "pollination",
+  onTabChange,
+}: {
+  isOpen: boolean;
+  onClose: () => void;
+  embedded?: boolean;
+  initialTab?: string;
+  onTabChange?: (tab: string, message?: string) => void;
+}) {
   const deviceId = useDeviceId();
-  const [tab, setTab] = useState("feed");
+  const [tab, setTab] = useState(initialTab);
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   const saveRun = async (key: string, label: string, inputs: object, outputs: object) => {
     const { error } = await supabase.from("calculator_runs").insert([{
@@ -55,6 +73,14 @@ export default function BeeyieldCalculators({ isOpen, onClose, embedded = false 
         ))}
       </div>
 
+      {tab === "pollination" && (
+        <PollinationCalcs
+          isOpen={true}
+          onClose={onClose}
+          embedded={true}
+          onTabChange={onTabChange}
+        />
+      )}
       {tab === "feed" && <FeedingCalcs onSave={saveRun} />}
       {tab === "equip" && <EquipCalcs onSave={saveRun} />}
       {tab === "econ" && <EconCalcs onSave={saveRun} />}

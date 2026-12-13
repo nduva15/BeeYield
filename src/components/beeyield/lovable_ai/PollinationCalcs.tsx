@@ -10,6 +10,8 @@ import {
   FlaskConical,
   TrendingUp,
   AlertTriangle,
+  Flower2,
+  Wind,
 } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
@@ -17,33 +19,47 @@ import { toast } from "sonner";
 import type { FloragePlant } from "./FloragePage";
 import {
   SCIENTIFIC_CROPS,
+  computeForageFlightBiophysics,
   computeScientificYieldProof,
   getScientificCrop,
 } from "@/lib/pollinationScience";
+import {
+  buildCebaPollinationPrompt,
+  getLinkedBloomPhenology,
+  saveLinkedPollinationScenario,
+  subscribeBloomPollinationSync,
+  type LinkedBloomPhenology,
+} from "@/lib/bloom-pollination-bridge";
 
 export default function PollinationCalcs({
   isOpen,
   onClose,
   embedded = false,
+  onTabChange,
 }: {
   isOpen: boolean;
   onClose: () => void;
   embedded?: boolean;
+  onTabChange?: (tab: string, message?: string) => void;
 }) {
   const deviceId = useDeviceId();
-  const [cropId, setCropId] = useState("mango");
+  const [linkedBloom, setLinkedBloom] = useState<LinkedBloomPhenology | null>(() =>
+    getLinkedBloomPhenology()
+  );
+  const [cropId, setCropId] = useState(() => getLinkedBloomPhenology()?.cropId || "mango");
   const [hectares, setHectares] = useState(10);
   const [currentHives, setCurrentHives] = useState(30);
   const [framesPerHive, setFramesPerHive] = useState(8);
   const [ambientTempC, setAmbientTempC] = useState(28);
   const [windKmh, setWindKmh] = useState(12);
+  const [relativeHumidityPct, setRelativeHumidityPct] = useState(55);
   const [competingFloraPct, setCompetingFloraPct] = useState(20);
   const [transportKm, setTransportKm] = useState(45);
   const [hivesPerTruck, setHivesPerTruck] = useState(48);
   const [costPerKm, setCostPerKm] = useState(2.2);
   const [hiveRentalUsd, setHiveRentalUsd] = useState(65);
   const [bloomStart, setBloomStart] = useState<string>(
-    new Date().toISOString().slice(0, 10)
+    () => getLinkedBloomPhenology()?.bloomStart || new Date().toISOString().slice(0, 10)
   );
   const [floragePlants, setFloragePlants] = useState<FloragePlant[]>([]);
   const [aiNarrative, setAiNarrative] = useState("");
@@ -61,9 +77,26 @@ export default function PollinationCalcs({
       });
   }, [isOpen, embedded, deviceId]);
 
+  useEffect(() => {
+    return subscribeBloomPollinationSync(() => {
+      const latest = getLinkedBloomPhenology();
+      setLinkedBloom(latest);
+      if (latest?.cropId) setCropId(latest.cropId);
+      if (latest?.bloomStart) setBloomStart(latest.bloomStart);
+    });
+  }, []);
+
   const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
 
   const calc = useMemo(() => {
+    const acres = Number((hectares * 2.47105).toFixed(1));
+    const flight = computeForageFlightBiophysics({
+      crop,
+      ambientTempC,
+      windKmh,
+      relativeHumidityPct,
+      framesPerHive,
+    });
     const proof = computeScientificYieldProof({
       crop,
       hectares,
@@ -74,6 +107,8 @@ export default function PollinationCalcs({
       competingFloraPressure: competingFloraPct / 100,
       hiveCostUsd: hiveRentalUsd,
     });
+    const hivesPerAcre = Number((currentHives / Math.max(0.5, acres)).toFixed(2));
+    const framesPerAcre = Number(((currentHives * framesPerHive) / Math.max(0.5, acres)).toFixed(1));
 
     const gap = proof.optimalHivesFor90Saturation - currentHives;
     const expectedHoneyKg = Math.round(
@@ -111,6 +146,10 @@ export default function PollinationCalcs({
     ];
 
     return {
+      acres,
+      flight,
+      hivesPerAcre,
+      framesPerAcre,
       proof,
       gap,
       expectedHoneyKg,
@@ -128,6 +167,7 @@ export default function PollinationCalcs({
     framesPerHive,
     ambientTempC,
     windKmh,
+    relativeHumidityPct,
     competingFloraPct,
     transportKm,
     hivesPerTruck,
@@ -241,7 +281,7 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
     >
       <div className={embedded ? "w-full space-y-6" : "max-w-5xl mx-auto p-6 space-y-6"}>
         {/* Header */}
-        <div className="flex items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Calculator className="w-7 h-7 text-amber-500" />
             <div>
@@ -253,15 +293,109 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
               </p>
             </div>
           </div>
-          {!embedded && (
-            <button
-              onClick={onClose}
-              className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center text-muted-foreground hover:text-foreground"
-              aria-label="Close"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {onTabChange && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("bloom-phenology")}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold"
+                >
+                  <Flower2 className="w-3.5 h-3.5" />
+                  Bloom Phenology
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("precision-drilldown")}
+                  className="px-3 h-9 rounded-lg border border-border hover:border-emerald-500/50 text-xs font-semibold"
+                >
+                  Drill-Down Grid
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const scenario = saveLinkedPollinationScenario({
+                      sourceTool: "pollination-calcs",
+                      cropId: crop.id,
+                      cropName: crop.name,
+                      acres: calc.acres,
+                      hectares,
+                      hives: currentHives,
+                      framesPerHive,
+                      hivesPerAcre: calc.hivesPerAcre,
+                      framesPerAcre: calc.framesPerAcre,
+                      recommendedHivesPerAcre: calc.flight.recommendedHivesPerAcre,
+                      optimalHives: calc.proof.optimalHivesFor90Saturation,
+                      gapHives: calc.gap,
+                      ambientTempC,
+                      windKmh,
+                      relativeHumidityPct,
+                      competingFloraPct,
+                      stigmaticSaturationPct: Math.round(calc.proof.stigmaticSaturation * 100),
+                      yieldLiftPct: calc.proof.yieldLiftPct,
+                      yieldLiftLowPct: calc.proof.yieldLiftLowPct,
+                      yieldLiftHighPct: calc.proof.yieldLiftHighPct,
+                      netRoi: calc.netRoi,
+                      optimalClusterSpacingM: calc.flight.optimalClusterSpacingM,
+                      effectiveForagingRadiusM: calc.flight.effectiveForagingRadiusM,
+                      effectiveFlightHoursPerDay: calc.flight.effectiveFlightHoursPerDay,
+                      flightStatus: calc.flight.flightStatus,
+                    });
+                    onTabChange(
+                      "assistant",
+                      buildCebaPollinationPrompt({ bloom: linkedBloom, scenario })
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Ask Ceba AI
+                </button>
+              </>
+            )}
+            {!embedded && (
+              <button
+                onClick={onClose}
+                className="w-9 h-9 rounded-lg border border-border hover:border-primary/50 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs space-y-1">
+            <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <Flower2 className="w-3.5 h-3.5" />
+              Bloom Phenology Link:{" "}
+              {linkedBloom ? `${linkedBloom.cropName} · ${linkedBloom.stageLabel}` : `${crop.name} (${crop.introBloomPct})`}
+            </div>
+            <p className="text-muted-foreground">
+              {linkedBloom
+                ? linkedBloom.deploymentAction
+                : `Diurnal peak: ${calc.flight.diurnalPeakWindow}.`}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs space-y-1">
+            <div className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5" />
+                Hives/Acre &amp; Flight Biophysics ({calc.acres} ac)
+              </span>
+              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/15">
+                {calc.flight.flightStatus} · {calc.flight.effectiveFlightHoursPerDay} h/d
+              </span>
+            </div>
+            <p className="text-muted-foreground">
+              <b>{calc.hivesPerAcre} hives/ac</b> ({calc.framesPerAcre} frames/ac vs target{" "}
+              {calc.flight.recommendedHivesPerAcre} hives/ac) · Spacing{" "}
+              <b>&le;{calc.flight.optimalClusterSpacingM} m</b> · 80% reach{" "}
+              <b>{calc.flight.effectiveForagingRadiusM} m</b>
+            </p>
+          </div>
         </div>
 
         {/* Inputs */}

@@ -447,7 +447,7 @@ export function computeScientificYieldProof(
         crop.recHivesPerHa *
         0.85 *
         ha) /
-        (frameStrengthMultiplier * safeEnv)
+      (frameStrengthMultiplier * safeEnv)
     )
   );
 
@@ -620,7 +620,7 @@ export function computeSpatialVisitationField(params: {
   const targetMeanVisits =
     (((hives / areaHa) * frameMult * envMult) /
       Math.max(0.5, crop.recHivesPerHa * 0.85)) *
-      crop.visitsFor95Set +
+    crop.visitsFor95Set +
     0.12 * crop.visitsFor95Set;
 
   const cells: SpatialHeatmapCell[] = [];

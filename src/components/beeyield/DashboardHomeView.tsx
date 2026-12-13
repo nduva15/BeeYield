@@ -38,7 +38,9 @@ import {
 } from '@/services/frameSenseHiveFlagService';
 import {
     getLastSyncedGps,
+    isApiarySyncedToLiveGps,
     subscribeToGpsSync,
+    syncGpsCoordinates,
     type SyncedGpsRecord,
 } from '@/services/gpsSyncService';
 
@@ -252,18 +254,60 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     // Live Weather State via Weather API (stays synced with GPS coordinate updates)
     const [weather, setWeather] = React.useState<LiveWeatherData | null>(null);
     const [isWeatherLoading, setIsWeatherLoading] = React.useState(false);
+    const [isSyncingGps, setIsSyncingGps] = React.useState(false);
     const [syncedGps, setSyncedGps] = React.useState<SyncedGpsRecord | null>(() =>
-        getLastSyncedGps(primaryApiary?.id),
+        isApiarySyncedToLiveGps(primaryApiary?.id, primaryApiary?.latitude, primaryApiary?.longitude),
     );
 
     React.useEffect(() => {
-        setSyncedGps(getLastSyncedGps(primaryApiary?.id));
+        setSyncedGps(
+            isApiarySyncedToLiveGps(primaryApiary?.id, primaryApiary?.latitude, primaryApiary?.longitude),
+        );
         return subscribeToGpsSync((record) => {
             if (!record.apiaryId || !primaryApiary?.id || record.apiaryId === primaryApiary.id) {
                 setSyncedGps(record);
             }
         });
-    }, [primaryApiary?.id]);
+    }, [primaryApiary?.id, primaryApiary?.latitude, primaryApiary?.longitude]);
+
+    const handleSyncLiveGps = React.useCallback(() => {
+        if (typeof navigator === 'undefined' || !('geolocation' in navigator)) {
+            toast.error('Geolocation is not supported by your browser.');
+            return;
+        }
+        setIsSyncingGps(true);
+        navigator.geolocation.getCurrentPosition(
+            async (pos) => {
+                try {
+                    const rec = await syncGpsCoordinates({
+                        latitude: pos.coords.latitude,
+                        longitude: pos.coords.longitude,
+                        apiaryId: primaryApiary?.id,
+                        apiaryName: primaryApiary?.name,
+                        source: 'dashboard_home',
+                    });
+                    if (rec) {
+                        setSyncedGps(rec);
+                        toast.success(
+                            `Apiary synced to live GPS: ${rec.latitude.toFixed(4)}°, ${rec.longitude.toFixed(4)}°`,
+                        );
+                    }
+                } finally {
+                    setIsSyncingGps(false);
+                }
+            },
+            (err) => {
+                setIsSyncingGps(false);
+                toast.error(`Could not detect GPS location: ${err.message}`);
+            },
+            { timeout: 10000, enableHighAccuracy: true },
+        );
+    }, [primaryApiary?.id, primaryApiary?.name]);
+
+    const liveLat = syncedGps?.latitude ?? primaryApiary?.latitude;
+    const liveLon = syncedGps?.longitude ?? primaryApiary?.longitude;
+    const hasLiveCoords =
+        liveLat != null && liveLon != null && Number.isFinite(Number(liveLat)) && Number.isFinite(Number(liveLon));
 
     const loadWeather = React.useCallback(async (isManual = false) => {
         const lat = syncedGps?.latitude ?? primaryApiary?.latitude;
@@ -851,16 +895,30 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                         <div className="border-b border-neutral-200/90 bg-neutral-50/70 px-3 sm:px-6 py-3 sm:py-4">
                             <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 sm:gap-6">
                                 <div className="space-y-1 min-w-0">
-                                    <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-amber-300 bg-amber-50 px-2 sm:px-3 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-amber-800">
-                                        <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
-                                        Open-Meteo Live API Weather
+                                    <div className="flex flex-wrap items-center gap-1.5 sm:gap-2">
+                                        <div className="inline-flex items-center gap-1.5 sm:gap-2 rounded-full border border-amber-300 bg-amber-50 px-2 sm:px-3 py-0.5 sm:py-1 text-[11px] sm:text-xs font-bold uppercase tracking-wide text-amber-800">
+                                            <Sun className="h-3 w-3 sm:h-3.5 sm:w-3.5 text-amber-500 shrink-0" />
+                                            Open-Meteo Live API Weather
+                                        </div>
+                                        {syncedGps && (
+                                            <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-300 bg-emerald-50 px-2.5 py-0.5 sm:py-1 text-[11px] font-bold text-emerald-800">
+                                                <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
+                                                Synced to Live GPS
+                                            </div>
+                                        )}
                                     </div>
                                     <h3 className="text-base sm:text-xl md:text-2xl font-bold tracking-tight text-neutral-900 flex items-center gap-2 truncate">
                                         {primaryApiary?.name || (user ? 'Local Apiary' : 'Apiary Station')} Microclimate
                                     </h3>
-                                    <p className="text-xs text-neutral-500 font-medium flex items-center gap-1">
-                                        <MapPin className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                                        <span className="truncate">{primaryApiary?.location_name || (primaryApiary?.latitude != null && primaryApiary?.longitude != null ? `${primaryApiary.latitude.toFixed(3)}°, ${primaryApiary.longitude.toFixed(3)}°` : 'Apiary Coordinates')}</span>
+                                    <p className="text-xs text-neutral-500 font-medium flex flex-wrap items-center gap-1.5">
+                                        <MapPin className={cn("w-3.5 h-3.5 shrink-0", syncedGps ? "text-emerald-600" : "text-amber-600")} />
+                                        <span className="truncate">
+                                            {primaryApiary?.location_name ? `${primaryApiary.location_name}` : ''}
+                                            {primaryApiary?.location_name && hasLiveCoords ? ' · ' : ''}
+                                            {hasLiveCoords
+                                                ? `${Number(liveLat).toFixed(4)}°, ${Number(liveLon).toFixed(4)}°`
+                                                : 'Apiary Coordinates'}
+                                        </span>
                                     </p>
                                 </div>
 
@@ -888,6 +946,22 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             {weather.currentTemp >= 14 && weather.currentTemp <= 36 ? 'Optimal For Inspections' : 'Check Field Conditions'}
                                         </div>
                                     )}
+
+                                    {/* Sync Live GPS Button */}
+                                    <button
+                                        onClick={handleSyncLiveGps}
+                                        disabled={isSyncingGps}
+                                        className={cn(
+                                            "h-9 px-2.5 sm:px-3 rounded-xl border transition-colors flex items-center gap-1.5 text-xs font-bold shadow-xs whitespace-nowrap shrink-0",
+                                            syncedGps
+                                                ? "border-emerald-300 bg-emerald-50 hover:bg-emerald-100 text-emerald-800"
+                                                : "border-neutral-200 bg-white hover:bg-neutral-50 text-neutral-700 hover:text-neutral-900"
+                                        )}
+                                        title="Sync apiary coordinates to your live GPS location"
+                                    >
+                                        <MapPin className={cn("w-3.5 h-3.5", syncedGps ? "text-emerald-600" : "text-amber-600", isSyncingGps && "animate-pulse")} />
+                                        {isSyncingGps ? 'Locating...' : syncedGps ? 'GPS Synced' : 'Sync GPS'}
+                                    </button>
 
                                     {/* Manual Refresh Button */}
                                     <button
@@ -1090,12 +1164,30 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                                             >
                                                 <div className="flex items-start justify-between gap-2">
                                                     <div>
-                                                        <div className="font-bold text-xs tracking-tight text-neutral-900 group-hover:text-amber-700 transition-colors">
-                                                            {a.name}
+                                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                                            <div className="font-bold text-xs tracking-tight text-neutral-900 group-hover:text-amber-700 transition-colors">
+                                                                {a.name}
+                                                            </div>
+                                                            {isApiarySyncedToLiveGps(a.id, a.latitude, a.longitude) && (
+                                                                <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-bold">
+                                                                    <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+                                                                    Live GPS
+                                                                </span>
+                                                            )}
                                                         </div>
                                                         <div className="text-xs text-neutral-500 mt-0.5 flex items-center gap-1.5">
                                                             <MapPin className="w-3 h-3 text-neutral-400" />
-                                                            <span>{a.location_name || 'Location recorded'}</span>
+                                                            <span>
+                                                                {a.location_name || 'Location recorded'}
+                                                                {(() => {
+                                                                    const rec = isApiarySyncedToLiveGps(a.id, a.latitude, a.longitude);
+                                                                    const cLat = rec?.latitude ?? a.latitude;
+                                                                    const cLon = rec?.longitude ?? a.longitude;
+                                                                    return cLat != null && cLon != null
+                                                                        ? ` · ${Number(cLat).toFixed(4)}°, ${Number(cLon).toFixed(4)}°`
+                                                                        : '';
+                                                                })()}
+                                                            </span>
                                                         </div>
                                                     </div>
                                                     <span className="text-amber-700 font-bold text-xs px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/60 flex-shrink-0">

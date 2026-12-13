@@ -1,4 +1,5 @@
 import { beeyieldService } from "@/services/beeyieldService";
+import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { resolveEastAfricaCountyBloomAlert } from "@/lib/eastAfricaBloomAlerts";
 
 export interface CebaBriefingPreference {
@@ -285,11 +286,14 @@ export async function runCebaDailyBriefing(
   const coordApiary = userApiaries.find(
     (a: any) => a?.latitude != null && a?.longitude != null && Number.isFinite(Number(a.latitude)) && Number.isFinite(Number(a.longitude))
   );
+  const syncedGps = getLastSyncedGps(coordApiary?.id || userApiaries[0]?.id);
+  const weatherLat = syncedGps?.latitude ?? (coordApiary ? Number(coordApiary.latitude) : null);
+  const weatherLon = syncedGps?.longitude ?? (coordApiary ? Number(coordApiary.longitude) : null);
 
   let weather: CebaNotification["weather"] = undefined;
-  if (coordApiary) {
+  if (weatherLat != null && weatherLon != null && Number.isFinite(weatherLat) && Number.isFinite(weatherLon)) {
     try {
-      weather = await fetchApiaryWeatherAndWind(Number(coordApiary.latitude), Number(coordApiary.longitude));
+      weather = await fetchApiaryWeatherAndWind(weatherLat, weatherLon);
     } catch {
       weather = undefined;
     }

@@ -19,6 +19,13 @@ import {
 } from "lucide-react";
 import { ApiarySite, LiveWeatherData } from "./ApiariesPage";
 import { getDynamicFallbackWeather } from "@/services/weatherService";
+import {
+  isApiarySyncedToLiveGps,
+  subscribeToGpsSync,
+  syncGpsCoordinates,
+  type SyncedGpsRecord,
+} from "@/services/gpsSyncService";
+import { toast } from "sonner";
 
 function normalizeApiaryName(name?: string): string {
   if (!name) return "BeeYield Apiary";
@@ -112,9 +119,59 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
   const displayName = normalizeApiaryName(apiary.name);
   const displayLocation = normalizeApiaryLocation(apiary.location_name);
   const hiveCount = userKey ? getUserHivesCount(userKey, apiary.id, apiary.active_hives) : apiary.active_hives;
+  const [syncedGps, setSyncedGps] = React.useState<SyncedGpsRecord | null>(() =>
+    isApiarySyncedToLiveGps(apiary.id, apiary.latitude, apiary.longitude)
+  );
+  const [isSyncingGps, setIsSyncingGps] = React.useState(false);
+
+  React.useEffect(() => {
+    setSyncedGps(isApiarySyncedToLiveGps(apiary.id, apiary.latitude, apiary.longitude));
+    return subscribeToGpsSync((rec) => {
+      if (!rec.apiaryId || rec.apiaryId === apiary.id) {
+        setSyncedGps(rec);
+      }
+    });
+  }, [apiary.id, apiary.latitude, apiary.longitude]);
+
+  const effectiveLat = syncedGps?.latitude ?? apiary.latitude;
+  const effectiveLon = syncedGps?.longitude ?? apiary.longitude;
+
+  const handleQuickSyncGps = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (typeof navigator === "undefined" || !("geolocation" in navigator)) {
+      toast.error("Geolocation is not supported by your browser");
+      return;
+    }
+    setIsSyncingGps(true);
+    navigator.geolocation.getCurrentPosition(
+      async (pos) => {
+        try {
+          const rec = await syncGpsCoordinates({
+            latitude: pos.coords.latitude,
+            longitude: pos.coords.longitude,
+            apiaryId: apiary.id,
+            apiaryName: apiary.name,
+            source: "apiary_card",
+          });
+          if (rec) {
+            setSyncedGps(rec);
+            toast.success(`${displayName} synced to live GPS: ${rec.latitude.toFixed(4)}°, ${rec.longitude.toFixed(4)}°`);
+          }
+        } finally {
+          setIsSyncingGps(false);
+        }
+      },
+      (err) => {
+        setIsSyncingGps(false);
+        toast.error(`GPS sync failed: ${err.message}`);
+      },
+      { timeout: 10000, enableHighAccuracy: true }
+    );
+  };
+
   const effectiveWeather = React.useMemo(() => {
-    return weather || getDynamicFallbackWeather(apiary.latitude, apiary.longitude);
-  }, [weather, apiary.latitude, apiary.longitude]);
+    return weather || getDynamicFallbackWeather(effectiveLat, effectiveLon);
+  }, [weather, effectiveLat, effectiveLon]);
 
   const currentCondition = effectiveWeather.conditionText || "Partly cloudy";
   const minTemp = effectiveWeather.todayMin ?? 18;
@@ -173,14 +230,42 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
               </h3>
               <ArrowRight className="w-4 h-4 text-amber-500 opacity-0 group-hover:opacity-100 -translate-x-1 group-hover:translate-x-0 transition-all pointer-events-none select-none" />
             </div>
-            <p className="text-xs text-stone-500 dark:text-stone-400 flex items-center gap-1">
-              {displayLocation}
+            <p className="text-xs text-stone-500 dark:text-stone-400 flex flex-wrap items-center gap-1.5">
+              <span>{displayLocation}</span>
+              {Number.isFinite(Number(effectiveLat)) && Number.isFinite(Number(effectiveLon)) && (
+                <span className="font-mono text-[11px] text-stone-400 dark:text-stone-500">
+                  ({Number(effectiveLat).toFixed(4)}°, {Number(effectiveLon).toFixed(4)}°)
+                </span>
+              )}
             </p>
           </div>
         </div>
 
         {/* Badges */}
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {syncedGps ? (
+            <button
+              type="button"
+              onClick={handleQuickSyncGps}
+              disabled={isSyncingGps}
+              title={`Synced to live GPS at ${new Date(syncedGps.syncedAt).toLocaleString()} — click to refresh`}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800 hover:bg-emerald-100 transition-colors"
+            >
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
+              {isSyncingGps ? "Syncing GPS..." : "Synced to Live GPS"}
+            </button>
+          ) : (
+            <button
+              type="button"
+              onClick={handleQuickSyncGps}
+              disabled={isSyncingGps}
+              title="Sync this apiary to your current live GPS location"
+              className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-bold bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200 dark:border-amber-800 hover:bg-amber-100 transition-colors"
+            >
+              <MapPin className="w-3 h-3" />
+              {isSyncingGps ? "Syncing GPS..." : "Sync Live GPS"}
+            </button>
+          )}
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-400 border border-emerald-200 dark:border-emerald-900/50">
             <ShieldCheck className="w-3.5 h-3.5 pointer-events-none select-none" /> Optimal
           </span>

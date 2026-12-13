@@ -392,9 +392,9 @@ const BeeYieldDashboard: React.FC = () => {
             case 'pollination-engine': return <PollinationEngine onTabChange={handleTabChange} embedded={true} />;
             case 'pollination-grid':
             case 'precision-drilldown':
-            case 'precision-pollination-grid': return renderEmbedded(<PrecisionDrilldown isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'precision-pollination-grid': return renderEmbedded(<PrecisionDrilldown isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} onOpenPlanning={() => handleTabChange('pollination-engine')} />);
             case 'pollination-calcs':
-            case 'beeyield-calculators': return renderEmbedded(<BeeyieldCalculators isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'beeyield-calculators': return renderEmbedded(<BeeyieldCalculators isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab={activeTab === 'pollination-calcs' ? 'pollination' : 'feed'} onTabChange={handleTabChange} />);
             case 'harvest-calculator':
             case 'bee-calculator':
             case 'yield-predict':
@@ -451,7 +451,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'pollination-lookup': return renderEmbedded(<PollinationLookup isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'pollination-analytics': return renderEmbedded(<PollinationCharts isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'bloom-tracking':
-            case 'bloom-phenology': return renderEmbedded(<BloomPhenologyEmbed isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'bloom-phenology': return renderEmbedded(<BloomPhenologyEmbed isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             case 'flight-map':
             case 'flight-mapping-tactical':
             case 'flight-tracker': return <FlightMapView />;

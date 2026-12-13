@@ -12,6 +12,7 @@ import {
   optimizeForagePatternPlacement,
   type ForageOptimizationResult,
 } from "@/lib/foragePlacementOptimizer";
+import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 import {
   DEFAULT_MOA_FILTERS,
   coerceMoaFilters,
@@ -565,6 +566,20 @@ export default function HivePlacementMap({ isOpen, onClose, embedded = false,
       if (!res) return;
       setAiPlacement(res);
       setHives(res.pads.map((p) => ({ lat: p.lat, lng: p.lng })));
+      saveSharedPollinationContext({
+        cropId: res.crop.id,
+        hectares: Math.max(0.5, Math.round(res.hectares * 10) / 10),
+        hives: res.recommendedTotalHives,
+        framesPerHive,
+        ambientTempC,
+        windKmh,
+        windFromDeg,
+        competingFloraPressure: competingFloraPct / 100,
+        placementMeanSatPct: res.meanFieldSaturationPct,
+        placementColdSpotPct: res.coldSpotPct,
+        placementPadCount: res.pads.length,
+        placementEntranceBearingDeg: res.pads[0]?.entranceBearingDeg ?? null,
+      });
       toast.success(
         `CEBA AI placed ${res.pads.length} pads (${res.recommendedTotalHives} hives) — ${res.meanFieldSaturationPct}% saturation, +${res.yieldProof.yieldLiftPct}% projected yield lift.`
       );

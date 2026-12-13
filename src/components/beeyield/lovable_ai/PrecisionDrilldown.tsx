@@ -1,17 +1,34 @@
-import { useState, useMemo } from "react";
-import { X, Target, Compass, FlaskConical, AlertTriangle } from "lucide-react";
+import { useState, useMemo, useEffect } from "react";
+import { X, Target, Compass, FlaskConical, AlertTriangle, Flower2, Sparkles, Wind } from "lucide-react";
 import {
   SCIENTIFIC_CROPS,
+  computeForageFlightBiophysics,
   computeScientificYieldProof,
   computeSpatialVisitationField,
   getScientificCrop,
 } from "@/lib/pollinationScience";
+import {
+  buildCebaPollinationPrompt,
+  getLinkedBloomPhenology,
+  saveLinkedPollinationScenario,
+  subscribeBloomPollinationSync,
+  type LinkedBloomPhenology,
+} from "@/lib/bloom-pollination-bridge";
+import {
+  BBCH_STAGE_META,
+  evaluateBloomPhenologySync,
+  loadSharedPollinationContext,
+  saveSharedPollinationContext,
+  type BbchFloralStage,
+} from "@/lib/pollinationPhenologyAndReports";
+import { getEmpiricalCropBenchmark } from "@/lib/pollinationBenchmarks";
 
 interface Props {
   embedded?: boolean;
   isOpen: boolean;
   onClose: () => void;
   onOpenPlanning?: () => void;
+  onTabChange?: (tab: string, message?: string) => void;
 }
 
 const COMPASS_DIRS = [
@@ -45,22 +62,63 @@ export default function PrecisionDrilldown({
   onClose,
   embedded = false,
   onOpenPlanning,
+  onTabChange,
 }: Props) {
-  const [cropId, setCropId] = useState("mango");
-  const [acres, setAcres] = useState(25);
-  const [hives, setHives] = useState(36);
-  const [framesPerHive, setFramesPerHive] = useState(8);
+  const initialCtx = useMemo(() => loadSharedPollinationContext(), []);
+  const [linkedBloom, setLinkedBloom] = useState<LinkedBloomPhenology | null>(() =>
+    getLinkedBloomPhenology()
+  );
+  const [cropId, setCropId] = useState(() => getLinkedBloomPhenology()?.cropId || initialCtx.cropId || "mango");
+  const [acres, setAcres] = useState(Math.max(1, Math.round(initialCtx.hectares / 0.404686)));
+  const [hives, setHives] = useState(initialCtx.hives || 36);
+  const [framesPerHive, setFramesPerHive] = useState(initialCtx.framesPerHive || 8);
+  const [bbchStage, setBbchStage] = useState<BbchFloralStage>(initialCtx.bbchStage || 61);
   const [fieldShape, setFieldShape] = useState<
     "square" | "rectangular_2x1" | "long_strip_4x1"
   >("rectangular_2x1");
-  const [ambientTempC, setAmbientTempC] = useState(29);
-  const [windKmh, setWindKmh] = useState(12);
-  const [windDirDeg, setWindDirDeg] = useState(90);
+  const [ambientTempC, setAmbientTempC] = useState(initialCtx.ambientTempC || 29);
+
+  useEffect(() => {
+    return subscribeBloomPollinationSync(() => {
+      const latest = getLinkedBloomPhenology();
+      setLinkedBloom(latest);
+      if (latest?.cropId) setCropId(latest.cropId);
+    });
+  }, []);
+  const [windKmh, setWindKmh] = useState(initialCtx.windKmh || 12);
+  const [windDirDeg, setWindDirDeg] = useState(initialCtx.windFromDeg || 90);
   const [orientationDeg, setOrientationDeg] = useState(125);
-  const [competingFloraPct, setCompetingFloraPct] = useState(20);
+  const [competingFloraPct, setCompetingFloraPct] = useState(Math.round((initialCtx.competingFloraPressure ?? 0.2) * 100));
   const [edgeBufferM, setEdgeBufferM] = useState(20);
 
   const crop = useMemo(() => getScientificCrop(cropId), [cropId]);
+
+  const phenologyEval = useMemo(
+    () =>
+      evaluateBloomPhenologySync({
+        cropIdOrName: crop.id,
+        bbchStage,
+        ambientTempC,
+        windKmh,
+        observedDailyBfhHours: initialCtx.observedDailyBfhHours,
+      }),
+    [crop.id, bbchStage, ambientTempC, windKmh, initialCtx.observedDailyBfhHours]
+  );
+
+  // Keep shared pollination context synced when user edits Precision Drilldown
+  useEffect(() => {
+    saveSharedPollinationContext({
+      cropId: crop.id,
+      hectares: Math.max(0.4, Math.round(acres * 0.404686 * 10) / 10),
+      hives,
+      framesPerHive,
+      bbchStage,
+      ambientTempC,
+      windKmh,
+      windFromDeg: windDirDeg,
+      competingFloraPressure: competingFloraPct / 100,
+    });
+  }, [crop.id, acres, hives, framesPerHive, bbchStage, ambientTempC, windKmh, windDirDeg, competingFloraPct]);
 
   const analysis = useMemo(() => {
     const hectares = acres * 0.404686;
@@ -109,7 +167,10 @@ export default function PrecisionDrilldown({
       ambientTempC,
       windKmh,
       competingFloraPressure: competingFloraPct / 100,
-      spatialCoverageFactor: Math.max(0.4, spatial.meanSaturationPct / 100),
+      spatialCoverageFactor: Math.min(
+        1,
+        Math.max(0.4, spatial.meanSaturationPct / 100) * (0.7 + 0.3 * phenologyEval.syncIndex)
+      ),
     });
 
     return {
@@ -145,6 +206,15 @@ export default function PrecisionDrilldown({
   if (!isOpen && !embedded) return null;
 
   const { spatial, proof } = analysis;
+  const flight = computeForageFlightBiophysics({
+    crop,
+    ambientTempC,
+    windKmh,
+    relativeHumidityPct: 55,
+    framesPerHive,
+  });
+  const hivesPerAcre = Number((hives / Math.max(0.5, acres)).toFixed(2));
+  const framesPerAcre = Number(((hives * framesPerHive) / Math.max(0.5, acres)).toFixed(1));
 
   return (
     <div
@@ -168,7 +238,65 @@ export default function PrecisionDrilldown({
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {onTabChange && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("bloom-phenology")}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 text-xs font-semibold"
+                >
+                  <Flower2 className="w-3.5 h-3.5" />
+                  Bloom Phenology
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onTabChange("pollination-calcs")}
+                  className="px-3 h-9 rounded-lg border border-border hover:border-emerald-500/50 text-xs font-semibold"
+                >
+                  Calculations
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const scenario = saveLinkedPollinationScenario({
+                      sourceTool: "precision-drilldown",
+                      cropId: crop.id,
+                      cropName: crop.name,
+                      acres,
+                      hectares: analysis.hectares,
+                      hives,
+                      framesPerHive,
+                      hivesPerAcre,
+                      framesPerAcre,
+                      recommendedHivesPerAcre: flight.recommendedHivesPerAcre,
+                      optimalHives: proof.optimalHivesFor90Saturation,
+                      gapHives: proof.optimalHivesFor90Saturation - hives,
+                      ambientTempC,
+                      windKmh,
+                      relativeHumidityPct: 55,
+                      competingFloraPct,
+                      stigmaticSaturationPct: spatial.meanSaturationPct,
+                      yieldLiftPct: proof.yieldLiftPct,
+                      yieldLiftLowPct: proof.yieldLiftLowPct,
+                      yieldLiftHighPct: proof.yieldLiftHighPct,
+                      optimalClusterSpacingM: flight.optimalClusterSpacingM,
+                      effectiveForagingRadiusM: flight.effectiveForagingRadiusM,
+                      effectiveFlightHoursPerDay: flight.effectiveFlightHoursPerDay,
+                      flightStatus: flight.flightStatus,
+                    });
+                    onTabChange(
+                      "assistant",
+                      buildCebaPollinationPrompt({ bloom: linkedBloom, scenario })
+                    );
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-sm"
+                >
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Ask Ceba AI
+                </button>
+              </>
+            )}
             {onOpenPlanning && (
               <button
                 onClick={onOpenPlanning}
@@ -186,6 +314,69 @@ export default function PrecisionDrilldown({
                 <X className="w-4 h-4" />
               </button>
             )}
+          </div>
+        </div>
+
+        {/* Linked Bloom Phenology & A. m. scutellata Flight Biophysics Bar */}
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div className="rounded-2xl border border-amber-500/30 bg-amber-500/5 p-3.5 text-xs space-y-1">
+            <div className="font-bold text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <Flower2 className="w-3.5 h-3.5" />
+              Linked Bloom Phenology:{" "}
+              {linkedBloom ? `${linkedBloom.cropName} · ${linkedBloom.stageLabel}` : `${crop.name} (BBCH ${bbchStage})`}
+            </div>
+            <p className="text-muted-foreground">
+              {linkedBloom
+                ? linkedBloom.deploymentAction
+                : `Introduce hives at ${crop.introBloomPct}. Diurnal peak: ${flight.diurnalPeakWindow}.`}
+            </p>
+          </div>
+          <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-3.5 text-xs space-y-1">
+            <div className="font-bold text-emerald-800 dark:text-emerald-300 flex items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5">
+                <Wind className="w-3.5 h-3.5" />
+                Hives/Acre &amp; Flight Biophysics
+              </span>
+              <span className="uppercase text-[10px] px-2 py-0.5 rounded-full bg-emerald-600/15">
+                {flight.flightStatus} · {flight.effectiveFlightHoursPerDay} h/d
+              </span>
+            </div>
+            <p className="text-muted-foreground">
+              <b>{hivesPerAcre} hives/ac</b> ({framesPerAcre} frames/ac vs target {flight.recommendedHivesPerAcre} hives/ac) · 80% reach{" "}
+              <b>{flight.effectiveForagingRadiusM} m</b> · Spacing <b>&le;{flight.optimalClusterSpacingM} m</b>
+            </p>
+          </div>
+        </div>
+
+        {/* Bloom Phenology × Flight Synchronization Strip */}
+        <div className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div className="flex items-start gap-3">
+            <Flower2 className="w-5 h-5 text-emerald-600 mt-0.5 shrink-0" />
+            <div className="space-y-0.5">
+              <div className="text-xs font-bold text-foreground">
+                Bloom × Flight Sync: {Math.round(phenologyEval.syncIndex * 100)}% · {phenologyEval.stageMeta.code} ({phenologyEval.stageMeta.label})
+              </div>
+              <div className="text-[11px] text-muted-foreground">
+                EPP: <strong className="text-foreground">{phenologyEval.effectivePollinationPeriodDays}d</strong> (Ovule {phenologyEval.ovuleLongevityDays}d − Tube {phenologyEval.pollenTubeDays}d) · Diurnal Overlap: <strong className="text-foreground">{phenologyEval.overlappingBfhHours}h / {phenologyEval.receptivityWindowHours}h</strong> · Target: <strong className="text-foreground">{getEmpiricalCropBenchmark(crop.id).targetBeeHoursPerHaDay} Bee-Hrs/ha/day</strong> ({getEmpiricalCropBenchmark(crop.id).targetVisitsPer100FlowersMin} visits/100 flw/min)
+              </div>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <span className="text-[11px] font-semibold text-muted-foreground">BBCH Stage:</span>
+            <select
+              value={bbchStage}
+              onChange={(e) => setBbchStage(Number(e.target.value) as BbchFloralStage)}
+              className="h-8 rounded-lg border border-border bg-background px-2 text-xs font-medium text-foreground"
+            >
+              {(Object.keys(BBCH_STAGE_META) as unknown as BbchFloralStage[]).map((code) => {
+                const n = Number(code) as BbchFloralStage;
+                return (
+                  <option key={n} value={n}>
+                    {BBCH_STAGE_META[n].code} — {BBCH_STAGE_META[n].label}
+                  </option>
+                );
+              })}
+            </select>
           </div>
         </div>
 

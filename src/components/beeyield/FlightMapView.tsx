@@ -35,6 +35,17 @@ import { Slider } from '@/components/ui/slider';
 import { useApiaries } from '@/hooks/useApiaries';
 import { cn } from '@/lib/utils';
 import { beeyieldService, PublicFlightMapPayload } from '@/services/beeyieldService';
+import {
+    computeThermalFlightFactor,
+    computeWindFlightFactor,
+    getScientificCrop,
+} from '@/lib/pollinationScience';
+import {
+    evaluateBloomPhenologySync,
+    loadSharedPollinationContext,
+    subscribePollinationContext,
+    type SharedPollinationContext,
+} from '@/lib/pollinationPhenologyAndReports';
 
 type HeatPoint = { id: string; name: string; lat: number; lng: number; intensity: number; status: string };
 type RoutePoint = { id: string; name: string; latitude: number; longitude: number; type: string; status?: string };
@@ -542,6 +553,9 @@ const FlightMapView: React.FC = () => {
                 </div>
             </div>
 
+            {/* Scientific Flight Biophysics & Bloom-Phenology Sync Strip */}
+            <FlightBioSyncBanner />
+
             {/* Flight Parameters & Radius Controls Card */}
             <section className="rounded-2xl border border-border bg-card p-5 sm:p-6 shadow-sm space-y-6">
                 <div className="rounded-xl border border-border bg-background/60 p-4">
@@ -1028,6 +1042,73 @@ const FlightMapView: React.FC = () => {
                 </div>
             </section>
         </motion.div>
+    );
+};
+
+const FlightBioSyncBanner: React.FC = () => {
+    const [ctx, setCtx] = useState<SharedPollinationContext>(() => loadSharedPollinationContext());
+    useEffect(() => subscribePollinationContext(setCtx), []);
+
+    const crop = getScientificCrop(ctx.cropId);
+    const etaTemp = computeThermalFlightFactor(ctx.ambientTempC);
+    const etaWind = computeWindFlightFactor(ctx.windKmh);
+    const flightEffPct = Math.round(etaTemp * etaWind * 100);
+    const effectiveLambdaM = Math.round(crop.decayLambdaM * (0.45 + 0.55 * etaTemp * etaWind));
+    const pheno = evaluateBloomPhenologySync({
+        cropIdOrName: crop.id,
+        bbchStage: ctx.bbchStage,
+        ambientTempC: ctx.ambientTempC,
+        windKmh: ctx.windKmh,
+        precipMm: ctx.precipMm,
+        bloomIntensityPct: ctx.bloomIntensityPct,
+        observedDailyBfhHours: ctx.observedDailyBfhHours,
+    });
+
+    return (
+        <section className="rounded-2xl border border-emerald-500/30 bg-emerald-500/5 p-4 sm:p-5 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">
+                        Vicens &amp; Bosch (2000) Flight Envelope × Bloom Phenology Sync
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                        Synced Crop: <strong className="text-foreground">{crop.name}</strong> ({pheno.stageMeta.code}) · Upwind Odor-Plume Corridor: <strong className="text-foreground">{ctx.windFromDeg}°</strong> ({ctx.windKmh} km/h) · {ctx.ambientTempC}°C
+                    </p>
+                </div>
+                <span className={cn(
+                    "px-2.5 py-1 rounded-full text-[11px] font-bold border",
+                    pheno.syncStatus === 'optimal'
+                        ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 border-emerald-500/30"
+                        : pheno.syncStatus === 'moderate'
+                        ? "bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/30"
+                        : "bg-red-500/10 text-red-700 dark:text-red-300 border-red-500/30"
+                )}>
+                    Bloom × Flight Sync: {Math.round(pheno.syncIndex * 100)}%
+                </span>
+            </div>
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 text-xs">
+                <div className="rounded-xl bg-background/80 border border-border p-2.5">
+                    <div className="text-[10px] uppercase text-muted-foreground">Flight Efficiency (η_T·η_W)</div>
+                    <div className="text-base font-bold text-foreground">{flightEffPct}%</div>
+                    <div className="text-[10px] text-muted-foreground">Temp {Math.round(etaTemp * 100)}% · Wind {Math.round(etaWind * 100)}%</div>
+                </div>
+                <div className="rounded-xl bg-background/80 border border-border p-2.5">
+                    <div className="text-[10px] uppercase text-muted-foreground">Effective Decay λ_eff</div>
+                    <div className="text-base font-bold text-emerald-600">{effectiveLambdaM} m</div>
+                    <div className="text-[10px] text-muted-foreground">Cunningham (2016) 63% reach</div>
+                </div>
+                <div className="rounded-xl bg-background/80 border border-border p-2.5">
+                    <div className="text-[10px] uppercase text-muted-foreground">Overlapping BFH</div>
+                    <div className="text-base font-bold text-foreground">{pheno.overlappingBfhHours} h/day</div>
+                    <div className="text-[10px] text-muted-foreground">of {pheno.receptivityWindowHours}h stigma receptivity</div>
+                </div>
+                <div className="rounded-xl bg-background/80 border border-border p-2.5">
+                    <div className="text-[10px] uppercase text-muted-foreground">Effective Pollination (EPP)</div>
+                    <div className="text-base font-bold text-amber-600">{pheno.effectivePollinationPeriodDays} days</div>
+                    <div className="text-[10px] text-muted-foreground">GDD +{pheno.dailyGdd} °C·d/day</div>
+                </div>
+            </div>
+        </section>
     );
 };
 

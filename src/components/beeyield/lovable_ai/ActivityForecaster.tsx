@@ -6,6 +6,11 @@ import MarkdownRenderer from "./MarkdownRenderer";
 import { supabase } from "@/integrations/supabase/client";
 import { useDeviceId } from "@/hooks/use-device-id";
 import { evaluateAlerts } from "./AlertsPage";
+import {
+  computeThermalFlightFactor,
+  computeWindFlightFactor,
+} from "@/lib/pollinationScience";
+import { saveSharedPollinationContext } from "@/lib/pollinationPhenologyAndReports";
 
 // Open-Meteo: free, no API key. Hourly temp + wind + precip for next 7 days.
 // Activity prediction model: bees/min ≈ baseline × tempFactor × windFactor × precipFactor × florageFactor
@@ -45,15 +50,36 @@ export default function ActivityForecaster({ isOpen, onClose, embedded = false }
         const t = temps[i]; const w = winds[i]; const p = precs[i];
         const hour = parseInt(times[i].slice(11, 13));
         if (hour < 7 || hour > 19) continue; // bees inactive at night
-        const tF = t < 12 ? 0 : t < 18 ? (t - 12) / 6 : t < 28 ? 1 : t < 35 ? 1 - (t - 28) * 0.07 : 0.5;
-        const wF = w < 8 ? 1 : w < 30 ? 1 - ((w - 8) * 0.7 / 22) : 0;
-        const pF = p < 0.1 ? 1 : p < 1 ? 0.4 : 0;
+        const tF = computeThermalFlightFactor(t);
+        const wF = computeWindFlightFactor(w);
+        const pF = p < 0.1 ? 1 : p < 1 ? 0.45 : 0.05;
         const bpm = Math.round(baseline * tF * wF * pF * florageScore);
         const band = bpm < 20 ? "weak" : bpm < 60 ? "normal" : bpm < 120 ? "healthy" : bpm < 250 ? "strong" : "peak";
         out.push({ date: times[i].slice(5, 10), hour, tempC: t, windKmh: w, precipMm: p, predictedBpm: bpm, band });
       }
       setForecast(out);
-      toast.success(`Loaded ${out.length} hourly forecasts`);
+      // Compute daily Effective Bee-Foraging Hours (BFH) and sync into shared Pollination Context
+      const todayKey = out[0]?.date;
+      const todayPts = out.filter((pt) => pt.date === todayKey);
+      if (todayPts.length > 0) {
+        const bfhHours = todayPts.reduce((sum, pt) => {
+          const eff =
+            computeThermalFlightFactor(pt.tempC) *
+            computeWindFlightFactor(pt.windKmh) *
+            (pt.precipMm < 0.1 ? 1 : pt.precipMm < 1 ? 0.45 : 0.05);
+          return sum + eff;
+        }, 0);
+        const meanTemp = todayPts.reduce((s, p) => s + p.tempC, 0) / todayPts.length;
+        const meanWind = todayPts.reduce((s, p) => s + p.windKmh, 0) / todayPts.length;
+        const meanBpm = Math.round(todayPts.reduce((s, p) => s + p.predictedBpm, 0) / todayPts.length);
+        saveSharedPollinationContext({
+          ambientTempC: Math.round(meanTemp * 10) / 10,
+          windKmh: Math.round(meanWind),
+          observedBpm: meanBpm,
+          observedDailyBfhHours: Math.round(bfhHours * 10) / 10,
+        });
+      }
+      toast.success(`Loaded ${out.length} hourly Vicens & Bosch (2000) forecasts & synced BFH`);
 
       // Persist daily snapshots + evaluate alerts (today only, to avoid spam)
       const dayMap = new Map<string, Forecast[]>();

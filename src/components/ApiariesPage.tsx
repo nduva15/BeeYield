@@ -1,6 +1,10 @@
 import React, { useState, useEffect, useMemo, useCallback, startTransition, useDeferredValue, memo, Suspense } from "react";
 import { createPortal } from "react-dom";
-import { syncGpsCoordinates } from "@/services/gpsSyncService";
+import {
+  getLastSyncedGps,
+  subscribeToGpsSync,
+  syncGpsCoordinates,
+} from "@/services/gpsSyncService";
 import {
   X,
   Eye,
@@ -9553,7 +9557,8 @@ export default function ApiariesPage({
   useEffect(() => {
     const loadApiaries = async () => {
       try {
-        let query = (supabase as any).from("apiaries").select("*");
+        const activeSb = supabaseBeeYield || supabase;
+        let query = (activeSb as any).from("apiaries").select("*");
         if (user?.id) {
           query = query.eq("user_id", user.id);
         }
@@ -9586,14 +9591,15 @@ export default function ApiariesPage({
               Number(d.hive_count ?? d.active_hives ?? d.expected_hives ?? 0)
             );
 
+            const syncedOverride = getLastSyncedGps(String(d.id));
             return {
               id: String(d.id),
               name: normalizedName,
               location_name: normalizedLoc,
               county: d.county || "Makueni",
               region: d.region || "Kibwezi East",
-              latitude: Number(d.latitude) || -2.409,
-              longitude: Number(d.longitude) || 37.967,
+              latitude: syncedOverride?.latitude ?? (Number(d.latitude) || -2.409),
+              longitude: syncedOverride?.longitude ?? (Number(d.longitude) || 37.967),
               type: d.type || d.apiary_type || "Commercial Apiary",
               status: d.status === "Threatened" ? "Threatened" : "Optimal",
               active_hives: activeCount,
@@ -9679,9 +9685,26 @@ export default function ApiariesPage({
     };
   }, [apiaries, refreshAllWeather]);
 
-  // Dynamically listen for apiary creations across header and modals
+  // Dynamically listen for apiary creations and live GPS syncs across header, modals, and dashboard
   useEffect(() => {
-    const handleRemoteUpdate = () => {
+    const handleRemoteUpdate = (event?: Event) => {
+      const detail = (event as CustomEvent<{ apiaryId?: string; latitude?: number; longitude?: number }>)?.detail;
+      if (detail && typeof detail.latitude === "number" && typeof detail.longitude === "number") {
+        setApiaries((prev) =>
+          prev.map((ap, idx) => {
+            const matches = detail.apiaryId ? ap.id === detail.apiaryId : idx === 0;
+            return matches ? { ...ap, latitude: detail.latitude!, longitude: detail.longitude! } : ap;
+          })
+        );
+        setSelectedDetailApiary((prev) => {
+          if (!prev) return prev;
+          if (!detail.apiaryId || prev.id === detail.apiaryId) {
+            return { ...prev, latitude: detail.latitude!, longitude: detail.longitude! };
+          }
+          return prev;
+        });
+        return;
+      }
       const cached = localStorage.getItem(`beeyield_user_apiaries_${userKey}`);
       if (cached) {
         try {
@@ -9690,8 +9713,26 @@ export default function ApiariesPage({
         } catch { void 0; }
       }
     };
+    const unsubscribeGps = subscribeToGpsSync((record) => {
+      setApiaries((prev) =>
+        prev.map((ap, idx) => {
+          const matches = record.apiaryId ? ap.id === record.apiaryId : idx === 0;
+          return matches ? { ...ap, latitude: record.latitude, longitude: record.longitude } : ap;
+        })
+      );
+      setSelectedDetailApiary((prev) => {
+        if (!prev) return prev;
+        if (!record.apiaryId || prev.id === record.apiaryId) {
+          return { ...prev, latitude: record.latitude, longitude: record.longitude };
+        }
+        return prev;
+      });
+    });
     window.addEventListener("beeyield_apiary_updated", handleRemoteUpdate);
-    return () => window.removeEventListener("beeyield_apiary_updated", handleRemoteUpdate);
+    return () => {
+      window.removeEventListener("beeyield_apiary_updated", handleRemoteUpdate);
+      unsubscribeGps();
+    };
   }, [userKey]);
 
   // Geolocation detector for new apiary

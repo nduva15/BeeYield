@@ -33,6 +33,19 @@ import {
 import { CANONICAL_TIMOTHY_HARVESTS } from "@/data/canonicalHarvests";
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
 import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "@/lib/ceba-knowledge";
+import {
+  SCIENTIFIC_CROPS,
+  computeForageFlightBiophysics,
+  computeScientificYieldProof,
+  getCropPhenologyProfile,
+  getScientificCrop,
+} from "@/lib/pollinationScience";
+import {
+  getLinkedBloomPhenology,
+  getLinkedPollinationScenario,
+  type LinkedBloomPhenology,
+  type LinkedPollinationScenario,
+} from "@/lib/bloom-pollination-bridge";
 
 export interface HiveWeatherSummary {
   apiaryId: string;
@@ -88,6 +101,8 @@ export interface CebaTelemetryContext {
   weatherByApiary: Record<string, HiveWeatherSummary>;
   syncedDevices: SyncedDeviceMetric[];
   latestReadings: SensorReading[];
+  bloomPhenology?: LinkedBloomPhenology | null;
+  pollinationScenario?: LinkedPollinationScenario | null;
   timestamp: string;
   user: CebaUserInfo;
 }
@@ -383,6 +398,8 @@ export async function getCebaTelemetryContext(
     weatherByApiary,
     syncedDevices,
     latestReadings,
+    bloomPhenology: getLinkedBloomPhenology(),
+    pollinationScenario: getLinkedPollinationScenario(),
     timestamp: nowIso,
     user: userInfo,
   };
@@ -474,6 +491,28 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext): string {
       return `• **Device ${d.serial}** [${d.name}] -> Assigned to ${d.hiveCode || "Hive"}: Status: ${d.syncStatus} | Battery: ${nz(d.batteryPct, "%")} | Brood Temp: ${nz(d.broodTempC, "°C")} | Weight: ${nz(d.hiveWeightKg, " kg")}`;
     }).join("\n");
 
+    const bloom = ctx.bloomPhenology ?? getLinkedBloomPhenology();
+    const scenario = ctx.pollinationScenario ?? getLinkedPollinationScenario();
+    const firstWeather = Object.values(ctx.weatherByApiary)[0];
+    const activeCrop = getScientificCrop(scenario?.cropId || bloom?.cropId || "mango");
+    const activePheno = getCropPhenologyProfile(activeCrop.id);
+    const liveBiophysics = computeForageFlightBiophysics({
+      crop: activeCrop,
+      ambientTempC: firstWeather?.outsideTemp ?? scenario?.ambientTempC ?? 27,
+      windKmh: firstWeather?.outsideWind ?? scenario?.windKmh ?? 12,
+      relativeHumidityPct: firstWeather?.outsideHumidity ?? scenario?.relativeHumidityPct ?? 55,
+      framesPerHive: scenario?.framesPerHive ?? 8,
+    });
+    const pollinationLines = [
+      bloom
+        ? `• **Linked Bloom Phenology**: ${bloom.cropName} | Stage: ${bloom.stageLabel} | Intensity: ${bloom.intensity}% | Region: ${bloom.region} | Window: ${bloom.bloomStart || "TBD"} -> Peak ${bloom.peakBloom || "TBD"} -> End ${bloom.bloomEnd || "TBD"} | Action: ${bloom.deploymentAction}`
+        : `• **Bloom Phenology Baseline (${activeCrop.name})**: ${activePheno.eastAfricaBloomWindow} | Intro trigger: ${activeCrop.introBloomPct} | Diurnal peak: ${activePheno.diurnalAnthesisWindow}`,
+      scenario
+        ? `• **Active Pollination Scenario (${scenario.sourceTool})**: ${scenario.acres.toFixed(1)} acres (${scenario.hectares.toFixed(1)} ha) | Deployed: ${scenario.hives} hives (${scenario.framesPerHive} frames/hive = ${scenario.hivesPerAcre} hives/ac, ${scenario.framesPerAcre} frames/ac vs target ${scenario.recommendedHivesPerAcre} hives/ac) | Optimal Hives: ${scenario.optimalHives} (Gap: ${scenario.gapHives}) | Stigmatic Saturation: ${scenario.stigmaticSaturationPct}% | Yield Lift: +${scenario.yieldLiftPct}% (95% CI ${scenario.yieldLiftLowPct}–${scenario.yieldLiftHighPct}%)`
+        : `• **Scientific Stocking Target (${activeCrop.name})**: ${activePheno.recHivesPerAcre} hives/acre (${activePheno.recFramesPerAcre} frames/acre) | Klein Dependency D=${activeCrop.dependencyD} | Target: ${activePheno.targetBeesPerFlower}`,
+      `• **Live A. m. scutellata Flight & Placement Biophysics**: Status: ${liveBiophysics.flightStatus.toUpperCase()} (${liveBiophysics.flightScorePct}/100) | Effective Flight Hours: ${liveBiophysics.effectiveFlightHoursPerDay} h/day | 80% Foraging Radius: ${liveBiophysics.effectiveForagingRadiusM} m | Optimal Hive Cluster Spacing: <=${liveBiophysics.optimalClusterSpacingM} m (face ESE/SE 115°–135°) | Thermal η_T=${liveBiophysics.etaTemp}, Wind η_W=${liveBiophysics.etaWind}, RH/Nectar η_RH=${liveBiophysics.etaHumidity}`,
+    ].join("\n");
+
     return `
 [CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:
 AUTHENTICATED USER: ${user.name} (${user.email || "Registered Beekeeper"})
@@ -497,6 +536,9 @@ ${userWeather || (ctx.apiaries.length === 0 ? "No apiary location configured yet
 
 ### 📡 4. IOT SENSOR DATA & SYNCED HARDWARE
 ${userSensors || "No IoT sensors currently paired to this account."}
+
+### 🌸 5. SCIENTIFIC POLLINATION, BLOOM PHENOLOGY & FLIGHT BIOPHYSICS
+${pollinationLines}
 `.trim();
   }
 
@@ -515,8 +557,28 @@ NOTE: No private user data is loaded. Advise the user to sign in or register to 
  */
 export function matchCebaQueryDomain(
   query: string
-): "overview" | "hives" | "harvests" | "weather" | "sensors" | "general" {
+): "overview" | "hives" | "harvests" | "weather" | "sensors" | "pollination" | "general" {
   const q = (query || "").toLowerCase();
+
+  const isPollination =
+    q.includes("pollination") ||
+    q.includes("hives per acre") ||
+    q.includes("frames per acre") ||
+    q.includes("hive placement") ||
+    q.includes("cluster spacing") ||
+    q.includes("forage") ||
+    q.includes("foraging") ||
+    q.includes("bloom") ||
+    q.includes("phenology") ||
+    q.includes("bbch") ||
+    q.includes("gdd") ||
+    q.includes("stigmatic") ||
+    q.includes("yield lift") ||
+    q.includes("flight hours") ||
+    q.includes("foraging radius") ||
+    q.includes("nectar viscosity");
+
+  if (isPollination) return "pollination";
 
   const isSensor =
     q.includes("sensor") ||
@@ -617,6 +679,82 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
 
   const domain = matchCebaQueryDomain(query);
   const { user } = ctx;
+
+  // ---------------------------------------------------------------
+  // SCIENTIFIC POLLINATION, BLOOM PHENOLOGY & FLIGHT BIOPHYSICS
+  // ---------------------------------------------------------------
+  if (domain === "pollination") {
+    const qLower = (query || "").toLowerCase();
+    const bloom = ctx.bloomPhenology ?? getLinkedBloomPhenology();
+    const scenario = ctx.pollinationScenario ?? getLinkedPollinationScenario();
+    const matchedCrop =
+      SCIENTIFIC_CROPS.find(
+        (c) =>
+          qLower.includes(c.id) ||
+          qLower.includes(c.name.toLowerCase().split(" ")[0])
+      ) || getScientificCrop(scenario?.cropId || bloom?.cropId || "mango");
+
+    const acresMatch = qLower.match(/(\d+(?:\.\d+)?)\s*(?:acres?|ac\b)/);
+    const haMatch = qLower.match(/(\d+(?:\.\d+)?)\s*(?:hectares?|ha\b)/);
+    const acres = acresMatch
+      ? Math.max(0.5, Number(acresMatch[1]))
+      : haMatch
+        ? Math.max(0.5, Number(haMatch[1]) * 2.47105)
+        : scenario?.acres || 10;
+    const hectares = Number((acres * 0.404686).toFixed(2));
+    const framesPerHive = scenario?.framesPerHive || 8;
+    const deployedHives =
+      scenario?.hives || Math.max(1, user.activeHives || Math.ceil(acres * getCropPhenologyProfile(matchedCrop.id).recHivesPerAcre));
+    const firstWeather = Object.values(ctx.weatherByApiary)[0];
+    const ambientTempC = firstWeather?.outsideTemp ?? scenario?.ambientTempC ?? 28;
+    const windKmh = firstWeather?.outsideWind ?? scenario?.windKmh ?? 12;
+    const relativeHumidityPct = firstWeather?.outsideHumidity ?? scenario?.relativeHumidityPct ?? 55;
+
+    const pheno = getCropPhenologyProfile(matchedCrop.id);
+    const flight = computeForageFlightBiophysics({
+      crop: matchedCrop,
+      ambientTempC,
+      windKmh,
+      relativeHumidityPct,
+      framesPerHive,
+    });
+    const proof = computeScientificYieldProof({
+      crop: matchedCrop,
+      hectares,
+      hives: deployedHives,
+      framesPerHive,
+      ambientTempC,
+      windKmh,
+      competingFloraPressure: (scenario?.competingFloraPct ?? 20) / 100,
+    });
+    const hivesPerAcre = Number((deployedHives / Math.max(0.5, acres)).toFixed(2));
+    const framesPerAcre = Number(((deployedHives * framesPerHive) / Math.max(0.5, acres)).toFixed(1));
+    const gap = proof.optimalHivesFor90Saturation - deployedHives;
+
+    return `### 🌸 Ceba AI Scientific Pollination & Bloom Analysis — ${matchedCrop.name} (*${matchedCrop.scientificName}*)
+
+| Scientific Parameter | Verified Value | Peer-Reviewed Benchmark |
+| :--- | :--- | :--- |
+| **Field Area** | **${acres.toFixed(1)} acres** (${hectares} ha) | Klein Dependency **D = ${matchedCrop.dependencyD}** (${matchedCrop.dependencyTier}) |
+| **Stocking Density** | **${deployedHives} hives** (${hivesPerAcre} hives/ac · **${framesPerAcre} frames/ac**) | Target: **${pheno.recHivesPerAcre} hives/ac** (${pheno.recFramesPerAcre} frames/ac, Delaplane & Mayer) |
+| **Optimal for ≥90% Saturation** | **${proof.optimalHivesFor90Saturation} Grade-A hives** (${gap > 0 ? `+${gap} hives needed` : `${Math.abs(gap)} hive surplus`}) | Target **${pheno.targetBeesPerFlower}** |
+| **Stigmatic Saturation & Yield Lift** | **${Math.round(proof.stigmaticSaturation * 100)}%** · **+${proof.yieldLiftPct}% yield lift** (95% CI: +${proof.yieldLiftLowPct}% to +${proof.yieldLiftHighPct}%) | Garibaldi et al. (2013/2016) · **+${proof.totalYieldGainKg.toLocaleString()} kg** est. |
+| **A. m. scutellata Flight Envelope** | **${flight.flightStatus.toUpperCase()} (${flight.flightScorePct}/100)** · **${flight.effectiveFlightHoursPerDay} h/day** | ${ambientTempC}°C (η_T=${flight.etaTemp}), ${windKmh} km/h wind (η_W=${flight.etaWind}), ${relativeHumidityPct}% RH (η_RH=${flight.etaHumidity}) |
+| **Precision Hive Placement** | Space clusters **≤${flight.optimalClusterSpacingM} m** apart · 80% reach **${flight.effectiveForagingRadiusM} m** | Cunningham (2016) V(d)=V₀·e^(−d/λ) · Face ESE/SE **115°–135°** |
+
+---
+
+#### 1. Bloom Phenology Synchrony
+- **Active Bloom State**: ${bloom ? `**${bloom.cropName}** — ${bloom.stageLabel} (${bloom.intensity}% intensity, ${bloom.region})` : `${matchedCrop.name} seasonal baseline (${pheno.eastAfricaBloomWindow})`}
+- **Deployment Trigger**: Introduce hives at **${matchedCrop.introBloomPct}** (not earlier, to prevent bees locking onto competing weeds).
+- **Diurnal Anthesis Window**: ${pheno.diurnalAnthesisWindow}
+- **Action**: ${bloom ? bloom.deploymentAction : pheno.sprayCutoffNote}
+
+#### 2. Precision Hive Placement & Forage Biophysics
+- **Cluster Geometry**: Break colonies into pallets of **4–8 Grade-A hives (≥8 frames of bees)** distributed along interior roads and shaded margins every **≤${flight.optimalClusterSpacingM} m** so no crop plant exceeds the exponential decay threshold.
+- **Flight & Microclimate Guidance**: ${flight.biophysicsNote}
+- **Spray Safety**: ${pheno.sprayCutoffNote}`;
+  }
 
   // ---------------------------------------------------------------
   // 0. COMPREHENSIVE OVERVIEW (Apiary Conditions, Hives, Batches, Weather, IoT Sensors)
@@ -982,7 +1120,7 @@ export function buildCebaScopedContextPayload(ctx: CebaTelemetryContext): CebaSc
           temp_c: weather.outsideTemp,
           humidity_pct: weather.outsideHumidity,
           barometric_press_hpa: null,
-          bloom_status: null,
+          bloom_status: ctx.bloomPhenology?.stageLabel ?? null,
         }
         : null,
     };
