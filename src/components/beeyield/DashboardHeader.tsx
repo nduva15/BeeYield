@@ -571,25 +571,48 @@ const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           <FieldTimezoneIndicator />
         </div>
 
-        {/* Quick Language Switcher: English <-> Finnish (Suomi) */}
-        <button
-          type="button"
-          onClick={() => {
-            const next = language === "FI" ? "EN" : "FI";
-            setLanguage(next);
-            toast.success(
-              next === "FI"
-                ? "Kieli vaihdettu: Suomi (FI)"
-                : "Language switched to English (EN)",
-            );
-          }}
-          className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 dark:hover:border-amber-500/50 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer shrink-0"
-          aria-label="Switch dashboard language between English and Finnish"
-          title={language === "FI" ? "Vaihda kieli: English (EN)" : "Switch language to Finnish (Suomi)"}
-        >
-          <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>{language === "FI" ? "FI" : "EN"}</span>
-        </button>
+        {/* Quick Language Switcher: English / Kiswahili / Suomi (Finnish) */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button
+              type="button"
+              className="inline-flex items-center gap-1 h-9 px-2.5 rounded-xl border border-stone-200/90 dark:border-stone-800 bg-white/90 dark:bg-stone-900/90 hover:border-amber-400 dark:hover:border-amber-500/50 text-xs font-bold text-stone-700 dark:text-stone-200 transition-colors cursor-pointer shrink-0"
+              aria-label="Switch dashboard language"
+              title="Switch language (English / Kiswahili / Suomi)"
+            >
+              <Globe className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
+              <span>{language}</span>
+              <ChevronDown className="w-3 h-3 text-stone-400 shrink-0" />
+            </button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl">
+            {(
+              [
+                { code: "EN", label: "English", sub: "English", toastMsg: "Language switched to English (EN)" },
+                { code: "SW", label: "Kiswahili", sub: "Swahili", toastMsg: "Lugha imebadilishwa: Kiswahili (SW)" },
+                { code: "FI", label: "Suomi", sub: "Finnish", toastMsg: "Kieli vaihdettu: Suomi (FI)" },
+              ] as const
+            ).map((opt) => (
+              <DropdownMenuItem
+                key={opt.code}
+                onClick={() => {
+                  setLanguage(opt.code);
+                  toast.success(opt.toastMsg);
+                }}
+                className={cn(
+                  "flex items-center justify-between px-2.5 py-2 rounded-lg text-xs cursor-pointer",
+                  language === opt.code && "bg-amber-500/15 font-bold text-amber-800 dark:text-amber-300",
+                )}
+              >
+                <span>
+                  {opt.label}{" "}
+                  <span className="text-[11px] text-muted-foreground font-normal">({opt.sub})</span>
+                </span>
+                {language === opt.code && <Check className="w-3.5 h-3.5 text-amber-600" />}
+              </DropdownMenuItem>
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
 
         {/* Quick Action: New Record Button (Pops out New Record Modal with Add Hives and Add Apiary forms) */}
 
