@@ -251,6 +251,7 @@ const Header = () => {
                     { label: 'Technology', to: '/technology' },
                     { label: 'Colony Health', to: '/diseases' },
                     { label: 'Partners', to: '/partners' },
+                    { label: 'Honey', to: '/honey' },
                     { label: 'Shop', to: '/shop' },
                   ].map((item) => (
                     <DropdownMenuItem key={item.to} asChild className="focus:bg-neutral-900/5 focus:text-neutral-900 rounded-xl transition-colors">
@@ -360,6 +361,13 @@ const Header = () => {
                 className={`${tileClass("teal", isActive("/partners") || isActive("/pollination-solutions"))} rounded-xl py-2.5`}
               >
                 Partners
+              </Link>
+              <Link
+                to="/honey"
+                onClick={() => setIsMenuOpen(false)}
+                className={`${tileClass("gold", isActive("/honey"))} rounded-xl py-2.5`}
+              >
+                Honey
               </Link>
               <Link
                 to="/shop"

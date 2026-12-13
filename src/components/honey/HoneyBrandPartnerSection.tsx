@@ -255,6 +255,16 @@ export const HoneyBrandPartnerSection: React.FC = () => {
                 <QrCode className="w-4 h-4 mr-1.5" />
                 Scan the jar ↓
               </Button>
+              <Button
+                asChild
+                variant="outline"
+                className="rounded-2xl border-amber-300 bg-amber-50/70 text-amber-950 hover:bg-amber-100 font-bold px-5"
+              >
+                <Link to="/shop">
+                  <span>Shop Raw Honey</span>
+                  <ArrowRight className="w-4 h-4 ml-1.5" />
+                </Link>
+              </Button>
             </div>
           </div>
 
