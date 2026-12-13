@@ -7,7 +7,6 @@ export const routeMap: Record<string, () => Promise<any>> = {
     '/contact': () => import('@/pages/Contact'),
     '/traceability': () => import('@/pages/Traceability'),
     '/checkout': () => import('@/pages/Checkout'),
-    '/learn': () => import('@/pages/BeeLearn'),
     '/blogs': () => import('@/pages/Blogs'),
     '/team': () => import('@/pages/Team'),
     '/careers': () => import('@/pages/Careers'),

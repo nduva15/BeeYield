@@ -121,7 +121,6 @@ const Traceability = lazy(() => retryLazyImport(() => import('@/pages/Traceabili
 
 // Secondary/Private pages remain lazy-loaded
 const Checkout = lazy(() => retryLazyImport(() => import('@/pages/Checkout')))
-const Learn = lazy(() => retryLazyImport(() => import('@/pages/BeeLearn')))
 const Blogs = lazy(() => retryLazyImport(() => import('@/pages/Blogs')))
 const BlogPost = lazy(() => retryLazyImport(() => import('@/pages/BlogPost')))
 const Team = lazy(() => retryLazyImport(() => import('@/pages/Team')))
@@ -235,7 +234,6 @@ root.render(
                                                         <Route path="/honey" element={<Honey />} />
                                                         <Route path="/shop" element={<Shop />} />
                                                         <Route path="/checkout" element={<Checkout />} />
-                                                        <Route path="/learn" element={<Learn />} />
                                                         <Route path="/blogs" element={<Blogs />} />
                                                         <Route path="/blogs/:slug" element={<BlogPost />} />
                                                         <Route path="/team" element={<Team />} />

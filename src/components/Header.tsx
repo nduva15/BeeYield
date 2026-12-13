@@ -266,8 +266,7 @@ const Header = () => {
                 <div className="flex flex-col gap-0.5">
                   {[
                     { label: 'Our Story', to: '/about' },
-                    { label: 'Bee Learn', to: '/learn' },
-                    { label: 'Blogs', to: '/blogs' },
+                                    { label: 'Blogs', to: '/blogs' },
                     { label: 'Careers', to: '/careers' },
                     { label: 'Contact', to: '/contact' },
                     { label: 'ESG & Commitment', to: '/esg' },
@@ -389,8 +388,7 @@ const Header = () => {
               <span className="text-xs uppercase tracking-wider text-neutral-400 px-3 py-1 font-bold">Company</span>
               {[
                 { label: 'Our Story', to: '/about' },
-                { label: 'Bee Learn', to: '/learn' },
-                { label: 'Impact', to: '/impact' },
+                            { label: 'Impact', to: '/impact' },
                 { label: 'ESG & Commitment', to: '/esg' },
                 { label: 'Team', to: '/team' },
                 { label: 'Panda Miti', to: '/panda-miti' },

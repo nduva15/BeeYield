@@ -449,7 +449,7 @@ export const TrainingManualSection: React.FC = () => {
   return (
     <>
       {/* ========================================================================= */}
-      {/* PREMIER SHOWCASE SECTION ON BEELEARN PAGE                                */}
+      {/* PREMIER TRAINING MANUAL SHOWCASE SECTION                                */}
       {/* ========================================================================= */}
       <section id="training-manual" className="py-20 lg:py-28 relative overflow-hidden bg-gradient-to-b from-amber-50/60 via-[#FFF9F0] to-[#F5FBF7] scroll-mt-20">
         {/* Decorative blur spheres */}

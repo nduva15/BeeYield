@@ -281,7 +281,7 @@ const PrecisionPollination = () => {
             />
             <p className="text-center text-sm text-neutral-600 mt-8">
               Or email <a href="mailto:info@beeyield.com" className="text-beeyield-green font-semibold hover:underline">info@beeyield.com</a> ·{" "}
-              <Link to="/learn" className="text-beeyield-green font-semibold hover:underline">Free grower&apos;s guide</Link>
+              <Link to="/blogs" className="text-beeyield-green font-semibold hover:underline">Field guides &amp; articles</Link>
             </p>
           </div>
         </div>

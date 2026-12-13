@@ -796,10 +796,10 @@ const Tools = () => {
                 </p>
               </div>
               <Link
-                to="/learn"
+                to="/crops-we-pollinate"
                 className="inline-flex items-center gap-1.5 text-sm font-semibold text-beeyield-green hover:text-beeyield-green-dark mt-5"
               >
-                Open Bee Academy <ArrowRight className="h-4 w-4" />
+                Explore Crop Guides <ArrowRight className="h-4 w-4" />
               </Link>
             </div>
           </div>
