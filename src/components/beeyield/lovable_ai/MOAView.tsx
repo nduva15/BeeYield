@@ -286,39 +286,41 @@ Required sections:
   if (!isOpen && !embedded) return null;
 
   return (
-    <div className={embedded ? "w-full space-y-4 rounded-xl border border-border bg-card overflow-hidden" : "fixed inset-0 z-50 bg-background overflow-hidden flex flex-col"}>
+    <div className={embedded ? "w-full rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs overflow-hidden" : "fixed inset-0 z-50 bg-background overflow-hidden flex flex-col"}>
       {/* Header */}
-      <div className="flex-shrink-0 border-b border-border bg-card px-4 py-2 flex items-center justify-between gap-3 flex-wrap">
-        <div className="flex items-center gap-2">
-          <Layers className="w-5 h-5 text-honey" />
+      <div className="flex-shrink-0 border-b border-border bg-white dark:bg-card px-4 sm:px-5 py-3 flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-2.5">
+          <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-700 dark:text-amber-400 shrink-0">
+            <Layers className="w-4 h-4" />
+          </div>
           <div>
-            <h1 className="font-display text-base font-bold text-honey leading-tight">Multi-Objective Apiary View</h1>
+            <h1 className="font-display text-base font-bold text-foreground leading-tight">Multi-Objective Apiary View</h1>
             <p className="text-xs text-muted-foreground">Map · bloom · flight · coverage · diagnostics — synced per version</p>
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           {!readOnly && (
-            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className="bg-background border border-border rounded-md px-2 py-1 text-xs">
+            <select value={selectedRunId} onChange={(e) => setSelectedRunId(e.target.value)} className="h-8 bg-background border border-border rounded-lg px-2.5 text-xs font-medium text-foreground">
               <option value="">— run —</option>
               {runs.map((r) => <option key={r.id} value={r.id}>{r.crop} · {r.hives}h</option>)}
             </select>
           )}
-          <select value={selectedVersionId} onChange={(e) => setSelectedVersionId(e.target.value)} disabled={!versions.length} className="bg-background border border-border rounded-md px-2 py-1 text-xs">
+          <select value={selectedVersionId} onChange={(e) => setSelectedVersionId(e.target.value)} disabled={!versions.length} className="h-8 bg-background border border-border rounded-lg px-2.5 text-xs font-medium text-foreground">
             {versions.length === 0 ? <option>— no versions —</option> : versions.map((v) => <option key={v.id} value={v.id}>{v.version_label}</option>)}
           </select>
-          <button onClick={() => exportPDF(false)} disabled={exporting || !run} className="px-2 py-1 rounded-md border border-border text-xs flex items-center gap-1 hover:border-primary/50 disabled:opacity-50">
-            {exporting ? <Loader2 className="w-3 h-3 animate-spin" /> : <FileDown className="w-3 h-3" />} Map PDF
+          <button onClick={() => exportPDF(false)} disabled={exporting || !run} className="h-8 px-2.5 rounded-lg border border-border bg-neutral-50 dark:bg-background text-xs font-semibold text-foreground flex items-center gap-1.5 hover:border-[#1B9157]/50 disabled:opacity-50 cursor-pointer">
+            {exporting ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <FileDown className="w-3.5 h-3.5" />} Map PDF
           </button>
-          <button onClick={() => exportPDF(true)} disabled={exporting || !run} className="px-2 py-1 rounded-md bg-honey/10 border border-honey/40 text-honey text-xs flex items-center gap-1 disabled:opacity-50">
-            <FileDown className="w-3 h-3" /> Map + Panels PDF
+          <button onClick={() => exportPDF(true)} disabled={exporting || !run} className="h-8 px-2.5 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-white text-xs font-semibold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer">
+            <FileDown className="w-3.5 h-3.5" /> Map + Panels PDF
           </button>
           {!readOnly && (
-            <button onClick={persistFilters} disabled={!selectedVersionId} className="px-2 py-1 rounded-md border border-border text-xs flex items-center gap-1 hover:border-primary/50 disabled:opacity-50">
-              <Save className="w-3 h-3" /> Save filters
+            <button onClick={persistFilters} disabled={!selectedVersionId} className="h-8 px-2.5 rounded-lg border border-border bg-neutral-50 dark:bg-background text-xs font-semibold text-foreground flex items-center gap-1.5 hover:border-[#1B9157]/50 disabled:opacity-50 cursor-pointer">
+              <Save className="w-3.5 h-3.5" /> Save filters
             </button>
           )}
           {!embedded && (
-            <button onClick={onClose} className="w-8 h-8 rounded-md border border-border hover:border-primary/50 flex items-center justify-center"><X className="w-4 h-4" /></button>
+            <button onClick={onClose} className="w-8 h-8 rounded-lg border border-border hover:border-[#1B9157]/50 flex items-center justify-center cursor-pointer"><X className="w-4 h-4" /></button>
           )}
         </div>
       </div>
@@ -371,9 +373,9 @@ Required sections:
           No saved harvest runs yet. Save a run from the Harvest Calculator to load the MOA view.
         </div>
       ) : (
-        <div className={embedded ? "grid grid-cols-1 md:grid-cols-5 min-h-[600px] h-[75vh]" : "flex-1 grid grid-cols-1 md:grid-cols-5 overflow-hidden"}>
+        <div className={embedded ? "grid grid-cols-1 md:grid-cols-5 min-h-[600px] md:h-[75vh]" : "flex-1 grid grid-cols-1 md:grid-cols-5 overflow-hidden"}>
           {/* Map */}
-          <div ref={mapWrapRef} className="md:col-span-3 relative border-r border-border">
+          <div ref={mapWrapRef} className="md:col-span-3 relative min-h-[360px] border-b md:border-b-0 md:border-r border-border">
             <MapContainer center={center} zoom={15} style={{ width: "100%", height: "100%" }}>
               <TileLayer url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" attribution="Esri Satellite" />
               {polygon.length >= 3 && <Polygon positions={polygon} pathOptions={{ color: "#facc15", fillOpacity: 0.15 }} />}
