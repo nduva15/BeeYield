@@ -15,13 +15,19 @@ const LanguageProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
         return savedLang && translations[savedLang] ? savedLang : 'EN';
     });
 
+    React.useEffect(() => {
+        if (typeof document !== 'undefined') {
+            document.documentElement.lang = language.toLowerCase();
+        }
+    }, [language]);
+
     const updateLanguage = (lang: LanguageCode) => {
         setLanguage(lang);
         localStorage.setItem('language', lang);
     };
 
     const t = (key: string) => {
-        return translations[language][key] || key;
+        return translations[language]?.[key] || translations.EN[key] || key;
     };
 
     return (

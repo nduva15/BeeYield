@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import type { Apiary, IoTDevice, SensorReading } from '@/services/beeyieldService';
 import { useBeeYieldWorkspace } from '@/contexts/BeeYieldWorkspaceContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import {
   evaluateHiveAirDiseases,
   type HiveAirReading,
@@ -47,6 +48,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
   onTabChange,
 }) => {
   const workspace = useBeeYieldWorkspace();
+  const { t } = useLanguage();
   const activeApiary = workspace?.selectedApiary || primaryApiary || null;
   const activeHive = workspace?.selectedHive || null;
 
@@ -85,7 +87,7 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
   }, [readings]);
 
   // Build latest Vision & Acoustic modality inputs from real local AI scan sync & FrameSense flags
-  const { visionInput, acousticInput, scanCount } = useMemo(() => {
+  const { visionInput, acousticInput, scanCount, broodSolidityPct } = useMemo(() => {
     const rawScans = getLatestAiScans();
     const scans = Array.isArray(rawScans) ? rawScans : [];
     const rawFrameFlags = getAllHiveFrameSenseFlags();
@@ -149,7 +151,32 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
       };
     }
 
-    return { visionInput: vision, acousticInput: acoustic, scanCount: scans.length };
+    // Resolve real Brood Solidity % from latest FrameSense comb scan or persisted hive flag
+    let resolvedBroodSolidity: number | null = null;
+    if (latestVisionScan) {
+      const m = latestVisionScan.scanData.metrics || {};
+      const candidate = Number(m.broodSolidityPct ?? m.brood_solidity_pct ?? m.broodPct);
+      if (Number.isFinite(candidate) && candidate >= 0 && candidate <= 100) {
+        resolvedBroodSolidity = candidate;
+      }
+    }
+    if (resolvedBroodSolidity === null && matchedFlag && typeof matchedFlag.broodPct === 'number') {
+      resolvedBroodSolidity = matchedFlag.broodPct;
+    }
+    if (resolvedBroodSolidity === null) {
+      const withBrood = frameFlags.filter((f) => typeof f.broodPct === 'number' && Number.isFinite(f.broodPct));
+      if (withBrood.length > 0) {
+        resolvedBroodSolidity =
+          withBrood.reduce((sum, f) => sum + Number(f.broodPct), 0) / withBrood.length;
+      }
+    }
+
+    return {
+      visionInput: vision,
+      acousticInput: acoustic,
+      scanCount: scans.length,
+      broodSolidityPct: resolvedBroodSolidity,
+    };
   }, [activeHive]);
 
   const fusionAssessment = useMemo(
@@ -228,6 +255,66 @@ export const ColonyCommandCenterSection: React.FC<ColonyCommandCenterSectionProp
                   Cross-modal agreement: {Math.round(fusionAssessment.crossModalAgreement * 100)}%
                 </span>
               )}
+            </div>
+
+            {/* Brood Solidity (Sikiökakun tiiviys) Live Biometric Strip */}
+            <div className="mt-2.5 p-3 rounded-xl border border-border/80 bg-neutral-50/80 dark:bg-muted/30 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="text-xs font-bold text-foreground">
+                    {t('brood_solidity')}
+                  </span>
+                  <span
+                    className={cn(
+                      'px-2 py-0.5 rounded-full text-[11px] font-bold font-mono',
+                      broodSolidityPct === null
+                        ? 'bg-neutral-200/70 dark:bg-muted text-muted-foreground'
+                        : broodSolidityPct >= 85
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : broodSolidityPct >= 75
+                            ? 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                            : 'bg-rose-500/15 text-rose-700 dark:text-rose-300',
+                    )}
+                  >
+                    {broodSolidityPct !== null ? `${broodSolidityPct.toFixed(1)}%` : '—'}
+                  </span>
+                  <span className="text-[11px] font-medium text-muted-foreground">
+                    {broodSolidityPct === null
+                      ? t('brood_solidity_unscanned')
+                      : broodSolidityPct >= 85
+                        ? t('brood_solidity_optimal')
+                        : broodSolidityPct >= 75
+                          ? t('brood_solidity_fair')
+                          : t('brood_solidity_spotty')}
+                  </span>
+                </div>
+                <div className="w-full h-1.5 rounded-full bg-neutral-200/80 dark:bg-neutral-800 overflow-hidden">
+                  <div
+                    className={cn(
+                      'h-full rounded-full transition-all',
+                      broodSolidityPct === null
+                        ? 'bg-neutral-400/50 w-0'
+                        : broodSolidityPct >= 85
+                          ? 'bg-emerald-500'
+                          : broodSolidityPct >= 75
+                            ? 'bg-amber-500'
+                            : 'bg-rose-500',
+                    )}
+                    style={{ width: `${broodSolidityPct !== null ? Math.min(100, Math.max(4, broodSolidityPct)) : 0}%` }}
+                  />
+                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {t('brood_solidity_desc')}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onTabChange('beevision-lab')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-amber-500/35 bg-amber-500/10 hover:bg-amber-500/20 text-amber-800 dark:text-amber-300 text-xs font-bold transition-colors shrink-0 self-start sm:self-center cursor-pointer"
+              >
+                <Camera className="w-3.5 h-3.5" />
+                {t('run_comb_scan')}
+              </button>
             </div>
 
             {/* Active Modality Chips */}

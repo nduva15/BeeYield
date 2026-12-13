@@ -21,6 +21,7 @@ interface RegionalPreferencesCardProps {
 
 const LANGUAGES: { code: LanguageCode; name: string; nativeName: string; flag: string }[] = [
     { code: 'EN', name: 'English', nativeName: 'English (US/UK)', flag: '🇬🇧' },
+    { code: 'FI', name: 'Finnish', nativeName: 'Suomi (Finland)', flag: '🇫🇮' },
     { code: 'SW', name: 'Swahili', nativeName: 'Kiswahili (East Africa)', flag: '🇰🇪' },
     { code: 'FR', name: 'French', nativeName: 'Français', flag: '🇫🇷' },
     { code: 'DE', name: 'German', nativeName: 'Deutsch', flag: '🇩🇪' },

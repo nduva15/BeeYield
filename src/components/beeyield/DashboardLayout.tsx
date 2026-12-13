@@ -6,6 +6,7 @@ import QuickActionModal from './QuickActionModal';
 import FirstStepsBanner from './FirstStepsBanner';
 import ToolSidebar, { type ToolGroup } from './lovable_ai/ToolSidebar';
 import { useAuth } from '@/contexts/AuthContext';
+import { useLanguage } from '@/contexts/LanguageContext';
 import { OfflineStatusBanner } from '@/components/common/OfflineStatusBanner';
 import { cn } from '@/lib/utils';
 import { motion } from 'framer-motion';
@@ -65,6 +66,7 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
     hideBanner = false
 }) => {
     const { user, beeyieldUser } = useAuth();
+    const { t } = useLanguage();
     const currentUser = user || beeyieldUser;
     const [isQuickActionOpen, setIsQuickActionOpen] = useState(false);
     const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
@@ -89,66 +91,66 @@ const DashboardLayout: React.FC<DashboardLayoutProps> = ({
 
     const toolGroups: ToolGroup[] = useMemo(() => [
         {
-            label: "Apiary operations",
+            label: t("cat_apiary_ops"),
             items: [
-                { id: 'home', label: "Dashboard Home", icon: Home, onClick: () => onTabChange('home') },
-                { id: 'beeyield', label: "Hives & Colonies", icon: Hexagon, onClick: () => onTabChange('beeyield') },
-                { id: 'assistant', label: "Ceba AI", icon: Hexagon, onClick: () => onTabChange('assistant') },
-                { id: 'apiaries-weather', label: "Apiaries & Live Weather", icon: Compass, onClick: () => onTabChange('apiaries-weather') },
-                { id: 'hive-health', label: "Hive Health Dashboard", icon: HeartPulse, onClick: () => onTabChange('hive-health') },
-                { id: 'inspections', label: "Inspections & Diagnostics", icon: ClipboardList, onClick: () => onTabChange('inspections') },
-                { id: 'tasks', label: "My Tasks & Schedules", icon: CheckSquare, onClick: () => onTabChange('tasks') },
-                { id: 'beevision-lab', label: "Image Analysis", icon: ScanEye, onClick: () => onTabChange('beevision-lab') },
-                { id: 'sound-analysis', label: "Sound Analysis", icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
-                { id: 'sensor-alerts', label: "Alerts", icon: Bug, onClick: () => onTabChange('sensor-alerts') },
-                { id: 'site-map', label: "Hive Placement Map", icon: MapPin, onClick: () => onTabChange('site-map') },
+                { id: 'home', label: t("tool_home"), icon: Home, onClick: () => onTabChange('home') },
+                { id: 'beeyield', label: t("tool_beeyield"), icon: Hexagon, onClick: () => onTabChange('beeyield') },
+                { id: 'assistant', label: t("tool_assistant"), icon: Hexagon, onClick: () => onTabChange('assistant') },
+                { id: 'apiaries-weather', label: t("tool_apiaries_weather"), icon: Compass, onClick: () => onTabChange('apiaries-weather') },
+                { id: 'hive-health', label: t("tool_hive_health"), icon: HeartPulse, onClick: () => onTabChange('hive-health') },
+                { id: 'inspections', label: t("tool_inspections"), icon: ClipboardList, onClick: () => onTabChange('inspections') },
+                { id: 'tasks', label: t("tool_tasks"), icon: CheckSquare, onClick: () => onTabChange('tasks') },
+                { id: 'beevision-lab', label: t("tool_beevision_lab"), icon: ScanEye, onClick: () => onTabChange('beevision-lab') },
+                { id: 'sound-analysis', label: t("tool_sound_analysis"), icon: AudioLines, onClick: () => onTabChange('sound-analysis') },
+                { id: 'sensor-alerts', label: t("tool_sensor_alerts"), icon: Bug, onClick: () => onTabChange('sensor-alerts') },
+                { id: 'site-map', label: t("tool_site_map"), icon: MapPin, onClick: () => onTabChange('site-map') },
             ]
         },
         {
-            label: "Yield & pollination",
+            label: t("cat_yield_pollination"),
             items: [
-                { id: 'harvests', label: "Harvest Logs & Verification", icon: Package, onClick: () => onTabChange('harvests') },
-                { id: 'yield-projection', label: "Harvest & Yield Projection", icon: BarChart3, onClick: () => onTabChange('yield-projection') },
-                { id: 'precision-drilldown', label: "Precision Pollination Drilldown", icon: Target, onClick: () => onTabChange('precision-drilldown') },
-                { id: 'pollination-planning-ai', label: "Pollination Planning", icon: Target, onClick: () => onTabChange('pollination-planning-ai') },
-                { id: 'pollination-calcs', label: "Pollination Calcs", icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
-                { id: 'pollination-analytics', label: "Pollination Data & Charts", icon: BarChart3, onClick: () => onTabChange('pollination-analytics') },
+                { id: 'harvests', label: t("tool_harvests"), icon: Package, onClick: () => onTabChange('harvests') },
+                { id: 'yield-projection', label: t("tool_yield_projection"), icon: BarChart3, onClick: () => onTabChange('yield-projection') },
+                { id: 'precision-drilldown', label: t("tool_precision_drilldown"), icon: Target, onClick: () => onTabChange('precision-drilldown') },
+                { id: 'pollination-planning-ai', label: t("tool_pollination_planning"), icon: Target, onClick: () => onTabChange('pollination-planning-ai') },
+                { id: 'pollination-calcs', label: t("tool_pollination_calcs"), icon: Calculator, onClick: () => onTabChange('pollination-calcs') },
+                { id: 'pollination-analytics', label: t("tool_pollination_analytics"), icon: BarChart3, onClick: () => onTabChange('pollination-analytics') },
             ]
         },
         {
-            label: "Bloom & flight",
+            label: t("cat_bloom_flight"),
             items: [
-                { id: 'bloom-phenology', label: "Bloom Phenology", icon: Sprout, onClick: () => onTabChange('bloom-phenology') },
-                { id: 'flight-map', label: "Flight Map & Activity Hub", icon: Navigation, onClick: () => onTabChange('flight-map') },
-                { id: 'forage-zones', label: "Forage Zones & Floral Resources", icon: Flower2, onClick: () => onTabChange('forage-zones') },
+                { id: 'bloom-phenology', label: t("tool_bloom_phenology"), icon: Sprout, onClick: () => onTabChange('bloom-phenology') },
+                { id: 'flight-map', label: t("tool_flight_map"), icon: Navigation, onClick: () => onTabChange('flight-map') },
+                { id: 'forage-zones', label: t("tool_forage_zones"), icon: Flower2, onClick: () => onTabChange('forage-zones') },
             ]
         },
         {
-            label: "Knowledge & reference",
+            label: t("cat_knowledge"),
             items: [
-                { id: 'reports-exports', label: "Reports & Exports", icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
-                { id: 'varroa-simulator', label: "Varroa Simulator", icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
+                { id: 'reports-exports', label: t("tool_reports_exports"), icon: FileBarChart, onClick: () => onTabChange('reports-exports') },
+                { id: 'varroa-simulator', label: t("tool_varroa_simulator"), icon: HeartPulse, onClick: () => onTabChange('varroa-simulator') },
             ]
         },
         {
-            label: "Business & devices",
+            label: t("cat_business_devices"),
             items: [
-                { id: 'label-generator', label: "Label Generator & QR Codes", icon: Tag, onClick: () => onTabChange('label-generator') },
-                { id: 'integrations', label: "Integrations (Shopify, QuickBooks, eTIMS)", icon: Plug, onClick: () => onTabChange('integrations') },
-                { id: 'support', label: "Support & Tickets", icon: LifeBuoy, onClick: () => onTabChange('support') },
-                { id: 'settings', label: "Settings — Control Center", icon: Settings, onClick: () => onTabChange('settings') },
+                { id: 'label-generator', label: t("tool_label_generator"), icon: Tag, onClick: () => onTabChange('label-generator') },
+                { id: 'integrations', label: t("tool_integrations"), icon: Plug, onClick: () => onTabChange('integrations') },
+                { id: 'support', label: t("tool_support"), icon: LifeBuoy, onClick: () => onTabChange('support') },
+                { id: 'settings', label: t("tool_settings"), icon: Settings, onClick: () => onTabChange('settings') },
                 currentUser ? {
-                    label: `Sign out (${currentUser.email || 'Logged in'})`,
+                    label: `${t("logout")} (${currentUser.email || 'Logged in'})`,
                     icon: LogOut,
                     onClick: onLogout,
                 } : {
-                    label: "Sign in / Sign up",
+                    label: t("tool_auth"),
                     icon: LogIn,
                     onClick: () => onTabChange('auth'),
                 },
             ]
         }
-    ], [onTabChange, currentUser, onLogout]);
+    ], [onTabChange, currentUser, onLogout, t]);
 
     return (
         <div className="flex h-[100dvh] min-h-[100dvh] w-full bg-background overflow-hidden font-sans text-foreground selection:bg-primary/30 selection:text-foreground">
