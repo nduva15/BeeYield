@@ -10,6 +10,13 @@ import {
     evaluateColonyPollinationHealth,
     type PollinationHealthAssessment,
 } from '@/lib/healthPollinationBridge';
+import {
+    pollinationEpuService,
+    type AuditCheckpoint,
+    type PollinationEpuAuditRecord,
+    type PollinationSlaSwapRecord,
+    type PollinationYieldProofRecord,
+} from '@/services/pollinationEpuService';
 
 interface HealthyHiveIndexProps {
     onTabChange: (tab: string, message?: string, action?: string) => void;
@@ -20,6 +27,13 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
     const [auditMetrics, setAuditMetrics] = React.useState<any[]>([]);
     const [criticalExceptions, setCriticalExceptions] = React.useState<any[]>([]);
     const [pollinationHealth, setPollinationHealth] = React.useState<PollinationHealthAssessment | null>(null);
+    const [checkpoint, setCheckpoint] = React.useState<AuditCheckpoint>('day0_dropoff');
+    const [orchardName, setOrchardName] = React.useState('Kibwezi Export Block A');
+    const [baselineYield, setBaselineYield] = React.useState(9500);
+    const [actualYield, setActualYield] = React.useState(11400);
+    const [savedAudits, setSavedAudits] = React.useState<PollinationEpuAuditRecord[]>(() => pollinationEpuService.listLocalAudits());
+    const [savedSwaps, setSavedSwaps] = React.useState<PollinationSlaSwapRecord[]>(() => pollinationEpuService.listLocalSwaps());
+    const [savedYields, setSavedYields] = React.useState<PollinationYieldProofRecord[]>(() => pollinationEpuService.listLocalYieldProofs());
     const [loading, setLoading] = React.useState(true);
     const [isOffline, setIsOffline] = React.useState(false);
 
@@ -361,6 +375,107 @@ const HealthyHiveIndex: React.FC<HealthyHiveIndexProps> = ({ onTabChange }) => {
                                     Open Pollination Planner
                                 </button>
                             </div>
+                        </div>
+                    </div>
+
+                    {/* 3-Checkpoint EPU Audit, 24h SLA Swap & Post-Harvest Yield-Lift Proof (+5% to +30%) */}
+                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 pt-3 border-t border-border/60 text-xs">
+                        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 space-y-2.5">
+                            <p className="font-bold text-slate-900">1. Log 3-Checkpoint Pollination Audit (Auto 24h SLA Swap)</p>
+                            <div className="flex flex-wrap gap-2">
+                                <input
+                                    type="text"
+                                    value={orchardName}
+                                    onChange={(e) => setOrchardName(e.target.value)}
+                                    placeholder="Orchard / Block name"
+                                    className="flex-1 min-w-[140px] rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs"
+                                />
+                                <select
+                                    value={checkpoint}
+                                    onChange={(e) => setCheckpoint(e.target.value as AuditCheckpoint)}
+                                    className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-medium"
+                                >
+                                    <option value="day0_dropoff">Day 0 Drop-Off</option>
+                                    <option value="day7_midbloom">Day 7 Mid-Bloom</option>
+                                    <option value="day14_pullout">Day 14 Pull-Out</option>
+                                </select>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        const res = await pollinationEpuService.saveCheckpointAudit({
+                                            hiveId: 'APIARY-AGGREGATE',
+                                            orchardName: orchardName || 'Orchard Block A',
+                                            cropId: 'avocado',
+                                            checkpoint,
+                                            assessment: pollinationHealth,
+                                        });
+                                        setSavedAudits(pollinationEpuService.listLocalAudits());
+                                        if (res.autoSwap) {
+                                            setSavedSwaps(pollinationEpuService.listLocalSwaps());
+                                            toast.warning(`24h Weak-Hive SLA Swap triggered (${res.autoSwap.trigger_anomaly_code})`);
+                                        } else {
+                                            toast.success(`Saved ${checkpoint.replace('_', ' ')} EPU audit (${res.audit.epu_efficiency_pct}%)`);
+                                        }
+                                    }}
+                                    className="rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white hover:bg-slate-800"
+                                >
+                                    Save Audit
+                                </button>
+                            </div>
+                            <p className="text-[11px] text-slate-600">
+                                Recorded audits: <strong>{savedAudits.length}</strong> · Active 24h SLA swaps: <strong>{savedSwaps.length}</strong>
+                            </p>
+                        </div>
+
+                        <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-2.5">
+                            <p className="font-bold text-emerald-950">2. Post-Harvest Verified Yield Lift Proof (Target +5% to +30%)</p>
+                            <div className="flex flex-wrap items-center gap-2">
+                                <label className="text-[11px] text-emerald-900">
+                                    Baseline kg/ha
+                                    <input
+                                        type="number"
+                                        value={baselineYield}
+                                        onChange={(e) => setBaselineYield(Number(e.target.value) || 1)}
+                                        className="ml-1.5 w-20 rounded-lg border border-emerald-300 bg-white px-2 py-1 font-mono text-xs"
+                                    />
+                                </label>
+                                <label className="text-[11px] text-emerald-900">
+                                    Harvest kg/ha
+                                    <input
+                                        type="number"
+                                        value={actualYield}
+                                        onChange={(e) => setActualYield(Number(e.target.value) || 0)}
+                                        className="ml-1.5 w-20 rounded-lg border border-emerald-300 bg-white px-2 py-1 font-mono text-xs"
+                                    />
+                                </label>
+                                <button
+                                    type="button"
+                                    onClick={async () => {
+                                        const proof = await pollinationEpuService.saveYieldProof({
+                                            orchardName: orchardName || 'Orchard Block A',
+                                            cropId: 'avocado',
+                                            regionAez: 'east_africa_savannah',
+                                            areaHa: 10,
+                                            physicalHives: 35,
+                                            meanEpuDelivered: pollinationHealth.multipliers.epuPerHive,
+                                            baselineYieldKgPerHa: baselineYield,
+                                            actualYieldKgPerHa: actualYield,
+                                            farmgatePriceUsdPerKg: 0.95,
+                                            harvestSeason: new Date().getFullYear().toString(),
+                                        });
+                                        setSavedYields(pollinationEpuService.listLocalYieldProofs());
+                                        toast.success(`Verified Yield Lift: ${proof.verified_yield_lift_pct >= 0 ? '+' : ''}${proof.verified_yield_lift_pct}% ($${proof.revenue_lift_usd.toLocaleString()})`);
+                                    }}
+                                    className="rounded-lg bg-[#1B9157] px-3 py-1.5 font-bold text-white hover:bg-[#157a48]"
+                                >
+                                    Record Harvest Proof
+                                </button>
+                            </div>
+                            {savedYields.length > 0 && (
+                                <p className="text-[11px] font-mono font-semibold text-emerald-800">
+                                    Latest Proof ({savedYields[0].orchard_name}): {savedYields[0].verified_yield_lift_pct >= 0 ? '+' : ''}{savedYields[0].verified_yield_lift_pct}% yield lift (${savedYields[0].revenue_lift_usd.toLocaleString()} USD)
+                                </p>
+                            )}
                         </div>
                     </div>
                 </div>

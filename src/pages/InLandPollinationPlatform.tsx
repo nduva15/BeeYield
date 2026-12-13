@@ -19,6 +19,7 @@ import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
+import HealthToPollinationShowcase from "@/components/pollination/HealthToPollinationShowcase";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -760,6 +761,8 @@ const InLandPollination = () => {
                     </div>
                 </div>
             </section>
+
+            <HealthToPollinationShowcase />
 
             <WhatWeStandForSection />
 
