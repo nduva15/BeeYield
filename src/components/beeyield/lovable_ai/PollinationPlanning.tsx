@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import MarkdownRenderer from "./MarkdownRenderer";
-import { FLORAGE } from "./FloragePage";
 import {
   SCIENTIFIC_CROPS,
   computeScientificYieldProof,
@@ -406,20 +405,35 @@ Cover: (1) Bloom synchrony & placement, (2) Floral competition vs off-season buf
               nourish colonies before &amp; after {crop.name} flowering without competing during anthesis.
             </p>
             <div className="flex flex-wrap gap-1.5 pt-1">
-              {FLORAGE.slice(0, 14).map((f) => {
-                const active = selectedBuffers.includes(f.name);
+              {[
+                "Black Locust",
+                "Manuka",
+                "Sidr",
+                "Sunflower",
+                "Almond",
+                "Apple",
+                "Canola",
+                "Linden",
+                "Eucalyptus",
+                "White Clover",
+                "Borage",
+                "Phacelia",
+                "Coffee",
+                "Mango",
+              ].map((name) => {
+                const active = selectedBuffers.includes(name);
                 return (
                   <button
-                    key={f.name}
+                    key={name}
                     type="button"
-                    onClick={() => toggleBuffer(f.name)}
+                    onClick={() => toggleBuffer(name)}
                     className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
                       active
                         ? "border-emerald-500 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                         : "border-border text-muted-foreground hover:text-foreground"
                     }`}
                   >
-                    {f.name}
+                    {name}
                   </button>
                 );
               })}

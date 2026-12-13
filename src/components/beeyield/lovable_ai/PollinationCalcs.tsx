@@ -13,10 +13,7 @@ import {
   Flower2,
   Wind,
 } from "lucide-react";
-import { supabase } from "@/integrations/supabase/client";
-import { useDeviceId } from "@/hooks/use-device-id";
 import { toast } from "sonner";
-import type { FloragePlant } from "./FloragePage";
 import {
   SCIENTIFIC_CROPS,
   computeForageFlightBiophysics,
@@ -42,7 +39,6 @@ export default function PollinationCalcs({
   embedded?: boolean;
   onTabChange?: (tab: string, message?: string) => void;
 }) {
-  const deviceId = useDeviceId();
   const [linkedBloom, setLinkedBloom] = useState<LinkedBloomPhenology | null>(() =>
     getLinkedBloomPhenology()
   );
@@ -61,21 +57,8 @@ export default function PollinationCalcs({
   const [bloomStart, setBloomStart] = useState<string>(
     () => getLinkedBloomPhenology()?.bloomStart || new Date().toISOString().slice(0, 10)
   );
-  const [floragePlants, setFloragePlants] = useState<FloragePlant[]>([]);
   const [aiNarrative, setAiNarrative] = useState("");
   const [loadingAi, setLoadingAi] = useState(false);
-
-  useEffect(() => {
-    if (!isOpen && !embedded) return;
-    if (!supabase) return;
-    supabase
-      .from("florage_plants")
-      .select("*")
-      .eq("device_id", deviceId)
-      .then(({ data }) => {
-        setFloragePlants((data as FloragePlant[]) || []);
-      });
-  }, [isOpen, embedded, deviceId]);
 
   useEffect(() => {
     return subscribeBloomPollinationSync(() => {
@@ -709,13 +692,6 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
                 </div>
               ))}
             </div>
-
-            {floragePlants.length > 0 && (
-              <p className="text-[11px] text-muted-foreground flex items-center gap-1">
-                <Sprout className="w-3.5 h-3.5 text-emerald-600" />
-                {floragePlants.length} logged local forage species synced from Florage DB.
-              </p>
-            )}
           </div>
         </div>
 

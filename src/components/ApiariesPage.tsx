@@ -5,6 +5,7 @@ import {
   subscribeToGpsSync,
   syncGpsCoordinates,
 } from "@/services/gpsSyncService";
+import { importRecordsFromFile } from "@/services/apiaryImportService";
 import {
   X,
   Eye,
@@ -91,7 +92,6 @@ import { AddHiveModal as PopoutAddHiveModal } from "@/components/AddHiveModal";
 import { AddApiaryModal } from "@/components/AddApiaryModal";
 import { FrameSenseToolPage } from "@/components/FrameSenseToolPage";
 import { SyrupFeedingToolPage } from "@/components/SyrupFeedingToolPage";
-import { syncApiaryForageToFlorage, syncAllApiariesToFlorage } from "@/lib/florage-sync";
 import { streamBeeGpt } from "@/lib/beegpt-stream";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
 import { syncScanWithBeeYieldAi } from "@/lib/beeyield-ai-scan-sync";
@@ -9487,6 +9487,34 @@ export default function ApiariesPage({
   const [scannedSensorCode, setScannedSensorCode] = useState<string>("");
   const [attachedDevices, setAttachedDevices] = useState<ApiaryDeviceItem[]>([]);
   const [isDetectingGps, setIsDetectingGps] = useState(false);
+  const [isImportingApiaries, setIsImportingApiaries] = useState(false);
+  const apiaryImportInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const handleImportApiaryFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setIsImportingApiaries(true);
+    try {
+      const res = await importRecordsFromFile({
+        file,
+        kind: "apiaries",
+        userId: user?.id || null,
+        userKey,
+        deviceId: deviceId || userKey,
+      });
+      if (res.createdApiaries.length > 0) {
+        setApiaries((prev) => deduplicateApiaries([...res.createdApiaries, ...prev]));
+        toast.success(`Imported ${res.createdApiaries.length} apiary record(s) into your dashboard`);
+      } else {
+        toast.warning(res.errors[0] || "No apiary records found in file. Include a 'name' column.");
+      }
+    } catch (err: any) {
+      toast.error(err?.message || "Failed to import apiary records");
+    } finally {
+      setIsImportingApiaries(false);
+      if (apiaryImportInputRef.current) apiaryImportInputRef.current.value = "";
+    }
+  };
 
   // Live GPS Coordinates detector
   const handleDetectGps = () => {
@@ -9629,8 +9657,6 @@ export default function ApiariesPage({
           } catch {
             // ignore
           }
-          // Synchronize all apiary forage species to Florage Database
-          void syncAllApiariesToFlorage(userKey, deviceId);
         }
       } catch {
         // keep current state
@@ -9887,16 +9913,6 @@ export default function ApiariesPage({
       // ignore
     }
 
-    // Sync apiary forage flora to Florage Database
-    if (newSite.forage_type) {
-      void syncApiaryForageToFlorage(
-        newSite.name,
-        newSite.location_name,
-        newSite.forage_type,
-        userKey
-      );
-    }
-
     setShowAddModal(false);
     setEditingApiary(null);
     setAddApiaryStep(1);
@@ -10093,6 +10109,23 @@ export default function ApiariesPage({
               </div>
 
               <div className="flex items-center gap-2">
+                <input
+                  ref={apiaryImportInputRef}
+                  type="file"
+                  accept=".csv,.json,text/csv,application/json"
+                  onChange={(e) => void handleImportApiaryFile(e)}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => apiaryImportInputRef.current?.click()}
+                  disabled={isImportingApiaries}
+                  className="px-3 py-2 rounded-xl border border-border bg-background hover:border-amber-500/50 text-foreground font-semibold text-xs flex items-center gap-1.5 shadow-xs transition-all cursor-pointer disabled:opacity-50"
+                  title="Import apiary records from CSV or JSON"
+                >
+                  <Download className={`w-3.5 h-3.5 text-amber-500 rotate-180 ${isImportingApiaries ? "animate-pulse" : ""}`} />
+                  {isImportingApiaries ? "Importing..." : "Import Records"}
+                </button>
                 <button
                   onClick={() => refreshAllWeather(true)}
                   disabled={loadingWeather}

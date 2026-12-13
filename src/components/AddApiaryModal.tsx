@@ -29,8 +29,7 @@ import { useDeviceId } from "@/hooks/use-device-id";
 import {
   ensureApiaryForageZones,
   getCustomerForageZonesStorageKey,
-  syncApiaryForageToFlorage,
-} from "@/lib/florage-sync";
+} from "@/lib/forage-zones-sync";
 import { notifyBeeYieldDataUpdated } from "@/lib/beeyield-data-sync";
 import { autoSyncRecord } from "@/lib/integration-sync";
 import type { ApiarySite as BaseApiarySite } from "@/components/ApiariesPage";
@@ -374,15 +373,9 @@ export function AddApiaryModal({
       // Non-blocking
     }
 
-    // 4. Sync Florage Ecosystem & Customer-Scoped Forage Zones
+    // 4. Sync Customer-Scoped Forage Zones
     if (newSite.forage_type) {
       try {
-        void syncApiaryForageToFlorage(
-          newSite.name,
-          newSite.location_name || "Kenya",
-          newSite.forage_type,
-          deviceId
-        );
         const fzKey = getCustomerForageZonesStorageKey(user?.id, deviceId);
         const existingRaw = localStorage.getItem(fzKey);
         const existingZones = existingRaw ? JSON.parse(existingRaw) : [];

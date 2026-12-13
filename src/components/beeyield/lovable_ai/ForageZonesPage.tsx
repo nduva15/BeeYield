@@ -38,8 +38,7 @@ import {
   getCustomerForageZonesStorageKey,
   markAutoZoneDismissed,
   parseForageNames,
-  syncApiaryForageToFlorage,
-} from "@/lib/florage-sync";
+} from "@/lib/forage-zones-sync";
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const isUuid = (val?: string | null): boolean => Boolean(val && UUID_REGEX.test(val));
@@ -301,12 +300,10 @@ export default function ForageZonesView({
     const unsubscribe = subscribeToBeeYieldDataUpdates(refreshAll);
     window.addEventListener("beeyield_apiary_updated", refreshAll);
     window.addEventListener("beeyield_data_updated", refreshAll);
-    window.addEventListener("beeyield:florage:changed", refreshAll);
     return () => {
       unsubscribe();
       window.removeEventListener("beeyield_apiary_updated", refreshAll);
       window.removeEventListener("beeyield_data_updated", refreshAll);
-      window.removeEventListener("beeyield:florage:changed", refreshAll);
     };
   }, [loadData]);
 
@@ -493,16 +490,6 @@ Zone Notes: ${draft.notes || "None"}`;
         nextLocal = [currentRecord, ...stored.filter((z) => z.id !== zoneId)];
       }
       localStorage.setItem(storageKey, JSON.stringify(nextLocal));
-
-      const linkedApiary = apiaries.find((a) => a.id === currentRecord.apiary_id);
-      if (currentRecord.flora_type) {
-        void syncApiaryForageToFlorage(
-          linkedApiary?.name || currentRecord.zone_name,
-          linkedApiary?.location_name || "Kenya",
-          currentRecord.flora_type,
-          deviceId
-        );
-      }
     } catch { void 0; }
 
     // 4. Update UI

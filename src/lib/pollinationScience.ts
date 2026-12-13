@@ -653,3 +653,232 @@ export function computeSpatialVisitationField(params: {
     effectiveLambdaM: Math.round(effectiveLambdaM),
   };
 }
+
+// ==============================================================================
+// EXTENDED BIOPHYSICS: A. m. scutellata FLIGHT, RH/NECTAR VISCOSITY & PHENOLOGY
+// ==============================================================================
+
+export interface CropPhenologyProfile {
+  cropId: string;
+  eastAfricaBloomWindow: string;
+  diurnalAnthesisWindow: string;
+  gddBaseTempC: number;
+  gddToPeakBloom: number;
+  rainfallTriggerNote: string;
+  recHivesPerAcre: number;
+  recFramesPerAcre: number;
+  targetBeesPerFlower: string;
+  sprayCutoffNote: string;
+}
+
+const PHENOLOGY_PROFILES: Record<string, CropPhenologyProfile> = {
+  mango: {
+    cropId: "mango",
+    eastAfricaBloomWindow: "Jul–Sep (main) & Jan–Feb (off-season)",
+    diurnalAnthesisWindow: "07:30–11:30 (morning panicle dehiscence; midday >35°C suppresses flight)",
+    gddBaseTempC: 12,
+    gddToPeakBloom: 320,
+    rainfallTriggerNote: "Cool dry spell (14–21d) followed by warm temperatures initiates panicle flush.",
+    recHivesPerAcre: 1.5,
+    recFramesPerAcre: 12,
+    targetBeesPerFlower: "4–5 visits / panicle",
+    sprayCutoffNote: "Zero insecticide 48h prior to 10% bloom; remove hives at 90% petal fall.",
+  },
+  avocado: {
+    cropId: "avocado",
+    eastAfricaBloomWindow: "Aug–Oct & Feb–Apr (bi-modal highlands)",
+    diurnalAnthesisWindow: "10:30–14:30 (Type A female / Type B male synchronous overlap)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 280,
+    rainfallTriggerNote: "Triggered by mild night cooling (<15°C) + soil moisture recovery.",
+    recHivesPerAcre: 2.5,
+    recFramesPerAcre: 20,
+    targetBeesPerFlower: "6+ visits / flower (high density needed due to low nectar sugar)",
+    sprayCutoffNote: "Deploy only at 10–15% open bloom to prevent bees locking onto competing weeds.",
+  },
+  citrus: {
+    cropId: "citrus",
+    eastAfricaBloomWindow: "Mar–Apr & Oct–Nov (post-rain flush)",
+    diurnalAnthesisWindow: "08:00–13:00 (high-Brix nectar surge)",
+    gddBaseTempC: 12.5,
+    gddToPeakBloom: 240,
+    rainfallTriggerNote: "Triggered 14–21 days after first significant seasonal rains (>25 mm).",
+    recHivesPerAcre: 1.0,
+    recFramesPerAcre: 8,
+    targetBeesPerFlower: "3+ visits / blossom",
+    sprayCutoffNote: "Avoid copper/insecticide sprays during open petal stage.",
+  },
+  macadamia: {
+    cropId: "macadamia",
+    eastAfricaBloomWindow: "Aug–Oct (Central & Eastern Kenya)",
+    diurnalAnthesisWindow: "08:00–12:00 (raceme anthesis & cross-cultivar pollen transfer)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 310,
+    rainfallTriggerNote: "Cool winter floral initiation followed by rising spring GDD.",
+    recHivesPerAcre: 2.0,
+    recFramesPerAcre: 16,
+    targetBeesPerFlower: "5–6 visits / raceme (cross-cultivar pollen essential)",
+    sprayCutoffNote: "Place hives inside block roads (every 150–200 m) to prevent drift to bushland.",
+  },
+  sunflower: {
+    cropId: "sunflower",
+    eastAfricaBloomWindow: "May–Jun & Dec–Jan (60–75d post-planting)",
+    diurnalAnthesisWindow: "07:30–12:30 (concentric ring floret dehiscence)",
+    gddBaseTempC: 8,
+    gddToPeakBloom: 850,
+    rainfallTriggerNote: "Strictly thermal GDD-driven (~850 GDD from emergence to R5.1 anthesis).",
+    recHivesPerAcre: 1.2,
+    recFramesPerAcre: 10,
+    targetBeesPerFlower: "1 honey bee / head continuously during peak bloom",
+    sprayCutoffNote: "Deploy at 10–15% ray floret opening; distribute clusters every 200–300 m.",
+  },
+  watermelon: {
+    cropId: "watermelon",
+    eastAfricaBloomWindow: "Year-round irrigated (35–45d post-transplant)",
+    diurnalAnthesisWindow: "06:00–11:00 (female flowers receptive for <6 hours in morning only)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 520,
+    rainfallTriggerNote: "Driven by GDD accumulation and steady irrigation.",
+    recHivesPerAcre: 2.0,
+    recFramesPerAcre: 16,
+    targetBeesPerFlower: "8–12 visits / female flower (500–1,000 pollen grains for symmetrical fruit)",
+    sprayCutoffNote: "Never spray daytime; morning flight window (06:00–11:00) is irreplaceable.",
+  },
+  coffee: {
+    cropId: "coffee",
+    eastAfricaBloomWindow: "Mar–Apr & Oct–Nov (7–10d post-rain mass bloom)",
+    diurnalAnthesisWindow: "07:00–11:30 (ephemeral 2–3 day mass flowering)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 210,
+    rainfallTriggerNote: "Triggered synchronously 7–10 days after >15 mm rain breaks dry dormancy.",
+    recHivesPerAcre: 1.5,
+    recFramesPerAcre: 12,
+    targetBeesPerFlower: "3–4 visits / flower (+20–25% berry weight & uniformity)",
+    sprayCutoffNote: "Pre-stage hives 48h after trigger rain so colonies are ready on Day 1 of bloom.",
+  },
+  beans: {
+    cropId: "beans",
+    eastAfricaBloomWindow: "May & Nov (35–45d post-sowing)",
+    diurnalAnthesisWindow: "07:30–11:30 (keeled flower tripping before midday heat)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 460,
+    rainfallTriggerNote: "Short/long rains planting cycle; rapid 14-day flowering window.",
+    recHivesPerAcre: 1.0,
+    recFramesPerAcre: 8,
+    targetBeesPerFlower: "2–3 visits / flower (boosts pod fill & reduces flower abortion)",
+    sprayCutoffNote: "Hold thrips/aphid sprays until petal fall or apply strictly post-21:00.",
+  },
+};
+
+export function getCropPhenologyProfile(cropIdOrName: string): CropPhenologyProfile {
+  const spec = getScientificCrop(cropIdOrName);
+  const existing = PHENOLOGY_PROFILES[spec.id];
+  if (existing) return existing;
+  const recHivesPerAcre = Number((spec.recHivesPerHa * 0.404686).toFixed(1));
+  return {
+    cropId: spec.id,
+    eastAfricaBloomWindow: "Seasonal post-rain bloom flush",
+    diurnalAnthesisWindow: "08:00–12:30 (peak morning foraging)",
+    gddBaseTempC: 10,
+    gddToPeakBloom: 350,
+    rainfallTriggerNote: "Driven by seasonal rainfall pulse + cumulative GDD.",
+    recHivesPerAcre: Math.max(1, recHivesPerAcre),
+    recFramesPerAcre: Math.max(8, Math.round(recHivesPerAcre * 8)),
+    targetBeesPerFlower: `${spec.visitsFor95Set} visits / flower`,
+    sprayCutoffNote: "Introduce hives at 5–10% bloom; strictly zero daytime insecticide spraying.",
+  };
+}
+
+export function computeHumidityNectarFactor(relativeHumidityPct: number): number {
+  const rh = Math.max(10, Math.min(100, relativeHumidityPct));
+  if (rh >= 40 && rh <= 75) return 1.0;
+  if (rh < 40) return Math.max(0.55, 1.0 - ((40 - rh) / 30) * 0.45);
+  if (rh <= 88) return Math.max(0.65, 1.0 - ((rh - 75) / 13) * 0.35);
+  return Math.max(0.2, 0.65 - ((rh - 88) / 12) * 0.45);
+}
+
+export interface ForageFlightBiophysics {
+  flightScorePct: number;
+  flightStatus: "optimal" | "moderate" | "restricted" | "grounded";
+  etaTemp: number;
+  etaWind: number;
+  etaHumidity: number;
+  effectiveFlightHoursPerDay: number;
+  effectiveForagingRadiusM: number;
+  optimalClusterSpacingM: number;
+  recommendedHivesPerAcre: number;
+  recommendedFramesPerAcre: number;
+  diurnalPeakWindow: string;
+  waterCoolingRequired: boolean;
+  biophysicsNote: string;
+}
+
+export function computeForageFlightBiophysics(params: {
+  crop: ScientificCropSpec;
+  ambientTempC: number;
+  windKmh: number;
+  relativeHumidityPct?: number;
+  framesPerHive?: number;
+  rainMm?: number;
+}): ForageFlightBiophysics {
+  const rh = params.relativeHumidityPct ?? 55;
+  const frames = Math.max(3, params.framesPerHive ?? 8);
+  const rainMm = Math.max(0, params.rainMm ?? 0);
+
+  const etaTemp = computeThermalFlightFactor(params.ambientTempC);
+  const etaWind = computeWindFlightFactor(params.windKmh);
+  const etaHumidity = computeHumidityNectarFactor(rh);
+  const rainPenalty = rainMm >= 2.0 ? 0.15 : rainMm > 0.2 ? 0.6 : 1.0;
+
+  const combined = Math.max(0, Math.min(1, etaTemp * etaWind * etaHumidity * rainPenalty));
+  const flightScorePct = Math.round(combined * 100);
+
+  let flightStatus: ForageFlightBiophysics["flightStatus"] = "optimal";
+  if (params.ambientTempC < 12 || params.windKmh >= 28 || rainMm >= 2.0 || flightScorePct < 25) {
+    flightStatus = "grounded";
+  } else if (flightScorePct < 55 || params.windKmh >= 22 || params.ambientTempC >= 37) {
+    flightStatus = "restricted";
+  } else if (flightScorePct < 80) {
+    flightStatus = "moderate";
+  }
+
+  const strengthScale = Math.min(1.15, 0.75 + (frames / 10) * 0.4);
+  const effectiveFlightHoursPerDay = Number(
+    Math.max(0, Math.min(10.5, 9.2 * combined * strengthScale)).toFixed(1)
+  );
+
+  const effectiveLambdaM = Math.max(
+    80,
+    params.crop.decayLambdaM * (0.55 + 0.45 * etaWind) * (0.85 + 0.15 * Math.min(1.2, frames / 8))
+  );
+  const effectiveForagingRadiusM = Math.round(effectiveLambdaM * 1.61);
+  const optimalClusterSpacingM = Math.round(Math.max(110, Math.min(320, effectiveLambdaM * 1.45)));
+
+  const pheno = getCropPhenologyProfile(params.crop.id);
+  const waterCoolingRequired = params.ambientTempC >= 34 || rh < 35;
+
+  let biophysicsNote = `Optimal A. m. scutellata foraging envelope (${effectiveFlightHoursPerDay} h/day; 80% visitation within ${effectiveForagingRadiusM} m). Space clusters <=${optimalClusterSpacingM} m apart facing ESE/SE (115°–135°).`;
+  if (flightStatus === "grounded") {
+    biophysicsNote = `Foraging grounded (${params.ambientTempC}°C, ${params.windKmh} km/h wind${rainMm > 0 ? `, ${rainMm} mm rain` : ""}). Hold hive moves and protect brood warmth.`;
+  } else if (waterCoolingRequired) {
+    biophysicsNote = `Dryland heat/low-RH alert (${params.ambientTempC}°C, ${rh}% RH): nectar viscosity rises and bees divert to water cooling. Shade hives & place water stations within 40 m; focus morning window (${pheno.diurnalAnthesisWindow.split("(")[0].trim()}).`;
+  } else if (params.windKmh >= 20) {
+    biophysicsNote = `Elevated wind (${params.windKmh} km/h) compresses effective foraging radius to ~${effectiveForagingRadiusM} m. Use internal block drops (<= ${optimalClusterSpacingM} m) behind windbreaks.`;
+  }
+
+  return {
+    flightScorePct,
+    flightStatus,
+    etaTemp: Number(etaTemp.toFixed(2)),
+    etaWind: Number(etaWind.toFixed(2)),
+    etaHumidity: Number(etaHumidity.toFixed(2)),
+    effectiveFlightHoursPerDay,
+    effectiveForagingRadiusM,
+    optimalClusterSpacingM,
+    recommendedHivesPerAcre: pheno.recHivesPerAcre,
+    recommendedFramesPerAcre: pheno.recFramesPerAcre,
+    diurnalPeakWindow: pheno.diurnalAnthesisWindow,
+    waterCoolingRequired,
+    biophysicsNote,
+  };
+}

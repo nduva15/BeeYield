@@ -655,51 +655,6 @@ export type Database = {
         }
         Relationships: []
       }
-      florage_plants: {
-        Row: {
-          bloom: string
-          created_at: string
-          device_id: string
-          id: string
-          is_default: boolean
-          latin: string
-          name: string
-          nectar: number
-          notes: string | null
-          pollen: number
-          radius: number
-          updated_at: string
-        }
-        Insert: {
-          bloom: string
-          created_at?: string
-          device_id: string
-          id?: string
-          is_default?: boolean
-          latin: string
-          name: string
-          nectar?: number
-          notes?: string | null
-          pollen?: number
-          radius?: number
-          updated_at?: string
-        }
-        Update: {
-          bloom?: string
-          created_at?: string
-          device_id?: string
-          id?: string
-          is_default?: boolean
-          latin?: string
-          name?: string
-          nectar?: number
-          notes?: string | null
-          pollen?: number
-          radius?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
       forecast_snapshots: {
         Row: {
           band: string | null

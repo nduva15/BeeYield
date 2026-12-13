@@ -123,7 +123,6 @@ import { computeForageFlightBiophysics } from '@/lib/pollinationScience';
 import { cn } from '@/lib/utils';
 import { resolveTargetFpa } from '@/lib/pollinationInsights';
 import { glass, PageHeader } from './GlassTheme';
-import { getDefaultFlorageLibrary, type FloragePlant } from '@/lib/florage';
 import MarkdownRenderer from '@/components/beeyield/lovable_ai/MarkdownRenderer';
 import {
   computeScientificYieldProof,
@@ -138,7 +137,30 @@ import {
 } from '@/lib/pollinationPhenologyAndReports';
 import { getEmpiricalCropBenchmark } from '@/lib/pollinationBenchmarks';
 
-const FLORAGE: FloragePlant[] = getDefaultFlorageLibrary();
+type ForageReferencePlant = { name: string; nectar: number; pollen: number };
+
+const FLORAGE: ForageReferencePlant[] = [
+  { name: 'Black Locust', nectar: 10, pollen: 4 },
+  { name: 'Manuka', nectar: 9, pollen: 5 },
+  { name: 'Sidr', nectar: 10, pollen: 6 },
+  { name: 'Sunflower', nectar: 7, pollen: 9 },
+  { name: 'Almond', nectar: 5, pollen: 10 },
+  { name: 'Apple', nectar: 6, pollen: 8 },
+  { name: 'Canola', nectar: 9, pollen: 9 },
+  { name: 'Linden', nectar: 10, pollen: 5 },
+  { name: 'Eucalyptus', nectar: 9, pollen: 7 },
+  { name: 'White Clover', nectar: 9, pollen: 7 },
+  { name: 'Borage', nectar: 10, pollen: 7 },
+  { name: 'Phacelia', nectar: 9, pollen: 9 },
+  { name: 'Coffee', nectar: 7, pollen: 6 },
+  { name: 'Mango', nectar: 6, pollen: 7 },
+  { name: 'Macadamia', nectar: 7, pollen: 7 },
+  { name: 'Citrus', nectar: 9, pollen: 7 },
+  { name: 'Lavender', nectar: 8, pollen: 5 },
+  { name: 'Goldenrod', nectar: 8, pollen: 7 },
+  { name: 'Willow', nectar: 7, pollen: 10 },
+  { name: 'Raspberry', nectar: 8, pollen: 7 },
+];
 
 // ─── Florage-weighted precision pollination model ────────────────────────
 //
@@ -1091,7 +1113,7 @@ Required sections:
 
       {/* ── Linked tools footer ────────────────────────────────────── */}
       <div className="p-3 rounded-lg border border-honey/30 bg-honey/5 text-xs">
-        <b className="text-honey">Linked tools:</b> Pulls florage scores from <b>Florage Database</b>; activity from <b>Activity Counter</b>/<b>Forecaster</b>; feeds hive plan into <b>Hive Placement Map</b> and <b>Precision Drilldown</b>.
+        <b className="text-honey">Linked tools:</b> Pulls activity from <b>Activity Counter</b>/<b>Forecaster</b> and feeds hive plans into <b>Hive Placement Map</b> and <b>Precision Drilldown</b>.
       </div>
     </div>
   );

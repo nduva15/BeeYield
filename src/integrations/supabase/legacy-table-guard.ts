@@ -7,7 +7,6 @@ type GuardContext = {
 };
 
 const OPTIONAL_TABLES = new Set([
-  "florage_plants",
   "alert_rules",
   "alert_events",
   "forecast_snapshots",

@@ -55,31 +55,6 @@ var search_bee_diseases_default = defineTool2({
   }
 });
 
-// src/lib/mcp/tools/search-florage-plants.ts
-import { defineTool as defineTool3 } from "npm:@lovable.dev/mcp-js@0.24.0";
-import { createClient as createClient3 } from "npm:@supabase/supabase-js@^2.97.0";
-import { z as z3 } from "npm:zod@^4.4.3";
-var search_florage_plants_default = defineTool3({
-  name: "search_florage_plants",
-  title: "Search florage plants",
-  description: "Search the BeeYield florage database (bloom windows, nectar & pollen scores).",
-  inputSchema: {
-    query: z3.string().min(1).describe("Free-text search across plant name, notes."),
-    limit: z3.number().int().min(1).max(50).default(20)
-  },
-  annotations: { readOnlyHint: true, idempotentHint: true, openWorldHint: false },
-  handler: async ({ query, limit }) => {
-    const sb = createClient3(process.env.SUPABASE_URL, process.env.SUPABASE_PUBLISHABLE_KEY);
-    const q = `%${query}%`;
-    const { data, error } = await sb.from("florage_plants").select("*").or(`common_name.ilike.${q},scientific_name.ilike.${q},notes.ilike.${q}`).limit(limit);
-    if (error) return { content: [{ type: "text", text: error.message }], isError: true };
-    return {
-      content: [{ type: "text", text: JSON.stringify(data ?? [], null, 2) }],
-      structuredContent: { rows: data ?? [] }
-    };
-  }
-});
-
 // src/lib/mcp/tools/search-knowledge-facts.ts
 import { defineTool as defineTool4 } from "npm:@lovable.dev/mcp-js@0.24.0";
 import { createClient as createClient4 } from "npm:@supabase/supabase-js@^2.97.0";
@@ -321,7 +296,7 @@ var mcp_default = defineMcp({
   name: "beeyield-mcp",
   title: "BeeYield Apiary Tools",
   version: "0.1.0",
-  instructions: "BeeYield tools for AI assistants: search bee species, diseases, florage plants, and the knowledge base; compute recommended pollination stocking density (PSI) and quick honey harvest estimates. All data is read-only and covers Kenyan/EA apiaries.",
+  instructions: "BeeYield tools for AI assistants: search bee species, diseases, and the knowledge base; compute recommended pollination stocking density (PSI) and quick honey harvest estimates. All data is read-only and covers Kenyan/EA apiaries.",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"
@@ -329,7 +304,6 @@ var mcp_default = defineMcp({
   tools: [
     search_bee_species_default,
     search_bee_diseases_default,
-    search_florage_plants_default,
     search_knowledge_facts_default,
     pollination_stocking_density_default,
     harvest_estimate_default,
