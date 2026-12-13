@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { SCIENTIFIC_CROPS } from "@/lib/pollinationScience";
 import { getLastSyncedGps } from "@/services/gpsSyncService";
+import { fetchFarmMicroclimate } from "@/lib/healthPollinationBridge";
 import {
   loadSharedPollinationContext,
   saveSharedPollinationContext,
@@ -54,23 +55,14 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
       const gps = getLastSyncedGps();
       const lat = gps?.latitude ?? -2.409;
       const lng = gps?.longitude ?? 37.967;
-      const url =
-        `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}` +
-        `&hourly=temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,precipitation` +
-        `&forecast_days=1&timezone=auto`;
-      const res = await fetch(url);
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
-      const data = await res.json();
-      const h = data?.hourly;
-      const nowHour = Math.min(23, Math.max(0, new Date().getHours()));
-      const prevHour = Math.max(0, nowHour - 3);
-      const tempC = Math.round(Number(h?.temperature_2m?.[nowHour] ?? ctx.ambientTempC));
-      const rhPct = Math.round(Number(h?.relative_humidity_2m?.[nowHour] ?? ctx.relativeHumidityPct));
-      const pressureNow = Math.round(Number(h?.surface_pressure?.[nowHour] ?? ctx.surfacePressureHpa));
-      const pressurePrev = Number(h?.surface_pressure?.[prevHour] ?? pressureNow);
-      const delta3h = Math.round((pressureNow - pressurePrev) * 10) / 10;
-      const windKmh = Math.round(Number(h?.wind_speed_10m?.[nowHour] ?? ctx.windKmh));
-      const precipMm = Number(h?.precipitation?.[nowHour] ?? 0);
+      const snap = await fetchFarmMicroclimate(lat, lng);
+
+      const tempC = Math.round(snap.temperatureC);
+      const rhPct = Math.round(snap.relativeHumidityPct);
+      const pressureNow = Math.round(snap.surfacePressureHpa);
+      const delta3h = Math.round(snap.pressureDelta3hHpa * 10) / 10;
+      const windKmh = Math.round(snap.windKmh);
+      const precipMm = snap.precipitationMmHr;
 
       update({
         ambientTempC: tempC,
@@ -81,10 +73,10 @@ export const CropYieldCausalityPanel: React.FC<CropYieldCausalityPanelProps> = (
         precipMm,
       });
       toast.success(
-        `Weather updated: ${tempC}°C, ${rhPct}% RH, ${pressureNow} hPa`
+        `Weather updated (${lat.toFixed(2)}, ${lng.toFixed(2)}): ${tempC}°C, ${rhPct}% RH, ${pressureNow} hPa (Δ3h ${delta3h >= 0 ? "+" : ""}${delta3h})`
       );
     } catch {
-      toast.error("Could not fetch weather. Adjust controls manually.");
+      toast.error("Could not reach weather API. Adjust controls manually.");
     } finally {
       setSyncingWeather(false);
     }
