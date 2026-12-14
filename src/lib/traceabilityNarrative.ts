@@ -9,7 +9,7 @@ export const BEEYIELD_TRACEABILITY_STORY = {
   foundingYear: "December 2020",
   iotFoundingDate: "July 2026",
   foundingHives: 4,
-  currentHives: 184,
+  currentHives: 140,
   pollinatedAcres: "105+",
   season2026Kg: "60 kg (30 verified batches)",
   apiaryLocation: "Kibwezi, Makueni County, Kenya",

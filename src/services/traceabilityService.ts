@@ -312,7 +312,7 @@ const harvestToTraceResponse = (rawHarvest: Harvest | CanonicalHarvest, seq?: nu
         farmer: {
             farmer_id: "F-NDUVA-01",
             name: harvest.beekeeper || "Timothy Nduva",
-            story: "Founder of BeeYield in Kibwezi, Makueni County. Started with 4 inherited log hives in December 2020 and scaled to 184+ hives practicing ethical 50/50 harvesting and precision apiculture.",
+            story: "Founder of BeeYield in Kibwezi, Makueni County. Started with 4 inherited log hives in December 2020 and scaled to 140+ hives practicing ethical 50/50 harvesting and precision apiculture.",
             registration_date: "2020-12-01",
             latitude: -2.4167,
             longitude: 37.9667,
@@ -361,7 +361,7 @@ const harvestToTraceResponse = (rawHarvest: Harvest | CanonicalHarvest, seq?: nu
         health_snapshot: undefined,
         impact_stats: {
             total_honey_kg: String(quantity),
-            hive_count: "184",
+            hive_count: "140+",
             beekeepers: "1",
             farmers_served: "Makueni & Kitui Growers",
             acres_pollinated: "105+",

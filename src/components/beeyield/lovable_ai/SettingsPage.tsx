@@ -1234,7 +1234,7 @@ export default function SettingsPage({ isOpen = true, onClose, embedded = false,
                   <div className="flex items-center justify-center sm:justify-start gap-2">
                     <Heart className="w-4 h-4 text-honey" />
                     <span className="font-sans font-bold text-sm text-foreground">
-                      From 4 Hives to 184 — The BeeYield Journey
+                      From 4 Hives to 140+ — The BeeYield Journey
                     </span>
                   </div>
                   <p className="text-xs text-muted-foreground">

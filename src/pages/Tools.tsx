@@ -777,7 +777,7 @@ const Tools = () => {
                   <div className="overflow-hidden rounded-2xl border border-neutral-200/80 bg-white">
                     <img
                       src="/images/tools/inspections-diagnostics.png"
-                      alt="BeeYield Hive Inspections and Colony Diagnostics ledger showing 184 verified colonies and FrameSense scan results"
+                      alt="BeeYield Hive Inspections and Colony Diagnostics ledger showing 140+ verified colonies and FrameSense scan results"
                       loading="lazy"
                       className="w-full h-56 sm:h-64 object-cover object-left-top"
                     />
@@ -791,7 +791,7 @@ const Tools = () => {
                     Hive Inspections &amp; FrameSense Diagnostics
                   </h3>
                   <p className="text-sm text-neutral-600 mt-2 leading-relaxed">
-                    Track all 184+ verified colonies in one diagnostic ledger — logging Varroa mite
+                    Track all 140+ verified colonies in one diagnostic ledger — logging Varroa mite
                     loads, queen status, FrameSense scan verdicts, and flagged colonies requiring
                     beekeeper review.
                   </p>

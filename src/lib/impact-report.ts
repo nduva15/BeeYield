@@ -135,7 +135,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     technology:
       "In-Hive ApiSense VitalSensor IoT devices (20 live devices deployed by BeeYield via our Apisense partnership), Bee Diseases surveillance (25-disease library & 7 acoustic risk targets), On-Device Edge Sound Analysis (22.05 kHz / 128-mel MFCC DSP), and Ceba AI (16 biosecurity triggers & strict bee safety guardrails).",
     achieved:
-      "184+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive IoT devices operating since June 2026 in both Langstroth and Kenyan log hives.",
+      "140+ managed hives scaled from 4 (Dec 2020), 2.4M+ honey bees protected, 0% honey-badger loss over 5+ years on protected trees, 2,500+ native Panda Miti trees planted (up to 6 C canopy cooling, 3.0 tons CO2/yr offset toward our 45,000-tree goal), and 20 live in-hive IoT devices operating since June 2026 in both Langstroth and Kenyan log hives.",
   },
   {
     id: "blind-pollination",
@@ -148,7 +148,7 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     technology:
       "PLIP (In-Land IP66 150 kg electronic scale, LTE-M/NB-IoT/2G, GPS & solar MPPT), In-Hive VitalSensor & weight scales (21 live IoT devices (20 Apisense + 1 PLIP)), Ceba AI live Open-Meteo flight-window scoring (Grounded/Restricted/Optimal), and BeeYield Dashboard tracking daily temperature averages, pre-swarm (+1.5–3.4 C) spikes, and weight drops (>=1.0 kg/24h).",
     achieved:
-      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards (plus 30% stronger bean pod development reported in Kitui), 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
+      "105+ acres pollinated across 7 crops (mango, oranges, citrus, maize, vegetables, beans, sunflower), 9–18% observed yield lift in Makueni orchards alongside 30% stronger bean pod development reported in Makueni, 50+ farmers & beekeepers trained, and 2,000+ daily data points at 99.9% uptime.",
   },
   {
     id: "honey-fraud-markets",
@@ -161,12 +161,12 @@ export const IMPACT_PROBLEM_PILLARS: ImpactProblemPillar[] = [
     technology:
       "HoneyTrace QR batch verification (/verify), live BeeYield Dashboard & Ceba AI zero-guesswork data integration (apiary, hive, farmer, forage, weather, daily temperature averages, humidity, weight changes & colony health inspections—missing sensors always show N/A), refractometer moisture certification (<18%), and downloadable 3-page per-batch PDF certificates.",
     achieved:
-      "843.0 kg of 100% pure raw honey harvested across 423 batches (2020–2026) with an equal 843.0 kg left for bees (KES 843,000 direct retail benchmark), 30 active 2026 batches (60.0 kg, 16.8% moisture) live for QR scanning across 6 distribution hubs, and 41+ authentic field media dispatches openly published at beeyield.com/media.",
+      "7 verified seasons of 100% pure raw honey traceability under our strict 50/50 ethical harvest rule (leaving half in every hive for the bees), Export Grade A moisture (<18%) verified via refractometer, live HoneyTrace QR scanning across 6 distribution hubs, and 41+ authentic field media dispatches openly published at beeyield.com/media.",
   },
 ];
 
 export const IMPACT_REPORT_METRICS = {
-  managedHives: "184+",
+  managedHives: "140+",
   livePartnerIoTUnits: "23",
   ioTBreakdown: "20 Apisense VitalSensor in-hive IoT devices, 1 in-land PLIP unit, 2 weight scales",
   acresPollinated: "105+",
@@ -261,7 +261,7 @@ function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.1): num
 /**
  * Generates the official 7-page BeeYield Comprehensive Impact Report PDF (2020–2026),
  * including the 3-Category Problem -> Solution -> Technology -> Achieved matrix,
- * Honey Production & Sales (2020–2026), Farmers & Pollination, Field Media,
+ * Traceable Honey Quality & 50/50 Ethics, Makueni Farmers & Pollination, Field Media,
  * Full 5-Pillar Technology Stack (PLIP, In-Hive, Diseases, Edge Sound Analysis, Ceba AI),
  * 21 Live IoT Devices (20 Apisense + 1 PLIP), Project Panda Miti, Journey, and UN SDGs.
  */
@@ -309,18 +309,18 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "1. Executive Summary & Mission", y);
   y = bodyParagraph(
     doc,
-    `BeeYield is an East African precision pollination, bee health, and traceable honey enterprise founded in Kibwezi, Makueni County in December 2020 from 4 inherited log hives. Today BeeYield manages ${hiveCount} hives, pollinates ${IMPACT_REPORT_METRICS.acresPollinated} acres across 7 crop groups, has harvested ${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg of pure raw honey across 2020–2026 (${HONEY_SALES_TOTALS.totalBatches} verified batches), operates ${IMPACT_REPORT_METRICS.livePartnerIoTUnits} live partner IoT devices, and has planted ${IMPACT_REPORT_METRICS.treesPlanted} indigenous trees under Project Panda Miti.`,
+    `BeeYield is an East African precision pollination, bee health, and traceable honey enterprise founded in Kibwezi, Makueni County in December 2020 from 4 inherited log hives. Today BeeYield manages ${hiveCount} hives, pollinates ${IMPACT_REPORT_METRICS.acresPollinated} acres across 7 crop groups in Makueni, operates ${IMPACT_REPORT_METRICS.livePartnerIoTUnits} live partner IoT devices, upholds a strict 50/50 ethical harvest and HoneyTrace QR traceability standard, and has planted ${IMPACT_REPORT_METRICS.treesPlanted} indigenous trees under Project Panda Miti.`,
     y,
   );
 
   y = sectionHeading(doc, "2. Verified 2020–2026 Headline Impact Metrics", y + 1.5);
 
   const kpiCards = [
-    { label: "Managed Hives (4 -> 184+)", value: `${hiveCount} Active Hives` },
-    { label: "Honey Harvested (2020–2026)", value: `${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg (${HONEY_SALES_TOTALS.totalBatches} Batches)` },
+    { label: "Managed Hives (4 -> 140+)", value: `${hiveCount} Active Hives` },
+    { label: "Ethical Harvest Standard", value: "50/50 Rule • Grade A (<18%)" },
     { label: "Live Partner IoT Fleet", value: "23 Units (Apisense + Intelligent Hives)" },
     { label: "Farmland Pollinated", value: "105+ Acres • 9–18% Yield Lift" },
-    { label: "Farmers & Keepers Trained", value: "50+ Makueni & Kitui Growers" },
+    { label: "Farmers & Keepers Trained", value: "50+ Makueni Growers" },
     { label: "Project Panda Miti Trees", value: "2,500+ Planted (45,000 Goal)" },
     { label: "Bees Protected & Carbon", value: "2.4M+ Bees • 3.0 Tons CO2/yr" },
     { label: "Authentic Field Media", value: "41+ Verified Apiary & IoT Photos" },
@@ -356,7 +356,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = sectionHeading(doc, "3. The 50/50 Ethical Harvest Anchor", y);
   y = bodyParagraph(
     doc,
-    `For every kilogram harvested (${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg cumulative 2020–2026), BeeYield leaves an equal 50% honey reserve (${HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg) inside the hives so colonies stay resilient through semi-arid dry seasons. Zero added sugar, zero overheating (cold-spun <35 C), and zero harsh chemical shortcuts.`,
+    "During every harvest season across 2020–2026, BeeYield leaves a full 50% honey reserve inside the hives so colonies stay resilient through semi-arid dry seasons. Zero added sugar, zero overheating (cold-spun <35 C), and zero harsh chemical shortcuts.",
     y,
     9,
   );
@@ -432,118 +432,80 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawFooter(doc, 2, TOTAL_PAGES);
 
   /* ═══════════════════════════════════════════════════════════════
-     PAGE 3: Honey Production & Sales Ledger (2020–2026)
+     PAGE 3: Traceable Honey Quality, 50/50 Ethics & Distribution
   ═══════════════════════════════════════════════════════════════ */
   doc.addPage();
   drawHeader(
     doc,
-    "Honey Production, Sales & Traceability (2020–2026)",
-    "Complete 7-Year Verified Harvest Ledger & Active 2026 60 kg Season",
+    "Traceable Honey Quality, 50/50 Ethics & Distribution",
+    "Hive-to-Jar HoneyTrace QR Standards & Verified Extraction Protocol",
   );
 
   y = 33;
-  y = sectionHeading(doc, "5. Year-by-Year Honey Harvest & Direct Retail Ledger (2020–2026)", y);
+  y = sectionHeading(doc, "5. Ethical Extraction & Export Grade A Quality Protocol", y);
   y = bodyParagraph(
     doc,
-    "All honey batches are cold-extracted (<35 C) in food-grade stainless centrifuges, refractometer-tested (<18% moisture), and sold in 250g (KES 250), 500g (KES 500), and 1kg (KES 1,000) glass jars (KES 1,000/kg direct retail benchmark). Pre-2026 harvests are fully sold and archived; active QR verification covers the January 2026 60.0 kg reserve.",
+    "Every BeeYield honey batch is harvested under our strict 50/50 Ethical Harvest Rule—leaving half of all capped surplus honey inside the hive for colony nutrition. Batches are cold-extracted (<35 C) in food-grade stainless centrifuges, double-strained (200 um), refractometer-tested (<18% moisture), and sealed with a tamper-evident HoneyTrace QR code.",
     y,
-    8.8,
+    8.9,
   );
 
-  const tableX = 14;
-  const cols = [15, 43, 21, 22, 16, 30, 35];
-  const headers = ["Year", "Honey Variety", "Harvest", "50% Bees", "Batches", "Retail (KES)", "Season Status"];
-
-  doc.setFillColor(...COLORS.darkGreen);
-  doc.roundedRect(tableX, y, tableW, 8, 1.5, 1.5, "F");
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(7.6);
-  doc.setTextColor(255, 255, 255);
-  let cx = tableX + 2;
-  headers.forEach((h, i) => {
-    doc.text(h, cx, y + 5.3);
-    cx += cols[i];
-  });
-  y += 8.5;
-
-  HONEY_SALES_2020_2026.forEach((row, idx) => {
-    const rowH = 7.5;
-    if (idx % 2 === 1) {
-      doc.setFillColor(...COLORS.surface);
-      doc.rect(tableX, y, tableW, rowH, "F");
-    }
-    doc.setDrawColor(...COLORS.border);
-    doc.setLineWidth(0.2);
-    doc.line(tableX, y + rowH, tableX + tableW, y + rowH);
-
-    doc.setFont("helvetica", row.year === 2026 ? "bold" : "normal");
-    doc.setFontSize(8);
-    const rowColor: RgbTuple = row.year === 2026 ? COLORS.darkGreen : COLORS.ink;
-    doc.setTextColor(rowColor[0], rowColor[1], rowColor[2]);
-
-    const vals = [
-      String(row.year),
-      row.honeyType,
-      `${row.harvestedKg.toFixed(1)} kg`,
-      `${row.beeReserveKg.toFixed(1)} kg`,
-      String(row.batchesCount),
-      `KES ${row.retailBenchmarkKes.toLocaleString()}`,
-      row.status,
-    ];
-    let rx = tableX + 2;
-    vals.forEach((v, i) => {
-      doc.text(v, rx, y + 5);
-      rx += cols[i];
-    });
-    y += rowH;
-  });
-
-  doc.setFillColor(...COLORS.surfaceAlt);
-  doc.rect(tableX, y, tableW, 8.5, "F");
-  doc.setDrawColor(...COLORS.green);
-  doc.setLineWidth(0.45);
-  doc.line(tableX, y, tableX + tableW, y);
-  doc.line(tableX, y + 8.5, tableX + tableW, y + 8.5);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(8.2);
-  doc.setTextColor(...COLORS.darkGreen);
-  const totalVals = [
-    "TOTAL",
-    "7 Verified Seasons",
-    `${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(1)} kg`,
-    `${HONEY_SALES_TOTALS.totalBeeReserveKg.toFixed(1)} kg`,
-    String(HONEY_SALES_TOTALS.totalBatches),
-    `KES ${HONEY_SALES_TOTALS.totalRetailBenchmarkKes.toLocaleString()}`,
-    "100% Pure Raw",
+  const qualityStandards = [
+    {
+      title: "50/50 Ethical Colony Reserve",
+      detail: "Half of every harvestable frame surplus remains with the bees to prevent dryland starvation and eliminate sugar-syrup feeding.",
+    },
+    {
+      title: "Cold Extraction & Export Grade A Moisture (<18%)",
+      detail: "Room-temperature centrifugal spinning (<35 C) preserves natural enzymes, pollen, and aroma; moisture is verified by refractometer before sealing.",
+    },
+    {
+      title: "Tamper-Evident HoneyTrace QR Provenance",
+      detail: "Every sealed jar links to its Kibwezi/Makueni apiary origin, hive code, floral forage profile, harvest window, and downloadable PDF certificate at beeyield.com/verify.",
+    },
   ];
-  let tx = tableX + 2;
-  totalVals.forEach((v, i) => {
-    doc.text(v, tx, y + 5.7);
-    tx += cols[i];
-  });
-  y += 14;
 
-  y = sectionHeading(doc, "6. Active 2026 60.0 kg Season Reserve & Distribution Hubs", y);
+  qualityStandards.forEach((qs) => {
+    doc.setFillColor(...COLORS.surface);
+    doc.roundedRect(14, y, tableW, 21, 2.5, 2.5, "F");
+    doc.setDrawColor(...COLORS.border);
+    doc.roundedRect(14, y, tableW, 21, 2.5, 2.5, "S");
+
+    doc.setFont("helvetica", "bold");
+    doc.setFontSize(9.2);
+    doc.setTextColor(...COLORS.darkGreen);
+    doc.text(qs.title, 18, y + 6.5);
+
+    doc.setFont("helvetica", "normal");
+    doc.setFontSize(8.4);
+    doc.setTextColor(...COLORS.body);
+    const qLines = doc.splitTextToSize(qs.detail, tableW - 8);
+    doc.text(qLines, 18, y + 12);
+    y += 24.5;
+  });
+
+  y += 4;
+  y = sectionHeading(doc, "6. Active 2026 HoneyTrace Verification Program", y);
   doc.setFillColor(...COLORS.surface);
-  doc.roundedRect(14, y, tableW, 38, 2.5, 2.5, "F");
+  doc.roundedRect(14, y, tableW, 34, 2.5, 2.5, "F");
   doc.setDrawColor(...COLORS.border);
-  doc.roundedRect(14, y, tableW, 38, 2.5, 2.5, "S");
+  doc.roundedRect(14, y, tableW, 34, 2.5, 2.5, "S");
 
   doc.setFont("helvetica", "bold");
   doc.setFontSize(9.5);
   doc.setTextColor(...COLORS.green);
-  doc.text("BEE-2026-01-0401 to BEE-2026-01-0430 (30 Active Batches • 60.0 kg Total)", 18, y + 7);
+  doc.text("Kibwezi & Makueni Verified Single-Origin Acacia Blossom Batches", 18, y + 7);
 
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(...COLORS.body);
   const season2026Text =
-    "Harvest Window: Jan 3–10, 2026 | Origin: BeeYield Apiary, Kibwezi (Hives KIB-001 to KIB-030) | Variety: Early Spring Acacia Blossom (Acacia, Neem, Maize, Mango & Forest Multifloral) | Moisture: 16.8% (Export Grade A <18%) | Grade: Extra Light Amber | Extraction: Cold Spun (<35 C), Double Strained (200 um). Every 2026 jar carries a scannable HoneyTrace QR seal linked directly to real BeeYield Dashboard data and a 3-page downloadable PDF certificate.";
+    "Origin: BeeYield Apiary, Kibwezi, Makueni County (Langstroth Hives) | Variety: Early Spring Acacia Blossom (Acacia, Neem, Maize, Mango & Forest Multifloral) | Moisture: 16.8% (Export Grade A <18%) | Grade: Extra Light Amber | Extraction: Cold Spun (<35 C), Double Strained (200 um). Every jar carries a scannable HoneyTrace QR seal linked directly to real BeeYield Dashboard records.";
   const sLines = doc.splitTextToSize(season2026Text, tableW - 8);
   doc.text(sLines, 18, y + 13);
-  y += 43;
+  y += 40;
 
-  y = sectionHeading(doc, "7. Active Sales & Distribution Channels", y);
+  y = sectionHeading(doc, "7. Active Distribution Hubs", y);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.7);
   doc.setTextColor(...COLORS.body);
@@ -561,14 +523,14 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawHeader(
     doc,
     "Farmers, Precision Pollination & Field Media Archive",
-    "Verified Grower Impact Across Makueni, Kibwezi & Kitui + Authentic Documentation",
+    "Verified Grower Impact Across Kibwezi & Makueni County + Authentic Documentation",
   );
 
   y = 33;
   y = sectionHeading(doc, "8. Partner Farmers & Commercial Pollination Outcomes", y);
   y = bodyParagraph(
     doc,
-    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land PLIP Pollination) and continuous colony-strength data (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower), growers receive auditable proof of colony vitality during peak bloom.",
+    "BeeYield replaces blind box placement with calibrated Hives-Per-Acre modeling (In-Land PLIP Pollination) and continuous colony-strength data (In-Hive Pollination). Across 105+ pollinated acres and 7 crop families (mango, oranges, citrus, maize, vegetables, beans, and sunflower) in Makueni County, growers receive auditable proof of colony vitality during peak bloom.",
     y,
   );
 
@@ -579,14 +541,14 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
         "Deployed monitored Langstroth colonies on anti-termite stands during peak flowering. Partner orchards observed 9–18% higher mango yields alongside 50+ local beekeepers and stewards trained in sustainable pollination and colony health.",
     },
     {
-      region: "Kitui County — Smallholder Vegetables & Beans",
+      region: "Makueni County — Smallholder Vegetables & Beans",
       summary:
-        "Combined weight scales and targeted placement for bean and tomato farmers, who reported 30% better pod development and more uniform fruit sizing compared to unpollinated blocks.",
+        "Combined weight scales and targeted placement for Makueni bean and tomato farmers, who reported 30% stronger bean pod development and more uniform fruit sizing compared to unpollinated blocks.",
     },
     {
-      region: "Kibwezi Dryland Corridor — Acacia & Multi-Flora Stewardship",
+      region: "Kibwezi Dryland Corridor, Makueni — Acacia & Multi-Flora Stewardship",
       summary:
-        "184+ managed hives (modern sheltered Langstroth rows + traditional suspended Kamba log hives) coexisting with wild dryland flora, protecting 2.4M+ African honey bees (Apis mellifera scutellata) while delivering direct honey income to local stewards.",
+        "140+ managed hives (modern sheltered Langstroth rows + traditional suspended Kamba log hives) coexisting with wild dryland flora, protecting 2.4M+ African honey bees (Apis mellifera scutellata) while strengthening local pollinator resilience.",
     },
   ];
 
@@ -708,7 +670,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   drawHeader(
     doc,
     "Project Panda Miti & Operational Journey",
-    "45,000-Tree Dryland Restoration & Growth from 4 Log Hives (2020) to 184+ Hives (2026)",
+    "45,000-Tree Dryland Restoration & Growth from 4 Log Hives (2020) to 140+ Hives (2026)",
   );
 
   y = 33;
@@ -746,11 +708,11 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y += 55;
   y = sectionHeading(doc, "12. Operational Journey (December 2020 – 2026)", y);
   const milestones = [
-    "• Dec 2020: Timothy Nduva starts with 4 inherited traditional log hives on 1/2 acre in Kibwezi (13.0 kg pioneer harvest).",
-    "• 2021–2022: Sisters Carole Mumbe (COO) and Agatha Ndinda (CTO) join; harvests grow to 60.0 kg (2021) and 55.0 kg (2022).",
-    "• 2023–2024: Expanded Langstroth yards on anti-termite stands; harvests reach 105.0 kg (2023) and 250.0 kg (2024); Panda Miti tree planting scales.",
-    "• 2025: Record 300.0 kg harvest (150 batches). After pesticide drift threatened local colonies, Timothy transitions full-time to build precision pollination and colony health infrastructure.",
-    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 21 live IoT devices (20 Apisense + 1 PLIP) active in field (20 in-hive IoT devices, 1 PLIP station, 2 scales), Edge Sound Analysis & Ceba AI live, 184+ hives, 105+ pollinated acres, and 60.0 kg Jan 2026 traceable reserve live on BeeYield Verify.",
+    "• Dec 2020: Timothy Nduva starts with 4 inherited traditional log hives on 1/2 acre in Kibwezi, Makueni County.",
+    "• 2021–2022: Sisters Carole Mumbe (COO) and Agatha Ndinda (CTO) join; colony management and ethical 50/50 harvesting expand across Kibwezi.",
+    "• 2023–2024: Expanded Langstroth yards on anti-termite stands and galvanized honey-badger guards; Project Panda Miti native tree planting scales.",
+    "• 2025: Expanded apiary footprint and grower partnerships across Makueni. After pesticide drift threatened local colonies, Timothy transitions full-time to build precision pollination and colony health infrastructure.",
+    "• June–July 2026: Official partnerships launched with Apisense (Poland) and Intelligent Hives (Poland). 21 live IoT devices (20 Apisense + 1 PLIP) active in field, Edge Sound Analysis & Ceba AI live, 140+ hives, 105+ pollinated acres in Makueni, and live HoneyTrace QR verification at beeyield.com/verify.",
   ];
 
   doc.setFont("helvetica", "normal");
@@ -792,8 +754,8 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
   y = 33;
   y = sectionHeading(doc, "14. Alignment with UN Sustainable Development Goals (SDGs)", y);
   const sdgs = [
-    "• SDG 1 — No Poverty: 50+ local beekeepers and farmers trained with +35% traceable single-origin honey premium.",
-    "• SDG 2 — Zero Hunger: 105+ acres pollinated across 7 crops delivering 9–18% observed yield lift via PLIP & In-Hive intelligence.",
+    "• SDG 1 — No Poverty: 50+ local Makueni beekeepers and farmers trained in modern apiculture, colony health, and precision pollination.",
+    "• SDG 2 — Zero Hunger: 105+ acres pollinated across 7 crops in Makueni delivering 9–18% observed yield lift via PLIP & In-Hive intelligence.",
     "• SDG 5 — Gender Equality: 2 of 3 co-founders are women executives (Carole Mumbe, COO & Agatha Ndinda, CTO).",
     "• SDG 6 & 13 — Clean Water & Climate Action: 2,500+ native dryland trees (45,000 goal) & 3.0 tons CO2/yr offset.",
     "• SDG 7 — Clean Energy: Solar-powered LTE gateways and MPPT solar PLIP scales operating off-grid in dryland wards.",
@@ -821,7 +783,7 @@ export function buildImpactReportPdf(liveStats?: ImpactLiveStats | null): jsPDF 
     "• In-Land Pollination & PLIP Device: https://www.beeyield.com/in-land-pollination",
     "• In-Hive Pollination & Apisense Partnership: https://www.beeyield.com/precision-pollination",
     "• Bee Diseases & Colony Health: https://www.beeyield.com/diseases",
-    "• Verify 2026 60 kg Honey Batches: https://www.beeyield.com/verify",
+    "• Verify HoneyTrace QR Batches: https://www.beeyield.com/verify",
     "• Field Media Archive (41+ Authentic Photos): https://www.beeyield.com/media",
     "• Project Panda Miti (45,000 Trees): https://www.beeyield.com/panda-miti",
     "• Field Research Blog & Partnerships: https://www.beeyield.com/blogs",

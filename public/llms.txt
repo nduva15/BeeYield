@@ -12,7 +12,7 @@ Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:
 
 ## How BeeYield Solves It
 
-- **Frames-Per-Acre Precision Pollination:** We place strong, verified Langstroth colonies (184+ managed hives) matched to your exact crop, acreage, and bloom window — observing **9–18% higher crop yields** across **105+ pollinated acres**.
+- **Frames-Per-Acre Precision Pollination:** We place strong, verified Langstroth colonies (140+ managed hives) matched to your exact crop, acreage, and bloom window — observing **9–18% higher crop yields** across **105+ pollinated acres**.
 - **24/7 In-Hive IoT + Bee Health AI:** We monitor colonies with **21 live IoT devices** (20 Apisense VitalSensors + 1 BeeYield PLIP scale), **BeeVision / BeeHealthAI v2.0** photo screening, **FrameSense 4.9 mm** brood scoring, **BeeSound** edge audio checks, and **Ceba AI** (English, Kiswahili & Finnish) to catch pests and stress early.
 - **HoneyTrace QR Raw Honey:** Every jar is cold-extracted below 35 °C under our **50/50 Ethical Harvest Rule** (*the bees always eat first*), with **843.0 kg** traced across **423 verified batches** at [https://www.beeyield.com/verify](https://www.beeyield.com/verify).
 
@@ -40,7 +40,7 @@ Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:
 
 ## Company, Impact & Conservation
 
-- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 184+ hives and 21 live IoT units.
+- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 140+ hives and 21 live IoT units.
 - [Team](https://www.beeyield.com/team): Meet founders Timothy Nduva, Agatha Nduva, Carole Nduva, and our apiculture and engineering team.
 - [Impact Report (2020–2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests, pollinated acres, colony survival, and farmer livelihoods.
 - [ESG & UN SDGs](https://www.beeyield.com/esg): Environmental, social, and governance practices across 8 UN Sustainable Development Goals.

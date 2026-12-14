@@ -1027,6 +1027,7 @@ export function matchCebaQueryDomain(
     q.includes("h-00") ||
     q.includes("vitality") ||
     q.includes("stands") ||
+    q.includes("140") ||
     q.includes("184");
 
   const matchCount = [isSensor, isWeather, isHarvest, isHive].filter(Boolean).length;

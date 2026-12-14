@@ -488,7 +488,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
     { label: "Apiary Name", value: String(dashApiary?.name || traceApiary?.name || "BeeYield Apiary in Kibwezi Kenya") },
     { label: "Location", value: String(dashApiary?.location_name || traceApiary?.location_name || "Kibwezi, Makueni County, Kenya") },
     { label: "GPS Coordinates", value: `${lat.toFixed(4)}, ${lng.toFixed(4)}` },
-    { label: "Managed Hives", value: `${dashApiary?.hive_count || 184} Langstroth 10-Frame Hives (150 Active, 34 Standby)` },
+    { label: "Managed Hives", value: `${dashApiary?.hive_count || '140+'} Langstroth 10-Frame Hives` },
     { label: "Environment", value: String(dashApiary?.type || traceApiary?.environment_type || "Semi-Arid Acacia Savanna & Orchard Corridor") },
     { label: "Primary Florage", value: String(dashApiary?.forage_type || (currentBatchCanonical as any)?.florage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral") },
   ];
@@ -622,7 +622,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                 {String(
                   farmer?.story ||
                     traceData.farmer?.story ||
-                    "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 184 managed Langstroth hives (150 active colonies), harvesting 843.0 kg of pure raw honey across 7 verified seasons under the 50/50 ethical rule.",
+                    "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 140+ managed Langstroth hives, harvesting 843.0 kg of pure raw honey across 7 verified seasons under the 50/50 ethical rule.",
                 )}
               </Text>
             </View>

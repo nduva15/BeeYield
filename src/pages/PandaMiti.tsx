@@ -205,10 +205,10 @@ const ACHIEVEMENTS = [
       "Phase 1 established across Kibwezi and Makueni corridors (Acacia, Mukau, Moringa) toward our 45,000-tree goal, offsetting ~3.0 tons CO₂/yr today.",
   },
   {
-    value: "184+ Hives",
+    value: "140+ Hives",
     label: "2.4M+ Honey Bees Protected",
     detail:
-      "Scaled from 4 traditional log hives in Dec 2020 to 184+ colonies protected with canopy shade, anti-termite stands, and 0% honey-badger loss over 5+ years.",
+      "Scaled from 4 traditional log hives in Dec 2020 to 140+ colonies protected with canopy shade, anti-termite stands, and 0% honey-badger loss over 5+ years.",
   },
   {
     value: "105+ Acres",
@@ -259,7 +259,7 @@ const MILESTONES = [
     period: "June 2026 – Present",
     title: "Data-Verified Restoration",
     detail:
-      "Crossed 2,500+ native trees planted toward 45,000, scaled to 184+ hives, and deployed 21 live IoT devices (20 Apisense + 1 PLIP) verifying hive microclimates and nectar flows in real time.",
+      "Crossed 2,500+ native trees planted toward 45,000, scaled to 140+ hives, and deployed 21 live IoT devices (20 Apisense + 1 PLIP) verifying hive microclimates and nectar flows in real time.",
   },
 ];
 
@@ -443,7 +443,7 @@ export default function PandaMitiPage() {
             </div>
             <div className="bg-[#FAFAF8] border border-neutral-200 rounded-2xl p-5">
               <p className="text-2xl md:text-3xl font-bold text-neutral-900">
-                184+ Hives
+                140+ Hives
               </p>
               <p className="text-xs font-bold text-beeyield-green mt-1">
                 105+ Pollinated Acres

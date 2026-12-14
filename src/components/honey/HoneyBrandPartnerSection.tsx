@@ -36,7 +36,7 @@ const ORIGIN_CHAIN = [
     step: "02",
     tag: "Hive",
     title: "Local beekeepers, real colonies",
-    detail: "184 QR-tagged hives cared for under our 50/50 bee-first reserve.",
+    detail: "140+ QR-tagged hives cared for under our 50/50 bee-first reserve.",
     verb: "Explore",
     verbTitle: "Real people",
   },

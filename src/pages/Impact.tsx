@@ -15,7 +15,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
-  HONEY_SALES_TOTALS,
   IMPACT_PROBLEM_PILLARS,
   type ImpactLiveStats,
 } from "@/lib/impact-report";
@@ -48,7 +47,7 @@ const Impact = () => {
 
   const stats = [
     { label: "Live IoT devices (20 Apisense + 1 PLIP)", value: "21", icon: Radio, color: "text-[#1B9157]", bg: "bg-green-100" },
-    { label: "Honey harvested (2020–2026)", value: `${HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(0)} kg`, icon: Droplets, color: "text-amber-600", bg: "bg-amber-100" },
+    { label: "Managed hives in Makueni", value: "140+", icon: ShieldCheck, color: "text-amber-600", bg: "bg-amber-100" },
     { label: "Acres pollinated", value: "105+", icon: Sprout, color: "text-yellow-600", bg: "bg-yellow-100" },
     { label: "Bees protected", value: "2.4M+", icon: Bug, color: "text-orange-600", bg: "bg-orange-100" },
     { label: "Trees planted (45k goal)", value: "2,500+", icon: TreePine, color: "text-purple-600", bg: "bg-purple-100" },
@@ -59,7 +58,7 @@ const Impact = () => {
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
         title="2020–2026 Impact Report — Verified Field Proof"
-        description="Real 2020–2026 BeeYield results in Makueni County, Kenya: 184+ hives, 843 kg pure honey (50/50 rule), 105+ pollinated acres (9–18% yield lift), 21 live IoT units, and 2,500+ trees planted."
+        description="Real 2020–2026 BeeYield results in Makueni County, Kenya: 140+ managed hives, 105+ pollinated acres (9–18% observed yield lift), 21 live IoT units, 50+ farmers trained, and 2,500+ native trees planted."
         keywords="BeeYield impact report, Kenya precision pollination results, 50/50 honey harvest, Project Panda Miti, Apisense IoT Makueni, protecting African bees"
         url="/impact"
         image="/images/story/apisense-bees-cluster-1.png"
@@ -70,7 +69,7 @@ const Impact = () => {
         faqs={[
           {
             question: "What measurable impact has BeeYield delivered from 2020 to 2026?",
-            answer: "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 184+ hives, harvested 843 kg of traceable honey across 423 batches under the 50/50 rule, pollinated 105+ farm acres with 9–18% observed yield lift, deployed 21 live IoT units, and planted 2,500+ native trees."
+            answer: "Between 2020 and 2026 in Kibwezi and Makueni County, BeeYield scaled to 140+ managed hives, pollinated 105+ farm acres across 7 crops with 9–18% observed yield lift, trained 50+ farmers and beekeepers, deployed 21 live IoT units, and planted 2,500+ native trees under Project Panda Miti."
           }
         ]}
       />
@@ -95,7 +94,7 @@ const Impact = () => {
               What We&apos;ve Built <br /> From 2020 to 2026
             </h1>
             <p data-aeo-summary="true" className="text-xl md:text-2xl text-muted-foreground leading-relaxed mb-8">
-              Real numbers from six years in Makueni County, Kenya: 184+ hives, {HONEY_SALES_TOTALS.totalHarvestedKg.toFixed(0)} kg of QR-traceable honey harvested under our 50/50 rule, 21 live IoT sensors, 105+ pollinated farm acres, and 2,500+ native Panda Miti trees planted.
+              Real numbers from six years in Makueni County, Kenya: 140+ managed hives, 21 live IoT sensors, 105+ pollinated farm acres across 7 crops (9–18% observed yield lift), 50+ farmers &amp; beekeepers trained, and 2,500+ native Panda Miti trees planted.
             </p>
 
             <Button

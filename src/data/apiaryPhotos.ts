@@ -357,7 +357,7 @@ export const ALL_APIARY_PHOTOS: ApiaryPhoto[] = [
     category: "story",
     tags: ["story", "modern_scale", "langstroth", "growth", "termite_defense"],
     location: "BeeYield Central Apiary Hub, Kibwezi",
-    badge: "Modern Scale · 184 Hives",
+    badge: "Modern Scale · 140+ Hives",
     description: "Our modern Langstroth yard with bright yellow hives built on raised anti-termite poles under natural timber shade shelters, scaled from our 4 origin hives."
   },
   {

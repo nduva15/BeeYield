@@ -52,7 +52,7 @@ function bodyParagraph(doc: jsPDF, text: string, y: number, fontSize = 9.3): num
 export function buildEsgReportPdf(liveStats?: ImpactLiveStats | null): jsPDF {
   const doc = new jsPDF({ unit: "mm", format: "a4" });
   const pageWidth = doc.internal.pageSize.getWidth();
-  const hiveCount = liveStats?.hive_count ? `${liveStats.hive_count}` : "184+";
+  const hiveCount = liveStats?.hive_count ? `${liveStats.hive_count}` : "140+";
 
   /* ── PAGE 1: Executive Overview & Verified 2026 ESG KPIs ── */
   doc.setFillColor(...COLORS.green);

@@ -169,7 +169,7 @@ const INLAND_DASHBOARD_SCREENS = [
         src: "/images/dashboard/dashboard-microclimate-forecast.png",
         alt: "BeeYield Live Microclimate & 5-Day Forecast",
         floatingBadge1: "Open-Meteo Live API",
-        floatingBadge2: "Optimal Flight Window • 184 Hives",
+        floatingBadge2: "Optimal Flight Window • 140+ Hives",
     },
     {
         id: "telemetry",
@@ -663,7 +663,7 @@ const InLandPollination = () => {
                             },
                             {
                                 title: "Certified Yield Ledger",
-                                desc: "184 managed hives with 184 active colonies and 843.0 KG certified yield verified across 423 blockchain batches.",
+                                desc: "140+ managed hives and 843.0 KG certified yield verified across 423 blockchain batches.",
                                 icon: Shield,
                             },
                         ].map((item, index) => (

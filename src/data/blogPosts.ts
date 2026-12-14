@@ -73,7 +73,7 @@ export const BLOG_POSTS: BlogPost[] = [
     coverAlt: "BeeYield precision pollination hives, in-hive sensors, and QR-traceable raw Kenyan honey in Kibwezi",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Managed Hives", value: "184+" },
+      { label: "Managed Hives", value: "140+" },
       { label: "Observed Yield Lift", value: "9–18%" },
       { label: "Live IoT Sensors", value: "21 Units" },
       { label: "Traced Honey", value: "843 kg" },
@@ -140,7 +140,7 @@ Scan the QR code on the jar or type the batch code (for example \`BEE-2026-01-04
 ---
 
 ### Continue Reading
-- [What Is BeeYield? Our Story From 4 Hives to 184+ Colonies](/blogs/what-is-beeyield)
+- [What Is BeeYield? Our Story From 4 Hives to 140+ Colonies](/blogs/what-is-beeyield)
 - [Africa’s 90% Honey Paradox: Precision Apiculture & Traceable Value Chains](/blogs/africas-90-percent-honey-paradox-precision-apiculture-traceable-value-chains)
 - [BeeYield × Apisense Partnership: 20 Live In-Hive Devices in the Field](/blogs/beeyield-x-apisense-partnership-20-devices-live-in-field)
 - [Explore Our 2020–2026 Impact Report](/impact)
@@ -995,7 +995,7 @@ This milestone marks a turning point for East African precision apiculture: worl
 
 ## Why BeeYield and Apisense Joined Forces
 
-**Apisense** (Poland) is a global leader in IoT bee-health diagnostics, microclimate profiling, and early disease detection. **BeeYield** (Kenya) operates 184+ colonies and 105+ pollinated acres in East Africa, serving commercial orchards, smallholder farmers, and verified raw honey buyers.
+**Apisense** (Poland) is a global leader in IoT bee-health diagnostics, microclimate profiling, and early disease detection. **BeeYield** (Kenya) operates 140+ colonies and 105+ pollinated acres in East Africa, serving commercial orchards, smallholder farmers, and verified raw honey buyers.
 
 Both teams share one core conviction: **you cannot protect pollinators or guarantee crop pollination if you are flying blind between manual hive inspections.**
 
@@ -1044,7 +1044,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
     slug: "what-is-beeyield",
     title: "What Is BeeYield?",
     subtitle: "The problem we saw in African agriculture, how our pollination intelligence and bee health platform solves it, what makes BeeYield different, and the global partnerships powering our mission",
-    excerpt: "Born from four hives in Kibwezi, Kenya and scaled to 184+ colonies and 105+ pollinated acres, BeeYield transforms beekeeping into verifiable agricultural infrastructure. Discover the real problems facing farmers and bees, our In-Land and In-Hive solutions, our unique field advantage, and how partnerships with Apisense, Intelligent Hives, and local growers are reshaping East African food security.",
+    excerpt: "Born from four hives in Kibwezi, Kenya and scaled to 140+ colonies and 105+ pollinated acres, BeeYield transforms beekeeping into verifiable agricultural infrastructure. Discover the real problems facing farmers and bees, our In-Land and In-Hive solutions, our unique field advantage, and how partnerships with Apisense, Intelligent Hives, and local growers are reshaping East African food security.",
     date: "2026-11-30",
     displayDate: "November 30, 2026",
     readTime: "8 min read",
@@ -1064,7 +1064,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
     coverAlt: "BeeYield yellow Langstroth hives on anti-termite raised stands under shade shelter in Kibwezi, Kenya",
     author: TIMOTHY_AUTHOR,
     stats: [
-      { label: "Active Hives", value: "184+", sub: "Scaled from 4 origin hives in Kibwezi" },
+      { label: "Active Hives", value: "140+", sub: "Scaled from 4 origin hives in Kibwezi" },
       { label: "Acres Pollinated", value: "105+", sub: "Verified commercial & smallholder farms" },
       { label: "Observed Yield Lift", value: "9–18%", sub: "Stronger fruit set & harvest consistency" },
       { label: "Colony Data Depth", value: "300%", sub: "More continuous in-hive health visibility" },
@@ -1073,7 +1073,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
       {
         src: "/images/apiary/beeyield-apiary-29.jpg",
         alt: "BeeYield yellow Langstroth apiary row in Kibwezi, Makueni County",
-        caption: "BeeYield Central Apiary Hub in Kibwezi: 184+ colonies managed with anti-termite engineering, natural canopy shade, and continuous digital monitoring.",
+        caption: "BeeYield Central Apiary Hub in Kibwezi: 140+ colonies managed with anti-termite engineering, natural canopy shade, and continuous digital monitoring.",
       },
       {
         src: "/images/apiary/beeyield-apiary-01.jpg",
@@ -1094,7 +1094,7 @@ Having 20 Apisense devices live in the field since June 2026 is only Chapter One
     content: `
 # What Is BeeYield?
 
-**BeeYield** is an East African **Pollination Intelligence, Bee Health, and Verified Honey** company headquartered in Kibwezi, Makueni County, Kenya. Founded in December 2020 with just four traditional hives, BeeYield has grown into an operational network of **184+ active hives** and **105+ pollinated acres**, turning honey bee colonies from an overlooked side-activity into measurable, data-backed agricultural infrastructure.
+**BeeYield** is an East African **Pollination Intelligence, Bee Health, and Verified Honey** company headquartered in Kibwezi, Makueni County, Kenya. Founded in December 2020 with just four traditional hives, BeeYield has grown into an operational network of **140+ active hives** and **105+ pollinated acres**, turning honey bee colonies from an overlooked side-activity into measurable, data-backed agricultural infrastructure.
 
 At its core, BeeYield exists for a simple reason: **agriculture cannot feed a growing continent without healthy, measurable pollination—and bees cannot thrive unless protecting them makes clear economic sense for farmers and beekeepers alike.**
 
@@ -1683,7 +1683,7 @@ Recent commercial trials demonstrate the immediate return on investment when gro
 
 At BeeYield, our roots trace back to Kibwezi and Makueni County, Kenya, where our founder, **Timothy Nduva**, started with a handful of hives and a clear mission: **protect pollinators, empower growers, and ensure sustainable food security through data**. 
 
-When agrochemical drift and climate volatility devastated traditional beekeeping in our region in 2025, we didn't back down. We pivoted into precision apiculture, integrating IoT hardware, acoustic machine learning, and agronomic intelligence. Today, with over 184 hives owned, 22 active IoT sensor hubs, 105 and counting acres pollinated, and partnerships spanning from smallholder Kenyan apiaries to European IoT pioneers, BeeYield is proving that nature and technology are strongest together.
+When agrochemical drift and climate volatility devastated traditional beekeeping in our region in 2025, we didn't back down. We pivoted into precision apiculture, integrating IoT hardware, acoustic machine learning, and agronomic intelligence. Today, with over 140+ hives owned, 22 active IoT sensor hubs, 105 and counting acres pollinated, and partnerships spanning from smallholder Kenyan apiaries to European IoT pioneers, BeeYield is proving that nature and technology are strongest together.
 
 Our ambition is to make precision pollination standard practice across Africa and global high-value horticulture:
 - **Zero Chemical Mortality**: Aligning real-time bee flight data with orchard and polytunnel spray schedules to eliminate pollinator mortality.
@@ -1717,7 +1717,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
     stats: [
       { label: "Food Crops", value: "75%", sub: "Rely directly on pollinators" },
       { label: "Yield Uplift", value: "+9% to 18%", sub: "Observed across Makueni trials" },
-      { label: "Intelligent Hives", value: "184 Hives", sub: "Connected via IoT across 105 and counting acres" },
+      { label: "Intelligent Hives", value: "140+ Hives", sub: "Connected via IoT across 105 and counting acres" },
       { label: "Active Sensors", value: "22 Hubs", sub: "Real-time acoustic & microclimate data" },
     ],
     mediaGallery: [
@@ -1960,7 +1960,7 @@ BeeYield's journey began with our founder and CEO, **Timothy Nduva**. A graduate
 In **2025**, a severe crisis hit: agrochemical spraying on neighboring farms caused catastrophic bee mortality across our apiaries. Faced with the choice between quitting or innovating, Timothy chose to protect the bees. That moment marked the birth of BeeYield's precision apiculture model.
 
 Today, BeeYield has grown into an agtech leader:
-- **184+ Hives Owned** and managing over **205+ additional partner hives**.
+- **140+ Hives Owned** and managing over **205+ additional partner hives**.
 - **22 Active IoT Sensor Hubs** operating continuously in the field.
 - **105 and Counting Acres Pollinated** across Makueni, Machakos, Murang'a, and Kibwezi.
 - **Over 2,000 Daily data points** tracking acoustics, temperature, humidity, and foraging flight curves.
@@ -2572,7 +2572,7 @@ We partnered with leading European IoT innovators **Apisense.io** and **Intellig
 
 ## Scaling Precision Pollination Across Africa
 
-Today, BeeYield operates across over **105 and counting acres** in Kenya, managing **184+ owned hives** and coordinating **205+ partner hives** equipped with **22 active IoT sensor hubs**.
+Today, BeeYield operates across over **105 and counting acres** in Kenya, managing **140+ owned hives** and coordinating **205+ partner hives** equipped with **22 active IoT sensor hubs**.
 
 ![Non-invasive acoustic monitoring device alerting farm managers to swarming, stress, or queen loss](/images/pollination/apisense-colony-monitoring.png)
 

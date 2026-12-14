@@ -142,7 +142,7 @@ const PollinationServices = () => {
                             <div className="flex flex-wrap gap-8 pt-8 border-t border-neutral-100">
                                 {[
                                     { label: "Yield Increase", value: "9–18%", color: "text-[#1B9157]" },
-                                    { label: "Managed Hives", value: "184+", color: "text-[#F4D03F]" },
+                                    { label: "Managed Hives", value: "140+", color: "text-[#F4D03F]" },
                                     { label: "Uptime", value: "99.9%", color: "text-[#1B9157]" }
                                 ].map((stat, i) => (
                                     <div key={i}>
@@ -569,7 +569,7 @@ const PollinationServices = () => {
                     <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
                         {[
                             { value: "9–18%", label: "Observed Yield Lift" },
-                            { value: "184+", label: "Managed Hives" },
+                            { value: "140+", label: "Managed Hives" },
                             { value: "105+", label: "Acres Pollinated" },
                             { value: "2,000+", label: "Daily Sensor Datapoints" },
                             { value: "300%", label: "More Colony Visibility" },
@@ -626,7 +626,7 @@ const PollinationServices = () => {
                         <div className="bg-[#FAEFC8] rounded-2xl p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
                             <div className="relative z-10">
                                 <h3 className="text-sm font-bold text-neutral-800 mb-4">Hives</h3>
-                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">184</p>
+                                <p className="text-5xl sm:text-6xl font-bold text-neutral-900">140+</p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
                                 BeeYield manages a growing network of intelligent hives in the region.

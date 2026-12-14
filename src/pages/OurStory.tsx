@@ -235,7 +235,7 @@ const TIMELINE: YearMilestone[] = [
 ];
 
 const TODAY_STATS = [
-  { icon: Hexagon, value: "184", label: "Hives", desc: "Up from the 4 we started with" },
+  { icon: Hexagon, value: "140+", label: "Hives", desc: "Up from the 4 we started with" },
   { icon: Radio, value: "22", label: "IoT devices", desc: "Live in hives and in the field" },
   { icon: Flower2, value: "105+", label: "Acres pollinated", desc: "And counting, this season" },
   { icon: Users, value: "40", label: "Partner farmers", desc: "Hive checks, harvests and training" },
@@ -254,8 +254,8 @@ const OurStory = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
-        title="Our Story — From 4 Hives in Kibwezi to 184+ Connected Colonies"
-        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 inherited hives in Kibwezi, Kenya. Now 184+ hives, 21 live IoT sensors, 105+ pollinated acres, and 843 kg traceable honey."
+        title="Our Story — From 4 Hives in Kibwezi to 140+ Connected Colonies"
+        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 inherited hives in Kibwezi, Kenya. Now 140+ hives, 21 live IoT sensors, 105+ pollinated acres, and 843 kg traceable honey."
         keywords="BeeYield story, Timothy Nduva, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest, protecting African bees"
         url="/our-story"
         image="/images/story/deployed-hive-antenna-1.png"
@@ -270,7 +270,7 @@ const OurStory = () => {
           },
           {
             question: "How big is BeeYield today?",
-            answer: "Between 2020 and 2026, BeeYield grew from 4 hives to 184+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted."
+            answer: "Between 2020 and 2026, BeeYield grew from 4 hives to 140+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted."
           }
         ]}
       />
@@ -303,11 +303,11 @@ const OurStory = () => {
                 The Story Behind <span className="text-primary">BeeYield</span>
               </h1>
               <p data-aeo-summary="true" className="text-lg text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
-                We started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 184+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
+                We started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 140+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
               </p>
               <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                 {[
-                  { icon: Hexagon, text: "4 → 184 hives" },
+                  { icon: Hexagon, text: "4 → 140+ hives" },
                   { icon: Radio, text: "21 IoT devices (20 Apisense + 1 PLIP)" },
                   { icon: Scale, text: "105+ acres pollinated" },
                 ].map((chip) => (
@@ -419,7 +419,7 @@ const OurStory = () => {
               Where we are today
             </Badge>
             <h2 className="text-3xl font-bold text-foreground sm:text-5xl tracking-tight mb-4">
-              From 4 hives to <span className="text-primary">184</span>
+              From 4 hives to <span className="text-primary">140+</span>
             </h2>
             <p className="text-muted-foreground text-lg">
               Paid for by honey and reinvested profit.
@@ -637,7 +637,7 @@ const OurStory = () => {
       ═══════════════════════════════════════════════════════════════ */}
       <ApiaryGallerySection
         initialCategory="story"
-        title="From 4 Inherited Hives to 184 Smart Colonies"
+        title="From 4 Inherited Hives to 140+ Smart Colonies"
         subtitle="The authentic photographic journey of BeeYield: traditional Kamba canopy log hives received from our father, tree-trunk predator guards, and modern sheltered Langstroth yards."
         limit={8}
       />
@@ -654,7 +654,7 @@ const OurStory = () => {
                 Help shape <span className="text-[#1B9157]">what comes next</span>
               </h2>
               <p className="text-neutral-600 max-w-2xl mx-auto mb-10 text-lg relative z-10">
-                From a small honey business with 4 hives to 184 hives, 21 IoT devices (20 Apisense + 1 PLIP), 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
+                From a small honey business with 4 hives to 140+ hives, 21 IoT devices (20 Apisense + 1 PLIP), 40 partner farmers and 105+ acres pollinated. Talk to us about a project, a collaboration or an investment.
               </p>
               <div className="flex flex-col sm:flex-row gap-4 justify-center relative z-10">
                 <Button size="lg" className="bg-[#1B9157] text-white hover:bg-[#157a48] font-bold px-8 h-12 rounded-xl" asChild>

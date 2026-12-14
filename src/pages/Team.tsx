@@ -144,10 +144,10 @@ const Team = () => {
         },
         {
             image: "/images/apiary/beeyield-apiary-29.jpg",
-            title: "Langstroth Fleet at 184 Hives",
+            title: "Langstroth Fleet at 140+ Hives",
             role: "Modern Scaling",
             badge: "IoT Integration",
-            desc: "From 4 inherited hives to a fleet of 184 modern Langstroth hives equipped with solar data, microclimate IoT devices, and precision scales."
+            desc: "From 4 inherited hives to a fleet of 140+ modern Langstroth hives equipped with solar data, microclimate IoT devices, and precision scales."
         }
     ];
 
@@ -501,13 +501,13 @@ const Team = () => {
                                     <strong className="text-neutral-900">Timothy</strong> was on a mission to save the bees and protect the honey they make. In <strong className="text-neutral-900">2022</strong>, his sisters <strong className="text-neutral-900">Agatha</strong> and <strong className="text-neutral-900">Carole</strong> joined that mission, and BeeYield became a family effort.
                                 </p>
                                 <p>
-                                    When pesticide drift threatened local colonies in 2025, Timothy quit his job to protect the bees full-time. The team pivoted to precision pollination, expanding from traditional log hives to <strong className="text-neutral-900">184 modern hives</strong>, deploying <strong className="text-neutral-900">22 IoT stations</strong>, and serving <strong className="text-neutral-900">105 and counting acres</strong> across Kenya.
+                                    When pesticide drift threatened local colonies in 2025, Timothy quit his job to protect the bees full-time. The team pivoted to precision pollination, expanding from traditional log hives to <strong className="text-neutral-900">140+ modern hives</strong>, deploying <strong className="text-neutral-900">22 IoT stations</strong>, and serving <strong className="text-neutral-900">105 and counting acres</strong> across Kenya.
                                 </p>
                             </div>
 
                             <div className="pt-2 flex flex-wrap gap-3">
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
-                                    <p className="text-lg font-bold text-beeyield-green">4 → 184</p>
+                                    <p className="text-lg font-bold text-beeyield-green">4 → 140+</p>
                                     <p className="text-xs uppercase font-bold text-neutral-500">Hive Growth</p>
                                 </div>
                                 <div className="px-4 py-2 bg-white rounded-2xl border border-neutral-200 shadow-sm">
@@ -540,7 +540,7 @@ const Team = () => {
 
                     <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-8 max-w-6xl mx-auto">
                         {[
-                            { number: "184+", label: "Beehives", desc: "Scale Capacity" },
+                            { number: "140+", label: "Beehives", desc: "Scale Capacity" },
                             { number: "1M+", label: "Bee Colonies", desc: "Population" },
                             { number: "2,500+", label: "Trees", desc: "Restoration" },
                             { number: "105+", label: "Acres", desc: "Pollinated & Counting" },

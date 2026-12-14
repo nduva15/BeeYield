@@ -156,7 +156,7 @@ export default function AboutModal({ open, onOpenChange }: AboutModalProps) {
               className="w-full py-2.5 px-4 rounded-xl bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 text-amber-600 dark:text-honey font-bold text-xs flex items-center justify-center gap-2 transition-all shadow-sm"
             >
               <Heart className="w-3.5 h-3.5 text-amber-500" />
-              Read Our Story: 4 Hives to 184 — Timothy's Journey →
+              Read Our Story: 4 Hives to 140+ — Timothy's Journey →
             </Link>
           </div>
 

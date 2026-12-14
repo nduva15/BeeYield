@@ -95,9 +95,9 @@ const KEY_METRICS = [
     detail: "20 Apisense in-hive + 1 PLIP active in Makueni since June 2026",
   },
   {
-    value: "184 Hives",
+    value: "140+ Hives",
     label: "QR-Tracked Colonies",
-    detail: "KIB-001 to KIB-184 in Kibwezi & Makueni",
+    detail: "KIB-001 to KIB-140 in Kibwezi & Makueni",
   },
   {
     value: "9–18%",
@@ -421,7 +421,7 @@ const CROP_HIGHLIGHTS: CropHighlight[] = [
       "Healthy pollinators depend on native tree corridors. BeeYield links commercial pollination and raw honey traceability with indigenous tree planting and habitat protection across Makueni drylands.",
     metrics: [
       { label: "Trees Planted", value: BEEYIELD_TRACEABILITY_STORY.treesPlanted },
-      { label: "Managed Hives", value: "184" },
+      { label: "Managed Hives", value: "140+" },
       { label: "Harvest Model", value: "50 / 50" },
     ],
     notes: [
@@ -437,15 +437,15 @@ const HONEY_DISPATCHES: HoneyDispatch[] = [
     id: "kibwezi-hive-registry",
     title: "QR-Tagged Hives in Wild Acacia & Orchard Corridors",
     location: "Kibwezi & Makueni County",
-    batchReference: "Hives KIB-001 – KIB-184",
+    batchReference: "Hives KIB-001 – KIB-140",
     category: "Origin & Hive Registry",
-    badge: "184 Tracked Hives",
+    badge: "140+ Tracked Hives",
     description:
       "Every managed hive across BeeYield's Makueni yards carries an individual identifier linking floral season, apiary coordinates, and colony health history directly to each harvest batch.",
     image: "/images/apiary/beeyield-apiary-29.jpg",
     thumbLabel: "Hive Registry",
     highlights: [
-      "184 tracked hives operating across Kibwezi and Makueni County",
+      "140+ tracked hives operating across Kibwezi and Makueni County",
       "Seasonal floral logging across Acacia, Mango, and Citrus blooms",
       "20 hives instrumented with Apisense VitalSensor IoT devices for colony health verification",
     ],
@@ -712,7 +712,7 @@ const Media: React.FC = () => {
                 <span className="text-beeyield-green">Field Media</span>
               </h1>
               <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
-                Documenting every step from 184 QR-tagged hives in Makueni County to
+                Documenting every step from 140+ QR-tagged hives in Makueni County to
                 cold-spun extraction below 35°C, 0% added sugar, and our 50/50 bee-first
                 harvest reserve.
               </p>
@@ -1414,7 +1414,7 @@ const Media: React.FC = () => {
                   Honey Traceability in the Field
                 </h2>
                 <p className="text-base text-neutral-600 font-normal mt-3 leading-relaxed">
-                  Real photographs documenting our 184 managed hives, cold extraction
+                  Real photographs documenting our 140+ managed hives, cold extraction
                   below 35°C, 50/50 colony reserves, and QR-verified jars.
                 </p>
               </div>
@@ -1587,7 +1587,7 @@ const Media: React.FC = () => {
                     <li className="flex items-start gap-2.5">
                       <Check className="w-4 h-4 text-beeyield-green shrink-0 mt-0.5" />
                       <span>
-                        <strong>184 QR-tracked hives</strong> across Acacia, Citrus, and
+                        <strong>140+ QR-tracked hives</strong> across Acacia, Citrus, and
                         Mango corridors in Makueni County.
                       </span>
                     </li>

@@ -418,7 +418,7 @@ export const HowWeDoItSection: React.FC = () => {
                 </div>
                 <div className="rounded-2xl border border-neutral-200 bg-[#FAFAF8] p-4">
                   <p className="text-2xl md:text-3xl font-bold text-neutral-900">
-                    184
+                    140+
                   </p>
                   <p className="text-xs font-semibold text-neutral-600 mt-0.5">
                     QR-tracked hives

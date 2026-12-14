@@ -99,14 +99,14 @@ export function AddApiaryModal({
     longitude: initialApiary?.longitude ?? 37.967,
     elevation_m: 820,
     size_acres: initialApiary?.size_acres ?? 5.0,
-    total_hives: initialApiary?.total_hives ?? 184,
+    total_hives: initialApiary?.total_hives ?? 140,
     active_hives: initialApiary?.active_hives ?? 150,
     forage_type: initialApiary?.forage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral",
     type: initialApiary?.type || "Commercial Apiary",
     status: initialApiary?.status || "Optimal",
     notes:
       initialApiary?.notes ||
-      "Lead Beekeeper: Timothy Nduva. 150 active producing colonies across 184 managed Langstroth hive stands in Kibwezi ecosystem, Kenya (34 standby stands awaiting swarm colonization).",
+      "Lead Beekeeper: Timothy Nduva. 140+ managed Langstroth hives in Kibwezi ecosystem, Kenya.",
   }));
 
   // Re-sync only if initialApiary actually changes after mount
@@ -123,7 +123,7 @@ export function AddApiaryModal({
         longitude: initialApiary.longitude ?? 37.967,
         elevation_m: 820,
         size_acres: initialApiary.size_acres ?? 5.0,
-        total_hives: initialApiary.total_hives ?? 184,
+        total_hives: initialApiary.total_hives ?? 140,
         active_hives: initialApiary.active_hives ?? 150,
         forage_type: initialApiary.forage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral",
         type: initialApiary.type || "Commercial Apiary",
