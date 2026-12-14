@@ -15,7 +15,6 @@ import { Badge } from "@/components/ui/badge";
 import { PollinationContactForm } from "@/components/PollinationContactForm";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
-import { CebaAISection } from "@/components/ceba/CebaAISection";
 import { WhatWeStandForSection } from "@/components/WhatWeStandForSection";
 import { PlipDeviceSpecsSection } from "@/components/pollination/PlipDeviceSpecsSection";
 
@@ -690,9 +689,6 @@ const InLandPollination = () => {
           BEEHUB FEATURE SHOWCASE — "Gain time before the swarm"
       ═══════════════════════════════════════════════════════════════ */}
             <FeatureShowcaseSection />
-
-            {/* CEBA AI — what it does in the field + the tech behind it */}
-            <CebaAISection variant="inland" />
 
             {/* ═══════════════════════════════════════════════════════════════
           CONTACT FORM

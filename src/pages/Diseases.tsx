@@ -65,7 +65,6 @@ import { submitContactForm } from "@/services/contactService";
 import { useToast } from "@/hooks/use-toast";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
-import { CebaAISection } from "@/components/ceba/CebaAISection";
 
 import LOGO from "@/assets/Logo.png";
 
@@ -1483,9 +1482,6 @@ const Diseases = () => {
                     </div>
                 </div>
             </section>
-
-            {/* CEBA AI — disease & colony-health intelligence + the tech behind it */}
-            <CebaAISection variant="health" />
 
             {/* ── 5. WHY IT MATTERS ───────────────────────────────────────────── */}
             {/* ═══════════════════════════════════════════════════════════════
