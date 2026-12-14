@@ -11,13 +11,13 @@ const SHOTS: Record<"home" | "inhive" | "inland", Shot[]> = {
     { image: "/images/dashboard/dashboard-beeyield-ai.png", title: "Ceba AI", caption: "Plain answers on colony health and disease risk." },
   ],
   inland: [
-    { image: "/images/beehub/screenshot-coverage-area.png", title: "Coverage Area", caption: "Where your bees are working across the farm." },
+    { image: "/images/beehub/beeyield-dashboard.png", title: "Coverage Area", caption: "Where your bees are working across the farm." },
     { image: "/images/beehub/screenshot-flight-area.png", title: "Flight Area", caption: "Foraging range around each drop point." },
     { image: "/images/dashboard/dashboard-microclimate-forecast.png", title: "Microclimate Forecast", caption: "Hourly weather and 5-day bee flight windows." },
   ],
   home: [
     { image: "/images/dashboard/dashboard-hive-telemetry.png", title: "In-Hive", caption: "Live colony vitals for every hive." },
-    { image: "/images/beehub/screenshot-coverage-area.png", title: "In-Land", caption: "Bee activity and coverage across your crop." },
+    { image: "/images/beehub/screenshot-flight-area.png", title: "In-Land", caption: "Bee activity and coverage across your crop." },
     { image: "/images/dashboard/dashboard-microclimate-forecast.png", title: "Forecast", caption: "Hourly weather and bee flight windows." },
     { image: "/images/dashboard/dashboard-beeyield-ai.png", title: "Ceba AI", caption: "Plain answers on colony health." },
   ],
