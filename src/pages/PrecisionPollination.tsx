@@ -2,7 +2,7 @@ import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Quote, ArrowRight, CheckCircle2, Cpu, Mic, LayoutDashboard, Wifi, Brain,
-  Package, EyeOff, AlertTriangle, TrendingDown,
+  Package, EyeOff, AlertTriangle, TrendingDown, Camera, AudioLines,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,7 +45,12 @@ const PROBLEMS = [
   },
 ];
 
-const TECH = [
+const TECH: Array<{
+  icon: typeof Cpu;
+  title: string;
+  body: string;
+  metricBadge?: string;
+}> = [
   {
     icon: Cpu,
     title: "Apisense VitalSensor",
@@ -57,9 +62,21 @@ const TECH = [
     body: "Sends data securely to the cloud, with offline buffering for remote sites.",
   },
   {
+    icon: Camera,
+    title: "Image Analysis (BeeVision AI)",
+    body: "Screens bee and comb photos across 6 colony health classes plus Varroa mite bounding boxes, calibrated for African honey bees.",
+    metricBadge: "Weighted F1: 0.974 (5-fold CV) · 0.967 IoT shift · Varroa mAP@50: 83.8%",
+  },
+  {
+    icon: AudioLines,
+    title: "Sound Analysis (BeeSound Edge)",
+    body: "Analyzes a 10-second hive recording on-device to spot queenless roaring, swarm piping, and stress while filtering out ambient wind or speech.",
+    metricBadge: "Stressed F1: 0.531 · 12-Hive LOHO Macro-F1: 0.380 · Bee Gate PR-AUC: 0.784",
+  },
+  {
     icon: Brain,
     title: "Ceba AI",
-    body: "Reads the Apisense sensor data and turns it into plain answers about how each colony is doing.",
+    body: "Reads Apisense sensor data, BeeVision photos, and BeeSound audits and turns them into plain answers about how each colony is doing.",
   },
   {
     icon: LayoutDashboard,
@@ -112,8 +129,8 @@ const PrecisionPollination = () => {
             answer: "Each connected hive tracks brood temperature (optimal 34–36 °C), humidity, colony weight, sound patterns, GPS location, and theft/movement alerts so weak or stressed hives are fixed immediately."
           },
           {
-            question: "How does BeeYield reduce the 27.2% seasonal colony loss rate in Kenya?",
-            answer: "Continuous sensor alerts combined with BeeVision photo checks and Ceba AI catch Varroa mites, swarming, robbing, and brood stress weeks before a colony collapses."
+            question: "How accurate are BeeYield's Image and Sound Analysis models?",
+            answer: "BeeVision Image Analysis achieves 0.9736 ± 0.0053 Weighted F1 on 5-fold cross-validation (0.9665 under synthetic IoT blur/noise/lighting shift) and 83.81% mAP@50 on Varroa detection. BeeSound Edge Acoustics achieves 0.5310 Stressed F1, 0.3798 strict 12-hive Leave-One-Hive-Out (LOHO) Macro-F1 across 22,917 windows, and 0.7837 Bee Gate PR-AUC. Both are screening tools backed by physical frame checks."
           }
         ]}
         schema={{
@@ -212,7 +229,7 @@ const PrecisionPollination = () => {
             badge="Technology"
             title="BeeYield"
             highlight="In-Hive"
-            intro="Through our official partnership with Apisense, Apisense VitalSensors collect the in-hive data. Ceba AI and the BeeYield Dashboard turn it into clear answers for growers."
+            intro="Through our official partnership with Apisense, Apisense VitalSensors collect live in-hive data, while BeeYield's Image Analysis, Sound Analysis, Ceba AI, and Dashboard turn it into clear answers for growers."
           />
           <div className="flex flex-wrap items-center justify-center gap-4 mb-12">
             <div className="h-14 w-14 rounded-2xl bg-white border border-neutral-200/80 p-2.5 flex items-center justify-center shadow-sm">
@@ -224,17 +241,31 @@ const PrecisionPollination = () => {
             </Link>
           </div>
           <div>
-            <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-5">
               {TECH.map((t, i) => (
-                <motion.div key={t.title} {...fadeUp(i * 0.08)} className="p-6 bg-neutral-50 rounded-2xl border border-neutral-100">
-                  <t.icon className="h-6 w-6 text-beeyield-green mb-4" />
-                  <h3 className="font-bold text-neutral-900 mb-2">{t.title}</h3>
-                  <p className="text-sm text-neutral-600 leading-relaxed">{t.body}</p>
+                <motion.div key={t.title} {...fadeUp(i * 0.08)} className="p-6 bg-neutral-50 rounded-2xl border border-neutral-100 flex flex-col justify-between gap-3">
+                  <div>
+                    <t.icon className="h-6 w-6 text-beeyield-green mb-4" />
+                    <h3 className="font-bold text-neutral-900 mb-2">{t.title}</h3>
+                    <p className="text-sm text-neutral-600 leading-relaxed">{t.body}</p>
+                  </div>
+                  {t.metricBadge && (
+                    <div className="pt-2.5 border-t border-neutral-200/70">
+                      <span className="inline-block text-[11px] font-semibold font-mono text-beeyield-green bg-beeyield-green/10 border border-beeyield-green/20 rounded-lg px-2.5 py-1 leading-snug">
+                        {t.metricBadge}
+                      </span>
+                    </div>
+                  )}
                 </motion.div>
               ))}
-              <div className="sm:col-span-2 lg:col-span-4 flex items-center gap-3 text-sm text-neutral-600">
-                <Mic className="h-4 w-4 text-amber-500 shrink-0" />
-                <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module — coming soon.</span>
+              <div className="sm:col-span-2 lg:col-span-3 flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm text-neutral-600 pt-1">
+                <span className="inline-flex items-center gap-2">
+                  <Mic className="h-4 w-4 text-amber-500 shrink-0" />
+                  <span><strong className="text-neutral-900">BeeYield Sense</strong> expansion sensor module — coming soon.</span>
+                </span>
+                <span className="text-[11px] text-neutral-500">
+                  All F1 scores are measured on real held-out / unseen-hive benchmarks; AI alerts always pair with physical inspection.
+                </span>
               </div>
             </div>
           </div>
