@@ -3,7 +3,7 @@ import { Progress } from "@/components/ui/progress";
 import { Button } from "@/components/ui/button";
 import {
   Sprout, TreePine, Bug, Mail, ArrowRight,
-  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Users, Droplets, Cpu, Waves, Brain, Stethoscope,
+  ShieldCheck, Zap, Globe, Heart, Radio, Scale, Users, Droplets,
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import beeyieldService from "@/services/beeyieldService";
@@ -17,7 +17,6 @@ import { ImpactReportModal } from "@/components/ImpactReportModal";
 import {
   HONEY_SALES_TOTALS,
   IMPACT_PROBLEM_PILLARS,
-  IMPACT_TECHNOLOGY_STACK,
   type ImpactLiveStats,
 } from "@/lib/impact-report";
 
@@ -210,85 +209,6 @@ const Impact = () => {
                 </CardContent>
               </Card>
             ))}
-          </div>
-        </div>
-      </section>
-
-      {/* ═══════════════════════════════════════════════════════════════
-          4B. FIVE-PILLAR TECHNOLOGY STACK (PLIP, IN-HIVE, DISEASES, EDGE SOUND, CEBA AI)
-      ═══════════════════════════════════════════════════════════════ */}
-      <section className="py-20 bg-white border-b border-neutral-100">
-        <div className="container mx-auto px-4 max-w-6xl">
-          <div className="text-center max-w-3xl mx-auto mb-14">
-            <Badge className="mb-3 bg-sky-50 text-sky-900 border-sky-200">
-              <Cpu className="w-3.5 h-3.5 mr-1.5" />
-              Five Integrated Technology Modules
-            </Badge>
-            <h2 className="text-3xl md:text-4xl font-bold text-foreground tracking-tight mb-4">
-              PLIP, In-Hive, Diseases, Edge Sound Analysis &amp; Ceba AI
-            </h2>
-            <p className="text-muted-foreground text-sm md:text-base leading-relaxed">
-              Every IoT device, acoustic DSP pipeline, disease reference library, and AI assistant powering BeeYield&apos;s Kenyan apiaries and partner farms—deployed through our official partnerships with Apisense and Intelligent Hives alongside BeeYield&apos;s own platform.
-            </p>
-          </div>
-
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {IMPACT_TECHNOLOGY_STACK.map((mod) => {
-              const IconMap: Record<string, typeof Cpu> = {
-                plip: Scale,
-                "in-hive": Radio,
-                diseases: Stethoscope,
-                "edge-sound": Waves,
-                "ceba-ai": Brain,
-              };
-              const ModIcon = IconMap[mod.id] ?? Cpu;
-
-              return (
-                <Card
-                  key={mod.id}
-                  className={`border border-neutral-200/80 rounded-3xl shadow-sm hover:shadow-md transition-all flex flex-col overflow-hidden bg-white ${
-                    mod.id === "ceba-ai" ? "md:col-span-2 lg:col-span-2" : ""
-                  }`}
-                >
-                  <div className="bg-[#14532d] text-white px-5 py-3.5 flex items-center justify-between gap-3">
-                    <div className="flex items-center gap-2.5 min-w-0">
-                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-beeyield-gold text-[#14291a] text-xs font-bold">
-                        {mod.number}
-                      </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-100 truncate">
-                        {mod.status}
-                      </span>
-                    </div>
-                    <ModIcon className="h-4 w-4 text-emerald-200 shrink-0" />
-                  </div>
-
-                  <CardContent className="p-6 flex-1 flex flex-col justify-between gap-4">
-                    <div className="space-y-3">
-                      <div>
-                        <h3 className="text-lg font-bold text-neutral-900 leading-snug">{mod.name}</h3>
-                        <p className="text-xs font-semibold text-beeyield-green mt-1">{mod.subtitle}</p>
-                      </div>
-                      <p className="text-xs text-neutral-700 leading-relaxed">{mod.description}</p>
-                      <div className="rounded-2xl bg-sky-50/70 border border-sky-200/70 p-3.5">
-                        <p className="text-xs font-bold uppercase tracking-wider text-sky-900 mb-1">
-                          Technical Specifications
-                        </p>
-                        <p className="text-[11px] text-sky-950 leading-relaxed">{mod.specs}</p>
-                      </div>
-                    </div>
-
-                    <div className="pt-1">
-                      <Link
-                        to={mod.route}
-                        className="inline-flex items-center gap-1.5 text-xs font-bold text-beeyield-green hover:underline"
-                      >
-                        Explore module <ArrowRight className="w-3.5 h-3.5" />
-                      </Link>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
           </div>
         </div>
       </section>
