@@ -242,24 +242,6 @@ export default function BlogsPage() {
             </div>
           </header>
 
-          {/* Key Metric Highlights if present */}
-          {activePost.stats && activePost.stats.length > 0 && (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-3 my-8">
-              {activePost.stats.map((stat, idx) => (
-                <div
-                  key={idx}
-                  className="bg-muted/40 border border-border/50 rounded-2xl p-4 text-center space-y-1 hover:border-emerald-500/30 transition-colors"
-                >
-                  <div className="text-2xl sm:text-3xl font-bold text-emerald-600 dark:text-emerald-400 tracking-tight">
-                    {stat.value}
-                  </div>
-                  <div className="text-xs font-bold text-foreground">{stat.label}</div>
-                  {stat.sub && <div className="text-[11px] text-muted-foreground leading-tight">{stat.sub}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-
           {/* Hero Media Cover */}
           <div className="relative rounded-3xl overflow-hidden border border-border/60 shadow-xl mb-10 group">
             <img

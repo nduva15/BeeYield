@@ -319,7 +319,7 @@ const harvestToTraceResponse = (rawHarvest: Harvest | CanonicalHarvest, seq?: nu
             location_name: "Kibwezi, Makueni County",
             region: "Eastern",
             county: "Makueni",
-            photo_url: "/timothy-nduva.png",
+            photo_url: "/images/timothy-nduva.png",
         },
         apiary: {
             apiary_id: "API-KIBWEZI-01",

@@ -69,7 +69,7 @@ export const BLOG_POSTS: BlogPost[] = [
       "traceable raw honey"
     ],
     featured: true,
-    coverImage: "/og-image.png",
+    coverImage: "/images/story/hives/apiary-langstroth-row.jpg",
     coverAlt: "BeeYield precision pollination hives, in-hive sensors, and QR-traceable raw Kenyan honey in Kibwezi",
     author: TIMOTHY_AUTHOR,
     stats: [
@@ -1571,7 +1571,7 @@ When you hold a jar of verified, traceable honey in your hands, you hold the pur
     category: "Berry Precision Pollination",
     tags: ["Strawberries", "Blackberries", "Buzz Pollination", "Bumblebees", "Apisense IoT", "Class I Yields", "Polytunnels", "Zero Waste"],
     featured: true,
-    coverImage: "/images/bees/bumblebee.jpg",
+    coverImage: "/images/pollination/mango-bloom-pollination.jpg",
     coverAlt: "Furry bumblebee executing buzz pollination with flight muscle vibration",
     author: TIMOTHY_AUTHOR,
     stats: [
@@ -1582,7 +1582,7 @@ When you hold a jar of verified, traceable honey in your hands, you hold the pur
     ],
     mediaGallery: [
       {
-        src: "/images/bees/bumblebee.jpg",
+        src: "/images/pollination/mango-bloom-pollination.jpg",
         alt: "Furry bumblebee actively buzz-pollinating a flower",
         caption: "A bumblebee (Bombus) executing rapid flight-muscle vibration ('buzz pollination') on a flower inside a commercial polytunnel.",
       },
@@ -1607,7 +1607,7 @@ When you hold a jar of verified, traceable honey in your hands, you hold the pur
 
 Peak flowering in a polytunnel or glasshouse is a striking sight, but high flower density doesn't automatically translate to a high-grade harvest. Unpollinated or unevenly visited blooms consume vital plant energy without producing market-ready fruit. Maximizing Class I yields within your crop's natural capacity requires site-specific intervention: enter precision pollination powered by **BeeYield™**.
 
-![Furry bumblebee executing rapid flight-muscle vibration ('buzz pollination') on flower](/images/bees/bumblebee.jpg)
+![Furry bumblebee executing rapid flight-muscle vibration ('buzz pollination') on flower](/images/pollination/mango-bloom-pollination.jpg)
 
 Whether cultivating everbearing strawberries on elevated tabletop gutters or managing dense cane blackberry rows under covered high tunnels, commercial berry producers operate under razor-thin margins. Misshapen berries, hollow centers, dull coloring, and staggered ripening can decimate farm gate profitability. At BeeYield, our mission is to transform the unpredictable biological engine of pollination into a measurable, verifiable, and optimized agronomic asset.
 
@@ -1737,7 +1737,7 @@ Don't leave your harvest to chance. Partner with BeeYield™ to deploy Apisense 
         caption: "Close-up of mango panicle showing thousands of florets requiring cross-flower bee visits to trigger fertilization.",
       },
       {
-        src: "/images/story/2025-iot-pivot.jpg",
+        src: "/images/pollination/beeyield-apisense-deployment.png",
         alt: "BeeYield IoT deployment in Kenya apiary",
         caption: "BeeYield field team installing real-time solar-powered acoustic monitoring devices in an active orchard apiary.",
       },
@@ -1837,12 +1837,12 @@ At BeeYield, we believe every flower deserves the chance to be pollinated by a s
         caption: "Pea-sized mango fruitlets successfully setting on a panicle following thorough bee pollination in Makueni.",
       },
       {
-        src: "/images/bees/western-honey-bee.jpg",
+        src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Western Honey Bee (Apis mellifera)",
         caption: "Western Honey Bee (Apis mellifera) — the primary pollinator delivering $18B in annual value to African agriculture.",
       },
       {
-        src: "/images/bees/bumblebee.jpg",
+        src: "/images/pollination/mango-bloom-pollination.jpg",
         alt: "Bumblebee buzz pollinator",
         caption: "Bumblebee (Bombus) executing sonication to release tightly held pollen from flower anthers.",
       },
@@ -1904,7 +1904,7 @@ According to **Timothy Nduva, CEO of BeeYield**, precision pollination technolog
 
 Without pollination, many crops would not be able to produce fruit, vegetables, or seeds. Insect pollinators, such as bees, butterflies, and moths, transfer pollen from the male part of a plant to the female part, allowing the plant to produce seeds or fruit. 
 
-![Western Honey Bee (Apis mellifera) transferring pollen across flowering blossom](/images/bees/western-honey-bee.jpg)
+![Western Honey Bee (Apis mellifera) transferring pollen across flowering blossom](/images/story/apisense-bees-closeup-2.png)
 
 This process ensures that the plant can reproduce and continue to produce crops in future growing seasons. Pollinators are estimated to contribute to the production of around **75% of the world’s food crops**.
 
@@ -1919,7 +1919,7 @@ When adequate pollinator populations are present during bloom:
 
 Pollination can increase the **size, shape, and colour of fruit**, as well as improve their **taste and nutritional value**. This is particularly important for crops that are sold in markets or exported, as high-quality produce commands a higher price. In short, pollinators are essential for crop yield and can help to ensure that the food we produce is of high quality and nutritional value.
 
-![Bumblebee executing buzz pollination to release tightly held pollen from flower anthers](/images/bees/bumblebee.jpg)
+![Bumblebee executing buzz pollination to release tightly held pollen from flower anthers](/images/pollination/mango-bloom-pollination.jpg)
 
 ### How Complete Pollination Dictates Commercial Packout:
 1. **Auxin & Hormone Secretion**: Fully fertilized seeds secrete plant hormones that stimulate surrounding flesh cells to expand evenly.
@@ -1935,7 +1935,7 @@ According to the **Food and Agriculture Organization of the United Nations (FAO)
 
 For example, a study in California found that almonds, which rely almost entirely on honeybee pollination, had a **yield increase of 25% due to pollination**.
 
-![Indigenous African Stingless Bee (Meliponula) navigating dense inner blossoms](/images/bees/stingless-bee.jpg)
+![Indigenous African Stingless Bee (Meliponula) navigating dense inner blossoms](/images/story/apisense-bees-cluster-1.png)
 
 As wild pollinator populations continue to decline due to unchecked pesticide usage, habitat destruction, and climate volatility, relying on wild pollinators alone is an unmanageable risk for modern agribusiness.
 
@@ -1955,7 +1955,7 @@ Faced with declining wild bee counts, some farming systems have attempted artifi
 
 BeeYield's journey began with our founder and CEO, **Timothy Nduva**. A graduate of Strathmore University in Finance, Marketing, and Information Technology, Timothy started as a passionate beekeeper in **Kibwezi, Makueni County, Kenya**.
 
-![BeeYield field team installing acoustic IoT monitoring in 2025 apiary pivot](/images/story/2025-iot-pivot.jpg)
+![BeeYield field team installing acoustic IoT monitoring in 2025 apiary pivot](/images/pollination/beeyield-apisense-deployment.png)
 
 In **2025**, a severe crisis hit: agrochemical spraying on neighboring farms caused catastrophic bee mortality across our apiaries. Faced with the choice between quitting or innovating, Timothy chose to protect the bees. That moment marked the birth of BeeYield's precision apiculture model.
 
@@ -1997,7 +1997,7 @@ Across extensive commercial trials in Kenya, our precision pollination deploymen
 
 ![Heavy fruit set on commercial citrus trees following synchronized pollinator stocking](/images/pollination/orange-tree-heavy-fruiting.jpg)
 
-![Commercial sunflower pollination block in Kenya](/images/sunflower_case.png)
+![Commercial sunflower pollination block in Kenya](/images/pollination/orchard-panorama-mango-citrus-baobab.jpg)
 
 ---
 
@@ -2064,7 +2064,7 @@ Are you a commercial grower seeking to increase Class I fruit packout, maximize 
         caption: "BeeYield Apisense sensor inserted into comb frames, measuring thermal regulation and acoustic activity.",
       },
       {
-        src: "/images/bees/western-honey-bee.jpg",
+        src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Western honeybee worker forager on flower",
         caption: "Worker bees from strong colonies forage systematically across rows, carrying high pollen loads directly to receptive stigmas.",
       },
@@ -2134,7 +2134,7 @@ Deploying fewer, stronger hives delivers measurable operational cost savings:
 | **Orchard Placement Footprint** | Crowded rows, high rental fees | Compact placement, lower logistics cost |
 | **Commercial Packout Uplift** | Inconsistent, variable fruit set | +25% to +35% uniform fruit set |
 
-![Worker bees from strong colonies forage systematically across rows](/images/bees/western-honey-bee.jpg)
+![Worker bees from strong colonies forage systematically across rows](/images/story/apisense-bees-closeup-2.png)
 
 ---
 
@@ -2192,7 +2192,7 @@ When you contract pollination services with BeeYield, our service level agreemen
         caption: "External Apisense IoT device processing acoustic audio feeds and transmitting distress alerts to the cloud.",
       },
       {
-        src: "/images/bees/western-honey-bee.jpg",
+        src: "/images/story/apisense-bees-closeup-2.png",
         alt: "Western honey bee on flower",
         caption: "Healthy worker honey bee: unparasitized bees develop large fat bodies and high vitellogenin levels essential for colony wintering.",
       },
@@ -2502,7 +2502,7 @@ By combining proven cultural practices, thoughtful miticide rotation, and **BeeY
         caption: "Ruggedized solar IoT gateway transmitting real-time hive health and microclimate data across farming acreage.",
       },
       {
-        src: "/images/story/2025-iot-pivot.jpg",
+        src: "/images/pollination/beeyield-apisense-deployment.png",
         alt: "BeeYield 2025 IoT apiary pivot in Kenya",
         caption: "BeeYield field team installing real-time acoustic monitoring hardware following the 2025 pesticide crisis in Kibwezi.",
       },
@@ -2547,7 +2547,7 @@ In Africa alone, **bee pollination contributes roughly $18 billion annually** to
 
 We treat irrigation canals, electrical grids, and cold storage facilities as critical infrastructure because modern farming cannot function without them. **Pollination is no different.**
 
-![BeeYield field team installing real-time acoustic monitoring hardware](/images/story/2025-iot-pivot.jpg)
+![BeeYield field team installing real-time acoustic monitoring hardware](/images/pollination/beeyield-apisense-deployment.png)
 
 Without insect pollination, billions of dollars spent on hybrid seeds, drip fertigation, organic fertilizers, and canopy pruning yield hollow, misshapen, or stunted harvests. Precision pollination turns this erratic biological variable into an optimized, predictable production asset.
 

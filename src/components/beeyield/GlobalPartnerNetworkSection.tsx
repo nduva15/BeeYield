@@ -4,7 +4,7 @@ import {
   Globe2, Users, GraduationCap, Handshake, ArrowRight,
   Microscope, Satellite, BrainCircuit, ThermometerSun, Check
 } from "lucide-react";
-import RESEARCH_LAB from "@/assets/bee-research-lab.jpg";
+const RESEARCH_LAB = "/images/pollination/apisense-sensor-comb-inspection.png";
 
 /**
  * "Building a global understanding of pollinators" — BeeYield's partner network.

@@ -46,9 +46,9 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Expansion of sunflower for oil production in Arid regions requires robust, drought-tolerant pollinator management.",
     economicImpact: "Seed set is directly correlated to bee visits; adequate pollination can double oil yield per acre.",
     estimatedMarketValueUsdBn: 2.4,
-    image: "/images/sunflower_case.png",
+    image: "/images/pollination/citrus-mango-intercrop.jpg",
     galleryImages: [
-      "/images/sunflower_case.png",
+      "/images/pollination/citrus-mango-intercrop.jpg",
       "/images/pollination/gateway-solar-node.png",
     ],
   },
@@ -62,9 +62,9 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Expansion of sunflower for oil production in Arid regions requires robust, drought-tolerant pollinator management.",
     economicImpact: "Seed set is directly correlated to bee visits; adequate pollination can double oil yield per acre.",
     estimatedMarketValueUsdBn: 2.4,
-    image: "/images/sunflower_case.png",
+    image: "/images/pollination/citrus-mango-intercrop.jpg",
     galleryImages: [
-      "/images/sunflower_case.png",
+      "/images/pollination/citrus-mango-intercrop.jpg",
       "/images/pollination/gateway-solar-node.png",
     ],
   },
@@ -111,7 +111,7 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     galleryImages: [
       "/images/pollination/citrus-mango-intercrop.jpg",
       "/images/pollination/mango-orange-farm-wide.jpg",
-      "/images/land_case.png",
+      "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg",
     ],
   },
   "Beans": {
@@ -124,9 +124,9 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Shift towards high-value export varieties necessitates reliable pollination services.",
     economicImpact: "Increases pod fill and seed quality, essential for both consumption and seed production.",
     estimatedMarketValueUsdBn: 1.8,
-    image: "/images/beans_case.png",
+    image: "/images/pollination/maize-vegetable-intercrop-drip.jpg",
     galleryImages: [
-      "/images/beans_case.png",
+      "/images/pollination/maize-vegetable-intercrop-drip.jpg",
       "/images/pollination/maize-vegetable-intercrop-drip.jpg",
     ],
   },
@@ -189,7 +189,7 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Greenhouse automation integration with biological pollinators is the future of intensive farming.",
     economicImpact: "Essential for fruit set in enclosed environments; directly determines yield per square meter.",
     estimatedMarketValueUsdBn: 2.9,
-    image: "/images/onion-plantation.png",
+    image: "/images/pollination/maize-horticulture-field-panoramic.jpg",
   },
   "Onions": {
     cropName: "Onions",
@@ -201,7 +201,7 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Rising demand for hybrid onion seed requires technical pollination mastery.",
     economicImpact: "The primary factor determining seed yield; unpollinated flowers produce no seed.",
     estimatedMarketValueUsdBn: 1.4,
-    image: "/images/onion-plantation.png",
+    image: "/images/pollination/maize-horticulture-field-panoramic.jpg",
   },
   "Sisal": {
     cropName: "Sisal",
@@ -213,7 +213,7 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
     regionalTrends2026: "Sustainable fiber production is increasingly valued, with pollinators playing a key ecosystem role.",
     economicImpact: "Supports the biodiversity necessary for sustainable large-scale plantation management.",
     estimatedMarketValueUsdBn: 0.8,
-    image: "/images/land_case.png",
+    image: "/images/pollination/orchard-panorama-mango-citrus-baobab.jpg",
   },
   "Vegetables": {
     cropName: "Vegetables",
@@ -230,7 +230,7 @@ export const beePollinationData: Record<string, PollinationCropDetail> = {
       "/images/pollination/maize-vegetable-intercrop-drip.jpg",
       "/images/pollination/citrus-papaya-intercrop.jpg",
       "/images/pollination/citrus-papaya-orchard-rows.jpg",
-      "/images/onion-plantation.png",
+      "/images/pollination/maize-horticulture-field-panoramic.jpg",
     ],
   },
 };
