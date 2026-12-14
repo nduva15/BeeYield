@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/accordion";
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
-import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
 
 const PollinationServices = () => {
     return (
@@ -584,12 +583,6 @@ const PollinationServices = () => {
                     </div>
                 </div>
             </section>
-
-            {/* ── 4. TECHNOLOGY ── */}
-            <DashboardScreenshots
-                variant="home"
-                intro="Through our official partnership with Apisense, in-hive sensor data and in-land PLIP data come together in one BeeYield Dashboard."
-            />
 
             {/* ── 5. HOW WE DRIVE VALUE ── */}
             {/* New Stats Section - Matching User Request */}
