@@ -11,7 +11,6 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import SEO from "@/components/SEO";
 import { BeeMathGraphic } from "@/components/pollination/BeeMathGraphic";
 import { DashboardScreenshots } from "@/components/pollination/DashboardScreenshots";
-import HealthToPollinationShowcase from "@/components/pollination/HealthToPollinationShowcase";
 
 import LOGO from "@/assets/Logo.png";
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
@@ -281,7 +280,6 @@ const PrecisionPollination = () => {
       />
 
       {/* ═══ 4-MODALITY BEE HEALTH -> POLLINATION EPU SIMULATOR ═══ */}
-      <HealthToPollinationShowcase />
 
       {/* ═══ 4. USP ═══ */}
       <section className="py-24 bg-[#FAFAF8] border-y border-neutral-200/60">
