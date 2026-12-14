@@ -93,23 +93,41 @@ const PrecisionPollination = () => {
   return (
     <BeeYieldPageShell className="bg-background text-foreground">
       <SEO
-        title="Precision Pollination & Hives Per Acre Model | In-Hive Pollination"
-        description="Maximize commercial crop yields with BeeYield precision pollination. Data-driven hives per acre models, in-hive pollination monitoring, and expert apiary management protecting bees."
-        keywords="precision pollination, hives per acre model, in hive pollination, bees, apiary, protecting bees, in land pollination, smart hive sensors, commercial orchard pollination, bee colony strength"
+        title="Precision Pollination & Frames-Per-Acre Model"
+        description="Stop renting blind hive boxes. BeeYield verifies active frames per acre with 24/7 in-hive sensors so Kenyan farms get stronger pollination and 9–18% higher yields."
+        keywords="precision pollination Kenya, frames per acre model, hives per acre, in-hive sensors, Apisense VitalSensor, commercial orchard pollination, BeeYield"
         url="/precision-pollination"
         image="/images/pollination/gateway-solar-node.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Precision Pollination", path: "/precision-pollination" },
+        ]}
+        faqs={[
+          {
+            question: "Why does counting frames per acre work better than counting hive boxes?",
+            answer: "A strong 16-frame colony delivers roughly 30% more foraging bees than two weak 8-frame hives. Measuring active frames of bees and brood guarantees real pollination power on your crop."
+          },
+          {
+            question: "What do BeeYield's in-hive sensors measure during bloom?",
+            answer: "Each connected hive tracks brood temperature (optimal 34–36 °C), humidity, colony weight, sound patterns, GPS location, and theft/movement alerts so weak or stressed hives are fixed immediately."
+          },
+          {
+            question: "How does BeeYield reduce the 27.2% seasonal colony loss rate in Kenya?",
+            answer: "Continuous sensor alerts combined with BeeVision photo checks and Ceba AI catch Varroa mites, swarming, robbing, and brood stress weeks before a colony collapses."
+          }
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
-          "name": "BeeYield Precision Pollination & Hives Per Acre Service",
+          "name": "BeeYield Precision Pollination & Frames-Per-Acre Service",
           "serviceType": "Precision Pollination & In-Hive Agricultural Monitoring",
-          "description": "Commercial precision pollination deploying verified hives per acre models, acoustic in-hive monitoring, and real-time foraging data while protecting bees and apiary health.",
+          "description": "Commercial precision pollination deploying verified frames-per-acre models, acoustic and thermal in-hive monitoring, and real-time foraging data while protecting bees.",
           "provider": {
             "@type": "Organization",
             "name": "BeeYield",
-            "url": "https://beeyield.com"
+            "url": "https://www.beeyield.com"
           },
-          "areaServed": "Kenya"
+          "areaServed": ["Kenya", "East Africa"]
         }}
       />
 
@@ -128,8 +146,8 @@ const PrecisionPollination = () => {
             <motion.h1 initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }} className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
               Precision <span className="text-beeyield-green">Pollination</span>
             </motion.h1>
-            <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto">
-              Accountability. Actionable data. And a commitment to the strongest bees available for your orchards.
+            <motion.p data-aeo-summary="true" initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }} className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed mb-10 max-w-2xl mx-auto">
+              Simple idea: pay for active, healthy bees—not empty wooden boxes. We count live frames per acre and monitor every colony with in-hive sensors so your flowers get pollinated on time.
             </motion.p>
             <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
               <Button size="lg" className="h-14 px-10 bg-beeyield-green text-white font-bold text-xs rounded-2xl hover:bg-beeyield-green-dark transition-all shadow-xl shadow-beeyield-green/25" onClick={scrollToForm}>

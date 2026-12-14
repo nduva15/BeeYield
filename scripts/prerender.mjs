@@ -14,12 +14,32 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'dist');
-const ROUTES = [
-    '/', '/about', '/ourstory', '/team', '/careers', '/impact', '/esg', '/tools',
-    '/pollination-services', '/precision-pollination', '/pollination-solutions',
-    '/in-land-pollination', '/crops-we-pollinate', '/honey', '/shop', '/learn', '/blogs',
+const BLOG_POSTS_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', 'src', 'data', 'blogPosts.ts');
+const STATIC_ROUTES = [
+    '/', '/about', '/our-story', '/team', '/careers', '/impact', '/esg', '/technology', '/tools',
+    '/pollination-services', '/precision-pollination', '/pollination-solutions', '/partners',
+    '/in-land-pollination', '/crops-we-pollinate', '/pollination-request', '/honey', '/shop', '/blogs',
     '/contact', '/traceability', '/diseases', '/media', '/panda-miti', '/privacy', '/terms',
 ];
+
+async function resolveAllRoutes() {
+    const routes = [...STATIC_ROUTES];
+    try {
+        const raw = await fs.readFile(BLOG_POSTS_PATH, 'utf8');
+        const matches = raw.matchAll(/slug:\s*["']([a-z0-9-]+)["']/g);
+        const seen = new Set(routes);
+        for (const m of matches) {
+            const blogRoute = `/blogs/${m[1]}`;
+            if (!seen.has(blogRoute)) {
+                seen.add(blogRoute);
+                routes.push(blogRoute);
+            }
+        }
+    } catch (e) {
+        console.warn('[prerender] could not read blog slugs, using static routes only:', e.message);
+    }
+    return routes;
+}
 const MIME = {
     '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json',
     '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.svg': 'image/svg+xml',
@@ -97,8 +117,9 @@ async function main() {
 
         browser = await launchBrowser(puppeteer);
 
+        const routes = await resolveAllRoutes();
         let ok = 0;
-        for (const route of ROUTES) {
+        for (const route of routes) {
             const page = await browser.newPage();
             try {
                 await page.goto(base + route, { waitUntil: 'networkidle2', timeout: 20000 });
@@ -119,7 +140,7 @@ async function main() {
                 await page.close().catch(() => { });
             }
         }
-        console.log(`[prerender] done: ${ok}/${ROUTES.length} routes`);
+        console.log(`[prerender] done: ${ok}/${routes.length} routes`);
     } finally {
         if (browser) await browser.close().catch(() => { });
         server.close();

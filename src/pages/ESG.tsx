@@ -219,11 +219,21 @@ const ESG = () => {
   return (
     <BeeYieldPageShell className="bg-white">
       <SEO
-        title="2026 ESG Report & Commitments to the Future | BeeYield"
-        description="Explore BeeYield's 2026 ESG framework and future commitments across 8 UN SDGs: 184+ managed hives, 21 live partner IoT devices, 105+ pollinated acres in Makueni County, 2,500+ Panda Miti trees planted, and our 50/50 harvest rule."
-        keywords="BeeYield ESG report, ESG commitments Kenya, UN SDGs beekeeping, Panda Miti reforestation, precision pollination ESG, 50/50 honey harvest, Makueni County"
+        title="2026 ESG Report & UN SDG Commitments"
+        description="See how BeeYield backs every ESG promise with real Makueni field data: 184+ hives, 21 live IoT devices, 105+ pollinated acres, 2,500+ native trees, and the 50/50 honey rule."
+        keywords="BeeYield ESG report, UN SDGs Kenya agriculture, pollinator conservation ESG, 50/50 honey rule, Project Panda Miti carbon sequestration"
         url="/esg"
         image="/images/story/apisense-bees-cluster-2.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "ESG & Commitments", path: "/esg" },
+        ]}
+        faqs={[
+          {
+            question: "How does BeeYield verify its Environmental, Social, and Governance (ESG) metrics?",
+            answer: "Every BeeYield ESG figure ties directly to logged field records: 184+ managed hives, 21 live IoT sensors, 423 QR-traced honey batches under the 50/50 harvest rule, 105+ pollinated acres, and 2,500+ planted native trees in Makueni County."
+          }
+        ]}
       />
 
       {/* ═══ HERO ═══ */}
@@ -240,11 +250,8 @@ const ESG = () => {
               ESG &amp; Our{" "}
               <span className="text-beeyield-green">Commitments</span>
             </h1>
-            <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto leading-relaxed mb-10">
-              Every Environmental, Social, and Governance commitment at BeeYield
-              is grounded in verifiable field records from 21 live partner IoT
-              devices, {hiveCount} managed hives, 105+ pollinated acres, and
-              2,500+ native trees planted across Makueni County, Kenya.
+            <p data-aeo-summary="true" className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto leading-relaxed mb-10">
+              No empty green claims. Every BeeYield ESG goal is backed by real field proof from 21 live IoT sensors, {hiveCount} managed hives, 105+ pollinated acres, and 2,500+ native trees planted in Makueni County, Kenya.
             </p>
 
             <div className="flex flex-wrap justify-center gap-4">

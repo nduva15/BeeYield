@@ -326,11 +326,21 @@ export default function PandaMitiPage() {
   return (
     <BeeYieldPageShell>
       <SEO
-        title="Project Panda Miti | Problem, Solution, Tech & 45,000-Tree Impact in Makueni"
-        description="Project Panda Miti restores 45,000 native bee-forage trees across Kibwezi and Makueni County, Kenya—solving dry-season bee famine and heat stress with data-backed agroforestry. 2,500+ trees planted."
-        keywords="Project Panda Miti, Kibwezi reforestation, Makueni County trees, bee forage trees Kenya, Acacia tortilis, Melia volkensii, Apisense data, PLIP pollination, BeeYield"
+        title="Project Panda Miti — Planting 45,000 Native Bee Trees"
+        description="Ending dry-season bee famine and heat stress in Makueni County, Kenya by planting 45,000 drought-hardy native bee-forage trees (2,500+ planted, ~3.0 t CO2/yr)."
+        keywords="Project Panda Miti, planting bee forage trees Kenya, Makueni County reforestation, Acacia tortilis, Melia volkensii, dryland agroforestry, BeeYield"
         url="/panda-miti"
         image="/images/apiary/beeyield-apiary-04.jpg"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Project Panda Miti", path: "/panda-miti" },
+        ]}
+        faqs={[
+          {
+            question: "What problem does Project Panda Miti solve?",
+            answer: "Deforestation and long dry seasons in Makueni County leave bees without shade or nectar, triggering colony starvation and absconding. Project Panda Miti plants 45,000 drought-hardy native trees (2,500+ planted so far) to restore year-round forage and cool apiaries."
+          }
+        ]}
       />
 
       {/* Hero Section */}
@@ -353,13 +363,9 @@ export default function PandaMitiPage() {
             Bees, Soil &amp; Farms
           </h1>
 
-          <p className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
-            <em>Panda Miti</em> (&ldquo;Plant Trees&rdquo; in Swahili) is
-            BeeYield&apos;s dryland reforestation program in{" "}
-            <strong className="text-neutral-900">Makueni County</strong>. We pair
-            drought-hardy indigenous flowering canopies with live hive data
-            and 50/50 ethical honey commerce to end dry-season bee starvation and
-            cool overheated apiaries.
+          <p data-aeo-summary="true" className="text-lg md:text-xl text-neutral-600 font-normal max-w-3xl mx-auto mb-8 leading-relaxed">
+            <em>Panda Miti</em> (&ldquo;Plant Trees&rdquo; in Swahili) solves dry-season bee hunger and heat stress in{" "}
+            <strong className="text-neutral-900">Makueni County, Kenya</strong>. We plant drought-hardy native flowering trees around farms and apiaries so bees have shade and nectar all year.
           </p>
 
           {/* Section Jump Links */}

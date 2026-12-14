@@ -255,11 +255,25 @@ const OurStory = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
-        title="Our Story | Protecting Bees, Precision Pollination & Apiary Heritage"
-        description="From 4 hives to Africa's precision pollination pioneer. How BeeYield built its apiary network, engineered the hives per acre model, and dedicated its mission to protecting bees."
-        keywords="protecting bees, precision pollination, hives per acre model, bees, apiary, in hive pollination, in land pollination, BeeYield story, Timothy Nduva, Kenya beekeeping history"
+        title="Our Story — From 4 Hives in Kibwezi to 184+ Connected Colonies"
+        description="Founded in Dec 2020 by Timothy, Agatha & Carole Nduva with 4 inherited hives in Kibwezi, Kenya. Now 184+ hives, 21 live IoT sensors, 105+ pollinated acres, and 843 kg traceable honey."
+        keywords="BeeYield story, Timothy Nduva, Kibwezi Makueni beekeeping, Kenyan precision pollination startup, 50/50 ethical honey harvest, protecting African bees"
         url="/our-story"
         image="/images/story/deployed-hive-antenna-1.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Our Story", path: "/our-story" },
+        ]}
+        faqs={[
+          {
+            question: "Who founded BeeYield and when did it start?",
+            answer: "BeeYield was founded in December 2020 in Kibwezi, Makueni County, Kenya by Timothy Nduva, Agatha Nduva, and Carole Nduva—starting with just 4 inherited hives on half an acre."
+          },
+          {
+            question: "How big is BeeYield today?",
+            answer: "Between 2020 and 2026, BeeYield grew from 4 hives to 184+ managed Langstroth hives, 21 live IoT units (20 Apisense + 1 PLIP), 105+ pollinated farm acres, 843 kg of QR-traceable raw honey (423 batches), and 2,500+ native Panda Miti trees planted."
+          }
+        ]}
       />
       {/* ═══════════════════════════════════════════════════════════════
           1. HERO — The Story Behind BeeYield
@@ -289,9 +303,8 @@ const OurStory = () => {
               <h1 className="mb-6 text-4xl font-extrabold tracking-tight text-foreground sm:text-5xl lg:text-6xl leading-[1.05]">
                 The Story Behind <span className="text-primary">BeeYield</span>
               </h1>
-              <p className="text-lg text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
-                BeeYield started as a small business selling honey. Today we are a precision pollination company
-                working with beekeepers and farmers in Kenya.
+              <p data-aeo-summary="true" className="text-lg text-muted-foreground sm:text-xl max-w-2xl mx-auto lg:mx-0 leading-relaxed mb-8">
+                We started in December 2020 with 4 inherited hives in Kibwezi, Kenya, selling raw honey jar by jar. Today we run 184+ hives and 21 live IoT sensors to boost farm yields and protect African honey bees.
               </p>
               <div className="flex flex-wrap gap-3 justify-center lg:justify-start">
                 {[

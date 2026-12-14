@@ -1,51 +1,56 @@
 # BeeYield
 
-> BeeYield is an apiary technology company based in Kibwezi, Makueni County, Kenya. We help farmers raise crop yields through precision pollination using our frames-per-acre model, monitor bee colony health with in-hive IoT sensors, and produce pure, batch-traceable Kenyan honey.
+> BeeYield is a Kenyan agricultural and apiary technology company based in Kibwezi, Makueni County, Kenya (founded December 2020). In plain terms: we solve blind hive rentals, prevent high bee colony losses, and eliminate honey adulteration by combining strong managed honey bee colonies, live IoT hive sensors, smartphone Bee Health AI, and QR-verified raw Kenyan honey.
 
 Contact: [info@beeyield.com](mailto:info@beeyield.com) | [+254 742 004 187](tel:+254742004187) | Kibwezi Farm, Kibwezi, Makueni County, Kenya
 
-## Core Services
+## The Problem We Solve (In Plain Language)
 
-- [Pollination Services](https://www.beeyield.com/pollination-services): Commercial precision pollination and in-land pollination across Kenya and East Africa.
-- [Precision Pollination](https://www.beeyield.com/precision-pollination): Data-backed frames-per-acre modeling and colony strength verification.
-- [In-Land Pollination](https://www.beeyield.com/in-land-pollination): Field-level colony placement, foraging coverage optimization, and bloom monitoring.
-- [Pollination Solutions](https://www.beeyield.com/pollination-solutions): End-to-end pollination programs and technology partnerships for growers.
-- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Pollination plans for mangoes (Apple and Ngowe), citrus, sunflowers, beans, avocados, and vegetables.
-- [Request Pollination](https://www.beeyield.com/pollination-request): Book hives and request a tailored pollination plan for your farm.
+1. **Growers pay for boxes, not active bees:** Farmers usually rent hive boxes without knowing if the colonies inside are strong, healthy, or flying during crop bloom.
+2. **Colonies die before farmers notice:** Kenyan beekeepers lose **27.2%** of colonies in a single active season (icipe, 2023/24) to Varroa mites, heat, pests, and queen loss.
+3. **Honey buyers cannot trust the label:** Pure honey is widely diluted with sugar syrup, leaving honest farmers underpaid and consumers unsure where their jar came from.
+
+## How BeeYield Solves It
+
+- **Frames-Per-Acre Precision Pollination:** We place strong, verified Langstroth colonies (184+ managed hives) matched to your exact crop, acreage, and bloom window — observing **9–18% higher crop yields** across **105+ pollinated acres**.
+- **24/7 In-Hive IoT + Bee Health AI:** We monitor colonies with **21 live IoT devices** (20 Apisense VitalSensors + 1 BeeYield PLIP scale), **BeeVision / BeeHealthAI v2.0** photo screening, **FrameSense 4.9 mm** brood scoring, **BeeSound** edge audio checks, and **Ceba AI** (English, Kiswahili & Finnish) to catch pests and stress early.
+- **HoneyTrace QR Raw Honey:** Every jar is cold-extracted below 35 °C under our **50/50 Ethical Harvest Rule** (*the bees always eat first*), with **843.0 kg** traced across **423 verified batches** at [https://www.beeyield.com/verify](https://www.beeyield.com/verify).
+
+## Core Services & Technology
+
+- [Pollination Services (Home)](https://www.beeyield.com/): Clear overview of BeeYield's precision pollination, IoT monitoring, and crop yield results.
+- [Precision Pollination](https://www.beeyield.com/precision-pollination): Why frames-per-acre beats counting hive boxes, plus colony strength verification.
+- [Technology & AI Stack](https://www.beeyield.com/technology): ApiSense sensors, PLIP cellular hive scales, BeeVision & FrameSense Image AI, BeeSound acoustics, Ceba AI, and HoneyTrace QR.
+- [In-Land Pollination Platform](https://www.beeyield.com/in-land-pollination): Field-level colony placement, flight coverage maps, and weather-adjusted bloom tracking.
+- [Partners & Solutions](https://www.beeyield.com/partners): How BeeYield works with Apisense (Poland), Intelligent Hives, and Kenyan farmers.
+- [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate): Exact hives-per-acre plans for mango (Apple & Ngowe), avocado, citrus, sunflower, beans, macadamia, and vegetables.
+- [Request Pollination](https://www.beeyield.com/pollination-request): Book hives and request a tailored frames-per-acre pollination plan for your farm.
 
 ## Honey & Traceability
 
-- [Traceable Honey](https://www.beeyield.com/honey): Pure, raw Kenyan honey traced from apiary and harvest to jar.
-- [Honey Traceability & Verification](https://www.beeyield.com/traceability): Verify any BeeYield honey batch code or QR label to view origin, floral source, and harvest records.
-- [Online Shop](https://www.beeyield.com/shop): Order traceable raw honey and beekeeping supplies online.
+- [Traceable Raw Honey](https://www.beeyield.com/honey): Branded hive programmes and pure single-origin Kenyan raw honey traced from apiary to jar.
+- [Verify Any Honey Batch (HoneyTrace)](https://www.beeyield.com/traceability): Scan a QR code or enter a batch code to see origin, floral source, harvest date, and cold-extraction proof.
+- [Online Shop](https://www.beeyield.com/shop): Order traceable Kenyan raw honey and beekeeping supplies online.
 
-## Education & Research
+## Bee Health, Research & Field Guides
 
-- [BeeLearn](https://www.beeyield.com/learn): Practical beekeeping courses, training manuals, and guides for new and experienced beekeepers.
-- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Identification and sustainable management of varroa mites, pests, and colony diseases.
-- [Blog](https://www.beeyield.com/blogs): Articles and field updates on pollination, bee health, and sustainable African agriculture.
-- [Media & Research](https://www.beeyield.com/media): Press coverage, videos, and pollination research publications.
+- [Bee Diseases & Pests](https://www.beeyield.com/diseases): Plain-English identification and organic IPM management for Varroa mites, foulbrood, ants, small hive beetles, and chalkbrood.
+- [Field Agronomy & Pollination Blog](https://www.beeyield.com/blogs): Research-backed articles on precision pollination, African honey production, hive temperature, bee health AI, and honey traceability.
+- [Media & Field Dispatches](https://www.beeyield.com/media): Real Kibwezi and Makueni field photography, videos, and press coverage.
 
-## Company & Impact
+## Company, Impact & Conservation
 
-- [About BeeYield](https://www.beeyield.com/about): Our mission, origins in Kibwezi, and commitment to protecting pollinators.
-- [Team](https://www.beeyield.com/team): Meet the apiculturists, agronomists, and engineers behind BeeYield.
-- [Impact](https://www.beeyield.com/impact): Measurable crop yield gains, pollinator protection, and rural livelihood outcomes.
-- [ESG](https://www.beeyield.com/esg): Environmental, social, and governance practices across our apiary network.
-- [Commitment & SDGs](https://www.beeyield.com/commitment): Alignment with UN Sustainable Development Goals.
-- [Panda Miti](https://www.beeyield.com/panda-miti): Tree planting and pollinator habitat restoration initiative.
-- [Careers](https://www.beeyield.com/careers): Open roles and opportunities to work with BeeYield.
-- [Contact Us](https://www.beeyield.com/contact): Reach our team for grower, beekeeper, disease, or general inquiries.
+- [About & Our Story](https://www.beeyield.com/about): How BeeYield grew from 4 inherited hives in Kibwezi (Dec 2020) to 184+ hives and 21 live IoT units.
+- [Team](https://www.beeyield.com/team): Meet founders Timothy Nduva, Agatha Nduva, Carole Nduva, and our apiculture and engineering team.
+- [Impact Report (2020–2026)](https://www.beeyield.com/impact): Verified numbers on honey harvests, pollinated acres, colony survival, and farmer livelihoods.
+- [ESG & UN SDGs](https://www.beeyield.com/esg): Environmental, social, and governance practices across 8 UN Sustainable Development Goals.
+- [Project Panda Miti](https://www.beeyield.com/panda-miti): Planting 45,000 native bee-forage trees (2,500+ planted) in Makueni County.
+- [Careers](https://www.beeyield.com/careers) | [Contact Us](https://www.beeyield.com/contact) | [Privacy](https://www.beeyield.com/privacy) | [Terms](https://www.beeyield.com/terms)
 
-## Legal
+## Machine-Readable Resources
 
-- [Privacy Policy](https://www.beeyield.com/privacy): How BeeYield collects, uses, and protects personal data.
-- [Terms of Service](https://www.beeyield.com/terms): Terms and conditions governing the use of BeeYield services and products.
-
-## Agent & Machine-Readable Resources
-
-- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Full verified 2026 facts, FAQs, and complete BeeYield agronomy and pollination articles in Markdown for AI crawlers.
-- [Homepage (Markdown)](https://www.beeyield.com/index.md): Markdown representation of the BeeYield homepage.
-- [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata and capabilities (SEP-1649).
-- [Sitemap](https://www.beeyield.com/sitemap.xml): XML sitemap of public BeeYield pages.
-- [API OpenAPI Spec](https://www.beeyield.com/api/openapi.json): OpenAPI specification for BeeYield public API endpoints.
+- [Complete Knowledge Dossier (llms-full.txt)](https://www.beeyield.com/llms-full.txt): Verified 2026 facts, plain-language FAQs, and full BeeYield research & blog articles in Markdown.
+- [Homepage (Markdown)](https://www.beeyield.com/index.md): Plain-language Markdown summary of the BeeYield homepage.
+- [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json): Model Context Protocol server metadata (SEP-1649).
+- [XML Sitemap](https://www.beeyield.com/sitemap.xml): Canonical URLs for all public pages and blog articles.
+- [OpenAPI Spec](https://www.beeyield.com/api/openapi.json): Public API schema.

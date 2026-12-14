@@ -509,11 +509,29 @@ const Diseases = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
-                title="Colony Health Intelligence & Disease Detection | BeeYield"
-                description="Protecting honey bees through biological intelligence. BeeYield partners with Apisense, combining in-hive VitalSensor data with Ceba AI, bioacoustics, and satellite data for early detection of Foulbrood, Nosema, Chalkbrood, and Varroa."
-                keywords="BeeYield, Colony Health, Biological Intelligence, Colony Health Intelligence, Pollination Intelligence, VitalSensor, Ceba AI, protecting bees, bee disease detection, Varroa monitoring, foulbrood, Nosema, precision pollination"
+                title="Bee Diseases, Varroa & Early Colony Health AI"
+                description="Stop silent colony collapse. Spot Varroa mites, Foulbrood, Chalkbrood, Nosema, ants, and queen loss early using in-hive sensors, smartphone BeeVision AI, and organic IPM."
+                keywords="bee diseases Kenya, Varroa mite detection, foulbrood treatment, chalkbrood Nosema hive air, BeeHealthAI v2.0, Apisense VitalSensor, protecting honey bees Africa, BeeYield"
                 url="/diseases"
                 image="/images/diseases/hive-inspection-1.png"
+                breadcrumbs={[
+                    { name: "Home", path: "/" },
+                    { name: "Bee Diseases & Health", path: "/diseases" },
+                ]}
+                faqs={[
+                    {
+                        question: "Why do Kenyan beekeepers lose 27.2% of colonies each season?",
+                        answer: "Varroa mites, brood diseases (Foulbrood, Chalkbrood), safari ants, heat stress, and queen loss weaken colonies silently inside the hive—often weeks before a manual inspection catches the problem."
+                    },
+                    {
+                        question: "How does BeeYield detect bee diseases early?",
+                        answer: "BeeYield combines 24/7 Apisense in-hive sensors (temperature, humidity, gas/VOCs, sound), BeeVision smartphone photo screening, BeeSound acoustic checks, and COLOSS BEEBOOK 300-bee mite washes for early organic IPM action."
+                    },
+                    {
+                        question: "Does BeeYield use harsh synthetic chemicals during honey flow?",
+                        answer: "No. BeeYield follows honey-flow-safe organic IPM protocols (such as oxalic/formic acid or thymol only outside active supering, plus greased ant guards and comb rotation) to keep both bees and honey pure."
+                    }
+                ]}
             />
 
             {/* ═══════════════════════════════════════════════════════════════
@@ -551,15 +569,16 @@ const Diseases = () => {
                             transition={{ delay: 0.15 }}
                             className="text-lg md:text-2xl font-semibold text-neutral-800 mb-5 max-w-3xl mx-auto"
                         >
-                            Understanding biology before the outcome is visible.
+                            Spot hive pests and disease weeks before colonies collapse.
                         </motion.p>
                         <motion.p
+                            data-aeo-summary="true"
                             initial={{ opacity: 0, y: 20 }}
                             animate={{ opacity: 1, y: 0 }}
                             transition={{ delay: 0.2 }}
                             className="text-base md:text-xl text-muted-foreground leading-relaxed mb-10 max-w-3xl mx-auto"
                         >
-                            At <strong className="text-neutral-900">BeeYield</strong>, we combine in-hive biological signals, environmental and satellite data with AI to understand what is happening inside honey bee colonies, predict what comes next, and help beekeepers protect their bees earlier.
+                            <strong className="text-neutral-900">BeeYield</strong> pairs in-hive sensors, phone photo &amp; sound AI, and local weather data so beekeepers catch Varroa mites, Foulbrood, Chalkbrood, and queen loss early—saving hives before harvest is lost.
                         </motion.p>
                         <motion.div
                             initial={{ opacity: 0, y: 20 }}

@@ -123,12 +123,23 @@ export function buildBlogPostSchema(post: BlogSchemaInput): object {
       },
       publisher: {
         "@type": "Organization",
+        "@id": `${SITE_ORIGIN}/#organization`,
         name: "BeeYield",
         url: `${SITE_ORIGIN}/`,
         logo: {
           "@type": "ImageObject",
           url: `${SITE_ORIGIN}/logo.png`,
         },
+      },
+      about: [
+        { "@type": "Thing", name: "Precision Pollination" },
+        { "@type": "Thing", name: "Honey Bee Health & Biosecurity" },
+        { "@type": "Thing", name: "East African Agriculture" },
+        { "@type": "Thing", name: "QR Honey Traceability" },
+      ],
+      speakable: {
+        "@type": "SpeakableSpecification",
+        cssSelector: ["h1", "[data-aeo-summary]"],
       },
       mainEntityOfPage: {
         "@type": "WebPage",

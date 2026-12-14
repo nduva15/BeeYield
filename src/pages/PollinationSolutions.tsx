@@ -97,16 +97,30 @@ const PollinationSolutions = () => {
   return (
     <BeeYieldPageShell className="pt-8 p-0">
       <SEO
-        title="Partners | BeeYield — Apisense, Intelligent Hives & Farmers"
-        description="Meet BeeYield's partners: Apisense for in-hive disease intelligence, Intelligent Hives for precision apiary hardware & scales, and Kenyan farmers powering resilient pollination."
-        keywords="BeeYield partners, Apisense, Intelligent Hives, Kenyan farmers, precision pollination, colony health, in-hive monitoring, hive data hardware"
+        title="Partners — Apisense, Intelligent Hives & Kenyan Farmers"
+        description="How BeeYield teams up with Apisense (in-hive disease sensors), Intelligent Hives (field hardware), and Kenyan farmers to protect bees and grow better harvests."
+        keywords="BeeYield partners, Apisense Kenya, Intelligent Hives, Kenyan farmers, precision pollination partners, smart beekeeping East Africa"
         url="/partners"
         image="/images/story/bee-colony-device-wide.jpg"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Partners", path: "/partners" },
+        ]}
+        faqs={[
+          {
+            question: "What is the BeeYield and Apisense partnership?",
+            answer: "Signed in June 2026, BeeYield is an official East African Global Field Partner of Apisense (Poland). Apisense supplies VitalSensor in-hive hardware and Biological Intelligence, while BeeYield deploys 20 Apisense devices in Kenyan hives alongside BeeYield's PLIP scale, Ceba AI, and HoneyTrace."
+          },
+          {
+            question: "How can farms, researchers, or hardware companies partner with BeeYield?",
+            answer: "Growers can host precision pollination colonies, researchers can co-validate bee health and crop yield studies in Makueni, and hardware or ESG partners can co-deploy IoT sensors and tree planting through our partner form."
+          }
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "WebPage",
           "name": "BeeYield Partners — Apisense, Intelligent Hives & Farmers",
-          "description": "BeeYield collaborates with Apisense, Intelligent Hives, and commercial and smallholder farmers to protect bee colonies and improve crop pollination."
+          "description": "BeeYield partners with Apisense, Intelligent Hives, and Kenyan farmers to protect honey bee colonies and deliver verified crop pollination."
         }}
       />
       {/* Partners Hero */}
@@ -120,8 +134,8 @@ const PollinationSolutions = () => {
           <h1 className="text-4xl md:text-6xl font-bold mb-6 tracking-tight leading-[1.08] text-neutral-900">
             Our <span className="text-[#1B9157]">Partners</span>
           </h1>
-          <p className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed max-w-3xl mx-auto mb-8">
-            We collaborate with leading sensing innovators, hardware engineers, and farming communities — uniting Apisense, Intelligent Hives, and Farmers to protect colonies and deliver measurable pollination.
+          <p data-aeo-summary="true" className="text-lg md:text-xl text-neutral-600 font-normal leading-relaxed max-w-3xl mx-auto mb-8">
+            Strong pollination takes a team. We pair Apisense's in-hive sensors, Intelligent Hives' field hardware, and local Kenyan farmers to keep bees healthy and raise real farm yields.
           </p>
           <div className="flex flex-wrap items-center justify-center gap-4">
             <Button

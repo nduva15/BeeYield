@@ -3,9 +3,43 @@ Content-Signal: search=yes, ai-input=yes, ai-train=no
 Allow: /
 Disallow: /admin
 Disallow: /admin-dashboard
+Disallow: /ceba
+Disallow: /beeyield-dashboard
+Disallow: /beeyield-ai
+Disallow: /assistant
+Disallow: /my-account
+Disallow: /buyer-dashboard
 Disallow: /shop-dashboard
 Disallow: /account-settings
+Disallow: /update-password
 Disallow: /auth
 Disallow: /auth/callback
+Disallow: /login
+Disallow: /signup
+Disallow: /beeyield-login
+
+# Explicitly welcome search & AI answer engines to public pages, blogs, and llms.txt
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: Claude-SearchBot
+Allow: /
+
+User-agent: Applebot
+Allow: /
 
 Sitemap: https://www.beeyield.com/sitemap.xml
+# AI Knowledge Directory: https://www.beeyield.com/llms.txt
+# Complete Knowledge Dossier: https://www.beeyield.com/llms-full.txt

@@ -58,10 +58,10 @@ const FeatureShowcaseSection = () => {
                         Gain time before the <span className="text-beeyield-green">swarm takes it away.</span>
                     </h2>
                     <p className="text-lg text-muted-foreground leading-relaxed">
-                        Peace of mind begins with knowledge and you'll gain it with the BeeYield Dashboard and AI-powered BeeYield PLIP devices. They help beekeepers act in advance: predicting swarms, analyzing colony condition, and saving hours of work during the season.
+                        Catch swarm signs, weak colonies, and weather delays early—without opening every box every day. BeeYield Dashboard and PLIP hive scales save hours of field travel and keep your colonies safe all season.
                     </p>
                     <p className="text-lg text-neutral-900 font-semibold mt-4">
-                        With BeeYield PLIP, you work calmer, smarter, more confidently — and your bees stay safer.
+                        Simple, live field visibility so you act before a colony fails.
                     </p>
                 </div>
 
@@ -258,22 +258,36 @@ const InLandPollination = () => {
     return (
         <BeeYieldPageShell className="bg-background text-foreground">
             <SEO
-                title="In-Land Pollination Platform & Apiary Insights | Protecting Bees"
-                description="BeeYield's in-land pollination platform pairs field mapping with in-hive data. Monitor bee activity, calculate optimal hives per acre, and protect bees across agricultural acreage."
-                keywords="in land pollination, precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, bee activity mapping, smart pollination platform Kenya, apiary management"
+                title="In-Land Pollination Platform & Live Field Coverage"
+                description="Track where bees fly across your farm, spot pollination cold spots early, and monitor hive weight and weather live with BeeYield's In-Land Pollination Platform."
+                keywords="in-land pollination, bee flight map, PLIP hive scale, orchard coverage mapping, precision pollination platform Kenya, BeeYield"
                 url="/in-land-pollination"
                 image="/images/beehub/apiary-lavender.jpg"
+                breadcrumbs={[
+                    { name: "Home", path: "/" },
+                    { name: "In-Land Pollination", path: "/in-land-pollination" },
+                ]}
+                faqs={[
+                    {
+                        question: "What is In-Land Pollination?",
+                        answer: "In-Land Pollination tracks bee flight coverage, weather flight windows, and hive weight across your actual orchard blocks so no corner of the farm is left under-pollinated."
+                    },
+                    {
+                        question: "What does the BeeYield PLIP device measure?",
+                        answer: "PLIP is BeeYield's cellular hive scale with 0.1 kg weight resolution, internal temperature and humidity, hive acoustics, and GPS—sending live data automatically to the BeeYield Dashboard."
+                    }
+                ]}
                 schema={{
                     "@context": "https://schema.org",
                     "@type": "SoftwareApplication",
                     "name": "BeeYield In-Land Pollination Platform",
                     "applicationCategory": "AgriculturalTechnologyApplication",
                     "operatingSystem": "Web, iOS, Android",
-                    "description": "In-land pollination platform delivering field coverage analytics, in-hive monitoring data, and hives per acre intelligence for commercial farmers and apiary managers.",
+                    "description": "In-land pollination platform delivering field coverage maps, live hive weight and weather windows, and frames-per-acre planning for farms and apiaries.",
                     "provider": {
                         "@type": "Organization",
                         "name": "BeeYield",
-                        "url": "https://beeyield.com"
+                        "url": "https://www.beeyield.com"
                     }
                 }}
             />

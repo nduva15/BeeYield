@@ -82,17 +82,27 @@ const PollinationRequest = () => {
   return (
     <BeeYieldPageShell className="min-h-screen py-20 p-0">
       <SEO
-        title="Request Precision Pollination | Calibrate Hives Per Acre"
-        description="Book commercial precision pollination services for your farm. Get custom hives per acre models, in-hive pollination monitoring, and professional apiary teams protecting bees."
-        keywords="precision pollination, hives per acre model, in hive pollination, in land pollination, bees, apiary, protecting bees, book pollination services, commercial crop pollination Kenya"
+        title="Request Pollination — Get Your Frames-Per-Acre Plan"
+        description="Book sensor-verified precision pollination for your Kenyan farm. Tell us your crop, acreage, and bloom date to get a custom frames-per-acre hive plan."
+        keywords="book pollination services Kenya, request beehives for farm, frames per acre calculator, mango avocado sunflower pollination quote, BeeYield"
         url="/pollination-request"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Request Pollination", path: "/pollination-request" },
+        ]}
+        faqs={[
+          {
+            question: "How far in advance should I book BeeYield pollination hives?",
+            answer: "Submit your crop, acreage, and expected bloom window 3 to 6 weeks before flowering so our team can inspect, grade, and stage strong colonies ready for 10–15% bloom delivery."
+          }
+        ]}
       />
       <div className="container mx-auto px-4">
         <div className="mx-auto max-w-3xl">
           <div className="mb-12 text-center">
-            <h1 className="mb-4 text-5xl font-bold">Request Pollination Service</h1>
-            <p className="text-xl text-muted-foreground">
-              Fill out the form below and our pollination experts will contact you to discuss your needs
+            <h1 className="mb-4 text-5xl font-bold">Book Precision Pollination</h1>
+            <p data-aeo-summary="true" className="text-xl text-muted-foreground">
+              Share your crop, farm size, and bloom dates. We will calculate the exact frames per acre you need and send a clear pollination plan.
             </p>
           </div>
 

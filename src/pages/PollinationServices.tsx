@@ -28,19 +28,42 @@ const PollinationServices = () => {
     return (
         <BeeYieldPageShell className="bg-background">
             <SEO
-                title="Your Partner in Pollination"
-                description="BeeYield delivers precision pollination and in-land pollination across East Africa. Data-backed hives per acre models and in-hive pollination monitoring protecting bees and boosting crop yields."
-                keywords="precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, commercial pollination services, bee colony health, crop yield optimization"
+                title="Precision Pollination & Traceable Honey"
+                description="Stop paying for empty hive boxes. BeeYield delivers sensor-verified precision pollination (9–18% crop yield lift), protects bee colonies with IoT & AI, and traces every jar of raw Kenyan honey."
+                keywords="precision pollination Kenya, frames per acre model, commercial pollination East Africa, smart beehive IoT sensors, bee health AI, raw traceable Kenyan honey, BeeYield Kibwezi"
                 url={typeof window !== "undefined" && window.location.pathname === "/pollination-services" ? "/pollination-services" : "/"}
                 image="/og-image.png"
+                breadcrumbs={[
+                    { name: "Home", path: "/" },
+                    { name: "Pollination Services", path: "/pollination-services" },
+                ]}
+                faqs={[
+                    {
+                        question: "What problem does BeeYield solve for farmers?",
+                        answer: "Most farmers rent wooden hive boxes without knowing if the bees inside are healthy, strong, or visiting flowers during bloom. BeeYield replaces box-counting with verified frames-per-acre pollination tracked by 24/7 in-hive sensors."
+                    },
+                    {
+                        question: "How much can precision pollination increase crop yields?",
+                        answer: "Across 105+ pollinated acres in Kenya (mangoes, citrus, sunflower, beans, and vegetables), BeeYield partner farms have observed 9–18% higher crop yields alongside verifiable colony activity reports."
+                    },
+                    {
+                        question: "How does BeeYield protect honey bee colonies?",
+                        answer: "BeeYield uses 20 Apisense VitalSensors, 1 PLIP cellular hive scale, smartphone BeeVision photo screening, BeeSound acoustic checks, and Ceba AI to spot Varroa mites, heat stress, swarming, and queen loss early."
+                    },
+                    {
+                        question: "How can I verify a jar of BeeYield raw honey?",
+                        answer: "Scan the QR code on the jar or enter the batch code at https://www.beeyield.com/traceability to see the Kibwezi apiary origin, floral source, harvest date, moisture reading (<18%), and cold-extraction record."
+                    }
+                ]}
                 schema={{
                     "@context": "https://schema.org",
                     "@type": "Service",
                     "name": "BeeYield Precision Pollination & In-Land Pollination",
-                    "description": "Professional in-land and in-hive pollination services, calculating exact hives per acre models while protecting bees and boosting commercial crop yields.",
+                    "description": "Sensor-verified precision pollination using the frames-per-acre model to boost farm yields by 9–18% while protecting honey bee colonies in Kenya and East Africa.",
                     "provider": {
                         "@type": "LocalBusiness",
                         "name": "BeeYield Kibwezi HQ",
+                        "url": "https://www.beeyield.com",
                         "telephone": "+254 742 004 187",
                         "email": "info@beeyield.com",
                         "address": {
@@ -50,39 +73,15 @@ const PollinationServices = () => {
                             "addressCountry": "KE"
                         }
                     },
-                    "areaServed": ["Kenya", "Africa", "Global"],
+                    "areaServed": ["Kenya", "East Africa"],
                     "hasOfferCatalog": {
                         "@type": "OfferCatalog",
                         "name": "Precision Pollination Solutions",
                         "itemListElement": [
-                            {
-                                "@type": "Offer",
-                                "itemOffered": {
-                                    "@type": "Service",
-                                    "name": "In-Hive Pollination Data"
-                                }
-                            },
-                            {
-                                "@type": "Offer",
-                                "itemOffered": {
-                                    "@type": "Service",
-                                    "name": "Hives Per Acre Modeling & Placement"
-                                }
-                            },
-                            {
-                                "@type": "Offer",
-                                "itemOffered": {
-                                    "@type": "Service",
-                                    "name": "In-Land Pollination Field Coverage"
-                                }
-                            },
-                            {
-                                "@type": "Offer",
-                                "itemOffered": {
-                                    "@type": "Service",
-                                    "name": "Apiary Management & Protecting Bees"
-                                }
-                            }
+                            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "Frames-Per-Acre Precision Pollination" } },
+                            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "24/7 In-Hive IoT Colony Health Monitoring" } },
+                            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "In-Land Flight Coverage & Bloom Tracking" } },
+                            { "@type": "Offer", "itemOffered": { "@type": "Service", "name": "QR-Traceable Raw Kenyan Honey" } }
                         ]
                     }
                 }}
@@ -126,8 +125,8 @@ const PollinationServices = () => {
                                 in <span className="text-[#1B9157]">Pollination.</span>
                             </h1>
 
-                            <p className="text-lg md:text-xl text-neutral-600 mb-10 max-w-xl leading-relaxed font-normal">
-                                Professional pollination records for every field. We don't just supply bees; we provide clear proof of hive activity and colony health using reliable sensor technology.
+                            <p data-aeo-summary="true" className="text-lg md:text-xl text-neutral-600 mb-10 max-w-xl leading-relaxed font-normal">
+                                Stronger bees. Bigger harvests. Proof you can see. We place healthy, sensor-tracked beehives on your farm so more flowers turn into fruit—and we keep every colony alive and traceable.
                             </p>
 
                             <div className="flex flex-col sm:flex-row gap-4 mb-12 w-full max-w-lg">
@@ -212,17 +211,17 @@ const PollinationServices = () => {
                                 The Main Problem
                             </div>
                             <h2 className="text-3xl sm:text-4xl lg:text-5xl font-bold text-neutral-900 tracking-tight leading-[1.1]">
-                                Growers pay for hive boxes —{" "}
-                                <span className="text-amber-700">without seeing what happens inside.</span>
+                                Farmers pay for hive boxes —{" "}
+                                <span className="text-amber-700">without knowing if the bees are working.</span>
                             </h2>
                         </div>
                         <div className="lg:col-span-5 space-y-4">
                             <p className="text-base sm:text-lg text-neutral-600 leading-relaxed font-medium">
-                                Traditional pollination contracts stop at delivery day. Counting wooden boxes on a trailer never tells you whether colonies are strong, whether bees are reaching every block of your farm, or whether disease is quietly weakening a hive.
+                                With normal hive rentals, you only see wooden boxes dropped at the edge of your farm. You cannot tell if the colonies are strong, if bees are reaching every row, or if pests are killing the hive mid-bloom.
                             </p>
                             <p className="text-sm font-bold text-neutral-900 flex items-center gap-2">
                                 <Clock className="w-4 h-4 text-amber-700 shrink-0" />
-                                Most pollination failures are only discovered weeks later — when harvest drops.
+                                By the time you see a poor harvest, the bloom window is already over.
                             </p>
                         </div>
                     </div>

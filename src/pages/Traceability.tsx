@@ -452,38 +452,42 @@ const Traceability = () => {
 
   return (
     <BeeYieldPageShell className="bg-background">
-      <SEO 
-        title="Honey Traceability & Apiary Records | Protecting Bees"
-        description="Track pure honey from hive to jar. Verify origin apiary sites, floral bloom forage, in-hive pollination health, and our commitment to protecting bees."
-        keywords="honey traceability, apiary, bees, protecting bees, in hive pollination, in land pollination, precision pollination, hives per acre model, BeeYield trace, Kibwezi honey"
+      <SEO
+        title="HoneyTrace QR — Verify Pure Kenyan Honey Batch"
+        description="Scan your jar's QR code or enter a batch code to prove your honey is 100% pure raw Kenyan honey—with Kibwezi apiary origin, floral source, moisture (<18%), and harvest date."
+        keywords="HoneyTrace QR, verify Kenyan honey, honey traceability Kenya, pure raw honey verification, Kibwezi apiary honey, BeeYield trace"
         url="/traceability"
         image="/og-image.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Honey Traceability", path: "/traceability" },
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@graph": [
             {
               "@type": "WebPage",
-              "@id": "https://beeyield.co.ke/traceability#webpage",
-              "url": "https://beeyield.co.ke/traceability",
-              "name": "BeeYield Trace | Track Pure Honey from Hive to Jar",
-              "description": "Follow pure honey from the bee farm to your kitchen table."
+              "@id": "https://www.beeyield.com/traceability#webpage",
+              "url": "https://www.beeyield.com/traceability",
+              "name": "HoneyTrace QR | Verify Pure Honey from Hive to Jar",
+              "description": "Scan any BeeYield honey jar QR code to inspect its Kibwezi apiary origin, floral source, cold-extraction record, and natural moisture."
             },
             {
               "@type": "HowTo",
-              "name": "How to Trace Your Honey Jar with BeeYield Trace",
-              "description": "Follow these simple steps to see the story, origin, and purity of your honey jar.",
+              "name": "How to Verify Your Honey Jar with BeeYield HoneyTrace",
+              "description": "Three simple steps to verify the origin, harvest date, and purity of any BeeYield honey jar.",
               "step": [
                 {
                   "@type": "HowToStep",
-                  "text": "Find the batch code on your honey jar label (such as BEE-2026-01-0420)."
+                  "text": "Find the batch code on your honey jar label (for example, BEE-2026-01-0420)."
                 },
                 {
                   "@type": "HowToStep",
-                  "text": "Type the code into the search box or scan the QR code with your phone camera."
+                  "text": "Enter the code in the verification box or scan the QR label with your phone camera."
                 },
                 {
                   "@type": "HowToStep",
-                  "text": "See the exact farm location, beekeeper details, natural moisture, and harvest date."
+                  "text": "Review the exact Kibwezi apiary location, beekeeper record, floral source, moisture percentage, and cold-extraction date."
                 }
               ]
             },

@@ -26,44 +26,44 @@ import SEO from "@/components/SEO";
 const WORKFLOW_STEPS = [
   {
     step: "01",
-    label: "Monitor",
-    title: "Live hive and bloom data from the field.",
+    label: "Watch the Hives",
+    title: "Live hive sensors and field checks—24/7.",
     description:
-      "Selected colonies carry ApiSense in-hive sensors and PLIP cellular hive scales. Their telemetry joins the inspections our beekeepers record during every farm visit.",
-    chips: ["Hive activity", "Bloom progress", "Field visits logged"],
+      "ApiSense in-hive sensors and our PLIP cellular hive scale measure temperature, humidity, sound, and weight day and night, paired with regular on-farm visits by our beekeepers.",
+    chips: ["Live hive sensors", "Bloom tracking", "Field visits"],
     metricLabel: "Live Telemetry Uptime",
     metricValue: "99.9%",
     subNote: "20 ApiSense units + 1 PLIP scale across Langstroth & log hives",
   },
   {
     step: "02",
-    label: "Diagnose",
-    title: "Smartphone Image AI screens pests and comb strength.",
+    label: "Spot Problems Early",
+    title: "Smartphone photo and sound AI catches pests fast.",
     description:
-      "BeeVision v3.1 (SAHI 640x640) screens frames for Varroa mites and brood anomalies, while FrameSense Layer-2 classifies capped brood, honey, and pollen cells at 4.9 mm calibration.",
-    chips: ["BeeVision v3.1", "FrameSense 4.9 mm", "Entrance Counter"],
+      "Snap a frame photo with BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound with BeeSound to screen Varroa mites, brood strength, swarming, and queen loss early.",
+    chips: ["BeeHealthAI v2.0", "FrameSense 4.9 mm", "BeeSound Audio AI"],
     metricLabel: "Pollinator Safety Recall",
     metricValue: ">=97%",
-    subNote: ">=92% disease precision calibrated for African honey bees",
+    subNote: "Calibrated for African honey bees (Apis mellifera scutellata)",
   },
   {
     step: "03",
-    label: "Recommend",
-    title: "Ceba AI turns hive signals into a clear next step.",
+    label: "Know What to Do",
+    title: "Ceba AI gives clear next steps in plain language.",
     description:
-      "Grounded directly in each farmer's live telemetry, 10-minute Open-Meteo flight windows, and 25-disease IPM protocols, Ceba AI flags colony stress early for beekeeper review.",
-    chips: ["Flight windows", "25-disease IPM", "English & Swahili"],
+      "Ceba AI reads your live hive telemetry, local flight weather, and organic IPM rules to tell beekeepers and growers exactly what to do next—in English, Kiswahili, or Finnish.",
+    chips: ["Flight weather", "Organic IPM rules", "EN / SW / FI"],
     metricLabel: "Seasonal Loss Target",
     metricValue: "<10%",
-    subNote: "Countering Kenya's 27.2% average seasonal colony collapse",
+    subNote: "Built to beat Kenya's 27.2% average seasonal colony loss",
   },
   {
     step: "04",
-    label: "Verify",
-    title: "Auditable pollination reports and HoneyTrace QR proof.",
+    label: "Prove the Results",
+    title: "Clear pollination reports and QR proof on every jar.",
     description:
-      "Growers receive frames-per-acre pollination coverage reports, while every raw honey batch is sealed with a tamper-evident HoneyTrace QR certificate verifiable online.",
-    chips: ["Frames-per-acre", "HoneyTrace QR", "Export Grade A"],
+      "Growers get clear frames-per-acre pollination reports for every block, and every jar of raw honey gets a HoneyTrace QR code buyers can scan to verify origin and purity.",
+    chips: ["Frames-per-acre proof", "HoneyTrace QR", "Export Grade A"],
     metricLabel: "Observed Farm Yield Lift",
     metricValue: "9–18%",
     subNote: "105+ farm acres pollinated & 423 verified honey batches",
@@ -112,10 +112,42 @@ const Tools = () => {
   return (
     <BeeYieldPageShell className="bg-[#F9F7F2] text-neutral-900">
       <SEO
-        title="Technology | BeeYield — Connected Hives, PLIP & ApiSense IoT"
-        description="Explore the BeeYield technology stack: ApiSense in-hive IoT sensors, PLIP cellular hive scales & solar gateways, BeeVision & FrameSense Image AI, Ceba AI copilot, and HoneyTrace QR provenance."
-        keywords="BeeYield technology, ApiSense IoT, PLIP hive scale, BeeVision Image AI, FrameSense, Ceba AI, HoneyTrace QR, precision pollination technology Kenya"
+        title="Technology — Smart Hives, Bee Health AI & HoneyTrace QR"
+        description="See how BeeYield works in plain English: ApiSense in-hive sensors, PLIP hive scales, BeeHealthAI v2.0 photo & sound checks, Ceba AI (EN/SW/FI), and HoneyTrace QR."
+        keywords="BeeYield technology, ApiSense IoT Kenya, PLIP hive scale, BeeHealthAI v2.0, BeeVision, FrameSense, BeeSound acoustics, Ceba AI, HoneyTrace QR, smart beekeeping Africa"
         url="/technology"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Technology", path: "/technology" },
+        ]}
+        faqs={[
+          {
+            question: "What technology does BeeYield use inside beehives?",
+            answer: "BeeYield deploys 20 Apisense VitalSensors (under our East Africa Global Field Partner agreement) alongside BeeYield's own PLIP cellular hive scale to measure brood temperature, humidity, sound, and weight 24/7."
+          },
+          {
+            question: "How does BeeYield's smartphone Bee Health AI work?",
+            answer: "Beekeepers upload a frame photo to BeeVision (BeeHealthAI v2.0 + FrameSense 4.9 mm) or record 10 seconds of hive sound in BeeSound to screen for Varroa mites, brood stress, swarming, and queenlessness—always backed by physical confirmation."
+          },
+          {
+            question: "What is Ceba AI?",
+            answer: "Ceba AI is BeeYield's apicultural copilot in English, Kiswahili, and Finnish. It combines your live hive sensors, local weather flight windows, and COLOSS BEEBOOK organic IPM guidelines into plain-language daily actions."
+          }
+        ]}
+        schema={{
+          "@context": "https://schema.org",
+          "@type": "SoftwareApplication",
+          name: "BeeYield Dashboard & Bee Health AI",
+          applicationCategory: "AgriculturalTechnologyApplication",
+          operatingSystem: "Web, iOS, Android",
+          description: "Connected beehive monitoring, BeeHealthAI v2.0 image screening, BeeSound acoustic diagnostics, 4-modality colony fusion, Ceba AI copilot, and HoneyTrace QR batch verification.",
+          url: "https://www.beeyield.com/technology",
+          provider: {
+            "@type": "Organization",
+            name: "BeeYield",
+            url: "https://www.beeyield.com"
+          }
+        }}
       />
 
       {/* ═══ HERO: BEEYIELD TECHNOLOGY ═══ */}
@@ -139,10 +171,8 @@ const Tools = () => {
                 See what&apos;s happening. Anticipate what&apos;s next. Know where to act.
               </p>
 
-              <p className="text-base text-neutral-600 leading-relaxed max-w-xl">
-                BeeYield combines field beekeeping with connected IoT hardware and Image AI,
-                giving farmers, commercial growers, and partners clear visibility across every
-                pollination programme.
+              <p data-aeo-summary="true" className="text-base text-neutral-600 leading-relaxed max-w-xl">
+                We combine strong local beehives with simple in-hive sensors and smartphone AI so farmers can see colony health, pollination coverage, and honey purity in plain language.
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-2">

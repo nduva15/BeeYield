@@ -73,6 +73,8 @@ const BlogPost = () => {
                 url={`/blogs/${post.slug}`}
                 canonical={`https://www.beeyield.com/blogs/${post.slug}`}
                 type="article"
+                publishedTime={post.published_at || post.date}
+                modifiedTime={post.published_at || post.date}
                 schema={articleSchema}
             />
             <article>
@@ -131,6 +133,19 @@ const BlogPost = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
                     {/* Main Content */}
                     <div className="lg:col-span-8">
+                        {post.excerpt && (
+                            <div
+                                data-aeo-summary="true"
+                                className="mb-8 rounded-2xl border border-beeyield-green/25 bg-beeyield-green/5 p-5 sm:p-6"
+                            >
+                                <p className="text-xs font-bold uppercase tracking-wider text-beeyield-green mb-2">
+                                    Quick Answer — Key Takeaway
+                                </p>
+                                <p className="text-base sm:text-lg text-neutral-800 leading-relaxed font-medium">
+                                    {post.excerpt}
+                                </p>
+                            </div>
+                        )}
                         <div className="prose prose-lg prose-slate max-w-none 
               prose-headings:font-bold prose-headings:tracking-tight prose-a:text-primary 
               prose-img:rounded-xl prose-img:shadow-lg">
@@ -210,6 +225,19 @@ const BlogPost = () => {
                                     </p>
                                 </div>
                             </div>
+                        </div>
+
+                        {/* Explore BeeYield Solutions (Internal SEO/AEO Links) */}
+                        <div className="bg-muted/30 rounded-2xl p-6 border shadow-sm space-y-3">
+                            <h3 className="font-bold text-lg">Explore BeeYield</h3>
+                            <ul className="space-y-2 text-sm">
+                                <li><Link to="/precision-pollination" className="text-beeyield-green font-semibold hover:underline">Precision Pollination (Frames-Per-Acre) →</Link></li>
+                                <li><Link to="/technology" className="text-beeyield-green font-semibold hover:underline">Smart Hives, Bee Health AI &amp; Ceba AI →</Link></li>
+                                <li><Link to="/crops-we-pollinate" className="text-beeyield-green font-semibold hover:underline">Crops We Pollinate (Hives/Acre Guide) →</Link></li>
+                                <li><Link to="/diseases" className="text-beeyield-green font-semibold hover:underline">Bee Diseases &amp; Organic IPM Guide →</Link></li>
+                                <li><Link to="/traceability" className="text-beeyield-green font-semibold hover:underline">Verify Raw Honey (HoneyTrace QR) →</Link></li>
+                                <li><Link to="/pollination-request" className="text-beeyield-green font-semibold hover:underline">Book a Free Pollination Plan →</Link></li>
+                            </ul>
                         </div>
 
                         {/* Share */}

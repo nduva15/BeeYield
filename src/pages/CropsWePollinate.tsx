@@ -40,21 +40,40 @@ const CropsWePollinate = () => {
   return (
     <BeeYieldPageShell className="min-h-screen bg-background p-0">
       <SEO
-        title="Crops We Pollinate | Hives Per Acre Model & Precision Pollination"
-        description="Scientific crop pollination recommendations and hives per acre models for mango, oranges, citrus, maize, vegetables, beans and sunflower. Protecting bees while increasing export yields."
-        keywords="crops we pollinate, precision pollination, hives per acre model, bees, apiary, protecting bees, in hive pollination, in land pollination, mango pollination, citrus pollination, sunflower pollination Kenya"
+        title="Crops We Pollinate — Hives Per Acre Guide"
+        description="Simple hives-per-acre pollination plans for mango, avocado, citrus, oranges, sunflower, beans, and vegetables in Kenya—backed by strong bees and live sensors."
+        keywords="crops we pollinate Kenya, mango pollination hives per acre, avocado pollination Kenya, sunflower pollination, citrus pollination, frames per acre model, BeeYield"
         url="/crops-we-pollinate"
-        image="/logo.png"
+        image="/images/pollination/mango-panicles-close-bloom.png"
+        breadcrumbs={[
+          { name: "Home", path: "/" },
+          { name: "Crops We Pollinate", path: "/crops-we-pollinate" },
+        ]}
+        faqs={[
+          {
+            question: "How many beehives per acre do mangoes need in Kenya?",
+            answer: "Mango orchards (such as Apple and Ngowe varieties) typically need 1 to 2 strong beehives per acre placed just as 10–15% of panicles open to maximize fruit set."
+          },
+          {
+            question: "Which Kenyan crops benefit most from honey bee pollination?",
+            answer: "Avocados (2–4 hives/acre), sunflowers (1.5–3 hives/acre), macadamia and citrus (2–3 hives/acre), watermelon and beans (1.5–2.5 hives/acre), and mangoes (1–2 hives/acre) all show major fruit-set and weight gains with strong managed colonies."
+          },
+          {
+            question: "When should hives arrive in my orchard?",
+            answer: "Deliver hives at 10–20% crop bloom. Bringing them too early locks bees onto competing weeds; bringing them too late misses peak king-bloom flowers."
+          }
+        ]}
         schema={{
           "@context": "https://schema.org",
           "@type": "Service",
           "name": "BeeYield Commercial Crop Pollination Services",
-          "description": "Customized hives per acre deployment, precision pollination, and apiary placement for commercial fruit, nut, and seed crops in Kenya.",
+          "description": "Custom frames-per-acre pollination plans and sensor-tracked colony placement for mangoes, avocados, citrus, sunflowers, beans, and vegetables in Kenya.",
           "provider": {
             "@type": "Organization",
             "name": "BeeYield",
-            "url": "https://beeyield.com"
-          }
+            "url": "https://www.beeyield.com"
+          },
+          "areaServed": ["Kenya", "East Africa"]
         }}
       />
 
@@ -72,8 +91,8 @@ const CropsWePollinate = () => {
                 Get Data-Driven <br />
                 <span className="text-[#1B9157]">Crop Pollination</span>
               </h1>
-              <p className="max-w-xl text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
-                BeeYield helps farmers bring bees to their crops at the exact right moment when flowers bloom, helping trees grow more and bigger fruit.
+              <p data-aeo-summary="true" className="max-w-xl text-lg md:text-xl text-neutral-600 font-normal leading-relaxed">
+                Different crops need different numbers of bees at the exact right week of bloom. We calculate your frames per acre, bring strong colonies on time, and prove the bees worked your flowers.
               </p>
               {/* Timothy Nduva Executive Crop Quote */}
               <div className="p-4 sm:p-5 rounded-2xl bg-white/95 border border-[#1B9157]/30 shadow-lg backdrop-blur-sm max-w-xl">

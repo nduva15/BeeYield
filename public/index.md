@@ -1,71 +1,78 @@
-# BeeYield — Your Partner in Pollination & Traceable Honey
+# BeeYield — Precision Pollination, Bee Health AI & Traceable Raw Honey
 
-> BeeYield is an apiary technology company based in Kibwezi, Makueni County, Kenya. We help farmers raise crop yields through precision pollination using our frames-per-acre model, protect colonies with in-hive monitoring, and trace every jar of raw honey from hive to table.
+> **In one sentence:** BeeYield helps farmers grow more fruit and seed with sensor-verified bee colonies, keeps honey bees alive with IoT and AI health checks, and proves every jar of Kenyan raw honey is 100% pure via QR traceability.
 
+- **Headquarters:** Kibwezi Farm, Kibwezi, Makueni County, Kenya (founded December 2020)
 - **Website:** https://www.beeyield.com/
-- **Email:** [info@beeyield.com](mailto:info@beeyield.com)
-- **Telephone:** [+254 742 004 187](tel:+254742004187)
-- **Location:** Kibwezi Farm, Kibwezi, Makueni County, Kenya
+- **Email:** [info@beeyield.com](mailto:info@beeyield.com) | **Phone:** [+254 742 004 187](tel:+254742004187)
 
-## Precision Pollination with the Frames-Per-Acre Model
+---
 
-Instead of guessing how many hives a field needs, BeeYield matches the number of active brood and bee frames to the crop type, acreage, field layout, and bloom period. Counting frames of bees rather than boxes gives growers a verifiable measure of real pollination strength.
+## The 3 Problems BeeYield Solves
 
-- **9–18% average crop yield increase** reported across partner farms (varies by crop and conditions).
-- **300% more colony data** via in-hive sensors tracking activity, temperature, and acoustics.
-- **Full-cycle management:** pre-delivery colony inspection, optimal field placement, active bloom monitoring, and safe post-bloom removal.
+1. **Blind hive rentals waste farmers' money:** Farmers usually pay per hive box without knowing if the bees inside are healthy, strong, or actually visiting flowers during bloom.
+2. **High bee colony losses go unseen until it is too late:** Kenyan beekeepers lose an average of **27.2%** of colonies in a single active season (icipe, 2023/24) to Varroa mites, pests, heat stress, and queen failure.
+3. **Fake honey hurts honest farmers and buyers:** Adulterated honey mixed with sugar syrup makes consumers distrust labels and pushes down farm-gate prices.
 
-## Crops We Pollinate
+---
 
-We pollinate commercial crops that depend on bee visits for fruit set and seed quality, including:
+## The BeeYield Solution (Simple & Measurable)
 
-- Mangoes (Apple and Ngowe varieties)
-- Oranges and other citrus
-- Sunflowers (typically 2–3 hives per hectare)
-- Beans and legumes
-- Avocados and specialty vegetables (up to 5 hives per hectare depending on layout)
+### 1. Precision Pollination (Frames-Per-Acre, Not Empty Boxes)
+Instead of guessing box counts, BeeYield counts **active frames of bees and brood per acre** and matches colony placement to each crop's bloom window and weather. A strong 16-frame hive delivers roughly **30% more foraging force** than two weak 8-frame hives.
+- **105+ acres pollinated** across mangoes (Apple & Ngowe), avocado, citrus, oranges, sunflower, beans, maize, and vegetables.
+- **9–18% observed crop yield increase** on partner farms (results vary by crop and weather).
+- **184+ managed Langstroth hives** operated by our Kibwezi & Makueni field teams.
 
-## In-Hive Monitoring That Protects Bees
+### 2. Connected Hives & Smartphone Bee Health AI
+- **21 live IoT units in Makueni:** 20 **Apisense VitalSensors** (under our June 2026 East Africa Global Field Partner agreement) + 1 **BeeYield PLIP** cellular hive scale monitoring brood temperature (34–36 °C), humidity, weight, and hive sound 24/7.
+- **BeeVision / BeeHealthAI v2.0 & FrameSense (4.9 mm):** Smartphone image screening for Varroa mites, brood diseases, and comb coverage calibrated for African honey bees (*Apis mellifera scutellata*).
+- **BeeSound Edge Acoustics:** Fast audio screening for queenlessness, swarming, and colony stress.
+- **Ceba AI Copilot:** Plain-language field guidance in **English, Kiswahili, and Finnish**, grounded in live hive telemetry and COLOSS BEEBOOK IPM protocols.
 
-Our in-hive monitoring devices track colony activity and hive acoustics, helping beekeepers detect varroa mites, absconding risk, or queen loss early before colony collapse occurs. Growers and beekeepers can follow colony health in real time on the BeeYield dashboard.
+### 3. Pure, QR-Traceable Raw Kenyan Honey (HoneyTrace)
+- **843.0 kg** harvested across **423 verified batches** (2020–2026), cold-extracted below **35 °C** at **<18% moisture** (16.8% 2026 average).
+- **50/50 Ethical Harvest Rule:** We harvest at most half the surplus honey so the bees always eat first.
+- Every jar carries a QR code verifiable online at [https://www.beeyield.com/traceability](https://www.beeyield.com/traceability).
 
-## Traceable Honey from Hive to Jar
+### 4. Habitat Restoration (Project Panda Miti)
+- **2,500+ native bee-forage trees planted** toward our **45,000-tree** goal in Makueni County to rebuild year-round nectar corridors and capture ~3.0 tonnes CO2/year.
 
-Every jar of BeeYield honey is batch-coded and traceable back to the apiary, floral foraging source, and harvest date. Scan the QR code on the jar or enter the batch code at [https://www.beeyield.com/traceability](https://www.beeyield.com/traceability).
+---
 
-## Learn, Research & Conservation
+## Quick Answers (FAQ)
 
-- **[BeeLearn](https://www.beeyield.com/learn):** Practical beekeeping lessons, training manuals, and seasonal hive management guides.
-- **[Bee Diseases Guide](https://www.beeyield.com/diseases):** Pest and disease identification and sustainable treatment methods.
-- **[Panda Miti](https://www.beeyield.com/panda-miti):** Reforestation and pollinator forage habitat restoration across East Africa.
+### What makes BeeYield different from traditional hive rental?
+Traditional rentals charge per box with zero proof of bee strength. BeeYield verifies active frames per acre, tracks colony health with 24/7 in-hive sensors, and gives farmers clear pollination reports from bloom start to harvest.
 
-## Frequently Asked Questions
+### How many hives do I need per acre?
+It depends on your crop and bloom length: **Mango** typically needs 1–2 hives/acre, **Sunflower & Watermelon** 1.5–3 hives/acre, **Macadamia & Citrus** 2–3 hives/acre, and **Avocado** 2–4 hives/acre. Request a free farm plan at [https://www.beeyield.com/pollination-request](https://www.beeyield.com/pollination-request).
 
-### How does precision pollination differ from traditional beekeeping?
-Traditional beekeeping often places hives near crops without measuring colony strength or foraging coverage. BeeYield's precision pollination combines in-hive sensors with data-informed field placement, monitoring colony health, bee activity, and weather throughout bloom so farmers can respond quickly.
+### How do I verify a jar of BeeYield honey?
+Scan the QR label on the jar or enter the batch code at [https://www.beeyield.com/verify](https://www.beeyield.com/verify) to inspect its Kibwezi apiary origin, floral source, harvest date, moisture reading, and cold-extraction record.
 
-### What results can farmers expect with BeeYield?
-On average, partner farms have seen a 9–18% increase in crop yield alongside 300% more verifiable colony data, leading to higher quality fruit, better seed set, and more consistent harvests. Results vary depending on crop type, climate, and field conditions.
+### Where does BeeYield operate?
+BeeYield is headquartered in Kibwezi, Makueni County, Kenya, serving orchards, smallholder growers, and partners across Kenya and East Africa.
 
-### How many hives do I need for my crop?
-Hive density depends on crop type, field layout, and target yield. Sunflowers typically require 2–3 hives per hectare, while specialty vegetables can need up to 5 hives per hectare. Our placement team analyzes your farm to recommend exact frames-per-acre coverage.
+---
 
-### Is BeeYield available in my region?
-BeeYield operates across East Africa, headquartered in Kibwezi, Makueni County, Kenya, with a growing network in neighboring regions. Contact us for availability and timelines outside Kenya.
-
-## Key Links
+## Key Pages
 
 - [Pollination Services](https://www.beeyield.com/pollination-services)
 - [Precision Pollination](https://www.beeyield.com/precision-pollination)
+- [Technology & AI Stack](https://www.beeyield.com/technology)
+- [In-Land Pollination](https://www.beeyield.com/in-land-pollination)
 - [Crops We Pollinate](https://www.beeyield.com/crops-we-pollinate)
 - [Request Pollination](https://www.beeyield.com/pollination-request)
+- [Bee Diseases & Pests](https://www.beeyield.com/diseases)
 - [Traceable Honey](https://www.beeyield.com/honey)
 - [Honey Traceability](https://www.beeyield.com/traceability)
 - [Shop](https://www.beeyield.com/shop)
-- [BeeLearn](https://www.beeyield.com/learn)
+- [Blog & Field Research](https://www.beeyield.com/blogs)
 - [About BeeYield](https://www.beeyield.com/about)
+- [Impact Report](https://www.beeyield.com/impact)
+- [ESG & SDGs](https://www.beeyield.com/esg)
+- [Project Panda Miti](https://www.beeyield.com/panda-miti)
+- [Partners](https://www.beeyield.com/partners)
 - [Contact Us](https://www.beeyield.com/contact)
-- [Privacy Policy](https://www.beeyield.com/privacy)
-- [Terms of Service](https://www.beeyield.com/terms)
-- [llms.txt](https://www.beeyield.com/llms.txt)
-- [MCP Server Card](https://www.beeyield.com/.well-known/mcp/server-card.json)
+- [llms.txt](https://www.beeyield.com/llms.txt) | [llms-full.txt](https://www.beeyield.com/llms-full.txt)
