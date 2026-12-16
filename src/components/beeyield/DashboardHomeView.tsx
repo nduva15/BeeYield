@@ -53,6 +53,7 @@ import {
     type SyncedGpsRecord,
 } from '@/services/gpsSyncService';
 import { ColonyCommandCenterSection } from './ColonyCommandCenterSection';
+import { ApiaryWeatherApp } from './ApiaryWeatherApp';
 
 interface DashboardHomeViewProps {
     devices?: IoTDevice[];
@@ -285,8 +286,9 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
 
     const batches = userBatches;
 
-    // Live Weather State via Weather API (stays synced with GPS coordinate updates)
+    // Live Weather State via WeatherAPI (stays synced with GPS coordinate updates)
     const [weather, setWeather] = React.useState<LiveWeatherData | null>(null);
+    const [selectedCrop, setSelectedCrop] = React.useState<string>('none');
     const [isWeatherLoading, setIsWeatherLoading] = React.useState(false);
     const [isSyncingGps, setIsSyncingGps] = React.useState(false);
     const [syncedGps, setSyncedGps] = React.useState<SyncedGpsRecord | null>(() =>
@@ -354,10 +356,13 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             }
             setIsWeatherLoading(true);
             try {
-                const data = await fetchLiveWeather(Number(lat), Number(lon), { forceRefresh: isManual });
+                const data = await fetchLiveWeather(Number(lat), Number(lon), {
+                    forceRefresh: isManual,
+                    crop: selectedCrop,
+                });
                 setWeather(data);
                 if (isManual) {
-                    toast.success('Live microclimate weather synced from Open-Meteo');
+                    toast.success('Live weather & agriculture forecast synced from WeatherAPI');
                 }
             } catch {
                 setWeather(null);
@@ -365,7 +370,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                 setIsWeatherLoading(false);
             }
         },
-        [syncedGps?.latitude, syncedGps?.longitude, primaryApiary?.latitude, primaryApiary?.longitude],
+        [syncedGps?.latitude, syncedGps?.longitude, primaryApiary?.latitude, primaryApiary?.longitude, selectedCrop],
     );
 
     React.useEffect(() => {
@@ -795,224 +800,46 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             />
 
             {/* 4. REAL-TIME MICROCLIMATE WEATHER (8 COLS) + ACTIVE APIARY PROFILE (4 COLS) */}
-            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-stretch">
-                {/* Live Open-Meteo Microclimate Weather */}
-                <div className="xl:col-span-8 rounded-2xl border border-border/80 bg-white dark:bg-card shadow-xs overflow-hidden flex flex-col">
-                    <div className="border-b border-border/80 bg-[#FAF8F3]/70 dark:bg-muted/20 px-4 sm:px-5 py-3.5">
-                        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                            <div className="space-y-1 min-w-0">
-                                <div className="flex flex-wrap items-center gap-1.5">
-                                    <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 dark:border-amber-500/30 bg-amber-50 dark:bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold uppercase tracking-wide text-amber-800 dark:text-amber-300">
-                                        <Sun className="h-3 w-3 text-amber-600 shrink-0" />
-                                        Open-Meteo Live Weather
-                                    </span>
-                                    {syncedGps && (
-                                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 dark:border-emerald-500/30 bg-emerald-50 dark:bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-800 dark:text-emerald-300">
-                                            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse shrink-0" />
-                                            Synced to Live GPS
-                                        </span>
-                                    )}
+            <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start">
+                {/* Redesigned Live WeatherAPI + Agriculture Microclimate App */}
+                <div className="xl:col-span-8">
+                    <ApiaryWeatherApp
+                        weather={weather}
+                        locationTitle={primaryApiary?.name || weather?.locationName || (effectiveUser ? 'Local Apiary' : 'Apiary Station')}
+                        locationSubtitle={
+                            [
+                                primaryApiary?.location_name || weather?.locationName,
+                                hasLiveCoords ? `${Number(liveLat).toFixed(4)}°, ${Number(liveLon).toFixed(4)}°` : 'Add coordinates or click Sync GPS',
+                            ]
+                                .filter(Boolean)
+                                .join(' · ')
+                        }
+                        isLoading={isWeatherLoading}
+                        onRefresh={() => loadWeather(true)}
+                        onSyncGps={handleSyncLiveGps}
+                        isSyncingGps={isSyncingGps}
+                        syncedGps={!!syncedGps}
+                        selectedCrop={selectedCrop}
+                        onCropChange={setSelectedCrop}
+                        headerRightExtra={
+                            loadedApiaries.length > 0 ? (
+                                <div className="min-w-[130px]">
+                                    <Select value={selectedApiaryId} onValueChange={handleSelectApiary}>
+                                        <SelectTrigger className="h-8 rounded-full border border-white/20 bg-white/12 text-xs font-semibold text-white px-3">
+                                            <SelectValue placeholder="Select apiary" />
+                                        </SelectTrigger>
+                                        <SelectContent className={glass.selectContent}>
+                                            {loadedApiaries.map((apiary) => (
+                                                <SelectItem key={apiary.id} value={apiary.id} className="text-xs font-semibold">
+                                                    {apiary.name}
+                                                </SelectItem>
+                                            ))}
+                                        </SelectContent>
+                                    </Select>
                                 </div>
-                                <h3 className="text-base sm:text-lg font-bold tracking-tight text-foreground truncate">
-                                    {primaryApiary?.name || (effectiveUser ? 'Local Apiary' : 'Apiary Station')} Microclimate
-                                </h3>
-                                <p className="text-xs text-muted-foreground font-medium flex flex-wrap items-center gap-1.5">
-                                    <MapPin className={cn('w-3.5 h-3.5 shrink-0', syncedGps ? 'text-[#1B9157]' : 'text-amber-600')} />
-                                    <span className="truncate font-mono text-xs">
-                                        {primaryApiary?.location_name ? `${primaryApiary.location_name}` : ''}
-                                        {primaryApiary?.location_name && hasLiveCoords ? ' · ' : ''}
-                                        {hasLiveCoords
-                                            ? `${Number(liveLat).toFixed(4)}°, ${Number(liveLon).toFixed(4)}°`
-                                            : 'Add coordinates or click Sync GPS'}
-                                    </span>
-                                </p>
-                            </div>
-
-                            <div className="flex items-center gap-2 flex-wrap">
-                                {loadedApiaries.length > 0 && (
-                                    <div className="min-w-[140px]">
-                                        <Select value={selectedApiaryId} onValueChange={handleSelectApiary}>
-                                            <SelectTrigger className="h-9 rounded-xl border border-border bg-white dark:bg-background text-xs font-semibold text-foreground shadow-xs px-2.5">
-                                                <SelectValue placeholder="Select apiary" />
-                                            </SelectTrigger>
-                                            <SelectContent className={glass.selectContent}>
-                                                {loadedApiaries.map((apiary) => (
-                                                    <SelectItem key={apiary.id} value={apiary.id} className="text-xs font-semibold">
-                                                        {apiary.name}
-                                                    </SelectItem>
-                                                ))}
-                                            </SelectContent>
-                                        </Select>
-                                    </div>
-                                )}
-
-                                <button
-                                    type="button"
-                                    onClick={handleSyncLiveGps}
-                                    disabled={isSyncingGps}
-                                    className={cn(
-                                        'h-9 px-3 rounded-xl border transition-colors inline-flex items-center gap-1.5 text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer',
-                                        syncedGps
-                                            ? 'border-emerald-200 dark:border-emerald-500/35 bg-emerald-50 dark:bg-emerald-500/15 hover:bg-emerald-100/80 text-emerald-800 dark:text-emerald-300'
-                                            : 'border-border bg-white dark:bg-background hover:bg-neutral-50 dark:hover:bg-muted text-foreground',
-                                    )}
-                                    title="Sync apiary coordinates to your live GPS location"
-                                >
-                                    <MapPin className={cn('w-3.5 h-3.5', syncedGps ? 'text-[#1B9157]' : 'text-amber-600', isSyncingGps && 'animate-pulse')} />
-                                    {isSyncingGps ? 'Locating...' : syncedGps ? 'GPS Synced' : 'Sync GPS'}
-                                </button>
-
-                                <button
-                                    type="button"
-                                    onClick={() => loadWeather(true)}
-                                    disabled={isWeatherLoading}
-                                    className="h-9 px-3 rounded-xl border border-border bg-white dark:bg-background hover:bg-neutral-50 dark:hover:bg-muted text-foreground transition-colors inline-flex items-center gap-1.5 text-xs font-semibold shadow-xs whitespace-nowrap cursor-pointer"
-                                    title="Refresh Live Weather"
-                                >
-                                    <RefreshCw className={cn('w-3.5 h-3.5 text-[#1B9157]', isWeatherLoading && 'animate-spin')} />
-                                    Sync
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="p-4 sm:p-5 flex-1 grid grid-cols-1 md:grid-cols-12 gap-4 items-stretch">
-                        {/* Current Hero Temp + Hourly Pills */}
-                        <div className="md:col-span-7 rounded-2xl border border-border/70 bg-[#FAF8F3]/60 dark:bg-muted/20 p-4 flex flex-col justify-between space-y-4">
-                            <div className="flex flex-wrap items-start justify-between gap-3">
-                                <div className="flex items-center gap-3.5 min-w-0">
-                                    <div className="w-12 h-12 rounded-2xl bg-amber-50 dark:bg-amber-500/15 border border-amber-200 dark:border-amber-500/30 flex items-center justify-center text-amber-600 shrink-0">
-                                        <WeatherIcon className="w-7 h-7" />
-                                    </div>
-                                    <div className="min-w-0">
-                                        <div className="flex flex-wrap items-baseline gap-2">
-                                            <span className="text-3xl sm:text-4xl font-bold tracking-tight text-foreground tabular-nums">
-                                                {weather?.currentTemp !== undefined ? `${weather.currentTemp}°C` : '—'}
-                                            </span>
-                                            <span className="text-xs font-semibold text-muted-foreground tabular-nums">
-                                                {weather?.todayMin !== undefined ? `${weather.todayMin}°` : '—'} – {weather?.todayMax !== undefined ? `${weather.todayMax}°` : '—'}
-                                            </span>
-                                        </div>
-                                        <p className="text-xs font-semibold text-foreground/90 mt-0.5 truncate">
-                                            {weather?.conditionText || (isWeatherLoading ? 'Syncing live microclimate...' : 'Sync GPS or add apiary coordinates for live weather')}
-                                        </p>
-                                    </div>
-                                </div>
-
-                                {weather && (
-                                    <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-500/30 font-semibold text-xs whitespace-nowrap">
-                                        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
-                                        {weather.currentTemp >= 14 && weather.currentTemp <= 36 ? 'Optimal Inspection Window' : 'Check Field Conditions'}
-                                    </span>
-                                )}
-                            </div>
-
-                            <div className="space-y-2 pt-3 border-t border-border/60">
-                                <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                    Hourly Microclimate Forecast
-                                </p>
-                                {(weather?.hourly || []).length > 0 ? (
-                                    <div className="flex sm:grid sm:grid-cols-6 gap-2 overflow-x-auto pb-1 no-scrollbar touch-pan-x">
-                                        {(weather?.hourly || []).map((slot, idx) => {
-                                            const { Icon } = getWeatherMeta(slot.code);
-                                            return (
-                                                <div
-                                                    key={idx}
-                                                    className="flex flex-col items-center gap-1 text-center py-2 px-2.5 sm:px-1 rounded-xl bg-white dark:bg-card border border-border/70 min-w-[58px] sm:min-w-0 shrink-0 sm:shrink"
-                                                >
-                                                    <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
-                                                        {slot.time}
-                                                    </span>
-                                                    <Icon className="w-4 h-4 text-amber-500 shrink-0" />
-                                                    <span className="text-xs font-bold text-foreground tabular-nums whitespace-nowrap">
-                                                        {slot.temp}°
-                                                    </span>
-                                                </div>
-                                            );
-                                        })}
-                                    </div>
-                                ) : (
-                                    <p className="text-xs text-muted-foreground py-2">
-                                        Click <strong>Sync GPS</strong> above to load live hourly bee-flight temperatures.
-                                    </p>
-                                )}
-                            </div>
-                        </div>
-
-                        {/* 5-Day Outlook */}
-                        <div className="md:col-span-5 rounded-2xl border border-border/70 bg-[#FAF8F3]/60 dark:bg-muted/20 p-4 flex flex-col justify-between space-y-3">
-                            <div>
-                                <div className="flex items-center justify-between mb-3">
-                                    <h4 className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-                                        5-Day Outlook
-                                    </h4>
-                                    <span className="text-xs text-muted-foreground font-mono">
-                                        {weather?.lastUpdated ? `Updated ${weather.lastUpdated}` : 'Live API'}
-                                    </span>
-                                </div>
-
-                                <div className="space-y-2.5">
-                                    {(weather?.daily || []).map((dayItem, dIdx) => {
-                                        const { Icon } = getWeatherMeta(dayItem.code);
-                                        const { leftPct, widthPct } = getGradientOffsets(dayItem.min, dayItem.max);
-
-                                        return (
-                                            <div key={dIdx} className="grid grid-cols-12 items-center gap-2 text-xs">
-                                                <span className="col-span-3 font-semibold text-foreground text-xs truncate">
-                                                    {dayItem.day}
-                                                </span>
-                                                <div className="col-span-1 flex justify-center">
-                                                    <Icon className="w-3.5 h-3.5 text-amber-500" />
-                                                </div>
-                                                <span className="col-span-2 text-right text-muted-foreground font-medium text-xs tabular-nums">
-                                                    {dayItem.min}°
-                                                </span>
-                                                <div className="col-span-4 px-1">
-                                                    <div className="h-1.5 w-full bg-neutral-200/80 dark:bg-muted rounded-full relative overflow-hidden">
-                                                        <div
-                                                            className="h-full rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500"
-                                                            style={{
-                                                                marginLeft: `${leftPct}%`,
-                                                                width: `${widthPct}%`,
-                                                            }}
-                                                        />
-                                                    </div>
-                                                </div>
-                                                <span className="col-span-2 text-left font-bold text-foreground text-xs tabular-nums">
-                                                    {dayItem.max}°
-                                                </span>
-                                            </div>
-                                        );
-                                    })}
-                                    {(!weather?.daily || weather.daily.length === 0) && (
-                                        <p className="text-xs text-muted-foreground py-4 text-center">
-                                            5-day forecast loads automatically once coordinates are set.
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-
-                            <div className="pt-2.5 border-t border-border/60 flex items-center justify-between text-xs">
-                                <span className="flex items-center gap-1 font-semibold text-[#1B9157] dark:text-emerald-400">
-                                    {weather ? (
-                                        <>
-                                            <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
-                                            {weather.currentTemp >= 12 && weather.currentTemp <= 38 ? 'Safe foraging range' : 'Restricted flight window'}
-                                        </>
-                                    ) : (
-                                        <span className="text-muted-foreground font-medium">Awaiting coordinates</span>
-                                    )}
-                                </span>
-                                <button
-                                    type="button"
-                                    onClick={() => onTabChange('places')}
-                                    className="text-amber-700 dark:text-amber-400 font-semibold hover:underline inline-flex items-center gap-1 cursor-pointer"
-                                >
-                                    Stations <ArrowRight className="w-3 h-3" />
-                                </button>
-                            </div>
-                        </div>
-                    </div>
+                            ) : null
+                        }
+                    />
                 </div>
 
                 {/* Active Apiary Profile Card */}

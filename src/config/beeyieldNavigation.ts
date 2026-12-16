@@ -8,6 +8,7 @@ import {
   CheckCircle2,
   CheckSquare,
   ClipboardList,
+  CloudSun,
   Compass,
   Cpu,
   FileBarChart,
@@ -81,6 +82,14 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         icon: Compass,
         aliases: ['apiaries', 'apiaries-weather'],
         keywords: ['sites', 'locations', 'gps', 'weather'],
+      },
+      {
+        id: 'weather',
+        label: 'Weather & Agri-Forecast',
+        description: '5-day forecast, 24h curve, UV, wind compass, AQI & crop spray windows',
+        icon: CloudSun,
+        aliases: ['live-weather', 'weather-app', 'agri-weather'],
+        keywords: ['weather', 'forecast', 'uv', 'aqi', 'agriculture', 'spray', 'rain', 'humidity', 'pressure'],
       },
       {
         id: 'beeyield',

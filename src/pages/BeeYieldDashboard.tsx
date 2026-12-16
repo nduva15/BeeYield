@@ -63,6 +63,7 @@ function lazyWithRetry<T extends React.ComponentType<any>>(
 }
 
 const BeeYieldOnboardingWizard = lazyWithRetry(() => import('@/components/beeyield/BeeYieldOnboardingWizard'));
+const WeatherToolView = lazyWithRetry(() => import('@/components/beeyield/WeatherToolView'));
 const DashboardHomeView = lazyWithRetry(() => import('@/components/beeyield/DashboardHomeView'));
 const ForageZonesPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/ForageZonesPage'));
 const LovableBeeYieldAI = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/LovableIndex'));
@@ -394,6 +395,10 @@ const BeeYieldDashboard: React.FC = () => {
             case 'places':
             case 'apiaries':
             case 'apiaries-weather': return <MyPlacesView onTabChange={handleTabChange} initialParams={viewParams} onboardingMode={onboardingStep === 'apiary'} />;
+            case 'weather':
+            case 'live-weather':
+            case 'weather-app':
+            case 'agri-weather': return <WeatherToolView onTabChange={handleTabChange} />;
             case 'hives':
             case 'beeyield': return renderEmbedded(<BeeYieldHivesView onTabChange={handleTabChange} initialParams={viewParams} onboardingMode={onboardingStep === 'hive'} embedded={true} onClose={() => handleTabChange('home')} />);
             case 'inspections': return renderEmbedded(<InspectionsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
