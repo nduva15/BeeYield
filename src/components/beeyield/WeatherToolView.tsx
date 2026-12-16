@@ -33,6 +33,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
 
   const [selectedCrop, setSelectedCrop] = useState<string>("none");
   const [weather, setWeather] = useState<LiveWeatherData | null>(null);
+  const [weatherError, setWeatherError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isSyncingGps, setIsSyncingGps] = useState<boolean>(false);
   const [syncedGps, setSyncedGps] = useState<SyncedGpsRecord | null>(() =>
@@ -45,6 +46,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
   const loadWeather = useCallback(
     async (forceRefresh = false) => {
       setIsLoading(true);
+      setWeatherError(null);
       try {
         const data = await fetchLiveWeather(Number(lat), Number(lon), {
           forceRefresh,
@@ -56,7 +58,9 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
           toast.success("Weather & Agriculture forecast updated");
         }
       } catch (err: any) {
-        toast.error(err?.message || "Failed to refresh weather");
+        const msg = err?.message || "Failed to refresh weather";
+        setWeatherError(msg);
+        toast.error(msg);
       } finally {
         setIsLoading(false);
       }
@@ -129,6 +133,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
               .join(" · ")
           }
           isLoading={isLoading}
+          error={weatherError}
           onRefresh={() => loadWeather(true)}
           onSyncGps={handleSyncGps}
           isSyncingGps={isSyncingGps}

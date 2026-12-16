@@ -22,6 +22,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
   className,
 }) => {
   const [liveWeather, setLiveWeather] = React.useState<LiveWeatherData | null>(null);
+  const [weatherError, setWeatherError] = React.useState<string | null>(null);
   const [selectedCrop, setSelectedCrop] = React.useState<string>("none");
   const [fetching, setFetching] = React.useState<boolean>(false);
 
@@ -31,14 +32,16 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
   const loadWeather = React.useCallback(
     async (forceRefresh = false) => {
       setFetching(true);
+      setWeatherError(null);
       try {
         const data = await fetchLiveWeather(Number(lat), Number(lon), {
           forceRefresh,
           crop: selectedCrop,
         });
         setLiveWeather(data);
-      } catch (e) {
+      } catch (e: any) {
         console.warn("WeatherTelemetryPanel fetch error:", e);
+        setWeatherError(e?.message || "Unable to fetch live weather");
       } finally {
         setFetching(false);
       }
@@ -80,6 +83,7 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
           : `${Number(lat).toFixed(4)}°, ${Number(lon).toFixed(4)}°`
       }
       isLoading={fetching}
+      error={weatherError}
       onRefresh={() => loadWeather(true)}
       selectedCrop={selectedCrop}
       onCropChange={setSelectedCrop}

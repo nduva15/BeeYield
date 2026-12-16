@@ -497,12 +497,12 @@ async function fetchFromWeatherApi(
 
     const wmoCode = weatherApiCodeToWmo(cur.condition?.code);
     const todayForecast = forecastDays[0];
-    const todayMin = Math.round(todayForecast?.day?.mintemp_c ?? cur.temp_c ?? 18);
-    const todayMax = Math.round(todayForecast?.day?.maxtemp_c ?? cur.temp_c ?? 29);
-    const sunrise = formatAstroTime24(todayForecast?.astro?.sunrise) || "06:16";
-    const sunset = formatAstroTime24(todayForecast?.astro?.sunset) || "18:31";
+    const todayMin = Math.round(todayForecast?.day?.mintemp_c ?? cur.temp_c);
+    const todayMax = Math.round(todayForecast?.day?.maxtemp_c ?? cur.temp_c);
+    const sunrise = formatAstroTime24(todayForecast?.astro?.sunrise);
+    const sunset = formatAstroTime24(todayForecast?.astro?.sunset);
 
-    // Build next 24 hours starting from current local epoch
+    // Build next 24 hours starting from current local epoch (never force midnight as "Now")
     const nowEpoch = typeof loc.localtime_epoch === "number" ? loc.localtime_epoch : Math.floor(Date.now() / 1000);
     const allRawHours: any[] = [];
     for (const fDay of forecastDays.slice(0, 2)) {
@@ -516,7 +516,7 @@ async function fetchFromWeatherApi(
 
     for (const h of allRawHours) {
       const epoch = Number(h.time_epoch || 0);
-      if (epoch >= nowEpoch - 3500 || hourlyItems.length === 0) {
+      if (epoch >= nowEpoch - 3500) {
         const agriH = agriHourByEpoch.get(epoch);
         const precip = Number(h.precip_mm ?? agriH?.precip_mm ?? 0);
         next24hRainSum += precip;
@@ -526,7 +526,7 @@ async function fetchFromWeatherApi(
         hourlyItems.push({
           time: timePart.slice(0, 5),
           timeEpoch: epoch,
-          temp: Math.round(Number(h.temp_c ?? cur.temp_c ?? 22)),
+          temp: Math.round(Number(h.temp_c ?? cur.temp_c)),
           code: weatherApiCodeToWmo(h.condition?.code),
           conditionText: h.condition?.text,
           iconUrl: iconRaw ? (iconRaw.startsWith("//") ? `https:${iconRaw}` : iconRaw) : undefined,
@@ -696,13 +696,23 @@ async function fetchFromWeatherApi(
 }
 
 /**
- * Fetch from Open-Meteo REST API (secondary fallback)
+ * Convert meteorological wind degree to 16-point compass cardinal
+ */
+function windDegreeToCardinal(deg?: number): string | undefined {
+  if (typeof deg !== "number" || !Number.isFinite(deg)) return undefined;
+  const dirs = ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"];
+  const idx = Math.round((((deg % 360) + 360) % 360) / 22.5) % 16;
+  return dirs[idx];
+}
+
+/**
+ * Fetch from Open-Meteo REST API (secondary fallback — uses apiary's own timezone & sea-level pressure)
  */
 async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeatherData> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  const timeoutId = setTimeout(() => controller.abort(), 7000);
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,precipitation&hourly=temperature_2m,weather_code,wind_speed_10m,surface_pressure,precipitation&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,sunrise,sunset,uv_index_max&forecast_days=7&timezone=auto`;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl,precipitation,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=auto`;
 
   try {
     const res = await fetch(url, { signal: controller.signal });
@@ -721,32 +731,37 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
     const daily = data.daily;
     const hourly = data.hourly;
 
-    const currentCode = current.weather_code ?? 2;
+    const currentCode = current.weather_code ?? 0;
     const meta = getWeatherMeta(currentCode);
 
-    const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? 18);
-    const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? 29);
+    const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
+    const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? current.temperature_2m);
 
-    const now = new Date();
+    // Use Open-Meteo's apiary-local current time string (e.g. "2026-12-17T01:15")
+    // so hourly slicing matches the apiary's timezone rather than the user's browser clock.
+    const apiaryNowStr = typeof current.time === "string" ? current.time : "";
+    const currentHourPrefix = apiaryNowStr.length >= 13 ? `${apiaryNowStr.slice(0, 13)}:00` : "";
+
     const hourlyItems: HourlyWeatherItem[] = [];
+    let currentIdx = -1;
 
     if (hourly?.time && Array.isArray(hourly.time)) {
       for (let i = 0; i < hourly.time.length; i++) {
-        const timeStr = hourly.time[i];
-        const [dPart, tPart] = timeStr.split("T");
-        if (!dPart || !tPart) continue;
+        const timeStr: string = hourly.time[i];
+        const [, tPart] = timeStr.split("T");
+        if (!tPart) continue;
 
-        const [y, m, d] = dPart.split("-").map(Number);
-        const [h, min] = tPart.split(":").map(Number);
-        const slotDate = new Date(y, (m || 1) - 1, d || 1, h || 0, min || 0, 0);
-
-        if (slotDate.getTime() >= now.getTime() - 40 * 60 * 1000 || hourlyItems.length === 0) {
+        if (!currentHourPrefix || timeStr >= currentHourPrefix) {
+          if (currentIdx === -1) currentIdx = i;
           hourlyItems.push({
             time: tPart.slice(0, 5),
             temp: Math.round(hourly.temperature_2m[i]),
-            code: hourly.weather_code[i] ?? 2,
+            code: hourly.weather_code[i] ?? 0,
             windKph: typeof hourly.wind_speed_10m?.[i] === "number" ? Number(hourly.wind_speed_10m[i].toFixed(1)) : undefined,
-            isDay: (h || 0) >= 6 && (h || 0) <= 18,
+            humidity: typeof hourly.relative_humidity_2m?.[i] === "number" ? Math.round(hourly.relative_humidity_2m[i]) : undefined,
+            precipMm: typeof hourly.precipitation?.[i] === "number" ? Number(hourly.precipitation[i].toFixed(2)) : undefined,
+            chanceOfRain: typeof hourly.precipitation_probability?.[i] === "number" ? Math.round(hourly.precipitation_probability[i]) : undefined,
+            isDay: typeof hourly.is_day?.[i] === "number" ? hourly.is_day[i] === 1 : undefined,
           });
           if (hourlyItems.length >= 24) break;
         }
@@ -755,7 +770,7 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
 
     const dailyItems: DailyWeatherItem[] = [];
     if (daily?.time && Array.isArray(daily.time)) {
-      for (let i = 0; i < Math.min(5, daily.time.length); i++) {
+      for (let i = 0; i < Math.min(7, daily.time.length); i++) {
         const dateStr = daily.time[i];
         const dateObj = parseDateSafe(dateStr);
         const dayLabel = i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
@@ -765,66 +780,63 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
           date: dateStr,
           min: Math.round(daily.temperature_2m_min[i]),
           max: Math.round(daily.temperature_2m_max[i]),
-          code: daily.weather_code[i] ?? 2,
+          code: daily.weather_code[i] ?? 0,
+          chanceOfRain: typeof daily.precipitation_probability_max?.[i] === "number" ? Math.round(daily.precipitation_probability_max[i]) : undefined,
+          rainMm: typeof daily.precipitation_sum?.[i] === "number" ? Number(daily.precipitation_sum[i].toFixed(1)) : undefined,
           uv: typeof daily.uv_index_max?.[i] === "number" ? Number(daily.uv_index_max[i].toFixed(1)) : undefined,
+          sunrise: typeof daily.sunrise?.[i] === "string" && daily.sunrise[i].includes("T") ? daily.sunrise[i].split("T")[1].slice(0, 5) : undefined,
+          sunset: typeof daily.sunset?.[i] === "string" && daily.sunset[i].includes("T") ? daily.sunset[i].split("T")[1].slice(0, 5) : undefined,
         });
       }
     }
 
     const currentPressureHpa =
-      typeof current.surface_pressure === "number" ? Number(current.surface_pressure.toFixed(1)) : undefined;
+      typeof current.pressure_msl === "number" ? Number(current.pressure_msl.toFixed(1)) : undefined;
     const pressureAtm = currentPressureHpa ? Number((currentPressureHpa / 1013.25).toFixed(2)) : undefined;
     let pressureDelta3hHpa: number | undefined;
     let pressureTrend: "rising" | "steady" | "falling" | "rapid_drop" | undefined;
     let next24hRainMm: number | undefined;
 
-    if (hourly?.time && Array.isArray(hourly.time)) {
-      const nowMs = Date.now();
-      let currentIdx = -1;
-      for (let i = 0; i < hourly.time.length; i++) {
-        const tMs = Date.parse(hourly.time[i]);
-        if (Number.isFinite(tMs) && tMs >= nowMs - 45 * 60 * 1000) {
-          currentIdx = i;
-          break;
-        }
+    if (currentIdx >= 0 && Array.isArray(hourly?.pressure_msl)) {
+      const pNow = hourly.pressure_msl[currentIdx];
+      const pPrev = hourly.pressure_msl[Math.max(0, currentIdx - 3)];
+      const pNext = hourly.pressure_msl[Math.min(hourly.pressure_msl.length - 1, currentIdx + 3)];
+      const delta =
+        typeof pNext === "number" && typeof pNow === "number"
+          ? Number((pNext - pNow).toFixed(1))
+          : typeof pNow === "number" && typeof pPrev === "number"
+            ? Number((pNow - pPrev).toFixed(1))
+            : undefined;
+      if (delta !== undefined) {
+        pressureDelta3hHpa = delta;
+        if (delta <= -3.0) pressureTrend = "rapid_drop";
+        else if (delta <= -1.0) pressureTrend = "falling";
+        else if (delta >= 1.0) pressureTrend = "rising";
+        else pressureTrend = "steady";
       }
-      if (currentIdx >= 0 && Array.isArray(hourly.surface_pressure)) {
-        const pNow = hourly.surface_pressure[currentIdx];
-        const pPrev = hourly.surface_pressure[Math.max(0, currentIdx - 3)];
-        const pNext = hourly.surface_pressure[Math.min(hourly.surface_pressure.length - 1, currentIdx + 3)];
-        const delta =
-          typeof pNext === "number" && typeof pNow === "number"
-            ? Number((pNext - pNow).toFixed(1))
-            : typeof pNow === "number" && typeof pPrev === "number"
-              ? Number((pNow - pPrev).toFixed(1))
-              : undefined;
-        if (delta !== undefined) {
-          pressureDelta3hHpa = delta;
-          if (delta <= -3.0) pressureTrend = "rapid_drop";
-          else if (delta <= -1.0) pressureTrend = "falling";
-          else if (delta >= 1.0) pressureTrend = "rising";
-          else pressureTrend = "steady";
-        }
+    }
+    if (currentIdx >= 0 && Array.isArray(hourly?.precipitation)) {
+      let rainSum = 0;
+      for (let i = currentIdx; i < Math.min(hourly.precipitation.length, currentIdx + 24); i++) {
+        const val = Number(hourly.precipitation[i]);
+        if (Number.isFinite(val)) rainSum += val;
       }
-      if (currentIdx >= 0 && Array.isArray(hourly.precipitation)) {
-        let rainSum = 0;
-        for (let i = currentIdx; i < Math.min(hourly.precipitation.length, currentIdx + 24); i++) {
-          const val = Number(hourly.precipitation[i]);
-          if (Number.isFinite(val)) rainSum += val;
-        }
-        next24hRainMm = Number(rainSum.toFixed(1));
-      }
+      next24hRainMm = Number(rainSum.toFixed(1));
     }
 
     const sunriseRaw = daily?.sunrise?.[0];
     const sunsetRaw = daily?.sunset?.[0];
 
     return {
+      localtime: apiaryNowStr ? apiaryNowStr.replace("T", " ") : undefined,
       currentTemp: Math.round(current.temperature_2m),
       feelsLikeC: typeof current.apparent_temperature === "number" ? Math.round(current.apparent_temperature) : undefined,
       currentHumidity: Math.round(current.relative_humidity_2m),
       currentWind: Number(Number(current.wind_speed_10m ?? 0).toFixed(1)),
+      windDir: windDegreeToCardinal(current.wind_direction_10m),
       windDegree: typeof current.wind_direction_10m === "number" ? current.wind_direction_10m : undefined,
+      cloudPct: typeof current.cloud_cover === "number" ? Math.round(current.cloud_cover) : undefined,
+      isDay: typeof current.is_day === "number" ? current.is_day === 1 : undefined,
       uvIndex: typeof daily?.uv_index_max?.[0] === "number" ? Number(daily.uv_index_max[0].toFixed(1)) : undefined,
       currentPressureHpa,
       pressureAtm,
@@ -836,12 +848,12 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
       conditionText: meta.text,
       todayMin,
       todayMax,
-      sunrise: typeof sunriseRaw === "string" && sunriseRaw.includes("T") ? sunriseRaw.split("T")[1].slice(0, 5) : "06:16",
-      sunset: typeof sunsetRaw === "string" && sunsetRaw.includes("T") ? sunsetRaw.split("T")[1].slice(0, 5) : "18:31",
+      sunrise: typeof sunriseRaw === "string" && sunriseRaw.includes("T") ? sunriseRaw.split("T")[1].slice(0, 5) : undefined,
+      sunset: typeof sunsetRaw === "string" && sunsetRaw.includes("T") ? sunsetRaw.split("T")[1].slice(0, 5) : undefined,
       hourly: hourlyItems,
       daily: dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      source: "Open-Meteo Fallback",
+      source: "Open-Meteo Live",
     };
   } finally {
     clearTimeout(timeoutId);
@@ -883,28 +895,17 @@ async function fetchFromWttrIn(lat: number, lon: number): Promise<LiveWeatherDat
     const dailyItems: DailyWeatherItem[] = [];
     const now = new Date();
 
-    for (let i = 0; i < 5; i++) {
-      if (i < weatherDays.length) {
-        const wDay = weatherDays[i];
-        const dateObj = parseDateSafe(wDay.date);
-        const dayLabel = i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
-        dailyItems.push({
-          day: dayLabel,
-          date: wDay.date,
-          min: Math.round(parseFloat(wDay.mintempC)),
-          max: Math.round(parseFloat(wDay.maxtempC)),
-          code: wttrCodeToWmo(wDay.hourly?.[4]?.weatherCode || current.weatherCode),
-        });
-      } else {
-        const targetDate = new Date(now.getFullYear(), now.getMonth(), now.getDate() + i, 12, 0, 0);
-        const dayLabel = WEEKDAYS[targetDate.getDay()];
-        dailyItems.push({
-          day: dayLabel,
-          min: todayMin + (i % 2 === 0 ? 0 : 1),
-          max: todayMax + (i % 2 === 0 ? -1 : 1),
-          code: wmoCode,
-        });
-      }
+    for (let i = 0; i < weatherDays.length; i++) {
+      const wDay = weatherDays[i];
+      const dateObj = parseDateSafe(wDay.date);
+      const dayLabel = i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
+      dailyItems.push({
+        day: dayLabel,
+        date: wDay.date,
+        min: Math.round(parseFloat(wDay.mintempC)),
+        max: Math.round(parseFloat(wDay.maxtempC)),
+        code: wttrCodeToWmo(wDay.hourly?.[4]?.weatherCode || current.weatherCode),
+      });
     }
 
     const hourlyItems: HourlyWeatherItem[] = [];
@@ -913,7 +914,7 @@ async function fetchFromWttrIn(lat: number, lon: number): Promise<LiveWeatherDat
     if (today?.hourly && Array.isArray(today.hourly)) {
       for (const hSlot of today.hourly) {
         const slotHour = Math.floor(parseInt(hSlot.time, 10) / 100);
-        if (slotHour >= currentHour - 1 || hourlyItems.length === 0) {
+        if (slotHour >= currentHour - 1) {
           hourlyItems.push({
             time: `${String(slotHour).padStart(2, "0")}:00`,
             temp: Math.round(parseFloat(hSlot.tempC)),
@@ -923,15 +924,6 @@ async function fetchFromWttrIn(lat: number, lon: number): Promise<LiveWeatherDat
           if (hourlyItems.length >= 6) break;
         }
       }
-    }
-
-    while (hourlyItems.length < 6) {
-      const slotHour = (currentHour + hourlyItems.length) % 24;
-      hourlyItems.push({
-        time: `${String(slotHour).padStart(2, "0")}:00`,
-        temp: Math.round(parseFloat(current.temp_C)),
-        code: wmoCode,
-      });
     }
 
     return {
@@ -1005,12 +997,16 @@ export async function fetchLiveWeather(
       return cached.data;
     }
 
-    // Check localStorage cache (v2 key so stale Open-Meteo-only payloads refresh immediately)
+    // Check localStorage cache (v3 key — invalidates any prior synthetic or shifted-hour cache)
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v2_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v3_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed?.data && now - parsed.timestamp < CACHE_TTL_MS) {
+        if (
+          parsed?.data &&
+          parsed.data.source !== "Live Diurnal Model" &&
+          now - parsed.timestamp < CACHE_TTL_MS
+        ) {
           memoryCache.set(cacheKey, { data: parsed.data, timestamp: parsed.timestamp });
           return parsed.data;
         }
@@ -1032,7 +1028,7 @@ export async function fetchLiveWeather(
       const liveData = await fetchFromWeatherApi(query, options?.days ?? 5, crop);
       memoryCache.set(cacheKey, { data: liveData, timestamp: now });
       try {
-        localStorage.setItem(`beeyield_weather_v2_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
+        localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
       } catch {
         // ignore
       }
@@ -1043,7 +1039,7 @@ export async function fetchLiveWeather(
         const openMeteoData = await fetchFromOpenMeteo(lat, lon);
         memoryCache.set(cacheKey, { data: openMeteoData, timestamp: now });
         try {
-          localStorage.setItem(`beeyield_weather_v2_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
+          localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
         } catch {
           // ignore
         }
@@ -1053,10 +1049,21 @@ export async function fetchLiveWeather(
         try {
           const secondaryData = await fetchFromWttrIn(lat, lon);
           memoryCache.set(cacheKey, { data: secondaryData, timestamp: now });
+          try {
+            localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: secondaryData, timestamp: now }));
+          } catch {
+            // ignore
+          }
           return secondaryData;
         } catch (secondaryErr) {
-          console.warn("All weather APIs unreachable. Using dynamic real-time baseline:", secondaryErr);
-          return getDynamicFallbackWeather(lat, lon);
+          console.error("All live weather providers failed:", {
+            weatherApiErr,
+            openMeteoErr,
+            secondaryErr,
+          });
+          throw new Error(
+            "Unable to fetch live weather from WeatherAPI, Open-Meteo, or wttr.in. Check your connection and try again."
+          );
         }
       }
     } finally {
@@ -1070,7 +1077,7 @@ export async function fetchLiveWeather(
 
 /**
  * React Hook for live weather that updates automatically per day, per hour,
- * and refreshes when the user refocuses the tab.
+ * and refreshes when the user refocuses the tab. Never returns synthetic/fake data.
  */
 export function useLiveWeather(
   lat: number = -2.409,
@@ -1081,20 +1088,20 @@ export function useLiveWeather(
   const [weather, setWeather] = useState<LiveWeatherData | null>(() => {
     const cacheKey = getCacheKey(lat, lon, crop);
     const cached = memoryCache.get(cacheKey);
-    if (cached) return cached.data;
+    if (cached && cached.data.source !== "Live Diurnal Model") return cached.data;
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v2_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v3_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
-        if (parsed?.data) return parsed.data;
+        if (parsed?.data && parsed.data.source !== "Live Diurnal Model") return parsed.data;
       }
     } catch {
       // ignore
     }
-    return getDynamicFallbackWeather(lat, lon);
+    return null;
   });
 
-  const [loading, setLoading] = useState<boolean>(false);
+  const [loading, setLoading] = useState<boolean>(!weather);
   const [error, setError] = useState<string | null>(null);
 
   const refresh = useCallback(

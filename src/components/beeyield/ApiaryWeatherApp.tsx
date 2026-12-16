@@ -35,6 +35,7 @@ export interface ApiaryWeatherAppProps {
   locationTitle?: string;
   locationSubtitle?: string;
   isLoading?: boolean;
+  error?: string | null;
   onRefresh?: () => void;
   onSyncGps?: () => void;
   isSyncingGps?: boolean;
@@ -47,8 +48,8 @@ export interface ApiaryWeatherAppProps {
   className?: string;
 }
 
-function getUvLabel(uv?: number): string {
-  if (uv === undefined) return "Low";
+function getUvLabel(uv?: number | null): string {
+  if (uv === undefined || uv === null) return "N/A";
   if (uv < 3) return "Weak";
   if (uv < 6) return "Moderate";
   if (uv < 8) return "High";
@@ -106,6 +107,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   locationTitle,
   locationSubtitle,
   isLoading = false,
+  error = null,
   onRefresh,
   onSyncGps,
   isSyncingGps = false,
@@ -173,7 +175,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   const hourlyPlot = useMemo(() => {
     const raw = (weather?.hourly || []).slice(0, 12);
     if (raw.length === 0) return [];
-    const sunsetStr = weather?.sunset || "18:31";
+    const sunsetStr = weather?.sunset;
     const sunsetMins = parseMinutes(sunsetStr);
 
     type PlotItem = {
@@ -263,28 +265,40 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
     return { width, colWidth, points, path: d };
   }, [hourlyPlot]);
 
-  // Compute gauge parameters
-  const uvVal = weather?.uvIndex ?? 0;
-  const uvNorm = Math.max(0, Math.min(1, uvVal / 11));
-  const humidityVal = weather?.currentHumidity ?? 0;
-  const feelsLikeVal = weather?.feelsLikeC ?? weather?.currentTemp ?? 24;
-  const feelsNorm = Math.max(0, Math.min(1, (feelsLikeVal - 5) / 40)); // 5°C..45°C
-  const windSpeedVal = weather?.currentWind ?? 0;
-  const windDeg = weather?.windDegree ?? 90;
-  const windCardinal = expandWindDirection(weather?.windDir);
-  const pressureAtm = weather?.pressureAtm ?? (weather?.currentPressureHpa ? Number((weather.currentPressureHpa / 1013.25).toFixed(2)) : 1.0);
-  const pressureNorm = Math.max(0.08, Math.min(0.95, ((weather?.currentPressureHpa ?? 1013) - 960) / 80));
+  // Compute gauge parameters (never fabricate numbers when live telemetry is unavailable)
+  const uvVal = weather?.uvIndex ?? null;
+  const uvNorm = uvVal !== null ? Math.max(0, Math.min(1, uvVal / 11)) : 0;
+  const humidityVal = weather?.currentHumidity ?? null;
+  const feelsLikeVal = weather?.feelsLikeC ?? weather?.currentTemp ?? null;
+  const feelsNorm = feelsLikeVal !== null ? Math.max(0, Math.min(1, (feelsLikeVal - 5) / 40)) : 0.5;
+  const windSpeedVal = weather?.currentWind ?? null;
+  const windDeg = weather?.windDegree ?? 0;
+  const windCardinal = weather?.windDir ? expandWindDirection(weather.windDir) : "Wind";
+  const pressureAtm =
+    weather?.pressureAtm ??
+    (weather?.currentPressureHpa ? Number((weather.currentPressureHpa / 1013.25).toFixed(2)) : null);
+  const pressureNorm =
+    weather?.currentPressureHpa !== undefined
+      ? Math.max(0.08, Math.min(0.95, (weather.currentPressureHpa - 960) / 80))
+      : 0.5;
 
-  // Sun progress between sunrise and sunset
+  // Sun progress between sunrise and sunset using the apiary's own localtime when available
   const sunProgress = useMemo(() => {
-    const sr = parseMinutes(weather?.sunrise) ?? 376;
-    const ss = parseMinutes(weather?.sunset) ?? 1111;
-    const now = new Date();
-    const cur = now.getHours() * 60 + now.getMinutes();
+    const sr = parseMinutes(weather?.sunrise);
+    const ss = parseMinutes(weather?.sunset);
+    if (sr === null || ss === null) return 0.5;
+    let cur: number | null = null;
+    if (weather?.localtime && weather.localtime.includes(" ")) {
+      cur = parseMinutes(weather.localtime.split(" ")[1]);
+    }
+    if (cur === null) {
+      const now = new Date();
+      cur = now.getHours() * 60 + now.getMinutes();
+    }
     if (cur <= sr) return 0.05;
     if (cur >= ss) return 0.95;
     return Math.max(0.05, Math.min(0.95, (cur - sr) / Math.max(1, ss - sr)));
-  }, [weather?.sunrise, weather?.sunset]);
+  }, [weather?.sunrise, weather?.sunset, weather?.localtime]);
 
   const visibleDays = expandedForecast ? (weather?.daily || []) : (weather?.daily || []).slice(0, 3);
   const aqi = weather?.airQuality;
@@ -443,6 +457,20 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </form>
         )}
         {searchError && <p className="text-xs text-rose-200 px-1">{searchError}</p>}
+        {error && !weather && (
+          <div className="rounded-2xl bg-rose-500/20 border border-rose-300/35 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <p className="text-xs text-rose-100 leading-snug">{error}</p>
+            {onRefresh && (
+              <button
+                type="button"
+                onClick={onRefresh}
+                className="shrink-0 px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-semibold text-white cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Hero Temp Strip */}
         <div className="flex items-end justify-between gap-4 px-1 py-1">
@@ -453,10 +481,10 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5 text-sm sm:text-base font-medium text-white">
                 {weather ? renderConditionGlyph(weather.weatherCode, weather.isDay ?? true, "w-4 h-4") : null}
-                <span>{weather?.conditionText || (isLoading ? "Syncing..." : "Ready")}</span>
+                <span>{weather?.conditionText || (isLoading ? "Loading live weather..." : error ? "Weather unavailable" : "Awaiting live data")}</span>
               </div>
               <p className="text-xs text-white/75 tabular-nums">
-                {weather?.todayMin ?? "--"}° / {weather?.todayMax ?? "--"}° · Real feel {feelsLikeVal}°
+                {weather?.todayMin ?? "--"}° / {weather?.todayMax ?? "--"}° · Real feel {feelsLikeVal !== null ? `${feelsLikeVal}°` : "--°"}
               </p>
             </div>
           </div>
@@ -686,7 +714,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 />
                 <circle cx={uvDotX} cy={uvDotY} r="4" fill="#34D399" stroke="#FFFFFF" strokeWidth="1.5" />
                 <text x="36" y="44" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="600">
-                  {Math.round(uvVal)}
+                  {uvVal !== null ? Math.round(uvVal) : "--"}
                 </text>
               </svg>
             </div>
@@ -696,7 +724,9 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
             <div>
               <p className="text-xs font-medium text-white/70">Humidity</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">{humidityVal}%</p>
+              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+                {humidityVal !== null ? `${humidityVal}%` : "--%"}
+              </p>
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 72 68" className="w-16 h-16">
@@ -708,7 +738,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   strokeLinecap="round"
                 />
                 <path
-                  d={describeArc(36, 38, 25, -135, -135 + Math.max(8, (humidityVal / 100) * 270))}
+                  d={describeArc(36, 38, 25, -135, -135 + Math.max(8, ((humidityVal ?? 0) / 100) * 270))}
                   fill="none"
                   stroke="#38BDF8"
                   strokeWidth="4.5"
@@ -725,7 +755,9 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
             <div>
               <p className="text-xs font-medium text-white/70">Real feel</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">{feelsLikeVal}°</p>
+              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+                {feelsLikeVal !== null ? `${feelsLikeVal}°` : "--°"}
+              </p>
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 72 68" className="w-16 h-16">
@@ -745,7 +777,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             <div>
               <p className="text-xs font-medium text-white/70">{windCardinal}</p>
               <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
-                {windSpeedVal.toFixed(1)}
+                {windSpeedVal !== null ? windSpeedVal.toFixed(1) : "--"}
               </p>
             </div>
             <div className="flex justify-end">
@@ -770,7 +802,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             <div>
               <p className="text-xs font-medium text-white/70">Sunset</p>
               <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
-                {weather?.sunset || "18:31"}
+                {weather?.sunset || "--:--"}
               </p>
             </div>
             <div className="flex flex-col items-end">
@@ -785,10 +817,10 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 />
                 <circle cx={sunDotX} cy={sunDotY} r="4" fill="#FBBF24" stroke="#FFFFFF" strokeWidth="1.5" />
                 <text x="8" y="54" fill="rgba(255,255,255,0.75)" fontSize="8.5" fontWeight="500">
-                  {weather?.sunrise || "06:16"}
+                  {weather?.sunrise || "--:--"}
                 </text>
                 <text x="76" y="54" textAnchor="end" fill="rgba(255,255,255,0.75)" fontSize="8.5" fontWeight="500">
-                  {weather?.sunset || "18:31"}
+                  {weather?.sunset || "--:--"}
                 </text>
               </svg>
             </div>
@@ -799,9 +831,9 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             <div>
               <p className="text-xs font-medium text-white/70">Pressure</p>
               <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
-                {pressureAtm.toFixed(2)}
+                {pressureAtm !== null ? pressureAtm.toFixed(2) : "--"}
               </p>
-              {weather?.currentPressureHpa && (
+              {weather?.currentPressureHpa !== undefined && (
                 <p className="text-[10px] text-white/55 tabular-nums">{Math.round(weather.currentPressureHpa)} hPa</p>
               )}
             </div>

@@ -9225,14 +9225,12 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
   const displayName = normalizeApiaryName(apiary.name);
   const displayLocation = normalizeApiaryLocation(apiary.location_name);
   const hiveCount = userKey ? getUserHivesCount(userKey, apiary.id, apiary.active_hives) : apiary.active_hives;
-  const effectiveWeather = useMemo(() => {
-    return weather || getDynamicFallbackWeather(apiary.latitude, apiary.longitude);
-  }, [weather, apiary.latitude, apiary.longitude]);
+  const effectiveWeather = weather || null;
 
-  const currentCondition = effectiveWeather.conditionText || "Partly cloudy";
-  const minTemp = effectiveWeather.todayMin ?? 18;
-  const maxTemp = effectiveWeather.todayMax ?? 29;
-  const { Icon: WeatherIcon } = getWeatherMeta(effectiveWeather.weatherCode ?? 2);
+  const currentCondition = effectiveWeather?.conditionText || "Syncing live weather...";
+  const minTemp = effectiveWeather?.todayMin;
+  const maxTemp = effectiveWeather?.todayMax;
+  const { Icon: WeatherIcon } = getWeatherMeta(effectiveWeather?.weatherCode ?? 2);
 
   const getGradientOffsets = (min: number, max: number) => {
     const baseMin = 14;
@@ -9314,15 +9312,16 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-1.5">
                 <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
-                  {effectiveWeather.currentTemp !== undefined ? `${effectiveWeather.currentTemp}°` : "—"}
+                  {effectiveWeather?.currentTemp !== undefined ? `${effectiveWeather.currentTemp}°` : "—"}
                 </span>
                 <span className="text-xs text-white/75 font-medium whitespace-nowrap">
                   ({apiary.size_acres} Acres)
                 </span>
               </div>
               <p className="text-xs font-medium text-white/90 truncate">
-                {currentCondition} · {minTemp}° / {maxTemp}°
-                {effectiveWeather.feelsLikeC !== undefined ? ` · Feels ${effectiveWeather.feelsLikeC}°` : ""}
+                {currentCondition}
+                {minTemp !== undefined && maxTemp !== undefined ? ` · ${minTemp}° / ${maxTemp}°` : ""}
+                {effectiveWeather?.feelsLikeC !== undefined ? ` · Feels ${effectiveWeather.feelsLikeC}°` : ""}
               </p>
             </div>
           </div>
@@ -9330,7 +9329,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5 text-xs shrink-0 flex-wrap">
             <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white border border-white/20 font-semibold text-[11px] whitespace-nowrap shrink-0">
               <Sun className="w-3.5 h-3.5 text-amber-300 pointer-events-none select-none shrink-0" />
-              {effectiveWeather.airQuality ? `AQI ${effectiveWeather.airQuality.aqiValue}` : "Outside Hive Temp"}
+              {effectiveWeather?.airQuality ? `AQI ${effectiveWeather.airQuality.aqiValue}` : "Outside Hive Temp"}
             </span>
           </div>
         </div>
@@ -9339,22 +9338,22 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
         <div className="grid grid-cols-4 gap-1.5 text-center">
           <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
             <p className="text-[10px] text-white/65">UV</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather.uvIndex !== undefined ? Math.round(effectiveWeather.uvIndex) : "—"}</p>
+            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.uvIndex !== undefined ? Math.round(effectiveWeather.uvIndex) : "—"}</p>
           </div>
           <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
             <p className="text-[10px] text-white/65">Humidity</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather.currentHumidity}%</p>
+            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.currentHumidity !== undefined ? `${effectiveWeather.currentHumidity}%` : "—"}</p>
           </div>
           <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">{effectiveWeather.windDir || "Wind"}</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather.currentWind} km/h</p>
+            <p className="text-[10px] text-white/65">{effectiveWeather?.windDir || "Wind"}</p>
+            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.currentWind !== undefined ? `${effectiveWeather.currentWind} km/h` : "—"}</p>
           </div>
           <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">{effectiveWeather.agriculture ? "Spray" : "Sunset"}</p>
+            <p className="text-[10px] text-white/65">{effectiveWeather?.agriculture ? "Spray" : "Sunset"}</p>
             <p className="text-xs font-bold text-white truncate capitalize">
-              {effectiveWeather.agriculture
+              {effectiveWeather?.agriculture
                 ? `${effectiveWeather.agriculture.sprayGoodHours ?? 0}h ok`
-                : effectiveWeather.sunset || "18:31"}
+                : effectiveWeather?.sunset || "—"}
             </p>
           </div>
         </div>
@@ -9362,9 +9361,9 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
         <div className="flex items-center justify-between pt-2 border-t border-white/15 text-[11px] text-white/75">
           <span className="flex items-center gap-1.5 font-medium text-emerald-200">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
-            {effectiveWeather.source || "WeatherAPI Live"}
+            {effectiveWeather?.source || "Awaiting live weather"}
           </span>
-          <span className="font-mono text-white/70">Synced: {effectiveWeather.lastUpdated || "Live"}</span>
+          <span className="font-mono text-white/70">Synced: {effectiveWeather?.lastUpdated || "—"}</span>
         </div>
       </div>
 
@@ -9378,7 +9377,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           className="overflow-x-auto pb-1.5 -mx-1 px-1 no-scrollbar touch-pan-x"
         >
           <div className="flex items-center gap-2 min-w-full">
-            {(effectiveWeather.hourly || []).slice(0, 8).map((slot, idx) => {
+            {(effectiveWeather?.hourly || []).slice(0, 8).map((slot, idx) => {
               const { Icon } = getWeatherMeta(slot.code);
               return (
                 <div
@@ -9405,7 +9404,7 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
         <p className="text-xs font-bold uppercase tracking-wider text-stone-400 dark:text-stone-500">
           5-Day Forecast
         </p>
-        {(effectiveWeather.daily || []).slice(0, 5).map((dayItem, dIdx) => {
+        {(effectiveWeather?.daily || []).slice(0, 5).map((dayItem, dIdx) => {
           const { Icon } = getWeatherMeta(dayItem.code);
           const { leftPct, widthPct } = getGradientOffsets(dayItem.min, dayItem.max);
 
@@ -9758,8 +9757,8 @@ export default function ApiariesPage({
         try {
           const w = await fetchLiveWeather(ap.latitude, ap.longitude, { forceRefresh: isManual });
           newMap[ap.id] = w;
-        } catch {
-          newMap[ap.id] = getDynamicFallbackWeather(ap.latitude, ap.longitude);
+        } catch (err) {
+          console.warn(`Live weather unavailable for apiary ${ap.name}:`, err);
         }
       })
     );
