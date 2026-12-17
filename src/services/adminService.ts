@@ -658,25 +658,31 @@ export const adminService = {
     // ============== APIARIES & HIVES ==============
     getApiaries: async () => {
         try { return stripTestAdminRecords(await apiGet<any[]>('/admin/apiaries')); }
-        catch { 
-            if (!supabase) return [];
-            const { data } = await supabase
+        catch {
+            const client = beeyieldSupabase || supabase;
+            if (!client) return [];
+            const { data, error } = await client
                 .from('apiaries')
                 .select('*, farmer:farmers(name)')
                 .order('created_at', { ascending: false });
-            return stripTestAdminRecords(data || []);
+            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
+            const fallback = await client.from('apiaries').select('*').order('created_at', { ascending: false });
+            return stripTestAdminRecords(fallback.data || []);
         }
     },
 
     getHives: async () => {
         try { return stripTestAdminRecords(await apiGet<any[]>('/admin/hives')); }
-        catch { 
-            if (!supabase) return [];
-            const { data } = await supabase
+        catch {
+            const client = beeyieldSupabase || supabase;
+            if (!client) return [];
+            const { data, error } = await client
                 .from('hives')
                 .select('*, apiary:apiaries(name), farmer:farmers(name)')
                 .order('created_at', { ascending: false });
-            return stripTestAdminRecords(data || []);
+            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
+            const fallback = await client.from('hives').select('*').order('created_at', { ascending: false });
+            return stripTestAdminRecords(fallback.data || []);
         }
     },
 
@@ -744,12 +750,15 @@ export const adminService = {
     getHarvests: async () => {
         try { return stripTestAdminRecords(await apiGet<any[]>('/admin/harvests')); }
         catch {
-            if (!supabase) return [];
-            const { data } = await supabase
+            const client = beeyieldSupabase || supabase;
+            if (!client) return [];
+            const { data, error } = await client
                 .from('harvests')
                 .select('*, hive:hives(hive_code), farmer:farmers(name)')
                 .order('harvest_date', { ascending: false });
-            return stripTestAdminRecords(data || []);
+            if (!error && Array.isArray(data)) return stripTestAdminRecords(data);
+            const fallback = await client.from('harvests').select('*');
+            return stripTestAdminRecords(fallback.data || []);
         }
     },
 

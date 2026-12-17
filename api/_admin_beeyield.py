@@ -121,13 +121,34 @@ def _is_email_verified(user_data: Dict[str, Any]) -> bool:
 
 def _is_admin_user_payload(user_data: Dict[str, Any]) -> bool:
     """
-    Strict single-admin check: NEVER trusts client-modifiable user_metadata/app_metadata roles.
-    Requires both a verified email and an exact match against the sole admin allowlist.
+    Verified admin check: checks sole verified admin allowlist OR server-controlled
+    app_metadata.role (never client-modifiable user_metadata).
     """
     email = str(user_data.get("email") or "").strip().lower()
     if not email or not _is_email_verified(user_data):
         return False
-    return email in _allowed_admin_emails()
+    if email in _allowed_admin_emails():
+        return True
+    app_meta = user_data.get("app_metadata") if isinstance(user_data.get("app_metadata"), dict) else {}
+    app_role = str(app_meta.get("role") or "").strip().lower()
+    return app_role in ("admin", "super_admin", "superadmin")
+
+
+async def _is_db_admin_user(client: httpx.AsyncClient, user_id: str) -> bool:
+    """Fallback check against public.profiles.role using server-side service key."""
+    base_url = _beeyield_url()
+    service_key = _beeyield_service_key()
+    if not base_url or not service_key or not user_id:
+        return False
+    rows = await _service_get_json(
+        client,
+        f"{base_url}/rest/v1/profiles?select=role&id=eq.{quote(user_id)}&limit=1",
+        service_key,
+    )
+    if isinstance(rows, list) and rows:
+        role = str(rows[0].get("role") or "").strip().lower()
+        return role in ("admin", "super_admin", "superadmin")
+    return False
 
 
 async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
@@ -152,7 +173,9 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
                 if resp.status_code == 200:
                     data = resp.json()
                     if isinstance(data, dict) and data.get("id"):
-                        if _is_admin_user_payload(data):
+                        if _is_admin_user_payload(data) or (
+                            _is_email_verified(data) and await _is_db_admin_user(client, str(data["id"]))
+                        ):
                             return data, None
                         return None, JSONResponse(
                             status_code=404,
@@ -188,6 +211,34 @@ async def _service_get_json(client: httpx.AsyncClient, url: str, service_key: st
     return []
 
 
+async def _service_get_table(
+    client: httpx.AsyncClient,
+    base_url: str,
+    table: str,
+    service_key: str,
+    order_candidates: Tuple[str, ...] = ("created_at.desc",),
+    limit: int = 2000,
+) -> List[Dict[str, Any]]:
+    """Fetches a table via service-role key, falling back cleanly if an order column differs."""
+    headers = {
+        "apikey": service_key,
+        "Authorization": f"Bearer {service_key}",
+        "Content-Type": "application/json",
+    }
+    urls = [f"{base_url}/rest/v1/{table}?select=*&order={col}&limit={limit}" for col in order_candidates]
+    urls.append(f"{base_url}/rest/v1/{table}?select=*&limit={limit}")
+    for url in urls:
+        try:
+            resp = await client.get(url, headers=headers)
+            if resp.status_code < 400:
+                payload = resp.json()
+                if isinstance(payload, list):
+                    return payload
+        except Exception as exc:
+            logger.warning("Supabase admin table GET %s failed: %s", url, exc)
+    return []
+
+
 async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
     """
     Fetches all BeeYield signups, profiles, farmers, apiaries/locations, hives,
@@ -212,12 +263,12 @@ async def fetch_beeyield_admin_snapshot() -> Dict[str, Any]:
         auth_users_res, profiles_res, farmers_res, apiaries_res, hives_res, harvests_res, batches_res = (
             await asyncio.gather(
                 _service_get_json(client, f"{base_url}/auth/v1/admin/users?page=1&per_page=1000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/profiles?select=*&order=created_at.desc&limit=1000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/farmers?select=*&order=created_at.desc&limit=1000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/apiaries?select=*&order=created_at.desc&limit=2000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/hives?select=*&order=created_at.desc&limit=5000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/harvests?select=*&order=harvest_date.desc&limit=5000", service_key),
-                _service_get_json(client, f"{base_url}/rest/v1/honey_batches?select=*&order=harvest_date.desc&limit=5000", service_key),
+                _service_get_table(client, base_url, "profiles", service_key, ("created_at.desc",), 1000),
+                _service_get_table(client, base_url, "farmers", service_key, ("created_at.desc",), 1000),
+                _service_get_table(client, base_url, "apiaries", service_key, ("created_at.desc",), 2000),
+                _service_get_table(client, base_url, "hives", service_key, ("created_at.desc",), 5000),
+                _service_get_table(client, base_url, "harvests", service_key, ("harvest_date.desc", "date.desc", "created_at.desc"), 5000),
+                _service_get_table(client, base_url, "honey_batches", service_key, ("harvest_date.desc", "created_at.desc"), 5000),
             )
         )
 
