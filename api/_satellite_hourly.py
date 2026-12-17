@@ -959,16 +959,19 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 headers={"Access-Control-Allow-Origin": "*"},
             )
 
-        sb_headers = {
+        sb_get_headers = {
             "apikey": sb_key,
             "Authorization": f"Bearer {sb_key}",
-            "Content-Type": "application/json",
             "Accept": "application/json",
+        }
+        sb_post_headers = {
+            **sb_get_headers,
+            "Content-Type": "application/json",
             "Prefer": "resolution=merge-duplicates,return=minimal",
         }
 
         def _sb_get(path: str) -> List[Dict[str, Any]]:
-            req = urllib.request.Request(f"{sb_url}/rest/v1/{path}", headers=sb_headers)
+            req = urllib.request.Request(f"{sb_url}/rest/v1/{path}", headers=sb_get_headers)
             try:
                 with urllib.request.urlopen(req, timeout=8) as resp:
                     data = json.loads(resp.read().decode("utf-8"))
@@ -983,7 +986,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             req = urllib.request.Request(
                 url,
                 data=json.dumps(rows).encode("utf-8"),
-                headers=sb_headers,
+                headers=sb_post_headers,
                 method="POST",
             )
             try:
@@ -992,29 +995,56 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             except Exception:
                 return False
 
-        apiaries = _sb_get("apiaries?select=id,user_id,name,latitude,longitude&limit=200")
-        hives = _sb_get("hives?select=id,apiary_id,name,hive_code&limit=1000")
+        def _to_float(val: Any) -> Optional[float]:
+            if isinstance(val, (int, float)) and not math.isnan(val):
+                return float(val)
+            if isinstance(val, str) and val.strip():
+                try:
+                    f = float(val.strip())
+                    return f if not math.isnan(f) else None
+                except ValueError:
+                    return None
+            return None
+
+        apiaries = _sb_get("apiaries?select=*&limit=500")
+        hives = _sb_get("hives?select=*&limit=5000")
+        profiles = _sb_get("profiles?select=id,email,full_name&limit=500")
+        email_by_uid: Dict[str, str] = {}
+        for pr in profiles:
+            pid = str(pr.get("id") or "").strip()
+            if pid and pr.get("email"):
+                email_by_uid[pid] = str(pr["email"])
+
         hives_by_apiary: Dict[str, List[Dict[str, Any]]] = {}
+        hives_by_user_unassigned: Dict[str, List[Dict[str, Any]]] = {}
         for h in hives:
-            aid = str(h.get("apiary_id") or "")
+            aid = str(h.get("apiary_id") or "").strip()
+            h_uid = str(h.get("user_id") or "").strip()
             if aid:
                 hives_by_apiary.setdefault(aid, []).append(h)
+            elif h_uid:
+                hives_by_user_unassigned.setdefault(h_uid, []).append(h)
 
         weather_cache: Dict[str, Dict[str, Any]] = {}
         sat_cache: Dict[str, Dict[str, Any]] = {}
         users_synced: set = set()
+        apiaries_synced = 0
         hives_synced = 0
         total_points_recorded = 0
+        per_user_agg: Dict[str, Dict[str, Any]] = {}
 
         for ap in apiaries:
-            uid = str(ap.get("user_id") or "").strip()
+            uid = str(ap.get("user_id") or ap.get("farmer_id") or ap.get("owner_id") or "").strip()
             aid = str(ap.get("id") or "").strip()
-            lat = ap.get("latitude")
-            lon = ap.get("longitude")
-            ap_hives = hives_by_apiary.get(aid) or []
+            lat = _to_float(ap.get("latitude") if ap.get("latitude") is not None else ap.get("lat"))
+            lon = _to_float(ap.get("longitude") if ap.get("longitude") is not None else ap.get("lng"))
+            ap_hives = list(hives_by_apiary.get(aid) or [])
+            # Attach any unassigned hives belonging to this user to their first apiary so zero hives are dropped
+            if uid in hives_by_user_unassigned:
+                ap_hives.extend(hives_by_user_unassigned.pop(uid))
             if not uid or not aid or not ap_hives:
                 continue
-            if not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)):
+            if lat is None or lon is None or not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
                 continue
 
             coord_key = f"{round(float(lat), 3)},{round(float(lon), 3)}"
@@ -1110,10 +1140,12 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     hourly_rows.append(row)
 
             # Upsert hourly rows (automatically fires DB trigger trg_enqueue_ceba_training_hourly -> ceba_training_datapoints!)
-            _sb_upsert("user_hourly_hive_datapoints", hourly_rows[:120], "user_id,hive_id,observed_hour")
+            for chunk_start in range(0, min(len(hourly_rows), 480), 200):
+                _sb_upsert("user_hourly_hive_datapoints", hourly_rows[chunk_start:chunk_start + 200], "user_id,hive_id,observed_hour")
 
+            vars_per_hr = 48 if sat.get("satellite_status") == "valid" else 39
             hive_hours_total = len(ap_hives) * min(24, len(times))
-            daily_vars_est = hive_hours_total * (44 if sat.get("satellite_status") == "valid" else 36)
+            daily_vars_est = hive_hours_total * vars_per_hr
             _sb_upsert(
                 "user_daily_reports",
                 [{
@@ -1139,8 +1171,33 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             )
 
             users_synced.add(uid)
+            apiaries_synced += 1
             hives_synced += len(ap_hives)
             total_points_recorded += daily_vars_est
+
+            u_agg = per_user_agg.get(uid)
+            if not u_agg:
+                per_user_agg[uid] = {
+                    "user_id": uid,
+                    "user_email": email_by_uid.get(uid) or uid,
+                    "apiary_name": ap.get("name") or "Apiary",
+                    "report_date": today_str,
+                    "hives_tracked": len(ap_hives),
+                    "hourly_datapoints_total": hive_hours_total,
+                    "daily_datapoints_total": daily_vars_est,
+                    "avg_variables_per_hour": vars_per_hr,
+                    "ceba_training_queued": hive_hours_total,
+                    "last_synced_at": now_iso,
+                    "latest_location": f"{round(float(lat), 4)}, {round(float(lon), 4)}",
+                }
+            else:
+                u_agg["hives_tracked"] += len(ap_hives)
+                u_agg["hourly_datapoints_total"] += hive_hours_total
+                u_agg["daily_datapoints_total"] += daily_vars_est
+                u_agg["ceba_training_queued"] += hive_hours_total
+
+        for uid, u_row in per_user_agg.items():
+            _USER_SUMMARY_INDEX[uid] = u_row
 
         # Automatically train CEBA AI per user for every synced user
         trained_versions: Dict[str, str] = {}
@@ -1148,15 +1205,20 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             m = _train_ceba_model_for_user(uid)
             trained_versions[uid] = str(m.get("model_version") or "ceba-user-v1")
 
+        summary = _compute_combined_daily_summary()
         return JSONResponse(
             content={
                 "status": "daily_ceba_training_synced_and_trained",
                 "report_date": today_str,
                 "synced_at": now_iso,
+                "apiaries_found": len(apiaries),
+                "hives_found": len(hives),
+                "apiaries_synced": apiaries_synced,
                 "users_synced": len(users_synced),
                 "users_trained": len(trained_versions),
                 "hives_synced": hives_synced,
                 "daily_datapoints_recorded": total_points_recorded,
+                "combined_daily_datapoints": summary["combined_daily_datapoints"],
                 "training_mode": "automatic_per_user_zero_upload",
                 "sensors_connected": False,
             },
