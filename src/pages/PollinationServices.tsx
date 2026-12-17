@@ -571,7 +571,7 @@ const PollinationServices = () => {
                             { value: "9–18%", label: "Observed Yield Lift" },
                             { value: "140+", label: "Managed Hives" },
                             { value: "105+", label: "Acres Pollinated" },
-                            { value: liveDaily.formattedDailyCount, label: "Data Points" },
+                            { value: liveDaily.formattedDailyCount, label: "Daily Data Points" },
                             { value: "300%", label: "More Colony Visibility" },
                         ].map((dp) => (
                             <div
@@ -635,7 +635,13 @@ const PollinationServices = () => {
                                         <>2,000<sup className="text-3xl sm:text-4xl font-bold">+</sup></>
                                     )}
                                 </p>
+                                <p className="text-base font-semibold text-neutral-800 mt-2">
+                                    Daily data points
+                                </p>
                             </div>
+                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
+                                Live daily data points from 200+ hives tracked across BeeYield apiaries.
+                            </p>
                         </div>
                     </div>
                 </div>
