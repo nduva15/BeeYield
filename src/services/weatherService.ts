@@ -367,7 +367,7 @@ function wttrCodeToWmo(code: string | number): number {
 // In-memory cache + in-flight request deduplication map
 const memoryCache = new Map<string, { data: LiveWeatherData; timestamp: number }>();
 const inFlightRequests = new Map<string, Promise<LiveWeatherData>>();
-const CACHE_TTL_MS = 10 * 60 * 1000; // 10 minutes cache TTL
+const CACHE_TTL_MS = 3 * 60 * 1000; // 3 minutes cache TTL so sudden rain changes appear promptly
 
 function getCacheKey(lat: number, lon: number, crop: string = "none"): string {
   return `${lat.toFixed(3)}_${lon.toFixed(3)}_${crop}`;
@@ -837,10 +837,15 @@ async function fetchFromOpenMeteo(
     `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
     `&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=auto`;
 
+  // Lightweight parallel ground-station (METAR) cross-check via WeatherAPI current.json
+  // so localized convective rain missed by a 13km NWP grid still shows as raining.
+  const stationUrl = `https://api.weatherapi.com/v1/current.json?key=${getWeatherApiKey()}&q=${encodeURIComponent(`${lat.toFixed(4)},${lon.toFixed(4)}`)}`;
+
   try {
-    const [forecastRes, aqiRes] = await Promise.allSettled([
+    const [forecastRes, aqiRes, stationRes] = await Promise.allSettled([
       fetch(forecastUrl, { signal: controller.signal }),
       fetch(aqiUrl, { signal: controller.signal }),
+      fetch(stationUrl, { signal: controller.signal }),
     ]);
     clearTimeout(timeoutId);
 
@@ -852,6 +857,18 @@ async function fetchFromOpenMeteo(
     const data = await forecastRes.value.json();
     if (data.error) {
       throw new Error(`Open-Meteo error: ${data.reason}`);
+    }
+
+    let stationCurrent: any = null;
+    if (stationRes.status === "fulfilled" && stationRes.value.ok) {
+      try {
+        const stationJson = await stationRes.value.json();
+        if (!stationJson?.error && stationJson?.current) {
+          stationCurrent = stationJson.current;
+        }
+      } catch {
+        // Optional ground-station cross-check
+      }
     }
 
     let airQuality: AirQualityMetrics | undefined;
@@ -884,7 +901,36 @@ async function fetchFromOpenMeteo(
     const daily = data.daily;
     const hourly = data.hourly;
 
-    const currentCode = current.weather_code ?? 0;
+    // Reconcile current weather_code with active precipitation, cloud cover, and live station observations
+    // so the UI never shows "Clear sky / Sunny" while rain or showers are occurring.
+    let currentCode: number = current.weather_code ?? 0;
+    let reconciledPrecipMm: number | undefined =
+      typeof current.precipitation === "number" ? Number(current.precipitation.toFixed(2)) : undefined;
+    const omRain = Number(current.rain ?? 0);
+    const omShowers = Number(current.showers ?? 0);
+    const omPrecip = Number(current.precipitation ?? 0);
+
+    if ((omPrecip >= 0.05 || omRain >= 0.05 || omShowers >= 0.05) && currentCode < 51) {
+      if (omShowers > omRain && omShowers >= 0.1) currentCode = 80;
+      else if (omPrecip >= 0.5) currentCode = 61;
+      else currentCode = 51;
+    } else if (typeof current.cloud_cover === "number" && current.cloud_cover >= 85 && currentCode <= 1) {
+      currentCode = 3; // Overcast
+    }
+
+    let conditionTextOverride: string | undefined;
+    let stationVerified = false;
+    if (stationCurrent) {
+      const stationWmo = weatherApiCodeToWmo(stationCurrent.condition?.code);
+      const stationPrecip = Number(stationCurrent.precip_mm ?? 0);
+      if (currentCode < 51 && (stationWmo >= 51 || stationPrecip >= 0.05)) {
+        currentCode = stationWmo >= 51 ? stationWmo : 51;
+        conditionTextOverride = stationCurrent.condition?.text || undefined;
+        reconciledPrecipMm = Math.max(reconciledPrecipMm ?? 0, Number(stationPrecip.toFixed(2)));
+        stationVerified = true;
+      }
+    }
+
     const meta = getWeatherMeta(currentCode);
 
     const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
@@ -1117,10 +1163,10 @@ async function fetchFromOpenMeteo(
       pressureAtm,
       pressureDelta3hHpa,
       pressureTrend,
-      currentPrecipMm: typeof current.precipitation === "number" ? Number(current.precipitation.toFixed(1)) : undefined,
+      currentPrecipMm: reconciledPrecipMm,
       next24hRainMm: next24hRainMm ?? todayRain,
       weatherCode: currentCode,
-      conditionText: meta.text,
+      conditionText: conditionTextOverride || meta.text,
       todayMin,
       todayMax,
       sunrise: typeof sunriseRaw === "string" && sunriseRaw.includes("T") ? sunriseRaw.split("T")[1].slice(0, 5) : undefined,
@@ -1143,7 +1189,7 @@ async function fetchFromOpenMeteo(
       hourly: hourlyItems,
       daily: dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      source: "Open-Meteo Live",
+      source: stationVerified ? "Open-Meteo + Station Verified" : "Open-Meteo Live",
     };
   } finally {
     clearTimeout(timeoutId);
