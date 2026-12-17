@@ -4,9 +4,12 @@ export const SOLE_ADMIN_EMAIL = (
 
 export const SUPER_ADMIN_EMAIL = SOLE_ADMIN_EMAIL;
 
-/** Non-obvious private admin portal path (configurable via VITE_PRIVATE_ADMIN_PATH). */
+/**
+ * Private admin portal path — MUST be set only in Vercel Environment Variables
+ * (`VITE_PRIVATE_ADMIN_PATH`, e.g. `/your-secret-path`). Never hardcoded in GitHub.
+ */
 export const PRIVATE_ADMIN_PATH = (
-  import.meta.env.VITE_PRIVATE_ADMIN_PATH || '/ops-kibwezi-9f4a2c'
+  import.meta.env.VITE_PRIVATE_ADMIN_PATH || ''
 ).trim().replace(/\/+$/, '');
 
 export const CEBA_TRAINING_REPORT_AUTHORIZED_EMAILS: readonly string[] = [

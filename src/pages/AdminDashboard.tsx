@@ -323,7 +323,7 @@ const AdminDashboard: React.FC = () => {
 
     useEffect(() => {
         if (!authLoading && !adminUser) {
-            navigate(`${PRIVATE_ADMIN_PATH}/login`, { replace: true });
+            navigate(PRIVATE_ADMIN_PATH ? `${PRIVATE_ADMIN_PATH}/login` : '/', { replace: true });
         } else if (!authLoading && adminUser && isAdmin) {
             initDashboard(false);
         }

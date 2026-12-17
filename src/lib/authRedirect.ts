@@ -17,13 +17,13 @@ const STORAGE_KEYS = {
 const DEFAULT_RETURN_PATHS: Record<AuthBackend, string> = {
     shop: '/shop-dashboard',
     beeyield: '/beeyield-dashboard',
-    ceba: PRIVATE_ADMIN_PATH,
+    ceba: PRIVATE_ADMIN_PATH || '/',
 };
 
 const LOGIN_PATHS: Record<AuthBackend, string> = {
     shop: '/login',
     beeyield: '/beeyield-login',
-    ceba: `${PRIVATE_ADMIN_PATH}/login`,
+    ceba: PRIVATE_ADMIN_PATH ? `${PRIVATE_ADMIN_PATH}/login` : '/',
 };
 
 const isAuthBackend = (value: string | null): value is AuthBackend =>

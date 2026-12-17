@@ -28,7 +28,7 @@
       "destination": "/index.html"
     },
     {
-      "source": "/:page(auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|ceba|admin|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login)",
+      "source": "/:page(auth|beeyield-dashboard|beeyield|beeyield-ai|assistant|bee-calculator|calculator-suite|measurements|my-account|buyer-dashboard|shop-dashboard|account-settings|update-password|login|signup|beeyield-login)",
       "destination": "/app.html"
     },
     {
@@ -41,22 +41,6 @@
     },
     {
       "source": "/.lovable/oauth/consent",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/ops-kibwezi-9f4a2c",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/ops-kibwezi-9f4a2c/:path*",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/ceba/login",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/admin/login",
       "destination": "/app.html"
     },
     {
@@ -80,19 +64,15 @@
       "destination": "/index.html"
     },
     {
-      "source": "/ceba/content/editor/:id",
-      "destination": "/app.html"
-    },
-    {
-      "source": "/admin/content/editor/:id",
-      "destination": "/app.html"
-    },
-    {
       "source": "/integrations/callback/:platform",
       "destination": "/app.html"
     },
     {
       "source": "/receipt/:orderId",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/((?!api/|assets/|images/|.*\\..*).*)",
       "destination": "/app.html"
     }
   ],

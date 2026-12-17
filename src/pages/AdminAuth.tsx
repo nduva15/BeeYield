@@ -33,7 +33,7 @@ const AdminAuth = () => {
     const [authMode, setAuthMode] = useState<AuthMode>('login');
     const [switchingAccount, setSwitchingAccount] = useState(false);
 
-    const redirectPath = searchParams.get('redirect') || PRIVATE_ADMIN_PATH;
+    const redirectPath = searchParams.get('redirect') || PRIVATE_ADMIN_PATH || '/';
 
     const isAdmin = Boolean(activeUser) && isEmailVerifiedUser(activeUser) && isSoleAdminEmail(activeUser?.email);
     const justVerified = searchParams.get('verified') === '1';
@@ -78,7 +78,7 @@ const AdminAuth = () => {
 
     return (
         <BeeYieldPageShell className="bg-[#FCFAF5] text-stone-900 selection:bg-[#1B9157]/20 font-sans relative overflow-hidden min-h-screen p-0">
-            <SEO title="BeeYield Admin Sign In" description="Sign in to the BeeYield Admin & CEBA console." url="/admin/login" />
+            <SEO title="BeeYield Console Sign In" description="Authorized operator sign in." url={PRIVATE_ADMIN_PATH ? `${PRIVATE_ADMIN_PATH}/login` : '/'} />
 
             {/* Subtle BeeYield Ambient Accents */}
             <div className="pointer-events-none absolute top-0 right-0 w-[640px] h-[640px] bg-amber-500/8 rounded-full blur-[120px] -mr-72 -mt-72" />
