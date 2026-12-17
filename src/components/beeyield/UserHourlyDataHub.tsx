@@ -86,7 +86,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   const effectiveEmail = user?.email || beeyieldUser?.email || undefined;
 
   const [activeTab, setActiveTab] = useState<"hourly" | "forage" | "reports">("hourly");
-  const [hourlyView, setHourlyView] = useState<"cards" | "table">("cards");
+  const [hourlyView, setHourlyView] = useState<"matrix" | "cards" | "table">("matrix");
   const [hourlyFilter, setHourlyFilter] = useState<"all" | "optimal" | "risk">("all");
   const [expandedHourIdx, setExpandedHourIdx] = useState<number | null>(0);
   const [copiedReportId, setCopiedReportId] = useState<string | null>(null);
@@ -482,13 +482,23 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5">
               <button
                 type="button"
+                onClick={() => setHourlyView("matrix")}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  hourlyView === "matrix" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
+                )}
+              >
+                <Clock className="w-3 h-3" /> Per Data Point
+              </button>
+              <button
+                type="button"
                 onClick={() => setHourlyView("cards")}
                 className={cn(
                   "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
                   hourlyView === "cards" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
                 )}
               >
-                <LayoutGrid className="w-3 h-3" /> Simple Cards
+                <LayoutGrid className="w-3 h-3" /> Cards
               </button>
               <button
                 type="button"
@@ -498,13 +508,140 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   hourlyView === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
                 )}
               >
-                <Table2 className="w-3 h-3" /> Full Table
+                <Table2 className="w-3 h-3" /> Table
               </button>
             </div>
           </div>
 
-          {/* View A: Mobile-Friendly Interactive Simple Cards */}
-          {hourlyView === "cards" ? (
+          {/* View 0 (Default): Every Hour × Every Data Point Matrix */}
+          {hourlyView === "matrix" ? (
+            <div className="overflow-x-auto rounded-xl border border-border bg-card">
+              <table className="w-full text-left text-[11px] border-collapse">
+                <thead className="bg-muted/50 border-b border-border">
+                  <tr>
+                    <th className="sticky left-0 z-10 bg-muted/95 backdrop-blur-xs px-3 py-2 font-semibold text-foreground min-w-[155px] border-r border-border">
+                      Data Point (Every Hour)
+                    </th>
+                    {filteredHourly.map((pt, idx) => (
+                      <th
+                        key={`hdr-${pt.observed_hour}-${idx}`}
+                        className="px-2.5 py-2 text-center font-bold text-foreground tabular-nums whitespace-nowrap min-w-[60px]"
+                      >
+                        {pt.hour_label}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {[
+                    {
+                      label: "Bee Flight",
+                      unit: "status",
+                      render: (pt: HourlyHiveDataPoint) => (
+                        <span className={cn("inline-flex rounded-full border px-1.5 py-0.5 text-[9px] font-semibold whitespace-nowrap", VERDICT_STYLES[pt.flight_verdict].pill)}>
+                          {VERDICT_STYLES[pt.flight_verdict].label}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Temperature (2m)",
+                      unit: "°C",
+                      render: (pt: HourlyHiveDataPoint) => <span className="font-bold text-foreground">{pt.temp_c}°</span>,
+                    },
+                    {
+                      label: "Dew Point",
+                      unit: "°C",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.dewpoint_c !== null ? `${pt.dewpoint_c}°` : "—"}</span>,
+                    },
+                    {
+                      label: "Relative Humidity",
+                      unit: "%",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.humidity_pct !== null ? `${pt.humidity_pct}%` : "—"}</span>,
+                    },
+                    {
+                      label: "VPD (Nectar Drying)",
+                      unit: "kPa",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.vpd_kpa !== null ? `${pt.vpd_kpa}` : "—"}</span>,
+                    },
+                    {
+                      label: "Wind Speed (10m)",
+                      unit: "km/h",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_10m_kph !== null ? `${pt.wind_10m_kph}` : "—"}</span>,
+                    },
+                    {
+                      label: "Wind Gusts (10m)",
+                      unit: "km/h",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_gust_kph !== null ? `${pt.wind_gust_kph}` : "—"}</span>,
+                    },
+                    {
+                      label: "Canopy Wind (80m)",
+                      unit: "km/h",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.wind_80m_kph !== null ? `${pt.wind_80m_kph}` : "—"}</span>,
+                    },
+                    {
+                      label: "Sea-Level Pressure",
+                      unit: "hPa",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.pressure_msl_hpa !== null ? Math.round(pt.pressure_msl_hpa) : "—"}</span>,
+                    },
+                    {
+                      label: "Rain",
+                      unit: "mm",
+                      render: (pt: HourlyHiveDataPoint) => (
+                        <span className={(pt.precip_mm ?? 0) > 0 ? "font-bold text-sky-600 dark:text-sky-400" : ""}>
+                          {pt.precip_mm !== null ? pt.precip_mm : 0}
+                        </span>
+                      ),
+                    },
+                    {
+                      label: "Rain Probability",
+                      unit: "%",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.rain_prob_pct !== null ? `${pt.rain_prob_pct}%` : "—"}</span>,
+                    },
+                    {
+                      label: "Cloud Cover",
+                      unit: "%",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.cloud_pct !== null ? `${pt.cloud_pct}%` : "—"}</span>,
+                    },
+                    {
+                      label: "ET₀ Evapotranspiration",
+                      unit: "mm",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.et0_mm !== null ? pt.et0_mm : "—"}</span>,
+                    },
+                    {
+                      label: "Soil Temp (6 cm)",
+                      unit: "°C",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_temp_6cm_c !== null ? `${pt.soil_temp_6cm_c}°` : "—"}</span>,
+                    },
+                    {
+                      label: "Soil Moisture (3–9 cm)",
+                      unit: "%",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.soil_moisture_3_to_9 !== null ? `${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : "—"}</span>,
+                    },
+                    {
+                      label: "Air Quality (US AQI)",
+                      unit: "index",
+                      render: (pt: HourlyHiveDataPoint) => <span>{pt.us_aqi !== null ? pt.us_aqi : "—"}</span>,
+                    },
+                  ].map((metric) => (
+                    <tr key={metric.label} className="hover:bg-muted/25">
+                      <td className="sticky left-0 z-10 bg-card/95 backdrop-blur-xs px-3 py-2 font-semibold text-foreground border-r border-border whitespace-nowrap">
+                        <span>{metric.label}</span>
+                        <span className="ml-1 text-[10px] font-normal text-muted-foreground">({metric.unit})</span>
+                      </td>
+                      {filteredHourly.map((pt, idx) => (
+                        <td
+                          key={`${metric.label}-${pt.observed_hour}-${idx}`}
+                          className="px-2.5 py-2 text-center text-muted-foreground tabular-nums whitespace-nowrap"
+                        >
+                          {metric.render(pt)}
+                        </td>
+                      ))}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : hourlyView === "cards" ? (
             <div className="space-y-2">
               {filteredHourly.length > 0 ? (
                 filteredHourly.map((pt, idx) => {

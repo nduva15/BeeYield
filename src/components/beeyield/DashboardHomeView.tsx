@@ -54,6 +54,7 @@ import {
 } from '@/services/gpsSyncService';
 import { ColonyCommandCenterSection } from './ColonyCommandCenterSection';
 import { ApiaryWeatherApp } from './ApiaryWeatherApp';
+import { UserHourlyDataHub } from './UserHourlyDataHub';
 
 interface DashboardHomeViewProps {
     devices?: IoTDevice[];
@@ -802,7 +803,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
             {/* 4. REAL-TIME MICROCLIMATE WEATHER (8 COLS) + ACTIVE APIARY PROFILE (4 COLS) */}
             <div className="grid grid-cols-1 xl:grid-cols-12 gap-4 sm:gap-6 items-start">
                 {/* Redesigned Live WeatherAPI + Agriculture Microclimate App */}
-                <div className="xl:col-span-8">
+                <div className="xl:col-span-8 space-y-4 sm:space-y-6">
                     <ApiaryWeatherApp
                         weather={weather}
                         locationTitle={primaryApiary?.name || weather?.locationName || (effectiveUser ? 'Local Apiary' : 'Apiary Station')}
@@ -825,7 +826,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             loadedApiaries.length > 0 ? (
                                 <div className="min-w-[130px]">
                                     <Select value={selectedApiaryId} onValueChange={handleSelectApiary}>
-                                        <SelectTrigger className="h-8 rounded-full border border-white/20 bg-white/12 text-xs font-semibold text-white px-3">
+                                        <SelectTrigger className="h-8 rounded-full border border-border bg-background text-xs font-semibold text-foreground px-3">
                                             <SelectValue placeholder="Select apiary" />
                                         </SelectTrigger>
                                         <SelectContent className={glass.selectContent}>
@@ -840,6 +841,18 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             ) : null
                         }
                     />
+
+                    {/* Every-Hour Per-Data-Point Hub right on BeeYield Dashboard Home */}
+                    {hasLiveCoords && weather && (
+                        <UserHourlyDataHub
+                            apiaryId={primaryApiary?.id || 'default-apiary'}
+                            apiaryName={primaryApiary?.name || weather?.locationName || 'Apiary'}
+                            latitude={Number(liveLat)}
+                            longitude={Number(liveLon)}
+                            hives={getHivesForApiary(primaryApiary?.id)}
+                            weather={weather}
+                        />
+                    )}
                 </div>
 
                 {/* Active Apiary Profile Card */}
