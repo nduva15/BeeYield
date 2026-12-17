@@ -316,10 +316,12 @@ export async function getCebaTelemetryContext(
   let primaryLiveWeather: LiveWeatherData | null = null;
   let primaryApiaryForHourly: Apiary | null = null;
   for (const apiary of apiaries) {
-    const lat = apiary.latitude;
-    const lon = apiary.longitude;
-    if (typeof lat !== "number" || typeof lon !== "number") continue;
-    if (!primaryApiaryForHourly) primaryApiaryForHourly = apiary;
+    const rawLat = apiary.latitude ?? (apiary as any).lat;
+    const rawLon = apiary.longitude ?? (apiary as any).lng;
+    const lat = typeof rawLat === "number" ? rawLat : rawLat !== null && rawLat !== undefined && String(rawLat).trim() !== "" ? Number(rawLat) : NaN;
+    const lon = typeof rawLon === "number" ? rawLon : rawLon !== null && rawLon !== undefined && String(rawLon).trim() !== "" ? Number(rawLon) : NaN;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) continue;
+    if (!primaryApiaryForHourly) primaryApiaryForHourly = { ...apiary, latitude: lat, longitude: lon };
     const cacheKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
     const cached = weatherCache.get(cacheKey);
 
@@ -552,24 +554,33 @@ export async function getCebaTelemetryContext(
   // 10. Build strictly THIS user's 24-hour live per-hour data points (00:00–23:00)
   //     using live weather + cached Copernicus Sentinel-2 L2A satellite forage
   let userHourlyDataPoints: HourlyHiveDataPoint[] = [];
-  if (!isGuest && primaryApiaryForHourly && primaryLiveWeather && hives.length > 0) {
-    try {
-      const lat = primaryApiaryForHourly.latitude!;
-      const lon = primaryApiaryForHourly.longitude!;
-      const forage = await fetchHiveSatelliteForage(lat, lon).catch(() => null);
-      // Representative hive 24h series (same live weather/soil/satellite per hour across the apiary)
-      const repHive = hives.find((h) => h.apiary_id === primaryApiaryForHourly!.id) || hives[0];
-      userHourlyDataPoints = buildUserHourlyHiveDataPoints({
-        userId: userInfo.id || userInfo.email || "user",
-        apiaryId: primaryApiaryForHourly.id,
-        hives: [{ id: repHive.id, name: repHive.hive_code || (repHive as any).name || "Hive 1", hive_code: repHive.hive_code }],
-        latitude: lat,
-        longitude: lon,
-        weather: primaryLiveWeather,
-        forage,
-      });
-    } catch {
-      userHourlyDataPoints = [];
+  if (!isGuest) {
+    const fallbackReport = userDailyReports[0];
+    const targetLat = primaryApiaryForHourly?.latitude ?? (fallbackReport && Number.isFinite(fallbackReport.latitude) ? fallbackReport.latitude : null);
+    const targetLon = primaryApiaryForHourly?.longitude ?? (fallbackReport && Number.isFinite(fallbackReport.longitude) ? fallbackReport.longitude : null);
+    const targetApiaryId = primaryApiaryForHourly?.id || fallbackReport?.apiary_id || "primary";
+    if (targetLat !== null && targetLon !== null) {
+      try {
+        const liveW = primaryLiveWeather || (await fetchLiveWeather(targetLat, targetLon).catch(() => null));
+        if (liveW) {
+          const forage = await fetchHiveSatelliteForage(targetLat, targetLon).catch(() => null);
+          const repHive =
+            hives.find((h) => h.apiary_id === targetApiaryId) ||
+            hives[0] ||
+            { id: "rep-hive-1", hive_code: "Hive 1" };
+          userHourlyDataPoints = buildUserHourlyHiveDataPoints({
+            userId: userInfo.id || userInfo.email || "user",
+            apiaryId: targetApiaryId,
+            hives: [{ id: repHive.id, name: repHive.hive_code || (repHive as any).name || "Hive 1", hive_code: repHive.hive_code }],
+            latitude: targetLat,
+            longitude: targetLon,
+            weather: liveW,
+            forage,
+          });
+        }
+      } catch {
+        userHourlyDataPoints = [];
+      }
     }
   }
 
@@ -1240,6 +1251,28 @@ function extractRequestedHourLabel(query: string): string | null {
     return `${String(hr).padStart(2, "0")}:00`;
   }
   return null;
+}
+
+/**
+ * Returns a deterministic, zero-hallucination Markdown report when a signed-in user asks
+ * for their hourly or daily data points report (e.g. "whats my daily data points report for 13:00 pm today").
+ * Returns null for general apiculture questions so they continue to the LLM normally.
+ */
+export function tryBuildDirectUserDataPointsReply(
+  query: string,
+  ctx?: CebaTelemetryContext
+): string | null {
+  if (!ctx || ctx.user.isGuest) return null;
+  const qLower = (query || "").toLowerCase();
+  const requestedHour = extractRequestedHourLabel(query);
+  const asksDataPoints =
+    Boolean(requestedHour) ||
+    /\b(data\s*points?|datapoints?|daily\s+report|hourly\s+data|hourly\s+report|ceba\s+ai\s+train|is\s+ceba\s+trained|training\s+report|training\s+status)\b/.test(qLower);
+  if (!asksDataPoints) return null;
+  if ((ctx.userHourlyDataPoints?.length || 0) === 0 && (ctx.userDailyReports?.length || 0) === 0) {
+    return null;
+  }
+  return synthesizeCebaAnswer(query, ctx);
 }
 
 /**

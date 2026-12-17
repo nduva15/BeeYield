@@ -1,5 +1,10 @@
 import { streamBeeGpt } from "@/lib/beegpt-stream";
-import { getCebaTelemetryContext, buildCebaContextPrompt, CebaTelemetryContext } from "@/lib/ceba-intelligence";
+import {
+  getCebaTelemetryContext,
+  buildCebaContextPrompt,
+  tryBuildDirectUserDataPointsReply,
+  CebaTelemetryContext,
+} from "@/lib/ceba-intelligence";
 import { useState, useRef, useEffect, useCallback } from "react";
 import {
   Send,
@@ -471,6 +476,22 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
       telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext, text)}`;
     } catch (e) {
       console.warn("Failed to get Ceba telemetry context:", e);
+    }
+
+    // Direct, zero-hallucination answer for per-user hourly & daily data points reports (e.g. "13:00 pm today")
+    if (!imgBase64 && !audioBase64) {
+      const directDataPointsReply = tryBuildDirectUserDataPointsReply(text, telemetryContext);
+      if (directDataPointsReply) {
+        setMessages((p) => [
+          ...p,
+          { id: nextMessageId(), role: "assistant" as const, content: directDataPointsReply },
+        ]);
+        setIsLoading(false);
+        if (convId) {
+          void saveMessage(convId, "assistant", directDataPointsReply).then(() => loadConversations());
+        }
+        return;
+      }
     }
     if (beeVisionResult) {
       telemetryPrompt += `\n\n${buildCebaVisionSummary(beeVisionResult)}`;
