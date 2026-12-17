@@ -68,9 +68,10 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
       let token = "";
       for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
         try {
-          const { data } = await (client as any)?.auth?.getSession?.();
-          if (data?.session?.access_token) {
-            token = data.session.access_token;
+          const sessionResp = await (client as any)?.auth?.getSession?.();
+          const accessToken = sessionResp?.data?.session?.access_token;
+          if (accessToken) {
+            token = accessToken;
             break;
           }
         } catch {
@@ -91,7 +92,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     } finally {
       setLoading(false);
     }
-  }, [authorized, email]);
+  }, [authorized]);
 
   useEffect(() => {
     fetchReport();
