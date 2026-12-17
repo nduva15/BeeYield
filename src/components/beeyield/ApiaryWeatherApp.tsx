@@ -384,7 +384,12 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             </div>
             <p className="text-xs text-white/75 flex items-center gap-1.5 mt-0.5 truncate">
               <MapPin className="w-3 h-3 shrink-0 text-sky-200" />
-              <span className="truncate">{displaySubtitle || "WeatherAPI Live Telemetry"}</span>
+              <span className="truncate">{displaySubtitle || "Open-Meteo Live Telemetry"}</span>
+              {weather?.elevationM !== undefined && (
+                <span className="text-white/60 text-[11px] shrink-0">
+                  · {weather.elevationM}m asl
+                </span>
+              )}
               {weather?.lastUpdated && (
                 <span className="text-white/55 font-mono text-[11px] shrink-0">
                   · {weather.lastUpdated}
@@ -779,6 +784,11 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
                 {windSpeedVal !== null ? windSpeedVal.toFixed(1) : "--"}
               </p>
+              {weather?.gustKph !== undefined && (
+                <p className="text-[10px] text-white/60 tabular-nums">
+                  Gusts {weather.gustKph.toFixed(1)} km/h
+                </p>
+              )}
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 76 76" className="w-16 h-16">
@@ -834,7 +844,17 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 {pressureAtm !== null ? pressureAtm.toFixed(2) : "--"}
               </p>
               {weather?.currentPressureHpa !== undefined && (
-                <p className="text-[10px] text-white/55 tabular-nums">{Math.round(weather.currentPressureHpa)} hPa</p>
+                <p className="text-[10px] text-white/65 tabular-nums">
+                  {Math.round(weather.currentPressureHpa)} hPa MSL
+                  {weather.pressureDelta3hHpa !== undefined
+                    ? ` (${weather.pressureDelta3hHpa > 0 ? "+" : ""}${weather.pressureDelta3hHpa})`
+                    : ""}
+                </p>
+              )}
+              {weather?.surfacePressureHpa !== undefined && (
+                <p className="text-[10px] text-white/50 tabular-nums">
+                  Surface {Math.round(weather.surfacePressureHpa)} hPa
+                </p>
               )}
             </div>
             <div className="flex justify-end">
@@ -994,9 +1014,93 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
         )}
 
+        {/* ─── Card 5b: Open-Meteo Atmospheric, Dew Point, VPD & Soil Microclimate ─── */}
+        {weather &&
+          (weather.dewpointC !== undefined ||
+            weather.vpdKpa !== undefined ||
+            weather.soil !== undefined ||
+            weather.cloudPct !== undefined) && (
+            <div className="rounded-3xl bg-[#16346B]/55 backdrop-blur-md border border-white/12 p-4 space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <CloudSun className="w-4 h-4 text-sky-300 shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold text-white">
+                    Atmospheric, Wind &amp; Soil Microclimate
+                  </span>
+                </div>
+                {weather.timezone && (
+                  <span className="text-[10px] text-white/65 font-mono">
+                    {weather.timezone}
+                    {weather.daylightHours !== undefined ? ` · ${weather.daylightHours}h daylight` : ""}
+                  </span>
+                )}
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
+                  <p className="text-[11px] text-white/70">Dew Point &amp; VPD</p>
+                  <p className="text-sm font-bold text-white tabular-nums">
+                    {weather.dewpointC !== undefined ? `${weather.dewpointC}°C` : "--"}
+                    {weather.vpdKpa !== undefined ? ` · ${weather.vpdKpa} kPa` : ""}
+                  </p>
+                  <p className="text-[10px] text-white/65">
+                    {weather.vpdKpa === undefined
+                      ? "Nectar moisture balance"
+                      : weather.vpdKpa < 0.4
+                        ? "Humid air (slow drying)"
+                        : weather.vpdKpa <= 1.6
+                          ? "Ideal nectar & pollen VPD"
+                          : "Dry air (fast nectar evap)"}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
+                  <p className="text-[11px] text-white/70">Wind Gusts &amp; 80m</p>
+                  <p className="text-sm font-bold text-white tabular-nums">
+                    {weather.gustKph !== undefined ? `${weather.gustKph} km/h` : "--"}
+                  </p>
+                  <p className="text-[10px] text-white/65 tabular-nums">
+                    {weather.wind80mKph !== undefined ? `80m canopy: ${weather.wind80mKph} km/h` : "10m gust peak"}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
+                  <p className="text-[11px] text-white/70">Clouds &amp; Visibility</p>
+                  <p className="text-sm font-bold text-white tabular-nums">
+                    {weather.cloudPct !== undefined ? `${weather.cloudPct}%` : "--"}
+                    {weather.visKm !== undefined ? ` · ${weather.visKm} km` : ""}
+                  </p>
+                  <p className="text-[10px] text-white/65 tabular-nums">
+                    {weather.cloudLowPct !== undefined
+                      ? `L ${weather.cloudLowPct}% · M ${weather.cloudMidPct ?? 0}% · H ${weather.cloudHighPct ?? 0}%`
+                      : "Sky cover"}
+                  </p>
+                </div>
+
+                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
+                  <p className="text-[11px] text-white/70">Soil (0–18 cm)</p>
+                  <p className="text-sm font-bold text-white tabular-nums">
+                    {weather.soil?.temp6cmC !== undefined
+                      ? `${weather.soil.temp6cmC}°C`
+                      : weather.soil?.temp0cmC !== undefined
+                        ? `${weather.soil.temp0cmC}°C`
+                        : "--"}
+                  </p>
+                  <p className="text-[10px] text-white/65 tabular-nums">
+                    {weather.soil?.moisture3to9 !== undefined
+                      ? `Moisture ${(weather.soil.moisture3to9 * 100).toFixed(0)}% (3–9cm)`
+                      : weather.soil?.moisture0to1 !== undefined
+                        ? `Moisture ${(weather.soil.moisture0to1 * 100).toFixed(0)}% (top)`
+                        : "Root-zone bloom feed"}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+
         {/* Footer Attribution */}
         <p className="text-center text-[11px] text-white/55 pt-1">
-          Powered by <span className="font-semibold text-white/80">{weather?.source || "WeatherAPI.com"}</span> · Forecast, AQI &amp; Agriculture API
+          Powered by <span className="font-semibold text-white/80">{weather?.source || "Open-Meteo Live"}</span> · Forecast, Pressure, Soil &amp; Air Quality API
         </p>
       </div>
     </div>

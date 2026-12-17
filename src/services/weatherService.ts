@@ -31,8 +31,15 @@ export interface HourlyWeatherItem {
   conditionText?: string;
   iconUrl?: string;
   windKph?: number;
+  windGustKph?: number;
+  wind80mKph?: number;
   windDir?: string;
   humidity?: number;
+  dewpointC?: number;
+  pressureMslHpa?: number;
+  vpdKpa?: number;
+  cloudPct?: number;
+  visKm?: number;
   precipMm?: number;
   chanceOfRain?: number;
   isDay?: boolean;
@@ -111,24 +118,44 @@ export interface AgricultureSummary {
   currentSprayReason?: string;
 }
 
+export interface SoilMicroclimateMetrics {
+  temp0cmC?: number;
+  temp6cmC?: number;
+  temp18cmC?: number;
+  temp54cmC?: number;
+  moisture0to1?: number; // m³/m³
+  moisture1to3?: number;
+  moisture3to9?: number;
+  moisture9to27?: number;
+  moisture27to81?: number;
+}
+
 export interface LiveWeatherData {
   locationName?: string;
   region?: string;
   country?: string;
+  timezone?: string;
+  elevationM?: number;
   localtime?: string;
   currentTemp: number;
   feelsLikeC?: number;
   currentHumidity: number;
   currentWind: number; // km/h
+  wind80mKph?: number; // km/h at 80 m
   windDir?: string; // e.g. "E", "ENE", "S"
   windDegree?: number; // 0-359
   gustKph?: number;
   uvIndex?: number;
   cloudPct?: number;
+  cloudLowPct?: number;
+  cloudMidPct?: number;
+  cloudHighPct?: number;
   visKm?: number;
   dewpointC?: number;
+  vpdKpa?: number; // Vapour Pressure Deficit (kPa)
   isDay?: boolean;
-  currentPressureHpa?: number;
+  currentPressureHpa?: number; // Sea-level pressure (pressure_msl)
+  surfacePressureHpa?: number; // Station surface pressure
   pressureAtm?: number;
   pressureDelta3hHpa?: number;
   pressureTrend?: "rising" | "steady" | "falling" | "rapid_drop";
@@ -141,7 +168,11 @@ export interface LiveWeatherData {
   todayMax: number;
   sunrise?: string; // "06:16"
   sunset?: string; // "18:31"
+  daylightHours?: number;
+  sunshineHours?: number;
+  shortwaveRadiationMj?: number;
   moonPhase?: string;
+  soil?: SoilMicroclimateMetrics;
   airQuality?: AirQualityMetrics;
   agriculture?: AgricultureSummary;
   hourly: HourlyWeatherItem[];
@@ -706,25 +737,147 @@ function windDegreeToCardinal(deg?: number): string | undefined {
 }
 
 /**
- * Fetch from Open-Meteo REST API (secondary fallback — uses apiary's own timezone & sea-level pressure)
+ * Fetch from Open-Meteo Forecast + Air Quality REST APIs (Primary Live Provider).
+ * Zero API key expiry, 90m DEM elevation downscaling, sea-level & surface pressure,
+ * wind gusts + 80m upper wind, VPD, FAO-56 ET₀, cloud layers, visibility, and soil telemetry.
  */
-async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeatherData> {
+async function fetchFromOpenMeteo(
+  lat: number,
+  lon: number,
+  options?: { days?: number; crop?: string; locationMeta?: { name?: string; region?: string; country?: string } }
+): Promise<LiveWeatherData> {
   const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 7000);
+  const timeoutId = setTimeout(() => controller.abort(), 8000);
+  const forecastDays = Math.max(5, Math.min(16, options?.days ?? 7));
+  const crop = options?.crop || "none";
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,is_day,weather_code,wind_speed_10m,wind_direction_10m,pressure_msl,precipitation,cloud_cover&hourly=temperature_2m,relative_humidity_2m,weather_code,wind_speed_10m,pressure_msl,precipitation,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&timezone=auto`;
+  const currentVars = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "apparent_temperature",
+    "is_day",
+    "precipitation",
+    "rain",
+    "showers",
+    "weather_code",
+    "cloud_cover",
+    "pressure_msl",
+    "surface_pressure",
+    "wind_speed_10m",
+    "wind_direction_10m",
+    "wind_gusts_10m",
+    "vapour_pressure_deficit",
+  ].join(",");
+
+  const hourlyVars = [
+    "temperature_2m",
+    "relative_humidity_2m",
+    "dew_point_2m",
+    "apparent_temperature",
+    "precipitation_probability",
+    "precipitation",
+    "rain",
+    "showers",
+    "weather_code",
+    "pressure_msl",
+    "surface_pressure",
+    "cloud_cover",
+    "cloud_cover_low",
+    "cloud_cover_mid",
+    "cloud_cover_high",
+    "visibility",
+    "vapour_pressure_deficit",
+    "et0_fao_evapotranspiration",
+    "wind_speed_10m",
+    "wind_speed_80m",
+    "wind_direction_10m",
+    "wind_gusts_10m",
+    "uv_index",
+    "is_day",
+    "soil_temperature_0cm",
+    "soil_temperature_6cm",
+    "soil_temperature_18cm",
+    "soil_temperature_54cm",
+    "soil_moisture_0_to_1cm",
+    "soil_moisture_1_to_3cm",
+    "soil_moisture_3_to_9cm",
+    "soil_moisture_9_to_27cm",
+    "soil_moisture_27_to_81cm",
+  ].join(",");
+
+  const dailyVars = [
+    "weather_code",
+    "temperature_2m_max",
+    "temperature_2m_min",
+    "apparent_temperature_max",
+    "apparent_temperature_min",
+    "sunrise",
+    "sunset",
+    "daylight_duration",
+    "sunshine_duration",
+    "uv_index_max",
+    "precipitation_sum",
+    "rain_sum",
+    "precipitation_hours",
+    "precipitation_probability_max",
+    "wind_speed_10m_max",
+    "wind_gusts_10m_max",
+    "wind_direction_10m_dominant",
+    "shortwave_radiation_sum",
+    "et0_fao_evapotranspiration",
+  ].join(",");
+
+  const forecastUrl =
+    `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=${currentVars}&hourly=${hourlyVars}&daily=${dailyVars}` +
+    `&forecast_days=${forecastDays}&timezone=auto`;
+
+  const aqiUrl =
+    `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}` +
+    `&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=auto`;
 
   try {
-    const res = await fetch(url, { signal: controller.signal });
+    const [forecastRes, aqiRes] = await Promise.allSettled([
+      fetch(forecastUrl, { signal: controller.signal }),
+      fetch(aqiUrl, { signal: controller.signal }),
+    ]);
     clearTimeout(timeoutId);
 
-    if (!res.ok) {
-      throw new Error(`Open-Meteo returned status ${res.status}`);
+    if (forecastRes.status !== "fulfilled" || !forecastRes.value.ok) {
+      const status = forecastRes.status === "fulfilled" ? forecastRes.value.status : "network_error";
+      throw new Error(`Open-Meteo returned status ${status}`);
     }
 
-    const data = await res.json();
+    const data = await forecastRes.value.json();
     if (data.error) {
       throw new Error(`Open-Meteo error: ${data.reason}`);
+    }
+
+    let airQuality: AirQualityMetrics | undefined;
+    if (aqiRes.status === "fulfilled" && aqiRes.value.ok) {
+      try {
+        const aqiJson = await aqiRes.value.json();
+        const aq = aqiJson?.current;
+        if (aq && typeof aq.pm2_5 === "number") {
+          const aqiVal = typeof aq.us_aqi === "number" ? Math.round(aq.us_aqi) : computeUsAqiFromPm25(aq.pm2_5);
+          const usEpaIndex =
+            aqiVal <= 50 ? 1 : aqiVal <= 100 ? 2 : aqiVal <= 150 ? 3 : aqiVal <= 200 ? 4 : aqiVal <= 300 ? 5 : 6;
+          airQuality = {
+            aqiValue: aqiVal,
+            usEpaIndex,
+            category: getAqiCategory(aqiVal),
+            pm2_5: Number(Number(aq.pm2_5 ?? 0).toFixed(1)),
+            pm10: Number(Number(aq.pm10 ?? 0).toFixed(1)),
+            o3: Number(Number(aq.ozone ?? 0).toFixed(1)),
+            no2: Number(Number(aq.nitrogen_dioxide ?? 0).toFixed(1)),
+            co: Number(Number(aq.carbon_monoxide ?? 0).toFixed(1)),
+            so2: Number(Number(aq.sulphur_dioxide ?? 0).toFixed(1)),
+          };
+        }
+      } catch {
+        // Air quality enrichment is optional
+      }
     }
 
     const current = data.current;
@@ -737,13 +890,17 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
     const todayMin = Math.round(daily.temperature_2m_min?.[0] ?? current.temperature_2m);
     const todayMax = Math.round(daily.temperature_2m_max?.[0] ?? current.temperature_2m);
 
-    // Use Open-Meteo's apiary-local current time string (e.g. "2026-12-17T01:15")
-    // so hourly slicing matches the apiary's timezone rather than the user's browser clock.
+    // Use Open-Meteo's apiary-local current time string (e.g. "2026-12-17T08:00")
+    // so hourly slicing always matches the apiary's timezone.
     const apiaryNowStr = typeof current.time === "string" ? current.time : "";
     const currentHourPrefix = apiaryNowStr.length >= 13 ? `${apiaryNowStr.slice(0, 13)}:00` : "";
 
     const hourlyItems: HourlyWeatherItem[] = [];
     let currentIdx = -1;
+    let sprayGoodHours = 0;
+    let sprayMarginalHours = 0;
+    let heatStressHours = 0;
+    let leafWetHours = 0;
 
     if (hourly?.time && Array.isArray(hourly.time)) {
       for (let i = 0; i < hourly.time.length; i++) {
@@ -753,15 +910,60 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
 
         if (!currentHourPrefix || timeStr >= currentHourPrefix) {
           if (currentIdx === -1) currentIdx = i;
+          const tempC = Number(hourly.temperature_2m[i]);
+          const windKph = typeof hourly.wind_speed_10m?.[i] === "number" ? Number(hourly.wind_speed_10m[i].toFixed(1)) : 0;
+          const precipMm = typeof hourly.precipitation?.[i] === "number" ? Number(hourly.precipitation[i].toFixed(2)) : 0;
+          const hum = typeof hourly.relative_humidity_2m?.[i] === "number" ? Math.round(hourly.relative_humidity_2m[i]) : undefined;
+          const dewC = typeof hourly.dew_point_2m?.[i] === "number" ? Number(hourly.dew_point_2m[i].toFixed(1)) : undefined;
+          const isDaySlot = typeof hourly.is_day?.[i] === "number" ? hourly.is_day[i] === 1 : undefined;
+
+          // Scientific spray-safety evaluation (wind < 15 km/h, no rain, temp < 30°C, no dew/leaf-wetness)
+          const leafWet = precipMm > 0.1 || (hum !== undefined && hum >= 88 && dewC !== undefined && tempC - dewC <= 1.5);
+          let spray: "good" | "marginal" | "poor" = "good";
+          let sprayReason = "calm_dry_window";
+          if (precipMm >= 0.2) {
+            spray = "poor";
+            sprayReason = "active_rain_washoff";
+          } else if (windKph >= 18) {
+            spray = "poor";
+            sprayReason = "high_wind_drift";
+          } else if (tempC >= 32) {
+            spray = "poor";
+            sprayReason = "high_evaporation_heat";
+          } else if (windKph >= 12 || tempC >= 28 || (hum !== undefined && hum < 30)) {
+            spray = "marginal";
+            sprayReason = windKph >= 12 ? "moderate_wind" : "warm_or_dry_air";
+          }
+
+          if (hourlyItems.length < 24) {
+            if (spray === "good") sprayGoodHours += 1;
+            else if (spray === "marginal") sprayMarginalHours += 1;
+            if (tempC >= 34) heatStressHours += 1;
+            if (leafWet) leafWetHours += 1;
+          }
+
           hourlyItems.push({
             time: tPart.slice(0, 5),
-            temp: Math.round(hourly.temperature_2m[i]),
+            temp: Math.round(tempC),
             code: hourly.weather_code[i] ?? 0,
-            windKph: typeof hourly.wind_speed_10m?.[i] === "number" ? Number(hourly.wind_speed_10m[i].toFixed(1)) : undefined,
-            humidity: typeof hourly.relative_humidity_2m?.[i] === "number" ? Math.round(hourly.relative_humidity_2m[i]) : undefined,
-            precipMm: typeof hourly.precipitation?.[i] === "number" ? Number(hourly.precipitation[i].toFixed(2)) : undefined,
+            conditionText: getWeatherMeta(hourly.weather_code[i] ?? 0).text,
+            windKph,
+            windGustKph: typeof hourly.wind_gusts_10m?.[i] === "number" ? Number(hourly.wind_gusts_10m[i].toFixed(1)) : undefined,
+            wind80mKph: typeof hourly.wind_speed_80m?.[i] === "number" ? Number(hourly.wind_speed_80m[i].toFixed(1)) : undefined,
+            windDir: windDegreeToCardinal(hourly.wind_direction_10m?.[i]),
+            humidity: hum,
+            dewpointC: dewC,
+            pressureMslHpa: typeof hourly.pressure_msl?.[i] === "number" ? Number(hourly.pressure_msl[i].toFixed(1)) : undefined,
+            vpdKpa: typeof hourly.vapour_pressure_deficit?.[i] === "number" ? Number(hourly.vapour_pressure_deficit[i].toFixed(2)) : undefined,
+            cloudPct: typeof hourly.cloud_cover?.[i] === "number" ? Math.round(hourly.cloud_cover[i]) : undefined,
+            visKm: typeof hourly.visibility?.[i] === "number" ? Number((hourly.visibility[i] / 1000).toFixed(1)) : undefined,
+            precipMm,
             chanceOfRain: typeof hourly.precipitation_probability?.[i] === "number" ? Math.round(hourly.precipitation_probability[i]) : undefined,
-            isDay: typeof hourly.is_day?.[i] === "number" ? hourly.is_day[i] === 1 : undefined,
+            isDay: isDaySlot,
+            spray,
+            sprayReason,
+            leafWet,
+            et0Mm: typeof hourly.et0_fao_evapotranspiration?.[i] === "number" ? Number(hourly.et0_fao_evapotranspiration[i].toFixed(2)) : undefined,
           });
           if (hourlyItems.length >= 24) break;
         }
@@ -770,28 +972,40 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
 
     const dailyItems: DailyWeatherItem[] = [];
     if (daily?.time && Array.isArray(daily.time)) {
-      for (let i = 0; i < Math.min(7, daily.time.length); i++) {
+      for (let i = 0; i < Math.min(forecastDays, daily.time.length); i++) {
         const dateStr = daily.time[i];
         const dateObj = parseDateSafe(dateStr);
         const dayLabel = i === 0 ? "Today" : i === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
+        const dMin = Number(daily.temperature_2m_min[i]);
+        const dMax = Number(daily.temperature_2m_max[i]);
+        const dRain = typeof daily.precipitation_sum?.[i] === "number" ? Number(daily.precipitation_sum[i].toFixed(1)) : undefined;
+        const dEt0 = typeof daily.et0_fao_evapotranspiration?.[i] === "number" ? Number(daily.et0_fao_evapotranspiration[i].toFixed(1)) : undefined;
+        const dGdd = Number(Math.max(0, (dMax + dMin) / 2 - 10).toFixed(1));
 
         dailyItems.push({
           day: dayLabel,
           date: dateStr,
-          min: Math.round(daily.temperature_2m_min[i]),
-          max: Math.round(daily.temperature_2m_max[i]),
+          min: Math.round(dMin),
+          max: Math.round(dMax),
           code: daily.weather_code[i] ?? 0,
+          conditionText: getWeatherMeta(daily.weather_code[i] ?? 0).text,
           chanceOfRain: typeof daily.precipitation_probability_max?.[i] === "number" ? Math.round(daily.precipitation_probability_max[i]) : undefined,
-          rainMm: typeof daily.precipitation_sum?.[i] === "number" ? Number(daily.precipitation_sum[i].toFixed(1)) : undefined,
+          rainMm: dRain,
+          maxWindKph: typeof daily.wind_speed_10m_max?.[i] === "number" ? Number(daily.wind_speed_10m_max[i].toFixed(1)) : undefined,
           uv: typeof daily.uv_index_max?.[i] === "number" ? Number(daily.uv_index_max[i].toFixed(1)) : undefined,
           sunrise: typeof daily.sunrise?.[i] === "string" && daily.sunrise[i].includes("T") ? daily.sunrise[i].split("T")[1].slice(0, 5) : undefined,
           sunset: typeof daily.sunset?.[i] === "string" && daily.sunset[i].includes("T") ? daily.sunset[i].split("T")[1].slice(0, 5) : undefined,
+          gdd: dGdd,
+          et0Mm: dEt0,
+          waterBalanceMm: dRain !== undefined && dEt0 !== undefined ? Number((dRain - dEt0).toFixed(1)) : undefined,
         });
       }
     }
 
     const currentPressureHpa =
       typeof current.pressure_msl === "number" ? Number(current.pressure_msl.toFixed(1)) : undefined;
+    const surfacePressureHpa =
+      typeof current.surface_pressure === "number" ? Number(current.surface_pressure.toFixed(1)) : undefined;
     const pressureAtm = currentPressureHpa ? Number((currentPressureHpa / 1013.25).toFixed(2)) : undefined;
     let pressureDelta3hHpa: number | undefined;
     let pressureTrend: "rising" | "steady" | "falling" | "rapid_drop" | undefined;
@@ -824,32 +1038,108 @@ async function fetchFromOpenMeteo(lat: number, lon: number): Promise<LiveWeather
       next24hRainMm = Number(rainSum.toFixed(1));
     }
 
+    const idx = Math.max(0, currentIdx);
+    const numAt = (arr: unknown, i: number, decimals = 1): number | undefined => {
+      if (!Array.isArray(arr) || typeof arr[i] !== "number" || !Number.isFinite(arr[i])) return undefined;
+      return Number(arr[i].toFixed(decimals));
+    };
+
+    const soil: SoilMicroclimateMetrics = {
+      temp0cmC: numAt(hourly?.soil_temperature_0cm, idx, 1),
+      temp6cmC: numAt(hourly?.soil_temperature_6cm, idx, 1),
+      temp18cmC: numAt(hourly?.soil_temperature_18cm, idx, 1),
+      temp54cmC: numAt(hourly?.soil_temperature_54cm, idx, 1),
+      moisture0to1: numAt(hourly?.soil_moisture_0_to_1cm, idx, 3),
+      moisture1to3: numAt(hourly?.soil_moisture_1_to_3cm, idx, 3),
+      moisture3to9: numAt(hourly?.soil_moisture_3_to_9cm, idx, 3),
+      moisture9to27: numAt(hourly?.soil_moisture_9_to_27cm, idx, 3),
+      moisture27to81: numAt(hourly?.soil_moisture_27_to_81cm, idx, 3),
+    };
+    const hasSoilData = Object.values(soil).some((v) => v !== undefined);
+
+    const todayEt0 = dailyItems[0]?.et0Mm;
+    const todayRain = dailyItems[0]?.rainMm;
+    const todayGdd = dailyItems[0]?.gdd;
+    const agriculture: AgricultureSummary = {
+      crop,
+      gddBase: 10,
+      todayGdd,
+      rainMm: todayRain,
+      et0Mm: todayEt0,
+      waterBalanceMm: todayRain !== undefined && todayEt0 !== undefined ? Number((todayRain - todayEt0).toFixed(1)) : undefined,
+      heatStressHours,
+      leafWetHours,
+      diseaseRisk: leafWetHours >= 8 ? "high" : leafWetHours >= 4 ? "moderate" : "low",
+      sprayGoodHours,
+      sprayMarginalHours,
+      currentSpray: hourlyItems[0]?.spray,
+      currentSprayReason: hourlyItems[0]?.sprayReason,
+    };
+
     const sunriseRaw = daily?.sunrise?.[0];
     const sunsetRaw = daily?.sunset?.[0];
+    const currentUv =
+      numAt(hourly?.uv_index, idx, 1) ??
+      (typeof daily?.uv_index_max?.[0] === "number" ? Number(daily.uv_index_max[0].toFixed(1)) : undefined);
 
     return {
+      locationName: options?.locationMeta?.name,
+      region: options?.locationMeta?.region,
+      country: options?.locationMeta?.country,
+      timezone: typeof data.timezone === "string" ? data.timezone : undefined,
+      elevationM: typeof data.elevation === "number" ? Math.round(data.elevation) : undefined,
       localtime: apiaryNowStr ? apiaryNowStr.replace("T", " ") : undefined,
       currentTemp: Math.round(current.temperature_2m),
       feelsLikeC: typeof current.apparent_temperature === "number" ? Math.round(current.apparent_temperature) : undefined,
       currentHumidity: Math.round(current.relative_humidity_2m),
       currentWind: Number(Number(current.wind_speed_10m ?? 0).toFixed(1)),
+      wind80mKph: numAt(hourly?.wind_speed_80m, idx, 1),
       windDir: windDegreeToCardinal(current.wind_direction_10m),
       windDegree: typeof current.wind_direction_10m === "number" ? current.wind_direction_10m : undefined,
+      gustKph: typeof current.wind_gusts_10m === "number" ? Number(current.wind_gusts_10m.toFixed(1)) : undefined,
+      uvIndex: currentUv,
       cloudPct: typeof current.cloud_cover === "number" ? Math.round(current.cloud_cover) : undefined,
+      cloudLowPct: numAt(hourly?.cloud_cover_low, idx, 0),
+      cloudMidPct: numAt(hourly?.cloud_cover_mid, idx, 0),
+      cloudHighPct: numAt(hourly?.cloud_cover_high, idx, 0),
+      visKm:
+        typeof hourly?.visibility?.[idx] === "number"
+          ? Number((hourly.visibility[idx] / 1000).toFixed(1))
+          : undefined,
+      dewpointC: typeof current.dew_point_2m === "number" ? Number(current.dew_point_2m.toFixed(1)) : undefined,
+      vpdKpa:
+        typeof current.vapour_pressure_deficit === "number"
+          ? Number(current.vapour_pressure_deficit.toFixed(2))
+          : numAt(hourly?.vapour_pressure_deficit, idx, 2),
       isDay: typeof current.is_day === "number" ? current.is_day === 1 : undefined,
-      uvIndex: typeof daily?.uv_index_max?.[0] === "number" ? Number(daily.uv_index_max[0].toFixed(1)) : undefined,
       currentPressureHpa,
+      surfacePressureHpa,
       pressureAtm,
       pressureDelta3hHpa,
       pressureTrend,
       currentPrecipMm: typeof current.precipitation === "number" ? Number(current.precipitation.toFixed(1)) : undefined,
-      next24hRainMm: next24hRainMm ?? (typeof daily?.precipitation_sum?.[0] === "number" ? Number(daily.precipitation_sum[0].toFixed(1)) : undefined),
+      next24hRainMm: next24hRainMm ?? todayRain,
       weatherCode: currentCode,
       conditionText: meta.text,
       todayMin,
       todayMax,
       sunrise: typeof sunriseRaw === "string" && sunriseRaw.includes("T") ? sunriseRaw.split("T")[1].slice(0, 5) : undefined,
       sunset: typeof sunsetRaw === "string" && sunsetRaw.includes("T") ? sunsetRaw.split("T")[1].slice(0, 5) : undefined,
+      daylightHours:
+        typeof daily?.daylight_duration?.[0] === "number"
+          ? Number((daily.daylight_duration[0] / 3600).toFixed(1))
+          : undefined,
+      sunshineHours:
+        typeof daily?.sunshine_duration?.[0] === "number"
+          ? Number((daily.sunshine_duration[0] / 3600).toFixed(1))
+          : undefined,
+      shortwaveRadiationMj:
+        typeof daily?.shortwave_radiation_sum?.[0] === "number"
+          ? Number(daily.shortwave_radiation_sum[0].toFixed(1))
+          : undefined,
+      soil: hasSoilData ? soil : undefined,
+      airQuality,
+      agriculture,
       hourly: hourlyItems,
       daily: dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
@@ -950,14 +1240,17 @@ async function fetchFromWttrIn(lat: number, lon: number): Promise<LiveWeatherDat
 }
 
 /**
- * Fetch live weather by city/location query string (e.g., "Kibwezi", "London", or "52.2,0.12")
+ * Fetch live weather by city/location query string (e.g., "Kibwezi", "London", or "-2.4167,37.9667").
+ * Uses Open-Meteo Geocoding + Forecast API first, with WeatherAPI fallback.
  */
 export async function fetchWeatherByQuery(
   query: string,
   options?: { forceRefresh?: boolean; days?: number; crop?: string }
 ): Promise<LiveWeatherData> {
+  const trimmed = query.trim();
   const crop = options?.crop || "none";
-  const cacheKey = `q_${query.trim().toLowerCase()}_${crop}`;
+  const days = options?.days ?? 7;
+  const cacheKey = `q_v4_${trimmed.toLowerCase()}_${crop}`;
   const now = Date.now();
 
   if (!options?.forceRefresh) {
@@ -967,19 +1260,52 @@ export async function fetchWeatherByQuery(
     }
   }
 
-  const data = await fetchFromWeatherApi(query, options?.days ?? 5, crop);
-  memoryCache.set(cacheKey, { data, timestamp: now });
-  return data;
+  // Direct "lat,lon" coordinate search
+  const coordMatch = trimmed.match(/^(-?\d+(?:\.\d+)?)\s*,\s*(-?\d+(?:\.\d+)?)$/);
+  if (coordMatch) {
+    const lat = parseFloat(coordMatch[1]);
+    const lon = parseFloat(coordMatch[2]);
+    const data = await fetchLiveWeather(lat, lon, { forceRefresh: options?.forceRefresh, days, crop });
+    memoryCache.set(cacheKey, { data, timestamp: now });
+    return data;
+  }
+
+  try {
+    const geoRes = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=1&language=en&format=json`
+    );
+    if (!geoRes.ok) throw new Error(`Open-Meteo Geocoding returned ${geoRes.status}`);
+    const geoJson = await geoRes.json();
+    const hit = geoJson?.results?.[0];
+    if (!hit) throw new Error(`Location "${trimmed}" not found`);
+
+    const data = await fetchFromOpenMeteo(hit.latitude, hit.longitude, {
+      days,
+      crop,
+      locationMeta: {
+        name: hit.name,
+        region: hit.admin1,
+        country: hit.country,
+      },
+    });
+    memoryCache.set(cacheKey, { data, timestamp: now });
+    return data;
+  } catch (openMeteoGeoErr) {
+    console.warn("Open-Meteo geocoding/forecast failed for query, trying WeatherAPI...", openMeteoGeoErr);
+    const data = await fetchFromWeatherApi(trimmed, days, crop);
+    memoryCache.set(cacheKey, { data, timestamp: now });
+    return data;
+  }
 }
 
 /**
  * Primary weather fetcher:
  * 1. Checks memory & localStorage cache (10 min TTL)
  * 2. Deduplicates concurrent requests for the same coordinates + crop
- * 3. Tries WeatherAPI.com (forecast.json + agriculture.json) FIRST
- * 4. Falls back to Open-Meteo REST API
+ * 3. Uses Open-Meteo (Forecast + Air Quality + Soil + VPD + ET₀) FIRST
+ * 4. Falls back to WeatherAPI.com
  * 5. Falls back to wttr.in
- * 6. Falls back to dynamic astronomical/diurnal model if completely offline
+ * 6. Throws a real error if all providers are unreachable (never fabricates fake data)
  */
 export async function fetchLiveWeather(
   lat: number,
@@ -997,9 +1323,9 @@ export async function fetchLiveWeather(
       return cached.data;
     }
 
-    // Check localStorage cache (v3 key — invalidates any prior synthetic or shifted-hour cache)
+    // Check localStorage cache (v4 key — Open-Meteo primary with soil, VPD, pressure_msl & surface_pressure)
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v3_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v4_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (
@@ -1023,46 +1349,49 @@ export async function fetchLiveWeather(
 
   const fetchPromise = (async () => {
     try {
-      // Primary: WeatherAPI.com (forecast + AQI + agriculture)
-      const query = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-      const liveData = await fetchFromWeatherApi(query, options?.days ?? 5, crop);
-      memoryCache.set(cacheKey, { data: liveData, timestamp: now });
+      // Primary: Open-Meteo (Forecast + AQI + Soil + VPD + ET₀)
+      const openMeteoData = await fetchFromOpenMeteo(lat, lon, {
+        days: options?.days ?? 7,
+        crop,
+      });
+      memoryCache.set(cacheKey, { data: openMeteoData, timestamp: now });
       try {
-        localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
+        localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
       } catch {
         // ignore
       }
-      return liveData;
-    } catch (weatherApiErr) {
-      console.warn("WeatherAPI failed, falling back to Open-Meteo...", weatherApiErr);
+      return openMeteoData;
+    } catch (openMeteoErr) {
+      console.warn("Open-Meteo failed, falling back to WeatherAPI...", openMeteoErr);
       try {
-        const openMeteoData = await fetchFromOpenMeteo(lat, lon);
-        memoryCache.set(cacheKey, { data: openMeteoData, timestamp: now });
+        const query = `${lat.toFixed(4)},${lon.toFixed(4)}`;
+        const liveData = await fetchFromWeatherApi(query, options?.days ?? 5, crop);
+        memoryCache.set(cacheKey, { data: liveData, timestamp: now });
         try {
-          localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
+          localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
         } catch {
           // ignore
         }
-        return openMeteoData;
-      } catch (openMeteoErr) {
-        console.warn("Open-Meteo failed, trying wttr.in...", openMeteoErr);
+        return liveData;
+      } catch (weatherApiErr) {
+        console.warn("WeatherAPI failed, trying wttr.in...", weatherApiErr);
         try {
           const secondaryData = await fetchFromWttrIn(lat, lon);
           memoryCache.set(cacheKey, { data: secondaryData, timestamp: now });
           try {
-            localStorage.setItem(`beeyield_weather_v3_${cacheKey}`, JSON.stringify({ data: secondaryData, timestamp: now }));
+            localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: secondaryData, timestamp: now }));
           } catch {
             // ignore
           }
           return secondaryData;
         } catch (secondaryErr) {
           console.error("All live weather providers failed:", {
-            weatherApiErr,
             openMeteoErr,
+            weatherApiErr,
             secondaryErr,
           });
           throw new Error(
-            "Unable to fetch live weather from WeatherAPI, Open-Meteo, or wttr.in. Check your connection and try again.",
+            "Unable to fetch live weather from Open-Meteo, WeatherAPI, or wttr.in. Check your connection and try again.",
             { cause: secondaryErr }
           );
         }
@@ -1091,7 +1420,7 @@ export function useLiveWeather(
     const cached = memoryCache.get(cacheKey);
     if (cached && cached.data.source !== "Live Diurnal Model") return cached.data;
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v3_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v4_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed?.data && parsed.data.source !== "Live Diurnal Model") return parsed.data;

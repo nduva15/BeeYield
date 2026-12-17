@@ -110,13 +110,13 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
     <BeeYieldPageShell className="space-y-6 pb-20">
       <BeeYieldPageHeader
         icon={CloudSun}
-        label="Weather & Agriculture API"
+        label="Open-Meteo Live Weather & Agronomy"
         title={
           <>
             Live Apiary <span className="text-amber-500">Weather</span>
           </>
         }
-        subtitle="5-day forecast, 24-hour temperature curve, UV, wind compass, AQI, and WeatherAPI Agriculture spray-safety intelligence."
+        subtitle="7-day forecast, 24-hour temperature curve, wind gusts & 80m flow, humidity & VPD, sea-level/surface pressure, soil moisture, AQI, and spray-safety windows."
         onBack={onTabChange ? () => onTabChange("home") : undefined}
       />
 
