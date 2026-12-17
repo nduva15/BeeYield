@@ -105,6 +105,25 @@ MULTILABEL_PATHOLOGY_CLASSES: List[str] = [
 ]
 
 _RECENT_ANALYSES: List[Dict[str, Any]] = []
+_KENYA_90_MODEL_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _load_kenya_90_model() -> Optional[Dict[str, Any]]:
+    """Load the trained 90-image local Kenyan Apis mellifera scutellata domain calibration model."""
+    global _KENYA_90_MODEL_CACHE
+    if _KENYA_90_MODEL_CACHE is not None:
+        return _KENYA_90_MODEL_CACHE
+    model_path = Path(__file__).resolve().parent / "_kenya_bees_90_model.json"
+    if not model_path.exists():
+        return None
+    try:
+        data = json.loads(model_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("images_trained"):
+            _KENYA_90_MODEL_CACHE = data
+            return data
+    except Exception as exc:
+        logger.warning("Could not load Kenyan 90-image model %s: %s", model_path, exc)
+    return None
 
 
 def _parse_multipart_without_deps(
@@ -207,16 +226,49 @@ def _load_beehealth_status() -> Dict[str, Any]:
                 except Exception as exc:
                     logger.warning("Could not parse BeeHealthAI metadata %s: %s", meta_candidate, exc)
 
+    kenya_model = _load_kenya_90_model()
+    kenya_summary = (
+        {
+            "model_version": kenya_model.get("model_version"),
+            "trained_at": kenya_model.get("trained_at"),
+            "dataset_name": kenya_model.get("dataset_name"),
+            "images_trained": kenya_model.get("images_trained"),
+            "unique_source_frames": kenya_model.get("unique_source_frames"),
+            "feature_dims": kenya_model.get("feature_dims"),
+            "cv_folds": kenya_model.get("cv_folds"),
+            "cv_in_domain_recall": kenya_model.get("cv_in_domain_recall"),
+            "cluster_silhouette_score": kenya_model.get("cluster_silhouette_score"),
+            "calibration_stats": kenya_model.get("calibration_stats"),
+            "clusters": [
+                {
+                    "cluster_id": c.get("cluster_id"),
+                    "name": c.get("name"),
+                    "sample_count": c.get("sample_count"),
+                    "avg_bee_amber_pct": c.get("avg_bee_amber_pct"),
+                    "avg_dark_wax_pct": c.get("avg_dark_wax_pct"),
+                }
+                for c in (kenya_model.get("clusters") or [])
+            ],
+        }
+        if kenya_model
+        else None
+    )
+
     return {
         "system": "BeeHealthAI",
-        "package_version": "2.0.0",
-        "dataset_foundation": "BeeImage (Jenny Yang, 2018)",
+        "package_version": "2.1.0",
+        "dataset_foundation": (
+            f"BeeImage (Jenny Yang, 2018) + Local Kenyan Apis mellifera scutellata ({kenya_model.get('images_trained')} images)"
+            if kenya_model
+            else "BeeImage (Jenny Yang, 2018)"
+        ),
         "onnx_deployed": deployed_path is not None,
         "onnx_filename": deployed_path.name if deployed_path is not None else None,
         "backbone": backbone,
         "tta_views": tta_views,
         "ml_api_configured": bool((os.environ.get("ML_API_URL") or "").strip()),
         "verified_cv_metrics": verified_cv_metrics,
+        "kenya_local_training": kenya_summary,
         "prd_targets": {
             "weighted_f1": 0.97,
             "accuracy": 0.98,
@@ -359,9 +411,18 @@ async def _analyze_with_gemini_vision(
     img_b64 = base64.b64encode(image_bytes).decode("ascii")
     safe_mime = mime_type if mime_type in ("image/jpeg", "image/png", "image/webp") else "image/jpeg"
 
+    kenya_model = _load_kenya_90_model()
+    kenya_prior = (
+        f"\nKENYAN FIELD DOMAIN CALIBRATION ({kenya_model.get('model_version')}):\n"
+        f"{kenya_model.get('prompt_calibration_prior')}\n"
+        if kenya_model and kenya_model.get("prompt_calibration_prior")
+        else ""
+    )
+
     prompt = (
         "You are BeeVision (BeeHealthAI v3.0), a senior apicultural veterinarian and precision-pollination scientist "
         "specializing in East African Apis mellifera scutellata, COLOSS BEEBOOK diagnostic standards, and zero-chemical IPM.\n"
+        f"{kenya_prior}"
         "Inspect this honey bee / hive / brood comb / entrance photo carefully and return ONLY valid JSON with these exact keys:\n"
         "{\n"
         '  "bee_count": <int estimated visible bees, 0 if none>,\n'
