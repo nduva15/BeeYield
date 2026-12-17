@@ -1398,7 +1398,17 @@ async function fetchFromOpenMeteo(
       soil: hasSoilData ? soil : undefined,
       airQuality,
       agriculture,
-      hourly: metNoHourly && metNoHourly.length >= 6 ? metNoHourly : hourlyItems,
+      hourly:
+        metNoHourly && metNoHourly.length >= 6
+          ? (() => {
+              const omByTime = new Map<string, HourlyWeatherItem>();
+              for (const slot of hourlyItems) omByTime.set(slot.time, slot);
+              return metNoHourly.map((mh, idx) => {
+                const om = omByTime.get(mh.time) || hourlyItems[idx];
+                return om ? { ...om, ...mh, isDay: om.isDay ?? mh.isDay } : mh;
+              });
+            })()
+          : hourlyItems,
       daily: metNoDaily && metNoDaily.length >= 3 ? metNoDaily : dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       source: metNoVerified
