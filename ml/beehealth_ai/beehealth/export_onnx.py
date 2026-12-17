@@ -10,7 +10,15 @@ from typing import Any, Dict
 
 import numpy as np
 
-from .constants import BEEIMAGE_CLASSES, CLINICAL_GOVERNANCE_DISCLOSURE, LIMITATIONS_DISCLOSURE, MODEL_PACKAGE_VERSION
+from .constants import (
+    BEEIMAGE_CLASSES,
+    CLINICAL_GOVERNANCE_DISCLOSURE,
+    IMAGENET_MEAN,
+    IMAGENET_STD,
+    LIMITATIONS_DISCLOSURE,
+    MODEL_PACKAGE_VERSION,
+    normalize_class_names,
+)
 from .iot_edge_runner import quantize_onnx_dynamic_int8, quantize_onnx_static_int8_qdq
 from .models import build_classifier
 from .ota_manager import build_atomic_manifest
@@ -30,9 +38,10 @@ def export_checkpoint_to_onnx(
     import torch
 
     ckpt = torch.load(checkpoint_path, map_location="cpu", weights_only=False)
-    backbone = str(ckpt.get("backbone", "tf_efficientnetv2_s.in21k_ft_in1k"))
-    image_size = int(ckpt.get("image_size", 224))
-    classes = list(ckpt.get("classes", BEEIMAGE_CLASSES))
+    backbone = str(ckpt.get("arch") or ckpt.get("backbone") or "tf_efficientnetv2_s.in21k_ft_in1k")
+    image_size = int(ckpt.get("img_size") or ckpt.get("image_size") or 224)
+    raw_classes = ckpt.get("class_names") or ckpt.get("classes") or BEEIMAGE_CLASSES
+    classes = normalize_class_names(raw_classes)
 
     model = build_classifier(backbone=backbone, num_classes=len(classes), pretrained=False, drop_rate=0.0)
     model.load_state_dict(ckpt["model_state_dict"])
@@ -72,9 +81,23 @@ def export_checkpoint_to_onnx(
         "uncertain_active_learning_threshold": 0.60,
     }
     meta: Dict[str, Any] = {
+        "schema_version": "3.0",
+        "task": "bee_health_6class",
         "package_version": MODEL_PACKAGE_VERSION,
+        "arch": backbone,
         "backbone": backbone,
+        "img_size": image_size,
         "image_size": image_size,
+        "preprocessing": {
+            "color_space": "RGB",
+            "exif_transpose": True,
+            "resize_mode": "bilinear",
+            "scale": "imagenet_norm",
+            "mean": list(IMAGENET_MEAN),
+            "std": list(IMAGENET_STD),
+        },
+        "tta_policy": ["orig", "hflip", "vflip", "hvflip_180"],
+        "class_names": classes,
         "classes": classes,
         "temperature": float(ckpt.get("temperature", 1.0)),
         "edge_gating": edge_gating_cfg,

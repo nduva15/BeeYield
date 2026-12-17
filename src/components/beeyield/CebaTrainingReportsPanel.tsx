@@ -12,6 +12,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { canAccessCebaTrainingReports } from "@/config/constants";
 import { supabase } from "@/integrations/supabase/client";
 import { supabaseBeeYield, supabaseCEBA } from "@/lib/supabase";
+import { API_BASE_URL } from "@/services/api";
 
 interface CebaUserTrainingReportRow {
   user_id: string;
@@ -78,7 +79,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
           // try next client
         }
       }
-      const res = await fetch("/api/v1/ceba/training/reports", {
+      const res = await fetch(`${API_BASE_URL}/ceba/training/reports`, {
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (!res.ok) {
@@ -116,12 +117,23 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
         }
       }
       const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-      await fetch("/api/v1/ceba/training/daily-sync", { method: "POST", headers: authHeaders });
-      await fetch("/api/v1/ceba/training/train-now", {
+      const syncRes = await fetch(`${API_BASE_URL}/ceba/training/daily-sync`, {
+        method: "POST",
+        headers: authHeaders,
+      });
+      if (!syncRes.ok) {
+        const j = await syncRes.json().catch(() => ({}));
+        throw new Error(j.error || `Daily sync failed (HTTP ${syncRes.status})`);
+      }
+      const trainRes = await fetch(`${API_BASE_URL}/ceba/training/train-now`, {
         method: "POST",
         headers: { "Content-Type": "application/json", ...authHeaders },
         body: JSON.stringify({}),
       });
+      if (!trainRes.ok) {
+        const j = await trainRes.json().catch(() => ({}));
+        throw new Error(j.error || `Training trigger failed (HTTP ${trainRes.status})`);
+      }
       await fetchReport();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Training trigger failed");
@@ -227,7 +239,9 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
             <div className="rounded-xl bg-muted/35 border border-border px-3 py-2">
               <p className="text-[10px] text-muted-foreground">Last Verified</p>
               <p className="text-xs font-bold text-foreground tabular-nums pt-1">
-                {new Date(report.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+                {Number.isFinite(Date.parse(report.generated_at))
+                  ? new Date(report.generated_at).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+                  : "—"}
               </p>
               <p className="text-[10px] text-muted-foreground">Auto-cron active</p>
             </div>

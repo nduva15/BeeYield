@@ -18,8 +18,11 @@ import httpx
 from app.core.config import settings
 from app.services.ceba_context_engine import (
     ScopedContextPayload,
+    check_biosecurity_violations,
     execute_ceba_ai_engine,
+    execute_ceba_ai_engine_with_meta,
     validate_and_sanitize_output,
+    verify_numerical_faithfulness,
 )
 from app.schemas.diagnostic import (
     parse_and_standardize_diagnostic_output,
@@ -27,6 +30,7 @@ from app.schemas.diagnostic import (
 )
 
 logger = logging.getLogger("beeyield.ceba_router")
+_ORIGINAL_EXECUTE_CEBA_AI_ENGINE = execute_ceba_ai_engine
 
 # Filepath for capturing escalated queries to augment the student's training corpus
 DISTILLATION_LOG_PATH = os.path.join(
@@ -148,6 +152,39 @@ class ComplexityRouter:
             if "positive" in pest_lower or "detected" in pest_lower or "warning" in pest_lower:
                 anomalies.append(f"{hive_name}: Pest flagged: {m.pest_flag}")
 
+            # PRD-05 / PRD-06 / PRD-07 Multimodal Fusion Escalation Checks
+            fusion_sev = (m.fusion_severity or "").strip().lower()
+            if fusion_sev in {"urgent_sms", "critical_sms"}:
+                anomalies.append(
+                    f"{hive_name}: Critical fusion severity ({fusion_sev}; status={m.fusion_status or 'alert'})"
+                )
+            elif fusion_sev == "advisory":
+                anomalies.append(
+                    f"{hive_name}: Fusion advisory ({m.fusion_status or 'advisory'})"
+                )
+
+            fusion_st = (m.fusion_status or "").strip().lower()
+            if fusion_st in {"varroa_action", "queenless_alert", "afb_suspected", "efb_suspected", "brood_disease"}:
+                anomalies.append(
+                    f"{hive_name}: Critical fusion biosecurity status ({fusion_st})"
+                )
+
+            if m.varroa_ile is not None and m.varroa_ile >= 2.0:
+                anomalies.append(
+                    f"{hive_name}: Critical Varroa ILE ({m.varroa_ile:.2f}% >= 2.0%)"
+                )
+
+            if m.wcraw_g_per_day is not None and m.wcraw_g_per_day <= -500.0:
+                anomalies.append(
+                    f"{hive_name}: Steep WCRAW colony mass loss ({m.wcraw_g_per_day:.0f} g/day)"
+                )
+
+            if m.brood_solidity_pct is not None and m.brood_solidity_pct < 75.0:
+                prefix = "Critical low" if m.brood_solidity_pct < 60.0 else "Low"
+                anomalies.append(
+                    f"{hive_name}: {prefix} brood solidity ({m.brood_solidity_pct:.1f}% < 75.0%)"
+                )
+
         # 3. Ambient Weather Constraints
         for apiary in context.active_apiaries or []:
             node = apiary.inland_weather_node
@@ -248,10 +285,11 @@ class ComplexityRouter:
         context: ScopedContextPayload,
         decision: ComplexityDecision,
         teacher_response: str,
+        model_used: str = "unknown",
     ) -> None:
         """
-        Appends complex/escalated samples to a JSONL file to feed continuous
-        knowledge distillation for future student model iterations.
+        Appends verified, non-fallback escalated teacher samples to JSONL to feed
+        continuous knowledge distillation for future student model iterations.
         """
         try:
             os.makedirs(os.path.dirname(DISTILLATION_LOG_PATH), exist_ok=True)
@@ -260,6 +298,8 @@ class ComplexityRouter:
                 "query": query,
                 "reason": decision.reason,
                 "anomalies": decision.anomaly_flags,
+                "model_used": model_used,
+                "verified_faithfulness": True,
                 "telemetry_summary": {
                     "hives_count": len(context.queried_hives_telemetry),
                     "apiaries_count": len(context.active_apiaries),
@@ -271,6 +311,22 @@ class ComplexityRouter:
         except Exception as err:
             logger.warning("Failed to log distillation candidate: %s", err)
 
+    async def _invoke_teacher(
+        self,
+        query: str,
+        context: ScopedContextPayload,
+    ) -> tuple[str, str, bool]:
+        """
+        Calls `execute_ceba_ai_engine_with_meta` directly in production while remaining
+        100% compatible with unit tests that patch `ceba_router.execute_ceba_ai_engine`.
+        """
+        if execute_ceba_ai_engine is not _ORIGINAL_EXECUTE_CEBA_AI_ENGINE:
+            patched_res = await execute_ceba_ai_engine(query, context)
+            if isinstance(patched_res, tuple) and len(patched_res) == 3:
+                return str(patched_res[0]), str(patched_res[1]), bool(patched_res[2])
+            return str(patched_res), "cloud_teacher", False
+        return await execute_ceba_ai_engine_with_meta(query, context)
+
     async def route_and_execute(
         self,
         query: str,
@@ -278,34 +334,64 @@ class ComplexityRouter:
     ) -> Dict[str, Any]:
         """
         Main entry point: assesses complexity, dispatches to appropriate model,
-        sanitizes response, logs distillation metrics, and returns payload.
+        verifies numerical faithfulness & biosecurity safety, logs only verified
+        non-fallback teacher candidates for distillation, and returns payload.
         """
         start_time = time.perf_counter()
         decision = self.assess_complexity(context, query)
         response_text: str = ""
         model_used: str = ""
+        is_fallback: bool = False
+        escalated_to_teacher: bool = False
 
         if decision.target == "STUDENT":
-            logger.info("ComplexityRouter: Routing to Student (Llama 3.1 8B). Reason: %s", decision.reason)
+            logger.info("ComplexityRouter: Routing to Student (%s). Reason: %s", settings.CEBA_STUDENT_MODEL, decision.reason)
             res = await self.execute_student_inference(query, context)
             if res:
                 response_text = res
                 model_used = f"{settings.CEBA_STUDENT_MODEL} (Edge Student)"
+                is_fallback = False
             else:
                 # Emergency fallback to Teacher if student failed completely
                 logger.warning("ComplexityRouter: Student failed, escalating fallback to Teacher")
-                response_text = await execute_ceba_ai_engine(query, context)
-                model_used = "claude-3-5-sonnet (Teacher Fallback)"
+                response_text, actual_model, is_fallback = await self._invoke_teacher(query, context)
+                model_used = (
+                    f"{actual_model} (Deterministic Fallback)"
+                    if is_fallback
+                    else f"{actual_model} (Teacher Fallback)"
+                )
         else:
-            logger.info("ComplexityRouter: Escalating to Teacher (Claude 3.5 Sonnet). Reason: %s", decision.reason)
-            response_text = await execute_ceba_ai_engine(query, context)
-            model_used = "claude-3-5-sonnet (Cloud Teacher)"
+            escalated_to_teacher = True
+            logger.info("ComplexityRouter: Escalating to Cloud Teacher. Reason: %s", decision.reason)
+            response_text, actual_model, is_fallback = await self._invoke_teacher(query, context)
+            model_used = (
+                f"{actual_model} (Deterministic Fallback)"
+                if is_fallback
+                else f"{actual_model} (Cloud Teacher)"
+            )
 
-            # Log candidate query & response for continuous distillation
-            await self.log_distillation_candidate(query, context, decision, response_text)
+        # Sanitize output through security, numerical faithfulness, and biosecurity rules
+        sanitized_response = validate_and_sanitize_output(response_text, context=context)
+        is_faithful, faithfulness_issues = verify_numerical_faithfulness(sanitized_response, context)
+        biosecurity_issues = check_biosecurity_violations(sanitized_response, context)
 
-        # Sanitize output through security rules
-        sanitized_response = validate_and_sanitize_output(response_text)
+        # PRD-14 Distillation Hygiene: NEVER log fallbacks or unverified/unsafe responses
+        if escalated_to_teacher and not is_fallback and is_faithful and not biosecurity_issues:
+            await self.log_distillation_candidate(
+                query,
+                context,
+                decision,
+                sanitized_response,
+                model_used=model_used,
+            )
+        elif escalated_to_teacher and (is_fallback or not is_faithful or biosecurity_issues):
+            logger.info(
+                "Skipping distillation log (is_fallback=%s, faithful=%s, bio_issues=%d)",
+                is_fallback,
+                is_faithful,
+                len(biosecurity_issues),
+            )
+
         latency_ms = int((time.perf_counter() - start_time) * 1000)
 
         # Enforce strict output schema & post-processing grammar linter (PRD Sections 4.2 & 4.3)
@@ -328,6 +414,9 @@ class ComplexityRouter:
             "raw_response": sanitized_response,
             "model": model_used,
             "model_used": model_used,
+            "is_fallback": is_fallback,
+            "numerical_faithfulness_passed": is_faithful,
+            "faithfulness_issues": faithfulness_issues,
             "decision": decision.target,
             "reason": decision.reason,
             "anomalies": decision.anomaly_flags,

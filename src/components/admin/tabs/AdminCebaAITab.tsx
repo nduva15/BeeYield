@@ -15,6 +15,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import MarkdownRenderer from "@/components/MarkdownRenderer";
+import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield, supabaseCEBA } from "@/lib/supabase";
 import {
   DEFAULT_ADMIN_DIGEST_EMAILS,
   buildAdminDailyDigestHtml,
@@ -24,6 +26,24 @@ import {
   sendAdminDailyDigestEmail,
   synthesizeAdminCebaReply,
 } from "@/services/adminCebaService";
+
+async function resolveAdminAuthSession(): Promise<{ token: string; email: string }> {
+  for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
+    try {
+      const sessionResp = await (client as any)?.auth?.getSession?.();
+      const session = sessionResp?.data?.session;
+      if (session?.access_token) {
+        return {
+          token: String(session.access_token),
+          email: String(session.user?.email || ""),
+        };
+      }
+    } catch {
+      // try next client
+    }
+  }
+  return { token: "", email: "" };
+}
 
 interface AdminCebaAITabProps {
   orders: any[];
@@ -98,16 +118,29 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
 
     const deterministicReply = synthesizeAdminCebaReply(q, pulse);
     try {
-      const systemContext = `You are Ceba AI inside the BeeYield Admin Portal advising Timothy Nduva and the BeeYield operations team (timothy@beeyield.com, info@beeyield.com). Strictly use ONLY these verified live Admin Portal metrics:\n${buildAdminDailyDigestHtml(pulse).markdown}`;
+      const { token, email: adminEmail } = await resolveAdminAuthSession();
+      const adminPulseMarkdown = buildAdminDailyDigestHtml(pulse).markdown;
+      const priorTurns = messages
+        .filter((m) => m.id !== "welcome" && (m.role === "user" || m.role === "assistant"))
+        .slice(-6)
+        .map((m) => ({ role: m.role, content: m.content }));
+      const headers: Record<string, string> = { "Content-Type": "application/json" };
+      if (token) {
+        headers["Authorization"] = `Bearer ${token}`;
+      }
       const resp = await fetch("/api/public/beegpt", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({
-          messages: [
-            { role: "system", content: systemContext },
-            { role: "user", content: q },
-          ],
-          promptVariant: "baseline",
+          messages: [...priorTurns, { role: "user", content: q }],
+          promptVariant: "admin_ops",
+          telemetryContext: {
+            adminPulse: adminPulseMarkdown,
+            user: {
+              isGuest: false,
+              email: adminEmail || undefined,
+            },
+          },
         }),
       });
 
@@ -200,7 +233,7 @@ export const AdminCebaAITab: React.FC<AdminCebaAITabProps> = ({
 
   const addCustomRecipient = () => {
     const trimmed = customEmail.trim().toLowerCase();
-    if (!trimmed || !trimmed.includes("@")) {
+    if (!trimmed || !/^[a-z0-9._%+-]+@[a-z0-9.-]+\.[a-z]{2,}$/i.test(trimmed)) {
       toast.error("Enter a valid email address");
       return;
     }

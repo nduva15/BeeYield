@@ -9,8 +9,9 @@ from pathlib import Path
 from typing import Any, Dict
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
+from .constants import BEEIMAGE_CLASSES
 from .data import load_beeimage_records
 from .infer import BeeHealthPredictor
 from .iot_edge_runner import apply_iot_domain_shift
@@ -39,16 +40,17 @@ def evaluate_dataset(
     records = load_beeimage_records(data_dir=data_dir, fmt=fmt)
 
     y_true = np.array([r.label_idx for r in records], dtype=np.int64)
-    probs = np.zeros((len(records), len(predictor.classes)), dtype=np.float64)
+    probs = np.zeros((len(records), len(BEEIMAGE_CLASSES)), dtype=np.float64)
     latencies = []
 
     for i, rec in enumerate(records):
-        img = Image.open(rec.image_path).convert("RGB")
+        with Image.open(rec.image_path) as raw_img:
+            img = ImageOps.exif_transpose(raw_img).convert("RGB")
         t0 = time.perf_counter()
         res = predictor.predict_pil(img, use_tta=use_tta, tta_views=tta_views)
         latencies.append((time.perf_counter() - t0) * 1000.0)
-        for cls_idx, cls_name in enumerate(predictor.classes):
-            probs[i, cls_idx] = res["probabilities"][cls_name]
+        for cls_idx, cls_name in enumerate(BEEIMAGE_CLASSES):
+            probs[i, cls_idx] = res["probabilities"].get(cls_name, 0.0)
 
     report = evaluate_predictions(y_true, probs, latency_ms=float(np.mean(latencies)) if latencies else None)
     report["model_path"] = str(model_path)
@@ -59,13 +61,14 @@ def evaluate_dataset(
         shift_results: Dict[str, Any] = {}
         clean_wf1 = float(report["weighted_f1"])
         for profile_name, params in DOMAIN_SHIFT_PROFILES.items():
-            s_probs = np.zeros((len(records), len(predictor.classes)), dtype=np.float64)
+            s_probs = np.zeros((len(records), len(BEEIMAGE_CLASSES)), dtype=np.float64)
             for i, rec in enumerate(records):
-                raw_img = Image.open(rec.image_path).convert("RGB")
-                corrupted = apply_iot_domain_shift(raw_img, seed=42 + i, **params)
+                with Image.open(rec.image_path) as raw_img:
+                    raw_rgb = ImageOps.exif_transpose(raw_img).convert("RGB")
+                corrupted = apply_iot_domain_shift(raw_rgb, seed=42 + i, **params)
                 res = predictor.predict_pil(corrupted, use_tta=use_tta, tta_views=tta_views)
-                for cls_idx, cls_name in enumerate(predictor.classes):
-                    s_probs[i, cls_idx] = res["probabilities"][cls_name]
+                for cls_idx, cls_name in enumerate(BEEIMAGE_CLASSES):
+                    s_probs[i, cls_idx] = res["probabilities"].get(cls_name, 0.0)
             s_rep = evaluate_predictions(y_true, s_probs)
             shift_results[profile_name] = {
                 "weighted_f1": s_rep["weighted_f1"],

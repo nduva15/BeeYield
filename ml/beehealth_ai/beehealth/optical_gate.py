@@ -33,9 +33,10 @@ from typing import Any, Callable, Dict, Optional, Tuple
 import numpy as np
 
 try:
-    from PIL import Image
+    from PIL import Image, ImageOps
 except ImportError:  # pragma: no cover
     Image = None  # type: ignore
+    ImageOps = None  # type: ignore
 
 try:
     import onnxruntime as ort
@@ -652,7 +653,8 @@ class OpticalQualityGate:
         if Image is None:
             raise RuntimeError("Pillow is required to read images from disk.")
         with Image.open(image_path) as img:
-            rgb = np.asarray(img.convert("RGB"), dtype=np.uint8)
+            normalized = ImageOps.exif_transpose(img) if ImageOps is not None else img
+            rgb = np.asarray(normalized.convert("RGB"), dtype=np.uint8)
         return self.evaluate(rgb)
 
 

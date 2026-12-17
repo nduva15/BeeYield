@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import numpy as np
 
-from ml.beesound_ai.beesound.pipeline_v5 import (
+from .pipeline_v5 import (
     EPSILON,
     compute_stft_magnitude,
 )

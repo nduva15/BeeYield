@@ -11,11 +11,87 @@ from .constants import BEEIMAGE_CLASSES
 
 SUPPORTED_BACKBONES = {
     "tf_efficientnetv2_s.in21k_ft_in1k",
+    "efficientnetv2_rw_s",
+    "mobilenetv3_small_100",
+    "mobilenetv3_large_100",
     "swin_small_patch4_window7_224",
     "vgg19_bn",
     "resnet50",
     "convnext_small.fb_in22k_ft_in1k",
+    # PRD v3.0 Gap #4 / P1-6 Foundation-model backbones (Stevens et al., 2024; Oquab et al., 2023)
+    "vit_small_patch14_dinov2.lvd142m",
+    "vit_base_patch14_dinov2.lvd142m",
+    "hf-hub:imageomics/bioclip",
 }
+
+
+def build_foundation_linear_probe(
+    backbone: str = "vit_small_patch14_dinov2.lvd142m",
+    num_classes: int = len(BEEIMAGE_CLASSES),
+    pretrained: bool = True,
+    freeze_backbone: bool = True,
+    drop_rate: float = 0.20,
+):
+    """
+    Build a frozen-backbone (or fine-tunable) linear probe over DINOv2 / BioCLIP
+    for fine-grained long-tailed East African pest & pathology benchmarking (PRD v3.0 P1-6).
+    """
+    import torch.nn as nn
+
+    try:
+        import timm
+    except ImportError as exc:
+        raise RuntimeError(
+            "PyTorch + timm are required for foundation-model probing. "
+            "Install dependencies via: pip install -r ml/beehealth_ai/requirements.txt"
+        ) from exc
+
+    if backbone.startswith("hf-hub:imageomics/bioclip"):
+        try:
+            import open_clip
+        except ImportError as exc:
+            raise RuntimeError(
+                "open_clip_torch is required for BioCLIP (`pip install open_clip_torch`)."
+            ) from exc
+
+        clip_model, _, _ = open_clip.create_model_and_transforms(backbone)
+        visual = clip_model.visual
+        if freeze_backbone:
+            for p in visual.parameters():
+                p.requires_grad = False
+        embed_dim = int(getattr(visual, "output_dim", 512))
+
+        class _BioClipProbe(nn.Module):
+            def __init__(self) -> None:
+                super().__init__()
+                self.visual = visual
+                self.dropout = nn.Dropout(p=drop_rate)
+                self.head = nn.Linear(embed_dim, num_classes)
+
+            def forward(self, x):
+                feats = self.visual(x)
+                return self.head(self.dropout(feats))
+
+        return _BioClipProbe()
+
+    model = timm.create_model(
+        backbone,
+        pretrained=pretrained,
+        num_classes=num_classes,
+        drop_rate=drop_rate,
+    )
+    if freeze_backbone:
+        for p in model.parameters():
+            p.requires_grad = False
+        head = model.get_classifier() if hasattr(model, "get_classifier") else None
+        if head is not None and hasattr(head, "parameters"):
+            for p in head.parameters():
+                p.requires_grad = True
+        else:
+            for name, p in model.named_parameters():
+                if any(tok in name for tok in ("head", "fc", "classifier")):
+                    p.requires_grad = True
+    return model
 
 
 def build_classifier(

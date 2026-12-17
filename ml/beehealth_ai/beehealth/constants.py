@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Sequence
 
 MODEL_PACKAGE_VERSION = "2.0.0"
 
@@ -38,8 +38,11 @@ LABEL_ALIASES: Dict[str, str] = {
     "ant_problems": "ant_problems",
     "ants": "ant_problems",
     "few varroa, hive beetles": "few_varroa_hive_beetles",
+    "few varrao, hive beetles": "few_varroa_hive_beetles",
     "few_varroa_hive_beetles": "few_varroa_hive_beetles",
+    "few_varrao_hive_beetles": "few_varroa_hive_beetles",
     "few varroa and hive beetles": "few_varroa_hive_beetles",
+    "few varrao and hive beetles": "few_varroa_hive_beetles",
     "hive being robbed": "hive_being_robbed",
     "hive_being_robbed": "hive_being_robbed",
     "robbed hive": "hive_being_robbed",
@@ -145,3 +148,8 @@ def normalize_beeimage_label(raw_label: str) -> Optional[str]:
     if underscored in LABEL_ALIASES:
         return LABEL_ALIASES[underscored]
     return None
+
+
+def normalize_class_names(raw_classes: Sequence[str]) -> List[str]:
+    """Normalize a list of metadata class names while preserving exact logit index order."""
+    return [normalize_beeimage_label(c) or str(c).strip() for c in raw_classes]

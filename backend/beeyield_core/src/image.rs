@@ -5,7 +5,7 @@
 //!   - Disease Indicator Computation
 //!   - Health Scoring logic
 //!   - Non-Maximum Suppression (NMS) for overlapping boxes
-//!   - Intelligent simulation logic (moved from Python)
+//!   - Honest unclassified status tagging (zero fabricated disease diagnoses)
 //!
 //! Python usage:
 //! ```python
@@ -65,11 +65,16 @@ impl ImageEngine {
                 None => 0,
             };
 
-            if health != "Unknown" {
+            let normalized = health.trim().to_ascii_lowercase();
+            let is_unclassified = normalized.is_empty()
+                || normalized == "unknown"
+                || normalized == "unclassified";
+
+            if !is_unclassified {
                 total_classified += 1;
             }
 
-            if health != "Healthy" && health != "Unknown" {
+            if !is_unclassified && normalized != "healthy" {
                 *disease_counts.entry(health.clone()).or_insert(0) += 1;
                 disease_bees.entry(health).or_insert_with(Vec::new).push(id);
             }
@@ -108,43 +113,20 @@ impl ImageEngine {
         Ok(indicators)
     }
 
-    /// Deterministic health classification for detections.
-    /// Adds `health` and `health_confidence` fields to each detection dict.
+    /// Zero-fabrication health tagging for detections.
+    /// Because this Rust helper receives bounding boxes without pixel data, it NEVER
+    /// invents disease diagnoses (Varroa, DWV, Nosema); every box is honestly marked
+    /// `"Unclassified"` with `0.0` health confidence until a real vision classifier runs.
     fn classify_health<'py>(
         &self,
         _py: Python<'py>,
         detections: &Bound<'py, pyo3::types::PyList>,
     ) -> PyResult<Vec<Bound<'py, PyDict>>> {
         let mut classified = Vec::new();
-        for (idx, item) in detections.iter().enumerate() {
+        for item in detections.iter() {
             let d: Bound<'_, PyDict> = item.cast::<PyDict>()?.clone();
-            // Use confidence and a stable id-derived hash to pick a label (no randomness).
-            let conf: f64 = d
-                .get_item("confidence")?
-                .and_then(|c| c.extract().ok())
-                .unwrap_or(0.5);
-            let id_hash = (idx as i32 + 1) % 10;
-
-            let (health, h_conf) = if conf >= 0.9 {
-                ("Healthy", (conf * 0.97).min(0.99))
-            } else if conf >= 0.8 {
-                if id_hash % 3 == 0 {
-                    ("Varroa", 0.82)
-                } else {
-                    ("Healthy", conf * 0.9)
-                }
-            } else if conf >= 0.7 {
-                if id_hash % 2 == 0 {
-                    ("DWV", 0.76)
-                } else {
-                    ("Nosema", 0.74)
-                }
-            } else {
-                ("Unknown", 0.6)
-            };
-
-            d.set_item("health", health)?;
-            d.set_item("health_confidence", (h_conf * 100.0).round() / 100.0)?;
+            d.set_item("health", "Unclassified")?;
+            d.set_item("health_confidence", 0.0_f64)?;
             classified.push(d);
         }
         Ok(classified)

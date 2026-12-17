@@ -176,11 +176,15 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
       "pesticide buffer",
       "neighbor",
       "drainage",
+      "mzinga",
+      "mizinga",
+      "nyegere",
+      "siafu",
     ],
     citations: [
       "MAAREC / University of Delaware Apiary Siting Guidelines",
       "UF/IFAS, MSU & USU Extension Best Management Practices",
-      "BeeYield Dryland Biosecurity Field Validation (Kibwezi, Kenya)",
+      "East African Dryland Apiary Biosecurity Field Practices",
     ],
     summaryMarkdown: `### 🗺️ Scientific Apiary Siting & Beehive Location Checklist (University Extension + Tropical Dryland)
 
@@ -188,7 +192,7 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
 2. **Windbreak Protection:** Site behind natural tree lines, hedges, or slatted fences to shield entrances from >20 km/h gusts without trapping stagnant moist air.
 3. **Freshwater Within 40–400 m:** Colonies need continuous clean water for larval jelly and evaporative cooling. Provide shaded troughs/buckets with floating corks or stones within 40 m in drylands so bees don't congregate at livestock troughs or neighbors' taps.
 4. **Drainage & Elevation:** Avoid low-lying frost pockets or swampy bottomlands (rot & *Nosema* risk). Elevate hives **45–60 cm** on sturdy stands.
-5. **Predator & Ant Biosecurity:** Use galvanized tin trunk collars (0% honey-badger loss proven over 5+ years), grease/oil ant traps on stand legs, and electric fencing in wildlife corridors.
+5. **Predator & Ant Biosecurity:** Use galvanized tin trunk collars to deter honey badgers, grease/oil ant traps on stand legs against safari ants (*siafu*), and sturdy fencing in wildlife corridors.
 6. **Human & Pesticide Buffers:** Set back **30–60 m (100–200 ft)** from public roads/livestock pens (or install a 2 m solid hedge/fence flyway barrier to force bees upward immediately). Maintain a **1.5–3 km (1–2 mile)** buffer from routinely sprayed monocultures, or enforce a strict **48-hour spray notice** and zero daytime spraying.
 7. **All-Weather Vehicle Access:** Ensure year-round truck/pickup access for carrying heavy supers and night pollination moves.`,
   },
@@ -220,6 +224,8 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
       "oxalic",
       "formic",
       "thymol",
+      "kupe",
+      "magonjwa ya nyuki",
     ],
     citations: [
       "USDA-ARS Bee Research Laboratory Diagnostic Manual",
@@ -262,6 +268,11 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
       "adulteration",
       "makueni",
       "kibwezi",
+      "asali",
+      "masika",
+      "vuli",
+      "kiangazi",
+      "kuchavusha",
     ],
     citations: [
       "icipe Bee Health Programme & Sub-Saharan COLOSS Loss Surveys (2023/24)",

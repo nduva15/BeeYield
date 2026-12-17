@@ -69,6 +69,84 @@ CLASS_MODELS: Dict[str, Dict[str, Any]] = {
 BEE_GATE_W = np.array([-0.20, -1.20, -0.15, -3.20, 1.85, 1.50, 1.25, -1.65, 0.0, 0.0, 0.0, -0.25, 2.80], dtype=np.float64)
 BEE_GATE_B = -0.95
 
+# Promotion-gate constants aligned with src/lib/bee-sound-runtime.ts & api/_acoustic_edge.py
+MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
+MIN_PROMOTION_BEE_GATE_ROC_AUC = 0.70
+MIN_MAGNITUDE_FLATNESS_MEAN = 0.005
+
+
+def _get_checkpoint_quarantine_reason(artifact: Optional[Dict[str, Any]]) -> Optional[str]:
+    if not artifact:
+        return None
+    loho = artifact.get("lohoBenchmark") if isinstance(artifact.get("lohoBenchmark"), dict) else None
+    macro_f1 = loho.get("macroF1") if loho else None
+    if not isinstance(macro_f1, (int, float)) or not math.isfinite(float(macro_f1)):
+        return "Missing verified hive-disjoint LOHO benchmark metadata"
+    if float(macro_f1) < MIN_PROMOTION_LOHO_MACRO_F1:
+        return f"LOHO Macro-F1 {float(macro_f1):.4f} below {MIN_PROMOTION_LOHO_MACRO_F1:.2f} promotion floor"
+    return None
+
+
+def _is_bee_gate_trusted(gate: Optional[Dict[str, Any]]) -> bool:
+    if not isinstance(gate, dict):
+        return False
+    roc_auc = gate.get("lohoRocAuc")
+    if not isinstance(roc_auc, (int, float)) or float(roc_auc) < MIN_PROMOTION_BEE_GATE_ROC_AUC:
+        return False
+    means = gate.get("scalerMean")
+    if not isinstance(means, list) or len(means) <= 3:
+        return False
+    flat_mean = means[3]
+    if not isinstance(flat_mean, (int, float)) or float(flat_mean) < MIN_MAGNITUDE_FLATNESS_MEAN:
+        return False
+    return True
+
+
+def _score_trained_bee_gate(vec: np.ndarray, gate: Dict[str, Any]) -> float:
+    means = np.array(gate.get("scalerMean") or np.zeros(len(vec)), dtype=np.float64)
+    stds = np.maximum(np.array(gate.get("scalerStd") or np.ones(len(vec)), dtype=np.float64), 1e-6)
+    weights = np.array(gate.get("weights") or np.zeros(len(vec)), dtype=np.float64)
+    bias = float(gate.get("bias") or 0.0)
+    z = bias + float(np.dot((vec - means) / stds, weights))
+    return round(_sigmoid(z), 4)
+
+
+def _run_cnn2d_logits(cnn: Dict[str, Any], log_mel_32x32: np.ndarray) -> np.ndarray:
+    """Pure-NumPy 2D Log-Mel ConvNet matching runCnn2dLogits() in src/lib/bee-sound-runtime.ts."""
+    shape = cnn.get("inputShape") or [1, 32, 32]
+    c_in = int(shape[0]) if len(shape) > 0 else 1
+    h = int(shape[1]) if len(shape) > 1 else 32
+    w = int(shape[2]) if len(shape) > 2 else 32
+    cur = np.asarray(log_mel_32x32, dtype=np.float64).reshape(c_in, h, w)
+
+    for blk in cnn.get("convBlocks") or []:
+        c_out = int(blk["outChannels"])
+        k = max(1, int(blk.get("kernelSize") or 3))
+        pad = k // 2
+        weights = np.asarray(blk["weight"], dtype=np.float64).reshape(c_out, c_in, k, k)
+        bias = np.asarray(blk["bias"], dtype=np.float64).reshape(c_out, 1, 1)
+
+        padded = np.pad(cur, ((0, 0), (pad, pad), (pad, pad)), mode="constant")
+        conv_out = np.broadcast_to(bias, (c_out, h, w)).copy()
+        for ky in range(k):
+            for kx in range(k):
+                patch = padded[:, ky : ky + h, kx : kx + w]
+                conv_out += np.tensordot(weights[:, :, ky, kx], patch, axes=([1], [0]))
+        conv_out = np.maximum(conv_out, 0.0)
+
+        if blk.get("pool2"):
+            nh = h >> 1
+            nw = w >> 1
+            cur = conv_out[:, : 2 * nh, : 2 * nw].reshape(c_out, nh, 2, nw, 2).max(axis=(2, 4))
+            h, w = nh, nw
+        else:
+            cur = conv_out
+        c_in = c_out
+
+    gap = np.mean(cur, axis=(1, 2))
+    fc = cnn["fc"]
+    return np.asarray(fc["weights"], dtype=np.float64) @ gap + np.asarray(fc["bias"], dtype=np.float64)
+
 
 def _sigmoid(x: float) -> float:
     x = max(-30.0, min(30.0, float(x)))
@@ -203,31 +281,48 @@ def _softmax_temp(logits: np.ndarray, temperature: float) -> np.ndarray:
     return exps / max(float(np.sum(exps)), 1e-12)
 
 
-def _classify_feature_vector(vec: np.ndarray, temperature: float = 4.5) -> Dict[str, Any]:
+def _gaussian_class_probs(vec: np.ndarray, temperature: float = 4.5) -> np.ndarray:
     logp = []
     for cls in HEALTH_CLASSES:
         m = CLASS_MODELS[cls]
         z = (vec - m["mean"]) / np.maximum(m["std"], 0.01)
         ll = math.log(max(m["prior"], 1e-6)) + float(np.sum(-0.5 * z * z - np.log(np.maximum(m["std"], 0.01))))
         logp.append(ll)
+    return _softmax_temp(np.array(logp, dtype=np.float64), temperature)
 
-    gauss_probs = _softmax_temp(np.array(logp, dtype=np.float64), temperature)
-    bee_conf = round(_sigmoid(float(np.dot(vec, BEE_GATE_W) + BEE_GATE_B)), 4)
+
+def _classify_feature_vector(
+    vec: np.ndarray,
+    temperature: float = 4.5,
+    log_mel_32x32: Optional[np.ndarray] = None,
+) -> Dict[str, Any]:
+    gauss_probs = _gaussian_class_probs(vec, temperature)
 
     artifact = _V3_ENSEMBLE_CACHE
-    if artifact is not None:
+    bee_gate = artifact.get("beeGate") if isinstance(artifact, dict) else None
+    if _is_bee_gate_trusted(bee_gate):
+        bee_conf = _score_trained_bee_gate(vec, bee_gate)  # type: ignore[arg-type]
+    else:
+        bee_conf = round(_sigmoid(float(np.dot(vec, BEE_GATE_W) + BEE_GATE_B)), 4)
+
+    quarantine_reason = _get_checkpoint_quarantine_reason(artifact)
+    if artifact is not None and quarantine_reason is None:
         scaler = artifact.get("scaler") or {}
         mean = np.array(scaler.get("mean") or np.zeros(len(vec)), dtype=np.float64)
         std = np.maximum(np.array(scaler.get("std") or np.ones(len(vec)), dtype=np.float64), 1e-6)
         scaled = (vec - mean) / std
         t_art = float(artifact.get("temperature") or 1.0)
-        weights = artifact.get("ensembleWeights") or {"mlp": 0.60, "linear": 0.30, "gaussian": 0.10}
-        w_mlp = float(weights.get("mlp", 0.0)) if artifact.get("mlp") else 0.0
-        w_lin = float(weights.get("linear", 0.0)) if artifact.get("linear") else 0.0
-        w_g = float(weights.get("gaussian", 0.10))
-        w_tot = max(w_mlp + w_lin + w_g, 1e-6)
+        weights = artifact.get("ensembleWeights") or {}
 
-        mlp_probs = np.zeros(len(HEALTH_CLASSES), dtype=np.float64)
+        cnn_probs: Optional[np.ndarray] = None
+        if artifact.get("cnn2d") and log_mel_32x32 is not None:
+            shape = artifact["cnn2d"].get("inputShape") or [1, 32, 32]
+            expected_len = int(shape[0]) * int(shape[1]) * int(shape[2])
+            if log_mel_32x32.size == expected_len:
+                cnn_logits = _run_cnn2d_logits(artifact["cnn2d"], log_mel_32x32)
+                cnn_probs = _softmax_temp(cnn_logits, t_art)
+
+        mlp_probs: Optional[np.ndarray] = None
         if artifact.get("mlp"):
             m_cfg = artifact["mlp"]
             h1 = np.maximum(0.0, np.array(m_cfg["w1"], dtype=np.float64) @ scaled + np.array(m_cfg["b1"], dtype=np.float64))
@@ -235,13 +330,28 @@ def _classify_feature_vector(vec: np.ndarray, temperature: float = 4.5) -> Dict[
             logits = np.array(m_cfg["w3"], dtype=np.float64) @ h2 + np.array(m_cfg["b3"], dtype=np.float64)
             mlp_probs = _softmax_temp(logits, t_art)
 
-        lin_probs = np.zeros(len(HEALTH_CLASSES), dtype=np.float64)
+        lin_probs: Optional[np.ndarray] = None
         if artifact.get("linear"):
             l_cfg = artifact["linear"]
             l_logits = np.array(l_cfg["weights"], dtype=np.float64) @ scaled + np.array(l_cfg["bias"], dtype=np.float64)
             lin_probs = _softmax_temp(l_logits, t_art)
 
-        probs = (w_mlp * mlp_probs + w_lin * lin_probs + w_g * gauss_probs) / w_tot
+        w_cnn = float(weights.get("cnn2d", 0.70)) if cnn_probs is not None else 0.0
+        w_mlp = float(weights.get("mlp", 0.15 if cnn_probs is not None else 0.60)) if mlp_probs is not None else 0.0
+        w_lin = float(weights.get("linear", 0.10 if cnn_probs is not None else 0.30)) if lin_probs is not None else 0.0
+        w_g = float(weights.get("gaussian", 0.05 if cnn_probs is not None else 0.10))
+        w_tot = max(w_cnn + w_mlp + w_lin + w_g, 1e-6)
+
+        art_classes = artifact.get("classes") if isinstance(artifact.get("classes"), list) and artifact.get("classes") else HEALTH_CLASSES
+        cls_index_map = {str(c): idx for idx, c in enumerate(art_classes)}
+        probs = np.zeros(len(HEALTH_CLASSES), dtype=np.float64)
+        for out_i, cls in enumerate(HEALTH_CLASSES):
+            src_i = cls_index_map.get(cls, out_i)
+            p_c = float(cnn_probs[src_i]) if cnn_probs is not None and src_i < len(cnn_probs) else 0.0
+            p_m = float(mlp_probs[src_i]) if mlp_probs is not None and src_i < len(mlp_probs) else 0.0
+            p_l = float(lin_probs[src_i]) if lin_probs is not None and src_i < len(lin_probs) else 0.0
+            p_g = float(gauss_probs[out_i])
+            probs[out_i] = (w_cnn * p_c + w_mlp * p_m + w_lin * p_l + w_g * p_g) / w_tot
     else:
         probs = gauss_probs
 
@@ -274,12 +384,23 @@ class AcousticAnalyzer:
         pth_path = backend_root / "brain" / "beesound_best.pth"
         onnx_path = backend_root / "brain" / "beesound_v3.onnx"
         ens_path = backend_root / "brain" / "beesound_v3_ensemble.json"
-        has_ens = _V3_ENSEMBLE_CACHE is not None
+        quarantine_reason = _get_checkpoint_quarantine_reason(_V3_ENSEMBLE_CACHE)
+        has_active_ens = _V3_ENSEMBLE_CACHE is not None and quarantine_reason is None
+        bee_gate = _V3_ENSEMBLE_CACHE.get("beeGate") if isinstance(_V3_ENSEMBLE_CACHE, dict) else None
+        bee_gate_quarantined = bool(bee_gate and not _is_bee_gate_trusted(bee_gate))
         return {
-            "runtime_mode": "trained_ensemble_v3" if has_ens else "scientific_stft_yin_dsp_v3",
+            "runtime_mode": (
+                ("cnn2d_edge_v3" if (_V3_ENSEMBLE_CACHE or {}).get("cnn2d") else "trained_ensemble_v3")
+                if has_active_ens
+                else "scientific_stft_yin_dsp_v3"
+            ),
             "dsp_version": "3.0.0",
             "ensemble_checkpoint": str(ens_path),
-            "ensemble_checkpoint_present": has_ens,
+            "ensemble_checkpoint_present": _V3_ENSEMBLE_CACHE is not None,
+            "checkpoint_loaded": has_active_ens,
+            "checkpoint_quarantined": bool(_V3_ENSEMBLE_CACHE is not None and quarantine_reason is not None),
+            "quarantine_reason": quarantine_reason,
+            "bee_gate_quarantined": bee_gate_quarantined,
             "loho_benchmark": (_V3_ENSEMBLE_CACHE or {}).get("lohoBenchmark"),
             "expected_backend_checkpoint": str(pth_path),
             "expected_backend_checkpoint_present": pth_path.exists(),
@@ -405,7 +526,6 @@ class AcousticAnalyzer:
         in_band = (freqs >= self.BAND_LOW) & (freqs <= self.BAND_HIGH)
         band_freqs = freqs[in_band]
         band_psd = clean_psd[in_band]
-        band_mag = clean_mag[in_band]
 
         total_power = float(np.sum(band_psd))
         centroid = float(np.sum(band_freqs * band_psd) / total_power) if total_power > 0 else 0.0
@@ -414,9 +534,13 @@ class AcousticAnalyzer:
         rolloff = float(band_freqs[min(rolloff_idx, len(band_freqs) - 1)]) if band_freqs.size else 0.0
         dominant_freq = float(band_freqs[int(np.argmax(band_psd))]) if band_psd.size and total_power > 0 else 0.0
 
-        arith_mean = float(np.mean(band_mag)) if band_mag.size else 0.0
-        geo_mean = float(np.exp(np.mean(np.log(band_mag + 1e-10)))) if band_mag.size else 0.0
-        flatness = min(1.0, geo_mean / arith_mean) if arith_mean > 0 else 0.0
+        # Gain-invariant Wiener spectral flatness on un-zeroed Welch PSD with scale-relative epsilon
+        # (bit-aligned with src/lib/bee-sound.ts)
+        raw_band_psd = np.maximum(welch_psd[in_band], 0.0)
+        arith_mean_psd = float(np.mean(raw_band_psd)) if raw_band_psd.size else 0.0
+        flatness_eps = max(arith_mean_psd * 1e-12, 1e-30)
+        geo_mean_psd = float(np.exp(np.mean(np.log(raw_band_psd + flatness_eps)))) if raw_band_psd.size else 0.0
+        flatness = min(1.0, geo_mean_psd / arith_mean_psd) if arith_mean_psd > 0.0 else 0.0
 
         if total_power > 0 and band_psd.size > 1:
             p_norm = band_psd / total_power
@@ -435,11 +559,14 @@ class AcousticAnalyzer:
 
         band_energy: Dict[str, float] = {}
         for label, (lo, hi) in BANDS.items():
-            mask = (freqs >= lo) & (freqs <= hi)
+            if hi >= self.BAND_HIGH:
+                mask = (freqs >= lo) & (freqs <= hi)
+            else:
+                mask = (freqs >= lo) & (freqs < hi)
             band_energy[label] = float(np.sum(clean_psd[mask]) / total_power) if total_power > 0 else 0.0
 
-        osbh_low = float(np.sum(clean_psd[(freqs >= 200.0) & (freqs <= 300.0)]))
-        osbh_high = float(np.sum(clean_psd[(freqs >= 450.0) & (freqs <= 550.0)]))
+        osbh_low = float(np.sum(clean_psd[(freqs >= 200.0) & (freqs < 300.0)]))
+        osbh_high = float(np.sum(clean_psd[(freqs >= 450.0) & (freqs < 550.0)]))
 
         # 128-mel MFCC + TRUE temporal delta-MFCC (pure NumPy regression matching bee-sound.ts)
         mel_spec = librosa.feature.melspectrogram(
@@ -570,7 +697,21 @@ class AcousticAnalyzer:
             dtype=np.float64,
         )
 
-        clf = _classify_feature_vector(vec)
+        # Build [32 mels x 32 time frames] segment-global normalized Log-Mel patch
+        # (pre-dB 4-mel pooling + area-averaged time pooling, matching src/lib/bee-sound.ts)
+        log_mel_32x32: Optional[np.ndarray] = None
+        if mel_spec.shape[0] == 128 and mel_spec.shape[1] >= 2:
+            mel_32 = mel_spec.reshape(32, 4, mel_spec.shape[1]).mean(axis=1)
+            t_count = mel_32.shape[1]
+            raw_patch = np.zeros((32, 32), dtype=np.float64)
+            for t_idx in range(32):
+                t_start = int((t_idx * t_count) // 32)
+                t_end = max(t_start + 1, int(((t_idx + 1) * t_count) // 32))
+                raw_patch[:, t_idx] = np.mean(mel_32[:, t_start:t_end], axis=1)
+            patch_peak = max(float(np.max(raw_patch)), 1e-12)
+            log_mel_32x32 = (np.maximum(10.0 * np.log10(np.maximum(raw_patch, 1e-12) / patch_peak), -80.0) + 40.0) / 40.0
+
+        clf = _classify_feature_vector(vec, log_mel_32x32=log_mel_32x32)
         is_bee = clf["bee_confidence"] >= 0.45
 
         # Clade estimation with abstention
@@ -626,6 +767,34 @@ class AcousticAnalyzer:
             "alert_level": alert_level,
             "model_vector": [round(float(x), 4) for x in vec],
         }
+
+    def extract_13d_vectors_from_audio(
+        self,
+        audio: np.ndarray,
+        sr: int,
+        max_windows: Optional[int] = None,
+    ) -> List[List[float]]:
+        """
+        Extracts canonical 13-D feature vectors (2.0 s windows, 1.5 s hop, 128-band Slaney Mel,
+        YIN harmonicity, gain-invariant Wiener flatness) bit-aligned with live runtime inference.
+        """
+        arr = np.nan_to_num(np.asarray(audio, dtype=np.float32), nan=0.0, posinf=0.0, neginf=0.0)
+        if arr.size == 0:
+            return []
+        if sr != self.SAMPLE_RATE and sr > 0:
+            arr = librosa.resample(arr, orig_sr=sr, target_sr=self.SAMPLE_RATE).astype(np.float32)
+            sr = self.SAMPLE_RATE
+        cleaned = self._zero_phase_bandpass(arr, sr)
+        segments, timestamps = self._segment_audio(cleaned, sr)
+        vectors: List[List[float]] = []
+        for seg, ts in zip(segments, timestamps, strict=True):
+            if max_windows is not None and len(vectors) >= max_windows:
+                break
+            if seg.size == 0 or float(np.sqrt(np.mean(seg * seg))) < 1e-4:
+                continue
+            res = self._analyze_segment(seg, sr, ts)
+            vectors.append([float(v) for v in res["model_vector"]])
+        return vectors
 
     def _build_recommended_actions(
         self,

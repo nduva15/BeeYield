@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any, List, Optional, Sequence, Tuple
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .constants import (
     BEEIMAGE_CLASSES,
@@ -26,6 +26,8 @@ class SampleRecord:
     image_path: str
     label_name: str
     label_idx: int
+    hive_id: Optional[str] = None
+    fold: Optional[int] = None
 
 
 def load_beeimage_records(
@@ -58,19 +60,35 @@ def load_beeimage_records(
                 fname = (row.get(image_col) or "").strip()
                 if not fname:
                     continue
-                img_path = img_root / fname
-                if not img_path.exists():
-                    # Try nested bee_imgs/bee_imgs/ sometimes unpacked from Kaggle zips
-                    nested = img_root / images_subdir / fname
-                    if nested.exists():
-                        img_path = nested
-                    else:
-                        continue
+                cand = Path(fname)
+                if cand.is_absolute() and cand.exists():
+                    img_path = cand
+                else:
+                    img_path = img_root / fname
+                    if not img_path.exists():
+                        alt_root = root / fname
+                        nested = img_root / images_subdir / fname
+                        if alt_root.exists():
+                            img_path = alt_root
+                        elif nested.exists():
+                            img_path = nested
+                        else:
+                            continue
+                raw_hive = (row.get("hive_id") or row.get("apiary_id") or "").strip() or None
+                raw_fold_str = (row.get("fold") or "").strip()
+                parsed_fold: Optional[int] = None
+                if raw_fold_str:
+                    try:
+                        parsed_fold = int(raw_fold_str)
+                    except ValueError:
+                        parsed_fold = None
                 records.append(
                     SampleRecord(
                         image_path=str(img_path.resolve()),
                         label_name=canonical,
                         label_idx=CLASS_TO_IDX[canonical],
+                        hive_id=raw_hive,
+                        fold=parsed_fold,
                     )
                 )
     elif fmt == "imagefolder":
@@ -103,12 +121,50 @@ def build_stratified_folds(
     seed: int = 42,
     save_csv_path: Optional[Path] = None,
 ) -> List[Tuple[np.ndarray, np.ndarray]]:
-    """Create deterministic stratified K-fold splits and optionally export the fold manifest CSV."""
-    from sklearn.model_selection import StratifiedKFold
+    """
+    Create deterministic K-fold splits, honoring pre-assigned hive-disjoint `fold`
+    or `hive_id` columns (via StratifiedGroupKFold) whenever present to prevent
+    same-hive leakage across train/val folds.
+    """
+    from sklearn.model_selection import StratifiedGroupKFold, StratifiedKFold
 
     y = np.array([r.label_idx for r in records], dtype=np.int64)
-    skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-    splits: List[Tuple[np.ndarray, np.ndarray]] = list(skf.split(np.zeros(len(records)), y))
+    has_folds = all(r.fold is not None and r.fold >= 0 for r in records)
+    unique_folds = sorted({int(r.fold) for r in records if r.fold is not None and r.fold >= 0}) if has_folds else []
+    hive_ids = [r.hive_id for r in records]
+    has_hives = all(bool(h) for h in hive_ids)
+    unique_hives = sorted({str(h) for h in hive_ids if h}) if has_hives else []
+
+    splits: List[Tuple[np.ndarray, np.ndarray]] = []
+    if has_folds and len(unique_folds) >= 2:
+        fold_arr = np.array([int(r.fold) for r in records], dtype=np.int64)
+        for f_val in unique_folds:
+            val_idx = np.where(fold_arr == f_val)[0]
+            tr_idx = np.where(fold_arr != f_val)[0]
+            if len(tr_idx) == 0 or len(val_idx) == 0:
+                continue
+            if has_hives:
+                tr_hives = {str(records[i].hive_id) for i in tr_idx}
+                va_hives = {str(records[i].hive_id) for i in val_idx}
+                if not tr_hives.isdisjoint(va_hives):
+                    raise ValueError(
+                        f"Hive leakage detected in pre-assigned fold {f_val}: "
+                        f"{sorted(tr_hives & va_hives)[:5]}"
+                    )
+            splits.append((tr_idx, val_idx))
+    elif has_hives and len(unique_hives) >= 2:
+        effective_folds = min(n_folds, len(unique_hives))
+        groups = np.array([str(h) for h in hive_ids])
+        sgkf = StratifiedGroupKFold(n_splits=effective_folds, shuffle=True, random_state=seed)
+        for tr_idx, val_idx in sgkf.split(np.zeros(len(records)), y, groups=groups):
+            tr_hives = {str(records[i].hive_id) for i in tr_idx}
+            va_hives = {str(records[i].hive_id) for i in val_idx}
+            if not tr_hives.isdisjoint(va_hives):
+                raise ValueError(f"Hive leakage detected in StratifiedGroupKFold: {sorted(tr_hives & va_hives)[:5]}")
+            splits.append((tr_idx, val_idx))
+    else:
+        skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
+        splits = list(skf.split(np.zeros(len(records)), y))
 
     if save_csv_path is not None:
         save_csv_path.parent.mkdir(parents=True, exist_ok=True)
@@ -117,9 +173,9 @@ def build_stratified_folds(
             fold_map[val_idx] = fold_idx
         with save_csv_path.open("w", encoding="utf-8", newline="") as f:
             writer = csv.writer(f)
-            writer.writerow(["image_path", "label_name", "label_idx", "fold"])
+            writer.writerow(["image_path", "label_name", "label_idx", "hive_id", "fold"])
             for i, rec in enumerate(records):
-                writer.writerow([rec.image_path, rec.label_name, rec.label_idx, int(fold_map[i])])
+                writer.writerow([rec.image_path, rec.label_name, rec.label_idx, rec.hive_id or "", int(fold_map[i])])
 
     return splits
 
@@ -143,8 +199,8 @@ def compute_class_weights(train_labels: Sequence[int], num_classes: int = len(BE
 
 
 def preprocess_pil_to_numpy(image: Image.Image, image_size: int = 224) -> np.ndarray:
-    """Deterministic RGB resize + ImageNet normalization -> float32 CHW array (usable in ONNX & PyTorch)."""
-    rgb = image.convert("RGB").resize((image_size, image_size), Image.Resampling.BILINEAR)
+    """Deterministic EXIF-normalized RGB resize + ImageNet normalization -> float32 CHW array."""
+    rgb = ImageOps.exif_transpose(image).convert("RGB").resize((image_size, image_size), Image.Resampling.BILINEAR)
     arr = np.asarray(rgb, dtype=np.float32) / 255.0
     mean = np.asarray(IMAGENET_MEAN, dtype=np.float32).reshape(1, 1, 3)
     std = np.asarray(IMAGENET_STD, dtype=np.float32).reshape(1, 1, 3)
@@ -153,13 +209,13 @@ def preprocess_pil_to_numpy(image: Image.Image, image_size: int = 224) -> np.nda
 
 
 def build_tta_numpy_batch(image: Image.Image, image_size: int = 224, views: int = 4) -> np.ndarray:
-    """Generate deterministic Test-Time Augmentation views (orig, hflip, vflip, rot90) as NCHW float32."""
-    base = image.convert("RGB").resize((image_size, image_size), Image.Resampling.BILINEAR)
+    """Generate deterministic 4-view TTA (orig, hflip, vflip, 180-deg hvflip) as NCHW float32."""
+    base = ImageOps.exif_transpose(image).convert("RGB").resize((image_size, image_size), Image.Resampling.BILINEAR)
     candidates = [
         base,
         base.transpose(Image.Transpose.FLIP_LEFT_RIGHT),
         base.transpose(Image.Transpose.FLIP_TOP_BOTTOM),
-        base.transpose(Image.Transpose.ROTATE_90),
+        base.transpose(Image.Transpose.FLIP_LEFT_RIGHT).transpose(Image.Transpose.FLIP_TOP_BOTTOM),
     ]
     selected = candidates[: max(1, min(views, len(candidates)))]
     return np.stack([preprocess_pil_to_numpy(im, image_size=image_size) for im in selected], axis=0)
@@ -229,7 +285,8 @@ def create_torch_dataset(records: Sequence[SampleRecord], transform: Any):
 
         def __getitem__(self, idx: int):
             rec = self.items[idx]
-            img = Image.open(rec.image_path).convert("RGB")
+            with Image.open(rec.image_path) as raw_img:
+                img = ImageOps.exif_transpose(raw_img).convert("RGB")
             if self.tfm is not None:
                 # Albumentations takes image=np.ndarray, torchvision takes PIL.Image
                 if hasattr(self.tfm, "replay") or "albumentations" in type(self.tfm).__module__:

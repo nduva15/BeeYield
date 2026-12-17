@@ -491,11 +491,11 @@ BEGIN
 
     SELECT data_type INTO user_col_type
     FROM information_schema.columns
-    WHERE table_schema = 'public' AND tablename = tbl AND column_name = 'user_id';
+    WHERE table_schema = 'public' AND table_name = tbl AND column_name = 'user_id';
 
     SELECT EXISTS (
       SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND tablename = tbl AND column_name = 'device_id'
+      WHERE table_schema = 'public' AND table_name = tbl AND column_name = 'device_id'
     ) INTO has_device_id;
 
     -- Special Case 1: Public read-only reference catalogs (`bee_species`, `knowledge_facts`)
@@ -521,7 +521,7 @@ BEGIN
     ELSIF tbl = 'bee_diseases' THEN
       SELECT EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'bee_diseases' AND column_name = 'is_default'
+        WHERE table_schema = 'public' AND table_name = 'bee_diseases' AND column_name = 'is_default'
       ) INTO has_is_default;
 
       EXECUTE 'CREATE POLICY bee_diseases_scoped_select ON public.bee_diseases FOR SELECT TO anon, authenticated USING (true)';
@@ -547,11 +547,11 @@ BEGIN
     ELSIF tbl = 'chat_messages' THEN
       SELECT EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'chat_messages' AND column_name = 'conversation_id'
+        WHERE table_schema = 'public' AND table_name = 'chat_messages' AND column_name = 'conversation_id'
       ) INTO has_conv_id;
       SELECT EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'chat_messages' AND column_name = 'session_id'
+        WHERE table_schema = 'public' AND table_name = 'chat_messages' AND column_name = 'session_id'
       ) INTO has_session_id;
 
       chat_preds := ARRAY['(SELECT public.is_admin())'];
@@ -559,7 +559,7 @@ BEGIN
       IF has_conv_id AND to_regclass('public.conversations') IS NOT NULL THEN
         SELECT data_type INTO conv_user_type
         FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'conversations' AND column_name = 'user_id';
+        WHERE table_schema = 'public' AND table_name = 'conversations' AND column_name = 'user_id';
 
         IF conv_user_type = 'uuid' THEN
           chat_preds := array_append(
@@ -811,11 +811,11 @@ BEGIN
     IF tbl = 'tracing_history' THEN
       SELECT EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'tracing_history' AND column_name = 'batch_id'
+        WHERE table_schema = 'public' AND table_name = 'tracing_history' AND column_name = 'batch_id'
       ) INTO has_batch_id;
       SELECT EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'tracing_history' AND column_name = 'batch_code'
+        WHERE table_schema = 'public' AND table_name = 'tracing_history' AND column_name = 'batch_code'
       ) INTO has_batch_code;
 
       IF has_batch_id AND has_batch_code THEN
@@ -839,17 +839,17 @@ BEGIN
     IF tbl = 'donations' THEN
       IF EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'donations' AND column_name = 'amount_usd'
+        WHERE table_schema = 'public' AND table_name = 'donations' AND column_name = 'amount_usd'
       ) THEN
         check_expr := 'amount_usd IS NOT NULL AND amount_usd > 0';
       ELSIF EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'donations' AND column_name = 'amount'
+        WHERE table_schema = 'public' AND table_name = 'donations' AND column_name = 'amount'
       ) THEN
         check_expr := 'amount IS NOT NULL AND amount > 0';
       ELSIF EXISTS (
         SELECT 1 FROM information_schema.columns
-        WHERE table_schema = 'public' AND tablename = 'donations' AND column_name = 'donor_email'
+        WHERE table_schema = 'public' AND table_name = 'donations' AND column_name = 'donor_email'
       ) THEN
         check_expr := 'donor_email IS NOT NULL AND length(trim(donor_email)) >= 5';
       ELSE
@@ -866,7 +866,7 @@ BEGIN
     -- 4. Remaining 6 email-based intake tables
     IF EXISTS (
       SELECT 1 FROM information_schema.columns
-      WHERE table_schema = 'public' AND tablename = tbl AND column_name = 'email'
+      WHERE table_schema = 'public' AND table_name = tbl AND column_name = 'email'
     ) THEN
       check_expr := 'email IS NOT NULL AND length(trim(email)) >= 5';
     ELSE

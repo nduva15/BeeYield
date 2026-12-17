@@ -22,7 +22,7 @@ import json
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .iot_edge_runner import UNIFIED_DETECTOR_CLASSES
 from .optical_gate import evaluate_optical_gate
@@ -81,6 +81,8 @@ def curate_kenyan_dataset(
     quarantined: List[Dict[str, Any]] = []
     class_counts: Dict[str, int] = {}
     hive_ids: set[str] = set()
+    seen_sha256: set[str] = set()
+    duplicates_skipped = 0
 
     for subdir in sorted(source_dir.iterdir()):
         if not subdir.is_dir():
@@ -94,7 +96,14 @@ def curate_kenyan_dataset(
                 continue
 
             try:
-                img = Image.open(img_path).convert("RGB")
+                file_hash = hashlib.sha256(img_path.read_bytes()).hexdigest()
+                if file_hash in seen_sha256:
+                    duplicates_skipped += 1
+                    quarantined.append({"file": str(img_path), "reason": "exact_duplicate_sha256"})
+                    continue
+                seen_sha256.add(file_hash)
+                with Image.open(img_path) as raw_img:
+                    img = ImageOps.exif_transpose(raw_img).convert("RGB")
                 gate = evaluate_optical_gate(img, ood_bee_comb_score=0.90)
             except Exception as exc:
                 quarantined.append({"file": str(img_path), "reason": f"unreadable: {exc}"})
@@ -118,13 +127,15 @@ def curate_kenyan_dataset(
             hive_id = _infer_hive_id(img_path.name)
             hive_ids.add(hive_id)
             fold = _deterministic_fold(hive_id, n_folds=n_folds)
-            rel_name = f"{subdir.name}_{img_path.name}" if copy_images else str(img_path.relative_to(source_dir))
             if copy_images:
-                img.save(imgs_out / rel_name, format="JPEG", quality=92)
+                file_ref = f"{subdir.name}_{img_path.name}"
+                img.save(imgs_out / file_ref, format="JPEG", quality=92)
+            else:
+                file_ref = str(img_path.resolve())
 
             accepted_rows.append(
                 {
-                    "file": rel_name,
+                    "file": file_ref,
                     "health": canonical_label,
                     "hive_id": hive_id,
                     "fold": fold,
@@ -150,6 +161,7 @@ def curate_kenyan_dataset(
         "out_dir": str(out_dir),
         "accepted_count": len(accepted_rows),
         "quarantined_count": len(quarantined),
+        "duplicates_skipped": duplicates_skipped,
         "unique_hives": len(hive_ids),
         "n_folds": n_folds,
         "class_distribution": class_counts,

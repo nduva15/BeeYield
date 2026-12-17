@@ -158,3 +158,4 @@ output/
 *.tsbuildinfo
 .vercel
 .env*
+services/ml-api/weights/*.log

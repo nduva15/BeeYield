@@ -26,17 +26,17 @@ import logging
 import math
 from pathlib import Path
 import time
-from typing import Any, Callable, Deque, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any, Callable, Deque, Dict, List, Literal, Optional, Sequence, Tuple, Union
 
 import numpy as np
-from PIL import Image, ImageEnhance, ImageFilter
+from PIL import Image, ImageEnhance, ImageFilter, ImageOps
 
 try:
     import onnxruntime as ort
 except ImportError:  # pragma: no cover
     ort = None  # type: ignore
 
-from .constants import BEEIMAGE_CLASSES, CLASS_DISPLAY_NAMES, CLASS_FIELD_ACTIONS
+from .constants import BEEIMAGE_CLASSES, CLASS_DISPLAY_NAMES, CLASS_FIELD_ACTIONS, normalize_class_names
 from .data import preprocess_pil_to_numpy
 from .metrics import softmax_with_temperature
 
@@ -178,17 +178,52 @@ def quantize_onnx_dynamic_int8(fp32_onnx_path: Path, int8_onnx_path: Path) -> Pa
     return int8_onnx_path
 
 
+def preprocess_yolo_letterbox_to_numpy(
+    image: Image.Image,
+    image_size: int = 640,
+    pad_color: Tuple[int, int, int] = (114, 114, 114),
+) -> np.ndarray:
+    """
+    Aspect-preserving letterbox resize with (114, 114, 114) padding and strict
+    [0.0, 1.0] float32 CHW RGB scaling for YOLO11n / YOLOv8 calibration & inference.
+    """
+    rgb = ImageOps.exif_transpose(image).convert("RGB")
+    w, h = rgb.size
+    if w <= 0 or h <= 0:
+        raise ValueError(f"Invalid image dimensions: {(w, h)}")
+    scale = min(float(image_size) / float(w), float(image_size) / float(h))
+    new_w = max(1, min(image_size, int(round(w * scale))))
+    new_h = max(1, min(image_size, int(round(h * scale))))
+    resized = rgb.resize((new_w, new_h), Image.Resampling.BILINEAR)
+
+    canvas = Image.new("RGB", (image_size, image_size), pad_color)
+    pad_x = (image_size - new_w) // 2
+    pad_y = (image_size - new_h) // 2
+    canvas.paste(resized, (pad_x, pad_y))
+
+    arr = np.asarray(canvas, dtype=np.float32) / 255.0
+    return np.transpose(arr, (2, 0, 1)).astype(np.float32)
+
+
 def quantize_onnx_static_int8_qdq(
     fp32_onnx_path: Path,
     int8_qdq_path: Path,
     calibration_images: Sequence[Path],
     image_size: int = 224,
     input_name: str = "image",
+    preprocess_mode: Literal["imagenet", "yolo_letterbox"] = "imagenet",
 ) -> Path:
     """
     PRD v3.0 Static INT8 QDQ Quantization for CNNs (EfficientNetV2, MobileNetV3, YOLO).
     Quantizes Conv2d + Linear operators using representative Kenyan hive calibration frames.
+
+    `preprocess_mode`:
+      - `"imagenet"`: squashed resize + ImageNet mean/std normalization (classifiers).
+      - `"yolo_letterbox"`: aspect-preserving (114, 114, 114) letterbox + [0.0, 1.0] RGB (YOLO).
     """
+    if preprocess_mode not in ("imagenet", "yolo_letterbox"):
+        raise ValueError(f"Unsupported preprocess_mode={preprocess_mode!r}; use 'imagenet' or 'yolo_letterbox'.")
+
     from onnxruntime.quantization import CalibrationDataReader, QuantFormat, QuantType, quantize_static
 
     class _HiveCalibrationReader(CalibrationDataReader):
@@ -198,8 +233,12 @@ def quantize_onnx_static_int8_qdq(
         def get_next(self) -> Optional[Dict[str, np.ndarray]]:
             for p in self._iter:
                 try:
-                    img = Image.open(p).convert("RGB")
-                    arr = preprocess_pil_to_numpy(img, image_size=image_size)[None, ...]
+                    with Image.open(p) as raw_img:
+                        img = ImageOps.exif_transpose(raw_img).convert("RGB")
+                    if preprocess_mode == "yolo_letterbox":
+                        arr = preprocess_yolo_letterbox_to_numpy(img, image_size=image_size)[None, ...]
+                    else:
+                        arr = preprocess_pil_to_numpy(img, image_size=image_size)[None, ...]
                     return {input_name: arr}
                 except Exception as exc:
                     logger.warning("Skipping unreadable calibration frame %s: %s", p, exc)
@@ -329,16 +368,19 @@ class IoTEdgeBeeNode:
 
         self.classes: List[str] = list(BEEIMAGE_CLASSES)
         self.image_size: int = 224
+        self.backbone: str = "unknown"
         self.temperature: float = 1.0
 
         meta_file = self.classifier_path.with_suffix(".meta.json")
         if meta_file.exists():
             meta = json.loads(meta_file.read_text(encoding="utf-8"))
-            self.classes = list(meta.get("classes", self.classes))
-            self.image_size = int(meta.get("image_size", self.image_size))
-            self.temperature = float(meta.get("temperature", 1.0))
+            raw_classes = meta.get("class_names") or meta.get("classes") or self.classes
+            self.classes = normalize_class_names(raw_classes)
+            self.image_size = int(meta.get("img_size") or meta.get("image_size") or self.image_size)
+            self.backbone = str(meta.get("arch") or meta.get("backbone") or self.backbone)
+            self.temperature = max(0.25, float(meta.get("temperature") or 1.0))
         if temperature is not None:
-            self.temperature = float(temperature)
+            self.temperature = max(0.25, float(temperature))
 
         providers = ["CUDAExecutionProvider", "CPUExecutionProvider"]
         avail = ort.get_available_providers()
@@ -370,6 +412,7 @@ class IoTEdgeBeeNode:
 
     def inspect_image(self, image: Image.Image, hive_id: str = "HIVE-EDGE-01") -> Dict[str, Any]:
         t0 = time.perf_counter()
+        image = ImageOps.exif_transpose(image)
         arr = preprocess_pil_to_numpy(image, image_size=self.image_size)[None, ...]
         logits = self._session.run(None, {self._input_name: arr})[0]
         probs = softmax_with_temperature(logits, self.temperature)[0]
