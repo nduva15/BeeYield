@@ -1902,6 +1902,95 @@ except ImportError:
 
 register_stripe_subscription_routes(app)
 
+# ---------------------------------------------------------------------------
+# MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
+# ---------------------------------------------------------------------------
+_METNO_CACHE: dict = {}
+_METNO_CACHE_TTL_SECONDS = 180  # 3 minutes
+
+
+@app.get("/api/weather/metno")
+async def get_metno_weather(lat: float, lon: float):
+    """Proxy MET Norway Locationforecast 2.0 with compliant User-Agent & 3-min cache."""
+    import time
+    import urllib.request
+    import urllib.error
+
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        return JSONResponse(status_code=400, content={"error": "Invalid latitude or longitude"})
+
+    # Truncate to 4 decimals per MET Norway Terms of Service
+    lat_r = round(lat, 4)
+    lon_r = round(lon, 4)
+    cache_key = f"{lat_r},{lon_r}"
+    now = time.time()
+
+    cached = _METNO_CACHE.get(cache_key)
+    if cached and (now - cached["ts"]) < _METNO_CACHE_TTL_SECONDS:
+        return JSONResponse(
+            content=cached["data"],
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Cache-Control": "public, s-maxage=180, stale-while-revalidate=60",
+            },
+        )
+
+    url = f"https://api.met.no/weatherapi/locationforecast/2.0/compact?lat={lat_r}&lon={lon_r}"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "BeeYield/1.0 (https://www.beeyield.com; info@beeyield.com)",
+            "Accept": "application/json",
+        },
+    )
+
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        return JSONResponse(status_code=502, content={"error": f"MET Norway upstream error: {exc}"})
+
+    timeseries = raw.get("properties", {}).get("timeseries") or []
+    if not timeseries:
+        return JSONResponse(status_code=502, content={"error": "Empty timeseries from MET Norway"})
+
+    first = timeseries[0]
+    instant = first.get("data", {}).get("instant", {}).get("details", {})
+    next_1h = first.get("data", {}).get("next_1_hours", {})
+    next_6h = first.get("data", {}).get("next_6_hours", {})
+    symbol_code = (
+        next_1h.get("summary", {}).get("symbol_code")
+        or next_6h.get("summary", {}).get("symbol_code")
+    )
+    precip_1h = next_1h.get("details", {}).get("precipitation_amount")
+    wind_ms = instant.get("wind_speed")
+
+    payload = {
+        "provider": "MET Norway (Yr.no)",
+        "time": first.get("time"),
+        "temperature_c": instant.get("air_temperature"),
+        "humidity_pct": instant.get("relative_humidity"),
+        "pressure_msl_hpa": instant.get("air_pressure_at_sea_level"),
+        "cloud_pct": instant.get("cloud_area_fraction"),
+        "wind_kph": round(wind_ms * 3.6, 1) if isinstance(wind_ms, (int, float)) else None,
+        "wind_from_direction": instant.get("wind_from_direction"),
+        "symbol_code": symbol_code,
+        "precipitation_1h_mm": precip_1h,
+    }
+
+    # Keep cache bounded
+    if len(_METNO_CACHE) > 200:
+        _METNO_CACHE.clear()
+    _METNO_CACHE[cache_key] = {"ts": now, "data": payload}
+
+    return JSONResponse(
+        content=payload,
+        headers={
+            "Access-Control-Allow-Origin": "*",
+            "Cache-Control": "public, s-maxage=180, stale-while-revalidate=60",
+        },
+    )
+
 
 # Handle OPTIONS requests for CORS
 @app.options("/{path:path}")

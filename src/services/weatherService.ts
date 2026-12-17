@@ -737,7 +737,29 @@ function windDegreeToCardinal(deg?: number): string | undefined {
 }
 
 /**
- * Fetch from Open-Meteo Forecast + Air Quality REST APIs (Primary Live Provider).
+ * Map MET Norway (Yr.no) symbol_code (e.g. "lightrainshowers_day", "cloudy") to WMO code + readable text
+ */
+function metNoSymbolToWmo(symbol?: string): { code: number; text: string } | null {
+  if (!symbol || typeof symbol !== "string") return null;
+  const base = symbol.toLowerCase().replace(/_(day|night|polartwilight)$/, "");
+  if (base.includes("thunder")) return { code: 95, text: "Thunderstorm" };
+  if (base.includes("heavyrainshowers")) return { code: 82, text: "Heavy rain showers" };
+  if (base.includes("lightrainshowers")) return { code: 80, text: "Light rain showers" };
+  if (base.includes("rainshowers")) return { code: 81, text: "Rain showers" };
+  if (base.includes("heavyrain")) return { code: 65, text: "Heavy rain" };
+  if (base.includes("lightrain")) return { code: 51, text: "Light rain" };
+  if (base.includes("rain")) return { code: 61, text: "Rain" };
+  if (base.includes("sleet") || base.includes("snow")) return { code: 61, text: "Rain / Sleet" };
+  if (base === "fog") return { code: 45, text: "Fog" };
+  if (base === "cloudy") return { code: 3, text: "Overcast" };
+  if (base === "partlycloudy") return { code: 2, text: "Partly cloudy" };
+  if (base === "fair") return { code: 1, text: "Mainly clear" };
+  if (base === "clearsky") return { code: 0, text: "Clear sky" };
+  return null;
+}
+
+/**
+ * Fetch from Open-Meteo Forecast + Air Quality + MET Norway (Yr.no) Live Cross-Check.
  * Zero API key expiry, 90m DEM elevation downscaling, sea-level & surface pressure,
  * wind gusts + 80m upper wind, VPD, FAO-56 ET₀, cloud layers, visibility, and soil telemetry.
  */
@@ -838,14 +860,16 @@ async function fetchFromOpenMeteo(
     `&current=us_aqi,pm2_5,pm10,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=auto`;
 
   // Lightweight parallel ground-station (METAR) cross-check via WeatherAPI current.json
-  // so localized convective rain missed by a 13km NWP grid still shows as raining.
+  // AND MET Norway (Yr.no) Locationforecast 2.0 via our /api/weather/metno proxy.
   const stationUrl = `https://api.weatherapi.com/v1/current.json?key=${getWeatherApiKey()}&q=${encodeURIComponent(`${lat.toFixed(4)},${lon.toFixed(4)}`)}`;
+  const metNoUrl = `/api/weather/metno?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}`;
 
   try {
-    const [forecastRes, aqiRes, stationRes] = await Promise.allSettled([
+    const [forecastRes, aqiRes, stationRes, metNoRes] = await Promise.allSettled([
       fetch(forecastUrl, { signal: controller.signal }),
       fetch(aqiUrl, { signal: controller.signal }),
       fetch(stationUrl, { signal: controller.signal }),
+      fetch(metNoUrl, { signal: controller.signal }),
     ]);
     clearTimeout(timeoutId);
 
@@ -857,6 +881,18 @@ async function fetchFromOpenMeteo(
     const data = await forecastRes.value.json();
     if (data.error) {
       throw new Error(`Open-Meteo error: ${data.reason}`);
+    }
+
+    let metNoCurrent: any = null;
+    if (metNoRes.status === "fulfilled" && metNoRes.value.ok) {
+      try {
+        const metJson = await metNoRes.value.json();
+        if (metJson && !metJson.error && (metJson.symbol_code || typeof metJson.temperature_c === "number")) {
+          metNoCurrent = metJson;
+        }
+      } catch {
+        // Optional MET Norway (Yr.no) enrichment
+      }
     }
 
     let stationCurrent: any = null;
@@ -919,7 +955,27 @@ async function fetchFromOpenMeteo(
     }
 
     let conditionTextOverride: string | undefined;
+    let metNoVerified = false;
     let stationVerified = false;
+
+    // 1. Cross-check with MET Norway (Yr.no — ECMWF 1h precipitation + symbol)
+    if (metNoCurrent) {
+      const metMapped = metNoSymbolToWmo(metNoCurrent.symbol_code);
+      const metPrecip = Number(metNoCurrent.precipitation_1h_mm ?? 0);
+      metNoVerified = true;
+      if (metMapped && (metMapped.code >= 51 || metPrecip >= 0.05)) {
+        if (currentCode < 51 || metMapped.code > currentCode) {
+          currentCode = metMapped.code;
+          conditionTextOverride = metMapped.text;
+        }
+        reconciledPrecipMm = Math.max(reconciledPrecipMm ?? 0, Number(metPrecip.toFixed(2)));
+      } else if (metMapped && currentCode <= 1 && metMapped.code >= 2) {
+        currentCode = metMapped.code;
+        conditionTextOverride = metMapped.text;
+      }
+    }
+
+    // 2. Cross-check with WeatherAPI ground-station (METAR)
     if (stationCurrent) {
       const stationWmo = weatherApiCodeToWmo(stationCurrent.condition?.code);
       const stationPrecip = Number(stationCurrent.precip_mm ?? 0);
@@ -1189,7 +1245,11 @@ async function fetchFromOpenMeteo(
       hourly: hourlyItems,
       daily: dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
-      source: stationVerified ? "Open-Meteo + Station Verified" : "Open-Meteo Live",
+      source: metNoVerified
+        ? "MET Norway (Yr.no) + Open-Meteo Live"
+        : stationVerified
+          ? "Open-Meteo + Station Verified"
+          : "Open-Meteo Live",
     };
   } finally {
     clearTimeout(timeoutId);
