@@ -76,6 +76,8 @@ const WeatherTelemetryPanel: React.FC<WeatherTelemetryPanelProps> = ({
   return (
     <ApiaryWeatherApp
       weather={liveWeather}
+      latitude={Number(lat)}
+      longitude={Number(lon)}
       locationTitle={liveWeather?.locationName || title}
       locationSubtitle={
         liveWeather?.country

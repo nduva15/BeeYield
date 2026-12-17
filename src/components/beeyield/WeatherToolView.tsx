@@ -123,6 +123,8 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
       <div className="max-w-4xl mx-auto">
         <ApiaryWeatherApp
           weather={weather}
+          latitude={Number(lat)}
+          longitude={Number(lon)}
           locationTitle={activeApiary?.name || weather?.locationName || "Kibwezi"}
           locationSubtitle={
             [

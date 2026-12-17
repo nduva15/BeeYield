@@ -59,6 +59,8 @@ function loadSavedLocations(): WeatherLocationOption[] {
 
 export interface ApiaryWeatherAppProps {
   weather: LiveWeatherData | null;
+  latitude?: number;
+  longitude?: number;
   locationTitle?: string;
   locationSubtitle?: string;
   isLoading?: boolean;
@@ -131,6 +133,8 @@ function parseMinutes(hhmm?: string): number | null {
 
 export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   weather: propWeather,
+  latitude,
+  longitude,
   locationTitle,
   locationSubtitle,
   isLoading = false,
@@ -149,6 +153,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   const [expandedForecast, setExpandedForecast] = useState(false);
   const [expandedAqi, setExpandedAqi] = useState(false);
   const [showAgriDetails, setShowAgriDetails] = useState(true);
+  const [radarOverlay, setRadarOverlay] = useState<"rain" | "wind" | "temp" | "clouds" | "pressure">("rain");
+  const [showRadarMap, setShowRadarMap] = useState(!compact);
   const [showSearch, setShowSearch] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [searchSuggestions, setSearchSuggestions] = useState<WeatherLocationOption[]>([]);
@@ -1356,6 +1362,87 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               </div>
             </div>
           )}
+
+        {/* ─── Card 5c: Live Interactive Radar Map (Windy.com Embed) ─── */}
+        {(() => {
+          const mapLat = activeCustomLocation?.latitude ?? latitude;
+          const mapLon = activeCustomLocation?.longitude ?? longitude;
+          if (typeof mapLat !== "number" || typeof mapLon !== "number") return null;
+          const windyUrl =
+            `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh` +
+            `&zoom=9&overlay=${radarOverlay}&product=ecmwf&level=surface` +
+            `&lat=${mapLat.toFixed(4)}&lon=${mapLon.toFixed(4)}&detailLat=${mapLat.toFixed(4)}&detailLon=${mapLon.toFixed(4)}&marker=true`;
+          const overlayOptions: Array<{ id: "rain" | "wind" | "temp" | "clouds" | "pressure"; label: string }> = [
+            { id: "rain", label: "Rain" },
+            { id: "wind", label: "Wind" },
+            { id: "temp", label: "Temp" },
+            { id: "clouds", label: "Clouds" },
+            { id: "pressure", label: "Pressure" },
+          ];
+          return (
+            <div className="rounded-3xl bg-[#16346B]/55 backdrop-blur-md border border-white/12 overflow-hidden">
+              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowRadarMap((v) => !v)}
+                  className="inline-flex items-center gap-2 text-left cursor-pointer"
+                >
+                  <CloudRain className="w-4 h-4 text-sky-300 shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold text-white">
+                    Live Radar &amp; Wind Map
+                  </span>
+                  <ChevronRight className={cn("w-4 h-4 text-white/70 transition-transform", showRadarMap && "rotate-90")} />
+                </button>
+                {showRadarMap && (
+                  <div className="flex items-center gap-1 flex-wrap">
+                    {overlayOptions.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setRadarOverlay(opt.id)}
+                        className={cn(
+                          "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
+                          radarOverlay === opt.id
+                            ? "bg-white text-[#1C3D7A] border-white"
+                            : "bg-white/10 text-white/85 border-white/15 hover:bg-white/20"
+                        )}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {showRadarMap && (
+                <div className="px-3 pb-3 space-y-2">
+                  <div className="rounded-2xl overflow-hidden border border-white/15 bg-[#0F244D]">
+                    <iframe
+                      key={`${mapLat.toFixed(3)}-${mapLon.toFixed(3)}-${radarOverlay}`}
+                      title={`Live Windy.com ${radarOverlay} radar map`}
+                      src={windyUrl}
+                      className="w-full h-[300px] sm:h-[360px] border-0 block"
+                      loading="lazy"
+                      allowFullScreen
+                    />
+                  </div>
+                  <p className="text-[11px] text-white/65 leading-relaxed px-1">
+                    The live radar map is an embedded widget from{" "}
+                    <a
+                      href="https://www.windy.com/"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline text-sky-200 hover:text-white"
+                    >
+                      Windy.com
+                    </a>
+                    , used under their embed terms. The map, its data and its branding belong to Windy and its own data providers.
+                  </p>
+                </div>
+              )}
+            </div>
+          );
+        })()}
 
         {/* Footer Attribution */}
         <p className="text-center text-[11px] text-white/55 pt-1">
