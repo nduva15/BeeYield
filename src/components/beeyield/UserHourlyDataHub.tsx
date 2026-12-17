@@ -1,19 +1,27 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Brain,
+  Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
   Compass,
+  Copy,
   Download,
   FileText,
   Hexagon,
+  LayoutGrid,
   MapPin,
   Radio,
   RefreshCw,
   Satellite,
+  ShieldCheck,
   Sprout,
+  Sun,
+  Table2,
   Trees,
   Waves,
+  Wind,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/contexts/AuthContext";
@@ -78,6 +86,10 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   const effectiveEmail = user?.email || beeyieldUser?.email || undefined;
 
   const [activeTab, setActiveTab] = useState<"hourly" | "forage" | "reports">("hourly");
+  const [hourlyView, setHourlyView] = useState<"cards" | "table">("cards");
+  const [hourlyFilter, setHourlyFilter] = useState<"all" | "optimal" | "risk">("all");
+  const [expandedHourIdx, setExpandedHourIdx] = useState<number | null>(0);
+  const [copiedReportId, setCopiedReportId] = useState<string | null>(null);
   const [selectedHiveId, setSelectedHiveId] = useState<string>("");
   const [forage, setForage] = useState<HiveSatelliteForagePayload | null>(null);
   const [loadingForage, setLoadingForage] = useState<boolean>(false);
@@ -88,7 +100,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
   const [cebaCount, setCebaCount] = useState<number>(() => getCebaTrainedPointCount(effectiveUserId));
   const [syncing, setSyncing] = useState<boolean>(false);
 
-  // Fetch exact-GPS surrounding crop & forage ring whenever coordinates change
+  // Fetch exact-GPS surrounding crop, forage ring & 3x3 spatial heatmap whenever coordinates change
   useEffect(() => {
     let cancelled = false;
     setLoadingForage(true);
@@ -141,14 +153,57 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     return [{ id: `${apiaryId}-primary`, name: "Primary Apiary Site" }];
   }, [hives, apiaryId]);
 
-  const activeHiveId = selectedHiveId && hiveChoices.some((h) => h.id === selectedHiveId)
-    ? selectedHiveId
-    : hiveChoices[0]?.id || "";
+  const activeHiveId =
+    selectedHiveId && hiveChoices.some((h) => h.id === selectedHiveId)
+      ? selectedHiveId
+      : hiveChoices[0]?.id || "";
 
   const visibleHourly = useMemo(
     () => hourlyPoints.filter((p) => p.hive_id === activeHiveId).slice(0, 24),
     [hourlyPoints, activeHiveId]
   );
+
+  const filteredHourly = useMemo(() => {
+    if (hourlyFilter === "optimal") return visibleHourly.filter((p) => p.flight_verdict === "optimal");
+    if (hourlyFilter === "risk") return visibleHourly.filter((p) => p.flight_verdict === "restricted" || p.flight_verdict === "moderate");
+    return visibleHourly;
+  }, [visibleHourly, hourlyFilter]);
+
+  // Plain-language "Today at a Glance" executive story computed from the 24 hourly points
+  const dayStory = useMemo(() => {
+    if (visibleHourly.length === 0) return null;
+    const optimalHours = visibleHourly.filter((p) => p.flight_verdict === "optimal");
+    const riskHours = visibleHourly.filter((p) => p.flight_verdict === "restricted");
+    const calmNightHours = visibleHourly.filter(
+      (p) => !p.is_day && (p.wind_10m_kph ?? 0) < 15 && (p.precip_mm ?? 0) < 0.2
+    );
+    const peakTempPt = visibleHourly.reduce((best, cur) => (cur.temp_c > best.temp_c ? cur : best), visibleHourly[0]);
+    const peakRainPt = visibleHourly.reduce(
+      (best, cur) => ((cur.precip_mm ?? 0) > (best.precip_mm ?? 0) ? cur : best),
+      visibleHourly[0]
+    );
+    const bestWindow =
+      optimalHours.length > 0
+        ? `${optimalHours[0].hour_label} – ${optimalHours[optimalHours.length - 1].hour_label} (${optimalHours.length}h)`
+        : "No full optimal window today";
+    const sprayWindow =
+      calmNightHours.length > 0
+        ? `${calmNightHours[0].hour_label} – ${calmNightHours[calmNightHours.length - 1].hour_label} (night/calm)`
+        : "Check wind & rain before spraying";
+
+    return {
+      bestWindow,
+      sprayWindow,
+      optimalCount: optimalHours.length,
+      riskCount: riskHours.length,
+      peakTempText: `${peakTempPt.temp_c}°C at ${peakTempPt.hour_label}`,
+      rainText:
+        (peakRainPt.precip_mm ?? 0) > 0
+          ? `${peakRainPt.precip_mm} mm around ${peakRainPt.hour_label}`
+          : "No heavy rain expected",
+      totalDailyPoints: hourlyPoints.length,
+    };
+  }, [visibleHourly, hourlyPoints.length]);
 
   const exportCsv = () => {
     if (visibleHourly.length === 0) return;
@@ -213,6 +268,24 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     URL.revokeObjectURL(url);
   };
 
+  const copyReportText = async (rep: StoredUserDailyReport) => {
+    const text = [
+      `BeeYield Daily Apiary Report — ${rep.apiary_name} (${rep.report_date})`,
+      `GPS: ${rep.latitude.toFixed(4)}°, ${rep.longitude.toFixed(4)}° | Hives: ${rep.hives_tracked} (${rep.hourly_points_count} hourly data points)`,
+      `Temp: ${rep.min_temp_c}°C – ${rep.max_temp_c}°C | Good Bee Flight: ${rep.optimal_flight_hours}h`,
+      `Rain: ${rep.rain_mm} mm | Max Wind: ${rep.max_wind_kph ?? "--"} km/h | GDD: ${rep.gdd ?? "--"}`,
+      `Soil Moisture: ${rep.soil_moisture_pct ?? "--"}% | ET0: ${rep.et0_mm ?? "--"} mm | Dearth Risk: ${rep.forage_dearth_risk}`,
+      `Summary: ${rep.summary_text}`,
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedReportId(rep.id);
+      setTimeout(() => setCopiedReportId((cur) => (cur === rep.id ? null : cur)), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
   if (!weather) return null;
 
   return (
@@ -269,6 +342,49 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
         </div>
       </div>
 
+      {/* Plain-Language "Today at a Glance" Executive Story Strip */}
+      {dayStory && (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/25 p-3 space-y-0.5">
+            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+              <Sun className="w-3.5 h-3.5 shrink-0" /> Best Bee Flight Window
+            </p>
+            <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums">{dayStory.bestWindow}</p>
+            <p className="text-[10px] text-muted-foreground">Peak heat: {dayStory.peakTempText}</p>
+          </div>
+
+          <div className="rounded-xl bg-amber-500/8 border border-amber-500/25 p-3 space-y-0.5">
+            <p className="text-[11px] font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5">
+              <ShieldCheck className="w-3.5 h-3.5 shrink-0" /> Bee-Safe Spray Window
+            </p>
+            <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums">{dayStory.sprayWindow}</p>
+            <p className="text-[10px] text-muted-foreground">Avoid spraying while bees are flying</p>
+          </div>
+
+          <div className="rounded-xl bg-muted/40 border border-border p-3 space-y-0.5">
+            <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <Wind className="w-3.5 h-3.5 shrink-0 text-amber-600" /> Weather Watch
+            </p>
+            <p className="text-xs sm:text-sm font-bold text-foreground">{dayStory.rainText}</p>
+            <p className="text-[10px] text-muted-foreground">
+              {dayStory.riskCount > 0 ? `${dayStory.riskCount} restricted hour(s) today` : "Smooth daytime flying"}
+            </p>
+          </div>
+
+          <div className="rounded-xl bg-muted/40 border border-border p-3 space-y-0.5">
+            <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
+              <Hexagon className="w-3.5 h-3.5 shrink-0 text-amber-600" /> Data Points Recorded Today
+            </p>
+            <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
+              {dayStory.totalDailyPoints} hourly points
+            </p>
+            <p className="text-[10px] text-muted-foreground">
+              Saved to Reports, Notifications &amp; CEBA AI
+            </p>
+          </div>
+        </div>
+      )}
+
       {/* Sub-tabs */}
       <div className="flex items-center gap-1.5 border-b border-border pb-2.5 overflow-x-auto no-scrollbar">
         {[
@@ -313,80 +429,218 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             </div>
             <div className="grid grid-cols-12 sm:grid-cols-24 gap-1">
               {visibleHourly.map((pt, idx) => (
-                <div
+                <button
                   key={`${pt.observed_hour}-${idx}`}
+                  type="button"
+                  onClick={() => {
+                    setHourlyFilter("all");
+                    setHourlyView("cards");
+                    setExpandedHourIdx(idx);
+                  }}
                   title={`${pt.hour_label}: ${pt.temp_c}°C, wind ${pt.wind_10m_kph ?? 0} km/h, rain ${pt.precip_mm ?? 0} mm — ${pt.plain_advice}`}
-                  className="flex flex-col items-center gap-1"
+                  className="flex flex-col items-center gap-1 cursor-pointer group"
                 >
-                  <div className={cn("w-full h-5 rounded-sm", VERDICT_STYLES[pt.flight_verdict].heatCell)} />
+                  <div
+                    className={cn(
+                      "w-full h-5 rounded-sm transition-transform group-hover:scale-105",
+                      VERDICT_STYLES[pt.flight_verdict].heatCell,
+                      expandedHourIdx === idx && "ring-2 ring-foreground/60"
+                    )}
+                  />
                   <span className="text-[9px] text-muted-foreground tabular-nums">
                     {pt.hour_label.slice(0, 2)}
                   </span>
-                </div>
+                </button>
               ))}
             </div>
           </div>
 
-          {/* Plain-Language Hourly Table */}
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-left text-xs">
-              <thead className="bg-muted/45 text-[11px] text-muted-foreground border-b border-border">
-                <tr>
-                  <th className="px-3 py-2 font-semibold">Hour</th>
-                  <th className="px-3 py-2 font-semibold">Bee Advice</th>
-                  <th className="px-3 py-2 font-semibold">Temp / Dew</th>
-                  <th className="px-3 py-2 font-semibold">Humidity / VPD</th>
-                  <th className="px-3 py-2 font-semibold">Wind / 80m</th>
-                  <th className="px-3 py-2 font-semibold">Pressure</th>
-                  <th className="px-3 py-2 font-semibold">Rain / ET₀</th>
-                  <th className="px-3 py-2 font-semibold">Soil (6cm / Moist)</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border/70">
-                {visibleHourly.map((pt, idx) => {
-                  const st = VERDICT_STYLES[pt.flight_verdict];
-                  return (
-                    <tr key={`${pt.observed_hour}-${idx}`} className="hover:bg-muted/30">
-                      <td className="px-3 py-2 font-semibold text-foreground tabular-nums whitespace-nowrap">
-                        {pt.hour_label}
-                      </td>
-                      <td className="px-3 py-2 min-w-[200px]">
-                        <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold mr-1.5", st.pill)}>
-                          {st.label}
-                        </span>
-                        <span className="text-[11px] text-muted-foreground">{pt.plain_advice}</span>
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        <span className="font-semibold text-foreground">{pt.temp_c}°C</span>
-                        {pt.dewpoint_c !== null && (
-                          <span className="text-muted-foreground"> / {pt.dewpoint_c}°</span>
-                        )}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        {pt.humidity_pct !== null ? `${pt.humidity_pct}%` : "--"}
-                        {pt.vpd_kpa !== null ? ` · ${pt.vpd_kpa} kPa` : ""}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        {pt.wind_10m_kph ?? "--"} km/h
-                        {pt.wind_80m_kph !== null ? ` (${pt.wind_80m_kph})` : ""}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        {pt.pressure_msl_hpa !== null ? `${Math.round(pt.pressure_msl_hpa)} hPa` : "--"}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        {pt.precip_mm ?? 0} mm
-                        {pt.et0_mm !== null ? ` · ET₀ ${pt.et0_mm}` : ""}
-                      </td>
-                      <td className="px-3 py-2 tabular-nums whitespace-nowrap">
-                        {pt.soil_temp_6cm_c !== null ? `${pt.soil_temp_6cm_c}°C` : "--"}
-                        {pt.soil_moisture_3_to_9 !== null ? ` · ${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : ""}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+          {/* Filter Pills + Cards / Full Table View Toggle */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {[
+                { id: "all" as const, label: `All 24h (${visibleHourly.length})` },
+                { id: "optimal" as const, label: `Best Flight (${visibleHourly.filter((p) => p.flight_verdict === "optimal").length})` },
+                { id: "risk" as const, label: `Rain / Wind Risk (${visibleHourly.filter((p) => p.flight_verdict === "restricted" || p.flight_verdict === "moderate").length})` },
+              ].map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setHourlyFilter(f.id)}
+                  className={cn(
+                    "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
+                    hourlyFilter === f.id
+                      ? "bg-amber-500/15 border-amber-500/40 text-amber-800 dark:text-amber-300"
+                      : "bg-background border-border text-muted-foreground hover:text-foreground"
+                  )}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="inline-flex rounded-full border border-border bg-muted/40 p-0.5">
+              <button
+                type="button"
+                onClick={() => setHourlyView("cards")}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  hourlyView === "cards" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
+                )}
+              >
+                <LayoutGrid className="w-3 h-3" /> Simple Cards
+              </button>
+              <button
+                type="button"
+                onClick={() => setHourlyView("table")}
+                className={cn(
+                  "px-2.5 py-1 rounded-full text-[11px] font-semibold inline-flex items-center gap-1 cursor-pointer",
+                  hourlyView === "table" ? "bg-card text-foreground shadow-xs" : "text-muted-foreground"
+                )}
+              >
+                <Table2 className="w-3 h-3" /> Full Table
+              </button>
+            </div>
           </div>
+
+          {/* View A: Mobile-Friendly Interactive Simple Cards */}
+          {hourlyView === "cards" ? (
+            <div className="space-y-2">
+              {filteredHourly.length > 0 ? (
+                filteredHourly.map((pt, idx) => {
+                  const st = VERDICT_STYLES[pt.flight_verdict];
+                  const isOpen = expandedHourIdx === idx;
+                  return (
+                    <div
+                      key={`${pt.observed_hour}-${idx}`}
+                      className="rounded-xl border border-border bg-muted/20 overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedHourIdx(isOpen ? null : idx)}
+                        className="w-full px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-left hover:bg-muted/40 transition-colors cursor-pointer"
+                      >
+                        <div className="flex items-center gap-2.5 min-w-0">
+                          <span className="text-sm font-bold text-foreground tabular-nums w-12 shrink-0">
+                            {pt.hour_label}
+                          </span>
+                          <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold shrink-0", st.pill)}>
+                            {st.label}
+                          </span>
+                          <span className="text-xs text-muted-foreground truncate hidden sm:inline">
+                            {pt.plain_advice}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-3 text-xs tabular-nums shrink-0">
+                          <span className="font-bold text-foreground">{pt.temp_c}°C</span>
+                          <span className="text-muted-foreground">{pt.wind_10m_kph ?? 0} km/h</span>
+                          <span className="text-muted-foreground">{pt.precip_mm ?? 0} mm</span>
+                          <ChevronDown className={cn("w-4 h-4 text-muted-foreground transition-transform", isOpen && "rotate-180")} />
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-3.5 pb-3 pt-2 border-t border-border bg-card space-y-2">
+                          <p className="text-xs text-foreground">{pt.plain_advice}</p>
+                          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+                            <div className="rounded-lg bg-muted/35 px-2.5 py-1.5">
+                              <p className="text-[10px] text-muted-foreground">Temp / Dew / Humidity</p>
+                              <p className="font-semibold text-foreground tabular-nums">
+                                {pt.temp_c}°C · Dew {pt.dewpoint_c ?? "--"}° · {pt.humidity_pct ?? "--"}%
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-muted/35 px-2.5 py-1.5">
+                              <p className="text-[10px] text-muted-foreground">Wind 10m / 80m / Gusts</p>
+                              <p className="font-semibold text-foreground tabular-nums">
+                                {pt.wind_10m_kph ?? "--"} / {pt.wind_80m_kph ?? "--"} / {pt.wind_gust_kph ?? "--"} km/h
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-muted/35 px-2.5 py-1.5">
+                              <p className="text-[10px] text-muted-foreground">Pressure / VPD / ET₀</p>
+                              <p className="font-semibold text-foreground tabular-nums">
+                                {pt.pressure_msl_hpa ? `${Math.round(pt.pressure_msl_hpa)} hPa` : "--"} · {pt.vpd_kpa ?? "--"} kPa · ET₀ {pt.et0_mm ?? "--"}
+                              </p>
+                            </div>
+                            <div className="rounded-lg bg-muted/35 px-2.5 py-1.5">
+                              <p className="text-[10px] text-muted-foreground">Soil (6cm / Moisture) · AQI</p>
+                              <p className="font-semibold text-foreground tabular-nums">
+                                {pt.soil_temp_6cm_c ?? "--"}°C · {pt.soil_moisture_3_to_9 !== null ? `${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : "--"} · AQI {pt.us_aqi ?? "--"}
+                              </p>
+                            </div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })
+              ) : (
+                <p className="text-xs text-muted-foreground text-center py-4">
+                  No hours match this filter today.
+                </p>
+              )}
+            </div>
+          ) : (
+            /* View B: Full 8-Column Scientific Table */
+            <div className="overflow-x-auto rounded-xl border border-border">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-muted/45 text-[11px] text-muted-foreground border-b border-border">
+                  <tr>
+                    <th className="px-3 py-2 font-semibold">Hour</th>
+                    <th className="px-3 py-2 font-semibold">Bee Advice</th>
+                    <th className="px-3 py-2 font-semibold">Temp / Dew</th>
+                    <th className="px-3 py-2 font-semibold">Humidity / VPD</th>
+                    <th className="px-3 py-2 font-semibold">Wind / 80m</th>
+                    <th className="px-3 py-2 font-semibold">Pressure</th>
+                    <th className="px-3 py-2 font-semibold">Rain / ET₀</th>
+                    <th className="px-3 py-2 font-semibold">Soil (6cm / Moist)</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/70">
+                  {filteredHourly.map((pt, idx) => {
+                    const st = VERDICT_STYLES[pt.flight_verdict];
+                    return (
+                      <tr key={`${pt.observed_hour}-${idx}`} className="hover:bg-muted/30">
+                        <td className="px-3 py-2 font-semibold text-foreground tabular-nums whitespace-nowrap">
+                          {pt.hour_label}
+                        </td>
+                        <td className="px-3 py-2 min-w-[200px]">
+                          <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[10px] font-semibold mr-1.5", st.pill)}>
+                            {st.label}
+                          </span>
+                          <span className="text-[11px] text-muted-foreground">{pt.plain_advice}</span>
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          <span className="font-semibold text-foreground">{pt.temp_c}°C</span>
+                          {pt.dewpoint_c !== null && (
+                            <span className="text-muted-foreground"> / {pt.dewpoint_c}°</span>
+                          )}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {pt.humidity_pct !== null ? `${pt.humidity_pct}%` : "--"}
+                          {pt.vpd_kpa !== null ? ` · ${pt.vpd_kpa} kPa` : ""}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {pt.wind_10m_kph ?? "--"} km/h
+                          {pt.wind_80m_kph !== null ? ` (${pt.wind_80m_kph})` : ""}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {pt.pressure_msl_hpa !== null ? `${Math.round(pt.pressure_msl_hpa)} hPa` : "--"}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {pt.precip_mm ?? 0} mm
+                          {pt.et0_mm !== null ? ` · ET₀ ${pt.et0_mm}` : ""}
+                        </td>
+                        <td className="px-3 py-2 tabular-nums whitespace-nowrap">
+                          {pt.soil_temp_6cm_c !== null ? `${pt.soil_temp_6cm_c}°C` : "--"}
+                          {pt.soil_moisture_3_to_9 !== null ? ` · ${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : ""}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
       )}
 
@@ -410,20 +664,15 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
 
             <div className="flex justify-center">
               <svg viewBox="0 0 260 260" className="w-full max-w-[280px] h-auto">
-                {/* 1.5 km outer forage ring */}
                 <circle cx="130" cy="130" r="112" fill="rgba(27,145,87,0.06)" stroke="currentColor" strokeOpacity="0.2" strokeDasharray="4 4" />
-                {/* 750 m mid ring */}
                 <circle cx="130" cy="130" r="65" fill="rgba(245,158,11,0.06)" stroke="currentColor" strokeOpacity="0.16" strokeDasharray="3 3" />
-                {/* 250 m core crop ring */}
                 <circle cx="130" cy="130" r="24" fill="rgba(245,158,11,0.14)" stroke="#D97706" strokeWidth="1.5" />
 
-                {/* Cardinal Labels */}
                 <text x="130" y="13" textAnchor="middle" fill="currentColor" fillOpacity="0.65" fontSize="9" fontWeight="700">N · 1.5km</text>
                 <text x="130" y="254" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="9">S</text>
                 <text x="10" y="133" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="9">W</text>
                 <text x="250" y="133" textAnchor="middle" fill="currentColor" fillOpacity="0.55" fontSize="9">E</text>
 
-                {/* Plotted Real Surrounding Crops, Woodlands & Water by Bearing & Distance */}
                 {(forage?.features || []).slice(0, 30).map((f) => {
                   const normR = Math.min(108, Math.max(12, (f.distance_m / 1500) * 108));
                   const rad = ((f.bearing_deg - 90) * Math.PI) / 180;
@@ -445,7 +694,6 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   );
                 })}
 
-                {/* Center Hive Marker */}
                 <circle cx="130" cy="130" r="6" fill="#D97706" stroke="#FFFFFF" strokeWidth="2" />
               </svg>
             </div>
@@ -457,7 +705,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             </div>
           </div>
 
-          {/* Satellite NDVI/NDMI + Surrounding Landscape List */}
+          {/* Satellite NDVI/NDMI + 3x3 Live Spatial Heatmap + Surrounding Landscape List */}
           <div className="space-y-3">
             <div className="rounded-xl bg-muted/30 border border-border p-3.5 space-y-2">
               <div className="flex items-center justify-between gap-2">
@@ -516,7 +764,6 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               </p>
             </div>
 
-            {/* Live 3x3 GPS Spatial Microclimate Heatmap (Open-Meteo Multi-Coordinate Grid) */}
             {(forage?.spatial_heatmap || []).length === 9 && (
               <div className="rounded-xl bg-muted/30 border border-border p-3.5 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -610,30 +857,91 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           </div>
 
           {dailyReports.length > 0 ? (
-            <div className="space-y-2">
-              {dailyReports.map((rep) => (
-                <div key={rep.id} className="rounded-xl bg-muted/30 border border-border p-3 space-y-1.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-foreground flex items-center gap-1.5">
-                      <Hexagon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      {rep.report_date} · {rep.apiary_name} ({rep.hives_tracked} hive{rep.hives_tracked === 1 ? "" : "s"})
-                    </span>
-                    <span className="text-[11px] font-mono text-muted-foreground">
-                      {rep.hourly_points_count} hourly pts · GPS {rep.latitude.toFixed(4)}°, {rep.longitude.toFixed(4)}°
-                    </span>
+            <div className="space-y-2.5">
+              {dailyReports.map((rep) => {
+                const flightPct = Math.min(100, Math.round((rep.optimal_flight_hours / 12) * 100));
+                const dearthBadge =
+                  rep.forage_dearth_risk === "high"
+                    ? "bg-rose-500/12 text-rose-700 dark:text-rose-400 border-rose-500/25"
+                    : rep.forage_dearth_risk === "moderate"
+                      ? "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30"
+                      : "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25";
+                return (
+                  <div key={rep.id} className="rounded-xl bg-muted/30 border border-border p-3.5 space-y-2.5">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="text-xs sm:text-sm font-semibold text-foreground flex items-center gap-1.5">
+                          <Hexagon className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                          {rep.report_date} · {rep.apiary_name}
+                        </span>
+                        <span className={cn("rounded-full border px-2 py-0.5 text-[10px] font-semibold capitalize", dearthBadge)}>
+                          {rep.forage_dearth_risk} dearth risk
+                        </span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => copyReportText(rep)}
+                        className="h-7 px-2.5 rounded-full border border-border bg-card hover:bg-muted text-[11px] font-semibold text-foreground inline-flex items-center gap-1 cursor-pointer"
+                      >
+                        {copiedReportId === rep.id ? (
+                          <>
+                            <Check className="w-3 h-3 text-emerald-600" /> Copied
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3 h-3" /> Share Summary
+                          </>
+                        )}
+                      </button>
+                    </div>
+
+                    <p className="text-xs text-muted-foreground">{rep.summary_text}</p>
+
+                    {/* Visual Flight Hours Progress Bar */}
+                    <div className="space-y-1">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-muted-foreground">Daily Bee Flight Window</span>
+                        <span className="font-semibold text-foreground tabular-nums">
+                          {rep.optimal_flight_hours}h / 12h daylight ({flightPct}%)
+                        </span>
+                      </div>
+                      <div className="h-1.5 w-full rounded-full bg-muted overflow-hidden">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#1B9157] to-emerald-400"
+                          style={{ width: `${flightPct}%` }}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] tabular-nums">
+                      <div className="rounded-lg bg-card border border-border px-2.5 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">Temp &amp; GDD</p>
+                        <p className="font-semibold text-foreground">
+                          {rep.min_temp_c}°–{rep.max_temp_c}°C · {rep.gdd ?? "--"} GDD
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-card border border-border px-2.5 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">Rain &amp; Wind</p>
+                        <p className="font-semibold text-foreground">
+                          {rep.rain_mm} mm · {rep.max_wind_kph ?? "--"} km/h
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-card border border-border px-2.5 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">Soil &amp; ET₀</p>
+                        <p className="font-semibold text-foreground">
+                          {rep.soil_moisture_pct ?? "--"}% · ET₀ {rep.et0_mm ?? "--"} mm
+                        </p>
+                      </div>
+                      <div className="rounded-lg bg-card border border-border px-2.5 py-1.5">
+                        <p className="text-[10px] text-muted-foreground">Hives &amp; Points</p>
+                        <p className="font-semibold text-foreground">
+                          {rep.hives_tracked} hive(s) · {rep.hourly_points_count} pts
+                        </p>
+                      </div>
+                    </div>
                   </div>
-                  <p className="text-xs text-muted-foreground">{rep.summary_text}</p>
-                  <div className="flex flex-wrap gap-3 text-[11px] text-muted-foreground tabular-nums">
-                    <span>Temp {rep.min_temp_c}°–{rep.max_temp_c}°C</span>
-                    <span>Flight {rep.optimal_flight_hours}h</span>
-                    <span>Rain {rep.rain_mm} mm</span>
-                    {rep.gdd !== null && <span>GDD {rep.gdd}</span>}
-                    {rep.et0_mm !== null && <span>ET₀ {rep.et0_mm} mm</span>}
-                    {rep.soil_moisture_pct !== null && <span>Soil {rep.soil_moisture_pct}%</span>}
-                    <span className="capitalize">Dearth risk: {rep.forage_dearth_risk}</span>
-                  </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-xs text-muted-foreground py-4 text-center">
