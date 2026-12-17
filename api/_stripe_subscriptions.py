@@ -36,10 +36,17 @@ logger = logging.getLogger("beeyield.stripe_subscriptions")
 STRIPE_API_BASE = "https://api.stripe.com/v1"
 
 SUB_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://www.beeyield.com",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, Idempotency-Key",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
 }
+
+try:
+    from api._security_guards import strict_cors_headers as _strict_sub_cors  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers as _strict_sub_cors  # type: ignore
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _ALLOWED_REDIRECT_HOSTS = {"beeyield.com", "www.beeyield.com", "localhost", "127.0.0.1"}
@@ -659,25 +666,30 @@ def register_stripe_subscription_routes(app: FastAPI) -> None:
     @app.get("/api/v1/subscriptions/me")
     @app.get("/api/subscriptions/me")
     async def get_my_subscription(request: Request) -> JSONResponse:
+        cors = _strict_sub_cors(request)
         auth_user = await verify_supabase_bearer_user(request.headers.get("Authorization", ""))
         if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Unauthorized"}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=401, content={"error": "Unauthorized"}, headers=cors)
         sub = await _supabase_get_subscription(user_id=auth_user["id"])
-        return JSONResponse(content={"subscription": sub}, headers=SUB_CORS_HEADERS)
+        return JSONResponse(content={"subscription": sub}, headers=cors)
 
     @app.post("/api/v1/subscriptions/create")
     @app.post("/api/subscriptions/create")
     async def create_subscription_endpoint(request: Request) -> JSONResponse:
+        cors = _strict_sub_cors(request)
+        auth_user = await verify_supabase_bearer_user(request.headers.get("Authorization", ""))
+        if not auth_user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required."}, headers=cors)
+
         try:
             payload = await request.json()
         except Exception:
-            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=cors)
         if not isinstance(payload, dict):
-            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=cors)
 
-        auth_user = await verify_supabase_bearer_user(request.headers.get("Authorization", ""))
-        user_id = auth_user["id"] if auth_user else str(payload.get("userId") or payload.get("user_id") or "").strip()
-        email = (auth_user["email"] if auth_user and auth_user.get("email") else "") or str(payload.get("email") or "").strip()
+        user_id = str(auth_user["id"]).strip()
+        email = str(auth_user.get("email") or payload.get("email") or "").strip()
         plan_or_price = str(payload.get("priceId") or payload.get("price_id") or payload.get("plan") or payload.get("tier") or "").strip()
         pm_id = str(payload.get("paymentMethodId") or payload.get("payment_method_id") or "").strip() or None
         trial_days = payload.get("trialPeriodDays", payload.get("trial_period_days", 14))
@@ -694,22 +706,23 @@ def register_stripe_subscription_routes(app: FastAPI) -> None:
             idempotency_key=str(idem_key) if idem_key else None,
         )
         if err or not result:
-            return JSONResponse(status_code=code, content={"error": err or "Subscription creation failed."}, headers=SUB_CORS_HEADERS)
-        return JSONResponse(content=result, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=code, content={"error": err or "Subscription creation failed."}, headers=cors)
+        return JSONResponse(content=result, headers=cors)
 
     @app.post("/api/v1/subscriptions/cancel")
     @app.post("/api/subscriptions/cancel")
     async def cancel_subscription_endpoint(request: Request) -> JSONResponse:
+        cors = _strict_sub_cors(request)
         try:
             payload = await request.json()
         except Exception:
-            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=cors)
         if not isinstance(payload, dict):
-            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=cors)
 
         auth_user = await verify_supabase_bearer_user(request.headers.get("Authorization", ""))
         if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required to cancel a subscription."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=401, content={"error": "Authentication required to cancel a subscription."}, headers=cors)
 
         sub_id = str(payload.get("subscriptionId") or payload.get("subscription_id") or "").strip()
         result, err, code = await update_subscription_cancellation(
@@ -719,22 +732,23 @@ def register_stripe_subscription_routes(app: FastAPI) -> None:
             user_email=auth_user.get("email") or payload.get("email"),
         )
         if err or not result:
-            return JSONResponse(status_code=code, content={"error": err or "Cancellation failed."}, headers=SUB_CORS_HEADERS)
-        return JSONResponse(content=result, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=code, content={"error": err or "Cancellation failed."}, headers=cors)
+        return JSONResponse(content=result, headers=cors)
 
     @app.post("/api/v1/subscriptions/reactivate")
     @app.post("/api/subscriptions/reactivate")
     async def reactivate_subscription_endpoint(request: Request) -> JSONResponse:
+        cors = _strict_sub_cors(request)
         try:
             payload = await request.json()
         except Exception:
-            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body."}, headers=cors)
         if not isinstance(payload, dict):
-            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=400, content={"error": "Body must be a JSON object."}, headers=cors)
 
         auth_user = await verify_supabase_bearer_user(request.headers.get("Authorization", ""))
         if not auth_user:
-            return JSONResponse(status_code=401, content={"error": "Authentication required."}, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=401, content={"error": "Authentication required."}, headers=cors)
 
         sub_id = str(payload.get("subscriptionId") or payload.get("subscription_id") or "").strip()
         result, err, code = await update_subscription_cancellation(
@@ -744,5 +758,5 @@ def register_stripe_subscription_routes(app: FastAPI) -> None:
             user_email=auth_user.get("email"),
         )
         if err or not result:
-            return JSONResponse(status_code=code, content={"error": err or "Reactivation failed."}, headers=SUB_CORS_HEADERS)
-        return JSONResponse(content=result, headers=SUB_CORS_HEADERS)
+            return JSONResponse(status_code=code, content={"error": err or "Reactivation failed."}, headers=cors)
+        return JSONResponse(content=result, headers=cors)

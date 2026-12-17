@@ -34,13 +34,14 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 import httpx
 
+try:
+    from api._security_guards import strict_cors_headers  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers  # type: ignore
+
 logger = logging.getLogger("beeyield.image_edge")
 
-IMAGE_EDGE_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
+IMAGE_EDGE_CORS_HEADERS: Dict[str, str] = strict_cors_headers(None)
 
 BEEHEALTH_TAXONOMY: List[Dict[str, str]] = [
     {
@@ -320,11 +321,11 @@ def _load_beehealth_status() -> Dict[str, Any]:
         "backbone": backbone,
         "tta_views": tta_views,
         "ml_api_configured": bool((os.environ.get("ML_API_URL") or "").strip()),
-        "roboflow_configured": bool((os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()),
+        "roboflow_configured": bool((os.environ.get("ROBOFLOW_API_KEY") or "").strip()),
         "roboflow_workflow_configured": bool(
-            (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
-            and (os.environ.get("ROBOFLOW_WORKSPACE") or os.environ.get("VITE_ROBOFLOW_WORKSPACE") or "").strip()
-            and (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
+            (os.environ.get("ROBOFLOW_API_KEY") or "").strip()
+            and (os.environ.get("ROBOFLOW_WORKSPACE") or "").strip()
+            and (os.environ.get("ROBOFLOW_WORKFLOW_ID") or "").strip()
         ),
         "roboflow_model_id": (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip(),
         "roboflow_varroa_model_id": (os.environ.get("ROBOFLOW_VARROA_MODEL_ID") or "varroa-mite-detec/5").strip(),
@@ -608,9 +609,8 @@ async def _analyze_with_gemini_vision(
                     errors.append(err)
                     logger.warning("%s: %s", err, text[:200])
                 except Exception as exc:
-                    err = f"Gemini Vision ({gemini_model}) error: {exc}"
-                    errors.append(err)
-                    logger.warning("%s", err)
+                    logger.warning("Gemini Vision (%s) error: %s", gemini_model, exc)
+                    errors.append(f"Gemini Vision ({gemini_model}) request failed")
 
     # Automatic fallback to Anthropic Claude Vision if configured in Vercel
     ant_parsed, ant_model, ant_err = await _analyze_with_anthropic_vision(image_bytes, safe_mime, prompt)
@@ -744,12 +744,12 @@ async def _detect_with_roboflow_serverless(
       4. timothy-mathuva/workflows/general-segmentation-api (segmentation + annotated_image for "bee, varroa mite")
     Returns: (merged_detections, source_tag, annotated_image_data_url, last_error)
     """
-    api_key = (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
+    api_key = (os.environ.get("ROBOFLOW_API_KEY") or "").strip()
     if not api_key or "REPLACE" in api_key.upper():
         return [], None, None, None
 
-    workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or os.environ.get("VITE_ROBOFLOW_WORKSPACE") or "").strip()
-    workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
+    workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or "").strip()
+    workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or "").strip()
     primary_model_id = (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip()
     fallback_model_id = (os.environ.get("ROBOFLOW_FALLBACK_MODEL_ID") or "honey_bees_dataset/5").strip()
     varroa_model_id = (os.environ.get("ROBOFLOW_VARROA_MODEL_ID") or "varroa-mite-detec/5").strip()
@@ -1150,16 +1150,17 @@ def register_image_edge_routes(app: FastAPI) -> None:
     @app.get("/api/v1/image/model-status")
     @app.get("/api/v1/image/model-status/")
     @app.get("/api/image/model-status")
-    async def image_model_status():
-        return JSONResponse(content=_load_beehealth_status(), headers=IMAGE_EDGE_CORS_HEADERS)
+    async def image_model_status(request: Request):
+        return JSONResponse(content=_load_beehealth_status(), headers=strict_cors_headers(request))
 
     @app.get("/api/v1/image/models/status")
     @app.get("/api/v1/image/models/status/")
     @app.get("/api/image/models/status")
-    async def vision_models_status():
+    async def vision_models_status(request: Request):
+        cors = strict_cors_headers(request)
         proxied = await _proxy_to_ml_api("/api/v1/image/models/status", method="GET", timeout=8.0)
         if proxied is not None:
-            return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
+            return JSONResponse(content=proxied, headers=cors)
 
         status = _load_beehealth_status()
         has_gemini = bool(_get_gemini_keys())
@@ -1175,13 +1176,14 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 "tta_enabled": True,
                 "classifier_classes": [item["display_name"] for item in BEEHEALTH_TAXONOMY],
             },
-            headers=IMAGE_EDGE_CORS_HEADERS,
+            headers=cors,
         )
 
     @app.get("/api/v1/image/analyses")
     @app.get("/api/v1/image/analyses/")
     @app.get("/api/image/analyses")
     async def list_image_analyses(
+        request: Request,
         hive_id: Optional[str] = None,
         apiary_id: Optional[str] = None,
         limit: int = 8,
@@ -1195,7 +1197,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
         sliced = items[offset : offset + max(1, min(limit, 50))]
         return JSONResponse(
             content={"total": len(items), "items": sliced},
-            headers=IMAGE_EDGE_CORS_HEADERS,
+            headers=strict_cors_headers(request),
         )
 
     @app.post("/api/v1/image/analyze")
@@ -1203,8 +1205,29 @@ def register_image_edge_routes(app: FastAPI) -> None:
     @app.post("/api/image/analyze")
     @app.post("/api/image/analyze/")
     async def analyze_hive_image(request: Request):
+        cors = strict_cors_headers(request)
         started = time.perf_counter()
+        try:
+            from api._security_guards import check_rate_limit  # type: ignore
+        except ImportError:
+            from _security_guards import check_rate_limit  # type: ignore
+
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"image_analyze_ip:{ip}", max_requests=25, window_seconds=900):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Image analysis rate limit reached. Please wait a few minutes."},
+                headers=cors,
+            )
+
         raw_body = await request.body()
+        if len(raw_body) > 12 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded payload exceeds the 12 MB limit."},
+                headers=cors,
+            )
         content_type = request.headers.get("content-type") or ""
         fields, files = _parse_multipart_without_deps(content_type, raw_body)
 
@@ -1213,7 +1236,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"detail": "No image file provided in multipart field 'image'."},
-                headers=IMAGE_EDGE_CORS_HEADERS,
+                headers=cors,
             )
 
         # 1. Forward to dedicated ML Vision microservice if ML_API_URL is configured
@@ -1238,7 +1261,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 },
             )
             del _RECENT_ANALYSES[50:]
-            return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
+            return JSONResponse(content=proxied, headers=cors)
 
         # 2. Run Roboflow Serverless Detection (if ROBOFLOW_API_KEY set) + Gemini Vision in parallel
         _, _, mime_type, image_bytes = image_file
@@ -1369,13 +1392,14 @@ def register_image_edge_routes(app: FastAPI) -> None:
             },
         )
         del _RECENT_ANALYSES[50:]
-        return JSONResponse(content=response_payload, headers=IMAGE_EDGE_CORS_HEADERS)
+        return JSONResponse(content=response_payload, headers=cors)
 
     @app.post("/api/v1/image/classify-crop")
     @app.post("/api/v1/image/classify-crop/")
     @app.post("/api/v1/image/explain-crop")
     @app.post("/api/v1/image/explain-crop/")
     async def classify_or_explain_crop(request: Request):
+        cors = strict_cors_headers(request)
         started = time.perf_counter()
         raw_body = await request.body()
         content_type = request.headers.get("content-type") or ""
@@ -1386,14 +1410,14 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"detail": "No image file provided in multipart field 'image'."},
-                headers=IMAGE_EDGE_CORS_HEADERS,
+                headers=cors,
             )
 
         is_explain = "explain-crop" in request.url.path
         target_path = "/api/v1/image/explain-crop" if is_explain else "/api/v1/image/classify-crop"
         proxied = await _proxy_to_ml_api(target_path, method="POST", fields=fields, files=[image_file])
         if proxied is not None:
-            return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
+            return JSONResponse(content=proxied, headers=cors)
 
         _, _, mime_type, image_bytes = image_file
         parsed, used_model, gemini_err = await _analyze_with_gemini_vision(
@@ -1420,25 +1444,26 @@ def register_image_edge_routes(app: FastAPI) -> None:
         if is_explain:
             payload["heatmap_data_url"] = ""
             payload["explanation_method"] = "Grad-CAM requires ML_API_URL PyTorch backend"
-        return JSONResponse(content=payload, headers=IMAGE_EDGE_CORS_HEADERS)
+        return JSONResponse(content=payload, headers=cors)
 
     @app.post("/api/v1/image/track-sequence")
     @app.post("/api/v1/image/track-sequence/")
     async def track_entrance_sequence(request: Request):
+        cors = strict_cors_headers(request)
         raw_body = await request.body()
         content_type = request.headers.get("content-type") or ""
         fields, files = _parse_multipart_without_deps(content_type, raw_body)
 
         proxied = await _proxy_to_ml_api("/api/v1/image/track-sequence", method="POST", fields=fields, files=files)
         if proxied is not None:
-            return JSONResponse(content=proxied, headers=IMAGE_EDGE_CORS_HEADERS)
+            return JSONResponse(content=proxied, headers=cors)
 
         return JSONResponse(
             status_code=503,
             content={
                 "detail": "Multi-frame entrance tracking requires the dedicated ML Vision microservice (configure ML_API_URL)."
             },
-            headers=IMAGE_EDGE_CORS_HEADERS,
+            headers=cors,
         )
 
     @app.post("/api/v1/image/framesense")
@@ -1451,6 +1476,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
         bounding boxes (normalized 0..1) via Gemini Vision to fuse with on-device
         hexagonal comb-cell dot classification.
         """
+        cors = strict_cors_headers(request)
         started = time.perf_counter()
         raw_body = await request.body()
         content_type = request.headers.get("content-type") or ""
@@ -1461,7 +1487,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"detail": "No image file provided in multipart field 'image'."},
-                headers=IMAGE_EDGE_CORS_HEADERS,
+                headers=cors,
             )
 
         _, _, mime_type, image_bytes = image_file
@@ -1477,7 +1503,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                     "ai_summary": "On-device FrameSense active (set GEMINI_API_KEY in Vercel to enable cloud queen-cell & bee-caste fusion).",
                     "processing_time_ms": int((time.perf_counter() - started) * 1000),
                 },
-                headers=IMAGE_EDGE_CORS_HEADERS,
+                headers=cors,
             )
 
         fs_prompt = (
@@ -1583,7 +1609,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                     "ai_summary": "Cloud AI unavailable — displaying instant on-device FrameSense 4-layer analysis.",
                     "processing_time_ms": elapsed_ms,
                 },
-                headers=IMAGE_EDGE_CORS_HEADERS,
+                headers=cors,
             )
 
         return JSONResponse(
@@ -1596,5 +1622,5 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 "ai_summary": str(parsed.get("ai_summary") or ""),
                 "processing_time_ms": elapsed_ms,
             },
-            headers=IMAGE_EDGE_CORS_HEADERS,
+            headers=cors,
         )

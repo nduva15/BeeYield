@@ -25,7 +25,7 @@ import secrets
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, Optional, Tuple
-from urllib.parse import quote, urlencode
+from urllib.parse import quote, urlencode, urlparse
 
 import httpx
 from fastapi import FastAPI, Request
@@ -33,15 +33,19 @@ from fastapi.responses import JSONResponse
 
 try:
     from api._signup_emails import _dispatch_email, _is_valid_email  # type: ignore
+    from api._security_guards import allowed_cors_origins, check_rate_limit, strict_cors_headers  # type: ignore
 except ImportError:
     from _signup_emails import _dispatch_email, _is_valid_email  # type: ignore
+    from _security_guards import allowed_cors_origins, check_rate_limit, strict_cors_headers  # type: ignore
 
 logger = logging.getLogger("beeyield.email_verification")
 
 VERIFICATION_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://www.beeyield.com",
     "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
 }
 
 TOKEN_TTL_SECONDS = 24 * 60 * 60  # 24 hours
@@ -208,13 +212,23 @@ def verify_verification_token(token: str) -> Tuple[Optional[Dict[str, Any]], Opt
 
 
 def _resolve_public_origin(request: Request, body: Dict[str, Any]) -> str:
-    explicit = str(body.get("origin") or "").strip().rstrip("/")
-    if explicit.startswith("https://") or explicit.startswith("http://localhost") or explicit.startswith("http://127.0.0.1"):
-        return explicit
-    origin = (request.headers.get("origin") or "").strip().rstrip("/")
-    if origin.startswith("https://") or origin.startswith("http://localhost") or origin.startswith("http://127.0.0.1"):
-        return origin
-    return (os.environ.get("PUBLIC_SITE_URL") or "https://www.beeyield.com").strip().rstrip("/")
+    """Restrict email verification link origins strictly to allowlisted hosts (blocks phishing injection)."""
+    allowed = allowed_cors_origins()
+    default_origin = (os.environ.get("PUBLIC_SITE_URL") or "https://www.beeyield.com").strip().rstrip("/")
+    candidates = [
+        str(body.get("origin") or "").strip().rstrip("/"),
+        (request.headers.get("origin") or "").strip().rstrip("/"),
+    ]
+    for candidate in candidates:
+        if not candidate:
+            continue
+        parsed = urlparse(candidate)
+        normalized = f"{parsed.scheme}://{parsed.netloc}".rstrip("/")
+        if parsed.scheme in ("https", "http") and normalized in allowed:
+            if parsed.scheme == "http" and (parsed.hostname or "").lower() not in ("localhost", "127.0.0.1"):
+                continue
+            return normalized
+    return default_origin if default_origin in allowed else "https://www.beeyield.com"
 
 
 def _build_verification_email(
@@ -340,6 +354,12 @@ def register_email_verification_routes(app: FastAPI) -> None:
     @app.post("/api/auth/send-verification")
     @app.post("/api/v1/auth/send-verification")
     async def send_verification_email(request: Request):
+        cors = strict_cors_headers(request)
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"send_verif_ip:{ip}", max_requests=10, window_seconds=900):
+            return JSONResponse(status_code=429, content={"ok": False, "detail": "Too many verification requests."}, headers=cors)
+
         try:
             body = await request.json()
             if not isinstance(body, dict):
@@ -353,7 +373,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=401,
                 content={"ok": False, "detail": "Missing authorization token"},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         backend = _normalize_backend(body.get("backend"))
@@ -363,7 +383,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=200,
                 content={"ok": False, "email_sent": False, "verification_required": False, "provider": "unconfigured"},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         async with httpx.AsyncClient(timeout=12.0) as client:
@@ -378,7 +398,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 return JSONResponse(
                     status_code=401,
                     content={"ok": False, "detail": "Invalid session token"},
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
             user_data = user_resp.json()
             uid = str(user_data.get("id") or "").strip()
@@ -387,7 +407,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 return JSONResponse(
                     status_code=400,
                     content={"ok": False, "detail": "Valid account email required"},
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
             existing_meta = user_data.get("user_metadata") if isinstance(user_data.get("user_metadata"), dict) else {}
@@ -403,7 +423,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 return JSONResponse(
                     status_code=200,
                     content={"ok": False, "email_sent": False, "verification_required": False, "provider": "unconfigured"},
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
             origin = _resolve_public_origin(request, body)
@@ -426,12 +446,18 @@ def register_email_verification_routes(app: FastAPI) -> None:
                     "verification_required": bool(sent and marked_pending),
                     "provider": provider,
                 },
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
     @app.post("/api/auth/resend-verification")
     @app.post("/api/v1/auth/resend-verification")
     async def resend_verification_email(request: Request):
+        cors = strict_cors_headers(request)
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"resend_verif_ip:{ip}", max_requests=10, window_seconds=900):
+            return JSONResponse(status_code=429, content={"ok": False, "detail": "Too many verification requests."}, headers=cors)
+
         try:
             body = await request.json()
             if not isinstance(body, dict):
@@ -444,7 +470,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"ok": False, "detail": "Please provide a valid email address."},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         backend = _normalize_backend(body.get("backend"))
@@ -454,7 +480,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=200,
                 content={"ok": True, "email_sent": False, "provider": "unconfigured"},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         async with httpx.AsyncClient(timeout=12.0) as client:
@@ -467,7 +493,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                         "email_sent": False,
                         "message": "If an unverified account exists for this email, a verification link has been sent.",
                     },
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
             uid = str(user_data.get("id") or "").strip()
@@ -484,7 +510,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                         "email_sent": False,
                         "message": "This email address is already verified. You can sign in now.",
                     },
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
             token = create_verification_token(uid, email, backend, return_to)
@@ -492,7 +518,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 return JSONResponse(
                     status_code=200,
                     content={"ok": True, "email_sent": False, "provider": "unconfigured"},
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
             full_name = (
@@ -516,12 +542,18 @@ def register_email_verification_routes(app: FastAPI) -> None:
                     if sent
                     else "Verification email provider not configured.",
                 },
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
     @app.post("/api/auth/verify-email")
     @app.post("/api/v1/auth/verify-email")
     async def confirm_verification_email(request: Request):
+        cors = strict_cors_headers(request)
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"verify_email_ip:{ip}", max_requests=20, window_seconds=900):
+            return JSONResponse(status_code=429, content={"ok": False, "verified": False, "detail": "Too many verification attempts."}, headers=cors)
+
         try:
             body = await request.json()
             if not isinstance(body, dict):
@@ -535,7 +567,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"ok": False, "verified": False, "detail": err_msg or "Invalid verification link."},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         uid = str(payload["uid"])
@@ -548,7 +580,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=503,
                 content={"ok": False, "verified": False, "detail": "Verification service is temporarily unavailable."},
-                headers=VERIFICATION_CORS_HEADERS,
+                headers=cors,
             )
 
         async with httpx.AsyncClient(timeout=12.0) as client:
@@ -581,7 +613,7 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 return JSONResponse(
                     status_code=500,
                     content={"ok": False, "verified": False, "detail": "Could not activate your account. Please try again."},
-                    headers=VERIFICATION_CORS_HEADERS,
+                    headers=cors,
                 )
 
         return JSONResponse(
@@ -593,5 +625,5 @@ def register_email_verification_routes(app: FastAPI) -> None:
                 "backend": backend,
                 "return_to": return_to,
             },
-            headers=VERIFICATION_CORS_HEADERS,
+            headers=cors,
         )

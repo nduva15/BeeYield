@@ -37,7 +37,7 @@ BeeYield is a full-stack honey traceability and precision pollination platform s
 - Supabase Auth handles registration/login
 - Backend verifies JWT via `get_current_user()` (backend/app/core/security.py)
 - Frontend: `AuthContext` provides `user`, `loading`, `signIn()`, `signOut()`
-- Super admin email hardcoded: `timothynduva349@gmail.com` (src/pages/AdminAuth.tsx)
+- Sole admin identity is configured via server env `ADMIN_EMAIL` (and optional build env `VITE_SUPER_ADMIN_EMAIL`), enforced at API/RLS layers.
 
 ## Development Workflows
 

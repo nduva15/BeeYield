@@ -38,10 +38,17 @@ except ImportError:
 logger = logging.getLogger("beeyield.dashboard_command")
 
 DASHBOARD_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://www.beeyield.com",
     "Access-Control-Allow-Methods": "GET, PUT, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-CSRF-Token",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
 }
+
+try:
+    from api._security_guards import strict_cors_headers as _strict_dash_cors  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers as _strict_dash_cors  # type: ignore
 
 
 def build_dashboard_system_status() -> Dict[str, Any]:
@@ -89,13 +96,14 @@ def build_dashboard_system_status() -> Dict[str, Any]:
 
 
 async def _verify_bearer_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    cors = _strict_dash_cors(request)
     auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
     if not token:
         return None, JSONResponse(
             status_code=401,
             content={"detail": "Authentication required"},
-            headers=DASHBOARD_CORS_HEADERS,
+            headers=cors,
         )
 
     sb_url, sb_anon, sb_service = _beeyield_supabase_creds()
@@ -103,7 +111,7 @@ async def _verify_bearer_user(request: Request) -> Tuple[Optional[Dict[str, Any]
         return None, JSONResponse(
             status_code=503,
             content={"detail": "Supabase auth backend not configured"},
-            headers=DASHBOARD_CORS_HEADERS,
+            headers=cors,
         )
 
     try:
@@ -122,7 +130,7 @@ async def _verify_bearer_user(request: Request) -> Tuple[Optional[Dict[str, Any]
     return None, JSONResponse(
         status_code=401,
         content={"detail": "Invalid or expired user session"},
-        headers=DASHBOARD_CORS_HEADERS,
+        headers=cors,
     )
 
 
@@ -131,12 +139,13 @@ def register_dashboard_command_routes(app: FastAPI) -> None:
 
     @app.get("/api/v1/dashboard/system-status")
     @app.get("/api/dashboard/system-status")
-    async def dashboard_system_status():
-        return JSONResponse(content=build_dashboard_system_status(), headers=DASHBOARD_CORS_HEADERS)
+    async def dashboard_system_status(request: Request):
+        return JSONResponse(content=build_dashboard_system_status(), headers=_strict_dash_cors(request))
 
     @app.get("/api/v1/dashboard/workspace-prefs")
     @app.get("/api/dashboard/workspace-prefs")
     async def get_workspace_prefs(request: Request):
+        cors = _strict_dash_cors(request)
         verified, err = await _verify_bearer_user(request)
         if err or not verified:
             return err
@@ -151,12 +160,13 @@ def register_dashboard_command_routes(app: FastAPI) -> None:
                 "last_active_tab": prefs.get("last_active_tab") or "home",
                 "updated_at": prefs.get("updated_at"),
             },
-            headers=DASHBOARD_CORS_HEADERS,
+            headers=cors,
         )
 
     @app.put("/api/v1/dashboard/workspace-prefs")
     @app.put("/api/dashboard/workspace-prefs")
     async def put_workspace_prefs(request: Request):
+        cors = _strict_dash_cors(request)
         verified, err = await _verify_bearer_user(request)
         if err or not verified:
             return err
@@ -202,17 +212,17 @@ def register_dashboard_command_routes(app: FastAPI) -> None:
                     return JSONResponse(
                         status_code=200,
                         content={"saved_remotely": False, **updated_prefs},
-                        headers=DASHBOARD_CORS_HEADERS,
+                        headers=cors,
                     )
         except Exception as exc:
             logger.warning("Could not persist workspace prefs remotely: %s", exc)
             return JSONResponse(
                 status_code=200,
                 content={"saved_remotely": False, **updated_prefs},
-                headers=DASHBOARD_CORS_HEADERS,
+                headers=cors,
             )
 
         return JSONResponse(
             content={"saved_remotely": True, **updated_prefs},
-            headers=DASHBOARD_CORS_HEADERS,
+            headers=cors,
         )

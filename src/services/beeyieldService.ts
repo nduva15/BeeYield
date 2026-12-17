@@ -6254,7 +6254,7 @@ export const beeyieldService = {
 
   async predictYield(hiveId: string, historicalGdd: number, weightFlux: number): Promise<any> {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:8000");
       const formData = new FormData();
       formData.append("hive_id", hiveId);
       formData.append("historical_gdd", historicalGdd.toString());
@@ -6401,7 +6401,7 @@ export const beeyieldService = {
 
   async getFlightPotential(apiaryId: string): Promise<any> {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:8000");
       const headers = await getAuthHeaders();
       const response = await fetch(`${apiUrl}/api/v1/forage/potential?apiary_id=${apiaryId}`, {
         headers,
@@ -6416,7 +6416,7 @@ export const beeyieldService = {
 
   async getWeatherData(lat: number, lng: number): Promise<any> {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:8000");
       const headers = await getAuthHeaders();
       const response = await fetch(`${apiUrl}/api/v1/forage/weather?lat=${lat}&lng=${lng}`, {
         headers,
@@ -6460,7 +6460,7 @@ export const beeyieldService = {
     selectedHiveIds: string[],
   ): Promise<any> {
     try {
-      const apiUrl = import.meta.env.VITE_API_URL || "http://localhost:8000";
+      const apiUrl = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "" : "http://localhost:8000");
       const headers = await getAuthHeaders();
       const response = await fetch(`${apiUrl}/api/v1/routing/plan`, {
         method: "POST",

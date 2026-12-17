@@ -22,6 +22,7 @@ Provides:
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+import hmac
 import json
 import math
 import os
@@ -34,6 +35,47 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse, PlainTextResponse
+import httpx
+
+try:
+    from api._admin_beeyield import _auth_project_candidates, _is_admin_user_payload, _require_admin_user  # noqa: E402
+    from api._security_guards import strict_cors_headers  # noqa: E402
+except ImportError:
+    from _admin_beeyield import _auth_project_candidates, _is_admin_user_payload, _require_admin_user  # type: ignore # noqa: E402
+    from _security_guards import strict_cors_headers  # type: ignore # noqa: E402
+
+
+async def _verify_bearer_user(request: Request) -> Optional[Dict[str, Any]]:
+    """Verify Supabase JWT from Authorization: Bearer <token>. Returns user dict or None."""
+    auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
+    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if not token:
+        return None
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        for base_url, api_key in _auth_project_candidates():
+            try:
+                resp = await client.get(
+                    f"{base_url}/auth/v1/user",
+                    headers={"apikey": api_key, "Authorization": f"Bearer {token}"},
+                )
+                if resp.status_code == 200:
+                    data = resp.json()
+                    if isinstance(data, dict) and data.get("id"):
+                        return data
+            except Exception:
+                continue
+    return None
+
+
+async def _is_valid_cron_or_admin(request: Request) -> bool:
+    """Allow Vercel Cron (Bearer CRON_SECRET) or sole verified admin JWT."""
+    cron_secret = (os.environ.get("CRON_SECRET") or "").strip()
+    auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
+    token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
+    if cron_secret and token and hmac.compare_digest(token, cron_secret):
+        return True
+    _, err_resp = await _require_admin_user(request)
+    return err_resp is None
 
 
 _FORAGE_CACHE: Dict[str, Dict[str, Any]] = {}
@@ -281,8 +323,8 @@ def _fetch_open_meteo_spatial_heatmap(lat: float, lon: float) -> List[Dict[str, 
 
 
 def _get_cdse_access_token() -> Tuple[Optional[str], Optional[str]]:
-    client_id = (os.environ.get("CDSE_CLIENT_ID") or os.environ.get("VITE_CDSE_CLIENT_ID") or "").strip()
-    client_secret = (os.environ.get("CDSE_CLIENT_SECRET") or os.environ.get("VITE_CDSE_CLIENT_SECRET") or "").strip()
+    client_id = (os.environ.get("CDSE_CLIENT_ID") or "").strip()
+    client_secret = (os.environ.get("CDSE_CLIENT_SECRET") or "").strip()
     if not client_id or not client_secret:
         return None, "missing_env_vars"
     now = time.time()
@@ -639,13 +681,25 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
     @app.post("/api/v1/ceba/training/ingest")
     async def ingest_ceba_hourly_training(request: Request):
+        cors = strict_cors_headers(request)
+        auth_user = await _verify_bearer_user(request)
+        if not auth_user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+
         try:
             body = await request.json()
         except Exception:
-            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"})
+            return JSONResponse(status_code=400, content={"error": "Invalid JSON body"}, headers=cors)
+        if not isinstance(body, dict):
+            return JSONResponse(status_code=400, content={"error": "JSON object required"}, headers=cors)
 
-        user_id = str(body.get("user_id") or "").strip()
-        user_email = str(body.get("user_email") or "").strip()
+        is_admin = _is_admin_user_payload(auth_user)
+        user_id = str(body.get("user_id") or auth_user["id"]).strip() if is_admin else str(auth_user["id"]).strip()
+        user_email = (
+            str(body.get("user_email") or auth_user.get("email") or "").strip()
+            if is_admin
+            else str(auth_user.get("email") or body.get("user_email") or "").strip()
+        )
         apiary_id = str(body.get("apiary_id") or body.get("apiary_name") or "default").strip()
         apiary_name = str(body.get("apiary_name") or "").strip()
         report_date = str(body.get("report_date") or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()[:10]
@@ -755,18 +809,23 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "ceba_training_status": trained_model.get("training_status"),
                 "sensors_connected": False,
             },
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.get("/api/v1/ceba/training/export")
-    async def export_ceba_training_dataset(format: str = "jsonl", limit: int = 500):
-        """Export queued per-user hourly data points as JSONL or JSON for CEBA AI training."""
+    async def export_ceba_training_dataset(request: Request, format: str = "jsonl", limit: int = 500):
+        """Export queued per-user hourly data points as JSONL or JSON for CEBA AI training (sole admin only)."""
+        cors = strict_cors_headers(request)
+        _, err_resp = await _require_admin_user(request)
+        if err_resp is not None:
+            return err_resp
+
         cap = max(1, min(2000, limit))
         rows = list(_CEBA_TRAINING_INDEX.values())[-cap:]
         if format.lower() == "json":
             return JSONResponse(
                 content={"count": len(rows), "sensors_connected": False, "records": rows},
-                headers={"Access-Control-Allow-Origin": "*"},
+                headers=cors,
             )
         lines = []
         for r in rows:
@@ -790,7 +849,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             content="\n".join(lines),
             media_type="application/x-ndjson",
             headers={
-                "Access-Control-Allow-Origin": "*",
+                **cors,
                 "Content-Disposition": 'attachment; filename="ceba-hourly-training-datapoints.jsonl"',
             },
         )
@@ -912,14 +971,14 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
     @app.get("/api/v1/admin/daily-datapoints-summary")
     async def get_admin_daily_datapoints_summary(request: Request):
-        from api._admin_beeyield import _require_admin_user
+        cors = strict_cors_headers(request)
         _, err_resp = await _require_admin_user(request)
         if err_resp is not None:
             return err_resp
         summary = _compute_combined_daily_summary()
         return JSONResponse(
             content=summary,
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.get("/api/v1/public/daily-datapoints")
@@ -944,14 +1003,14 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         )
 
     @app.api_route("/api/v1/ceba/training/daily-sync", methods=["GET", "POST"])
-    async def run_daily_ceba_training_sync():
+    async def run_daily_ceba_training_sync(request: Request):
         """
         Automated Daily CEBA AI Training Cron (scheduled daily at 05:00 UTC in vercel.json).
-        Reads every registered user's apiaries & hives from Supabase, fetches live weather
-        + Copernicus Sentinel-2 L2A satellite indices per real GPS coordinate, records
-        per-hive hourly data points, and persists daily reports + CEBA training queue rows.
-        Strictly zero fabricated GPS or IoT sensor data.
+        Requires CRON_SECRET Bearer token or verified sole-admin JWT (returns 404 otherwise).
         """
+        cors = strict_cors_headers(request)
+        if not await _is_valid_cron_or_admin(request):
+            return JSONResponse(status_code=404, content={"error": "Not found"}, headers=cors)
         sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
         sb_key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
         today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -967,7 +1026,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     "daily_datapoints_recorded": 0,
                     "sensors_connected": False,
                 },
-                headers={"Access-Control-Allow-Origin": "*"},
+                headers=cors,
             )
 
         sb_get_headers = {
@@ -1233,15 +1292,21 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "training_mode": "automatic_per_user_zero_upload",
                 "sensors_connected": False,
             },
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.post("/api/v1/ceba/training/train-now")
     async def train_ceba_ai_now(request: Request):
         """
         Directly train CEBA AI from per-user live data points without any manual file upload.
-        Optionally accepts {"user_id": "..."} to train a single user, or trains all active users.
+        Authenticated users can train their own model; only sole admin can batch-train all users.
         """
+        cors = strict_cors_headers(request)
+        auth_user = await _verify_bearer_user(request)
+        if not auth_user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+
+        is_admin = _is_admin_user_payload(auth_user)
         target_uid: Optional[str] = None
         try:
             body = await request.json()
@@ -1249,6 +1314,9 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 target_uid = str(body["user_id"]).strip()
         except Exception:
             target_uid = None
+
+        if not is_admin:
+            target_uid = str(auth_user["id"]).strip()
 
         user_ids = [target_uid] if target_uid else sorted(
             {str(v.get("user_id")) for v in _CEBA_TRAINING_INDEX.values() if v.get("user_id")}
@@ -1264,29 +1332,38 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "models": trained_models,
                 "sensors_connected": False,
             },
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.get("/api/v1/ceba/trained-profile")
-    async def get_ceba_trained_profile(user_id: str):
-        """Return the live per-user trained CEBA AI pollination & foraging model."""
+    async def get_ceba_trained_profile(request: Request, user_id: str):
+        """Return the live per-user trained CEBA AI pollination & foraging model (owner or sole admin only)."""
+        cors = strict_cors_headers(request)
+        auth_user = await _verify_bearer_user(request)
+        if not auth_user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+
         uid = user_id.strip()
         if not uid:
-            return JSONResponse(status_code=400, content={"error": "user_id is required"})
+            return JSONResponse(status_code=400, content={"error": "user_id is required"}, headers=cors)
+        if uid != str(auth_user["id"]).strip() and not _is_admin_user_payload(auth_user):
+            return JSONResponse(status_code=403, content={"error": "Forbidden"}, headers=cors)
+
         model = _CEBA_TRAINED_MODELS.get(uid) or _train_ceba_model_for_user(uid)
         return JSONResponse(
             content=model,
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.get("/api/v1/ceba/training/reports")
     async def get_ceba_training_reports(request: Request):
         """
         Return full CEBA AI Training Proof & Per-User Training Reports.
-        Strictly verified server-side via JWT for sole admin (timothynduva349@gmail.com).
+        Strictly verified server-side via JWT for sole admin only.
         Returns 404 Not Found for any unauthorized caller.
         """
-        from api._admin_beeyield import _require_admin_user, _allowed_admin_emails
+        from api._admin_beeyield import _allowed_admin_emails
+        cors = strict_cors_headers(request)
         _, err_resp = await _require_admin_user(request)
         if err_resp is not None:
             return err_resp
@@ -1327,18 +1404,25 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "user_reports": user_reports,
                 "sensors_connected": False,
             },
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )
 
     @app.get("/api/v1/ceba/user-day-datapoints")
-    async def get_ceba_user_day_datapoints(user_id: str, date: str = ""):
+    async def get_ceba_user_day_datapoints(request: Request, user_id: str, date: str = ""):
         """
         Strictly per-user lookup of recorded daily & hourly data points for a specific date (YYYY-MM-DD),
-        so CEBA AI can accurately describe that user's data points for any requested day without cross-user leakage.
+        verified via JWT so a caller can only inspect their own records (or sole admin).
         """
+        cors = strict_cors_headers(request)
+        auth_user = await _verify_bearer_user(request)
+        if not auth_user:
+            return JSONResponse(status_code=401, content={"error": "Authentication required"}, headers=cors)
+
         uid = (user_id or "").strip()
         if not uid:
-            return JSONResponse(status_code=400, content={"error": "user_id is required"})
+            return JSONResponse(status_code=400, content={"error": "user_id is required"}, headers=cors)
+        if uid != str(auth_user["id"]).strip() and not _is_admin_user_payload(auth_user):
+            return JSONResponse(status_code=403, content={"error": "Forbidden"}, headers=cors)
         target_date = (date or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()[:10]
 
         sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
@@ -1410,5 +1494,5 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "hourly_samples": hourly_samples,
                 "sensors_connected": False,
             },
-            headers={"Access-Control-Allow-Origin": "*"},
+            headers=cors,
         )

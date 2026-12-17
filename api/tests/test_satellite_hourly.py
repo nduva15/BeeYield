@@ -6,9 +6,13 @@ Unit & Integration Tests for PRD-08 & PRD-09 Per-Hive Satellite Forage,
 from __future__ import annotations
 
 import json
-from fastapi import FastAPI
+from typing import Any, Dict, Optional
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
+import api._admin_beeyield as admin_mod
+import api._satellite_hourly as sat_mod
 from api._satellite_hourly import (
     _CEBA_TRAINING_INDEX,
     _FORAGE_CACHE,
@@ -40,8 +44,28 @@ def test_spatial_grid_and_circle_polygon_geometry() -> None:
     assert ring[0] == ring[-1]
 
 
-def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
+def test_ceba_training_ingest_dedup_export_and_admin_summary(monkeypatch) -> None:
     client = _make_client()
+    current_user: Dict[str, Any] = {
+        "id": "user-001",
+        "email": "farmer@beeyield.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+    }
+
+    async def _fake_bearer(request: Request) -> Optional[Dict[str, Any]]:
+        if (request.headers.get("Authorization") or "").startswith("Bearer "):
+            return current_user
+        return None
+
+    async def _fake_admin(request: Request):
+        if request.headers.get("X-Test-Admin") == "1":
+            return {"id": "admin-001", "email": "timothynduva349@gmail.com"}, None
+        return None, JSONResponse(status_code=404, content={"error": "Not found"})
+
+    monkeypatch.setattr(sat_mod, "_verify_bearer_user", _fake_bearer)
+    monkeypatch.setattr(sat_mod, "_require_admin_user", _fake_admin)
+    monkeypatch.setattr(admin_mod, "_require_admin_user", _fake_admin)
+
     payload = {
         "user_id": "user-001",
         "user_email": "farmer@beeyield.com",
@@ -72,14 +96,23 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
         ],
     }
 
-    r_ingest = client.post("/api/v1/ceba/training/ingest", json=payload)
+    # Unauthenticated protected calls MUST be rejected
+    assert client.post("/api/v1/ceba/training/ingest", json=payload).status_code == 401
+    assert client.post("/api/v1/ceba/training/train-now", json={"user_id": "user-001"}).status_code == 401
+    assert client.get("/api/v1/ceba/trained-profile?user_id=user-001").status_code == 401
+    assert client.get("/api/v1/ceba/user-day-datapoints?user_id=user-001").status_code == 401
+    assert client.get("/api/v1/ceba/training/export?format=jsonl&limit=10").status_code == 404
+    assert client.post("/api/v1/ceba/training/daily-sync").status_code == 404
+
+    auth_headers = {"Authorization": "Bearer valid-user-token"}
+    r_ingest = client.post("/api/v1/ceba/training/ingest", json=payload, headers=auth_headers)
     assert r_ingest.status_code == 200
     body = r_ingest.json()
     assert body["user_total_queued"] == 1
     assert body["sensors_connected"] is False
 
-    # JSONL export format
-    r_export = client.get("/api/v1/ceba/training/export?format=jsonl&limit=10")
+    # JSONL export format (authorized sole admin)
+    r_export = client.get("/api/v1/ceba/training/export?format=jsonl&limit=10", headers={"X-Test-Admin": "1"})
     assert r_export.status_code == 200
     lines = [ln for ln in r_export.text.strip().splitlines() if ln]
     assert len(lines) == 1
@@ -100,20 +133,24 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
     assert pub["sensors_connected"] is False
     assert "users" not in pub
 
-    # Direct per-user CEBA AI training (zero manual upload)
-    r_train = client.post("/api/v1/ceba/training/train-now", json={"user_id": "user-001"})
+    # Direct per-user CEBA AI training (authenticated owner)
+    r_train = client.post("/api/v1/ceba/training/train-now", json={"user_id": "user-001"}, headers=auth_headers)
     assert r_train.status_code == 200
     tr = r_train.json()
     assert tr["status"] == "ceba_ai_trained"
     assert tr["users_trained"] == 1
     assert tr["training_mode"] == "automatic_per_user_zero_upload"
 
-    r_prof = client.get("/api/v1/ceba/trained-profile?user_id=user-001")
+    r_prof = client.get("/api/v1/ceba/trained-profile?user_id=user-001", headers=auth_headers)
     assert r_prof.status_code == 200
     prof = r_prof.json()
     assert prof["training_status"] == "trained"
     assert prof["trained_samples"] == 1
     assert prof["sensors_connected"] is False
+
+    # Cross-user IDOR attempt MUST return 403
+    assert client.get("/api/v1/ceba/trained-profile?user_id=other-victim", headers=auth_headers).status_code == 403
+    assert client.get("/api/v1/ceba/user-day-datapoints?user_id=other-victim", headers=auth_headers).status_code == 403
 
 
 def test_invalid_coordinates_rejected() -> None:
@@ -122,8 +159,17 @@ def test_invalid_coordinates_rejected() -> None:
     assert r.status_code == 400
 
 
-def test_per_hive_multiplication_for_184_hives() -> None:
+def test_per_hive_multiplication_for_184_hives(monkeypatch) -> None:
     client = _make_client()
+
+    async def _fake_bearer(request: Request) -> Optional[Dict[str, Any]]:
+        if (request.headers.get("Authorization") or "").startswith("Bearer "):
+            return {"id": "timothy-184", "email": "timothy@beeyield.com"}
+        return None
+
+    monkeypatch.setattr(sat_mod, "_verify_bearer_user", _fake_bearer)
+    auth_headers = {"Authorization": "Bearer timothy-token"}
+
     # 184 hives × 24 hours = 4,416 hive-hours × 48 live variables = 211,968 daily data points
     payload = {
         "user_id": "timothy-184",
@@ -148,7 +194,7 @@ def test_per_hive_multiplication_for_184_hives() -> None:
             }
         ],
     }
-    r = client.post("/api/v1/ceba/training/ingest", json=payload)
+    r = client.post("/api/v1/ceba/training/ingest", json=payload, headers=auth_headers)
     assert r.status_code == 200
     body = r.json()
     assert body["hives_tracked"] == 184
@@ -187,17 +233,23 @@ def test_per_hive_multiplication_for_184_hives() -> None:
         "email_confirmed_at": "2026-12-17T00:00:00Z",
     }) is True
 
-    # Per-user specific-day lookup strictly isolates to requested user_id
-    r_day = client.get("/api/v1/ceba/user-day-datapoints?user_id=timothy-184&date=2026-12-17")
+    # Per-user specific-day lookup strictly isolates to requested user_id (authenticated owner)
+    r_day = client.get(
+        "/api/v1/ceba/user-day-datapoints?user_id=timothy-184&date=2026-12-17",
+        headers=auth_headers,
+    )
     assert r_day.status_code == 200
     day_data = r_day.json()
     assert day_data["user_id"] == "timothy-184"
     assert day_data["found"] is True
     assert day_data["sensors_connected"] is False
 
-    r_other = client.get("/api/v1/ceba/user-day-datapoints?user_id=other-user-999&date=2026-12-17")
-    assert r_other.status_code == 200
-    assert r_other.json()["found"] is False
+    # Accessing another user's daily datapoints MUST return 403
+    r_other = client.get(
+        "/api/v1/ceba/user-day-datapoints?user_id=other-user-999&date=2026-12-17",
+        headers=auth_headers,
+    )
+    assert r_other.status_code == 403
 
 
 def test_security_guards_cors_rate_limit_and_audit_sanitization() -> None:

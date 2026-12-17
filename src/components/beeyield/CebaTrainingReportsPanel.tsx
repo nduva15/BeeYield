@@ -102,8 +102,26 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     setTrainingNow(true);
     setError(null);
     try {
-      await fetch("/api/v1/ceba/training/daily-sync", { method: "POST" });
-      await fetch("/api/v1/ceba/training/train-now", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({}) });
+      let token = "";
+      for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
+        try {
+          const sessionResp = await (client as any)?.auth?.getSession?.();
+          const accessToken = sessionResp?.data?.session?.access_token;
+          if (accessToken) {
+            token = accessToken;
+            break;
+          }
+        } catch {
+          // try next client
+        }
+      }
+      const authHeaders: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
+      await fetch("/api/v1/ceba/training/daily-sync", { method: "POST", headers: authHeaders });
+      await fetch("/api/v1/ceba/training/train-now", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", ...authHeaders },
+        body: JSON.stringify({}),
+      });
       await fetchReport();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Training trigger failed");
@@ -139,7 +157,7 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
               {report?.status === "trained_and_active" ? "Trained & Active" : "Ready"}
             </span>
             <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/10 border border-amber-500/25 px-2 py-0.5 text-[10px] font-semibold text-amber-800 dark:text-amber-300">
-              <ShieldCheck className="w-3 h-3" /> Authorized: timothynduva349@gmail.com
+              <ShieldCheck className="w-3 h-3" /> Authorized: Sole Admin
             </span>
           </div>
           <p className="text-xs text-muted-foreground flex items-center gap-1.5 flex-wrap">

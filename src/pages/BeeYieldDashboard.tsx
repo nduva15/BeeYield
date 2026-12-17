@@ -145,7 +145,7 @@ const BeeYieldDashboard: React.FC = () => {
 
     const pendingOnboarding = React.useMemo(
         () => getBeeYieldPendingOnboarding(effectiveEmail),
-        [effectiveEmail, onboardingFinishedLocally]
+        [effectiveEmail]
     );
 
     // 6-step new-user onboarding sequence:
@@ -221,9 +221,7 @@ const BeeYieldDashboard: React.FC = () => {
         const message = searchParams.get('message');
         const action = searchParams.get('action');
         const resolved = tab ? resolveCanonicalTab(tab) : (isDirectAiRoute ? 'assistant' : 'home');
-        if (resolved !== activeTab) {
-            setActiveTab(resolved);
-        }
+        setActiveTab((prev) => (prev === resolved ? prev : resolved));
         if (message || action) {
             setViewParams({ message: message || undefined, action: action || undefined });
         }
@@ -426,7 +424,7 @@ const BeeYieldDashboard: React.FC = () => {
 
     if (authLoading) return <BeeYieldPageShell className="bg-background flex flex-col items-center justify-center gap-4 p-0 md:p-0 -m-4 md:-m-6"><img src="/logo.png" alt="Loading..." className="h-16 w-auto animate-pulse" /></BeeYieldPageShell>;
 
-    const isBeeYieldActive = Boolean(effectiveUser) || !!user?.user_metadata?.beeyield_active || ['info@beeyield.com', 'timothy@beeyield.com', 'timothynduva349@gmail.com', SUPER_ADMIN_EMAIL.toLowerCase()].includes(effectiveEmail?.toLowerCase() || '') || !!beeyieldUser;
+    const isBeeYieldActive = Boolean(effectiveUser) || !!user?.user_metadata?.beeyield_active || (Boolean(effectiveEmail) && effectiveEmail.toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase()) || !!beeyieldUser;
 
     if (!effectiveUser || !isBeeYieldActive) {
         return (

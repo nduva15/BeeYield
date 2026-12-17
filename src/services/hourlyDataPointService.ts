@@ -11,7 +11,21 @@
  */
 
 import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield, supabaseCEBA } from "@/lib/supabase";
 import { type LiveWeatherData } from "@/services/weatherService";
+
+async function getActiveBearerToken(): Promise<string> {
+  for (const client of [supabaseBeeYield, supabaseCEBA, supabase]) {
+    try {
+      const sessionResp = await (client as any)?.auth?.getSession?.();
+      const token = sessionResp?.data?.session?.access_token;
+      if (token) return String(token);
+    } catch {
+      // try next client
+    }
+  }
+  return "";
+}
 import { CEBA_NOTIS_EVENT, type CebaNotification } from "@/services/cebaDailyBriefingService";
 import { computeRealisticFlightEnvelope } from "@/lib/flightAnomalyEngine";
 
@@ -943,9 +957,13 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
   if (shouldNetworkSync) {
     _lastSyncTsByKey.set(syncKey, Date.now());
     try {
+      const bearerToken = await getActiveBearerToken();
       const ingestRes = await fetch("/api/v1/ceba/training/ingest", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+      },
       body: JSON.stringify({
         user_id: params.userId,
         user_email: params.userEmail,
@@ -1395,9 +1413,13 @@ export async function triggerDirectCebaTraining(userId?: string): Promise<{
   models: ServerCebaTrainedModel[];
 }> {
   try {
+    const bearerToken = await getActiveBearerToken();
     const res = await fetch("/api/v1/ceba/training/train-now", {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: {
+        "Content-Type": "application/json",
+        ...(bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {}),
+      },
       body: JSON.stringify(userId ? { user_id: userId } : {}),
     });
     if (res.ok) {
@@ -1429,7 +1451,10 @@ export async function triggerDirectCebaTraining(userId?: string): Promise<{
 export async function fetchCebaTrainedProfile(userId: string): Promise<ServerCebaTrainedModel | null> {
   if (!userId) return null;
   try {
-    const res = await fetch(`/api/v1/ceba/trained-profile?user_id=${encodeURIComponent(userId)}`);
+    const bearerToken = await getActiveBearerToken();
+    const res = await fetch(`/api/v1/ceba/trained-profile?user_id=${encodeURIComponent(userId)}`, {
+      headers: bearerToken ? { Authorization: `Bearer ${bearerToken}` } : {},
+    });
     if (res.ok) {
       const model = (await res.json()) as ServerCebaTrainedModel;
       if (typeof window !== "undefined" && model?.user_id) {

@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import beeyieldService from "@/services/beeyieldService";
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
+import { sanitizeHtml } from "@/lib/sanitizeHtml";
 
 interface Job {
   id: string;
@@ -176,7 +177,7 @@ const Careers = () => {
 
                 <Card className="border-none shadow-sm bg-card/50">
                   <CardContent className="p-8 prose prose-gray max-w-none">
-                    <div dangerouslySetInnerHTML={{ __html: selectedJob.description_html }} />
+                    <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(selectedJob.description_html || "") }} />
 
                     {!selectedJob.description_html && (
                       <div className="space-y-6">

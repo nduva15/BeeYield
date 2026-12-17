@@ -26,10 +26,20 @@ from fastapi.responses import JSONResponse
 logger = logging.getLogger("beeyield.vercel_admin")
 
 ADMIN_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
+    "Access-Control-Allow-Origin": "https://www.beeyield.com",
     "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    "Access-Control-Allow-Headers": "Authorization, Content-Type, X-CSRF-Token",
+    "Access-Control-Allow-Credentials": "true",
+    "Vary": "Origin",
 }
+
+
+def _admin_cors(request: Optional[Request] = None) -> Dict[str, str]:
+    try:
+        from api._security_guards import strict_cors_headers  # type: ignore
+    except ImportError:
+        from _security_guards import strict_cors_headers  # type: ignore
+    return strict_cors_headers(request)
 
 SOLE_ADMIN_EMAIL = (
     os.environ.get("ADMIN_EMAIL")
@@ -121,6 +131,7 @@ def _is_admin_user_payload(user_data: Dict[str, Any]) -> bool:
 
 
 async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    cors = _admin_cors(request)
     auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
     if not token:
@@ -128,7 +139,7 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
         return None, JSONResponse(
             status_code=404,
             content={"error": "Not found"},
-            headers=ADMIN_CORS_HEADERS,
+            headers=cors,
         )
 
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -146,7 +157,7 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
                         return None, JSONResponse(
                             status_code=404,
                             content={"error": "Not found"},
-                            headers=ADMIN_CORS_HEADERS,
+                            headers=cors,
                         )
             except Exception as exc:
                 logger.warning("Admin auth check failed against %s: %s", base_url, exc)
@@ -155,7 +166,7 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
     return None, JSONResponse(
         status_code=404,
         content={"error": "Not found"},
-        headers=ADMIN_CORS_HEADERS,
+        headers=cors,
     )
 
 
@@ -849,7 +860,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot, headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/dashboard-stats")
     async def admin_dashboard_stats(request: Request):
@@ -857,7 +868,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["stats"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["stats"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/users")
     @app.get("/api/v1/admin/accounts")
@@ -866,7 +877,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["users"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["users"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/accounts/stats")
     async def admin_account_stats(request: Request):
@@ -888,7 +899,7 @@ def register_admin_routes(app: FastAPI) -> None:
                 },
                 "occupation_counts": occ,
             },
-            headers=ADMIN_CORS_HEADERS,
+            headers=_admin_cors(request),
         )
 
     @app.get("/api/v1/admin/farmers")
@@ -897,7 +908,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["farmers"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["farmers"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/apiaries")
     async def admin_list_apiaries(request: Request):
@@ -905,7 +916,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["apiaries"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["apiaries"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/hives")
     async def admin_list_hives(request: Request):
@@ -913,7 +924,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["hives"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["hives"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/harvests")
     async def admin_list_harvests(request: Request):
@@ -921,7 +932,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["harvests"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["harvests"], headers=_admin_cors(request))
 
     @app.get("/api/v1/admin/batches")
     async def admin_list_batches(request: Request):
@@ -929,7 +940,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         snapshot = await fetch_beeyield_admin_snapshot()
-        return JSONResponse(content=snapshot["batches"], headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(content=snapshot["batches"], headers=_admin_cors(request))
 
     @app.post("/api/v1/admin/sync-all")
     async def admin_sync_all(request: Request):
@@ -939,7 +950,7 @@ def register_admin_routes(app: FastAPI) -> None:
         snapshot = await fetch_beeyield_admin_snapshot()
         return JSONResponse(
             content={"status": "synced", "synced_at": snapshot.get("synced_at"), "stats": snapshot["stats"]},
-            headers=ADMIN_CORS_HEADERS,
+            headers=_admin_cors(request),
         )
 
     # ============== ADMIN FARMERS / PARTNERS WRITE ROUTES ==============
@@ -951,7 +962,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _create_admin_farmer(body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/farmers/{farmer_id}")
     @app.put("/api/v1/admin/farmers/{farmer_id}/")
@@ -963,7 +974,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _update_admin_farmer(farmer_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/farmers/{farmer_id}")
     @app.delete("/api/v1/admin/farmers/{farmer_id}/")
@@ -972,7 +983,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _delete_admin_farmer(farmer_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     # ============== ADMIN USERS / ACCOUNTS WRITE ROUTES ==============
     @app.post("/api/v1/admin/users")
@@ -983,7 +994,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _create_admin_user(body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/users/{user_id}")
     @app.put("/api/v1/admin/users/{user_id}/")
@@ -995,7 +1006,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _update_admin_user(user_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/users/{user_id}/role")
     @app.patch("/api/v1/admin/users/{user_id}/role")
@@ -1006,7 +1017,7 @@ def register_admin_routes(app: FastAPI) -> None:
         body = await _parse_json_body(request)
         role_val = str(body.get("role") or "user").strip()
         status_code, payload = await _update_admin_user(user_id, {"role": role_val})
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/users/{user_id}")
     @app.delete("/api/v1/admin/users/{user_id}/")
@@ -1015,7 +1026,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _delete_admin_user(user_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     # ============== ADMIN APIARIES / HIVES / HARVESTS / BATCHES WRITE ROUTES ==============
     @app.post("/api/v1/admin/apiaries")
@@ -1026,7 +1037,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_create("apiaries", body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/apiaries/{item_id}")
     @app.put("/api/v1/admin/apiaries/{item_id}/")
@@ -1038,7 +1049,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_update("apiaries", item_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/apiaries/{item_id}")
     @app.delete("/api/v1/admin/apiaries/{item_id}/")
@@ -1047,7 +1058,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _admin_table_delete("apiaries", item_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.post("/api/v1/admin/hives")
     @app.post("/api/v1/admin/hives/")
@@ -1057,7 +1068,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_create("hives", body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/hives/{item_id}")
     @app.put("/api/v1/admin/hives/{item_id}/")
@@ -1069,7 +1080,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_update("hives", item_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/hives/{item_id}")
     @app.delete("/api/v1/admin/hives/{item_id}/")
@@ -1078,7 +1089,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _admin_table_delete("hives", item_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.post("/api/v1/admin/harvests")
     @app.post("/api/v1/admin/harvests/")
@@ -1088,7 +1099,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_create("harvests", body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/harvests/{item_id}")
     @app.put("/api/v1/admin/harvests/{item_id}/")
@@ -1100,7 +1111,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_update("harvests", item_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/harvests/{item_id}")
     @app.delete("/api/v1/admin/harvests/{item_id}/")
@@ -1109,7 +1120,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _admin_table_delete("harvests", item_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.post("/api/v1/admin/batches")
     @app.post("/api/v1/admin/batches/")
@@ -1119,7 +1130,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_create("honey_batches", body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.put("/api/v1/admin/batches/{item_id}")
     @app.put("/api/v1/admin/batches/{item_id}/")
@@ -1131,7 +1142,7 @@ def register_admin_routes(app: FastAPI) -> None:
             return err
         body = await _parse_json_body(request)
         status_code, payload = await _admin_table_update("honey_batches", item_id, body)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
     @app.delete("/api/v1/admin/batches/{item_id}")
     @app.delete("/api/v1/admin/batches/{item_id}/")
@@ -1140,7 +1151,7 @@ def register_admin_routes(app: FastAPI) -> None:
         if err:
             return err
         status_code, payload = await _admin_table_delete("honey_batches", item_id)
-        return JSONResponse(status_code=status_code, content=payload, headers=ADMIN_CORS_HEADERS)
+        return JSONResponse(status_code=status_code, content=payload, headers=_admin_cors(request))
 
 
 async def _parse_json_body(request: Request) -> Dict[str, Any]:
@@ -1262,7 +1273,8 @@ async def _admin_table_create(table: str, body: Dict[str, Any]) -> Tuple[int, An
             client, "POST", f"{base_url}/rest/v1/{table}", service_key, payload
         )
         if status >= 400:
-            return status, {"detail": f"Failed to create {table} record", "error": data}
+            logger.warning("Admin create %s failed (%s): %s", table, status, data)
+            return status, {"detail": f"Failed to create {table} record"}
         if isinstance(data, list) and data:
             return 200, data[0]
         return 200, data
@@ -1284,7 +1296,8 @@ async def _admin_table_update(table: str, item_id: str, body: Dict[str, Any]) ->
             client, "PATCH", f"{base_url}/rest/v1/{table}?id=eq.{safe_id}", service_key, payload
         )
         if status >= 400:
-            return status, {"detail": f"Failed to update {table} record", "error": data}
+            logger.warning("Admin update %s/%s failed (%s): %s", table, item_id, status, data)
+            return status, {"detail": f"Failed to update {table} record"}
         if isinstance(data, list) and data:
             return 200, data[0]
         return 200, {"id": item_id, **payload}
@@ -1303,7 +1316,8 @@ async def _admin_table_delete(table: str, item_id: str) -> Tuple[int, Any]:
             headers=_service_headers(service_key, prefer="return=minimal"),
         )
         if resp.status_code >= 400:
-            return resp.status_code, {"detail": f"Failed to delete {table} record", "error": _parse_response_payload(resp)}
+            logger.warning("Admin delete %s/%s failed (%s): %s", table, item_id, resp.status_code, _parse_response_payload(resp))
+            return resp.status_code, {"detail": f"Failed to delete {table} record"}
         return 200, {"success": True, "id": item_id}
 
 
@@ -1341,7 +1355,8 @@ async def _create_admin_farmer(body: Dict[str, Any]) -> Tuple[int, Any]:
             client, "POST", f"{base_url}/rest/v1/farmers", service_key, farmer_payload
         )
         if status >= 400:
-            return status, {"detail": "Failed to register farmer", "error": data}
+            logger.warning("Admin farmer registration failed (%s): %s", status, data)
+            return status, {"detail": "Failed to register farmer"}
         if isinstance(data, list) and data:
             return 200, data[0]
         return 200, data
@@ -1627,9 +1642,10 @@ async def _update_admin_farmer(farmer_id: str, body: Dict[str, Any]) -> Tuple[in
             merged["full_name"] = full_name
         return 200, merged
 
+    if errors:
+        logger.warning("Admin farmer update errors for %s: %s", farmer_id, errors)
     return 400, {
         "detail": "Failed to update farmer profile",
-        "errors": errors or ["No matching profile or farmer record found"],
     }
 
 
@@ -1688,7 +1704,8 @@ async def _create_admin_user(body: Dict[str, Any]) -> Tuple[int, Any]:
         )
         data = _parse_response_payload(resp)
         if resp.status_code >= 400:
-            return resp.status_code, {"detail": "Failed to create user", "error": data}
+            logger.warning("Admin user creation failed (%s): %s", resp.status_code, data)
+            return resp.status_code, {"detail": "Failed to create user"}
 
         uid = data.get("id") if isinstance(data, dict) else None
         if uid:
@@ -1791,5 +1808,6 @@ async def _delete_admin_user(user_id: str) -> Tuple[int, Any]:
             headers=_service_headers(service_key, prefer="return=minimal"),
         )
         if resp.status_code >= 400 and resp.status_code != 404:
-            return resp.status_code, {"detail": "Failed to delete user", "error": _parse_response_payload(resp)}
+            logger.warning("Admin user deletion failed (%s): %s", resp.status_code, _parse_response_payload(resp))
+            return resp.status_code, {"detail": "Failed to delete user"}
         return 200, {"success": True, "id": user_id}

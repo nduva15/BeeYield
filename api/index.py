@@ -1,10 +1,14 @@
 import uuid
 from datetime import datetime, timezone
+import logging
 import sys
 import os
 import json
 import asyncio
 import re
+from urllib.parse import quote
+
+logger = logging.getLogger("beeyield.api")
 
 # Add backend directory to Python path for imports
 # On Vercel, the directory structure is preserved relative to the root
@@ -19,6 +23,34 @@ load_dotenv()  # Also load from root .env
 from fastapi import FastAPI, Request  # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 from fastapi.responses import JSONResponse, Response  # noqa: E402
+
+try:
+    from api._security_guards import (  # noqa: E402
+        allowed_cors_origins,
+        check_rate_limit,
+        log_security_audit_event,
+        strict_cors_headers,
+    )
+except ImportError:
+    from _security_guards import (  # type: ignore # noqa: E402
+        allowed_cors_origins,
+        check_rate_limit,
+        log_security_audit_event,
+        strict_cors_headers,
+    )
+
+try:
+    from api._stripe_checkout import HONEY_STRIPE_CATALOG  # noqa: E402
+except ImportError:
+    from _stripe_checkout import HONEY_STRIPE_CATALOG  # type: ignore # noqa: E402
+
+
+def _get_client_ip(request: Request) -> str:
+    fwd = (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+    if fwd:
+        return fwd
+    return (request.client.host if request.client else "") or "unknown"
+
 
 # Import the app components
 # Note: Use try/except to handle import errors gracefully during deployment initialization
@@ -39,13 +71,13 @@ app = FastAPI(
     openapi_url="/api/openapi.json"
 )
 
-# CORS Configuration  
+# CORS Configuration — locked strictly to explicit frontend origins
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["*"], # Tighten this in production if needed
+    allow_origins=sorted(allowed_cors_origins()),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "Idempotency-Key"],
 )
 
 DISTRIBUTION_HUBS = [
@@ -360,10 +392,11 @@ async def vercel_report_download(file_name: str):
         b"xref\n0 5\n0000000000 65535 f \n0000000010 00000 n \n0000000060 00000 n \n0000000117 00000 n \n0000000213 00000 n \n"
         b"trailer<</Size 5/Root 1 0 R>>\nstartxref\n308\n%%EOF"
     )
+    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file_name or "report.pdf")) or "report.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{file_name}"'}
+        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'}
     )
 
 
@@ -458,18 +491,14 @@ def get_canonical_timothy_harvests() -> list[dict]:
 @app.get("/api/v1/beeyield/harvests")
 @app.get("/api/v1/beeyield/harvests/")
 async def vercel_list_harvests(request: Request):
-    cors_headers = {
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-    }
+    cors_headers = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(content=[], headers=cors_headers)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors_headers)
 
     status_code, data = await _supabase_rest_request(
-        f"harvests?select=*&user_id=eq.{user_id}&order=harvest_date.desc",
+        f"harvests?select=*&user_id=eq.{quote(user_id, safe='')}&order=harvest_date.desc",
         method="GET",
         token=token,
     )
@@ -482,62 +511,39 @@ async def vercel_list_harvests(request: Request):
 @app.post("/api/v1/beeyield/harvests")
 @app.post("/api/v1/beeyield/harvests/")
 async def vercel_create_harvest(request: Request):
-    body = await request.json()
-    return JSONResponse(content={"status": "success", "data": body}, headers={
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-    })
+    cors_headers = strict_cors_headers(request)
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors_headers)
+    try:
+        body = await request.json()
+        if not isinstance(body, dict):
+            body = {}
+    except Exception:
+        return JSONResponse(status_code=400, content={"detail": "Invalid JSON body"}, headers=cors_headers)
+    return JSONResponse(content={"status": "success", "data": body}, headers=cors_headers)
 
 @app.options("/api/v1/harvests")
 @app.options("/api/v1/harvests/")
 @app.options("/api/v1/beeyield/harvests")
 @app.options("/api/v1/beeyield/harvests/")
-async def vercel_harvests_options():
-    return Response(status_code=200, headers={
-        "Access-Control-Allow-Origin": "*",
-        "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-        "Access-Control-Allow-Headers": "*",
-    })
+async def vercel_harvests_options(request: Request):
+    return Response(status_code=200, headers=strict_cors_headers(request))
 
 # ==========================================
-# SUPPORT TICKETS & REQUESTS ENGINE (FULL CRUD)
+# SUPPORT TICKETS & REQUESTS ENGINE (AUTH + RLS ENFORCED)
 # ==========================================
 
-SUPABASE_REST_URL = os.environ.get("SUPABASE_URL", "https://hfpirscejvndthojcuug.supabase.co")
-SUPABASE_REST_KEY = os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or os.environ.get("SUPABASE_PUBLISHABLE_KEY") or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY") or "sb_publishable_vErAgK4_MP7NoIZdaUYhHQ_qwan7Hbi"
+SUPABASE_REST_URL = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip()
+SUPABASE_REST_KEY = (
+    os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+    or os.environ.get("SUPABASE_PUBLISHABLE_KEY")
+    or os.environ.get("SUPABASE_ANON_KEY")
+    or os.environ.get("VITE_SUPABASE_PUBLISHABLE_KEY")
+    or ""
+).strip()
 
-def _query_supabase_tickets(path: str, method: str = "GET", body: dict = None):
-    import httpx
-
-    base = SUPABASE_REST_URL.rstrip("/")
-    if not base.startswith(("https://", "http://")):
-        return 400, {"error": "Invalid Supabase REST URL scheme"}
-    url = f"{base}/rest/v1/{path}"
-    headers = {
-        "apikey": SUPABASE_REST_KEY,
-        "Authorization": f"Bearer {SUPABASE_REST_KEY}",
-        "Content-Type": "application/json",
-        "Prefer": "return=representation",
-    }
-    try:
-        with httpx.Client(timeout=15.0) as client:
-            resp = client.request(method, url, json=body if body is not None else None, headers=headers)
-            raw = resp.text
-            if not raw:
-                return resp.status_code, []
-            try:
-                return resp.status_code, resp.json()
-            except Exception:
-                return resp.status_code, {"error": raw}
-    except Exception as e:
-        return 500, {"error": str(e)}
-
-SUPPORT_CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PATCH, PUT, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
 
 @app.get("/api/v1/support/tickets")
 @app.get("/api/v1/support/tickets/")
@@ -546,19 +552,25 @@ SUPPORT_CORS_HEADERS = {
 @app.get("/api/v1/requests")
 @app.get("/api/v1/requests/")
 async def vercel_list_support_tickets(request: Request):
+    from urllib.parse import quote
+
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(content=[], headers=SUPPORT_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
 
-    device_id = request.query_params.get("device_id")
-    endpoint = f"support_tickets?select=*&user_id=eq.{user_id}&order=created_at.desc"
+    device_id = (request.query_params.get("device_id") or "").strip()
+    q_uid = quote(user_id, safe="")
+    endpoint = f"support_tickets?select=*&user_id=eq.{q_uid}&order=created_at.desc"
     if device_id:
-        endpoint = f"support_tickets?select=*&user_id=eq.{user_id}&device_id=eq.{device_id}&order=created_at.desc"
+        q_dev = quote(device_id, safe="")
+        endpoint = f"support_tickets?select=*&user_id=eq.{q_uid}&device_id=eq.{q_dev}&order=created_at.desc"
     status_code, data = await _supabase_rest_request(endpoint, method="GET", token=token)
     if status_code >= 400 or not isinstance(data, list):
         data = []
-    return JSONResponse(content=data, headers=SUPPORT_CORS_HEADERS)
+    return JSONResponse(content=data, headers=cors)
+
 
 @app.post("/api/v1/support/tickets")
 @app.post("/api/v1/support/tickets/")
@@ -567,30 +579,48 @@ async def vercel_list_support_tickets(request: Request):
 @app.post("/api/v1/requests")
 @app.post("/api/v1/requests/")
 async def vercel_create_support_ticket(request: Request):
+    cors = strict_cors_headers(request)
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
+
     try:
         body = await request.json()
     except Exception:
         body = {}
-    ticket_id = body.get("id") or str(uuid.uuid4())
+    if not isinstance(body, dict):
+        body = {}
+
+    raw_id = str(body.get("id") or "").strip()
+    try:
+        ticket_id = str(uuid.UUID(raw_id)) if raw_id else str(uuid.uuid4())
+    except ValueError:
+        ticket_id = str(uuid.uuid4())
+
     now = datetime.now(timezone.utc).isoformat()
     record = {
         "id": ticket_id,
-        "device_id": body.get("device_id") or "default_device",
-        "subject": body.get("subject", "Support Ticket"),
-        "category": body.get("category", "General"),
-        "priority": str(body.get("priority", "normal")).lower(),
-        "status": str(body.get("status", "new")).lower(),
+        "user_id": user_id,
+        "device_id": str(body.get("device_id") or "default_device").strip()[:128],
+        "subject": str(body.get("subject") or "Support Ticket").strip()[:240],
+        "category": str(body.get("category") or "General").strip()[:120],
+        "priority": str(body.get("priority") or "normal").lower()[:32],
+        "status": str(body.get("status") or "new").lower()[:32],
         "hive_label": body.get("hive_label") or body.get("hive_id"),
-        "body": body.get("body") or body.get("description", ""),
+        "body": str(body.get("body") or body.get("description") or "")[:4000],
         "contact_email": body.get("contact_email"),
         "contact_phone": body.get("contact_phone"),
         "last_contact_at": now,
         "created_at": now,
-        "updated_at": now
+        "updated_at": now,
     }
-    status_code, resp_data = _query_supabase_tickets("support_tickets", method="POST", body=record)
+    status_code, resp_data = await _supabase_rest_request("support_tickets", method="POST", token=token, body=record)
+    if status_code >= 400:
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to create support ticket"}, headers=cors)
     created = resp_data[0] if isinstance(resp_data, list) and len(resp_data) > 0 else record
-    return JSONResponse(status_code=201, content=created, headers=SUPPORT_CORS_HEADERS)
+    return JSONResponse(status_code=201, content=created, headers=cors)
+
 
 @app.patch("/api/v1/support/tickets/{ticket_id}")
 @app.patch("/api/v1/support/tickets/{ticket_id}/")
@@ -599,10 +629,21 @@ async def vercel_create_support_ticket(request: Request):
 @app.put("/api/v1/support/tickets/{ticket_id}")
 @app.put("/api/v1/support/tickets/{ticket_id}/")
 async def vercel_update_support_ticket(ticket_id: str, request: Request):
+    from urllib.parse import quote
+
+    cors = strict_cors_headers(request)
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
+
     try:
         body = await request.json()
     except Exception:
         body = {}
+    if not isinstance(body, dict):
+        body = {}
+
     now = datetime.now(timezone.utc).isoformat()
     patch_payload = {}
     for key in ["subject", "category", "priority", "status", "hive_label", "body", "contact_email", "contact_phone", "resolution"]:
@@ -613,17 +654,46 @@ async def vercel_update_support_ticket(ticket_id: str, request: Request):
     patch_payload["updated_at"] = now
     patch_payload["last_contact_at"] = now
 
-    status_code, resp_data = _query_supabase_tickets(f"support_tickets?id=eq.{ticket_id}", method="PATCH", body=patch_payload)
+    q_tid = quote(ticket_id, safe="")
+    q_uid = quote(user_id, safe="")
+    status_code, resp_data = await _supabase_rest_request(
+        f"support_tickets?id=eq.{q_tid}&user_id=eq.{q_uid}",
+        method="PATCH",
+        token=token,
+        body=patch_payload,
+    )
+    if status_code >= 400:
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to update support ticket"}, headers=cors)
+    if isinstance(resp_data, list) and len(resp_data) == 0:
+        return JSONResponse(status_code=404, content={"detail": "Support ticket not found"}, headers=cors)
     updated = resp_data[0] if isinstance(resp_data, list) and len(resp_data) > 0 else {"id": ticket_id, **patch_payload}
-    return JSONResponse(status_code=200, content=updated, headers=SUPPORT_CORS_HEADERS)
+    return JSONResponse(status_code=200, content=updated, headers=cors)
+
 
 @app.delete("/api/v1/support/tickets/{ticket_id}")
 @app.delete("/api/v1/support/tickets/{ticket_id}/")
 @app.delete("/api/v1/beeyield/requests/{ticket_id}")
 @app.delete("/api/v1/beeyield/requests/{ticket_id}/")
-async def vercel_delete_support_ticket(ticket_id: str):
-    _query_supabase_tickets(f"support_tickets?id=eq.{ticket_id}", method="DELETE")
-    return JSONResponse(status_code=200, content={"status": "success", "id": ticket_id}, headers=SUPPORT_CORS_HEADERS)
+async def vercel_delete_support_ticket(ticket_id: str, request: Request):
+    from urllib.parse import quote
+
+    cors = strict_cors_headers(request)
+    token = _extract_bearer_token(request)
+    user_id = await _resolve_supabase_user_id(token)
+    if not user_id:
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
+
+    q_tid = quote(ticket_id, safe="")
+    q_uid = quote(user_id, safe="")
+    status_code, resp_data = await _supabase_rest_request(
+        f"support_tickets?id=eq.{q_tid}&user_id=eq.{q_uid}",
+        method="DELETE",
+        token=token,
+    )
+    if status_code >= 400:
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to delete support ticket"}, headers=cors)
+    return JSONResponse(status_code=200, content={"status": "success", "id": ticket_id}, headers=cors)
+
 
 @app.options("/api/v1/support/tickets")
 @app.options("/api/v1/support/tickets/")
@@ -637,39 +707,35 @@ async def vercel_delete_support_ticket(ticket_id: str):
 @app.options("/api/v1/requests/")
 @app.options("/api/v1/requests/{ticket_id}")
 @app.options("/api/v1/requests/{ticket_id}/")
-async def vercel_support_options(ticket_id: str = ""):
-    return Response(status_code=200, headers=SUPPORT_CORS_HEADERS)
+async def vercel_support_options(request: Request, ticket_id: str = ""):
+    return Response(status_code=200, headers=strict_cors_headers(request))
 
 # ==========================================
 # BUILT-IN SHOP WISHLIST ENGINE (VERCEL NATIVE)
 # Eliminates 405 Method Not Allowed completely for /api/v1/shop/wishlist
 # ==========================================
-SHOP_WISHLIST_CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
+SHOP_WISHLIST_CORS_HEADERS = strict_cors_headers(None)
 
 @app.options("/api/v1/shop/wishlist")
 @app.options("/api/v1/shop/wishlist/")
 @app.options("/api/v1/shop/wishlist/{product_id}")
 @app.options("/api/v1/shop/wishlist/{product_id}/")
-async def vercel_shop_wishlist_options(product_id: str = ""):
-    return Response(status_code=200, headers=SHOP_WISHLIST_CORS_HEADERS)
+async def vercel_shop_wishlist_options(request: Request, product_id: str = ""):
+    return Response(status_code=200, headers=strict_cors_headers(request))
 
 @app.get("/api/v1/shop/wishlist")
 @app.get("/api/v1/shop/wishlist/")
 @app.post("/api/v1/shop/wishlist")
 @app.post("/api/v1/shop/wishlist/")
 async def vercel_get_or_post_wishlist(request: Request):
-    return JSONResponse(content=[], headers=SHOP_WISHLIST_CORS_HEADERS)
+    return JSONResponse(content=[], headers=strict_cors_headers(request))
 
 @app.post("/api/v1/shop/wishlist/{product_id}")
 @app.post("/api/v1/shop/wishlist/{product_id}/")
 @app.delete("/api/v1/shop/wishlist/{product_id}")
 @app.delete("/api/v1/shop/wishlist/{product_id}/")
-async def vercel_toggle_wishlist(product_id: str):
-    return JSONResponse(content={"status": "success", "action": "added"}, headers=SHOP_WISHLIST_CORS_HEADERS)
+async def vercel_toggle_wishlist(request: Request, product_id: str):
+    return JSONResponse(content={"status": "success", "action": "added"}, headers=strict_cors_headers(request))
 
 # ==========================================
 # PUBLIC CEBA AI / BEEGPT STREAMING ENDPOINT (SHARED SERVICE)
@@ -693,8 +759,8 @@ except ImportError:
 @app.options("/api/beegpt/")
 @app.options("/api/v1/beegpt")
 @app.options("/api/v1/beegpt/")
-async def beegpt_options():
-    return handle_beegpt_options()
+async def beegpt_options(request: Request):
+    return handle_beegpt_options(request)
 
 @app.post("/api/public/beegpt")
 @app.post("/api/public/beegpt/")
@@ -724,11 +790,7 @@ except Exception as e:
 # VERCEL-NATIVE BEEYIELD APIARIES & HIVES CRUD (SUPABASE REST)
 # Eliminates 405 Method Not Allowed on serverless deployments where full backend deps are absent
 # ==========================================
-BEEYIELD_CRUD_CORS_HEADERS = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
+BEEYIELD_CRUD_CORS_HEADERS = strict_cors_headers(None)
 
 
 def _extract_bearer_token(request: Request) -> str | None:
@@ -813,7 +875,8 @@ async def _supabase_rest_request(
             parsed = {"detail": raw or resp.reason_phrase}
         return resp.status_code, parsed
     except Exception as exc:
-        return 500, {"detail": str(exc)}
+        logger.warning("[Vercel CRUD] Supabase REST request failed on %s %s: %s", method, path, exc)
+        return 500, {"detail": "Database request failed"}
 
 
 def _extract_missing_column(error_payload: object) -> str | None:
@@ -856,25 +919,31 @@ def _format_apiary_output(record: dict) -> dict:
 
 
 async def _vercel_list_apiaries_impl(request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     status_code, data = await _supabase_rest_request(
-        f"apiaries?select=*&user_id=eq.{user_id}&order=created_at.asc",
+        f"apiaries?select=*&user_id=eq.{quote(user_id, safe='')}&order=created_at.asc",
         method="GET",
         token=token,
     )
     if status_code >= 400 or not isinstance(data, list):
-        return JSONResponse(status_code=status_code if status_code >= 400 else 500, content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
-    return JSONResponse(content=[_format_apiary_output(row) for row in data], headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(
+            status_code=status_code if status_code >= 400 else 500,
+            content={"detail": "Failed to fetch apiaries"},
+            headers=cors,
+        )
+    return JSONResponse(content=[_format_apiary_output(row) for row in data], headers=cors)
 
 
 async def _vercel_create_apiary_impl(request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -884,7 +953,7 @@ async def _vercel_create_apiary_impl(request: Request):
 
     name = str(body.get("name") or "").strip()
     if not name:
-        return JSONResponse(status_code=400, content={"detail": "Apiary name is required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=400, content={"detail": "Apiary name is required"}, headers=cors)
 
     apiary_type = body.get("apiary_type") or body.get("type") or "Permanent"
     primary_forage = body.get("primary_forage") or body.get("forage_type")
@@ -910,17 +979,18 @@ async def _vercel_create_apiary_impl(request: Request):
     }
     status_code, data = await _supabase_write_with_schema_retry("apiaries", "POST", token, record)
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to create apiary" if isinstance(data, dict) else "Failed to create apiary"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Create apiary failed (%s): %s", status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to create apiary"}, headers=cors)
     created = data[0] if isinstance(data, list) and data else (data if isinstance(data, dict) else record)
-    return JSONResponse(status_code=201, content=_format_apiary_output(created), headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(status_code=201, content=_format_apiary_output(created), headers=cors)
 
 
 async def _vercel_update_apiary_impl(apiary_id: str, request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -940,54 +1010,61 @@ async def _vercel_update_apiary_impl(apiary_id: str, request: Request):
         patch["is_active"] = str(patch["status"]).lower() == "active"
 
     status_code, data = await _supabase_write_with_schema_retry(
-        f"apiaries?id=eq.{apiary_id}&user_id=eq.{user_id}",
+        f"apiaries?id=eq.{quote(apiary_id, safe='')}&user_id=eq.{quote(user_id, safe='')}",
         "PATCH",
         token,
         patch,
     )
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to update apiary" if isinstance(data, dict) else "Failed to update apiary"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Update apiary %s failed (%s): %s", apiary_id, status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to update apiary"}, headers=cors)
     updated = data[0] if isinstance(data, list) and data else {"id": apiary_id, **patch}
-    return JSONResponse(status_code=200, content=_format_apiary_output(updated), headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(status_code=200, content=_format_apiary_output(updated), headers=cors)
 
 
 async def _vercel_delete_apiary_impl(apiary_id: str, request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     status_code, data = await _supabase_rest_request(
-        f"apiaries?id=eq.{apiary_id}&user_id=eq.{user_id}",
+        f"apiaries?id=eq.{quote(apiary_id, safe='')}&user_id=eq.{quote(user_id, safe='')}",
         method="DELETE",
         token=token,
     )
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to delete apiary" if isinstance(data, dict) else "Failed to delete apiary"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
-    return Response(status_code=204, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Delete apiary %s failed (%s): %s", apiary_id, status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to delete apiary"}, headers=cors)
+    return Response(status_code=204, headers=cors)
 
 
 async def _vercel_list_hives_impl(request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     apiary_id = request.query_params.get("apiary_id")
-    query = f"hives?select=*&user_id=eq.{user_id}&order=created_at.asc"
+    query = f"hives?select=*&user_id=eq.{quote(user_id, safe='')}&order=created_at.asc"
     if apiary_id:
-        query += f"&apiary_id=eq.{apiary_id}"
+        query += f"&apiary_id=eq.{quote(apiary_id, safe='')}"
     status_code, data = await _supabase_rest_request(query, method="GET", token=token)
     if status_code >= 400 or not isinstance(data, list):
-        return JSONResponse(status_code=status_code if status_code >= 400 else 500, content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
-    return JSONResponse(content=data, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(
+            status_code=status_code if status_code >= 400 else 500,
+            content={"detail": "Failed to fetch hives"},
+            headers=cors,
+        )
+    return JSONResponse(content=data, headers=cors)
 
 
 async def _vercel_create_hive_impl(request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -998,7 +1075,7 @@ async def _vercel_create_hive_impl(request: Request):
     hive_code = str(body.get("hive_code") or body.get("name") or "").strip()
     apiary_id = body.get("apiary_id")
     if not hive_code or not apiary_id:
-        return JSONResponse(status_code=400, content={"detail": "hive_code and apiary_id are required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=400, content={"detail": "hive_code and apiary_id are required"}, headers=cors)
 
     record = {
         "user_id": user_id,
@@ -1027,17 +1104,18 @@ async def _vercel_create_hive_impl(request: Request):
             record["nickname"] = hive_code
         status_code, data = await _supabase_write_with_schema_retry("hives", "POST", token, record)
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to create hive" if isinstance(data, dict) else "Failed to create hive"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Create hive failed (%s): %s", status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to create hive"}, headers=cors)
     created = data[0] if isinstance(data, list) and data else (data if isinstance(data, dict) else record)
-    return JSONResponse(status_code=201, content=created, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(status_code=201, content=created, headers=cors)
 
 
 async def _vercel_update_hive_impl(hive_id: str, request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     try:
         body = await request.json()
         if not isinstance(body, dict):
@@ -1051,32 +1129,33 @@ async def _vercel_update_hive_impl(hive_id: str, request: Request):
             patch[key] = body[key]
 
     status_code, data = await _supabase_write_with_schema_retry(
-        f"hives?id=eq.{hive_id}&user_id=eq.{user_id}",
+        f"hives?id=eq.{quote(hive_id, safe='')}&user_id=eq.{quote(user_id, safe='')}",
         "PATCH",
         token,
         patch,
     )
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to update hive" if isinstance(data, dict) else "Failed to update hive"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Update hive %s failed (%s): %s", hive_id, status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to update hive"}, headers=cors)
     updated = data[0] if isinstance(data, list) and data else {"id": hive_id, **patch}
-    return JSONResponse(status_code=200, content=updated, headers=BEEYIELD_CRUD_CORS_HEADERS)
+    return JSONResponse(status_code=200, content=updated, headers=cors)
 
 
 async def _vercel_delete_hive_impl(hive_id: str, request: Request):
+    cors = strict_cors_headers(request)
     token = _extract_bearer_token(request)
     user_id = await _resolve_supabase_user_id(token)
     if not user_id:
-        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        return JSONResponse(status_code=401, content={"detail": "Authentication required"}, headers=cors)
     status_code, data = await _supabase_rest_request(
-        f"hives?id=eq.{hive_id}&user_id=eq.{user_id}",
+        f"hives?id=eq.{quote(hive_id, safe='')}&user_id=eq.{quote(user_id, safe='')}",
         method="DELETE",
         token=token,
     )
     if status_code >= 400:
-        detail = data.get("message") or data.get("detail") or "Failed to delete hive" if isinstance(data, dict) else "Failed to delete hive"
-        return JSONResponse(status_code=status_code, content={"detail": detail}, headers=BEEYIELD_CRUD_CORS_HEADERS)
-    return Response(status_code=204, headers=BEEYIELD_CRUD_CORS_HEADERS)
+        logger.warning("[Vercel CRUD] Delete hive %s failed (%s): %s", hive_id, status_code, data)
+        return JSONResponse(status_code=status_code, content={"detail": "Failed to delete hive"}, headers=cors)
+    return Response(status_code=204, headers=cors)
 
 
 @app.get("/api/v1/apiaries")
@@ -1169,49 +1248,67 @@ except ImportError:
     from _signup_emails import send_signup_emails  # noqa: E402
 
 
+_SIGNUP_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+
+
 @app.post("/api/auth/signup-notify")
 @app.post("/api/auth/signup-notify/")
 async def auth_signup_notify(request: Request):
+    cors = strict_cors_headers(request)
+    origin = (request.headers.get("origin") or request.headers.get("Origin") or "").strip().rstrip("/")
+    if origin and origin not in allowed_cors_origins():
+        return JSONResponse(status_code=403, content={"ok": False, "error": "Origin not allowed"}, headers=cors)
+
+    ip = _get_client_ip(request)
+    if not check_rate_limit(f"signup_notify_ip:{ip}", max_requests=5, window_seconds=900):
+        log_security_audit_event("signup_notify_rate_limited", ip=ip)
+        return JSONResponse(status_code=429, content={"ok": False, "error": "Too many requests"}, headers=cors)
+
     try:
         payload = await request.json()
         if not isinstance(payload, dict):
             payload = {}
     except Exception:
         payload = {}
+
+    email = str(payload.get("email") or "").strip().lower()
+    if not email or not _SIGNUP_EMAIL_RE.match(email):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "Valid email required"}, headers=cors)
+
+    if not check_rate_limit(f"signup_notify_email:{email}", max_requests=2, window_seconds=900):
+        return JSONResponse(status_code=429, content={"ok": False, "error": "Too many notifications for this email"}, headers=cors)
+
     result = await asyncio.to_thread(send_signup_emails, payload)
     status_code = 200 if result.get("ok") else 400
-    return JSONResponse(status_code=status_code, content=result)
+    return JSONResponse(status_code=status_code, content=result, headers=cors)
+
 
 @app.get("/api/v1/sensors/{serial}/telemetry")
-def get_apisense_sensor_telemetry(serial: str):
+def get_apisense_sensor_telemetry(serial: str, request: Request):
+    """
+    Zero-fabrication IoT telemetry contract: never returns invented readings.
+    Real hardware telemetry is only reported once physical LoRa/BLE gateways ingest readings.
+    """
     clean_serial = serial.strip().upper()
-    is_anchor = clean_serial == "H26110038001"
-    
-    # Calculate deterministic values for devices 1 through 30
-    device_index = 1
-    m = re.search(r"(\d+)$", clean_serial)
-    if m:
-        try:
-            device_index = int(m.group(1)) % 1000
-        except ValueError:
-            device_index = 1
-
-    return {
-        "serial_number": clean_serial,
-        "connection_type": "bluetooth_le",
-        "rssi_dbm": -70 if is_anchor else max(-92, -68 - ((device_index - 1) % 15)),
-        "battery_percentage": 42 if is_anchor else max(35, 96 - ((device_index * 3) % 60)),
-        "last_report": "2026-09-30T19:50:00",
-        "last_measurement": "2026-09-30T19:00:00",
-        "hardware_version": "4.1.0",
-        "software_version": "1.8.8",
-        "sync_status": "fully_synced",
-        "temperature_c": 34.6,
-        "humidity_pct": 54.0,
-        "pressure_hpa": 1013.2,
-        "acoustic_hz": 245,
-        "weight_kg": 44.2,
-    }
+    return JSONResponse(
+        content={
+            "serial_number": clean_serial,
+            "sensors_connected": False,
+            "telemetry_available": False,
+            "connection_type": None,
+            "rssi_dbm": None,
+            "battery_percentage": None,
+            "last_report": None,
+            "last_measurement": None,
+            "sync_status": "no_live_sensor_connected",
+            "temperature_c": None,
+            "humidity_pct": None,
+            "pressure_hpa": None,
+            "acoustic_hz": None,
+            "weight_kg": None,
+        },
+        headers=strict_cors_headers(request),
+    )
 
 
 _MCP_CROP_PROFILES = {
@@ -1322,14 +1419,21 @@ async def mcp_rpc(request: Request):
             return JSONResponse(
                 content={"jsonrpc": "2.0", "id": req_id, "error": {"code": -32602, "message": f"Unknown resource URI: {uri}"}}
             )
-        text = open(fpath, "r", encoding="utf-8").read() if os.path.exists(fpath) else f"See {uri}"
+        if os.path.exists(fpath):
+            with open(fpath, "r", encoding="utf-8") as fh:
+                text = fh.read()
+        else:
+            text = f"See {uri}"
         result = {"contents": [{"uri": uri, "mimeType": mime, "text": text}]}
     elif method == "tools/call":
         tool_name = params.get("name", "")
         args = params.get("arguments") or {}
         if tool_name == "beeyield_calculate_hives_per_acre":
             crop = str(args.get("crop", "mango")).lower().strip()
-            acres = max(0.5, float(args.get("acres", 1)))
+            try:
+                acres = max(0.5, float(args.get("acres", 1)))
+            except (TypeError, ValueError):
+                acres = 1.0
             prof = _MCP_CROP_PROFILES.get(crop, _MCP_CROP_PROFILES["mango"])
             hives = max(1, int(-(-acres * prof["hives_per_acre"] // 1)))
             data = {
@@ -1461,14 +1565,20 @@ def _verify_stripe_webhook_signature(
 async def vercel_create_checkout_session(request: Request):
     """
     Create a PCI-compliant Embedded Checkout Session (ui_mode='form').
-    Enforces trusted return_url allowlist, Idempotency-Key forwarding,
-    and generic client errors (full details logged server-side only).
+    Enforces rate limiting, catalog pricing floors, Supabase order verification,
+    trusted return_url allowlist, Idempotency-Key forwarding, and generic client errors.
     """
     import hashlib
     import httpx
     import logging
+    from urllib.parse import quote
 
     logger = logging.getLogger("beeyield.payments")
+    ip = _get_client_ip(request)
+    if not check_rate_limit(f"checkout_ip:{ip}", max_requests=20, window_seconds=900):
+        log_security_audit_event("checkout_rate_limited", ip=ip)
+        return JSONResponse(status_code=429, content={"detail": "Too many checkout requests. Please wait a moment."})
+
     secret_key = (os.getenv("STRIPE_SECRET_KEY") or "").strip()
     if not secret_key:
         logger.error("[Payments] Payment gateway secret key is not configured.")
@@ -1480,6 +1590,8 @@ async def vercel_create_checkout_session(request: Request):
     try:
         body = await request.json()
     except Exception:
+        body = {}
+    if not isinstance(body, dict):
         body = {}
 
     currency = str(body.get("currency") or "kes").lower().strip()
@@ -1498,28 +1610,84 @@ async def vercel_create_checkout_session(request: Request):
     }
     if body.get("customer_email"):
         form_data["customer_email"] = str(body["customer_email"]).strip()
-    if body.get("order_id"):
-        form_data["metadata[order_id]"] = str(body["order_id"]).strip()
+    order_id = str(body.get("order_id") or "").strip()
+    if order_id:
+        form_data["metadata[order_id]"] = order_id
     if body.get("order_number"):
         form_data["metadata[order_number]"] = str(body["order_number"]).strip()
 
     items = body.get("items") or []
+    submitted_total_minor = 0
+    _FEE_LABELS = ("delivery", "service fee", "vat", "tax", "tip")
     if isinstance(items, list) and len(items) > 0:
-        for idx, item in enumerate(items):
-            unit_amount = max(50, int(item.get("unit_amount") or 0))
-            quantity = max(1, int(item.get("quantity") or 1))
+        for idx, item in enumerate(items[:50]):
+            if not isinstance(item, dict):
+                return JSONResponse(status_code=400, content={"detail": "Invalid checkout item."})
+            name = str(item.get("name") or "BeeYield Item").strip()[:160]
+            name_low = name.lower()
+            try:
+                unit_amount = int(item.get("unit_amount") or 0)
+                quantity = int(item.get("quantity") or 1)
+            except (TypeError, ValueError):
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+            if quantity < 1 or quantity > 100 or unit_amount < 50:
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+
+            # Enforce authoritative catalog floor prices for honey sizes and minimum product prices
+            if "250g" in name_low and unit_amount < HONEY_STRIPE_CATALOG["250g"]["unit_amount"]:
+                log_security_audit_event("checkout_price_tamper", ip=ip, metadata={"item": name, "unit_amount": unit_amount})
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+            if "500g" in name_low and unit_amount < HONEY_STRIPE_CATALOG["500g"]["unit_amount"]:
+                log_security_audit_event("checkout_price_tamper", ip=ip, metadata={"item": name, "unit_amount": unit_amount})
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+            if "1kg" in name_low and unit_amount < HONEY_STRIPE_CATALOG["1kg"]["unit_amount"]:
+                log_security_audit_event("checkout_price_tamper", ip=ip, metadata={"item": name, "unit_amount": unit_amount})
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+            if not any(tok in name_low for tok in _FEE_LABELS) and unit_amount < 10000:
+                log_security_audit_event("checkout_price_tamper", ip=ip, metadata={"item": name, "unit_amount": unit_amount})
+                return JSONResponse(status_code=400, content={"detail": "Invalid item pricing."})
+
+            submitted_total_minor += unit_amount * quantity
             form_data[f"line_items[{idx}][price_data][currency]"] = currency
-            form_data[f"line_items[{idx}][price_data][product_data][name]"] = str(item.get("name") or "BeeYield Item")
+            form_data[f"line_items[{idx}][price_data][product_data][name]"] = name
             form_data[f"line_items[{idx}][price_data][unit_amount]"] = str(unit_amount)
             form_data[f"line_items[{idx}][quantity]"] = str(quantity)
     else:
-        amount = float(body.get("amount") or 0)
+        try:
+            amount = float(body.get("amount") or 0)
+        except (TypeError, ValueError):
+            amount = 0.0
         if amount <= 0:
             return JSONResponse(status_code=400, content={"detail": "Cart items or a positive amount is required."})
+        submitted_total_minor = max(50, int(round(amount * 100)))
         form_data["line_items[0][price_data][currency]"] = currency
         form_data["line_items[0][price_data][product_data][name]"] = "BeeYield Order"
-        form_data["line_items[0][price_data][unit_amount]"] = str(max(50, int(round(amount * 100))))
+        form_data["line_items[0][price_data][unit_amount]"] = str(submitted_total_minor)
         form_data["line_items[0][quantity]"] = "1"
+
+    # Server-side Supabase order verification when order_id & service credentials exist
+    sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
+    sb_srv = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+    if order_id and sb_url and sb_srv:
+        try:
+            async with httpx.AsyncClient(timeout=8.0) as client:
+                o_resp = await client.get(
+                    f"{sb_url}/rest/v1/orders?id=eq.{quote(order_id, safe='')}&select=total_amount&limit=1",
+                    headers={"apikey": sb_srv, "Authorization": f"Bearer {sb_srv}", "Accept": "application/json"},
+                )
+            if o_resp.status_code == 200:
+                o_rows = o_resp.json()
+                if isinstance(o_rows, list) and len(o_rows) > 0 and o_rows[0].get("total_amount") is not None:
+                    expected_minor = int(round(float(o_rows[0]["total_amount"]) * 100))
+                    if submitted_total_minor < max(0, expected_minor - 100):
+                        log_security_audit_event(
+                            "checkout_order_mismatch",
+                            ip=ip,
+                            metadata={"order_id": order_id, "submitted_minor": submitted_total_minor, "expected_minor": expected_minor},
+                        )
+                        return JSONResponse(status_code=400, content={"detail": "Order total mismatch."})
+        except Exception as exc:
+            logger.warning("[Payments] Order verification skipped due to upstream lookup error: %s", exc)
 
     # Forward or derive an Idempotency-Key to prevent duplicate checkout sessions on retries
     idempotency_key = (
@@ -1733,6 +1901,10 @@ async def vercel_generate_label_pack(request: Request):
     """Generate a structured honey Label Pack using Gemini (primary), OpenAI (fallback), or curated heuristic."""
     import httpx
 
+    ip = _get_client_ip(request)
+    if not check_rate_limit(f"ai_label_ip:{ip}", max_requests=20, window_seconds=900):
+        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Please try again later."})
+
     try:
         payload = await request.json()
     except Exception:
@@ -1918,14 +2090,15 @@ _METNO_CACHE_TTL_SECONDS = 180  # 3 minutes
 
 
 @app.get("/api/weather/metno")
-async def get_metno_weather(lat: float, lon: float):
+async def get_metno_weather(lat: float, lon: float, request: Request):
     """Proxy MET Norway Locationforecast 2.0 with compliant User-Agent & 3-min cache."""
     import time
     import urllib.request
     import urllib.error
 
+    cors = strict_cors_headers(request)
     if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
-        return JSONResponse(status_code=400, content={"error": "Invalid latitude or longitude"})
+        return JSONResponse(status_code=400, content={"error": "Invalid latitude or longitude"}, headers=cors)
 
     # Truncate to 4 decimals per MET Norway Terms of Service
     lat_r = round(lat, 4)
@@ -1938,7 +2111,7 @@ async def get_metno_weather(lat: float, lon: float):
         return JSONResponse(
             content=cached["data"],
             headers={
-                "Access-Control-Allow-Origin": "*",
+                **cors,
                 "Cache-Control": "public, s-maxage=180, stale-while-revalidate=60",
             },
         )
@@ -1956,11 +2129,12 @@ async def get_metno_weather(lat: float, lon: float):
         with urllib.request.urlopen(req, timeout=6) as resp:
             raw = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
-        return JSONResponse(status_code=502, content={"error": f"MET Norway upstream error: {exc}"})
+        logger.warning("MET Norway upstream error for %s,%s: %s", lat_r, lon_r, exc)
+        return JSONResponse(status_code=502, content={"error": "MET Norway upstream service unavailable"}, headers=cors)
 
     timeseries = raw.get("properties", {}).get("timeseries") or []
     if not timeseries:
-        return JSONResponse(status_code=502, content={"error": "Empty timeseries from MET Norway"})
+        return JSONResponse(status_code=502, content={"error": "Empty timeseries from MET Norway"}, headers=cors)
 
     first = timeseries[0]
     instant = first.get("data", {}).get("instant", {}).get("details", {})
@@ -2065,7 +2239,7 @@ async def get_metno_weather(lat: float, lon: float):
     return JSONResponse(
         content=payload,
         headers={
-            "Access-Control-Allow-Origin": "*",
+            **cors,
             "Cache-Control": "public, s-maxage=180, stale-while-revalidate=60",
         },
     )
@@ -2076,11 +2250,7 @@ async def get_metno_weather(lat: float, lon: float):
 async def options_handler(request: Request):
     return JSONResponse(
         content={},
-        headers={
-            "Access-Control-Allow-Origin": "*",
-            "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-            "Access-Control-Allow-Headers": "*",
-        }
+        headers=strict_cors_headers(request),
     )
 
 # Export the handler - Vercel uses the 'app' variable
