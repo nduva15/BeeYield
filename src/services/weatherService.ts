@@ -958,20 +958,90 @@ async function fetchFromOpenMeteo(
     let metNoVerified = false;
     let stationVerified = false;
 
-    // 1. Cross-check with MET Norway (Yr.no — ECMWF 1h precipitation + symbol)
+    // 1. MET Norway (Yr.no) runs PRIMARY current weather (temp, humidity, wind, pressure, cloud, rain, sky)
+    // while Open-Meteo supplies rich agronomy/soil/VPD/ET₀/UV/sunrise/sunset/AQI & fallback curves.
+    let metNoTempC: number | undefined;
+    let metNoHumidity: number | undefined;
+    let metNoWindKph: number | undefined;
+    let metNoWindDeg: number | undefined;
+    let metNoPressureHpa: number | undefined;
+    let metNoCloudPct: number | undefined;
+    let metNoHourly: HourlyWeatherItem[] | undefined;
+    let metNoDaily: DailyWeatherItem[] | undefined;
+
     if (metNoCurrent) {
+      metNoVerified = true;
+      if (typeof metNoCurrent.temperature_c === "number") metNoTempC = Math.round(metNoCurrent.temperature_c);
+      if (typeof metNoCurrent.humidity_pct === "number") metNoHumidity = Math.round(metNoCurrent.humidity_pct);
+      if (typeof metNoCurrent.wind_kph === "number") metNoWindKph = Number(metNoCurrent.wind_kph.toFixed(1));
+      if (typeof metNoCurrent.wind_from_direction === "number") metNoWindDeg = metNoCurrent.wind_from_direction;
+      if (typeof metNoCurrent.pressure_msl_hpa === "number") metNoPressureHpa = Number(metNoCurrent.pressure_msl_hpa.toFixed(1));
+      if (typeof metNoCurrent.cloud_pct === "number") metNoCloudPct = Math.round(metNoCurrent.cloud_pct);
+
       const metMapped = metNoSymbolToWmo(metNoCurrent.symbol_code);
       const metPrecip = Number(metNoCurrent.precipitation_1h_mm ?? 0);
-      metNoVerified = true;
-      if (metMapped && (metMapped.code >= 51 || metPrecip >= 0.05)) {
-        if (currentCode < 51 || metMapped.code > currentCode) {
-          currentCode = metMapped.code;
-          conditionTextOverride = metMapped.text;
-        }
-        reconciledPrecipMm = Math.max(reconciledPrecipMm ?? 0, Number(metPrecip.toFixed(2)));
-      } else if (metMapped && currentCode <= 1 && metMapped.code >= 2) {
+      if (metMapped) {
         currentCode = metMapped.code;
         conditionTextOverride = metMapped.text;
+      }
+      if (metPrecip >= 0.05) {
+        reconciledPrecipMm = Number(metPrecip.toFixed(2));
+        if (currentCode < 51) {
+          currentCode = metPrecip >= 0.5 ? 61 : 51;
+          conditionTextOverride = getWeatherMeta(currentCode).text;
+        }
+      }
+
+      // Format MET Norway hourly timestamps into the apiary's local timezone offset
+      const utcOffsetSec = typeof data.utc_offset_seconds === "number" ? data.utc_offset_seconds : 0;
+      if (Array.isArray(metNoCurrent.hourly) && metNoCurrent.hourly.length > 0) {
+        metNoHourly = metNoCurrent.hourly.slice(0, 24).map((mh: any) => {
+          const parsedMs = Date.parse(mh.time);
+          const localDate = Number.isFinite(parsedMs) ? new Date(parsedMs + utcOffsetSec * 1000) : null;
+          const hh = localDate ? String(localDate.getUTCHours()).padStart(2, "0") : "00";
+          const mm = localDate ? String(localDate.getUTCMinutes()).padStart(2, "0") : "00";
+          const localHour = localDate ? localDate.getUTCHours() : 12;
+          const sym = metNoSymbolToWmo(mh.symbol_code);
+          return {
+            time: `${hh}:${mm}`,
+            temp: typeof mh.temperature_c === "number" ? Math.round(mh.temperature_c) : Math.round(current.temperature_2m),
+            code: sym?.code ?? currentCode,
+            conditionText: sym?.text,
+            windKph: typeof mh.wind_kph === "number" ? Number(mh.wind_kph.toFixed(1)) : undefined,
+            windDir: windDegreeToCardinal(mh.wind_from_direction),
+            humidity: typeof mh.humidity_pct === "number" ? Math.round(mh.humidity_pct) : undefined,
+            pressureMslHpa: typeof mh.pressure_msl_hpa === "number" ? Number(mh.pressure_msl_hpa.toFixed(1)) : undefined,
+            cloudPct: typeof mh.cloud_pct === "number" ? Math.round(mh.cloud_pct) : undefined,
+            precipMm: typeof mh.precipitation_mm === "number" ? Number(mh.precipitation_mm.toFixed(2)) : undefined,
+            isDay: localHour >= 6 && localHour <= 18,
+          };
+        });
+      }
+
+      if (Array.isArray(metNoCurrent.daily) && metNoCurrent.daily.length > 0) {
+        metNoDaily = metNoCurrent.daily.slice(0, 7).map((md: any, dIdx: number) => {
+          const dateObj = parseDateSafe(md.date);
+          const dayLabel = dIdx === 0 ? "Today" : dIdx === 1 ? "Tomorrow" : WEEKDAYS[dateObj.getDay()];
+          const sym = metNoSymbolToWmo(md.symbol_code);
+          const omDay = dailyItems[dIdx];
+          return {
+            day: dayLabel,
+            date: md.date,
+            min: Math.round(md.min_c),
+            max: Math.round(md.max_c),
+            code: sym?.code ?? omDay?.code ?? currentCode,
+            conditionText: sym?.text ?? omDay?.conditionText,
+            rainMm: typeof md.rain_mm === "number" ? Number(md.rain_mm.toFixed(1)) : omDay?.rainMm,
+            maxWindKph: typeof md.max_wind_kph === "number" ? Number(md.max_wind_kph.toFixed(1)) : omDay?.maxWindKph,
+            chanceOfRain: omDay?.chanceOfRain,
+            uv: omDay?.uv,
+            sunrise: omDay?.sunrise,
+            sunset: omDay?.sunset,
+            gdd: omDay?.gdd,
+            et0Mm: omDay?.et0Mm,
+            waterBalanceMm: omDay?.waterBalanceMm,
+          };
+        });
       }
     }
 
@@ -1184,6 +1254,10 @@ async function fetchFromOpenMeteo(
       numAt(hourly?.uv_index, idx, 1) ??
       (typeof daily?.uv_index_max?.[0] === "number" ? Number(daily.uv_index_max[0].toFixed(1)) : undefined);
 
+    const primaryPressureHpa = metNoPressureHpa ?? currentPressureHpa;
+    const primaryPressureAtm = primaryPressureHpa ? Number((primaryPressureHpa / 1013.25).toFixed(2)) : pressureAtm;
+    const primaryWindDeg = metNoWindDeg ?? (typeof current.wind_direction_10m === "number" ? current.wind_direction_10m : undefined);
+
     return {
       locationName: options?.locationMeta?.name,
       region: options?.locationMeta?.region,
@@ -1191,16 +1265,16 @@ async function fetchFromOpenMeteo(
       timezone: typeof data.timezone === "string" ? data.timezone : undefined,
       elevationM: typeof data.elevation === "number" ? Math.round(data.elevation) : undefined,
       localtime: apiaryNowStr ? apiaryNowStr.replace("T", " ") : undefined,
-      currentTemp: Math.round(current.temperature_2m),
+      currentTemp: metNoTempC ?? Math.round(current.temperature_2m),
       feelsLikeC: typeof current.apparent_temperature === "number" ? Math.round(current.apparent_temperature) : undefined,
-      currentHumidity: Math.round(current.relative_humidity_2m),
-      currentWind: Number(Number(current.wind_speed_10m ?? 0).toFixed(1)),
+      currentHumidity: metNoHumidity ?? Math.round(current.relative_humidity_2m),
+      currentWind: metNoWindKph ?? Number(Number(current.wind_speed_10m ?? 0).toFixed(1)),
       wind80mKph: numAt(hourly?.wind_speed_80m, idx, 1),
-      windDir: windDegreeToCardinal(current.wind_direction_10m),
-      windDegree: typeof current.wind_direction_10m === "number" ? current.wind_direction_10m : undefined,
+      windDir: windDegreeToCardinal(primaryWindDeg),
+      windDegree: primaryWindDeg,
       gustKph: typeof current.wind_gusts_10m === "number" ? Number(current.wind_gusts_10m.toFixed(1)) : undefined,
       uvIndex: currentUv,
-      cloudPct: typeof current.cloud_cover === "number" ? Math.round(current.cloud_cover) : undefined,
+      cloudPct: metNoCloudPct ?? (typeof current.cloud_cover === "number" ? Math.round(current.cloud_cover) : undefined),
       cloudLowPct: numAt(hourly?.cloud_cover_low, idx, 0),
       cloudMidPct: numAt(hourly?.cloud_cover_mid, idx, 0),
       cloudHighPct: numAt(hourly?.cloud_cover_high, idx, 0),
@@ -1214,17 +1288,17 @@ async function fetchFromOpenMeteo(
           ? Number(current.vapour_pressure_deficit.toFixed(2))
           : numAt(hourly?.vapour_pressure_deficit, idx, 2),
       isDay: typeof current.is_day === "number" ? current.is_day === 1 : undefined,
-      currentPressureHpa,
+      currentPressureHpa: primaryPressureHpa,
       surfacePressureHpa,
-      pressureAtm,
+      pressureAtm: primaryPressureAtm,
       pressureDelta3hHpa,
       pressureTrend,
       currentPrecipMm: reconciledPrecipMm,
       next24hRainMm: next24hRainMm ?? todayRain,
       weatherCode: currentCode,
       conditionText: conditionTextOverride || meta.text,
-      todayMin,
-      todayMax,
+      todayMin: metNoDaily?.[0]?.min ?? todayMin,
+      todayMax: metNoDaily?.[0]?.max ?? todayMax,
       sunrise: typeof sunriseRaw === "string" && sunriseRaw.includes("T") ? sunriseRaw.split("T")[1].slice(0, 5) : undefined,
       sunset: typeof sunsetRaw === "string" && sunsetRaw.includes("T") ? sunsetRaw.split("T")[1].slice(0, 5) : undefined,
       daylightHours:
@@ -1242,11 +1316,11 @@ async function fetchFromOpenMeteo(
       soil: hasSoilData ? soil : undefined,
       airQuality,
       agriculture,
-      hourly: hourlyItems,
-      daily: dailyItems,
+      hourly: metNoHourly && metNoHourly.length >= 6 ? metNoHourly : hourlyItems,
+      daily: metNoDaily && metNoDaily.length >= 3 ? metNoDaily : dailyItems,
       lastUpdated: new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
       source: metNoVerified
-        ? "MET Norway (Yr.no) + Open-Meteo Live"
+        ? "MET Norway (Yr.no) Primary"
         : stationVerified
           ? "Open-Meteo + Station Verified"
           : "Open-Meteo Live",
@@ -1500,7 +1574,7 @@ export async function fetchLiveWeather(
 
     // Check localStorage cache (v4 key — Open-Meteo primary with soil, VPD, pressure_msl & surface_pressure)
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v4_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v5_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (
@@ -1531,7 +1605,7 @@ export async function fetchLiveWeather(
       });
       memoryCache.set(cacheKey, { data: openMeteoData, timestamp: now });
       try {
-        localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
+        localStorage.setItem(`beeyield_weather_v5_${cacheKey}`, JSON.stringify({ data: openMeteoData, timestamp: now }));
       } catch {
         // ignore
       }
@@ -1543,7 +1617,7 @@ export async function fetchLiveWeather(
         const liveData = await fetchFromWeatherApi(query, options?.days ?? 5, crop);
         memoryCache.set(cacheKey, { data: liveData, timestamp: now });
         try {
-          localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
+          localStorage.setItem(`beeyield_weather_v5_${cacheKey}`, JSON.stringify({ data: liveData, timestamp: now }));
         } catch {
           // ignore
         }
@@ -1554,7 +1628,7 @@ export async function fetchLiveWeather(
           const secondaryData = await fetchFromWttrIn(lat, lon);
           memoryCache.set(cacheKey, { data: secondaryData, timestamp: now });
           try {
-            localStorage.setItem(`beeyield_weather_v4_${cacheKey}`, JSON.stringify({ data: secondaryData, timestamp: now }));
+            localStorage.setItem(`beeyield_weather_v5_${cacheKey}`, JSON.stringify({ data: secondaryData, timestamp: now }));
           } catch {
             // ignore
           }
@@ -1595,7 +1669,7 @@ export function useLiveWeather(
     const cached = memoryCache.get(cacheKey);
     if (cached && cached.data.source !== "Live Diurnal Model") return cached.data;
     try {
-      const stored = localStorage.getItem(`beeyield_weather_v4_${cacheKey}`);
+      const stored = localStorage.getItem(`beeyield_weather_v5_${cacheKey}`);
       if (stored) {
         const parsed = JSON.parse(stored);
         if (parsed?.data && parsed.data.source !== "Live Diurnal Model") return parsed.data;

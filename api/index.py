@@ -1963,7 +1963,75 @@ async def get_metno_weather(lat: float, lon: float):
         or next_6h.get("summary", {}).get("symbol_code")
     )
     precip_1h = next_1h.get("details", {}).get("precipitation_amount")
+    precip_6h = next_6h.get("details", {}).get("precipitation_amount")
     wind_ms = instant.get("wind_speed")
+
+    # Build next 24 hourly forecast points directly from MET Norway timeseries
+    hourly_items = []
+    for entry in timeseries[:24]:
+        e_inst = entry.get("data", {}).get("instant", {}).get("details", {})
+        e_1h = entry.get("data", {}).get("next_1_hours", {})
+        e_6h = entry.get("data", {}).get("next_6_hours", {})
+        e_wind = e_inst.get("wind_speed")
+        e_sym = e_1h.get("summary", {}).get("symbol_code") or e_6h.get("summary", {}).get("symbol_code")
+        e_precip = e_1h.get("details", {}).get("precipitation_amount")
+        if e_precip is None:
+            e_precip = e_6h.get("details", {}).get("precipitation_amount")
+        hourly_items.append({
+            "time": entry.get("time"),
+            "temperature_c": e_inst.get("air_temperature"),
+            "humidity_pct": e_inst.get("relative_humidity"),
+            "pressure_msl_hpa": e_inst.get("air_pressure_at_sea_level"),
+            "cloud_pct": e_inst.get("cloud_area_fraction"),
+            "wind_kph": round(e_wind * 3.6, 1) if isinstance(e_wind, (int, float)) else None,
+            "wind_from_direction": e_inst.get("wind_from_direction"),
+            "symbol_code": e_sym,
+            "precipitation_mm": e_precip,
+        })
+
+    # Aggregate up to 7 daily min/max/rain/symbol summaries from MET Norway timeseries
+    daily_buckets: dict = {}
+    for entry in timeseries:
+        ts_str = entry.get("time") or ""
+        if len(ts_str) < 10:
+            continue
+        date_key = ts_str[:10]
+        e_inst = entry.get("data", {}).get("instant", {}).get("details", {})
+        e_1h = entry.get("data", {}).get("next_1_hours", {})
+        e_6h = entry.get("data", {}).get("next_6_hours", {})
+        temp = e_inst.get("air_temperature")
+        wind = e_inst.get("wind_speed")
+        sym = e_1h.get("summary", {}).get("symbol_code") or e_6h.get("summary", {}).get("symbol_code")
+        p1 = e_1h.get("details", {}).get("precipitation_amount")
+        bucket = daily_buckets.setdefault(
+            date_key,
+            {"date": date_key, "temps": [], "winds": [], "rain_mm": 0.0, "symbols": []},
+        )
+        if isinstance(temp, (int, float)):
+            bucket["temps"].append(temp)
+        if isinstance(wind, (int, float)):
+            bucket["winds"].append(wind * 3.6)
+        if isinstance(p1, (int, float)):
+            bucket["rain_mm"] += p1
+        if sym:
+            bucket["symbols"].append(sym)
+
+    daily_items = []
+    for date_key in sorted(daily_buckets.keys())[:7]:
+        b = daily_buckets[date_key]
+        if not b["temps"]:
+            continue
+        # Pick the most severe/rainy symbol if rain occurs, otherwise midday symbol
+        rain_syms = [s for s in b["symbols"] if any(k in s for k in ("thunder", "rain", "sleet", "snow"))]
+        chosen_sym = rain_syms[0] if rain_syms else (b["symbols"][len(b["symbols"]) // 2] if b["symbols"] else None)
+        daily_items.append({
+            "date": date_key,
+            "min_c": round(min(b["temps"]), 1),
+            "max_c": round(max(b["temps"]), 1),
+            "rain_mm": round(b["rain_mm"], 1),
+            "max_wind_kph": round(max(b["winds"]), 1) if b["winds"] else None,
+            "symbol_code": chosen_sym,
+        })
 
     payload = {
         "provider": "MET Norway (Yr.no)",
@@ -1976,6 +2044,9 @@ async def get_metno_weather(lat: float, lon: float):
         "wind_from_direction": instant.get("wind_from_direction"),
         "symbol_code": symbol_code,
         "precipitation_1h_mm": precip_1h,
+        "precipitation_6h_mm": precip_6h,
+        "hourly": hourly_items,
+        "daily": daily_items,
     }
 
     # Keep cache bounded
