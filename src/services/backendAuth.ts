@@ -62,8 +62,29 @@ export async function isolateBackendSession(targetBackend: AuthBackend): Promise
     }, 50);
 }
 
+const COMMON_BREACHED_PASSWORDS = new Set([
+    'password1234', '123456789012', 'qwertyuiop12', 'beeyield1234',
+    'password12345', 'iloveyou1234', 'admin1234567', 'welcome12345',
+    'letmein12345', 'changeme1234', '000000000000', '111111111111',
+]);
+
+export function validateNistPassword(password: string): string | null {
+    if (password.length < 12) {
+        return 'Password must be at least 12 characters long (spaces and symbols allowed).';
+    }
+    if (password.length > 128) {
+        return 'Password must be 128 characters or fewer.';
+    }
+    const normalized = password.trim().toLowerCase();
+    if (COMMON_BREACHED_PASSWORDS.has(normalized) || /^(.)\1{7,}$/.test(normalized)) {
+        return 'This password is too common. Please choose a stronger passphrase.';
+    }
+    return null;
+}
+
 /**
- * Signup flow with strict email verification enforcement.
+ * Signup flow with strict email verification, NIST SP 800-63B password policy,
+ * role-injection blocking, and anti-enumeration enforcement.
  */
 export async function completeSignupFlow(
     backend: AuthBackend,
@@ -71,7 +92,7 @@ export async function completeSignupFlow(
     password: string,
     firstName: string,
     lastName: string,
-    role: string = 'user',
+    _clientRole: string = 'user',
     metadata?: Record<string, any>
 ): Promise<{
     success: boolean;
@@ -81,9 +102,19 @@ export async function completeSignupFlow(
     email?: string;
 }> {
     try {
+        // Layer 2 Admin Lockdown: admin/ceba signup is permanently disabled
+        if (backend === 'ceba') {
+            return { success: false, error: 'Registration is not available.' };
+        }
+
+        const passwordErr = validateNistPassword(password);
+        if (passwordErr) {
+            return { success: false, error: passwordErr };
+        }
+
         const cleanEmail = email.trim().toLowerCase();
         const fullName = `${firstName.trim()} ${lastName.trim()}`.trim();
-        const client = backend === 'shop' ? supabaseShop : backend === 'beeyield' ? supabaseBeeYield : supabaseCEBA;
+        const client = backend === 'shop' ? supabaseShop : supabaseBeeYield;
         if (!client) {
             return { success: false, error: 'Backend not configured' };
         }
@@ -93,40 +124,50 @@ export async function completeSignupFlow(
         const defaultReturnTo = getDefaultReturnTo(backend);
         const emailRedirectTo = getEmailVerificationRedirectUrl(backend, defaultReturnTo);
 
-        console.log(`[${backend}] Signing up on Supabase:`, cleanEmail);
+        // Strip privileged fields from any caller-supplied metadata to block role injection
+        const safeMeta: Record<string, any> = {};
+        if (metadata && typeof metadata === 'object') {
+            for (const [k, v] of Object.entries(metadata)) {
+                if (!['role', 'is_admin', 'isAdmin', 'status', 'shop_id', 'shopId'].includes(k)) {
+                    safeMeta[k] = v;
+                }
+            }
+        }
+        const enforcedRole = backend === 'beeyield' ? 'professional' : 'user';
+
         const { data, error } = await client.auth.signUp({
             email: cleanEmail,
             password,
             options: {
                 emailRedirectTo,
                 data: {
+                    ...safeMeta,
                     first_name: firstName.trim(),
                     last_name: lastName.trim(),
                     full_name: fullName,
-                    role,
+                    role: enforcedRole,
+                    is_admin: false,
                     auth_backend: backend,
                     [`${backend}_active`]: true,
-                    ...metadata,
                 },
             },
         });
 
         if (error) {
             console.error(`[${backend}] Supabase signup error:`, error.message);
-            return { success: false, error: error.message };
+            return { success: false, error: 'Unable to complete signup. Please check your details and try again.' };
         }
 
         if (!data.user) {
             return { success: false, error: 'User creation failed' };
         }
 
-        // Duplicate account check (Supabase returns empty identities array to prevent email enumeration)
+        // Anti-enumeration: return identical verification-sent response even if email already exists
         if (Array.isArray(data.user.identities) && data.user.identities.length === 0) {
             return {
-                success: false,
-                alreadyExists: true,
+                success: true,
+                requiresEmailVerification: true,
                 email: cleanEmail,
-                error: 'An account with this email already exists. Please sign in instead.',
             };
         }
 

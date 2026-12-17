@@ -198,3 +198,31 @@ def test_per_hive_multiplication_for_184_hives() -> None:
     r_other = client.get("/api/v1/ceba/user-day-datapoints?user_id=other-user-999&date=2026-12-17")
     assert r_other.status_code == 200
     assert r_other.json()["found"] is False
+
+
+def test_security_guards_cors_rate_limit_and_audit_sanitization() -> None:
+    from types import SimpleNamespace
+    from api._security_guards import check_rate_limit, sanitize_audit_metadata, strict_cors_headers
+
+    # CORS locks to exact allowlist and rejects untrusted origins
+    good_req = SimpleNamespace(headers={"origin": "https://www.beeyield.com"})
+    bad_req = SimpleNamespace(headers={"origin": "https://evil-attacker.example"})
+    assert strict_cors_headers(good_req)["Access-Control-Allow-Origin"] == "https://www.beeyield.com"
+    assert strict_cors_headers(bad_req)["Access-Control-Allow-Origin"] == "https://www.beeyield.com"
+    assert strict_cors_headers(bad_req)["Access-Control-Allow-Origin"] != "*"
+
+    # Rate limiter blocks after max_requests
+    key = "test-login-ip:1.2.3.4"
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is True
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is True
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is False
+
+    # Audit log strips all secret fields
+    cleaned = sanitize_audit_metadata({
+        "action": "login_failed",
+        "password": "super-secret-password",
+        "access_token": "jwt-123",
+        "cookie": "sid=abc",
+        "shop_id": "shop-1",
+    })
+    assert cleaned == {"action": "login_failed", "shop_id": "shop-1"}

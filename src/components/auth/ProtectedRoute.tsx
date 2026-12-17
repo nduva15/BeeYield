@@ -8,12 +8,14 @@ import NotFound from '@/pages/NotFound';
 interface ProtectedRouteProps {
     children: React.ReactNode;
     requireBeeYield?: boolean;
+    requireShop?: boolean;
     requireSoleAdmin?: boolean;
 }
 
 const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     children,
     requireBeeYield = false,
+    requireShop = false,
     requireSoleAdmin = false,
 }) => {
     const { user, loading, beeyieldUser, cebaUser } = useAuth();
@@ -49,13 +51,16 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
         return <>{children}</>;
     }
 
-    // Determine the relevant user for non-admin protected paths
+    // Determine the relevant user for non-admin protected paths (strict BeeYield vs Shop separation)
     let effectiveUser = user;
     let loginPath = '/login';
 
     if (requireBeeYield || path.includes('beeyield') || path.startsWith('/assistant')) {
         effectiveUser = beeyieldUser || user;
         loginPath = '/beeyield-login';
+    } else if (requireShop || path.startsWith('/shop-dashboard') || path.startsWith('/my-account') || path.startsWith('/buyer-dashboard')) {
+        effectiveUser = user;
+        loginPath = '/login';
     }
 
     if (!effectiveUser) {

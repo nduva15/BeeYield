@@ -282,9 +282,9 @@ root.render(
                                                         <Route path="/admin/login" element={<NotFound />} />
                                                         <Route path="/admin/signup" element={<NotFound />} />
                                                         <Route path="/admin/register" element={<NotFound />} />
-                                                        <Route path="/my-account" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
-                                                        <Route path="/buyer-dashboard" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
-                                                        <Route path="/shop-dashboard" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/my-account" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/buyer-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/shop-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
                                                         <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
                                                         <Route path="/update-password" element={<ProtectedRoute><UpdatePassword /></ProtectedRoute>} />
                                                         <Route path="/login" element={<ShopAuth />} />
