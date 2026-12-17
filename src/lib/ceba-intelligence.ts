@@ -1306,23 +1306,108 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
       const hiveCount = Math.max(1, ctx.hives.length);
       const hourTotalPts = pt.measured_variables_count * hiveCount;
       const apiaryName = ctx.apiaries.find((a) => a.id === pt.apiary_id)?.name || ctx.apiaries[0]?.name || "Your Apiary";
-      return `### ⏱️ ${user.name}'s Hourly Data Points Report — **${pt.report_date} at ${pt.hour_label}**
 
-For **${apiaryName}** (GPS \`${pt.latitude.toFixed(4)}°, ${pt.longitude.toFixed(4)}°\`), CEBA AI recorded **${hourTotalPts.toLocaleString()} live data points** for **${pt.hour_label}** (**${pt.measured_variables_count} live measurements/hive × ${hiveCount} registered hives**):
+      const fmt = (v: number | null | undefined, suffix = "", digits = 1) =>
+        v !== null && v !== undefined && Number.isFinite(v) ? `${Number(v.toFixed(digits))}${suffix}` : "—";
+      const fmtPctFrac = (v: number | null | undefined) =>
+        v !== null && v !== undefined && Number.isFinite(v) ? `${Math.round(v * 100)}%` : "—";
 
-| Category | Live Recorded Data Points at ${pt.hour_label} |
+      // Dynamic scientific interpretation of EVERY data point category at this exact hour
+      const thermalEffect =
+        pt.temp_c >= 34
+          ? `High heat (${pt.temp_c}°C${pt.vpd_kpa !== null ? `, VPD ${pt.vpd_kpa} kPa` : ""}) pushes colonies to divert foragers into water collection and brood-nest fanning (34.5–35.5°C homeostasis), lowering flower visitation.`
+          : pt.temp_c < 15
+            ? `Cool air (${pt.temp_c}°C) slows thoracic flight-muscle warm-up in *Apis mellifera scutellata*, restricting long-range trips.`
+            : `Ideal thermal band (${pt.temp_c}°C, RH ${pt.humidity_pct ?? "—"}%${pt.vpd_kpa !== null ? `, VPD ${pt.vpd_kpa} kPa` : ""}) supports peak flight-muscle efficiency and balanced nectar sugar concentration (°Brix) without rapid stigma drying.`;
+
+      const windVal = pt.wind_10m_kph ?? 0;
+      const windEffect =
+        windVal >= 24
+          ? `Strong wind (${windVal} km/h${pt.wind_gust_kph ? `, gusts ${pt.wind_gust_kph} km/h` : ""}) increases wing-beat energy cost and forces bees to hug sheltered leeward rows, shrinking effective forage radius to ${pt.effective_forage_radius_m} m.`
+          : windVal >= 15
+            ? `Moderate breeze (${windVal} km/h${pt.wind_80m_kph ? `, 80m aloft ${pt.wind_80m_kph} km/h` : ""}) trims flight speed slightly; bees favor upwind outward flights and sheltered crop blocks (forage reach ~${pt.effective_forage_radius_m} m).`
+            : `Calm air (${windVal} km/h${pt.pressure_msl_hpa ? `, ${pt.pressure_msl_hpa} hPa` : ""}) minimizes flight energy burn and lets foragers distribute evenly across the full ${pt.effective_forage_radius_m} m pollination radius.`;
+
+      const rainVal = pt.precip_mm ?? 0;
+      const skyEffect =
+        rainVal >= 0.5 || (pt.rain_prob_pct ?? 0) >= 60
+          ? `Active/likely rain (${rainVal} mm, ${pt.rain_prob_pct ?? 0}% probability) washes pollen off anthers and grounds foragers; expect a sharp drop in flower visits until foliage dries.`
+          : `Low rain risk (${rainVal} mm, ${pt.rain_prob_pct ?? 0}% prob${pt.cloud_pct !== null ? `, cloud cover ${pt.cloud_pct}%` : ""}${pt.uv_index !== null ? `, UV ${pt.uv_index}` : ""}) preserves polarized sky light for waggle-dance sun-compass navigation and keeps pollen dry on anthers.`;
+
+      const soilMoistPct = pt.soil_moisture_3_to_9 !== null ? Math.round(pt.soil_moisture_3_to_9 * 100) : null;
+      const soilEffect =
+        soilMoistPct !== null && soilMoistPct < 15
+          ? `Dry root-zone soil (${soilMoistPct}% at 3–9 cm${pt.et0_mm !== null ? `, ET₀ ${pt.et0_mm} mm` : ""}) limits plant turgor pressure — flowers secrete less nectar volume in the afternoon, raising dearth stress.`
+          : soilMoistPct !== null
+            ? `Healthy root-zone moisture (${soilMoistPct}% at 3–9 cm${pt.soil_temp_6cm_c !== null ? `, soil temp ${pt.soil_temp_6cm_c}°C` : ""}${pt.et0_mm !== null ? `, ET₀ ${pt.et0_mm} mm` : ""}) sustains active plant transpiration and steady floral nectar flow.`
+            : `Evapotranspiration at ${pt.hour_label} is ${fmt(pt.et0_mm, " mm", 3)} — monitor root-zone irrigation to keep blossoms secreting nectar through afternoon warmth.`;
+
+      const aqiEffect =
+        (pt.us_aqi ?? 0) >= 100 || (pt.o3 ?? 0) >= 100
+          ? `Elevated air pollution (US AQI ${pt.us_aqi ?? "—"}, O₃ ${pt.o3 ?? "—"} µg/m³) degrades volatile floral scent plumes, making blossoms harder for foraging bees to locate by smell.`
+          : `Clean air (US AQI ${pt.us_aqi ?? "—"}, PM2.5 ${pt.pm2_5 ?? "—"} µg/m³${pt.o3 !== null ? `, O₃ ${pt.o3} µg/m³` : ""}) keeps floral scent plumes intact for accurate long-distance blossom detection.`;
+
+      const satEffect =
+        pt.ndvi_forage_1500m !== null
+          ? `Sentinel-2 L2A shows **NDVI ${pt.ndvi_core_250m?.toFixed(3) ?? "—"} (250m)** and **${pt.ndvi_forage_1500m.toFixed(3)} (1.5km)**${pt.ndvi_delta_14d !== null ? ` (14-day trend ${pt.ndvi_delta_14d >= 0 ? "+" : ""}${pt.ndvi_delta_14d.toFixed(3)})` : ""}, canopy moisture **NDMI ${pt.ndmi_canopy_moisture?.toFixed(3) ?? "—"}**, and **Bloom Index ${pt.yellowness_bloom_index?.toFixed(3) ?? "—"}**. ${
+              (pt.ndmi_canopy_moisture ?? 0.2) < 0.05
+                ? "Low canopy moisture (NDMI near 0) signals dry vegetation — nectar secretion peaks early and fades under midday sun, so shaded water stations within 30–40 m of hives are critical."
+                : pt.ndvi_forage_1500m >= 0.65
+                  ? "Lush surrounding vegetation increases competing wildflower pressure — keep hive pads inside target crop blocks so bees lock onto your crop."
+                  : "Balanced surrounding vegetation with active floral bloom reflectance supports strong crop fidelity and steady pollen intake."
+            }`
+          : "Sentinel-2 L2A pass pending — satellite forage indices will update automatically on the next clear overpass.";
+
+      const spraySafe = !pt.is_day && windVal < 15 && rainVal < 0.2;
+      const actionItems = [
+        pt.is_day
+          ? `**Zero Daytime Spraying at ${pt.hour_label}:** Bees are actively foraging (${pt.flight_efficiency_pct}% efficiency); hold any spray until **22:00–04:30** when colonies are inside.`
+          : `**Night/Calm Window (${pt.hour_label}):** Bees are resting inside the hive${spraySafe ? " — safe calm window if fungicide/spray is required." : "."}`,
+        (pt.ndmi_canopy_moisture !== null && pt.ndmi_canopy_moisture < 0.05) || pt.temp_c >= 30 || (soilMoistPct !== null && soilMoistPct < 15)
+          ? "**Water Provisioning:** Place shaded clean water with floating corks within 30–40 m of hive pads so bees don't divert from pollination to haul water."
+          : `**Hive Placement & Coverage:** Effective reach is **${pt.effective_forage_radius_m} m** — keep hive pads spaced ≤${Math.round(pt.effective_forage_radius_m * 0.25)}–${Math.round(pt.effective_forage_radius_m * 0.35)} m in dense orchards to eliminate distance-decay cold spots.`,
+        windVal >= 15
+          ? `**Wind Shelter:** At ${windVal} km/h wind, orient hive entrances ESE/SE away from prevailing wind shear to protect returning pollen-laden foragers.`
+          : "**Pollination Readiness:** Strong foraging conditions — inspect entrances visually for pollen-basket return rate (>25% of returning bees carrying pollen indicates active brood rearing).",
+      ];
+
+      return `### ⏱️ ${user.name}'s Full Hourly Data Points & Pollination Report — **${pt.report_date} at ${pt.hour_label}**
+
+**Apiary:** ${apiaryName} (Exact GPS \`${pt.latitude.toFixed(4)}°, ${pt.longitude.toFixed(4)}°\`)  
+**Volume Recorded for ${pt.hour_label}:** **${hourTotalPts.toLocaleString()} live data points** (**${pt.measured_variables_count} live measurements/hive × ${hiveCount} registered hives**)  
+**Overall Verdict:** **${pt.flight_verdict.toUpperCase()}** (${pt.flight_efficiency_pct}% flight efficiency · ${pt.effective_forage_radius_m} m effective foraging radius)
+
+---
+
+#### 1. Complete Live Data Points at ${pt.hour_label}
+| Category | Every Live Measurement Recorded at ${pt.hour_label} |
 | :--- | :--- |
-| **Bee Flight & Foraging** | **${pt.flight_verdict.toUpperCase()}** · **${pt.flight_efficiency_pct}%** efficiency · **${pt.effective_forage_radius_m} m** effective forage radius |
-| **Temperature & Moisture** | **${pt.temp_c}°C** (feels ${pt.feels_like_c ?? pt.temp_c}°C, dewpoint ${pt.dewpoint_c ?? "—"}°C) · RH **${pt.humidity_pct ?? "—"}%** · VPD **${pt.vpd_kpa ?? "—"} kPa** |
-| **Wind & Pressure** | Wind **${pt.wind_10m_kph ?? 0} km/h** (80m: ${pt.wind_80m_kph ?? "—"}, gusts: ${pt.wind_gust_kph ?? "—"}) · Sea-level **${pt.pressure_msl_hpa ?? "—"} hPa** |
-| **Rain, Sky & Solar** | **${pt.precip_mm ?? 0} mm** rain (${pt.rain_prob_pct ?? 0}% prob) · Cloud **${pt.cloud_pct ?? "—"}%** · UV **${pt.uv_index ?? "—"}** · ET₀ **${pt.et0_mm ?? "—"} mm** |
-| **Soil Microclimate** | Soil Temp (6 cm): **${pt.soil_temp_6cm_c ?? "—"}°C** · Soil Moisture (3–9 cm): **${pt.soil_moisture_3_to_9 !== null ? `${Math.round(pt.soil_moisture_3_to_9 * 100)}%` : "—"}** |
-| **Air Quality** | US AQI: **${pt.us_aqi ?? "—"}** · PM2.5: **${pt.pm2_5 ?? "—"} µg/m³** |
-| **Copernicus Sentinel-2 L2A** | NDVI 250m: **${pt.ndvi_core_250m?.toFixed(3) ?? "—"}** · NDVI 1.5km: **${pt.ndvi_forage_1500m?.toFixed(3) ?? "—"}** · NDMI: **${pt.ndmi_canopy_moisture?.toFixed(3) ?? "—"}** · Bloom Index: **${pt.yellowness_bloom_index?.toFixed(3) ?? "—"}** |
+| **Bee Flight & Foraging** | Verdict: **${pt.flight_verdict.toUpperCase()}** · Efficiency: **${pt.flight_efficiency_pct}%** · Effective Forage Radius: **${pt.effective_forage_radius_m} m** |
+| **Temperature & Moisture** | Temp: **${pt.temp_c}°C** · Feels Like: **${fmt(pt.feels_like_c, "°C")}** · Dewpoint: **${fmt(pt.dewpoint_c, "°C")}** · RH: **${fmt(pt.humidity_pct, "%", 0)}** · VPD: **${fmt(pt.vpd_kpa, " kPa", 2)}** |
+| **Wind & Pressure** | 10m Wind: **${fmt(pt.wind_10m_kph, " km/h")}** (${pt.wind_dir ?? "—"}) · 80m Wind: **${fmt(pt.wind_80m_kph, " km/h")}** · Gusts: **${fmt(pt.wind_gust_kph, " km/h")}** · Sea-Level: **${fmt(pt.pressure_msl_hpa, " hPa")}** · Surface: **${fmt(pt.surface_pressure_hpa, " hPa")}** |
+| **Rain, Clouds & Solar** | Precip: **${fmt(pt.precip_mm, " mm", 2)}** (Rain prob: **${fmt(pt.rain_prob_pct, "%", 0)}**) · Cloud Total: **${fmt(pt.cloud_pct, "%", 0)}** (L/M/H: ${fmt(pt.cloud_low_pct, "%", 0)}/${fmt(pt.cloud_mid_pct, "%", 0)}/${fmt(pt.cloud_high_pct, "%", 0)}) · Visibility: **${fmt(pt.visibility_km, " km")}** · UV: **${fmt(pt.uv_index, "", 1)}** · Solar: **${fmt(pt.shortwave_radiation_wm2, " W/m²", 0)}** · ET₀: **${fmt(pt.et0_mm, " mm", 3)}** |
+| **9-Depth Soil Microclimate** | Soil Temp (0 / 6 / 18 / 54 cm): **${fmt(pt.soil_temp_0cm_c, "°C")} / ${fmt(pt.soil_temp_6cm_c, "°C")} / ${fmt(pt.soil_temp_18cm_c, "°C")} / ${fmt(pt.soil_temp_54cm_c, "°C")}** · Soil Moisture (0–1 / 1–3 / 3–9 / 9–27 / 27–81 cm): **${fmtPctFrac(pt.soil_moisture_0_to_1)} / ${fmtPctFrac(pt.soil_moisture_1_to_3)} / ${fmtPctFrac(pt.soil_moisture_3_to_9)} / ${fmtPctFrac(pt.soil_moisture_9_to_27)} / ${fmtPctFrac(pt.soil_moisture_27_to_81)}** |
+| **7-Pollutant Air Quality** | US AQI: **${fmt(pt.us_aqi, "", 0)}** · PM2.5: **${fmt(pt.pm2_5, " µg/m³")}** · PM10: **${fmt(pt.pm10, " µg/m³")}** · O₃: **${fmt(pt.o3, " µg/m³")}** · NO₂: **${fmt(pt.no2, " µg/m³")}** · CO: **${fmt(pt.co, " µg/m³", 0)}** · SO₂: **${fmt(pt.so2, " µg/m³")}** |
+| **Copernicus Sentinel-2 L2A** | NDVI (250m / 1.5km): **${fmt(pt.ndvi_core_250m, "", 3)} / ${fmt(pt.ndvi_forage_1500m, "", 3)}** · 14d ΔNDVI: **${pt.ndvi_delta_14d !== null ? `${pt.ndvi_delta_14d >= 0 ? "+" : ""}${pt.ndvi_delta_14d.toFixed(3)}` : "—"}** · EVI: **${fmt(pt.evi_forage_1500m, "", 3)}** · Canopy Moisture (NDMI): **${fmt(pt.ndmi_canopy_moisture, "", 3)}** · Surface Water (NDWI): **${fmt(pt.ndwi_surface_water, "", 3)}** · Bloom Index: **${fmt(pt.yellowness_bloom_index, "", 3)}** · Cloud: **${fmt(pt.satellite_cloud_cover_pct, "%")}** |
 
-- **CEBA AI Field Advice for ${pt.hour_label}:** ${pt.plain_advice}
-- **CEBA AI Training Status:** Automatically trained on your per-hive hourly data points (zero manual upload).
-- **In-Hive IoT Hardware:** \`sensors_connected: false\` — internal brood temp, scale weight, and entrance traffic are not fabricated.`;
+---
+
+#### 2. What Every Data Point Means for Your Bees & Pollination at ${pt.hour_label}
+1. **Thermal & Humidity Impact on Foraging & Nectar:** ${thermalEffect}
+2. **Wind & Pressure Impact on Flight Energy & Drift:** ${windEffect}
+3. **Rain, Sky & Solar Impact on Navigation & Pollen:** ${skyEffect}
+4. **Soil Microclimate Impact on Crop Nectar Flow:** ${soilEffect}
+5. **Air Quality Impact on Floral Scent & Orientation:** ${aqiEffect}
+6. **Sentinel-2 Satellite Forage & Bloom Impact:** ${satEffect}
+
+---
+
+#### 3. Recommended Field Actions for ${pt.hour_label}
+${actionItems.map((item) => `- ${item}`).join("\n")}
+
+---
+* **CEBA AI Training Status:** Automatically trained on your per-hive hourly data points (zero manual upload).
+* **In-Hive IoT Hardware Policy:** \`sensors_connected: false\` — internal brood temp, hive scale weight, acoustics, and entrance counts are strictly excluded until physical sensors are paired.`;
     }
     const reports = ctx.userDailyReports || [];
     const requestedDate = extractRequestedReportDate(query);

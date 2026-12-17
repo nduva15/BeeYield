@@ -1405,7 +1405,12 @@ async function fetchFromOpenMeteo(
               for (const slot of hourlyItems) omByTime.set(slot.time, slot);
               return metNoHourly.map((mh, idx) => {
                 const om = omByTime.get(mh.time) || hourlyItems[idx];
-                return om ? { ...om, ...mh, isDay: om.isDay ?? mh.isDay } : mh;
+                if (!om) return mh;
+                const definedMh: Record<string, any> = {};
+                for (const [k, v] of Object.entries(mh)) {
+                  if (v !== undefined && v !== null) definedMh[k] = v;
+                }
+                return { ...om, ...definedMh, isDay: om.isDay ?? mh.isDay } as HourlyWeatherItem;
               });
             })()
           : hourlyItems,
