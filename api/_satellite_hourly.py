@@ -137,14 +137,14 @@ def _fetch_open_meteo_spatial_heatmap(lat: float, lon: float) -> List[Dict[str, 
         return []
 
 
-def _get_cdse_access_token() -> Optional[str]:
-    client_id = os.environ.get("CDSE_CLIENT_ID")
-    client_secret = os.environ.get("CDSE_CLIENT_SECRET")
+def _get_cdse_access_token() -> Tuple[Optional[str], Optional[str]]:
+    client_id = (os.environ.get("CDSE_CLIENT_ID") or os.environ.get("VITE_CDSE_CLIENT_ID") or "").strip()
+    client_secret = (os.environ.get("CDSE_CLIENT_SECRET") or os.environ.get("VITE_CDSE_CLIENT_SECRET") or "").strip()
     if not client_id or not client_secret:
-        return None
+        return None, "missing_env_vars"
     now = time.time()
     if _CDSE_TOKEN_CACHE["token"] and now < _CDSE_TOKEN_CACHE["expires_at"] - 30:
-        return _CDSE_TOKEN_CACHE["token"]
+        return _CDSE_TOKEN_CACHE["token"], None
 
     body = urllib.parse.urlencode({
         "grant_type": "client_credentials",
@@ -164,10 +164,10 @@ def _get_cdse_access_token() -> Optional[str]:
         if token:
             _CDSE_TOKEN_CACHE["token"] = token
             _CDSE_TOKEN_CACHE["expires_at"] = now + expires_in
-            return token
-    except Exception:
-        return None
-    return None
+            return token, None
+        return None, "empty_token"
+    except Exception as exc:
+        return None, f"auth_error: {exc}"
 
 
 def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
@@ -176,10 +176,11 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
     for cloud-masked NDVI, EVI, NDMI, NDWI, and yellowness bloom index over 250m & 1500m rings.
     Returns honest status without ever fabricating NDVI values.
     """
-    token = _get_cdse_access_token()
+    token, token_err = _get_cdse_access_token()
     if not token:
         return {
-            "satellite_status": "awaiting_cdse_credentials",
+            "satellite_status": "awaiting_cdse_credentials" if token_err == "missing_env_vars" else "cdse_auth_failed",
+            "satellite_error": None if token_err == "missing_env_vars" else token_err,
             "satellite_scene_date": None,
             "scene_age_days": None,
             "cloud_cover_pct": None,
@@ -349,19 +350,33 @@ def _fetch_osm_forage_ring(lat: float, lon: float, radius_m: int = 1500) -> Dict
     out center 60;
     """
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
-    req = urllib.request.Request(
+    endpoints = [
         "https://overpass-api.de/api/interpreter",
-        data=data,
-        headers={
-            "User-Agent": "BeeYield/1.0 (https://www.beeyield.com; info@beeyield.com)",
-            "Content-Type": "application/x-www-form-urlencoded",
-        },
-    )
+        "https://overpass.kumi.systems/api/interpreter",
+    ]
     features: List[Dict[str, Any]] = []
     counts = {"crop": 0, "forage_meadow": 0, "woodland": 0, "water": 0}
+    last_exc: Optional[Exception] = None
+    raw: Optional[Dict[str, Any]] = None
+    for endpoint in endpoints:
+        req = urllib.request.Request(
+            endpoint,
+            data=data,
+            headers={
+                "User-Agent": "BeeYield/1.0 (https://www.beeyield.com; info@beeyield.com)",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                raw = json.loads(resp.read().decode("utf-8"))
+            break
+        except Exception as exc:
+            last_exc = exc
+            continue
     try:
-        with urllib.request.urlopen(req, timeout=8) as resp:
-            raw = json.loads(resp.read().decode("utf-8"))
+        if raw is None:
+            raise last_exc or RuntimeError("All Overpass mirrors unavailable")
         for el in raw.get("elements", []):
             tags = el.get("tags") or {}
             cls = _classify_osm_feature(tags)
