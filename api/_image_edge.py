@@ -300,11 +300,11 @@ def _load_beehealth_status() -> Dict[str, Any]:
         "backbone": backbone,
         "tta_views": tta_views,
         "ml_api_configured": bool((os.environ.get("ML_API_URL") or "").strip()),
-        "roboflow_configured": bool((os.environ.get("ROBOFLOW_API_KEY") or "").strip()),
+        "roboflow_configured": bool((os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()),
         "roboflow_workflow_configured": bool(
-            (os.environ.get("ROBOFLOW_API_KEY") or "").strip()
-            and (os.environ.get("ROBOFLOW_WORKSPACE") or "").strip()
-            and (os.environ.get("ROBOFLOW_WORKFLOW_ID") or "").strip()
+            (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
+            and (os.environ.get("ROBOFLOW_WORKSPACE") or os.environ.get("VITE_ROBOFLOW_WORKSPACE") or "").strip()
+            and (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
         ),
         "roboflow_model_id": (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip(),
         "verified_cv_metrics": verified_cv_metrics,
@@ -659,12 +659,12 @@ async def _detect_with_roboflow_serverless(
        with Authorization: Bearer <ROBOFLOW_API_KEY> and classes="drone, bee, pollenbee, queen".
     2. Otherwise: calls hosted detection model (default: honey-bee-detection-model-zgjnb/2).
     """
-    api_key = (os.environ.get("ROBOFLOW_API_KEY") or "").strip()
+    api_key = (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
     if not api_key or "REPLACE" in api_key.upper():
         return [], None, None
 
-    workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or "").strip()
-    workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or "").strip()
+    workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or os.environ.get("VITE_ROBOFLOW_WORKSPACE") or "").strip()
+    workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
     primary_model_id = (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip()
     fallback_model_id = (os.environ.get("ROBOFLOW_FALLBACK_MODEL_ID") or "honey_bees_dataset/5").strip()
     classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "drone, bee, pollenbee, queen, Honeybee").strip()
