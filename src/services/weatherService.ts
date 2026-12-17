@@ -1062,7 +1062,8 @@ export async function fetchLiveWeather(
             secondaryErr,
           });
           throw new Error(
-            "Unable to fetch live weather from WeatherAPI, Open-Meteo, or wttr.in. Check your connection and try again."
+            "Unable to fetch live weather from WeatherAPI, Open-Meteo, or wttr.in. Check your connection and try again.",
+            { cause: secondaryErr }
           );
         }
       }
