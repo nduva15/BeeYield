@@ -3,6 +3,7 @@ import { CloudSun, MapPin } from "lucide-react";
 import { BeeYieldPageHeader, BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { ApiaryWeatherApp } from "@/components/beeyield/ApiaryWeatherApp";
 import { DailyPollinationWeatherBanner } from "@/components/beeyield/DailyPollinationWeatherBanner";
+import { UserHourlyDataHub } from "@/components/beeyield/UserHourlyDataHub";
 import { useApiaries, useHives } from "@/hooks/useHives";
 import { useSelectedApiary } from "@/hooks/useSelectedApiary";
 import { fetchLiveWeather, LiveWeatherData } from "@/services/weatherService";
@@ -177,6 +178,15 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
               </div>
             ) : null
           }
+        />
+
+        <UserHourlyDataHub
+          apiaryId={activeApiary?.id || "default-apiary"}
+          apiaryName={activeApiary?.name || weather?.locationName || "Kibwezi"}
+          latitude={Number(lat)}
+          longitude={Number(lon)}
+          hives={apiaryHives}
+          weather={weather}
         />
       </div>
     </BeeYieldPageShell>

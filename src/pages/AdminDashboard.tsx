@@ -10,6 +10,7 @@ import {
     FarmerInput
 } from '@/services/adminService';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { AdminDailyDataPointsPanel } from "@/components/admin/AdminDailyDataPointsPanel";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -1434,6 +1435,7 @@ const AdminDashboard: React.FC = () => {
                         </div>
 
                         <TabsContent value="ceba-ai" className="space-y-5">
+                            <AdminDailyDataPointsPanel />
                             <AdminCebaAITab
                                 orders={orders}
                                 contacts={contacts}
@@ -1463,6 +1465,7 @@ const AdminDashboard: React.FC = () => {
                                     </div>
                                 }
                             />
+                            <AdminDailyDataPointsPanel />
 
                             {/* Primary KPI Strip */}
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">

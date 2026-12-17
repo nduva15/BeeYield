@@ -1902,6 +1902,14 @@ except ImportError:
 
 register_stripe_subscription_routes(app)
 
+# Register BeeYield Per-Hive Satellite Forage & CEBA AI Hourly Training Ingest Endpoints (PRD-08/09)
+try:
+    from _satellite_hourly import register_satellite_hourly_routes  # type: ignore
+except ImportError:
+    from api._satellite_hourly import register_satellite_hourly_routes  # type: ignore
+
+register_satellite_hourly_routes(app)
+
 # ---------------------------------------------------------------------------
 # MET Norway (Yr.no) Locationforecast 2.0 Proxy (100% Free, Zero API Key)
 # ---------------------------------------------------------------------------
