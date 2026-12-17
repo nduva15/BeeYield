@@ -94,21 +94,35 @@ export interface HourlyHiveDataPoint {
   pressure_msl_hpa: number | null;
   surface_pressure_hpa: number | null;
   cloud_pct: number | null;
+  cloud_low_pct: number | null;
+  cloud_mid_pct: number | null;
+  cloud_high_pct: number | null;
   visibility_km: number | null;
   precip_mm: number | null;
+  rain_mm: number | null;
+  showers_mm: number | null;
   rain_prob_pct: number | null;
   et0_mm: number | null;
   uv_index: number | null;
+  shortwave_radiation_wm2: number | null;
   is_day: boolean;
   condition_text: string;
   soil_temp_0cm_c: number | null;
   soil_temp_6cm_c: number | null;
   soil_temp_18cm_c: number | null;
+  soil_temp_54cm_c: number | null;
   soil_moisture_0_to_1: number | null;
+  soil_moisture_1_to_3: number | null;
   soil_moisture_3_to_9: number | null;
   soil_moisture_9_to_27: number | null;
+  soil_moisture_27_to_81: number | null;
   us_aqi: number | null;
   pm2_5: number | null;
+  pm10: number | null;
+  o3: number | null;
+  no2: number | null;
+  co: number | null;
+  so2: number | null;
   satellite_status: string;
   satellite_scene_date: string | null;
   ndvi_core_250m: number | null;
@@ -343,7 +357,7 @@ export function buildUserHourlyHiveDataPoints(params: {
         coordinate_source: coordinateSource,
         weather_source: weather.source,
         temp_c: slot.temp,
-        feels_like_c: i === 0 ? (weather.feelsLikeC ?? slot.temp) : null,
+        feels_like_c: slot.feelsLikeC ?? (i === 0 ? (weather.feelsLikeC ?? slot.temp) : null),
         dewpoint_c: slot.dewpointC ?? (i === 0 ? (weather.dewpointC ?? null) : null),
         humidity_pct: slot.humidity ?? (i === 0 ? weather.currentHumidity : null),
         vpd_kpa: vpd,
@@ -352,23 +366,37 @@ export function buildUserHourlyHiveDataPoints(params: {
         wind_gust_kph: slot.windGustKph ?? (i === 0 ? (weather.gustKph ?? null) : null),
         wind_dir: slot.windDir ?? weather.windDir ?? null,
         pressure_msl_hpa: slot.pressureMslHpa ?? weather.currentPressureHpa ?? null,
-        surface_pressure_hpa: weather.surfacePressureHpa ?? null,
+        surface_pressure_hpa: slot.surfacePressureHpa ?? weather.surfacePressureHpa ?? null,
         cloud_pct: slot.cloudPct ?? (i === 0 ? (weather.cloudPct ?? null) : null),
+        cloud_low_pct: slot.cloudLowPct ?? (i === 0 ? (weather.cloudLowPct ?? null) : null),
+        cloud_mid_pct: slot.cloudMidPct ?? (i === 0 ? (weather.cloudMidPct ?? null) : null),
+        cloud_high_pct: slot.cloudHighPct ?? (i === 0 ? (weather.cloudHighPct ?? null) : null),
         visibility_km: slot.visKm ?? (i === 0 ? (weather.visKm ?? null) : null),
         precip_mm: precip,
+        rain_mm: slot.rainMm ?? null,
+        showers_mm: slot.showersMm ?? null,
         rain_prob_pct: slot.chanceOfRain ?? null,
         et0_mm: slot.et0Mm ?? null,
-        uv_index: i === 0 ? (weather.uvIndex ?? null) : null,
+        uv_index: slot.uvIndex ?? (i === 0 ? (weather.uvIndex ?? null) : null),
+        shortwave_radiation_wm2: slot.shortwaveRadiationWm2 ?? null,
         is_day: isDay,
         condition_text: slot.conditionText || weather.conditionText,
-        soil_temp_0cm_c: weather.soil?.temp0cmC ?? null,
-        soil_temp_6cm_c: weather.soil?.temp6cmC ?? null,
-        soil_temp_18cm_c: weather.soil?.temp18cmC ?? null,
-        soil_moisture_0_to_1: weather.soil?.moisture0to1 ?? null,
-        soil_moisture_3_to_9: weather.soil?.moisture3to9 ?? null,
-        soil_moisture_9_to_27: weather.soil?.moisture9to27 ?? null,
+        soil_temp_0cm_c: slot.soilTemp0cmC ?? weather.soil?.temp0cmC ?? null,
+        soil_temp_6cm_c: slot.soilTemp6cmC ?? weather.soil?.temp6cmC ?? null,
+        soil_temp_18cm_c: slot.soilTemp18cmC ?? weather.soil?.temp18cmC ?? null,
+        soil_temp_54cm_c: slot.soilTemp54cmC ?? weather.soil?.temp54cmC ?? null,
+        soil_moisture_0_to_1: slot.soilMoisture0to1 ?? weather.soil?.moisture0to1 ?? null,
+        soil_moisture_1_to_3: slot.soilMoisture1to3 ?? weather.soil?.moisture1to3 ?? null,
+        soil_moisture_3_to_9: slot.soilMoisture3to9 ?? weather.soil?.moisture3to9 ?? null,
+        soil_moisture_9_to_27: slot.soilMoisture9to27 ?? weather.soil?.moisture9to27 ?? null,
+        soil_moisture_27_to_81: slot.soilMoisture27to81 ?? weather.soil?.moisture27to81 ?? null,
         us_aqi: weather.airQuality?.aqiValue ?? null,
         pm2_5: weather.airQuality?.pm2_5 ?? null,
+        pm10: weather.airQuality?.pm10 ?? null,
+        o3: weather.airQuality?.o3 ?? null,
+        no2: weather.airQuality?.no2 ?? null,
+        co: weather.airQuality?.co ?? null,
+        so2: weather.airQuality?.so2 ?? null,
         satellite_status: forage?.satellite_status || "awaiting_cdse_credentials",
         satellite_scene_date: forage?.satellite_scene_date ?? null,
         ndvi_core_250m: forage?.ndvi_core_250m ?? null,

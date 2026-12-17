@@ -27,6 +27,7 @@ export interface HourlyWeatherItem {
   time: string; // e.g. "18:00"
   timeEpoch?: number;
   temp: number;
+  feelsLikeC?: number;
   code: number;
   conditionText?: string;
   iconUrl?: string;
@@ -37,12 +38,30 @@ export interface HourlyWeatherItem {
   humidity?: number;
   dewpointC?: number;
   pressureMslHpa?: number;
+  surfacePressureHpa?: number;
   vpdKpa?: number;
   cloudPct?: number;
+  cloudLowPct?: number;
+  cloudMidPct?: number;
+  cloudHighPct?: number;
   visKm?: number;
+  uvIndex?: number;
+  shortwaveRadiationWm2?: number;
   precipMm?: number;
+  rainMm?: number;
+  showersMm?: number;
   chanceOfRain?: number;
   isDay?: boolean;
+  // Soil hourly fields (all Open-Meteo depths)
+  soilTemp0cmC?: number;
+  soilTemp6cmC?: number;
+  soilTemp18cmC?: number;
+  soilTemp54cmC?: number;
+  soilMoisture0to1?: number;
+  soilMoisture1to3?: number;
+  soilMoisture3to9?: number;
+  soilMoisture9to27?: number;
+  soilMoisture27to81?: number;
   // Agriculture hourly fields
   spray?: "good" | "marginal" | "poor" | string;
   sprayReason?: string;
@@ -836,6 +855,7 @@ async function fetchFromOpenMeteo(
     "wind_direction_10m",
     "wind_gusts_10m",
     "uv_index",
+    "shortwave_radiation",
     "is_day",
     "soil_temperature_0cm",
     "soil_temperature_6cm",
@@ -1013,27 +1033,35 @@ async function fetchFromOpenMeteo(
       }
 
       // Format MET Norway hourly timestamps into the apiary's local timezone offset
+      // AND merge Open-Meteo's full hourly soil, VPD, solar, UV, gusts, 80m wind, cloud layers & ET0!
       const utcOffsetSec = typeof data.utc_offset_seconds === "number" ? data.utc_offset_seconds : 0;
+      const omByHour = new Map<string, HourlyWeatherItem>();
+      for (const omSlot of hourlyItems) {
+        omByHour.set(omSlot.time, omSlot);
+      }
       if (Array.isArray(metNoCurrent.hourly) && metNoCurrent.hourly.length > 0) {
-        metNoHourly = metNoCurrent.hourly.slice(0, 24).map((mh: any) => {
+        metNoHourly = metNoCurrent.hourly.slice(0, 24).map((mh: any, hIdx: number) => {
           const parsedMs = Date.parse(mh.time);
           const localDate = Number.isFinite(parsedMs) ? new Date(parsedMs + utcOffsetSec * 1000) : null;
           const hh = localDate ? String(localDate.getUTCHours()).padStart(2, "0") : "00";
           const mm = localDate ? String(localDate.getUTCMinutes()).padStart(2, "0") : "00";
+          const timeKey = `${hh}:${mm}`;
           const localHour = localDate ? localDate.getUTCHours() : 12;
           const sym = metNoSymbolToWmo(mh.symbol_code);
+          const omSlot = omByHour.get(timeKey) || hourlyItems[hIdx];
           return {
-            time: `${hh}:${mm}`,
-            temp: typeof mh.temperature_c === "number" ? Math.round(mh.temperature_c) : Math.round(current.temperature_2m),
-            code: sym?.code ?? currentCode,
-            conditionText: sym?.text,
-            windKph: typeof mh.wind_kph === "number" ? Number(mh.wind_kph.toFixed(1)) : undefined,
-            windDir: windDegreeToCardinal(mh.wind_from_direction),
-            humidity: typeof mh.humidity_pct === "number" ? Math.round(mh.humidity_pct) : undefined,
-            pressureMslHpa: typeof mh.pressure_msl_hpa === "number" ? Number(mh.pressure_msl_hpa.toFixed(1)) : undefined,
-            cloudPct: typeof mh.cloud_pct === "number" ? Math.round(mh.cloud_pct) : undefined,
-            precipMm: typeof mh.precipitation_mm === "number" ? Number(mh.precipitation_mm.toFixed(2)) : undefined,
-            isDay: localHour >= 6 && localHour <= 18,
+            ...(omSlot || {}),
+            time: timeKey,
+            temp: typeof mh.temperature_c === "number" ? Math.round(mh.temperature_c) : (omSlot?.temp ?? Math.round(current.temperature_2m)),
+            code: sym?.code ?? omSlot?.code ?? currentCode,
+            conditionText: sym?.text ?? omSlot?.conditionText,
+            windKph: typeof mh.wind_kph === "number" ? Number(mh.wind_kph.toFixed(1)) : omSlot?.windKph,
+            windDir: windDegreeToCardinal(mh.wind_from_direction) ?? omSlot?.windDir,
+            humidity: typeof mh.humidity_pct === "number" ? Math.round(mh.humidity_pct) : omSlot?.humidity,
+            pressureMslHpa: typeof mh.pressure_msl_hpa === "number" ? Number(mh.pressure_msl_hpa.toFixed(1)) : omSlot?.pressureMslHpa,
+            cloudPct: typeof mh.cloud_pct === "number" ? Math.round(mh.cloud_pct) : omSlot?.cloudPct,
+            precipMm: typeof mh.precipitation_mm === "number" ? Number(mh.precipitation_mm.toFixed(2)) : omSlot?.precipMm,
+            isDay: omSlot?.isDay ?? (localHour >= 6 && localHour <= 18),
           };
         });
       }
@@ -1145,6 +1173,7 @@ async function fetchFromOpenMeteo(
           hourlyItems.push({
             time: tPart.slice(0, 5),
             temp: Math.round(tempC),
+            feelsLikeC: typeof hourly.apparent_temperature?.[i] === "number" ? Math.round(hourly.apparent_temperature[i]) : undefined,
             code: hourly.weather_code[i] ?? 0,
             conditionText: getWeatherMeta(hourly.weather_code[i] ?? 0).text,
             windKph,
@@ -1154,12 +1183,29 @@ async function fetchFromOpenMeteo(
             humidity: hum,
             dewpointC: dewC,
             pressureMslHpa: typeof hourly.pressure_msl?.[i] === "number" ? Number(hourly.pressure_msl[i].toFixed(1)) : undefined,
+            surfacePressureHpa: typeof hourly.surface_pressure?.[i] === "number" ? Number(hourly.surface_pressure[i].toFixed(1)) : undefined,
             vpdKpa: typeof hourly.vapour_pressure_deficit?.[i] === "number" ? Number(hourly.vapour_pressure_deficit[i].toFixed(2)) : undefined,
             cloudPct: typeof hourly.cloud_cover?.[i] === "number" ? Math.round(hourly.cloud_cover[i]) : undefined,
+            cloudLowPct: typeof hourly.cloud_cover_low?.[i] === "number" ? Math.round(hourly.cloud_cover_low[i]) : undefined,
+            cloudMidPct: typeof hourly.cloud_cover_mid?.[i] === "number" ? Math.round(hourly.cloud_cover_mid[i]) : undefined,
+            cloudHighPct: typeof hourly.cloud_cover_high?.[i] === "number" ? Math.round(hourly.cloud_cover_high[i]) : undefined,
             visKm: typeof hourly.visibility?.[i] === "number" ? Number((hourly.visibility[i] / 1000).toFixed(1)) : undefined,
+            uvIndex: typeof hourly.uv_index?.[i] === "number" ? Number(hourly.uv_index[i].toFixed(1)) : undefined,
+            shortwaveRadiationWm2: typeof hourly.shortwave_radiation?.[i] === "number" ? Math.round(hourly.shortwave_radiation[i]) : undefined,
             precipMm,
+            rainMm: typeof hourly.rain?.[i] === "number" ? Number(hourly.rain[i].toFixed(2)) : undefined,
+            showersMm: typeof hourly.showers?.[i] === "number" ? Number(hourly.showers[i].toFixed(2)) : undefined,
             chanceOfRain: typeof hourly.precipitation_probability?.[i] === "number" ? Math.round(hourly.precipitation_probability[i]) : undefined,
             isDay: isDaySlot,
+            soilTemp0cmC: typeof hourly.soil_temperature_0cm?.[i] === "number" ? Number(hourly.soil_temperature_0cm[i].toFixed(1)) : undefined,
+            soilTemp6cmC: typeof hourly.soil_temperature_6cm?.[i] === "number" ? Number(hourly.soil_temperature_6cm[i].toFixed(1)) : undefined,
+            soilTemp18cmC: typeof hourly.soil_temperature_18cm?.[i] === "number" ? Number(hourly.soil_temperature_18cm[i].toFixed(1)) : undefined,
+            soilTemp54cmC: typeof hourly.soil_temperature_54cm?.[i] === "number" ? Number(hourly.soil_temperature_54cm[i].toFixed(1)) : undefined,
+            soilMoisture0to1: typeof hourly.soil_moisture_0_to_1cm?.[i] === "number" ? Number(hourly.soil_moisture_0_to_1cm[i].toFixed(3)) : undefined,
+            soilMoisture1to3: typeof hourly.soil_moisture_1_to_3cm?.[i] === "number" ? Number(hourly.soil_moisture_1_to_3cm[i].toFixed(3)) : undefined,
+            soilMoisture3to9: typeof hourly.soil_moisture_3_to_9cm?.[i] === "number" ? Number(hourly.soil_moisture_3_to_9cm[i].toFixed(3)) : undefined,
+            soilMoisture9to27: typeof hourly.soil_moisture_9_to_27cm?.[i] === "number" ? Number(hourly.soil_moisture_9_to_27cm[i].toFixed(3)) : undefined,
+            soilMoisture27to81: typeof hourly.soil_moisture_27_to_81cm?.[i] === "number" ? Number(hourly.soil_moisture_27_to_81cm[i].toFixed(3)) : undefined,
             spray,
             sprayReason,
             leafWet,
