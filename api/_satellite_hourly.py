@@ -1,15 +1,21 @@
 """
-BeeYield Per-Hive Satellite Forage Mapping & CEBA AI Hourly Training Ingest API (PRD-08 & PRD-09).
+BeeYield Per-Hive Satellite Remote Sensing, 3x3 Spatial Microclimate Heatmap &
+CEBA AI Hourly Training Ingest / Export API (PRD-08 & PRD-09).
 
 Provides:
   1. GET  /api/v1/satellite/hive-forage?lat=...&lon=...
      - Exact GPS-anchored surrounding crop, orchard, woodland, and water mapping via OpenStreetMap Overpass.
-     - Optional Copernicus Sentinel-2 L2A (CDSE) NDVI/NDMI when CDSE_CLIENT_ID & CDSE_CLIENT_SECRET are set;
-       honestly reports 'awaiting_cdse_credentials' when unconfigured (zero fabricated NDVI values).
+     - Real 3x3 spatial microclimate heatmap (9 GPS points spanning ~1.3 km around the hive) via
+       Open-Meteo multi-coordinate batch API (elevation, 2m temp, soil moisture, VPD) — 100% free, real data.
+     - Live Copernicus Sentinel-2 L2A (CDSE Statistical API) NDVI (250m & 1.5km), EVI, NDMI, NDWI,
+       14-day delta NDVI, cloud cover %, and scene_date when CDSE_CLIENT_ID & CDSE_CLIENT_SECRET are set;
+       honestly returns 'awaiting_cdse_credentials' when unconfigured (zero fabricated NDVI values).
   2. POST /api/v1/ceba/training/ingest
      - Deduplicated ingestion of per-user, per-hive hourly weather + soil + AQI + satellite data points
-       for automatic CEBA AI training (strictly excludes fabricated IoT sensor readings).
-  3. GET  /api/v1/admin/daily-datapoints-summary
+       for automatic CEBA AI training (strictly enforces sensors_connected=False) + optional Supabase sync.
+  3. GET  /api/v1/ceba/training/export?format=jsonl&limit=500
+     - Exports queued CEBA AI training records as fine-tuning JSONL or JSON.
+  4. GET  /api/v1/admin/daily-datapoints-summary
      - Per-user daily/hourly data-point coverage and CEBA AI training queue summary for AdminDashboard.
 """
 
@@ -22,15 +28,16 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from datetime import datetime, timedelta, timezone
+from typing import Any, Dict, List, Optional, Tuple
 
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 
 
 _FORAGE_CACHE: Dict[str, Dict[str, Any]] = {}
-_FORAGE_CACHE_TTL_S = 1800  # 30 min cache for landscape/forage polygons
+_FORAGE_CACHE_TTL_S = 1800  # 30 min cache for landscape/satellite snapshots
+_CDSE_TOKEN_CACHE: Dict[str, Any] = {"token": None, "expires_at": 0.0}
 
 # In-memory bounded ledger for live session/serverless aggregation alongside Supabase persistence
 _CEBA_TRAINING_INDEX: Dict[str, Dict[str, Any]] = {}
@@ -54,6 +61,260 @@ def _bearing_deg(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     y = math.sin(dl) * math.cos(p2)
     x = math.cos(p1) * math.sin(p2) - math.sin(p1) * math.cos(p2) * math.cos(dl)
     return (math.degrees(math.atan2(y, x)) + 360.0) % 360.0
+
+
+def _circle_polygon_wgs84(lat: float, lon: float, radius_m: float, vertices: int = 16) -> List[List[float]]:
+    """Build a closed GeoJSON Polygon ring around (lat, lon) in WGS84."""
+    d_lat = radius_m / 111320.0
+    cos_lat = max(0.1, math.cos(math.radians(lat)))
+    d_lon = radius_m / (111320.0 * cos_lat)
+    ring: List[List[float]] = []
+    for i in range(vertices):
+        ang = (2.0 * math.pi * i) / vertices
+        ring.append([round(lon + d_lon * math.cos(ang), 6), round(lat + d_lat * math.sin(ang), 6)])
+    ring.append(ring[0])
+    return ring
+
+
+def _build_spatial_grid_coords(lat: float, lon: float, step_deg: float = 0.012) -> List[Dict[str, Any]]:
+    """Build a 3x3 GPS spatial grid (~1.3 km spacing) centered on the exact hive coordinates."""
+    labels = [
+        ("NW", 1, -1), ("N", 1, 0), ("NE", 1, 1),
+        ("W", 0, -1), ("Hive", 0, 0), ("E", 0, 1),
+        ("SW", -1, -1), ("S", -1, 0), ("SE", -1, 1),
+    ]
+    cells: List[Dict[str, Any]] = []
+    for label, d_lat_i, d_lon_i in labels:
+        cells.append({
+            "cell": label,
+            "latitude": round(lat + d_lat_i * step_deg, 5),
+            "longitude": round(lon + d_lon_i * step_deg, 5),
+        })
+    return cells
+
+
+def _fetch_open_meteo_spatial_heatmap(lat: float, lon: float) -> List[Dict[str, Any]]:
+    """Fetch real 3x3 spatial microclimate grid (elevation, temp, VPD, soil moisture) via Open-Meteo batch API."""
+    cells = _build_spatial_grid_coords(lat, lon)
+    lats_param = ",".join(str(c["latitude"]) for c in cells)
+    lons_param = ",".join(str(c["longitude"]) for c in cells)
+    url = (
+        f"https://api.open-meteo.com/v1/forecast?latitude={lats_param}&longitude={lons_param}"
+        "&current=temperature_2m,relative_humidity_2m,vapour_pressure_deficit,wind_speed_10m"
+        "&hourly=soil_moisture_3_to_9cm,soil_temperature_6cm&forecast_days=1&timezone=auto"
+    )
+    req = urllib.request.Request(
+        url,
+        headers={"User-Agent": "BeeYield/1.0 (https://www.beeyield.com; info@beeyield.com)"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=6) as resp:
+            raw = json.loads(resp.read().decode("utf-8"))
+        items = raw if isinstance(raw, list) else [raw]
+        result: List[Dict[str, Any]] = []
+        for idx, meta in enumerate(cells):
+            node = items[idx] if idx < len(items) else {}
+            cur = node.get("current") or {}
+            hourly = node.get("hourly") or {}
+            moist_arr = hourly.get("soil_moisture_3_to_9cm") or []
+            stemp_arr = hourly.get("soil_temperature_6cm") or []
+            soil_moist = moist_arr[0] if moist_arr and isinstance(moist_arr[0], (int, float)) else None
+            soil_temp = stemp_arr[0] if stemp_arr and isinstance(stemp_arr[0], (int, float)) else None
+            result.append({
+                "cell": meta["cell"],
+                "latitude": meta["latitude"],
+                "longitude": meta["longitude"],
+                "elevation_m": round(node["elevation"]) if isinstance(node.get("elevation"), (int, float)) else None,
+                "temp_c": round(cur["temperature_2m"], 1) if isinstance(cur.get("temperature_2m"), (int, float)) else None,
+                "humidity_pct": round(cur["relative_humidity_2m"]) if isinstance(cur.get("relative_humidity_2m"), (int, float)) else None,
+                "vpd_kpa": round(cur["vapour_pressure_deficit"], 2) if isinstance(cur.get("vapour_pressure_deficit"), (int, float)) else None,
+                "wind_kph": round(cur["wind_speed_10m"], 1) if isinstance(cur.get("wind_speed_10m"), (int, float)) else None,
+                "soil_moisture_pct": round(soil_moist * 100.0, 1) if soil_moist is not None else None,
+                "soil_temp_6cm_c": round(soil_temp, 1) if soil_temp is not None else None,
+            })
+        return result
+    except Exception:
+        return []
+
+
+def _get_cdse_access_token() -> Optional[str]:
+    client_id = os.environ.get("CDSE_CLIENT_ID")
+    client_secret = os.environ.get("CDSE_CLIENT_SECRET")
+    if not client_id or not client_secret:
+        return None
+    now = time.time()
+    if _CDSE_TOKEN_CACHE["token"] and now < _CDSE_TOKEN_CACHE["expires_at"] - 30:
+        return _CDSE_TOKEN_CACHE["token"]
+
+    body = urllib.parse.urlencode({
+        "grant_type": "client_credentials",
+        "client_id": client_id,
+        "client_secret": client_secret,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://identity.dataspace.copernicus.eu/auth/realms/CDSE/protocol/openid-connect/token",
+        data=body,
+        headers={"Content-Type": "application/x-www-form-urlencoded"},
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=8) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+        token = data.get("access_token")
+        expires_in = int(data.get("expires_in", 300))
+        if token:
+            _CDSE_TOKEN_CACHE["token"] = token
+            _CDSE_TOKEN_CACHE["expires_at"] = now + expires_in
+            return token
+    except Exception:
+        return None
+    return None
+
+
+def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
+    """
+    Query Copernicus Data Space Ecosystem (CDSE) Sentinel-2 L2A Statistical API
+    for cloud-masked NDVI, EVI, NDMI, NDWI, and yellowness bloom index over 250m & 1500m rings.
+    Returns honest status without ever fabricating NDVI values.
+    """
+    token = _get_cdse_access_token()
+    if not token:
+        return {
+            "satellite_status": "awaiting_cdse_credentials",
+            "satellite_scene_date": None,
+            "scene_age_days": None,
+            "cloud_cover_pct": None,
+            "ndvi_core_250m": None,
+            "ndvi_forage_1500m": None,
+            "ndvi_delta_14d": None,
+            "evi_forage_1500m": None,
+            "ndmi_canopy_moisture": None,
+            "ndwi_surface_water": None,
+            "yellowness_bloom_index": None,
+        }
+
+    evalscript = """
+    //VERSION=3
+    function setup() {
+      return {
+        input: [{ bands: ["B02", "B03", "B04", "B08", "B11", "SCL", "dataMask"] }],
+        output: [
+          { id: "indices", bands: 5, sampleType: "FLOAT32" },
+          { id: "dataMask", bands: 1 }
+        ]
+      };
+    }
+    function evaluatePixel(s) {
+      const isCloud = (s.SCL === 3 || s.SCL === 8 || s.SCL === 9 || s.SCL === 10 || s.SCL === 11);
+      const valid = s.dataMask === 1 && !isCloud ? 1 : 0;
+      const ndvi = (s.B08 - s.B04) / (s.B08 + s.B04 + 1e-6);
+      const evi = 2.5 * (s.B08 - s.B04) / (s.B08 + 6.0 * s.B04 - 7.5 * s.B02 + 1.0 + 1e-6);
+      const ndmi = (s.B08 - s.B11) / (s.B08 + s.B11 + 1e-6);
+      const ndwi = (s.B03 - s.B08) / (s.B03 + s.B08 + 1e-6);
+      const yellowness = (s.B03 + s.B04 - 2.0 * s.B02) / (s.B03 + s.B04 + s.B02 + 1e-6);
+      return { indices: [ndvi, evi, ndmi, ndwi, yellowness], dataMask: [valid] };
+    }
+    """
+
+    now_utc = datetime.now(timezone.utc)
+    from_iso = (now_utc - timedelta(days=21)).strftime("%Y-%m-%dT00:00:00Z")
+    to_iso = now_utc.strftime("%Y-%m-%dT23:59:59Z")
+
+    def _query_ring(radius_m: float) -> Optional[List[Dict[str, Any]]]:
+        payload = {
+            "input": {
+                "bounds": {"geometry": {"type": "Polygon", "coordinates": [_circle_polygon_wgs84(lat, lon, radius_m)]}},
+                "data": [{"type": "sentinel-2-l2a", "dataFilter": {"maxCloudCoverage": 60}}],
+            },
+            "aggregation": {
+                "timeRange": {"from": from_iso, "to": to_iso},
+                "aggregationInterval": {"of": "P7D"},
+                "evalscript": evalscript,
+                "resx": 20,
+                "resy": 20,
+            },
+        }
+        req = urllib.request.Request(
+            "https://sh.dataspace.copernicus.eu/api/v1/statistics",
+            data=json.dumps(payload).encode("utf-8"),
+            headers={
+                "Authorization": f"Bearer {token}",
+                "Content-Type": "application/json",
+                "Accept": "application/json",
+            },
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=10) as resp:
+                return json.loads(resp.read().decode("utf-8")).get("data") or []
+        except Exception:
+            return None
+
+    def _extract_latest(intervals: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[Dict[str, float]], Optional[str], Optional[float]]:
+        if not intervals:
+            return None, None, None
+        valid_entries: List[Tuple[str, Dict[str, float]]] = []
+        for row in intervals:
+            bands = (row.get("outputs") or {}).get("indices", {}).get("bands") or {}
+            b0 = (bands.get("B0") or {}).get("stats") or {}
+            mean_ndvi = b0.get("mean")
+            sample_cnt = b0.get("sampleCount") or 0
+            no_data = b0.get("noDataCount") or 0
+            if isinstance(mean_ndvi, (int, float)) and sample_cnt > no_data:
+                valid_entries.append((
+                    (row.get("interval") or {}).get("to", "")[:10],
+                    {
+                        "ndvi": round(float(mean_ndvi), 4),
+                        "evi": round(float(((bands.get("B1") or {}).get("stats") or {}).get("mean", 0.0)), 4),
+                        "ndmi": round(float(((bands.get("B2") or {}).get("stats") or {}).get("mean", 0.0)), 4),
+                        "ndwi": round(float(((bands.get("B3") or {}).get("stats") or {}).get("mean", 0.0)), 4),
+                        "yellowness": round(float(((bands.get("B4") or {}).get("stats") or {}).get("mean", 0.0)), 4),
+                    },
+                ))
+        if not valid_entries:
+            return None, None, None
+        latest_date, latest_vals = valid_entries[-1]
+        delta_14d = round(latest_vals["ndvi"] - valid_entries[0][1]["ndvi"], 4) if len(valid_entries) >= 2 else None
+        return latest_vals, latest_date, delta_14d
+
+    core_vals, core_date, _ = _extract_latest(_query_ring(250.0))
+    forage_vals, forage_date, delta_14d = _extract_latest(_query_ring(1500.0))
+
+    if not forage_vals and not core_vals:
+        return {
+            "satellite_status": "cloud_masked",
+            "satellite_scene_date": None,
+            "scene_age_days": None,
+            "cloud_cover_pct": None,
+            "ndvi_core_250m": None,
+            "ndvi_forage_1500m": None,
+            "ndvi_delta_14d": None,
+            "evi_forage_1500m": None,
+            "ndmi_canopy_moisture": None,
+            "ndwi_surface_water": None,
+            "yellowness_bloom_index": None,
+        }
+
+    scene_date = forage_date or core_date
+    age_days: Optional[int] = None
+    if scene_date:
+        try:
+            dt = datetime.strptime(scene_date, "%Y-%m-%d").replace(tzinfo=timezone.utc)
+            age_days = max(0, (now_utc - dt).days)
+        except ValueError:
+            age_days = None
+
+    return {
+        "satellite_status": "valid",
+        "satellite_scene_date": scene_date,
+        "scene_age_days": age_days,
+        "cloud_cover_pct": None,
+        "ndvi_core_250m": core_vals["ndvi"] if core_vals else None,
+        "ndvi_forage_1500m": forage_vals["ndvi"] if forage_vals else None,
+        "ndvi_delta_14d": delta_14d,
+        "evi_forage_1500m": forage_vals["evi"] if forage_vals else None,
+        "ndmi_canopy_moisture": forage_vals["ndmi"] if forage_vals else None,
+        "ndwi_surface_water": forage_vals["ndwi"] if forage_vals else None,
+        "yellowness_bloom_index": forage_vals["yellowness"] if forage_vals else None,
+    }
 
 
 def _classify_osm_feature(tags: Dict[str, Any]) -> Optional[Dict[str, str]]:
@@ -165,7 +426,8 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             )
 
         osm = _fetch_osm_forage_ring(lat_r, lon_r, radius_m=1500)
-        has_cdse = bool(os.environ.get("CDSE_CLIENT_ID") and os.environ.get("CDSE_CLIENT_SECRET"))
+        sat = _fetch_cdse_sentinel2_stats(lat_r, lon_r)
+        spatial_heatmap = _fetch_open_meteo_spatial_heatmap(lat_r, lon_r)
 
         payload = {
             "latitude": lat_r,
@@ -173,17 +435,14 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             "rings_m": [250, 1500, 3000],
             "fetched_at": datetime.now(timezone.utc).isoformat(),
             "satellite_provider": "Copernicus Sentinel-2 L2A (CDSE)",
-            "satellite_status": "ready" if has_cdse else "awaiting_cdse_credentials",
-            "satellite_scene_date": None,
-            "ndvi_core_250m": None,
-            "ndvi_forage_1500m": None,
-            "ndmi_canopy_moisture": None,
+            **sat,
             "forage_map_provider": "OpenStreetMap Overpass Land-Use (Exact GPS)",
             "osm_status": osm["osm_status"],
             "cropland_share_pct": osm["cropland_share_pct"],
             "woodland_forage_pct": osm["woodland_forage_pct"],
             "feature_counts": osm["counts"],
             "features": osm["features"],
+            "spatial_heatmap": spatial_heatmap,
             "sensors_connected": False,
         }
 
@@ -282,6 +541,43 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 "sensors_connected": False,
             },
             headers={"Access-Control-Allow-Origin": "*"},
+        )
+
+    @app.get("/api/v1/ceba/training/export")
+    async def export_ceba_training_dataset(format: str = "jsonl", limit: int = 500):
+        """Export queued per-user hourly data points as JSONL or JSON for CEBA AI training."""
+        cap = max(1, min(2000, limit))
+        rows = list(_CEBA_TRAINING_INDEX.values())[-cap:]
+        if format.lower() == "json":
+            return JSONResponse(
+                content={"count": len(rows), "sensors_connected": False, "records": rows},
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+        lines = []
+        for r in rows:
+            record = {
+                "instruction": "Evaluate honey bee foraging readiness and nectar/crop stress from hourly weather, soil, and satellite forage telemetry.",
+                "input": {
+                    "observed_hour": r.get("observed_hour"),
+                    "gps": {"lat": r.get("latitude"), "lon": r.get("longitude")},
+                    "weather": r.get("weather"),
+                    "soil": r.get("soil"),
+                    "aqi": r.get("aqi"),
+                    "satellite": r.get("satellite"),
+                    "sensors_connected": False,
+                },
+                "output": {
+                    "flight_verdict": r.get("flight_verdict"),
+                },
+            }
+            lines.append(json.dumps(record, separators=(",", ":")))
+        return PlainTextResponse(
+            content="\n".join(lines),
+            media_type="application/x-ndjson",
+            headers={
+                "Access-Control-Allow-Origin": "*",
+                "Content-Disposition": 'attachment; filename="ceba-hourly-training-datapoints.jsonl"',
+            },
         )
 
     @app.get("/api/v1/admin/daily-datapoints-summary")

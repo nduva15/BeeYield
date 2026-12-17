@@ -1,0 +1,102 @@
+"""
+Unit & Integration Tests for PRD-08 & PRD-09 Per-Hive Satellite Forage,
+3x3 Spatial Heatmap, CEBA AI Hourly Training Ingest/Export, and Admin Summary.
+"""
+
+from __future__ import annotations
+
+import json
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+
+from api._satellite_hourly import (
+    _CEBA_TRAINING_INDEX,
+    _FORAGE_CACHE,
+    _USER_SUMMARY_INDEX,
+    _build_spatial_grid_coords,
+    _circle_polygon_wgs84,
+    register_satellite_hourly_routes,
+)
+
+
+def _make_client() -> TestClient:
+    _CEBA_TRAINING_INDEX.clear()
+    _USER_SUMMARY_INDEX.clear()
+    _FORAGE_CACHE.clear()
+    app = FastAPI()
+    register_satellite_hourly_routes(app)
+    return TestClient(app)
+
+
+def test_spatial_grid_and_circle_polygon_geometry() -> None:
+    grid = _build_spatial_grid_coords(-2.4167, 37.9667)
+    assert len(grid) == 9
+    center = [c for c in grid if c["cell"] == "Hive"][0]
+    assert center["latitude"] == -2.4167
+    assert center["longitude"] == 37.9667
+
+    ring = _circle_polygon_wgs84(-2.4167, 37.9667, radius_m=250.0, vertices=16)
+    assert len(ring) == 17
+    assert ring[0] == ring[-1]
+
+
+def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
+    client = _make_client()
+    payload = {
+        "user_id": "user-001",
+        "user_email": "farmer@beeyield.com",
+        "apiary_name": "Kibwezi Main",
+        "datapoints": [
+            {
+                "hive_id": "hive-A",
+                "hive_name": "KIB-001",
+                "observed_hour": "2026-12-17T08:00:00Z",
+                "latitude": -2.4167,
+                "longitude": 37.9667,
+                "weather": {"temp_c": 24.5, "humidity_pct": 62, "wind_10m_kph": 8.2},
+                "soil": {"temp_6cm_c": 23.1, "moisture_3_to_9": 0.18},
+                "aqi": {"us_aqi": 45, "pm2_5": 9.5},
+                "satellite": {"status": "awaiting_cdse_credentials", "ndvi_forage_1500m": None},
+                "flight_verdict": "optimal",
+            },
+            # Duplicate same hive + hour should deduplicate cleanly
+            {
+                "hive_id": "hive-A",
+                "hive_name": "KIB-001",
+                "observed_hour": "2026-12-17T08:00:00Z",
+                "latitude": -2.4167,
+                "longitude": 37.9667,
+                "weather": {"temp_c": 24.5},
+                "flight_verdict": "optimal",
+            },
+        ],
+    }
+
+    r_ingest = client.post("/api/v1/ceba/training/ingest", json=payload)
+    assert r_ingest.status_code == 200
+    body = r_ingest.json()
+    assert body["user_total_queued"] == 1
+    assert body["sensors_connected"] is False
+
+    # JSONL export format
+    r_export = client.get("/api/v1/ceba/training/export?format=jsonl&limit=10")
+    assert r_export.status_code == 200
+    lines = [ln for ln in r_export.text.strip().splitlines() if ln]
+    assert len(lines) == 1
+    rec = json.loads(lines[0])
+    assert rec["input"]["sensors_connected"] is False
+    assert rec["output"]["flight_verdict"] == "optimal"
+
+    # Admin summary reflects user & queued points
+    r_admin = client.get("/api/v1/admin/daily-datapoints-summary")
+    assert r_admin.status_code == 200
+    adm = r_admin.json()
+    assert adm["total_users_reporting"] == 1
+    assert adm["total_ceba_training_datapoints"] == 1
+    assert adm["users"][0]["user_email"] == "farmer@beeyield.com"
+
+
+def test_invalid_coordinates_rejected() -> None:
+    client = _make_client()
+    r = client.get("/api/v1/satellite/hive-forage?lat=999&lon=37.9")
+    assert r.status_code == 400

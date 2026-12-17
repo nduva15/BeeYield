@@ -488,11 +488,76 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                     {forage?.ndmi_canopy_moisture !== null && forage?.ndmi_canopy_moisture !== undefined ? forage.ndmi_canopy_moisture.toFixed(2) : "—"}
                   </p>
                 </div>
+                <div className="rounded-lg bg-card border border-border p-2">
+                  <p className="text-[10px] text-muted-foreground">EVI Canopy</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
+                    {forage?.evi_forage_1500m !== null && forage?.evi_forage_1500m !== undefined ? forage.evi_forage_1500m.toFixed(2) : "—"}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-card border border-border p-2">
+                  <p className="text-[10px] text-muted-foreground">Water NDWI</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
+                    {forage?.ndwi_surface_water !== null && forage?.ndwi_surface_water !== undefined ? forage.ndwi_surface_water.toFixed(2) : "—"}
+                  </p>
+                </div>
+                <div className="rounded-lg bg-card border border-border p-2">
+                  <p className="text-[10px] text-muted-foreground">14d ΔNDVI</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
+                    {forage?.ndvi_delta_14d !== null && forage?.ndvi_delta_14d !== undefined
+                      ? `${forage.ndvi_delta_14d > 0 ? "+" : ""}${forage.ndvi_delta_14d.toFixed(2)}`
+                      : "—"}
+                  </p>
+                </div>
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Zero fake NDVI numbers: once Copernicus CDSE credentials are added in Vercel, 10 m Sentinel-2 NDVI &amp; NDMI populate automatically here per hive.
+                {forage?.satellite_scene_date
+                  ? `Latest clear Sentinel-2 pass: ${forage.satellite_scene_date} (${forage.scene_age_days ?? 0}d ago).`
+                  : "Zero fake NDVI numbers: add CDSE_CLIENT_ID & CDSE_CLIENT_SECRET in Vercel to activate live 10 m Sentinel-2 passes."}
               </p>
             </div>
+
+            {/* Live 3x3 GPS Spatial Microclimate Heatmap (Open-Meteo Multi-Coordinate Grid) */}
+            {(forage?.spatial_heatmap || []).length === 9 && (
+              <div className="rounded-xl bg-muted/30 border border-border p-3.5 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-xs font-semibold text-foreground">
+                    Live 3×3 Spatial Microclimate Heatmap (~1.3 km grid)
+                  </p>
+                  <span className="text-[10px] text-muted-foreground">Temp · Soil Moist · Elev</span>
+                </div>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {forage!.spatial_heatmap!.map((cell) => {
+                    const moist = cell.soil_moisture_pct ?? 20;
+                    const tone =
+                      moist >= 28
+                        ? "bg-emerald-500/15 border-emerald-500/35"
+                        : moist >= 15
+                          ? "bg-amber-500/12 border-amber-500/30"
+                          : "bg-rose-500/12 border-rose-500/30";
+                    return (
+                      <div
+                        key={cell.cell}
+                        title={`${cell.cell} (${cell.latitude}°, ${cell.longitude}°): ${cell.temp_c ?? "--"}°C, Soil ${cell.soil_moisture_pct ?? "--"}%, Elev ${cell.elevation_m ?? "--"}m`}
+                        className={cn(
+                          "rounded-lg border p-2 text-center space-y-0.5",
+                          tone,
+                          cell.cell === "Hive" && "ring-2 ring-amber-500/60"
+                        )}
+                      >
+                        <p className="text-[10px] font-bold text-foreground">{cell.cell}</p>
+                        <p className="text-xs font-bold text-foreground tabular-nums">
+                          {cell.temp_c !== null ? `${cell.temp_c}°C` : "--"}
+                        </p>
+                        <p className="text-[10px] text-muted-foreground tabular-nums">
+                          {cell.soil_moisture_pct !== null ? `${Math.round(cell.soil_moisture_pct)}% soil` : "--"}
+                          {cell.elevation_m !== null ? ` · ${cell.elevation_m}m` : ""}
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
 
             <div className="rounded-xl bg-muted/30 border border-border p-3.5 space-y-2">
               <p className="text-xs font-semibold text-foreground">Mapped Surrounding Crops, Trees &amp; Water</p>

@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Brain, Database, MapPin, Radio, RefreshCw, Users } from "lucide-react";
+import { Brain, Database, Download, MapPin, Radio, RefreshCw, Users } from "lucide-react";
 import {
   fetchAdminDailyDataPointsSummary,
   type AdminUserDailySummaryRow,
@@ -39,15 +39,25 @@ export const AdminDailyDataPointsPanel: React.FC = () => {
             Live hourly weather, soil, air-quality, and GPS forage points collected per user/hive and queued automatically to train CEBA AI (zero IoT sensor fabrication).
           </p>
         </div>
-        <button
-          type="button"
-          onClick={load}
-          disabled={loading}
-          className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
+        <div className="flex items-center gap-2">
+          <a
+            href="/api/v1/ceba/training/export?format=jsonl&limit=500"
+            download="ceba-hourly-training-datapoints.jsonl"
+            className="h-8 px-3 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-xs font-semibold text-white inline-flex items-center gap-1.5"
+          >
+            <Download className="w-3.5 h-3.5" />
+            Export CEBA JSONL
+          </a>
+          <button
+            type="button"
+            onClick={load}
+            disabled={loading}
+            className="h-8 px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-semibold text-foreground inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh
+          </button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">

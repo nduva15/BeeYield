@@ -26,6 +26,19 @@ export interface ForageMapFeature {
   ring: "core_250m" | "forage_1500m";
 }
 
+export interface SpatialHeatmapCell {
+  cell: string; // "NW" | "N" | "NE" | "W" | "Hive" | "E" | "SW" | "S" | "SE"
+  latitude: number;
+  longitude: number;
+  elevation_m: number | null;
+  temp_c: number | null;
+  humidity_pct: number | null;
+  vpd_kpa: number | null;
+  wind_kph: number | null;
+  soil_moisture_pct: number | null;
+  soil_temp_6cm_c: number | null;
+}
+
 export interface HiveSatelliteForagePayload {
   latitude: number;
   longitude: number;
@@ -34,9 +47,14 @@ export interface HiveSatelliteForagePayload {
   satellite_provider: string;
   satellite_status: "valid" | "ready" | "cloud_masked" | "awaiting_pass" | "awaiting_cdse_credentials";
   satellite_scene_date: string | null;
+  scene_age_days?: number | null;
   ndvi_core_250m: number | null;
   ndvi_forage_1500m: number | null;
+  ndvi_delta_14d?: number | null;
+  evi_forage_1500m?: number | null;
   ndmi_canopy_moisture: number | null;
+  ndwi_surface_water?: number | null;
+  yellowness_bloom_index?: number | null;
   forage_map_provider: string;
   osm_status: string;
   cropland_share_pct: number | null;
@@ -48,6 +66,7 @@ export interface HiveSatelliteForagePayload {
     water: number;
   };
   features: ForageMapFeature[];
+  spatial_heatmap?: SpatialHeatmapCell[];
   sensors_connected: false;
 }
 
@@ -171,6 +190,48 @@ export async function fetchHiveSatelliteForage(
     // Fall back to direct Overpass client lookup below
   }
 
+  // Client fallback: fetch live 3x3 Open-Meteo spatial microclimate grid directly if backend proxy is unavailable
+  let spatialHeatmap: SpatialHeatmapCell[] = [];
+  try {
+    const step = 0.012;
+    const gridDefs: Array<[string, number, number]> = [
+      ["NW", 1, -1], ["N", 1, 0], ["NE", 1, 1],
+      ["W", 0, -1], ["Hive", 0, 0], ["E", 0, 1],
+      ["SW", -1, -1], ["S", -1, 0], ["SE", -1, 1],
+    ];
+    const lats = gridDefs.map(([, dLat]) => (latR + dLat * step).toFixed(5)).join(",");
+    const lons = gridDefs.map(([, , dLon]) => (lonR + dLon * step).toFixed(5)).join(",");
+    const omRes = await fetch(
+      `https://api.open-meteo.com/v1/forecast?latitude=${lats}&longitude=${lons}` +
+        "&current=temperature_2m,relative_humidity_2m,vapour_pressure_deficit,wind_speed_10m" +
+        "&hourly=soil_moisture_3_to_9cm,soil_temperature_6cm&forecast_days=1&timezone=auto"
+    );
+    if (omRes.ok) {
+      const raw = await omRes.json();
+      const nodes = Array.isArray(raw) ? raw : [raw];
+      spatialHeatmap = gridDefs.map(([cell, dLat, dLon], idx) => {
+        const node = nodes[idx] || {};
+        const cur = node.current || {};
+        const moist = node.hourly?.soil_moisture_3_to_9cm?.[0];
+        const stemp = node.hourly?.soil_temperature_6cm?.[0];
+        return {
+          cell,
+          latitude: Number((latR + dLat * step).toFixed(5)),
+          longitude: Number((lonR + dLon * step).toFixed(5)),
+          elevation_m: typeof node.elevation === "number" ? Math.round(node.elevation) : null,
+          temp_c: typeof cur.temperature_2m === "number" ? Number(cur.temperature_2m.toFixed(1)) : null,
+          humidity_pct: typeof cur.relative_humidity_2m === "number" ? Math.round(cur.relative_humidity_2m) : null,
+          vpd_kpa: typeof cur.vapour_pressure_deficit === "number" ? Number(cur.vapour_pressure_deficit.toFixed(2)) : null,
+          wind_kph: typeof cur.wind_speed_10m === "number" ? Number(cur.wind_speed_10m.toFixed(1)) : null,
+          soil_moisture_pct: typeof moist === "number" ? Number((moist * 100).toFixed(1)) : null,
+          soil_temp_6cm_c: typeof stemp === "number" ? Number(stemp.toFixed(1)) : null,
+        };
+      });
+    }
+  } catch {
+    // ignore spatial fallback errors
+  }
+
   return {
     latitude: latR,
     longitude: lonR,
@@ -179,15 +240,21 @@ export async function fetchHiveSatelliteForage(
     satellite_provider: "Copernicus Sentinel-2 L2A (CDSE)",
     satellite_status: "awaiting_cdse_credentials",
     satellite_scene_date: null,
+    scene_age_days: null,
     ndvi_core_250m: null,
     ndvi_forage_1500m: null,
+    ndvi_delta_14d: null,
+    evi_forage_1500m: null,
     ndmi_canopy_moisture: null,
+    ndwi_surface_water: null,
+    yellowness_bloom_index: null,
     forage_map_provider: "OpenStreetMap Overpass Land-Use (Exact GPS)",
     osm_status: "offline_or_pending",
     cropland_share_pct: null,
     woodland_forage_pct: null,
     feature_counts: { crop: 0, forage_meadow: 0, woodland: 0, water: 0 },
     features: [],
+    spatial_heatmap: spatialHeatmap,
     sensors_connected: false,
   };
 }
