@@ -783,19 +783,19 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           )}
         </div>
 
-        {/* ─── Card 1: 5-Day Forecast ─── */}
+        {/* ─── Card 1: 7-Day Forecast ─── */}
         <div className="rounded-2xl bg-muted/30 border border-border p-4 space-y-3">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-muted-foreground">
               <Calendar className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>5-day forecast</span>
+              <span>7-day forecast</span>
             </div>
             <button
               type="button"
               onClick={() => setExpandedForecast((v) => !v)}
               className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
-              {expandedForecast ? "Less details" : "More details"}
+              {expandedForecast ? "Less details" : "Full daily data"}
               <ChevronRight className={cn("w-3.5 h-3.5 transition-transform", expandedForecast && "rotate-90")} />
             </button>
           </div>
@@ -842,17 +842,73 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   </div>
 
                   {expandedForecast && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pl-1">
-                      {dayItem.conditionText && <span>{dayItem.conditionText}</span>}
-                      {dayItem.chanceOfRain !== undefined && <span>Rain {dayItem.chanceOfRain}%</span>}
-                      {dayItem.rainMm !== undefined && dayItem.rainMm > 0 && <span>{dayItem.rainMm} mm</span>}
-                      {dayItem.gdd !== undefined && <span>GDD {dayItem.gdd.toFixed(1)}</span>}
-                      {dayItem.sprayGoodHours !== undefined && (
-                        <span className="text-emerald-700 dark:text-emerald-400">Safe spray {dayItem.sprayGoodHours}h</span>
-                      )}
-                      {dayItem.diseaseRisk && (
-                        <span className="capitalize">Disease risk: {dayItem.diseaseRisk}</span>
-                      )}
+                    <div className="mt-1.5 rounded-xl bg-card border border-border/80 p-2.5 space-y-2 text-[11px]">
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-muted-foreground">
+                        <span className="font-semibold text-foreground">
+                          {dayItem.conditionText || "Forecast"}{dayItem.date ? ` · ${dayItem.date}` : ""}
+                        </span>
+                        {dayItem.apparentMin !== undefined && dayItem.apparentMax !== undefined && (
+                          <span className="tabular-nums">
+                            Feels {dayItem.apparentMin}° / {dayItem.apparentMax}°
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        <div className="rounded-lg bg-muted/40 px-2 py-1.5">
+                          <p className="text-[10px] text-muted-foreground">Rain &amp; Prob</p>
+                          <p className="font-semibold text-foreground tabular-nums">
+                            {dayItem.rainMm !== undefined ? `${dayItem.rainMm} mm` : "--"}
+                            {dayItem.chanceOfRain !== undefined ? ` · ${dayItem.chanceOfRain}%` : ""}
+                          </p>
+                          {dayItem.precipitationHours !== undefined && (
+                            <p className="text-[10px] text-muted-foreground tabular-nums">
+                              {dayItem.precipitationHours}h wet
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="rounded-lg bg-muted/40 px-2 py-1.5">
+                          <p className="text-[10px] text-muted-foreground">Wind &amp; Gusts</p>
+                          <p className="font-semibold text-foreground tabular-nums">
+                            {dayItem.maxWindKph !== undefined ? `${dayItem.maxWindKph} km/h` : "--"}
+                            {dayItem.dominantWindDir ? ` ${dayItem.dominantWindDir}` : ""}
+                          </p>
+                          {dayItem.maxGustKph !== undefined && (
+                            <p className="text-[10px] text-muted-foreground tabular-nums">
+                              Gusts {dayItem.maxGustKph} km/h
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="rounded-lg bg-muted/40 px-2 py-1.5">
+                          <p className="text-[10px] text-muted-foreground">Sun &amp; UV</p>
+                          <p className="font-semibold text-foreground tabular-nums">
+                            UV {dayItem.uv !== undefined ? dayItem.uv : "--"}
+                            {dayItem.sunshineHours !== undefined ? ` · ${dayItem.sunshineHours}h sun` : ""}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground tabular-nums">
+                            {dayItem.sunrise || "--:--"} – {dayItem.sunset || "--:--"}
+                            {dayItem.daylightHours !== undefined ? ` (${dayItem.daylightHours}h)` : ""}
+                          </p>
+                        </div>
+
+                        <div className="rounded-lg bg-muted/40 px-2 py-1.5">
+                          <p className="text-[10px] text-muted-foreground">ET₀ · GDD · Solar</p>
+                          <p className="font-semibold text-foreground tabular-nums">
+                            {dayItem.et0Mm !== undefined ? `${dayItem.et0Mm} mm` : "--"}
+                            {dayItem.gdd !== undefined ? ` · ${dayItem.gdd.toFixed(1)} GDD` : ""}
+                          </p>
+                          <p className="text-[10px] text-muted-foreground tabular-nums">
+                            {dayItem.waterBalanceMm !== undefined
+                              ? `Bal ${dayItem.waterBalanceMm > 0 ? "+" : ""}${dayItem.waterBalanceMm} mm`
+                              : ""}
+                            {dayItem.shortwaveRadiationMj !== undefined
+                              ? `${dayItem.waterBalanceMm !== undefined ? " · " : ""}${dayItem.shortwaveRadiationMj} MJ/m²`
+                              : ""}
+                          </p>
+                        </div>
+                      </div>
                     </div>
                   )}
                 </div>
@@ -865,7 +921,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             onClick={() => setExpandedForecast((v) => !v)}
             className="w-full py-2 rounded-xl bg-background hover:bg-muted border border-border text-xs sm:text-sm font-semibold text-foreground transition-colors cursor-pointer"
           >
-            {expandedForecast ? "Collapse 5-day forecast" : "5-day forecast"}
+            {expandedForecast ? "Collapse 7-day forecast" : "Expand full 7-day forecast"}
           </button>
         </div>
 

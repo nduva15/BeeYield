@@ -56,16 +56,24 @@ export interface DailyWeatherItem {
   date?: string; // "2026-12-17"
   min: number;
   max: number;
+  apparentMin?: number;
+  apparentMax?: number;
   code: number;
   conditionText?: string;
   iconUrl?: string;
   chanceOfRain?: number;
   rainMm?: number;
+  precipitationHours?: number;
   maxWindKph?: number;
+  maxGustKph?: number;
+  dominantWindDir?: string;
   avgHumidity?: number;
   uv?: number;
   sunrise?: string;
   sunset?: string;
+  daylightHours?: number;
+  sunshineHours?: number;
+  shortwaveRadiationMj?: number;
   // Agriculture daily fields
   gdd?: number;
   gddCumulative?: number;
@@ -1029,14 +1037,22 @@ async function fetchFromOpenMeteo(
             date: md.date,
             min: Math.round(md.min_c),
             max: Math.round(md.max_c),
+            apparentMin: omDay?.apparentMin,
+            apparentMax: omDay?.apparentMax,
             code: sym?.code ?? omDay?.code ?? currentCode,
             conditionText: sym?.text ?? omDay?.conditionText,
             rainMm: typeof md.rain_mm === "number" ? Number(md.rain_mm.toFixed(1)) : omDay?.rainMm,
+            precipitationHours: omDay?.precipitationHours,
             maxWindKph: typeof md.max_wind_kph === "number" ? Number(md.max_wind_kph.toFixed(1)) : omDay?.maxWindKph,
+            maxGustKph: omDay?.maxGustKph,
+            dominantWindDir: omDay?.dominantWindDir,
             chanceOfRain: omDay?.chanceOfRain,
             uv: omDay?.uv,
             sunrise: omDay?.sunrise,
             sunset: omDay?.sunset,
+            daylightHours: omDay?.daylightHours,
+            sunshineHours: omDay?.sunshineHours,
+            shortwaveRadiationMj: omDay?.shortwaveRadiationMj,
             gdd: omDay?.gdd,
             et0Mm: omDay?.et0Mm,
             waterBalanceMm: omDay?.waterBalanceMm,
@@ -1159,14 +1175,22 @@ async function fetchFromOpenMeteo(
           date: dateStr,
           min: Math.round(dMin),
           max: Math.round(dMax),
+          apparentMin: typeof daily.apparent_temperature_min?.[i] === "number" ? Math.round(daily.apparent_temperature_min[i]) : undefined,
+          apparentMax: typeof daily.apparent_temperature_max?.[i] === "number" ? Math.round(daily.apparent_temperature_max[i]) : undefined,
           code: daily.weather_code[i] ?? 0,
           conditionText: getWeatherMeta(daily.weather_code[i] ?? 0).text,
           chanceOfRain: typeof daily.precipitation_probability_max?.[i] === "number" ? Math.round(daily.precipitation_probability_max[i]) : undefined,
           rainMm: dRain,
+          precipitationHours: typeof daily.precipitation_hours?.[i] === "number" ? Number(daily.precipitation_hours[i].toFixed(1)) : undefined,
           maxWindKph: typeof daily.wind_speed_10m_max?.[i] === "number" ? Number(daily.wind_speed_10m_max[i].toFixed(1)) : undefined,
+          maxGustKph: typeof daily.wind_gusts_10m_max?.[i] === "number" ? Number(daily.wind_gusts_10m_max[i].toFixed(1)) : undefined,
+          dominantWindDir: windDegreeToCardinal(daily.wind_direction_10m_dominant?.[i]),
           uv: typeof daily.uv_index_max?.[i] === "number" ? Number(daily.uv_index_max[i].toFixed(1)) : undefined,
           sunrise: typeof daily.sunrise?.[i] === "string" && daily.sunrise[i].includes("T") ? daily.sunrise[i].split("T")[1].slice(0, 5) : undefined,
           sunset: typeof daily.sunset?.[i] === "string" && daily.sunset[i].includes("T") ? daily.sunset[i].split("T")[1].slice(0, 5) : undefined,
+          daylightHours: typeof daily.daylight_duration?.[i] === "number" ? Number((daily.daylight_duration[i] / 3600).toFixed(1)) : undefined,
+          sunshineHours: typeof daily.sunshine_duration?.[i] === "number" ? Number((daily.sunshine_duration[i] / 3600).toFixed(1)) : undefined,
+          shortwaveRadiationMj: typeof daily.shortwave_radiation_sum?.[i] === "number" ? Number(daily.shortwave_radiation_sum[i].toFixed(1)) : undefined,
           gdd: dGdd,
           et0Mm: dEt0,
           waterBalanceMm: dRain !== undefined && dEt0 !== undefined ? Number((dRain - dEt0).toFixed(1)) : undefined,
