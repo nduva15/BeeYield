@@ -371,27 +371,16 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
     };
   }, [weather?.daily]);
 
-  // 24-hour rain probability bars (from hourly chanceOfRain or derived from precipMm)
+  // 24-hour rain probability bars directly from Open-Meteo's precipitation_probability (zero fabricated values)
   const rainBars = useMemo(() => {
     const raw = (weather?.hourly || []).slice(0, 24);
-    return raw.map((h, idx) => {
-      const explicitPct = typeof h.chanceOfRain === "number" ? h.chanceOfRain : null;
-      const precipDerived =
-        explicitPct !== null
-          ? explicitPct
-          : h.precipMm && h.precipMm > 0
-            ? Math.min(95, Math.max(35, Math.round(35 + h.precipMm * 30)))
-            : h.code >= 51
-              ? 60
-              : 0;
-      return {
-        key: `${h.time}-${idx}`,
-        hourLabel: idx === 0 ? "Now" : h.time.slice(0, 2),
-        fullTime: h.time,
-        pct: Math.max(0, Math.min(100, precipDerived)),
-        precipMm: h.precipMm ?? 0,
-      };
-    });
+    return raw.map((h, idx) => ({
+      key: `${h.time}-${idx}`,
+      hourLabel: idx === 0 ? "Now" : h.time.slice(0, 2),
+      fullTime: h.time,
+      pct: typeof h.chanceOfRain === "number" ? Math.max(0, Math.min(100, h.chanceOfRain)) : 0,
+      precipMm: h.precipMm ?? 0,
+    }));
   }, [weather?.hourly]);
 
   const peakRainPct = useMemo(
@@ -1171,9 +1160,21 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
         )}
 
-        {/* ─── Attribution Footer (Windy.com Embed Terms + MET Norway + Open-Meteo) ─── */}
-        <div className="text-center space-y-1 pt-1">
-          <p className="text-[11px] text-white/65 leading-relaxed">
+        {/* ─── Attribution Footer (Open-Meteo + Windy.com Embed Terms) ─── */}
+        <div className="text-center space-y-1.5 pt-1">
+          <p className="text-[11px] text-white/70 leading-relaxed">
+            Forecasts, hourly and daily conditions, air quality and place search come from{" "}
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline text-sky-200 hover:text-white"
+            >
+              Open-Meteo
+            </a>
+            , which aggregates data from national weather services including NOAA, DWD, Meteo-France and ECMWF.
+          </p>
+          <p className="text-[11px] text-white/60 leading-relaxed">
             The live radar map is an embedded widget from{" "}
             <a
               href="https://www.windy.com/"
@@ -1184,10 +1185,6 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               Windy.com
             </a>
             , used under their embed terms. The map, its data and its branding belong to Windy and its own data providers.
-          </p>
-          <p className="text-[11px] text-white/50">
-            Weather telemetry powered by{" "}
-            <span className="font-semibold text-white/75">{weather?.source || "MET Norway (Yr.no) + Open-Meteo"}</span>
           </p>
         </div>
       </div>
