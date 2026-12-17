@@ -229,6 +229,8 @@ export interface PendingVerificationRecord {
   notes: string;
   createdAtIso: string;
   synced: boolean;
+  /** Numeric mirror (0 = pending, 1 = synced) for W3C-valid IndexedDB index key. */
+  syncedNum?: 0 | 1;
 }
 
 export const CLINICAL_DISCLOSURE: Record<AppLocale, string> = {
@@ -237,8 +239,16 @@ export const CLINICAL_DISCLOSURE: Record<AppLocale, string> = {
 };
 
 const DB_NAME = "beeyield_ai_offline_v3";
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 const STORE_VERIFICATIONS = "pending_verifications";
+
+function normalizeLightingBucket(bucket: string): LightingBucket {
+  if (bucket === "noon") return "noon_glare";
+  if (bucket === "dawn" || bucket === "noon_glare" || bucket === "shade" || bucket === "dusk") {
+    return bucket;
+  }
+  return "noon_glare";
+}
 
 function openOfflineDb(): Promise<IDBDatabase> {
   return new Promise((resolve, reject) => {
@@ -249,10 +259,31 @@ function openOfflineDb(): Promise<IDBDatabase> {
     const request = window.indexedDB.open(DB_NAME, DB_VERSION);
     request.onupgradeneeded = () => {
       const db = request.result;
+      let store: IDBObjectStore;
       if (!db.objectStoreNames.contains(STORE_VERIFICATIONS)) {
-        const store = db.createObjectStore(STORE_VERIFICATIONS, { keyPath: "id" });
-        store.createIndex("by_synced", "synced", { unique: false });
+        store = db.createObjectStore(STORE_VERIFICATIONS, { keyPath: "id" });
+        store.createIndex("by_synced", "syncedNum", { unique: false });
         store.createIndex("by_hive", "hiveId", { unique: false });
+      } else {
+        const tx = request.transaction;
+        if (!tx) return;
+        store = tx.objectStore(STORE_VERIFICATIONS);
+        if (store.indexNames.contains("by_synced")) {
+          store.deleteIndex("by_synced");
+        }
+        store.createIndex("by_synced", "syncedNum", { unique: false });
+        // Backfill numeric syncedNum on existing v1 records
+        const cursorReq = store.openCursor();
+        cursorReq.onsuccess = () => {
+          const cursor = cursorReq.result;
+          if (!cursor) return;
+          const rec = cursor.value as PendingVerificationRecord;
+          const syncedNum: 0 | 1 = rec.synced ? 1 : 0;
+          if (rec.syncedNum !== syncedNum) {
+            cursor.update({ ...rec, syncedNum });
+          }
+          cursor.continue();
+        };
       }
     };
     request.onsuccess = () => resolve(request.result);
@@ -264,9 +295,14 @@ export async function saveOfflineVerification(
   record: PendingVerificationRecord
 ): Promise<void> {
   const db = await openOfflineDb();
+  const normalized: PendingVerificationRecord = {
+    ...record,
+    lightingBucket: normalizeLightingBucket(record.lightingBucket),
+    syncedNum: record.synced ? 1 : 0,
+  };
   await new Promise<void>((resolve, reject) => {
     const tx = db.transaction(STORE_VERIFICATIONS, "readwrite");
-    tx.objectStore(STORE_VERIFICATIONS).put(record);
+    tx.objectStore(STORE_VERIFICATIONS).put(normalized);
     tx.oncomplete = () => resolve();
     tx.onerror = () => reject(tx.error ?? new Error("Failed to store verification."));
   });
@@ -277,7 +313,17 @@ export async function listPendingVerifications(): Promise<PendingVerificationRec
   const db = await openOfflineDb();
   const records = await new Promise<PendingVerificationRecord[]>((resolve, reject) => {
     const tx = db.transaction(STORE_VERIFICATIONS, "readonly");
-    const req = tx.objectStore(STORE_VERIFICATIONS).getAll();
+    const store = tx.objectStore(STORE_VERIFICATIONS);
+    if (store.indexNames.contains("by_synced") && typeof IDBKeyRange !== "undefined") {
+      const idxReq = store.index("by_synced").getAll(IDBKeyRange.only(0));
+      idxReq.onsuccess = () => {
+        const indexed = (idxReq.result as PendingVerificationRecord[]) ?? [];
+        resolve(indexed.filter((r) => !r.synced));
+      };
+      idxReq.onerror = () => reject(idxReq.error ?? new Error("Failed to read pending verifications."));
+      return;
+    }
+    const req = store.getAll();
     req.onsuccess = () => {
       const all = (req.result as PendingVerificationRecord[]) ?? [];
       resolve(all.filter((r) => !r.synced));
@@ -297,7 +343,7 @@ export async function markVerificationSynced(id: string): Promise<void> {
     getReq.onsuccess = () => {
       const existing = getReq.result as PendingVerificationRecord | undefined;
       if (existing) {
-        store.put({ ...existing, synced: true });
+        store.put({ ...existing, synced: true, syncedNum: 1 });
       }
     };
     tx.oncomplete = () => resolve();
@@ -307,7 +353,7 @@ export async function markVerificationSynced(id: string): Promise<void> {
 }
 
 export async function syncPendingVerifications(
-  endpoint = "/api/v1/active-learning/verify",
+  endpoint?: string,
   authToken?: string
 ): Promise<{ syncedCount: number; remainingCount: number }> {
   const pending = await listPendingVerifications();
@@ -315,21 +361,38 @@ export async function syncPendingVerifications(
     return { syncedCount: 0, remainingCount: 0 };
   }
 
+  let targetEndpoint = endpoint;
+  let resolvedHeaders: Record<string, string> = { "Content-Type": "application/json" };
+  try {
+    const apiMod = await import("@/services/api");
+    if (!targetEndpoint) {
+      targetEndpoint = `${apiMod.API_V1_URL}/active-learning/verify`;
+    }
+    if (!authToken) {
+      const auth = await apiMod.getAuthHeaders();
+      resolvedHeaders = { ...auth, "Content-Type": "application/json" };
+    }
+  } catch {
+    if (!targetEndpoint) {
+      targetEndpoint = "/api/v1/active-learning/verify";
+    }
+  }
+  if (authToken) {
+    resolvedHeaders.Authorization = `Bearer ${authToken}`;
+  }
+
   let syncedCount = 0;
   for (const item of pending) {
     try {
-      const res = await fetch(endpoint, {
+      const res = await fetch(targetEndpoint, {
         method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          ...(authToken ? { Authorization: `Bearer ${authToken}` } : {}),
-        },
+        headers: resolvedHeaders,
         body: JSON.stringify({
           item_id: item.sampleId,
           sample_id: item.sampleId,
           hive_id: item.hiveId,
           hive_type: item.hiveType,
-          lighting_bucket: item.lightingBucket,
+          lighting_bucket: normalizeLightingBucket(item.lightingBucket),
           verdict: item.verdict,
           verified_label: item.verdict,
           is_true_positive: item.verdict === "confirmed",

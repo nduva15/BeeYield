@@ -1,4 +1,4 @@
-# BeeYield Edge Sound Analysis v5.0 — Bioacoustic DSP, PCEN & Circadian Baseline Config
+# BeeYield Edge Sound Analysis v5.0 — Bioacoustic DSP, PCEN, Pollination PAM & Two-Tier LOHO Config
 version: "5.0.0"
 
 hardware:
@@ -10,20 +10,45 @@ hardware:
   escalated_duty_cycle_minutes: 2
 
 dsp_frontend:
+  mel_scale: slaney  # Exact Slaney scale (librosa htk=False, norm=slaney)
   normalization: pcen  # Per-Channel Energy Normalization (wind/rain/gain robust)
   n_mels: 64
   fmin_hz: 30.0
   fmax_hz: 4000.0
   dual_stft:
-    high_freq_res: { n_fft: 1024, hop_length: 256 }  # 15.6 Hz bins for 350-550 Hz queen piping
-    high_time_res: { n_fft: 256, hop_length: 64 }    # Sharp transients for robbing/hissing
+    high_freq_res: { n_fft: 1024, hop_length: 256 }  # 15.625 Hz bins for 350-550 Hz queen piping
+    high_time_res: { n_fft: 256, hop_length: 64 }    # 4 ms hop for robbing/hissing transients
+  modulation_spectrum:
+    enabled: true
+    carrier_hz: [100.0, 1000.0]
+    mod_hz: [2.0, 20.0]
+
+auxiliary_heads:
+  varroa_acoustic_risk:
+    band_hz: [122.0, 396.0]
+    evidence_tier: correlative-advisory
+    requires_physical_check: true
+    recommended_verification: "300-bee alcohol/soap wash or sticky-board count"
+  hornet_predator_hover:
+    band_hz: [80.0, 125.0]
+    evidence_tier: validated-acoustic
+    active_mic_placements: ["entrance", "ambient_1m"]
+
+track_b_pollination_pam:
+  enabled: true
+  window_sec: 1.0
+  hop_sec: 1.0
+  min_buzz_prob: 0.72
+  target_precision: 0.90
+  max_wind_flatness: 0.45
+  max_cicada_ratio: 2.5
 
 quality_gate:
   min_snr_db: 6.0
   max_clipping_pct: 2.0
   max_spectral_flatness: 0.45  # Rejects wind gusts & rain on mabati iron roofs
   min_hnr_db: 2.0
-  cicada_notch_hz: [3500.0, 7000.0]
+  cicada_notch_hz: [3500.0, 7500.0]
   cicada_energy_ratio_max: 0.55
 
 circadian_baseline:
@@ -35,6 +60,30 @@ circadian_baseline:
   queenless_min_hours: 24
 
 release_gates:
-  min_macro_f1: 0.90
+  # Tier 1: Single-Clip Unseen-Hive (LOHO) Minimum Promotion Gate (PRD Section 4.6)
+  tier1_single_clip_loho:
+    min_bee_vad_pr_auc: 0.92
+    min_bee_vad_roc_auc: 0.90
+    max_wind_rain_far: 0.03
+    min_queenless_auroc: 0.78
+    min_tooting_f1: 0.85
+    min_quacking_f1: 0.60
+    min_multiclass_macro_f1: 0.72
+    min_varroa_tier_c_roc_auc: 0.80
+    min_pam_precision_1s: 0.90
+    min_pam_recall_1s: 0.25
+    max_ece_10bin: 0.04
+    max_int8_macro_f1_drop: 0.01
+    max_int8_ece_shift: 0.01
+    max_pi4_p95_latency_ms: 30.0
+  # Tier 2: Longitudinal (7-Day Drift) + Multimodal Fusion Production Target
+  tier2_longitudinal_multimodal:
+    min_macro_f1: 0.85
+    min_queenless_auroc: 0.88
+    max_wind_rain_far: 0.02
+    max_ece_10bin: 0.03
+    max_pi4_p95_latency_ms: 20.0
+  # Legacy top-level keys retained for backward compatibility with existing YAML readers
+  min_macro_f1: 0.72
   max_wind_rain_far: 0.02
   max_ece_10bin: 0.04

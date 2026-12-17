@@ -14,6 +14,7 @@ from __future__ import annotations
 import io
 import json
 import re
+import subprocess
 import sys
 import time
 import uuid
@@ -281,3 +282,151 @@ def test_static_repository_security_scan() -> None:
             assert 'import.meta.env.PROD ? "" : "http://localhost:8000"' in line, (
                 f"Unguarded localhost:8000 fallback in beeyieldService.ts:{line_no}: {line.strip()}"
             )
+
+
+def _extract_window_open_calls(text: str) -> list[list[str]]:
+    """Return top-level argument lists for every `window.open(...)` call in `text`."""
+    calls: list[list[str]] = []
+    for match in re.finditer(r"\bwindow\.open\s*\(", text):
+        idx = match.end()
+        depth = 1
+        quote: str | None = None
+        escaped = False
+        arg_start = idx
+        args: list[str] = []
+
+        while idx < len(text) and depth > 0:
+            ch = text[idx]
+            if quote is not None:
+                if escaped:
+                    escaped = False
+                elif ch == "\\":
+                    escaped = True
+                elif ch == quote:
+                    quote = None
+                elif quote == "`" and ch == "$" and idx + 1 < len(text) and text[idx + 1] == "{":
+                    brace_depth = 1
+                    idx += 2
+                    inner_quote: str | None = None
+                    inner_escaped = False
+                    while idx < len(text) and brace_depth > 0:
+                        ich = text[idx]
+                        if inner_quote is not None:
+                            if inner_escaped:
+                                inner_escaped = False
+                            elif ich == "\\":
+                                inner_escaped = True
+                            elif ich == inner_quote:
+                                inner_quote = None
+                        else:
+                            if ich in ("'", '"', "`"):
+                                inner_quote = ich
+                            elif ich == "{":
+                                brace_depth += 1
+                            elif ich == "}":
+                                brace_depth -= 1
+                        idx += 1
+                    continue
+            else:
+                if ch in ("'", '"', "`"):
+                    quote = ch
+                elif ch == "(":
+                    depth += 1
+                elif ch == ")":
+                    depth -= 1
+                    if depth == 0:
+                        args.append(text[arg_start:idx].strip())
+                        break
+                elif ch == "," and depth == 1:
+                    args.append(text[arg_start:idx].strip())
+                    arg_start = idx + 1
+            idx += 1
+
+        if depth == 0:
+            calls.append(args)
+    return calls
+
+
+def test_harvest_export_no_hardcoded_farmer_name() -> None:
+    """Ensure harvest export never hardcodes a static farmer name."""
+    export_path = REPO_ROOT / "src" / "lib" / "harvest-export.ts"
+    text = export_path.read_text(encoding="utf-8")
+    assert not re.search(r"timothy\s+nduva", text, re.IGNORECASE), (
+        "src/lib/harvest-export.ts must not hardcode 'Timothy Nduva' as a static farmer name"
+    )
+
+
+def test_window_open_blank_uses_noopener_and_careers_sanitizes_html() -> None:
+    """Prevent reverse tabnabbing on `_blank` popups and ensure Careers.tsx sanitizes HTML."""
+    violations: list[str] = []
+    target_dirs = (
+        REPO_ROOT / "src" / "components" / "admin",
+        REPO_ROOT / "src" / "components" / "beeyield",
+    )
+    for base_dir in target_dirs:
+        if not base_dir.exists():
+            continue
+        for file_path in sorted(base_dir.rglob("*")):
+            if not file_path.is_file() or file_path.suffix.lower() not in {".ts", ".tsx", ".js", ".jsx"}:
+                continue
+            text = file_path.read_text(encoding="utf-8")
+            for args in _extract_window_open_calls(text):
+                if len(args) >= 2 and re.fullmatch(r"""['"]_blank['"]""", args[1]):
+                    features = args[2].lower() if len(args) >= 3 else ""
+                    if "noopener" not in features:
+                        rel_path = file_path.relative_to(REPO_ROOT).as_posix()
+                        violations.append(f"{rel_path}: window.open({', '.join(args)})")
+
+    assert violations == [], (
+        "Every window.open(..., '_blank') in admin/beeyield components must pass 'noopener': "
+        f"{violations}"
+    )
+
+    careers_path = REPO_ROOT / "src" / "pages" / "Careers.tsx"
+    careers_text = careers_path.read_text(encoding="utf-8")
+    assert re.search(
+        r"""import\s*\{[^}]*\bsanitizeHtml\b[^}]*\}\s*from\s*["']@/lib/sanitizeHtml["']""",
+        careers_text,
+    ), "Careers.tsx must import sanitizeHtml from '@/lib/sanitizeHtml'"
+    html_usages = list(re.finditer(r"dangerouslySetInnerHTML\s*=\s*\{\{\s*__html:\s*([^}]+)\}\}", careers_text))
+    assert html_usages, "Expected dangerouslySetInnerHTML usage check in Careers.tsx"
+    for usage in html_usages:
+        assert "sanitizeHtml(" in usage.group(1), (
+            f"Unsanitized dangerouslySetInnerHTML in Careers.tsx: {usage.group(0)}"
+        )
+
+
+def test_sensors_endpoint_no_synthetic_h261_branch() -> None:
+    """Ensure IoT telemetry endpoint never reintroduces synthetic H261 fabrication branches."""
+    sensors_path = REPO_ROOT / "backend" / "app" / "api" / "api_v1" / "endpoints" / "sensors.py"
+    text = sensors_path.read_text(encoding="utf-8")
+    assert 'startswith("H261")' not in text and "startswith('H261')" not in text, (
+        "sensors.py must not contain synthetic H261 fabrication branches (startswith('H261'))"
+    )
+    assert not re.search(r"""\bH261\b""", text), (
+        "sensors.py must not hardcode synthetic H261 device identifiers"
+    )
+
+
+def test_ruff_critical_bug_and_security_gate() -> None:
+    """Run Ruff critical bug and security checks across api/ and backend/app."""
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-m",
+            "ruff",
+            "check",
+            "api",
+            "backend/app",
+            "--select",
+            "E9,F63,F7,F82,B005,B023,B028,B905,S104",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, (
+        "Ruff critical bug & security gate failed:\n"
+        f"{result.stdout}\n{result.stderr}"
+    )

@@ -78,9 +78,19 @@ export function buildCebaVisionSummary(vision: ImageAnalysisResponse): string {
     `Disease / Colony Indicators: ${diseaseLine}`,
   ];
   if (sci) {
+    const oq = sci.optical_quality;
+    const gateLabel =
+      oq.gate_evaluated === false || oq.gate_passed === null
+        ? 'UNAVAILABLE'
+        : oq.gate_passed
+          ? 'PASS'
+          : 'WARN';
+    const sharpText = oq.sharpness_tenengrad !== null ? String(oq.sharpness_tenengrad) : 'N/A';
+    const glareText = oq.glare_pct !== null ? `${oq.glare_pct}%` : 'N/A';
+    const qText = oq.quality_score !== null ? String(oq.quality_score) : 'N/A';
     lines.push(
-      `Optical Quality Gate: ${sci.optical_quality.gate_passed ? 'PASS' : 'WARN'} (Tenengrad=${sci.optical_quality.sharpness_tenengrad}, Glare=${sci.optical_quality.glare_pct}%, Q=${sci.optical_quality.quality_score})`,
-      `Varroa ILE: ${sci.varroa_ile_pct}% (n=${sci.sample_size_n ?? 0}, 95% Wilson CI: ${sci.varroa_ci_95_pct[0]}%–${sci.varroa_ci_95_pct[1]}%)`,
+      `Optical Quality Gate: ${gateLabel} (Tenengrad=${sharpText}, Glare=${glareText}, Q=${qText})`,
+      `Varroa ILE: ${sci.varroa_ile_pct}% (n=${sci.sample_size_n ?? r.bee_count ?? 0}, 95% Wilson CI: ${sci.varroa_ci_95_pct[0]}%–${sci.varroa_ci_95_pct[1]}%)`,
       `Epistemic Uncertainty: H=${sci.mean_entropy_bits} bits (H_norm=${sci.normalized_entropy ?? 0}, TTA σ=${sci.tta_disagreement_std ?? 0}, Margin=${sci.top2_margin ?? 0})`,
       ...(sci.abstained && sci.abstention_reason ? [`Selective Prediction: ABSTAINED — ${sci.abstention_reason}`] : []),
       ...(sci.sample_size_warning ? [`Sample Size Warning: ${sci.sample_size_warning}`] : []),
@@ -300,16 +310,26 @@ export default function BeeVisionDotCanvas({
             </div>
           )}
           <div className="flex flex-wrap items-center gap-2">
-            <span
-              className={`px-2 py-0.5 rounded-full font-semibold border ${
-                scientificMetrics.optical_quality.gate_passed
+            {(() => {
+              const oq = scientificMetrics.optical_quality;
+              const notEvaluated = oq.gate_evaluated === false || oq.gate_passed === null;
+              const badgeClass = notEvaluated
+                ? 'bg-muted text-muted-foreground border-border'
+                : oq.gate_passed
                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30'
-              }`}
-            >
-              Optical Gate: {scientificMetrics.optical_quality.gate_passed ? 'PASS' : 'WARN'} (Tenengrad{' '}
-              {scientificMetrics.optical_quality.sharpness_tenengrad} • Glare {scientificMetrics.optical_quality.glare_pct}%)
-            </span>
+                  : 'bg-amber-500/15 text-amber-600 dark:text-amber-400 border-amber-500/30';
+              return (
+                <span className={`px-2 py-0.5 rounded-full font-semibold border ${badgeClass}`}>
+                  Optical Gate: {notEvaluated ? 'N/A' : oq.gate_passed ? 'PASS' : 'WARN'}
+                  {!notEvaluated && (
+                    <>
+                      {' '}
+                      (Tenengrad {oq.sharpness_tenengrad ?? '–'} • Glare {oq.glare_pct ?? '–'}%)
+                    </>
+                  )}
+                </span>
+              );
+            })()}
             <span className="px-2 py-0.5 rounded-full bg-card border border-border font-mono text-foreground">
               Varroa ILE: {scientificMetrics.varroa_ile_pct}% (n={scientificMetrics.sample_size_n ?? 0}, 95% CI{' '}
               {scientificMetrics.varroa_ci_95_pct[0]}–{scientificMetrics.varroa_ci_95_pct[1]}%)

@@ -108,7 +108,9 @@ def test_beegpt_prompt_formatting_tokens_and_tenant_isolation():
     assert "In-Land PLIP orchard" not in prompt
     assert "Seeley" in prompt
     assert "Tropilaelaps" in prompt
-    assert "Timothy" not in prompt
+    assert "unauthenticated guest session with NO private account data loaded" in prompt
+    assert "Do NOT invent or reveal any other user's private records" in prompt
+    assert "184 Total" not in prompt
 
     assert ceba_knowledge.is_personal_account_query("What is the status of my hives?") is True
     assert ceba_knowledge.is_personal_account_query("Explain Tropilaelaps mercedesae") is False

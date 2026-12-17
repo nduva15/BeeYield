@@ -1,15 +1,17 @@
 <#
 .SYNOPSIS
     Commits progress on a non-main branch (dev-sync), pushes it to GitHub,
-    then merges it into main and fully syncs both branches.
+    then merges/fast-forwards into main and fully syncs all local & remote refs
+    WITHOUT ever switching working-tree branches.
 .DESCRIPTION
-    Full safe sync workflow for BeeYield (Windows PowerShell 5.1 safe):
+    Full safe sync workflow for BeeYield (Windows PowerShell 5.1 & concurrent-editor safe):
     1. Never commits directly onto 'main' or 'master' (auto-switches to $TargetBranch).
     2. Stages & commits workspace progress on $TargetBranch (excluding secrets & supabase/.temp).
-    3. Fetches origin, merges latest origin/main into $TargetBranch, and pushes origin/$TargetBranch.
-    4. When -MergeToMain is enabled (default: $true), switches to 'main', syncs origin/main,
-       merges $TargetBranch into 'main', pushes origin/main (never force-pushed), then switches
-       back to $TargetBranch and syncs it with 'main' so all local & remote refs stay aligned.
+    3. Fetches origin/main, merges latest origin/main into $TargetBranch so HEAD is a clean
+       fast-forward descendant of origin/main, and pushes origin/$TargetBranch.
+    4. When -MergeToMain is enabled (default: $true), pushes the verified commit to origin/main
+       via non-force refspec (HEAD:refs/heads/main) and updates local main ref without checking
+       out main - preventing collisions with active IDE tabs or concurrent edits.
 #>
 param(
     [string]$TargetBranch = "dev-sync",
@@ -19,8 +21,7 @@ param(
     [bool]$MergeToMain = $true
 )
 
-# Use Continue so normal git stderr progress lines (e.g., "From github.com...", "Switched to branch...")
-# never trigger false PowerShell 5.1 NativeCommandError exceptions. We check $LASTEXITCODE explicitly.
+# Use Continue so normal git stderr progress lines never throw PowerShell 5.1 NativeCommandError.
 $ErrorActionPreference = "Continue"
 
 function Invoke-Git {
@@ -36,7 +37,7 @@ if ($blockedBranches -contains $TargetBranch.Trim().ToLowerInvariant()) {
     exit 2
 }
 
-$repoRoot = (& git rev-parse --show-toplevel 2>$null)
+$repoRoot = ((& git rev-parse --show-toplevel 2>$null) -join "").Trim()
 if (-not $repoRoot -or $LASTEXITCODE -ne 0) {
     Write-Output "ERROR: Not inside a Git repository."
     exit 1
@@ -99,17 +100,11 @@ try {
         }
     }
 
-    # Discard transient supabase/.temp/cli-latest dirtiness so branch checkouts stay clean
-    & git checkout -- "supabase/.temp/cli-latest" 2>$null | Out-Null
-
-    # 3. Fetch remote refs and sync $currentBranch with latest origin/main
-    $rc = Invoke-Git @("fetch", $Remote, $MainBranch, $currentBranch)
+    # 3. Fetch latest origin/main and merge into $currentBranch so HEAD is a clean fast-forward descendant of origin/main
+    $rc = Invoke-Git @("fetch", $Remote, $MainBranch)
     if ($rc -ne 0) {
-        $rc = Invoke-Git @("fetch", $Remote, $MainBranch)
-        if ($rc -ne 0) {
-            Write-Output "ERROR: git fetch from '$Remote' failed."
-            exit 1
-        }
+        Write-Output "ERROR: git fetch '$Remote/$MainBranch' failed."
+        exit 1
     }
 
     $rc = Invoke-Git @("merge", "--no-edit", "$Remote/$MainBranch")
@@ -122,73 +117,47 @@ try {
     # Push non-main branch first
     $rc = Invoke-Git @("push", "-u", $Remote, $currentBranch)
     if ($rc -ne 0) {
-        # If remote non-main branch diverged due to an upstream rebase, update non-main branch safely with lease
         $rc = Invoke-Git @("push", "--force-with-lease", "-u", $Remote, $currentBranch)
         if ($rc -ne 0) {
             Write-Output "ERROR: git push to '$Remote/$currentBranch' failed."
             exit 1
         }
     }
-    $branchSha = ((& git rev-parse --short HEAD) -join "").Trim()
-    Write-Output "Pushed '$currentBranch' ($branchSha) to '$Remote/$currentBranch'."
+    $syncSha = ((& git rev-parse --short HEAD) -join "").Trim()
+    Write-Output "Pushed '$currentBranch' ($syncSha) to '$Remote/$currentBranch'."
 
-    # 4. Merge $currentBranch into main, push origin/main, and re-sync $currentBranch
+    # 4. Merge/fast-forward into main & push origin/main WITHOUT touching working tree
     if ($MergeToMain) {
-        $rc = Invoke-Git @("checkout", $MainBranch)
+        $rc = Invoke-Git @("push", $Remote, "HEAD:refs/heads/$MainBranch")
         if ($rc -ne 0) {
-            & git checkout $currentBranch 2>$null | Out-Null
-            Write-Output "ERROR: Failed to checkout '$MainBranch'."
-            exit 1
-        }
-
-        $rc = Invoke-Git @("merge", "--no-edit", "$Remote/$MainBranch")
-        if ($rc -ne 0) {
-            & git merge --abort 2>$null | Out-Null
-            & git checkout $currentBranch 2>$null | Out-Null
-            Write-Output "ERROR: Failed to sync local '$MainBranch' with '$Remote/$MainBranch'."
-            exit 1
-        }
-
-        $rc = Invoke-Git @("merge", "--no-edit", $currentBranch)
-        if ($rc -ne 0) {
-            & git merge --abort 2>$null | Out-Null
-            & git checkout $currentBranch 2>$null | Out-Null
-            Write-Output "ERROR: Merge conflict merging '$currentBranch' into '$MainBranch'. Aborted cleanly and returned to '$currentBranch'."
-            exit 1
-        }
-
-        # Never force-push main
-        $rc = Invoke-Git @("push", $Remote, $MainBranch)
-        if ($rc -ne 0) {
-            & git checkout $currentBranch 2>$null | Out-Null
-            Write-Output "ERROR: git push to '$Remote/$MainBranch' failed."
-            exit 1
-        }
-        $mainSha = ((& git rev-parse --short HEAD) -join "").Trim()
-        Write-Output "Merged '$currentBranch' into '$MainBranch' and pushed '$Remote/$MainBranch' ($mainSha)."
-
-        # 5. Return to non-main working branch and fully sync it with main
-        $rc = Invoke-Git @("checkout", $currentBranch)
-        if ($rc -ne 0) {
-            Write-Output "WARNING: Merged main successfully, but failed to switch back to '$currentBranch'."
-            exit 1
-        }
-
-        $rc = Invoke-Git @("merge", "--no-edit", $MainBranch)
-        if ($rc -eq 0) {
-            $aheadSync = ((& git rev-list --count "$Remote/$currentBranch..HEAD" 2>$null) -join "").Trim()
-            if ($aheadSync -and [int]$aheadSync -gt 0) {
-                $rc = Invoke-Git @("push", $Remote, $currentBranch)
-                if ($rc -ne 0) {
-                    Write-Output "WARNING: Failed final re-sync push to '$Remote/$currentBranch'."
-                    exit 1
-                }
+            # One retry in case origin/main moved during our push
+            Write-Output "Remote '$MainBranch' advanced - fetching, merging into '$currentBranch', and retrying once..."
+            $rc = Invoke-Git @("fetch", $Remote, $MainBranch)
+            if ($rc -ne 0) { exit 1 }
+            $rc = Invoke-Git @("merge", "--no-edit", "$Remote/$MainBranch")
+            if ($rc -ne 0) {
+                & git merge --abort 2>$null | Out-Null
+                Write-Output "ERROR: Merge conflict on retry. Aborted cleanly on '$currentBranch'."
+                exit 1
+            }
+            $rc = Invoke-Git @("push", "-u", $Remote, $currentBranch)
+            if ($rc -ne 0) { exit 1 }
+            $rc = Invoke-Git @("push", $Remote, "HEAD:refs/heads/$MainBranch")
+            if ($rc -ne 0) {
+                Write-Output "ERROR: Failed to push merged HEAD to '$Remote/$MainBranch'."
+                exit 1
             }
         }
 
-        Write-Output "SUCCESS: Fully synced '$currentBranch' & '$MainBranch' at $mainSha ($committedFiles file(s) committed)."
+        # Sync local main ref & origin/main tracking ref to match HEAD cleanly (zero working-tree switch)
+        $fullHead = ((& git rev-parse HEAD) -join "").Trim()
+        & git branch -f $MainBranch $fullHead 2>$null | Out-Null
+        & git update-ref "refs/remotes/$Remote/$MainBranch" $fullHead 2>$null | Out-Null
+
+        $syncSha = ((& git rev-parse --short HEAD) -join "").Trim()
+        Write-Output "SUCCESS: Fully synced '$currentBranch', '$Remote/$currentBranch', '$MainBranch', and '$Remote/$MainBranch' at $syncSha ($committedFiles file(s) committed)."
     } else {
-        Write-Output "SUCCESS: Committed & pushed '$currentBranch' ($branchSha) without merging to '$MainBranch'."
+        Write-Output "SUCCESS: Committed & pushed '$currentBranch' ($syncSha) without merging to '$MainBranch'."
     }
 }
 finally {

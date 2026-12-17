@@ -869,17 +869,27 @@ async def _detect_with_roboflow_serverless(
 
 
 def _get_image_dimensions(image_bytes: bytes) -> Optional[Tuple[int, int]]:
-    """Pure-Python JPEG/PNG/WebP header parser returning real (width, height), or None if unreadable."""
+    """EXIF-aware image dimension parser (Pillow with exif_transpose first, stdlib PNG/JPEG fallback)."""
     if not image_bytes or len(image_bytes) < 24:
         return None
+    # Prefer Pillow + ImageOps.exif_transpose when mounted so EXIF-rotated JPEGs & WebP decode accurately
     try:
-        # PNG
+        import io as _io
+        from PIL import Image, ImageOps  # type: ignore
+
+        with Image.open(_io.BytesIO(image_bytes)) as im:
+            im = ImageOps.exif_transpose(im)
+            if im.width > 0 and im.height > 0:
+                return int(im.width), int(im.height)
+    except Exception:
+        pass
+    try:
+        # Pure-Python stdlib fallback for minimal Vercel bundles without Pillow
         if image_bytes[:8] == b"\x89PNG\r\n\x1a\n":
             w = int.from_bytes(image_bytes[16:20], "big")
             h = int.from_bytes(image_bytes[20:24], "big")
             if w > 0 and h > 0:
                 return w, h
-        # JPEG (scan SOF0..SOF3 markers)
         if image_bytes[:2] == b"\xff\xd8":
             i = 2
             n = len(image_bytes)
@@ -901,15 +911,160 @@ def _get_image_dimensions(image_bytes: bytes) -> Optional[Tuple[int, int]]:
                 if seg_len < 2:
                     break
                 i += 2 + seg_len
-        # Pillow fallback (handles WebP, EXIF rotation, etc.)
-        from PIL import Image, ImageOps  # type: ignore
-        import io as _io
-
-        with Image.open(_io.BytesIO(image_bytes)) as im:
-            im = ImageOps.exif_transpose(im)
-            return int(im.width), int(im.height)
     except Exception:
         return None
+    return None
+
+
+def _is_bee_detection(det: Dict[str, Any]) -> bool:
+    """Return True if a detection is a bee (excludes mites, beetles, ants, wasps, and comb boxes)."""
+    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    if any(tok in text for tok in ("varroa", "mite", "beetle", "shb", "ant", "wasp", "hornet", "comb", "cell")):
+        return False
+    return True
+
+
+def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, Any]:
+    """
+    Compute real PRD-01 optical quality metrics when PIL+NumPy are available.
+    When unavailable in pure-stdlib Vercel edge bundles, explicitly report
+    `gate_evaluated: False, gate_passed: None` rather than faking `gate_passed: True`.
+    """
+    if image_bytes:
+        try:
+            import io as _io
+            import numpy as _np  # type: ignore
+            from PIL import Image, ImageOps  # type: ignore
+
+            with Image.open(_io.BytesIO(image_bytes)) as im:
+                im = ImageOps.exif_transpose(im).convert("RGB")
+                w, h = im.size
+                short = max(1, min(w, h))
+                scale = 512.0 / float(short)
+                nw = max(16, int(round(w * scale)))
+                nh = max(16, int(round(h * scale)))
+                resized = im.resize((nw, nh), Image.Resampling.BILINEAR)
+                arr = _np.asarray(resized, dtype=_np.float32)
+                luma = 0.299 * arr[:, :, 0] + 0.587 * arr[:, :, 1] + 0.114 * arr[:, :, 2]
+
+                y0, y1 = int(nh * 0.15), max(int(nh * 0.15) + 4, int(nh * 0.85))
+                x0, x1 = int(nw * 0.15), max(int(nw * 0.15) + 4, int(nw * 0.85))
+                roi = luma[y0:y1, x0:x1]
+                gx = (
+                    -roi[:-2, :-2] + roi[:-2, 2:]
+                    - 2.0 * roi[1:-1, :-2] + 2.0 * roi[1:-1, 2:]
+                    - roi[2:, :-2] + roi[2:, 2:]
+                )
+                gy = (
+                    -roi[:-2, :-2] - 2.0 * roi[:-2, 1:-1] - roi[:-2, 2:]
+                    + roi[2:, :-2] + 2.0 * roi[2:, 1:-1] + roi[2:, 2:]
+                )
+                tenengrad = float(_np.mean(_np.sqrt(gx * gx + gy * gy))) if roi.shape[0] > 2 and roi.shape[1] > 2 else 0.0
+                glare_pct = float(_np.mean(luma > 248.0) * 100.0)
+                shadow_pct = float(_np.mean(luma < 10.0) * 100.0)
+
+                warnings: List[str] = []
+                if tenengrad < 38.0:
+                    warnings.append("Sharpness below PRD-01 threshold (blurry frame; hold steady at 15-25 cm).")
+                if glare_pct > 12.0:
+                    warnings.append("Specular nectar glare >12%; angle frame 30 deg from direct sun.")
+                if shadow_pct > 25.0:
+                    warnings.append("Deep shadow clipping >25%; move into brighter indirect daylight.")
+
+                gate_passed = (tenengrad >= 38.0) and (glare_pct <= 12.0) and (shadow_pct <= 25.0)
+                sharp_norm = min(1.0, tenengrad / 80.0)
+                glare_pen = max(0.0, 1.0 - glare_pct / 25.0)
+                shadow_pen = max(0.0, 1.0 - shadow_pct / 40.0)
+                quality_score = round(max(0.0, min(1.0, 0.5 * sharp_norm + 0.25 * glare_pen + 0.25 * shadow_pen)), 3)
+
+                return {
+                    "gate_evaluated": True,
+                    "gate_passed": gate_passed,
+                    "sharpness_tenengrad": round(tenengrad, 2),
+                    "glare_pct": round(glare_pct, 2),
+                    "shadow_pct": round(shadow_pct, 2),
+                    "quality_score": quality_score,
+                    "warnings": warnings,
+                }
+        except Exception:
+            pass
+
+    return {
+        "gate_evaluated": False,
+        "gate_passed": None,
+        "sharpness_tenengrad": None,
+        "glare_pct": None,
+        "shadow_pct": None,
+        "quality_score": None,
+        "warnings": ["Edge runtime optical gate unavailable (PIL/NumPy not mounted)."],
+    }
+
+
+def _compute_scientific_metrics(
+    detections: List[Dict[str, Any]],
+    bee_count: int,
+    probs: Dict[str, float],
+    optical_quality: Dict[str, Any],
+) -> Dict[str, Any]:
+    """Compute Wilson 95% CI, Shannon entropy, bee-only Varroa ILE, and COLOSS BEEBOOK tier."""
+    import math
+
+    bee_dets = [d for d in detections if _is_bee_detection(d)]
+    total_bees = max(max(0, int(bee_count)), len(bee_dets))
+    varroa_hits = sum(
+        1
+        for d in detections
+        if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
+    )
+    ile_pct = round((varroa_hits / float(total_bees)) * 100.0, 2) if total_bees > 0 else 0.0
+    if total_bees > 0:
+        z = 1.959963984540054
+        p_hat = min(1.0, max(0.0, varroa_hits / float(total_bees)))
+        z2 = z * z
+        denom = 1.0 + z2 / total_bees
+        center = (p_hat + z2 / (2.0 * total_bees)) / denom
+        margin = (z * math.sqrt((p_hat * (1.0 - p_hat) + z2 / (4.0 * total_bees)) / total_bees)) / denom
+        ci_95 = [round(max(0.0, center - margin) * 100.0, 2), round(min(1.0, center + margin) * 100.0, 2)]
+    else:
+        ci_95 = [0.0, 0.0]
+
+    prob_vals = [max(0.0, float(v)) for v in (probs or {}).values()]
+    p_sum = sum(prob_vals) or 1.0
+    entropy_bits = round(
+        -sum((v / p_sum) * math.log2(v / p_sum) for v in prob_vals if v > 1e-12),
+        4,
+    ) if prob_vals else 0.0
+    max_ent = math.log2(len(prob_vals)) if len(prob_vals) > 1 else 1.0
+    normalized_entropy = round(entropy_bits / max_ent, 4) if prob_vals else 0.0
+
+    if ile_pct > 3.0:
+        coloss_tier = "Tier 3 — Colony Loss Risk (>3%)"
+        coloss_protocol = "Immediate confirmatory 300-bee alcohol/soap wash required; apply honey-flow-safe organic IPM if confirmed >=3%."
+    elif ile_pct >= 2.0:
+        coloss_tier = "Tier 2 — Caution / Monitoring (2–3%)"
+        coloss_protocol = "Schedule a 300-bee alcohol/soap wash within 7 days and inspect drone brood cappings."
+    else:
+        coloss_tier = "Tier 1 — Acceptable (<2%)"
+        coloss_protocol = "Visual phoretic load <2%; continue routine 14–21 day non-disruptive monitoring and seasonal 300-bee wash checks."
+
+    sample_warning = (
+        f"Small visual sample (n={total_bees} bees < 30); wide 95% CI — confirm with COLOSS 300-bee wash."
+        if 0 < total_bees < 30
+        else None
+    )
+
+    return {
+        "optical_quality": optical_quality,
+        "sample_size_n": total_bees,
+        "sample_size_warning": sample_warning,
+        "varroa_ile_pct": ile_pct,
+        "varroa_ci_95_pct": ci_95,
+        "mean_entropy_bits": entropy_bits,
+        "normalized_entropy": normalized_entropy,
+        "coloss_tier": coloss_tier,
+        "coloss_protocol": coloss_protocol,
+        "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
+    }
 
 
 def _parse_localized_detections(
@@ -969,9 +1124,11 @@ def _build_analysis_response(
     model_version: str,
     fallback_error: Optional[str] = None,
     image_size: Optional[Tuple[int, int]] = None,
+    optical_quality: Optional[Dict[str, Any]] = None,
 ) -> Dict[str, Any]:
     analysis_id = f"ana_{uuid.uuid4().hex[:12]}"
     created_at = datetime.now(timezone.utc).isoformat()
+    resolved_optical = optical_quality or _evaluate_edge_optical_quality(None)
 
     if isinstance(parsed, dict):
         pred_cls = str(parsed.get("predicted_health_class") or "healthy").strip().lower()
@@ -1033,57 +1190,18 @@ def _build_analysis_response(
                     if matched_ids:
                         ind["affected_bees"] = matched_ids
 
-        # Compute BV-SCI-PRD-v3.1 scientific metrics (Wilson 95% CI, Shannon entropy, COLOSS tier)
-        import math
-
-        total_bees = max(bee_count, len(detections))
+        scientific_metrics = _compute_scientific_metrics(
+            detections=detections,
+            bee_count=bee_count,
+            probs=probs,
+            optical_quality=resolved_optical,
+        )
+        total_bees = int(scientific_metrics["sample_size_n"])
         varroa_hits = sum(
             1
             for d in detections
             if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
         )
-        ile_pct = round((varroa_hits / float(total_bees)) * 100.0, 2) if total_bees > 0 else 0.0
-        if total_bees > 0:
-            z = 1.959963984540054
-            p_hat = min(1.0, max(0.0, varroa_hits / float(total_bees)))
-            z2 = z * z
-            denom = 1.0 + z2 / total_bees
-            center = (p_hat + z2 / (2.0 * total_bees)) / denom
-            margin = (z * math.sqrt((p_hat * (1.0 - p_hat) + z2 / (4.0 * total_bees)) / total_bees)) / denom
-            ci_95 = [round(max(0.0, center - margin) * 100.0, 2), round(min(1.0, center + margin) * 100.0, 2)]
-        else:
-            ci_95 = [0.0, 0.0]
-
-        prob_vals = [max(0.0, float(v)) for v in probs.values()]
-        p_sum = sum(prob_vals) or 1.0
-        entropy_bits = round(
-            -sum((v / p_sum) * math.log2(v / p_sum) for v in prob_vals if v > 1e-12),
-            4,
-        )
-        if ile_pct > 3.0:
-            coloss_tier = "Tier 3 — Colony Loss Risk (>3%)"
-            coloss_protocol = "Immediate confirmatory 300-bee alcohol/soap wash required; apply honey-flow-safe organic IPM if confirmed >=3%."
-        elif ile_pct >= 2.0:
-            coloss_tier = "Tier 2 — Caution / Monitoring (2–3%)"
-            coloss_protocol = "Schedule a 300-bee alcohol/soap wash within 7 days and inspect drone brood cappings."
-        else:
-            coloss_tier = "Tier 1 — Acceptable (<2%)"
-            coloss_protocol = "Visual phoretic load <2%; continue routine 14–21 day non-disruptive monitoring and seasonal 300-bee wash checks."
-
-        scientific_metrics = {
-            "optical_quality": {
-                "gate_passed": True,
-                "sharpness_tenengrad": 0.0,
-                "glare_pct": 0.0,
-                "quality_score": round(confidence, 3),
-            },
-            "varroa_ile_pct": ile_pct,
-            "varroa_ci_95_pct": ci_95,
-            "mean_entropy_bits": entropy_bits,
-            "coloss_tier": coloss_tier,
-            "coloss_protocol": coloss_protocol,
-            "clinical_disclosure": CLINICAL_GOVERNANCE_DISCLOSURE,
-        }
 
         return {
             "success": True,
@@ -1091,6 +1209,8 @@ def _build_analysis_response(
             "status": "completed",
             "results": {
                 "bee_count": total_bees,
+                "varroa_count": varroa_hits,
+                "varroa_rate_pct": scientific_metrics["varroa_ile_pct"],
                 "health_status": health_status,
                 "health_score": health_score,
                 "confidence": confidence,
@@ -1102,6 +1222,7 @@ def _build_analysis_response(
                 "health_probabilities": probs,
                 "model_version": model_version,
                 "limitations_disclosure": LIMITATIONS_DISCLOSURE,
+                "optical_quality": resolved_optical,
                 "scientific_metrics": scientific_metrics,
             },
             "image_url": None,
@@ -1110,26 +1231,29 @@ def _build_analysis_response(
             "processing_time_ms": processing_ms,
         }
 
-    # Structured edge advisory fallback when neither ML_API_URL nor Gemini Vision succeeded
+    # Truthful failure payload (returned with HTTP 503 — never HTTP 200 completed)
     advisory_recs = (
         [
-            f"Image received by Vercel edge API, and a Gemini key is configured, but Gemini Vision failed ({fallback_error}).",
-            "Check Vercel Function logs, confirm your GEMINI_API_KEY / GEMINI_FALLBACK_API_KEY quota & billing, or set ML_API_URL to your YOLOv8 + EfficientNetV2 service.",
+            f"Vision screening backend failed ({fallback_error}).",
+            "Check Vercel Function logs, confirm GEMINI_API_KEY / ANTHROPIC_API_KEY quota & billing, or configure ML_API_URL.",
             "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
         ]
         if fallback_error
         else [
-            "Image received by Vercel edge API, but neither ML_API_URL (YOLOv8 + EfficientNetV2 CV service) nor GEMINI_API_KEY is configured in this deployment.",
-            "Set GEMINI_API_KEY (or ML_API_URL) in Vercel Project Settings -> Environment Variables and redeploy to enable live visual bee/Varroa screening.",
+            "No vision inference backend (ML_API_URL, ROBOFLOW_API_KEY, GEMINI_API_KEY, or ANTHROPIC_API_KEY) is configured in this deployment.",
+            "Configure one of these credentials in Vercel Environment Variables and redeploy to enable live visual bee/Varroa screening.",
             "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
         ]
     )
     return {
-        "success": True,
+        "success": False,
         "analysis_id": analysis_id,
-        "status": "completed",
+        "status": "failed",
+        "detail": fallback_error or "Vision screening backend is not configured or unavailable.",
         "results": {
             "bee_count": 0,
+            "varroa_count": 0,
+            "varroa_rate_pct": 0.0,
             "health_status": "Unknown",
             "health_score": 0,
             "confidence": 0.0,
@@ -1137,10 +1261,11 @@ def _build_analysis_response(
             "disease_indicators": [],
             "recommendations": advisory_recs,
             "predicted_health_class": None,
-            "predicted_health_display_name": "Gemini Vision Error" if fallback_error else "Screening Backend Not Configured",
+            "predicted_health_display_name": "Vision Backend Error" if fallback_error else "Screening Backend Not Configured",
             "health_probabilities": None,
-            "model_version": "beehealth-v2.0-edge-advisory",
+            "model_version": "beehealth-v3.0-edge-unavailable",
             "limitations_disclosure": LIMITATIONS_DISCLOSURE,
+            "optical_quality": resolved_optical,
         },
         "image_url": None,
         "annotated_image_url": None,
@@ -1168,17 +1293,47 @@ def register_image_edge_routes(app: FastAPI) -> None:
             return JSONResponse(content=proxied, headers=cors)
 
         status = _load_beehealth_status()
+        has_onnx = bool(status["onnx_deployed"])
         has_gemini = bool(_get_gemini_keys())
+        has_anthropic = _has_anthropic_key()
+        has_roboflow = bool(status["roboflow_configured"])
+        has_ml_api = bool(status["ml_api_configured"])
+        is_ready = has_ml_api or has_onnx or has_gemini or has_anthropic or has_roboflow
+
+        if has_onnx:
+            clf_mode = "EfficientNetV2 ONNX"
+        elif has_gemini:
+            clf_mode = "Gemini Vision 6-Class"
+        elif has_anthropic:
+            clf_mode = "Claude Vision 6-Class"
+        elif has_roboflow:
+            clf_mode = "Roboflow Ensemble"
+        else:
+            clf_mode = "Unconfigured"
+
+        if has_roboflow:
+            det_mode = "Roboflow Serverless Ensemble"
+        elif has_gemini:
+            det_mode = "Gemini Vision Edge"
+        elif has_anthropic:
+            det_mode = "Claude Vision Edge"
+        else:
+            det_mode = "Unconfigured"
+
         return JSONResponse(
             content={
-                "status": "ready" if (status["onnx_deployed"] or has_gemini) else "advisory",
-                "model_version": "beehealth-v2.0-gemini-edge" if has_gemini else "beehealth-v2.0-edge",
+                "status": "ready" if is_ready else "advisory",
+                "model_version": (
+                    "beehealth-v3.0-onnx-edge"
+                    if has_onnx
+                    else ("beehealth-v3.0-gemini-edge" if has_gemini else ("beehealth-v3.0-claude-edge" if has_anthropic else "beehealth-v3.0-edge-unconfigured"))
+                ),
                 "device": "cloud-edge",
-                "detector_mode": "Gemini Vision Edge" if has_gemini else "Edge Advisory",
-                "detector_weights_found": False,
-                "classifier_mode": "EfficientNetV2 ONNX" if status["onnx_deployed"] else ("Gemini Vision 6-Class" if has_gemini else "Unconfigured"),
-                "classifier_weights_found": bool(status["onnx_deployed"]),
-                "tta_enabled": True,
+                "detector_mode": det_mode,
+                "detector_weights_found": has_roboflow,
+                "classifier_mode": clf_mode,
+                "classifier_weights_found": has_onnx,
+                "tta_enabled": has_onnx,
                 "classifier_classes": [item["display_name"] for item in BEEHEALTH_TAXONOMY],
             },
             headers=cors,
@@ -1194,12 +1349,19 @@ def register_image_edge_routes(app: FastAPI) -> None:
         limit: int = 8,
         offset: int = 0,
     ):
-        items = _RECENT_ANALYSES
+        user, auth_err = await require_verified_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
+        items = [x for x in _RECENT_ANALYSES if x.get("user_id") == uid]
         if hive_id:
             items = [x for x in items if x.get("hive_id") == hive_id]
         if apiary_id:
             items = [x for x in items if x.get("apiary_id") == apiary_id]
-        sliced = items[offset : offset + max(1, min(limit, 50))]
+        sliced = [
+            {k: v for k, v in row.items() if k != "user_id"}
+            for row in items[offset : offset + max(1, min(limit, 50))]
+        ]
         return JSONResponse(
             content={"total": len(items), "items": sliced},
             headers=strict_cors_headers(request),
@@ -1212,14 +1374,14 @@ def register_image_edge_routes(app: FastAPI) -> None:
     async def analyze_hive_image(request: Request):
         cors = strict_cors_headers(request)
         started = time.perf_counter()
-        try:
-            from api._security_guards import check_rate_limit  # type: ignore
-        except ImportError:
-            from _security_guards import check_rate_limit  # type: ignore
+        user, auth_err = await require_verified_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
 
         ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
               or (request.client.host if request.client else "") or "unknown")
-        if not check_rate_limit(f"image_analyze_ip:{ip}", max_requests=25, window_seconds=900):
+        if not check_rate_limit(f"image_analyze:{uid}:{ip}", max_requests=25, window_seconds=900):
             return JSONResponse(
                 status_code=429,
                 content={"detail": "Image analysis rate limit reached. Please wait a few minutes."},
@@ -1227,10 +1389,10 @@ def register_image_edge_routes(app: FastAPI) -> None:
             )
 
         raw_body = await request.body()
-        if len(raw_body) > 12 * 1024 * 1024:
+        if len(raw_body) > 10 * 1024 * 1024:
             return JSONResponse(
                 status_code=413,
-                content={"detail": "Uploaded payload exceeds the 12 MB limit."},
+                content={"detail": "Uploaded payload exceeds the 10 MB limit."},
                 headers=cors,
             )
         content_type = request.headers.get("content-type") or ""
@@ -1257,6 +1419,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 0,
                 {
                     "id": proxied.get("analysis_id") or f"ana_{uuid.uuid4().hex[:10]}",
+                    "user_id": uid,
                     "bee_count": results.get("bee_count", 0),
                     "health_score": results.get("health_score", 0),
                     "health_status": results.get("health_status", "Unknown"),
@@ -1265,26 +1428,27 @@ def register_image_edge_routes(app: FastAPI) -> None:
                     "apiary_id": fields.get("apiary_id") or None,
                 },
             )
-            del _RECENT_ANALYSES[50:]
+            del _RECENT_ANALYSES[200:]
             return JSONResponse(content=proxied, headers=cors)
 
-        # 2. Run Roboflow Serverless Detection (if ROBOFLOW_API_KEY set) + Gemini Vision in parallel
+        # 2. Run Roboflow Serverless Detection (if ROBOFLOW_API_KEY set) + Gemini/Anthropic Vision in parallel
         _, _, mime_type, image_bytes = image_file
         analysis_type = fields.get("analysis_type") or "full"
         image_size = _get_image_dimensions(image_bytes)
+        optical_quality = _evaluate_edge_optical_quality(image_bytes)
 
         import asyncio as _asyncio
         rf_task = _detect_with_roboflow_serverless(
             image_bytes, image_size=image_size, analysis_type=analysis_type
         )
         gm_task = _analyze_with_gemini_vision(image_bytes, mime_type, analysis_type=analysis_type)
-        (rf_detections, rf_source, rf_annotated_url, _rf_err), (gemini_parsed, used_model, gemini_err) = await _asyncio.gather(
+        (rf_detections, rf_source, rf_annotated_url, rf_err), (gemini_parsed, used_model, gemini_err) = await _asyncio.gather(
             rf_task, gm_task
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
 
         rf_varroa_dets = [d for d in rf_detections if d.get("label") == "Varroa Mite"]
-        rf_bee_dets = [d for d in rf_detections if d.get("label") != "Varroa Mite"]
+        rf_bee_dets = [d for d in rf_detections if _is_bee_detection(d)]
 
         # If Roboflow returned real bounding-box detections, fuse them as authoritative localization + bee/mite counts
         if rf_detections and not isinstance(gemini_parsed, dict):
@@ -1342,18 +1506,24 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 ],
             }
 
+        combined_err = "; ".join(e for e in (gemini_err, rf_err) if e) or None
         model_tag = (
-            f"beehealth-v2.2-{rf_source}+{used_model}"
+            f"beehealth-v3.0-{rf_source}+{used_model}"
             if rf_source and used_model
-            else (f"beehealth-v2.2-{rf_source}" if rf_source else (f"beehealth-v2.2-{used_model}" if used_model else "beehealth-v2.2-gemini-vision"))
+            else (f"beehealth-v3.0-{rf_source}" if rf_source else (f"beehealth-v3.0-{used_model}" if used_model else "beehealth-v3.0-edge"))
         )
         response_payload = _build_analysis_response(
             parsed=gemini_parsed,
             processing_ms=elapsed_ms,
             model_version=model_tag,
-            fallback_error=gemini_err,
+            fallback_error=combined_err,
             image_size=image_size,
+            optical_quality=optical_quality,
         )
+        # Truthful HTTP 503 when no inference backend succeeded (never HTTP 200 completed)
+        if not response_payload.get("success"):
+            return JSONResponse(status_code=503, content=response_payload, headers=cors)
+
         if rf_annotated_url:
             response_payload["annotated_image_url"] = rf_annotated_url
         if rf_detections and isinstance(response_payload.get("results"), dict):
@@ -1383,11 +1553,24 @@ def register_image_edge_routes(app: FastAPI) -> None:
                     res_obj["disease_indicators"] = indicators
                 if res_obj.get("health_status") == "Healthy":
                     res_obj["health_status"] = "Critical" if (mites_per_100 >= 3.0 or mite_cnt >= 3) else "Warning"
+            # Recompute scientific_metrics AFTER Roboflow fusion so ILE/CI/COLOSS tier stay consistent (P0-R5)
+            fused_metrics = _compute_scientific_metrics(
+                detections=res_obj["detections"],
+                bee_count=int(res_obj.get("bee_count") or 0),
+                probs=res_obj.get("health_probabilities") or {},
+                optical_quality=optical_quality,
+            )
+            res_obj["scientific_metrics"] = fused_metrics
+            res_obj["bee_count"] = int(fused_metrics["sample_size_n"])
+            res_obj["varroa_count"] = len(rf_varroa_dets)
+            res_obj["varroa_rate_pct"] = fused_metrics["varroa_ile_pct"]
+
         res = response_payload["results"]
         _RECENT_ANALYSES.insert(
             0,
             {
                 "id": response_payload["analysis_id"],
+                "user_id": uid,
                 "bee_count": res["bee_count"],
                 "health_score": res["health_score"],
                 "health_status": res["health_status"],
@@ -1396,7 +1579,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
                 "apiary_id": fields.get("apiary_id") or None,
             },
         )
-        del _RECENT_ANALYSES[50:]
+        del _RECENT_ANALYSES[200:]
         return JSONResponse(content=response_payload, headers=cors)
 
     @app.post("/api/v1/image/classify-crop")
@@ -1406,7 +1589,27 @@ def register_image_edge_routes(app: FastAPI) -> None:
     async def classify_or_explain_crop(request: Request):
         cors = strict_cors_headers(request)
         started = time.perf_counter()
+        user, auth_err = await require_verified_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
+
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"image_crop:{uid}:{ip}", max_requests=40, window_seconds=900):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Crop classification rate limit reached. Please wait a few minutes."},
+                headers=cors,
+            )
+
         raw_body = await request.body()
+        if len(raw_body) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded payload exceeds the 10 MB limit."},
+                headers=cors,
+            )
         content_type = request.headers.get("content-type") or ""
         fields, files = _parse_multipart_without_deps(content_type, raw_body)
 
@@ -1429,21 +1632,37 @@ def register_image_edge_routes(app: FastAPI) -> None:
             image_bytes, mime_type, analysis_type="health_only"
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
+        if not isinstance(parsed, dict):
+            return JSONResponse(
+                status_code=503,
+                content={
+                    "detail": gemini_err or "Crop classification backend is unavailable or not configured.",
+                    "processing_time_ms": elapsed_ms,
+                },
+                headers=cors,
+            )
+
         built = _build_analysis_response(
             parsed,
             processing_ms=elapsed_ms,
-            model_version=f"beehealth-v2.0-{used_model}" if used_model else "beehealth-v2.0-gemini-vision",
+            model_version=f"beehealth-v3.0-{used_model}" if used_model else "beehealth-v3.0-vision",
             fallback_error=gemini_err,
         )
         res = built["results"]
-        pred_cls = res.get("predicted_health_class") or "healthy"
+        pred_cls = res.get("predicted_health_class")
+        if not pred_cls:
+            return JSONResponse(
+                status_code=503,
+                content={"detail": "Vision classifier returned no valid health class.", "processing_time_ms": elapsed_ms},
+                headers=cors,
+            )
         payload: Dict[str, Any] = {
             "predicted_class": pred_cls,
             "display_label": res.get("predicted_health_display_name") or pred_cls,
             "confidence": res.get("confidence", 0.0),
             "probabilities": res.get("health_probabilities") or {k: 0.0 for k in TAXONOMY_BY_KEY},
-            "tta_enabled": str(fields.get("enable_tta", "true")).lower() != "false",
-            "classifier_mode": res.get("model_version", "beehealth-v2.0-edge"),
+            "tta_enabled": False,
+            "classifier_mode": res.get("model_version", "beehealth-v3.0-edge"),
             "processing_time_ms": elapsed_ms,
         }
         if is_explain:
@@ -1455,7 +1674,27 @@ def register_image_edge_routes(app: FastAPI) -> None:
     @app.post("/api/v1/image/track-sequence/")
     async def track_entrance_sequence(request: Request):
         cors = strict_cors_headers(request)
+        user, auth_err = await require_verified_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
+
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"image_track:{uid}:{ip}", max_requests=15, window_seconds=900):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "Entrance tracking rate limit reached. Please wait a few minutes."},
+                headers=cors,
+            )
+
         raw_body = await request.body()
+        if len(raw_body) > 25 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded burst payload exceeds the 25 MB limit."},
+                headers=cors,
+            )
         content_type = request.headers.get("content-type") or ""
         fields, files = _parse_multipart_without_deps(content_type, raw_body)
 
@@ -1478,12 +1717,32 @@ def register_image_edge_routes(app: FastAPI) -> None:
         """
         BeeYield FrameSense 4-Layer AI Endpoint:
         Detects comb presence, queen cells vs. queen cups, and worker/drone/queen bee
-        bounding boxes (normalized 0..1) via Gemini Vision to fuse with on-device
+        bounding boxes (normalized 0..1) via Gemini/Anthropic Vision to fuse with on-device
         hexagonal comb-cell dot classification.
         """
         cors = strict_cors_headers(request)
         started = time.perf_counter()
+        user, auth_err = await require_verified_user(request)
+        if auth_err is not None or not user:
+            return auth_err
+        uid = str(user.get("id") or "")
+
+        ip = ((request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+              or (request.client.host if request.client else "") or "unknown")
+        if not check_rate_limit(f"image_framesense:{uid}:{ip}", max_requests=25, window_seconds=900):
+            return JSONResponse(
+                status_code=429,
+                content={"detail": "FrameSense rate limit reached. Please wait a few minutes."},
+                headers=cors,
+            )
+
         raw_body = await request.body()
+        if len(raw_body) > 10 * 1024 * 1024:
+            return JSONResponse(
+                status_code=413,
+                content={"detail": "Uploaded payload exceeds the 10 MB limit."},
+                headers=cors,
+            )
         content_type = request.headers.get("content-type") or ""
         fields, files = _parse_multipart_without_deps(content_type, raw_body)
 
@@ -1498,14 +1757,15 @@ def register_image_edge_routes(app: FastAPI) -> None:
         _, _, mime_type, image_bytes = image_file
         safe_mime = mime_type if mime_type in ("image/jpeg", "image/png", "image/webp") else "image/jpeg"
         gemini_keys = _get_gemini_keys()
-        if not gemini_keys:
+        has_anthropic = _has_anthropic_key()
+        if not gemini_keys and not has_anthropic:
             return JSONResponse(
                 content={
                     "ai_enhanced": False,
                     "comb_found": None,
                     "queen_cells": [],
                     "bee_boxes": [],
-                    "ai_summary": "On-device FrameSense active (set GEMINI_API_KEY in Vercel to enable cloud queen-cell & bee-caste fusion).",
+                    "ai_summary": "On-device FrameSense active (set GEMINI_API_KEY or ANTHROPIC_API_KEY in Vercel to enable cloud queen-cell & bee-caste fusion).",
                     "processing_time_ms": int((time.perf_counter() - started) * 1000),
                 },
                 headers=cors,
@@ -1529,47 +1789,59 @@ def register_image_edge_routes(app: FastAPI) -> None:
         models = _get_gemini_vision_models()
         parsed: Optional[Dict[str, Any]] = None
         used_model = "gemini-2.5-flash"
+        deadline = time.perf_counter() + 18.0
 
-        async with httpx.AsyncClient(timeout=25.0) as client:
-            for gkey in gemini_keys:
-                for gmodel in models:
-                    try:
-                        gen_cfg: Dict[str, Any] = {
-                            "temperature": 0.15,
-                            "maxOutputTokens": 4096,
-                            "responseMimeType": "application/json",
-                        }
-                        if gmodel.startswith("gemini-2.5-flash"):
-                            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
-                        resp = await client.post(
-                            f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent",
-                            params={"key": gkey},
-                            json={
-                                "contents": [
-                                    {
-                                        "parts": [
-                                            {"text": fs_prompt},
-                                            {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
-                                        ]
-                                    }
-                                ],
-                                "generationConfig": gen_cfg,
-                            },
-                        )
-                        if resp.status_code != 200:
-                            continue
-                        data = resp.json()
-                        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
-                        text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
-                        cand = _extract_json_object(text)
-                        if isinstance(cand, dict):
-                            parsed = cand
-                            used_model = gmodel
+        if gemini_keys:
+            async with httpx.AsyncClient(timeout=12.0) as client:
+                for gkey in gemini_keys:
+                    for gmodel in models:
+                        remaining = deadline - time.perf_counter()
+                        if remaining <= 1.5:
                             break
-                    except Exception as exc:
-                        logger.warning("FrameSense Gemini (%s) failed: %s", gmodel, exc)
-                if parsed is not None:
-                    break
+                        try:
+                            gen_cfg: Dict[str, Any] = {
+                                "temperature": 0.15,
+                                "maxOutputTokens": 4096,
+                                "responseMimeType": "application/json",
+                            }
+                            if gmodel.startswith("gemini-2.5-flash"):
+                                gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+                            resp = await client.post(
+                                f"https://generativelanguage.googleapis.com/v1beta/models/{gmodel}:generateContent",
+                                params={"key": gkey},
+                                timeout=min(12.0, remaining),
+                                json={
+                                    "contents": [
+                                        {
+                                            "parts": [
+                                                {"text": fs_prompt},
+                                                {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
+                                            ]
+                                        }
+                                    ],
+                                    "generationConfig": gen_cfg,
+                                },
+                            )
+                            if resp.status_code != 200:
+                                continue
+                            data = resp.json()
+                            parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                            text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
+                            cand = _extract_json_object(text)
+                            if isinstance(cand, dict):
+                                parsed = cand
+                                used_model = gmodel
+                                break
+                        except Exception as exc:
+                            logger.warning("FrameSense Gemini (%s) failed: %s", gmodel, exc)
+                    if parsed is not None or (deadline - time.perf_counter()) <= 1.5:
+                        break
+
+        if parsed is None and has_anthropic:
+            ant_parsed, ant_model, _ = await _analyze_with_anthropic_vision(image_bytes, safe_mime, fs_prompt)
+            if isinstance(ant_parsed, dict):
+                parsed = ant_parsed
+                used_model = ant_model or "claude-vision"
 
         def _clean_boxes(raw_list: Any, kind_key: str, allowed_vals: Tuple[str, ...]) -> List[Dict[str, Any]]:
             cleaned: List[Dict[str, Any]] = []

@@ -25,7 +25,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from enum import Enum
 import math
-from typing import Any, Deque, Dict, List, Optional, Tuple
+from typing import Any, Deque, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 
@@ -118,6 +118,13 @@ class BioacousticFeatures:
     # Robbing / distress transient burst descriptor
     robbing_transient_crest: float
 
+    # PRD-04 v5.0 P1-3/P1-4 extensions (modulation spectrum, Varroa Tier-C, entrance hornet)
+    modulation_2_20hz_ratio: float = 0.0
+    varroa_band_122_396_db: float = -100.0
+    varroa_band_122_396_ratio: float = 0.0
+    hornet_band_80_125_db: float = -100.0
+    hornet_hover_prominence_db: float = 0.0
+
 
 @dataclass(frozen=True)
 class CircadianDriftReport:
@@ -148,6 +155,12 @@ class SoundAnalysisResult:
     queenless_roaring_prob: float
     robbing_agitation_600_2000hz_prob: float
     absconding_agitation_prob: float
+
+    # PRD-04 v5.0 P1-3/P1-4 extensions
+    varroa_acoustic_risk_prob: float = 0.0
+    varroa_evidence_tier: str = "correlative-advisory"
+    varroa_requires_physical_check: bool = True
+    hornet_predator_hover_100hz_prob: float = 0.0
 
     def to_fusion_observation_kwargs(self, is_daytime: bool = True) -> Dict[str, Any]:
         """
@@ -211,12 +224,30 @@ def compute_stft_magnitude(
     return mag, freqs
 
 
+_SLANEY_F_SP = 200.0 / 3.0
+_SLANEY_MIN_LOG_HZ = 1000.0
+_SLANEY_MIN_LOG_MEL = _SLANEY_MIN_LOG_HZ / _SLANEY_F_SP  # 15.0
+_SLANEY_LOGSTEP = math.log(6.4) / 27.0
+
+
 def _hz_to_mel(hz: np.ndarray) -> np.ndarray:
-    return 2595.0 * np.log10(1.0 + hz / 700.0)
+    """Exact Slaney Mel scale matching librosa.mel_frequencies(htk=False)."""
+    arr = np.asarray(hz, dtype=np.float64)
+    return np.where(
+        arr < _SLANEY_MIN_LOG_HZ,
+        arr / _SLANEY_F_SP,
+        _SLANEY_MIN_LOG_MEL + np.log(np.maximum(arr, _SLANEY_MIN_LOG_HZ) / _SLANEY_MIN_LOG_HZ) / _SLANEY_LOGSTEP,
+    )
 
 
 def _mel_to_hz(mel: np.ndarray) -> np.ndarray:
-    return 700.0 * (10.0 ** (mel / 2595.0) - 1.0)
+    """Inverse Slaney Mel scale matching librosa.mel_frequencies(htk=False)."""
+    arr = np.asarray(mel, dtype=np.float64)
+    return np.where(
+        arr < _SLANEY_MIN_LOG_MEL,
+        arr * _SLANEY_F_SP,
+        _SLANEY_MIN_LOG_HZ * np.exp(_SLANEY_LOGSTEP * (arr - _SLANEY_MIN_LOG_MEL)),
+    )
 
 
 def build_mel_filterbank(
@@ -454,10 +485,12 @@ def evaluate_acoustic_quality(
     noise_floor = max(high_floor, 0.25 * wind_power, 1e-10)
     snr_db = float(10.0 * math.log10((bee_power + EPSILON) / noise_floor))
 
-    flat_band = np.maximum(power_spec[flatness_mask, :], 1e-12)
-    geom_mean = np.exp(np.mean(np.log(flat_band), axis=0))
-    arith_mean = np.mean(flat_band, axis=0) + EPSILON
-    spectral_flatness = float(np.median(geom_mean / arith_mean))
+    flat_band = np.maximum(power_spec[flatness_mask, :], 0.0)
+    arith_mean = np.mean(flat_band, axis=0)
+    rel_eps = np.maximum(arith_mean * 1e-12, 1e-30)
+    geom_mean = np.exp(np.mean(np.log(flat_band + rel_eps[None, :]), axis=0))
+    frame_flatness = np.where(arith_mean > 0.0, geom_mean / np.maximum(arith_mean, 1e-30), 0.0)
+    spectral_flatness = float(np.clip(np.median(frame_flatness), 0.0, 1.0))
 
     hnr_db = _compute_hnr_db(sig, cfg.sample_rate)
     cicada_ratio = float(cicada_power / max(core_bee_power, 1e-10))
@@ -688,6 +721,36 @@ def extract_bioacoustic_features(
     else:
         robbing_crest = 0.0
 
+    # P1-3: Modulation spectrum energy in 2-20 Hz over 100-1000 Hz (Abdollahi et al., 2026)
+    mod_band_mask = (narrow_freqs >= 100.0) & (narrow_freqs <= 1000.0)
+    mod_ratio = compute_modulation_spectrum(
+        narrow_power[mod_band_mask, :],
+        sample_rate=cfg.sample_rate,
+        hop_length=cfg.narrow_hop,
+    )["mod_2_20hz_ratio"]
+
+    # P1-3: Varroa Tier-C acoustic screening biomarker band 122-396 Hz (Yildiz & Karabag 2026; Abdollahi 2026)
+    b_varroa_122_396 = _band_db(narrow_power, narrow_freqs, 122.0, 396.0)
+    varroa_mask = (narrow_freqs >= 122.0) & (narrow_freqs <= 396.0)
+    broad_mask = (narrow_freqs >= 100.0) & (narrow_freqs <= 2000.0)
+    broad_sum = float(np.sum(narrow_power[broad_mask, :])) if np.any(broad_mask) else 0.0
+    varroa_ratio = (
+        float(np.sum(narrow_power[varroa_mask, :]) / max(broad_sum, 1e-12))
+        if np.any(varroa_mask) and broad_sum > 0.0
+        else 0.0
+    )
+
+    # P1-4: Entrance predator / hornet hovering (~80-125 Hz fundamental vs 180-260 Hz bee flight; Hall et al. 2025)
+    b_hornet_80_125 = _band_db(narrow_power, narrow_freqs, 80.0, 125.0)
+    hornet_mask = (narrow_freqs >= 80.0) & (narrow_freqs <= 125.0)
+    bee_flight_mask = (narrow_freqs >= 180.0) & (narrow_freqs <= 260.0)
+    if np.any(hornet_mask) and np.any(bee_flight_mask):
+        hornet_peak_db = float(10.0 * math.log10(max(float(np.max(np.mean(narrow_power[hornet_mask, :], axis=1))), 1e-12)))
+        bee_med_db = float(10.0 * math.log10(max(float(np.median(np.mean(narrow_power[bee_flight_mask, :], axis=1))), 1e-12)))
+        hornet_prom_db = float(hornet_peak_db - bee_med_db)
+    else:
+        hornet_prom_db = -20.0
+
     return BioacousticFeatures(
         aci=aci,
         adi=adi,
@@ -705,7 +768,48 @@ def extract_bioacoustic_features(
         quacking_pulse_count=quack_count,
         quacking_max_prominence_db=quack_prom,
         robbing_transient_crest=robbing_crest,
+        modulation_2_20hz_ratio=mod_ratio,
+        varroa_band_122_396_db=b_varroa_122_396,
+        varroa_band_122_396_ratio=varroa_ratio,
+        hornet_band_80_125_db=b_hornet_80_125,
+        hornet_hover_prominence_db=hornet_prom_db,
     )
+
+
+def compute_modulation_spectrum(
+    band_power: np.ndarray,
+    sample_rate: int,
+    hop_length: int,
+    mod_fmin: float = 2.0,
+    mod_fmax: float = 20.0,
+) -> Dict[str, Any]:
+    """
+    Computes temporal modulation spectrum energy across [mod_fmin, mod_fmax] Hz
+    on log-band power envelopes (Abdollahi et al., 2026 — unseen-hive queen-state biomarker).
+    """
+    arr = np.asarray(band_power, dtype=np.float64)
+    if arr.ndim != 2 or arr.shape[0] == 0 or arr.shape[1] < 8:
+        return {"mod_2_20hz_ratio": 0.0, "peak_mod_freq_hz": 0.0}
+
+    n_frames = arr.shape[1]
+    frame_sr = float(sample_rate) / max(float(hop_length), 1.0)
+    log_env = np.log(np.maximum(arr, 1e-12))
+    centered = log_env - np.mean(log_env, axis=1, keepdims=True)
+    win = np.hanning(n_frames)[None, :]
+    mod_spec = np.abs(np.fft.rfft(centered * win, axis=1)) ** 2
+    mod_freqs = np.fft.rfftfreq(n_frames, d=1.0 / frame_sr)
+
+    mean_mod_power = np.mean(mod_spec, axis=0)
+    non_dc = mod_freqs > 0.25
+    target = (mod_freqs >= mod_fmin) & (mod_freqs <= mod_fmax)
+    total_non_dc = float(np.sum(mean_mod_power[non_dc])) if np.any(non_dc) else 0.0
+    if total_non_dc <= 1e-12 or not np.any(target):
+        return {"mod_2_20hz_ratio": 0.0, "peak_mod_freq_hz": 0.0}
+
+    target_power = mean_mod_power[target]
+    ratio = float(np.clip(np.sum(target_power) / total_non_dc, 0.0, 1.0))
+    peak_hz = float(mod_freqs[target][int(np.argmax(target_power))])
+    return {"mod_2_20hz_ratio": ratio, "peak_mod_freq_hz": peak_hz}
 
 
 # ---------------------------------------------------------------------------
@@ -980,6 +1084,7 @@ class EdgeSoundPipelineV5:
         ambient_temp_c: float,
         baseline: CircadianAcousticBaseline,
         propolis_monitor: Optional[PropolisHealthMonitor] = None,
+        mic_placement: str = "entrance",
     ) -> SoundAnalysisResult:
         """Processes a single 15-second 16 kHz ApiSense audio capture."""
         narrow_mag, narrow_freqs = compute_stft_magnitude(
@@ -1048,6 +1153,8 @@ class EdgeSoundPipelineV5:
 
         if not quality.passed or quality.vad_state != VadState.COLONY_ACTIVE:
             probs = {label: 0.0 for label in self.ONNX_LABELS}
+            varroa_prob = 0.0
+            hornet_prob = 0.0
         else:
             phys_probs = self._physics_probabilities(features, drift)
             onnx_probs = self._run_onnx_logits(pcen)
@@ -1058,6 +1165,22 @@ class EdgeSoundPipelineV5:
                 }
             else:
                 probs = phys_probs
+
+            # P1-3: Tier-C Varroa acoustic correlative risk (122-396 Hz + spectral shape; requires 300-bee wash)
+            varroa_logit = (
+                2.4 * (features.varroa_band_122_396_ratio - 0.55)
+                + 0.015 * (features.aci - 50.0)
+                + 0.6 * (quality.spectral_flatness - 0.22)
+                - 1.3
+            )
+            varroa_prob = float(_sigmoid(varroa_logit))
+
+            # P1-4: Entrance hornet hovering (~80-125 Hz); disabled on internal hive placements
+            if mic_placement in ("brood_internal", "under_lid"):
+                hornet_prob = 0.0
+            else:
+                hornet_logit = 0.45 * (features.hornet_hover_prominence_db - 4.0) - 1.5
+                hornet_prob = float(_sigmoid(hornet_logit))
 
         return SoundAnalysisResult(
             hive_id=hive_id,
@@ -1072,7 +1195,272 @@ class EdgeSoundPipelineV5:
             queenless_roaring_prob=probs["queenless_roaring"],
             robbing_agitation_600_2000hz_prob=probs["robbing_agitation_600_2000hz"],
             absconding_agitation_prob=probs["absconding_agitation"],
+            varroa_acoustic_risk_prob=varroa_prob,
+            varroa_evidence_tier="correlative-advisory",
+            varroa_requires_physical_check=True,
+            hornet_predator_hover_100hz_prob=hornet_prob,
         )
+
+
+# ---------------------------------------------------------------------------
+# 8. PRD-04 Functional Facade Exports (Compatibility & Direct Unit Verification)
+# ---------------------------------------------------------------------------
+
+
+def compute_ecoacoustic_indices(
+    waveform: np.ndarray,
+    sr: int = 16000,
+    config: Optional[AcousticConfig] = None,
+) -> Dict[str, float]:
+    """Computes PRD-04 ecoacoustic indices (ACI, ADI, HNR, spectral flatness, SNR, modulation)."""
+    cfg = config or AcousticConfig(sample_rate=sr)
+    narrow_mag, narrow_freqs = compute_stft_magnitude(
+        waveform, sr, cfg.narrow_n_fft, cfg.narrow_hop
+    )
+    transient_mag, transient_freqs = compute_stft_magnitude(
+        waveform, sr, cfg.transient_n_fft, cfg.transient_hop
+    )
+    narrow_power = narrow_mag * narrow_mag
+    quality = evaluate_acoustic_quality(waveform, narrow_power, narrow_freqs, cfg)
+    features = extract_bioacoustic_features(
+        narrow_mag, narrow_freqs, transient_mag, transient_freqs, cfg
+    )
+    return {
+        "aci": features.aci,
+        "adi": features.adi,
+        "hnr_db": quality.hnr_db,
+        "spectral_flatness": quality.spectral_flatness,
+        "snr_db": quality.snr_db,
+        "cicada_ratio": quality.cicada_ratio,
+        "modulation_2_20hz_ratio": features.modulation_2_20hz_ratio,
+        "varroa_band_122_396_ratio": features.varroa_band_122_396_ratio,
+    }
+
+
+def classify_bee_vad(
+    waveform: np.ndarray,
+    sr: int = 16000,
+    config: Optional[AcousticConfig] = None,
+) -> Dict[str, Any]:
+    """Classifies audio into `colony_active`, `deadout_empty`, or `external_noise`."""
+    cfg = config or AcousticConfig(sample_rate=sr)
+    narrow_mag, narrow_freqs = compute_stft_magnitude(
+        waveform, sr, cfg.narrow_n_fft, cfg.narrow_hop
+    )
+    quality = evaluate_acoustic_quality(
+        waveform, narrow_mag * narrow_mag, narrow_freqs, cfg
+    )
+    return {
+        "vad_class": quality.vad_state.value,
+        "passed": quality.passed,
+        "quality_score": quality.quality_score,
+        "snr_db": quality.snr_db,
+        "hnr_db": quality.hnr_db,
+        "spectral_flatness": quality.spectral_flatness,
+        "rejection_reasons": list(quality.rejection_reasons),
+    }
+
+
+def classify_bioacoustic_state(
+    waveform: np.ndarray,
+    sr: int = 16000,
+    config: Optional[AcousticConfig] = None,
+    mic_placement: str = "entrance",
+) -> Dict[str, Any]:
+    """
+    Classifies primary honeybee bioacoustic state using Ferrari et al. (2008)
+    500-600 Hz prime-swarming cues, Michelsen et al. (1986) queen tooting
+    (350-500 Hz) + quacking (200-350 Hz) cast-swarm piping cues, and entrance
+    hornet hovering (~80-125 Hz) cues.
+    """
+    cfg = config or AcousticConfig(sample_rate=sr)
+    narrow_mag, narrow_freqs = compute_stft_magnitude(
+        waveform, sr, cfg.narrow_n_fft, cfg.narrow_hop
+    )
+    transient_mag, transient_freqs = compute_stft_magnitude(
+        waveform, sr, cfg.transient_n_fft, cfg.transient_hop
+    )
+    narrow_power = narrow_mag * narrow_mag
+    quality = evaluate_acoustic_quality(waveform, narrow_power, narrow_freqs, cfg)
+    features = extract_bioacoustic_features(
+        narrow_mag, narrow_freqs, transient_mag, transient_freqs, cfg
+    )
+
+    if quality.vad_state == VadState.DEADOUT_EMPTY:
+        return {
+            "state": "deadout_empty",
+            "biological_interpretation": "Near-silent hive interior; inspect for colony loss or deadout.",
+            "vad_class": quality.vad_state.value,
+        }
+    if quality.vad_state == VadState.EXTERNAL_NOISE:
+        return {
+            "state": "external_noise",
+            "biological_interpretation": "Dominated by wind, rain, or cicada interference; abstain from colony classification.",
+            "vad_class": quality.vad_state.value,
+        }
+
+    # Evaluate both pulsed piping and steady narrowband spectral prominence for 350-500 Hz tooting & 200-350 Hz quacking
+    mean_psd = np.mean(narrow_power, axis=1)
+    ref_mask = (narrow_freqs >= 120.0) & (narrow_freqs <= 900.0)
+    ref_med = float(np.median(mean_psd[ref_mask])) if np.any(ref_mask) else 1e-12
+    ref_med_db = 10.0 * math.log10(max(ref_med, 1e-12))
+
+    def _band_peak_prom_db(f_lo: float, f_hi: float) -> float:
+        m = (narrow_freqs >= f_lo) & (narrow_freqs <= f_hi)
+        if not np.any(m):
+            return 0.0
+        peak_db = 10.0 * math.log10(max(float(np.max(mean_psd[m])), 1e-12))
+        return float(peak_db - ref_med_db)
+
+    toot_spec_prom = _band_peak_prom_db(350.0, 500.0)
+    quack_spec_prom = _band_peak_prom_db(200.0, 350.0)
+    swarm_spec_prom = _band_peak_prom_db(500.0, 600.0)
+
+    has_toot = features.tooting_pulse_count > 0 or toot_spec_prom >= 15.0
+    has_quack = features.quacking_pulse_count > 0 or quack_spec_prom >= 15.0
+
+    # Prime swarm surge (Ferrari 500-600 Hz) dominates over 350-500 Hz piping
+    if (
+        features.ferrari_500_600_surge_ratio >= 1.0
+        and swarm_spec_prom >= toot_spec_prom
+        and features.band_500_600_db > features.band_250_450_db
+    ):
+        return {
+            "state": "prime_swarm_excitation",
+            "biological_interpretation": (
+                "PRIME SWARM excitation detected: strong 500-600 Hz Ferrari et al. (2008) "
+                "surge indicating imminent primary swarm departure with mated queen."
+            ),
+            "ferrari_500_600_surge_ratio": features.ferrari_500_600_surge_ratio,
+        }
+
+    if has_toot and has_quack:
+        return {
+            "state": "queen_tooting_quacking",
+            "biological_interpretation": (
+                "CAST SWARM / virgin queen emergence risk: simultaneous 350-500 Hz tooting "
+                "and 200-350 Hz quacking (Michelsen et al., 1986) indicating emerged and "
+                "confined virgin queens."
+            ),
+            "tooting_prominence_db": round(max(features.tooting_max_prominence_db, toot_spec_prom), 2),
+            "quacking_prominence_db": round(max(features.quacking_max_prominence_db, quack_spec_prom), 2),
+        }
+
+    if has_toot:
+        return {
+            "state": "queen_tooting",
+            "biological_interpretation": "Emerged virgin queen tooting (350-500 Hz); monitor for CAST SWARM.",
+            "tooting_prominence_db": round(max(features.tooting_max_prominence_db, toot_spec_prom), 2),
+        }
+
+    if mic_placement not in ("brood_internal", "under_lid") and features.hornet_hover_prominence_db >= 8.0:
+        return {
+            "state": "hornet_predator_hover",
+            "biological_interpretation": (
+                "Entrance predator alert: ~80-125 Hz narrowband hovering signature consistent with "
+                "Vespa hornet predation (Hall et al., 2025)."
+            ),
+            "hornet_hover_prominence_db": round(features.hornet_hover_prominence_db, 2),
+        }
+
+    return {
+        "state": "normal_colony_hum",
+        "biological_interpretation": "Steady baseline colony brood hum without acute swarm or piping signatures.",
+        "spectral_centroid_hz": round(features.spectral_centroid_hz, 1),
+    }
+
+
+def evaluate_propolis_occlusion(
+    db_series: Sequence[float],
+    brood_temp_c: float = 35.0,
+    rolloff_threshold_db: float = 12.0,
+) -> Dict[str, Any]:
+    """
+    Evaluates monotonic high-frequency (1.5-3.0 kHz) roll-off across multi-day
+    measurements while brood temperature stays in normal active range (32-36.5 C).
+    """
+    vals = np.asarray(list(db_series), dtype=np.float64)
+    brood_normal = 32.0 <= float(brood_temp_c) <= 36.5
+    if vals.size < 3 or not brood_normal:
+        return {
+            "propolis_occlusion_suspected": False,
+            "status": "Normal",
+            "drop_db": 0.0,
+            "slope_db_per_step": 0.0,
+            "brood_temp_normal": brood_normal,
+        }
+
+    drop_db = float(vals[0] - vals[-1])
+    x = np.arange(vals.size, dtype=np.float64)
+    slope = float(np.polyfit(x, vals, 1)[0])
+    monotonic_declining = bool(np.all(np.diff(vals) <= 0.5))
+    suspected = bool(drop_db >= rolloff_threshold_db and slope < -0.5 and monotonic_declining)
+    return {
+        "propolis_occlusion_suspected": suspected,
+        "status": "Possible Propolis Occlusion" if suspected else "Normal",
+        "drop_db": round(drop_db, 2),
+        "slope_db_per_step": round(slope, 3),
+        "brood_temp_normal": brood_normal,
+    }
+
+
+class CircadianTempBaseline:
+    """
+    PRD-04 scalar adapter over `CircadianAcousticBaseline` indexing a per-hive
+    rolling EWMA by (2-hour circadian bucket, ambient temperature bin) and
+    escalating duty cycle from 10 min -> 2 min after `min_consecutive_windows`
+    consecutive windows with z >= `z_threshold`.
+    """
+
+    def __init__(
+        self,
+        z_threshold: float = 2.5,
+        min_consecutive_windows: int = 3,
+        ewma_alpha: float = 0.15,
+        nominal_duty_cycle_min: int = 10,
+        escalated_duty_cycle_min: int = 2,
+    ) -> None:
+        self.z_threshold = float(z_threshold)
+        self.min_consecutive_windows = int(min_consecutive_windows)
+        self.ewma_alpha = float(ewma_alpha)
+        self.nominal_duty_cycle_min = int(nominal_duty_cycle_min)
+        self.escalated_duty_cycle_min = int(escalated_duty_cycle_min)
+        self._buckets: Dict[str, _EwmaMetric] = {}
+        self.consecutive_drift_windows: int = 0
+
+    def update_and_score(
+        self,
+        value_db: float,
+        local_hour: float,
+        ambient_temp_c: float,
+        freeze_update_on_extreme: bool = True,
+    ) -> Dict[str, Any]:
+        key = CircadianAcousticBaseline.make_bucket_key(local_hour, ambient_temp_c)
+        metric = self._buckets.setdefault(key, _EwmaMetric())
+        z = metric.z_score(float(value_db), min_sigma=1.5)
+
+        if abs(z) >= self.z_threshold:
+            self.consecutive_drift_windows += 1
+        else:
+            self.consecutive_drift_windows = 0
+
+        drift_confirmed = self.consecutive_drift_windows >= self.min_consecutive_windows
+        duty_cycle_min = (
+            self.escalated_duty_cycle_min
+            if drift_confirmed
+            else self.nominal_duty_cycle_min
+        )
+
+        if not (freeze_update_on_extreme and abs(z) >= 3.5):
+            metric.update(float(value_db), self.ewma_alpha)
+
+        return {
+            "bucket_key": key,
+            "z_score": round(z, 3),
+            "consecutive_drift_windows": self.consecutive_drift_windows,
+            "drift_confirmed": drift_confirmed,
+            "duty_cycle_min": duty_cycle_min,
+        }
 
 
 # ---------------------------------------------------------------------------

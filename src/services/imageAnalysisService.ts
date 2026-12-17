@@ -24,12 +24,13 @@ export interface DiseaseIndicator {
 }
 
 export interface OpticalQualityReport {
-    sharpness_tenengrad: number;
-    glare_pct: number;
-    shadow_pct: number;
-    quality_score: number;
-    gate_passed: boolean;
-    warnings: string[];
+    sharpness_tenengrad: number | null;
+    glare_pct: number | null;
+    shadow_pct?: number | null;
+    quality_score: number | null;
+    gate_passed: boolean | null;
+    gate_evaluated?: boolean;
+    warnings?: string[];
 }
 
 export interface ScientificMetrics {
@@ -51,12 +52,16 @@ export interface ScientificMetrics {
 
 export interface AnalysisResults {
     bee_count: number;
+    varroa_count?: number;
+    varroa_rate_pct?: number;
+    uncertainty_flagged?: boolean;
     health_status: 'Healthy' | 'Warning' | 'Critical' | 'Unknown' | string;
     health_score: number;
     confidence: number; // 0..1
     detections: BeeDetection[];
     disease_indicators: DiseaseIndicator[];
     recommendations: string[];
+    optical_quality?: OpticalQualityReport | null;
     scientific_metrics?: ScientificMetrics | null;
     predicted_health_class?: string | null;
     predicted_health_display_name?: string | null;
@@ -254,6 +259,12 @@ async function resolveVisionBaseUrl(): Promise<string> {
     return API_V1_URL;
 }
 
+async function getMultipartAuthHeaders(): Promise<Record<string, string>> {
+    const headers = await getAuthHeaders();
+    const { 'Content-Type': _ct, ...rest } = headers as Record<string, string>;
+    return rest;
+}
+
 export const imageAnalysisService = {
     // Analyze Bee Image
     async analyzeImage(
@@ -352,7 +363,8 @@ export const imageAnalysisService = {
     async getModelStatus(): Promise<VisionModelStatus | null> {
         try {
             const baseUrl = await resolveVisionBaseUrl();
-            const response = await fetch(`${baseUrl}/image/models/status`);
+            const headers = await getAuthHeaders();
+            const response = await fetch(`${baseUrl}/image/models/status`, { headers });
             if (!response.ok) return null;
             return await response.json();
         } catch {
@@ -366,6 +378,7 @@ export const imageAnalysisService = {
         options?: { enable_tta?: boolean; filename?: string }
     ): Promise<CropClassificationResponse> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getMultipartAuthHeaders();
         const formData = new FormData();
         formData.append('image', file, options?.filename || 'bee_crop.jpg');
         if (options?.enable_tta !== undefined) {
@@ -373,6 +386,7 @@ export const imageAnalysisService = {
         }
         const response = await fetch(`${baseUrl}/image/classify-crop`, {
             method: 'POST',
+            headers,
             body: formData,
         });
         if (!response.ok) {
@@ -388,6 +402,7 @@ export const imageAnalysisService = {
         options?: { enable_tta?: boolean; filename?: string }
     ): Promise<CropExplanationResponse> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getMultipartAuthHeaders();
         const formData = new FormData();
         formData.append('image', file, options?.filename || 'bee_crop.jpg');
         if (options?.enable_tta !== undefined) {
@@ -395,6 +410,7 @@ export const imageAnalysisService = {
         }
         const response = await fetch(`${baseUrl}/image/explain-crop`, {
             method: 'POST',
+            headers,
             body: formData,
         });
         if (!response.ok) {
@@ -421,6 +437,7 @@ export const imageAnalysisService = {
         }
     ): Promise<EntranceTrackResponse> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getMultipartAuthHeaders();
         const formData = new FormData();
         frames.forEach((blob, idx) => {
             formData.append('frames', blob, `frame_${idx}.jpg`);
@@ -447,6 +464,7 @@ export const imageAnalysisService = {
         }
         const response = await fetch(`${baseUrl}/image/track-sequence`, {
             method: 'POST',
+            headers,
             body: formData,
         });
         if (!response.ok) {
@@ -474,6 +492,7 @@ export const imageAnalysisService = {
         }
     ): Promise<EntranceTrackResponse> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getMultipartAuthHeaders();
         const formData = new FormData();
         formData.append('video', videoFile, videoFile.name || 'entrance.mp4');
         if (options?.confidence !== undefined) formData.append('confidence_threshold', String(options.confidence));
@@ -491,6 +510,7 @@ export const imageAnalysisService = {
         }
         const response = await fetch(`${baseUrl}/video/track-entrance`, {
             method: 'POST',
+            headers,
             body: formData,
         });
         if (!response.ok) {
@@ -504,8 +524,10 @@ export const imageAnalysisService = {
     async getBeeHealthModelStatus(): Promise<BeeHealthModelStatus | null> {
         try {
             const { API_V1_URL } = await import('./api');
+            const headers = await getAuthHeaders();
             const response = await fetch(`${API_V1_URL}/image/model-status`, {
                 method: 'GET',
+                headers,
             });
             if (!response.ok) return null;
             return await response.json();
@@ -517,9 +539,10 @@ export const imageAnalysisService = {
     // PRD-05 Multimodal Bayesian Fusion evaluation
     async evaluateFusion(payload: Record<string, unknown>): Promise<FusionEvaluateResponse> {
         const baseUrl = await resolveVisionBaseUrl();
+        const authHeaders = await getAuthHeaders();
         const response = await fetch(`${baseUrl}/fusion/evaluate`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
         if (!response.ok) {
@@ -577,12 +600,13 @@ export const imageAnalysisService = {
         limit?: number;
     }): Promise<{ total: number; items: ActiveLearningItem[] }> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getAuthHeaders();
         const qs = new URLSearchParams();
         if (params?.hive_id) qs.set('hive_id', params.hive_id);
         if (params?.status) qs.set('status', params.status);
         if (params?.limit) qs.set('limit', String(params.limit));
         const suffix = qs.toString() ? `?${qs.toString()}` : '';
-        const response = await fetch(`${baseUrl}/active-learning/queue${suffix}`);
+        const response = await fetch(`${baseUrl}/active-learning/queue${suffix}`, { headers });
         if (!response.ok) return { total: 0, items: [] };
         return await response.json();
     },
@@ -597,9 +621,10 @@ export const imageAnalysisService = {
         farmer_notes?: string;
     }): Promise<{ success: boolean; item: ActiveLearningItem }> {
         const baseUrl = await resolveVisionBaseUrl();
+        const authHeaders = await getAuthHeaders();
         const response = await fetch(`${baseUrl}/active-learning/verify`, {
             method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
+            headers: { ...authHeaders, 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
         });
         if (!response.ok) {
@@ -615,7 +640,8 @@ export const imageAnalysisService = {
         distillation_appended: number;
     }> {
         const baseUrl = await resolveVisionBaseUrl();
-        const response = await fetch(`${baseUrl}/active-learning/export`, { method: 'POST' });
+        const headers = await getAuthHeaders();
+        const response = await fetch(`${baseUrl}/active-learning/export`, { method: 'POST', headers });
         if (!response.ok) {
             const err = await response.json().catch(() => ({}));
             throw new Error((err as any).detail || 'Export failed');
@@ -635,6 +661,7 @@ export const imageAnalysisService = {
         }
     ): Promise<Record<string, any>> {
         const baseUrl = await resolveVisionBaseUrl();
+        const headers = await getMultipartAuthHeaders();
         const formData = new FormData();
         formData.append('audio', audioBlob, options?.filename || 'hive_recording.wav');
         if (options?.hiveId) formData.append('hive_id', options.hiveId);
@@ -644,6 +671,7 @@ export const imageAnalysisService = {
 
         const response = await fetch(`${baseUrl}/sound/analyze`, {
             method: 'POST',
+            headers,
             body: formData,
         });
         if (!response.ok) {

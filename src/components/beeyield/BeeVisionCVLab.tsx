@@ -293,15 +293,19 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
         });
         void syncFrameSenseFlagsToHive(hiveFlag);
       }
-      const predictedLabel = res.health_classification?.predicted_class || 'unknown';
-      const predictedConf = Number(res.health_classification?.confidence ?? 0.65);
+      const predictedLabel = res.results.predicted_health_class || res.results.health_status || 'unknown';
+      const predictedConf = Number(res.results.confidence ?? 0);
+      const varroaCount = Number(
+        res.results.varroa_count ??
+          (res.results.detections || []).filter((d) => /varroa|mite/i.test(`${d.label} ${d.health ?? ''}`)).length
+      );
       const queuedAl = maybeEnqueueActiveLearningSample({
         sampleId: res.analysis_id || `scan-${Date.now()}`,
         hiveId: selectedHiveId || 'unlinked-hive',
         hiveName: hiveCode,
         predictedLabel,
         confidence: predictedConf,
-        hasAlert: predictedLabel.toLowerCase() !== 'healthy' || (res.summary?.varroa_count ?? 0) > 0,
+        hasAlert: predictedLabel.toLowerCase() !== 'healthy' || varroaCount > 0,
       });
       if (queuedAl) {
         setAlQueue(loadActiveLearningQueue());
@@ -361,34 +365,39 @@ export default function BeeVisionCVLab({ embedded = false, onTabChange, hives = 
           analysis_type: analysisType,
         });
         setScanResult(res);
-      const linkedHive = selectedHiveId ? hives.find((h) => h.id === selectedHiveId) : undefined;
-      const hiveCode = linkedHive
-        ? getHiveDisplayLabel(linkedHive)
-        : selectedHiveId
-          ? `Hive #${selectedHiveId.slice(0, 6).toUpperCase()}`
-          : 'Unlinked Hive';
-      if (selectedHiveId) {
-        const hiveFlag = evaluateCvAnalysisForHiveFlags({
-          hiveId: selectedHiveId,
-          hiveCode,
-          cv: res,
-          source: 'beevision_cv',
+        const targetHiveId = item.hiveId || selectedHiveId;
+        const linkedHive = targetHiveId ? hives.find((h) => h.id === targetHiveId) : undefined;
+        const hiveCode = linkedHive
+          ? getHiveDisplayLabel(linkedHive)
+          : targetHiveId
+            ? `Hive #${targetHiveId.slice(0, 6).toUpperCase()}`
+            : 'Unlinked Hive';
+        if (targetHiveId) {
+          const hiveFlag = evaluateCvAnalysisForHiveFlags({
+            hiveId: targetHiveId,
+            hiveCode,
+            cv: res,
+            source: 'beevision_cv',
+          });
+          void syncFrameSenseFlagsToHive(hiveFlag);
+        }
+        const predictedLabel = res.results.predicted_health_class || res.results.health_status || 'unknown';
+        const predictedConf = Number(res.results.confidence ?? 0);
+        const varroaCount = Number(
+          res.results.varroa_count ??
+            (res.results.detections || []).filter((d) => /varroa|mite/i.test(`${d.label} ${d.health ?? ''}`)).length
+        );
+        const queuedAl = maybeEnqueueActiveLearningSample({
+          sampleId: res.analysis_id || `scan-${Date.now()}`,
+          hiveId: targetHiveId || 'unlinked-hive',
+          hiveName: hiveCode,
+          predictedLabel,
+          confidence: predictedConf,
+          hasAlert: predictedLabel.toLowerCase() !== 'healthy' || varroaCount > 0,
         });
-        void syncFrameSenseFlagsToHive(hiveFlag);
-      }
-      const predictedLabel = res.health_classification?.predicted_class || 'unknown';
-      const predictedConf = Number(res.health_classification?.confidence ?? 0.65);
-      const queuedAl = maybeEnqueueActiveLearningSample({
-        sampleId: res.analysis_id || `scan-${Date.now()}`,
-        hiveId: selectedHiveId || 'unlinked-hive',
-        hiveName: hiveCode,
-        predictedLabel,
-        confidence: predictedConf,
-        hasAlert: predictedLabel.toLowerCase() !== 'healthy' || (res.summary?.varroa_count ?? 0) > 0,
-      });
-      if (queuedAl) {
-        setAlQueue(loadActiveLearningQueue());
-      }
+        if (queuedAl) {
+          setAlQueue(loadActiveLearningQueue());
+        }
       } catch {
         remaining.push(item);
       }

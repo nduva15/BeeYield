@@ -467,7 +467,7 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
 
 > **Summary / Verdict:** Detrending continuous scale weights via **Meikle's 25-hour centered running average** isolates **net daily food storage** from **within-day forager departure amplitude**, while brood core stability (**34.5–35.5°C**) and **NDIR CO₂ cycles** detect swarming or spray kills days early.
 
-- **Meikle 25h Weight Detrending:** `Detrended(t) = Raw(t) - Mean(t-12h .. t+12h)`. A sharp **-1.5 to -3.0 kg drop in <4h** confirms swarm departure; a flat daytime departure sine wave (<0.05 kg) on warm sunny mornings signals **spray kill, robbing lockdown, or acute paralysis**.
+- **Meikle 25h Weight Detrending:** \`Detrended(t) = Raw(t) - Mean(t-12h .. t+12h)\`. A sharp **-1.5 to -3.0 kg drop in <4h** confirms swarm departure; a flat daytime departure sine wave (<0.05 kg) on warm sunny mornings signals **spray kill, robbing lockdown, or acute paralysis**.
 - **Sensor Action Thresholds:** Brood temp **34.5–35.5°C** (flag **<32.5°C** chilled brood or **>36.8°C** thermal stress) · Internal RH **50–65%** (flag **>78%** moisture) · NDIR CO₂ **400–5,000 ppm** (flag >10,000 ppm ventilation/stress). Confirm visual diagnosis with **BeeVision & FrameSense Image AI** and **PLIP scale telemetry** before opening frames.`,
   },
   {
