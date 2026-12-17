@@ -10,6 +10,7 @@ import {
   CloudSun,
   Flower2,
   MapPin,
+  MessageCircle,
   Radio,
   RefreshCw,
   ShieldAlert,
@@ -661,18 +662,31 @@ export const NotificationsPopover: React.FC<NotificationsPopoverProps> = ({
             </div>
 
             {/* Clean Footer */}
-            <div className="px-4 py-2.5 border-t border-stone-100 dark:border-stone-800/80 bg-[#FAF9F6] dark:bg-stone-900/40 flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setOpen(false);
-                  onTabChange("alerts");
-                }}
-                className="text-[11.5px] font-semibold text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 inline-flex items-center gap-1 transition-colors cursor-pointer"
-              >
-                <span>Alert rules &amp; history</span>
-                <ArrowRight className="w-3 h-3" />
-              </button>
+            <div className="px-4 py-2.5 border-t border-stone-100 dark:border-stone-800/80 bg-[#FAF9F6] dark:bg-stone-900/40 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onTabChange("alerts");
+                  }}
+                  className="text-[11.5px] font-semibold text-stone-600 dark:text-stone-300 hover:text-emerald-700 dark:hover:text-emerald-400 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <span>Alert rules &amp; history</span>
+                  <ArrowRight className="w-3 h-3" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setOpen(false);
+                    onTabChange("whatsapp");
+                  }}
+                  className="text-[11.5px] font-semibold text-emerald-700 dark:text-emerald-400 hover:text-emerald-800 dark:hover:text-emerald-300 inline-flex items-center gap-1 transition-colors cursor-pointer"
+                >
+                  <MessageCircle className="w-3 h-3" />
+                  <span>WhatsApp</span>
+                </button>
+              </div>
               {effectiveUserId && !showSchedule && (
                 <button
                   type="button"

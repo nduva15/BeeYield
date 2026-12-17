@@ -94,6 +94,7 @@ const TasksPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/T
 const HarvestsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/HarvestsPage'));
 const IntegrationsPage = lazyWithRetry(() => import('@/components/beeyield/lovable_ai/IntegrationsPage'));
 const BeeVisionCVLab = lazyWithRetry(() => import('@/components/beeyield/BeeVisionCVLab'));
+const WhatsAppHubView = lazyWithRetry(() => import('@/components/beeyield/WhatsAppHubView'));
 
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
@@ -326,6 +327,10 @@ const BeeYieldDashboard: React.FC = () => {
                     onTabChange={handleTabChange}
                 />
             );
+            case 'whatsapp':
+            case 'whatsapp-alerts':
+            case 'whatsapp-ceba':
+                return renderEmbedded(<WhatsAppHubView onTabChange={handleTabChange} embedded={true} />);
             // Pollination & Yield (Consolidated canonical tools + legacy aliases)
             case 'precision-pollination-folder':
             case 'precision-pollination-home':
@@ -374,7 +379,7 @@ const BeeYieldDashboard: React.FC = () => {
             case 'hive-health':
             case 'sensor-vitals': return renderEmbedded(<HiveHealthDashboard isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'about-beeyield-ai':
-            case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" />);
+            case 'about-ai': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="about" onTabChange={handleTabChange} />);
             case 'about': navigate('/about'); return null;
             case 'blogs': navigate('/blogs'); return null;
             case 'auth': navigate('/beeyield-login'); return null;
@@ -411,8 +416,8 @@ const BeeYieldDashboard: React.FC = () => {
             case 'task': return renderEmbedded(<TasksPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'integrations': return renderEmbedded(<IntegrationsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
             case 'support': return renderEmbedded(<SupportPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
-            case 'preferences': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="preferences" />);
-            case 'settings': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} />);
+            case 'preferences': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} initialTab="preferences" onTabChange={handleTabChange} />);
+            case 'settings': return renderEmbedded(<SettingsPage isOpen={true} onClose={() => handleTabChange('home')} embedded={true} onTabChange={handleTabChange} />);
             default: return (
                 <div className="flex flex-col items-center justify-center min-h-[400px] text-center p-8 bg-muted/30 rounded-2xl border border-dashed border-primary/20">
                     <h3 className="text-lg font-medium text-foreground">{navItems.find(i => i.id === activeTab)?.label || t('view_content')}</h3>
