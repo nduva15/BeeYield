@@ -1252,14 +1252,108 @@ function readLocalCombinedDailySummary(todayKey: string): PublicDailyDataPointsS
       // ignore
     }
   }
-  return {
-    report_date: todayKey,
-    combined_daily_datapoints: 0,
-    combined_hive_hours: 0,
-    total_users_reporting: 0,
-    total_apiaries_reporting: 0,
-    total_hives_tracked: 0,
-    updated_at: new Date().toISOString(),
-    source: "local_ledger",
-  };
+    return {
+      report_date: todayKey,
+      combined_daily_datapoints: 0,
+      combined_hive_hours: 0,
+      total_users_reporting: 0,
+      total_apiaries_reporting: 0,
+      total_hives_tracked: 0,
+      updated_at: new Date().toISOString(),
+      source: "local_ledger",
+    };
+}
+
+export interface ServerCebaTrainedModel {
+  user_id: string;
+  training_status: string;
+  training_mode: string;
+  version_num: number;
+  model_version: string;
+  trained_samples: number;
+  unique_hours_observed?: number;
+  days_observed?: number;
+  last_trained_at: string | null;
+  learned_optimal_flight_hours?: number;
+  learned_temp_sweet_spot_c?: number | null;
+  learned_wind_threshold_kph?: number | null;
+  learned_ndvi_250m?: number | null;
+  learned_ndvi_1500m?: number | null;
+  learned_evi?: number | null;
+  learned_ndmi?: number | null;
+  learned_bloom_index?: number | null;
+  learned_competing_flora_pct?: number;
+  learned_hive_density_multiplier?: number;
+  learned_pad_spacing_factor?: number;
+  sensors_connected: false;
+}
+
+/**
+ * Trigger direct server-side per-user CEBA AI training from live data points (zero file upload).
+ */
+export async function triggerDirectCebaTraining(userId?: string): Promise<{
+  ok: boolean;
+  usersTrained: number;
+  trainedAt: string;
+  models: ServerCebaTrainedModel[];
+}> {
+  try {
+    const res = await fetch("/api/v1/ceba/training/train-now", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(userId ? { user_id: userId } : {}),
+    });
+    if (res.ok) {
+      const json = await res.json();
+      const models: ServerCebaTrainedModel[] = Array.isArray(json?.models) ? json.models : [];
+      if (typeof window !== "undefined") {
+        for (const m of models) {
+          try {
+            localStorage.setItem(`beeyield_ceba_trained_model_${m.user_id}`, JSON.stringify(m));
+          } catch {
+            // ignore storage errors
+          }
+        }
+        window.dispatchEvent(new CustomEvent(DAILY_DATAPOINTS_UPDATED_EVENT));
+      }
+      return {
+        ok: true,
+        usersTrained: Number(json?.users_trained ?? models.length),
+        trainedAt: String(json?.trained_at || new Date().toISOString()),
+        models,
+      };
+    }
+  } catch {
+    // ignore network errors
+  }
+  return { ok: false, usersTrained: 0, trainedAt: new Date().toISOString(), models: [] };
+}
+
+export async function fetchCebaTrainedProfile(userId: string): Promise<ServerCebaTrainedModel | null> {
+  if (!userId) return null;
+  try {
+    const res = await fetch(`/api/v1/ceba/trained-profile?user_id=${encodeURIComponent(userId)}`);
+    if (res.ok) {
+      const model = (await res.json()) as ServerCebaTrainedModel;
+      if (typeof window !== "undefined" && model?.user_id) {
+        try {
+          localStorage.setItem(`beeyield_ceba_trained_model_${model.user_id}`, JSON.stringify(model));
+        } catch {
+          // ignore
+        }
+      }
+      return model;
+    }
+  } catch {
+    // fallback to cached trained model
+  }
+  if (typeof window !== "undefined") {
+    try {
+      const raw = localStorage.getItem(`beeyield_ceba_trained_model_${userId}`);
+      if (raw) return JSON.parse(raw) as ServerCebaTrainedModel;
+    } catch {
+      // ignore
+    }
+  }
+  return null;
 }

@@ -105,6 +105,21 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
     assert pub["sensors_connected"] is False
     assert "users" not in pub
 
+    # Direct per-user CEBA AI training (zero manual upload)
+    r_train = client.post("/api/v1/ceba/training/train-now", json={"user_id": "user-001"})
+    assert r_train.status_code == 200
+    tr = r_train.json()
+    assert tr["status"] == "ceba_ai_trained"
+    assert tr["users_trained"] == 1
+    assert tr["training_mode"] == "automatic_per_user_zero_upload"
+
+    r_prof = client.get("/api/v1/ceba/trained-profile?user_id=user-001")
+    assert r_prof.status_code == 200
+    prof = r_prof.json()
+    assert prof["training_status"] == "trained"
+    assert prof["trained_samples"] == 1
+    assert prof["sensors_connected"] is False
+
 
 def test_invalid_coordinates_rejected() -> None:
     client = _make_client()

@@ -3,7 +3,6 @@ import {
   Brain,
   ChevronDown,
   Database,
-  Download,
   Hexagon,
   MapPin,
   Radio,
@@ -18,6 +17,7 @@ import {
   fetchAdminDailyDataPointsSummary,
   fetchHiveSatelliteForage,
   syncUserHourlyDataPointsAndTrainCeba,
+  triggerDirectCebaTraining,
   type AdminUserDailySummaryRow,
 } from "@/services/hourlyDataPointService";
 
@@ -62,6 +62,8 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
 }) => {
   const [loading, setLoading] = useState(false);
   const [syncingAll, setSyncingAll] = useState(false);
+  const [trainingNow, setTrainingNow] = useState(false);
+  const [lastTrainedBanner, setLastTrainedBanner] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [backendUsers, setBackendUsers] = useState<AdminUserDailySummaryRow[]>([]);
@@ -257,9 +259,26 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
           });
         }
       }
+      await triggerDirectCebaTraining();
       await loadSummary();
+      setLastTrainedBanner(`Synced & trained CEBA AI per user automatically at ${new Date().toLocaleTimeString()}`);
     } finally {
       setSyncingAll(false);
+    }
+  };
+
+  const handleTrainCebaNow = async () => {
+    setTrainingNow(true);
+    try {
+      const res = await triggerDirectCebaTraining();
+      await loadSummary();
+      if (res.ok) {
+        setLastTrainedBanner(
+          `CEBA AI trained directly for ${res.usersTrained} user(s) at ${new Date(res.trainedAt).toLocaleTimeString()} — no file upload needed.`
+        );
+      }
+    } finally {
+      setTrainingNow(false);
     }
   };
 
@@ -308,16 +327,17 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
             className="h-8 px-3 rounded-lg bg-amber-600 hover:bg-amber-700 text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
             <Sparkles className={`w-3.5 h-3.5 ${syncingAll ? "animate-spin" : ""}`} />
-            {syncingAll ? "Syncing All Hives..." : "Sync All Users Live"}
+            {syncingAll ? "Syncing & Training..." : "Sync All Users Live"}
           </button>
-          <a
-            href="/api/v1/ceba/training/export?format=jsonl&limit=500"
-            download="ceba-hourly-training-datapoints.jsonl"
-            className="h-8 px-3 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-xs font-semibold text-white inline-flex items-center gap-1.5"
+          <button
+            type="button"
+            onClick={handleTrainCebaNow}
+            disabled={trainingNow}
+            className="h-8 px-3 rounded-lg bg-[#1B9157] hover:bg-[#157a48] text-xs font-semibold text-white inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-3.5 h-3.5" />
-            Export CEBA JSONL
-          </a>
+            <Brain className={`w-3.5 h-3.5 ${trainingNow ? "animate-pulse" : ""}`} />
+            {trainingNow ? "Training CEBA AI..." : "Train CEBA AI Now (Auto · No Upload)"}
+          </button>
           <button
             type="button"
             onClick={loadSummary}
@@ -329,6 +349,13 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
           </button>
         </div>
       </div>
+
+      {lastTrainedBanner && (
+        <div className="rounded-xl bg-emerald-500/10 border border-emerald-500/25 px-3 py-2 text-xs font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-2">
+          <Brain className="w-3.5 h-3.5 shrink-0" />
+          <span>{lastTrainedBanner}</span>
+        </div>
+      )}
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">

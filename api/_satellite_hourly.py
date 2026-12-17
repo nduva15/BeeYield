@@ -43,6 +43,148 @@ _CDSE_TOKEN_CACHE: Dict[str, Any] = {"token": None, "expires_at": 0.0}
 # In-memory bounded ledger for live session/serverless aggregation alongside Supabase persistence
 _CEBA_TRAINING_INDEX: Dict[str, Dict[str, Any]] = {}
 _USER_SUMMARY_INDEX: Dict[str, Dict[str, Any]] = {}
+_CEBA_TRAINED_MODELS: Dict[str, Dict[str, Any]] = {}
+
+
+def _train_ceba_model_for_user(user_id: str) -> Dict[str, Any]:
+    """
+    Train/update CEBA AI's per-user pollination & foraging model directly from that user's
+    real ingested hourly weather, soil, AQI, and Copernicus Sentinel-2 L2A data points.
+    Strictly zero manual file upload and strictly zero fabricated IoT sensor metrics.
+    """
+    now_iso = datetime.now(timezone.utc).isoformat()
+    user_rows = [v for v in _CEBA_TRAINING_INDEX.values() if v.get("user_id") == user_id]
+    prev_model = _CEBA_TRAINED_MODELS.get(user_id) or {}
+    next_version = int(prev_model.get("version_num") or 0) + 1
+
+    if not user_rows:
+        return prev_model or {
+            "user_id": user_id,
+            "training_status": "awaiting_user_datapoints",
+            "training_mode": "automatic_per_user_zero_upload",
+            "version_num": 0,
+            "model_version": "ceba-user-v0",
+            "trained_samples": 0,
+            "last_trained_at": None,
+            "sensors_connected": False,
+        }
+
+    # Deduplicate by observed_hour for site microclimate calibration while tracking total hive-hours
+    by_hour: Dict[str, Dict[str, Any]] = {}
+    for r in user_rows:
+        obs = str(r.get("observed_hour") or "")
+        if obs:
+            by_hour[obs] = r
+    unique_hours = list(by_hour.values())
+
+    optimal_rows = [r for r in unique_hours if r.get("flight_verdict") == "optimal"]
+    opt_temps = [
+        float((r.get("weather") or {}).get("temp_c"))
+        for r in optimal_rows
+        if isinstance((r.get("weather") or {}).get("temp_c"), (int, float))
+    ]
+    opt_winds = [
+        float((r.get("weather") or {}).get("wind_10m_kph"))
+        for r in optimal_rows
+        if isinstance((r.get("weather") or {}).get("wind_10m_kph"), (int, float))
+    ]
+    all_winds = [
+        float((r.get("weather") or {}).get("wind_10m_kph"))
+        for r in unique_hours
+        if isinstance((r.get("weather") or {}).get("wind_10m_kph"), (int, float))
+    ]
+    ndvi_250_vals = [
+        float((r.get("satellite") or {}).get("ndvi_core_250m"))
+        for r in unique_hours
+        if isinstance((r.get("satellite") or {}).get("ndvi_core_250m"), (int, float))
+    ]
+    ndvi_1500_vals = [
+        float((r.get("satellite") or {}).get("ndvi_forage_1500m"))
+        for r in unique_hours
+        if isinstance((r.get("satellite") or {}).get("ndvi_forage_1500m"), (int, float))
+    ]
+    evi_vals = [
+        float((r.get("satellite") or {}).get("evi_forage_1500m"))
+        for r in unique_hours
+        if isinstance((r.get("satellite") or {}).get("evi_forage_1500m"), (int, float))
+    ]
+    ndmi_vals = [
+        float((r.get("satellite") or {}).get("ndmi_canopy_moisture"))
+        for r in unique_hours
+        if isinstance((r.get("satellite") or {}).get("ndmi_canopy_moisture"), (int, float))
+    ]
+    bloom_vals = [
+        float((r.get("satellite") or {}).get("yellowness_bloom_index"))
+        for r in unique_hours
+        if isinstance((r.get("satellite") or {}).get("yellowness_bloom_index"), (int, float))
+    ]
+
+    # Estimate daily optimal flight hours normalized to 24h day
+    days_observed = max(1, len({str(r.get("report_date") or str(r.get("observed_hour") or "")[:10]) for r in unique_hours}))
+    learned_opt_hours = round(len(optimal_rows) / float(days_observed), 1)
+    mean_opt_temp = round(sum(opt_temps) / len(opt_temps), 1) if opt_temps else None
+    max_opt_wind = round(max(opt_winds), 1) if opt_winds else None
+    mean_wind = round(sum(all_winds) / len(all_winds), 1) if all_winds else None
+
+    ndvi_250 = round(sum(ndvi_250_vals) / len(ndvi_250_vals), 4) if ndvi_250_vals else None
+    ndvi_1500 = round(sum(ndvi_1500_vals) / len(ndvi_1500_vals), 4) if ndvi_1500_vals else None
+    evi_1500 = round(sum(evi_vals) / len(evi_vals), 4) if evi_vals else None
+    ndmi = round(sum(ndmi_vals) / len(ndmi_vals), 4) if ndmi_vals else None
+    bloom_idx = round(sum(bloom_vals) / len(bloom_vals), 4) if bloom_vals else None
+
+    competing_flora_pct = 20
+    if ndvi_1500 is not None:
+        if ndvi_1500 >= 0.70:
+            competing_flora_pct = 35
+        elif ndvi_1500 >= 0.55:
+            competing_flora_pct = 28
+        elif ndvi_1500 >= 0.35:
+            competing_flora_pct = 18
+        else:
+            competing_flora_pct = 10
+        if bloom_idx is not None and bloom_idx >= 0.18:
+            competing_flora_pct = min(45, competing_flora_pct + 6)
+
+    hive_mult = 1.0
+    if learned_opt_hours < 4.5:
+        hive_mult += 0.25
+    elif learned_opt_hours < 6.0:
+        hive_mult += 0.12
+    if ndvi_1500 is not None and ndvi_1500 >= 0.65:
+        hive_mult += 0.10
+    hive_mult = round(max(0.90, min(1.45, hive_mult)), 2)
+
+    spacing_factor = 1.0
+    if (mean_wind or 0) >= 20 or learned_opt_hours < 5.0:
+        spacing_factor = 0.80
+    elif competing_flora_pct >= 32:
+        spacing_factor = 0.85
+
+    trained = {
+        "user_id": user_id,
+        "training_status": "trained",
+        "training_mode": "automatic_per_user_zero_upload",
+        "version_num": next_version,
+        "model_version": f"ceba-user-v{next_version}",
+        "trained_samples": len(user_rows),
+        "unique_hours_observed": len(unique_hours),
+        "days_observed": days_observed,
+        "last_trained_at": now_iso,
+        "learned_optimal_flight_hours": learned_opt_hours,
+        "learned_temp_sweet_spot_c": mean_opt_temp,
+        "learned_wind_threshold_kph": max_opt_wind,
+        "learned_ndvi_250m": ndvi_250,
+        "learned_ndvi_1500m": ndvi_1500,
+        "learned_evi": evi_1500,
+        "learned_ndmi": ndmi,
+        "learned_bloom_index": bloom_idx,
+        "learned_competing_flora_pct": competing_flora_pct,
+        "learned_hive_density_multiplier": hive_mult,
+        "learned_pad_spacing_factor": spacing_factor,
+        "sensors_connected": False,
+    }
+    _CEBA_TRAINED_MODELS[user_id] = trained
+    return trained
 
 
 def _haversine_m(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -584,14 +726,18 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             ),
         })
         _USER_SUMMARY_INDEX[user_id] = prev
+        # Automatically train CEBA AI for this user immediately (zero manual upload!)
+        trained_model = _train_ceba_model_for_user(user_id)
 
         return JSONResponse(
             content={
-                "status": "queued_for_ceba_training",
+                "status": "trained_automatically_for_user",
                 "ingested": ingested,
                 "user_total_queued": len(user_points),
                 "user_daily_datapoints_total": user_daily_vars,
                 "global_total_queued": len(_CEBA_TRAINING_INDEX),
+                "ceba_model_version": trained_model.get("model_version"),
+                "ceba_training_status": trained_model.get("training_status"),
                 "sensors_connected": False,
             },
             headers={"Access-Control-Allow-Origin": "*"},
@@ -988,15 +1134,66 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             hives_synced += len(ap_hives)
             total_points_recorded += daily_vars_est
 
+        # Automatically train CEBA AI per user for every synced user
+        trained_versions: Dict[str, str] = {}
+        for uid in users_synced:
+            m = _train_ceba_model_for_user(uid)
+            trained_versions[uid] = str(m.get("model_version") or "ceba-user-v1")
+
         return JSONResponse(
             content={
-                "status": "daily_ceba_training_synced",
+                "status": "daily_ceba_training_synced_and_trained",
                 "report_date": today_str,
                 "synced_at": now_iso,
                 "users_synced": len(users_synced),
+                "users_trained": len(trained_versions),
                 "hives_synced": hives_synced,
                 "daily_datapoints_recorded": total_points_recorded,
+                "training_mode": "automatic_per_user_zero_upload",
                 "sensors_connected": False,
             },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+
+    @app.post("/api/v1/ceba/training/train-now")
+    async def train_ceba_ai_now(request: Request):
+        """
+        Directly train CEBA AI from per-user live data points without any manual file upload.
+        Optionally accepts {"user_id": "..."} to train a single user, or trains all active users.
+        """
+        target_uid: Optional[str] = None
+        try:
+            body = await request.json()
+            if isinstance(body, dict) and body.get("user_id"):
+                target_uid = str(body["user_id"]).strip()
+        except Exception:
+            target_uid = None
+
+        user_ids = [target_uid] if target_uid else sorted(
+            {str(v.get("user_id")) for v in _CEBA_TRAINING_INDEX.values() if v.get("user_id")}
+            | set(_USER_SUMMARY_INDEX.keys())
+        )
+        trained_models = [_train_ceba_model_for_user(uid) for uid in user_ids if uid]
+        return JSONResponse(
+            content={
+                "status": "ceba_ai_trained",
+                "training_mode": "automatic_per_user_zero_upload",
+                "trained_at": datetime.now(timezone.utc).isoformat(),
+                "users_trained": len(trained_models),
+                "models": trained_models,
+                "sensors_connected": False,
+            },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+
+    @app.get("/api/v1/ceba/trained-profile")
+    async def get_ceba_trained_profile(user_id: str):
+        """Return the live per-user trained CEBA AI pollination & foraging model."""
+        uid = user_id.strip()
+        if not uid:
+            return JSONResponse(status_code=400, content={"error": "user_id is required"})
+        model = _CEBA_TRAINED_MODELS.get(uid) or _train_ceba_model_for_user(uid)
+        return JSONResponse(
+            content=model,
             headers={"Access-Control-Allow-Origin": "*"},
         )
