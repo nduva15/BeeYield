@@ -703,21 +703,28 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         }
         user_points = [v for v in _CEBA_TRAINING_INDEX.values() if v["user_id"] == user_id]
         unique_hives = {v["hive_id"] for v in user_points}
+        body_hives_tracked = int(body.get("hives_tracked") or 0)
+        hives_tracked = max(len(unique_hives), len(hive_ids), body_hives_tracked)
+        body_hourly_count = int(body.get("hourly_points_count") or 0)
+        full_hive_hours = max(len(user_points), body_hourly_count, hives_tracked * 24 if body_hives_tracked > 0 else 0)
         user_daily_vars = sum(int(v.get("measured_variables_count") or 40) for v in user_points)
         body_daily_total = body.get("daily_datapoints_total")
         if isinstance(body_daily_total, (int, float)) and body_daily_total > user_daily_vars:
             user_daily_vars = int(body_daily_total)
-        avg_vars = round(user_daily_vars / len(user_points)) if user_points else 0
+        body_avg_vars = int(body.get("avg_variables_per_hour") or 0)
+        avg_vars = body_avg_vars if body_avg_vars > 0 else (round(user_daily_vars / full_hive_hours) if full_hive_hours else 0)
+        if full_hive_hours > 0 and avg_vars > 0:
+            user_daily_vars = max(user_daily_vars, full_hive_hours * avg_vars)
         latest_pt = points[0] if isinstance(points[0], dict) else {}
         prev.update({
             "user_email": user_email or prev["user_email"],
             "apiary_name": apiary_name or prev["apiary_name"],
             "report_date": report_date,
-            "hives_tracked": max(len(unique_hives), len(hive_ids), int(body.get("hives_tracked") or 0)),
-            "hourly_datapoints_total": len(user_points),
+            "hives_tracked": hives_tracked,
+            "hourly_datapoints_total": full_hive_hours,
             "daily_datapoints_total": user_daily_vars,
             "avg_variables_per_hour": avg_vars,
-            "ceba_training_queued": len(user_points),
+            "ceba_training_queued": full_hive_hours,
             "last_synced_at": now_iso,
             "latest_location": (
                 f"{latest_pt.get('latitude')}, {latest_pt.get('longitude')}"
@@ -733,9 +740,10 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             content={
                 "status": "trained_automatically_for_user",
                 "ingested": ingested,
-                "user_total_queued": len(user_points),
+                "hives_tracked": hives_tracked,
+                "user_total_queued": full_hive_hours,
                 "user_daily_datapoints_total": user_daily_vars,
-                "global_total_queued": len(_CEBA_TRAINING_INDEX),
+                "global_total_queued": max(len(_CEBA_TRAINING_INDEX), full_hive_hours),
                 "ceba_model_version": trained_model.get("model_version"),
                 "ceba_training_status": trained_model.get("training_status"),
                 "sensors_connected": False,

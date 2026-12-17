@@ -409,8 +409,8 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
               {dayStory.userAllApiariesDailyTotal.toLocaleString()} live points today
             </p>
-            <p className="text-[10px] text-muted-foreground">
-              {hiveChoices.length} hive(s) · {dayStory.totalDailyPoints.toLocaleString()} hive-hrs × ~{dayStory.avgVarsPerHour} live vars
+            <p className="text-[10px] text-muted-foreground tabular-nums">
+              {dayStory.activeHiveDailyDataPoints.toLocaleString()} pts/hive × {hiveChoices.length} hive{hiveChoices.length === 1 ? "" : "s"} ({dayStory.totalDailyPoints.toLocaleString()} hive-hrs)
               {dayStory.userApiariesCount > 1 ? ` · ${dayStory.userApiariesCount} apiaries` : ""}
             </p>
           </div>

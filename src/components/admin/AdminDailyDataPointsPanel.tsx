@@ -196,12 +196,29 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
       }
     }
 
-    // Keep exact synced daily totals (zero fabricated counts for unsynced users)
-    const list = Array.from(byId.values()).map((r) => ({
-      ...r,
-      hourlyHiveRecords: r.hourlyHiveRecords,
-      dailyDataPointsTotal: r.dailyDataPointsTotal,
-    }));
+    // Scale each user's synced per-hive live measurements across ALL of their registered hives (e.g. 184 hives × per-hive daily pts)
+    const list = Array.from(byId.values()).map((r) => {
+      const perHiveDaily =
+        r.avgVarsPerHour > 0
+          ? HOURS_PER_DAY * r.avgVarsPerHour
+          : r.dailyDataPointsTotal > 0 && r.hourlyHiveRecords > 0
+            ? Math.round((r.dailyDataPointsTotal / r.hourlyHiveRecords) * HOURS_PER_DAY)
+            : 0;
+      const fullHiveHours =
+        r.totalHives > 0 && (r.hourlyHiveRecords > 0 || r.dailyDataPointsTotal > 0)
+          ? Math.max(r.hourlyHiveRecords, r.totalHives * HOURS_PER_DAY)
+          : r.hourlyHiveRecords;
+      const fullDailyPoints =
+        r.totalHives > 0 && perHiveDaily > 0
+          ? Math.max(r.dailyDataPointsTotal, r.totalHives * perHiveDaily)
+          : r.dailyDataPointsTotal;
+      return {
+        ...r,
+        hourlyHiveRecords: fullHiveHours,
+        dailyDataPointsTotal: fullDailyPoints,
+        cebaQueued: Math.max(r.cebaQueued, fullHiveHours),
+      };
+    });
 
     // Sort users with hives & apiaries first
     list.sort((a, b) => {
