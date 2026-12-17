@@ -20,6 +20,7 @@ import {
   triggerDirectCebaTraining,
   type AdminUserDailySummaryRow,
 } from "@/services/hourlyDataPointService";
+import { CebaTrainingReportsPanel } from "@/components/beeyield/CebaTrainingReportsPanel";
 
 export interface AdminDailyDataPointsPanelProps {
   registeredUsers?: any[];
@@ -528,6 +529,9 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
           No registered users match your filter.
         </p>
       )}
+
+      {/* CEBA AI Training Proof & Audit Reports (Authorized for timothynduva349@gmail.com & Admins) */}
+      <CebaTrainingReportsPanel forceVisible />
     </section>
   );
 };

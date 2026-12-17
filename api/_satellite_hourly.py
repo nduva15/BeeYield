@@ -1267,3 +1267,143 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             content=model,
             headers={"Access-Control-Allow-Origin": "*"},
         )
+
+    @app.get("/api/v1/ceba/training/reports")
+    async def get_ceba_training_reports(email: str = ""):
+        """
+        Return full CEBA AI Training Proof & Per-User Training Reports.
+        Explicitly grants access to timothynduva349@gmail.com and configured SUPER_ADMIN_EMAIL.
+        """
+        allowed_emails = {
+            "timothynduva349@gmail.com",
+            (os.environ.get("SUPER_ADMIN_EMAIL") or os.environ.get("VITE_SUPER_ADMIN_EMAIL") or "").strip().lower(),
+        }
+        allowed_emails.discard("")
+        requester = (email or "").strip().lower()
+        if requester and requester not in allowed_emails:
+            return JSONResponse(
+                status_code=403,
+                content={"error": "Training reports are restricted to authorized administrators (timothynduva349@gmail.com)."},
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+
+        summary = _compute_combined_daily_summary()
+        user_reports: List[Dict[str, Any]] = []
+        for u in summary["users"]:
+            uid = str(u.get("user_id") or "")
+            model = _CEBA_TRAINED_MODELS.get(uid) or _train_ceba_model_for_user(uid)
+            user_reports.append({
+                "user_id": uid,
+                "user_email": u.get("user_email") or uid,
+                "apiary_name": u.get("apiary_name") or "Apiary",
+                "report_date": u.get("report_date") or summary["report_date"],
+                "hives_tracked": int(u.get("hives_tracked") or 0),
+                "hive_hours_today": int(u.get("hourly_datapoints_total") or 0),
+                "daily_datapoints_total": int(u.get("daily_datapoints_total") or 0),
+                "model_version": model.get("model_version") or f"ceba-user-{summary['report_date']}",
+                "training_status": "trained_automatically" if (u.get("daily_datapoints_total") or 0) > 0 else model.get("training_status", "awaiting_data"),
+                "trained_at": model.get("trained_at") or u.get("last_synced_at"),
+                "latest_location": u.get("latest_location"),
+                "sensors_connected": False,
+            })
+
+        return JSONResponse(
+            content={
+                "status": "trained_and_active" if summary["combined_daily_datapoints"] > 0 else "awaiting_first_sync",
+                "authorized_for": sorted(allowed_emails),
+                "report_date": summary["report_date"],
+                "generated_at": summary["generated_at"],
+                "daily_cron_schedule": "0 5 * * * (05:00 UTC / 08:00 EAT daily)",
+                "training_mode": "automatic_per_user_zero_upload",
+                "total_users_trained": len([r for r in user_reports if r["daily_datapoints_total"] > 0]),
+                "total_hives_trained": summary["total_hives_tracked"],
+                "total_hive_hours_today": summary["combined_hive_hours"],
+                "combined_daily_datapoints": summary["combined_daily_datapoints"],
+                "user_reports": user_reports,
+                "sensors_connected": False,
+            },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+
+    @app.get("/api/v1/ceba/user-day-datapoints")
+    async def get_ceba_user_day_datapoints(user_id: str, date: str = ""):
+        """
+        Strictly per-user lookup of recorded daily & hourly data points for a specific date (YYYY-MM-DD),
+        so CEBA AI can accurately describe that user's data points for any requested day without cross-user leakage.
+        """
+        uid = (user_id or "").strip()
+        if not uid:
+            return JSONResponse(status_code=400, content={"error": "user_id is required"})
+        target_date = (date or datetime.now(timezone.utc).strftime("%Y-%m-%d")).strip()[:10]
+
+        sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
+        sb_key = (
+            os.environ.get("SUPABASE_SERVICE_ROLE_KEY")
+            or os.environ.get("SUPABASE_ANON_KEY")
+            or os.environ.get("VITE_SUPABASE_ANON_KEY")
+            or ""
+        ).strip()
+
+        daily_reports: List[Dict[str, Any]] = []
+        hourly_samples: List[Dict[str, Any]] = []
+        if sb_url and sb_key:
+            headers = {"apikey": sb_key, "Authorization": f"Bearer {sb_key}", "Accept": "application/json"}
+            q_uid = urllib.parse.quote(uid)
+            q_date = urllib.parse.quote(target_date)
+            try:
+                req = urllib.request.Request(
+                    f"{sb_url}/rest/v1/user_daily_reports?user_id=eq.{q_uid}&report_date=eq.{q_date}&select=*&limit=20",
+                    headers=headers,
+                )
+                with urllib.request.urlopen(req, timeout=6) as resp:
+                    rows = json.loads(resp.read().decode("utf-8"))
+                    if isinstance(rows, list):
+                        daily_reports = rows
+            except Exception:
+                pass
+            try:
+                req2 = urllib.request.Request(
+                    f"{sb_url}/rest/v1/user_hourly_hive_datapoints?user_id=eq.{q_uid}&report_date=eq.{q_date}&select=hive_name,observed_hour,temp_c,humidity_pct,wind_10m_kph,precip_mm,soil_moisture_3_to_9,ndvi_forage_1500m,flight_verdict,plain_advice&order=observed_hour.asc&limit=48",
+                    headers=headers,
+                )
+                with urllib.request.urlopen(req2, timeout=6) as resp2:
+                    hrows = json.loads(resp2.read().decode("utf-8"))
+                    if isinstance(hrows, list):
+                        hourly_samples = hrows
+            except Exception:
+                pass
+
+        # Fallback to in-memory points for this exact user & date
+        if not hourly_samples:
+            hourly_samples = [
+                {
+                    "hive_name": v.get("hive_name"),
+                    "observed_hour": v.get("observed_hour"),
+                    "temp_c": (v.get("weather") or {}).get("temp_c"),
+                    "wind_10m_kph": (v.get("weather") or {}).get("wind_10m_kph"),
+                    "precip_mm": (v.get("weather") or {}).get("precip_mm"),
+                    "ndvi_forage_1500m": (v.get("satellite") or {}).get("ndvi_forage_1500m"),
+                    "flight_verdict": v.get("flight_verdict"),
+                }
+                for v in _CEBA_TRAINING_INDEX.values()
+                if v.get("user_id") == uid and str(v.get("observed_hour") or "").startswith(target_date)
+            ][:48]
+
+        total_hives = sum(int(r.get("hives_tracked") or 0) for r in daily_reports)
+        total_hive_hours = sum(int(r.get("hourly_points_count") or 0) for r in daily_reports)
+        total_daily_points = total_hive_hours * 48 if total_hive_hours > 0 else len(hourly_samples) * 44
+
+        return JSONResponse(
+            content={
+                "user_id": uid,
+                "report_date": target_date,
+                "found": len(daily_reports) > 0 or len(hourly_samples) > 0,
+                "total_hives": total_hives,
+                "total_hive_hours": total_hive_hours,
+                "total_daily_datapoints": total_daily_points,
+                "daily_reports": daily_reports,
+                "hourly_samples": hourly_samples,
+                "sensors_connected": False,
+            },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )

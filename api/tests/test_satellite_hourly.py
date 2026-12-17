@@ -166,3 +166,26 @@ def test_per_hive_multiplication_for_184_hives() -> None:
     assert pub["total_hives_tracked"] >= 184
     assert pub["combined_hive_hours"] >= 4416
     assert pub["combined_daily_datapoints"] >= 211968
+
+    # Training reports: timothynduva349@gmail.com authorized, random email blocked (403)
+    r_rep_ok = client.get("/api/v1/ceba/training/reports?email=timothynduva349@gmail.com")
+    assert r_rep_ok.status_code == 200
+    rep = r_rep_ok.json()
+    assert rep["status"] == "trained_and_active"
+    assert rep["total_hives_trained"] >= 184
+    assert rep["combined_daily_datapoints"] >= 211968
+
+    r_rep_denied = client.get("/api/v1/ceba/training/reports?email=random@example.com")
+    assert r_rep_denied.status_code == 403
+
+    # Per-user specific-day lookup strictly isolates to requested user_id
+    r_day = client.get("/api/v1/ceba/user-day-datapoints?user_id=timothy-184&date=2026-12-17")
+    assert r_day.status_code == 200
+    day_data = r_day.json()
+    assert day_data["user_id"] == "timothy-184"
+    assert day_data["found"] is True
+    assert day_data["sensors_connected"] is False
+
+    r_other = client.get("/api/v1/ceba/user-day-datapoints?user_id=other-user-999&date=2026-12-17")
+    assert r_other.status_code == 200
+    assert r_other.json()["found"] is False

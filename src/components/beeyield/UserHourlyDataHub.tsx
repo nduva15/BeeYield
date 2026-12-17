@@ -36,6 +36,7 @@ import {
   type HourlyHiveDataPoint,
   type StoredUserDailyReport,
 } from "@/services/hourlyDataPointService";
+import { CebaTrainingReportsPanel } from "@/components/beeyield/CebaTrainingReportsPanel";
 
 export interface UserHourlyDataHubProps {
   apiaryId: string;
@@ -1157,6 +1158,9 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
               Your daily reports will appear here automatically as hourly data points sync.
             </p>
           )}
+
+          {/* Live CEBA AI Training Proof & Audit Reports (automatically visible to timothynduva349@gmail.com) */}
+          <CebaTrainingReportsPanel />
         </div>
       )}
     </section>
