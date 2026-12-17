@@ -327,6 +327,20 @@ def _load_beehealth_status() -> Dict[str, Any]:
             and (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
         ),
         "roboflow_model_id": (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip(),
+        "roboflow_varroa_model_id": (os.environ.get("ROBOFLOW_VARROA_MODEL_ID") or "varroa-mite-detec/5").strip(),
+        "roboflow_models": list(
+            dict.fromkeys(
+                [
+                    (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip(),
+                    (os.environ.get("ROBOFLOW_FALLBACK_MODEL_ID") or "honey_bees_dataset/5").strip(),
+                    (os.environ.get("ROBOFLOW_VARROA_MODEL_ID") or "varroa-mite-detec/5").strip(),
+                ]
+            )
+        ),
+        "roboflow_segmentation_workflow": (
+            os.environ.get("ROBOFLOW_VARROA_WORKFLOW_PATH")
+            or "timothy-mathuva/workflows/general-segmentation-api"
+        ).strip(),
         "verified_cv_metrics": verified_cv_metrics,
         "beehealth_6class_training": (
             {
@@ -617,6 +631,10 @@ _ROBOFLOW_LABEL_MAP: Dict[str, str] = {
     "queen": "Queen Bee",
     "queen_bee": "Queen Bee",
     "varroa": "Varroa Mite",
+    "varroa mite": "Varroa Mite",
+    "varroa_mite": "Varroa Mite",
+    "varroa-mite": "Varroa Mite",
+    "varroa_destructor": "Varroa Mite",
     "mite": "Varroa Mite",
 }
 
@@ -685,12 +703,16 @@ def _convert_roboflow_predictions_to_detections(
 async def _detect_with_roboflow_serverless(
     image_bytes: bytes,
     image_size: Optional[Tuple[int, int]] = None,
+    analysis_type: str = "full",
 ) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str]]:
     """
     Server-side Roboflow Inference proxy (keeps ROBOFLOW_API_KEY strictly secret on backend).
-    1. If ROBOFLOW_WORKSPACE & ROBOFLOW_WORKFLOW_ID are set: calls Serverless Workflow v1.5.0+
-       with Authorization: Bearer <ROBOFLOW_API_KEY> and classes="drone, bee, pollenbee, queen".
-    2. Otherwise: calls hosted detection model (default: honey-bee-detection-model-zgjnb/2).
+    Runs a 3-model parallel Serverless v1.5.0+ ensemble:
+      1. honey-bee-detection-model-zgjnb/2  (caste: queen, drone, pollenbee, worker)
+      2. honey_bees_dataset/5               (dense honeybee counter)
+      3. varroa-mite-detec/5                (Varroa destructor mite + bee detector)
+    Plus optional Serverless Segmentation Workflow (timothy-mathuva/workflows/general-segmentation-api)
+    when analysis_type is 'varroa'/'pest'/'segmentation' or ROBOFLOW_WORKSPACE + ROBOFLOW_WORKFLOW_ID are set.
     """
     api_key = (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
     if not api_key or "REPLACE" in api_key.upper():
@@ -700,36 +722,21 @@ async def _detect_with_roboflow_serverless(
     workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
     primary_model_id = (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip()
     fallback_model_id = (os.environ.get("ROBOFLOW_FALLBACK_MODEL_ID") or "honey_bees_dataset/5").strip()
-    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "drone, bee, pollenbee, queen, Honeybee").strip()
+    varroa_model_id = (os.environ.get("ROBOFLOW_VARROA_MODEL_ID") or "varroa-mite-detec/5").strip()
+    varroa_workflow_path = (
+        os.environ.get("ROBOFLOW_VARROA_WORKFLOW_PATH")
+        or "timothy-mathuva/workflows/general-segmentation-api"
+    ).strip().lstrip("/")
+    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "bee, varroa mite, drone, pollenbee, queen").strip()
     img_b64 = base64.b64encode(image_bytes).decode("ascii")
 
     try:
-        async with httpx.AsyncClient(timeout=20.0) as client:
-            if workspace and workflow_id:
-                url = f"https://serverless.roboflow.com/{workspace}/workflows/{workflow_id}"
-                resp = await client.post(
-                    url,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {api_key}",
-                    },
-                    json={
-                        "inputs": {
-                            "image": {"type": "base64", "value": img_b64},
-                            "classes": classes_str,
-                        }
-                    },
-                )
-                source_tag = f"roboflow-workflow:{workflow_id}"
-                if resp.status_code == 200:
-                    preds = _extract_roboflow_predictions(resp.json())
-                    detections = _convert_roboflow_predictions_to_detections(preds, image_size=image_size)
-                    if detections:
-                        return detections, source_tag, None
-
-            # Run BOTH Roboflow Serverless v1.5.0+ models in PARALLEL (caste + dense honeybee)
-            # and merge their bounding boxes with IoU deduplication (prioritizing Queen/Drone/Pollen Bee!)
-            model_ids = list(dict.fromkeys([m for m in (primary_model_id, fallback_model_id) if m]))
+        async with httpx.AsyncClient(timeout=22.0) as client:
+            # Run all 3 Serverless v1.5.0+ models in PARALLEL (caste + dense honeybee + Varroa mite)
+            # and optionally the general-segmentation-api workflow when explicitly configured or Varroa-focused.
+            model_ids = list(
+                dict.fromkeys([m for m in (varroa_model_id, primary_model_id, fallback_model_id) if m])
+            )
             import asyncio as _asyncio
 
             async def _call_one(mid: str) -> Tuple[str, List[Dict[str, Any]], Optional[str]]:
@@ -749,7 +756,37 @@ async def _detect_with_roboflow_serverless(
                 preds = _extract_roboflow_predictions(resp.json())
                 return mid, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None
 
-            results = await _asyncio.gather(*[_call_one(mid) for mid in model_ids], return_exceptions=True)
+            async def _call_workflow(wf_path: str, wf_classes: str) -> Tuple[str, List[Dict[str, Any]], Optional[str]]:
+                url = f"https://serverless.roboflow.com/{wf_path}"
+                resp = await client.post(
+                    url,
+                    headers={
+                        "Content-Type": "application/json",
+                        "Authorization": f"Bearer {api_key}",
+                    },
+                    json={
+                        "inputs": {
+                            "image": {"type": "base64", "value": img_b64},
+                            "classes": wf_classes,
+                        }
+                    },
+                )
+                tag = f"workflow:{wf_path.split('/')[-1]}"
+                if resp.status_code != 200:
+                    err_msg = f"Roboflow ({tag}) HTTP {resp.status_code}"
+                    logger.warning("%s: %s", err_msg, resp.text[:240])
+                    return tag, [], err_msg
+                preds = _extract_roboflow_predictions(resp.json())
+                return tag, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None
+
+            tasks = [_call_one(mid) for mid in model_ids]
+            atype_lower = (analysis_type or "").strip().lower()
+            if workspace and workflow_id:
+                tasks.append(_call_workflow(f"{workspace}/workflows/{workflow_id}", classes_str))
+            elif varroa_workflow_path and any(k in atype_lower for k in ("varroa", "pest", "mite", "segment")):
+                tasks.append(_call_workflow(varroa_workflow_path, "bee, varroa mite"))
+
+            results = await _asyncio.gather(*tasks, return_exceptions=True)
             merged: List[Dict[str, Any]] = []
             used_models: List[str] = []
             last_err: Optional[str] = None
@@ -774,12 +811,17 @@ async def _detect_with_roboflow_serverless(
                 if dets:
                     used_models.append(mid)
                     for d in dets:
-                        if not any(_box_iou(d, ex) > 0.45 for ex in merged):
+                        is_mite = d.get("label") == "Varroa Mite"
+                        # Class-aware NMS: never let a bee box suppress a Varroa mite sitting on a bee!
+                        if not any(
+                            (ex.get("label") == "Varroa Mite") == is_mite and _box_iou(d, ex) > 0.45
+                            for ex in merged
+                        ):
                             d["id"] = len(merged) + 1
                             merged.append(d)
 
             if merged:
-                return merged[:120], f"roboflow:{'+'.join(used_models)}", None
+                return merged[:140], f"roboflow:{'+'.join(used_models)}", None
             return [], None, last_err
     except Exception as exc:
         err = f"Roboflow inference error: {exc}"
@@ -1170,31 +1212,70 @@ def register_image_edge_routes(app: FastAPI) -> None:
         image_size = _get_image_dimensions(image_bytes)
 
         import asyncio as _asyncio
-        rf_task = _detect_with_roboflow_serverless(image_bytes, image_size=image_size)
+        rf_task = _detect_with_roboflow_serverless(
+            image_bytes, image_size=image_size, analysis_type=analysis_type
+        )
         gm_task = _analyze_with_gemini_vision(image_bytes, mime_type, analysis_type=analysis_type)
         (rf_detections, rf_source, _rf_err), (gemini_parsed, used_model, gemini_err) = await _asyncio.gather(
             rf_task, gm_task
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
 
-        # If Roboflow returned real bounding-box detections, fuse them as authoritative localization + bee count
+        rf_varroa_dets = [d for d in rf_detections if d.get("label") == "Varroa Mite"]
+        rf_bee_dets = [d for d in rf_detections if d.get("label") != "Varroa Mite"]
+
+        # If Roboflow returned real bounding-box detections, fuse them as authoritative localization + bee/mite counts
         if rf_detections and not isinstance(gemini_parsed, dict):
             caste_counts: Dict[str, int] = {}
             for d in rf_detections:
                 caste_counts[d["label"]] = caste_counts.get(d["label"], 0) + 1
             caste_summary = ", ".join(f"{cnt} {lbl}" for lbl, cnt in caste_counts.items())
+            mite_cnt = len(rf_varroa_dets)
+            bee_cnt = len(rf_bee_dets)
+            mites_per_100 = round((mite_cnt / max(1, bee_cnt)) * 100.0, 2) if mite_cnt else 0.0
+            is_high_varroa = mite_cnt > 0 and (mites_per_100 >= 3.0 or mite_cnt >= 3)
+            pred_cls = (
+                "varroa_small_hive_beetles"
+                if is_high_varroa
+                else ("few_varroa_hive_beetles" if mite_cnt > 0 else "healthy")
+            )
+            h_status = "Critical" if is_high_varroa else ("Warning" if mite_cnt > 0 else "Healthy")
+            h_score = max(25, 88 - mite_cnt * 12) if mite_cnt > 0 else 88
             gemini_parsed = {
-                "bee_count": len(rf_detections),
-                "predicted_health_class": "healthy",
-                "health_status": "Healthy",
-                "health_score": 88,
+                "bee_count": bee_cnt,
+                "predicted_health_class": pred_cls,
+                "health_status": h_status,
+                "health_score": h_score,
                 "confidence": round(sum(d["confidence"] for d in rf_detections) / len(rf_detections), 3),
-                "health_probabilities": {"healthy": 0.88, "few_varroa_hive_beetles": 0.05, "varroa_small_hive_beetles": 0.02, "ant_problems": 0.02, "hive_being_robbed": 0.02, "missing_queen": 0.01},
-                "disease_indicators": [],
+                "health_probabilities": (
+                    {"varroa_small_hive_beetles": 0.72, "few_varroa_hive_beetles": 0.18, "healthy": 0.06, "ant_problems": 0.02, "hive_being_robbed": 0.01, "missing_queen": 0.01}
+                    if is_high_varroa
+                    else (
+                        {"few_varroa_hive_beetles": 0.65, "varroa_small_hive_beetles": 0.18, "healthy": 0.12, "ant_problems": 0.02, "hive_being_robbed": 0.02, "missing_queen": 0.01}
+                        if mite_cnt > 0
+                        else {"healthy": 0.88, "few_varroa_hive_beetles": 0.05, "varroa_small_hive_beetles": 0.02, "ant_problems": 0.02, "hive_being_robbed": 0.02, "missing_queen": 0.01}
+                    )
+                ),
+                "disease_indicators": (
+                    [
+                        {
+                            "disease": "Varroa destructor (Visible Mites)",
+                            "probability": round(max(d["confidence"] for d in rf_varroa_dets), 3),
+                            "affected_bees": [d["id"] for d in rf_varroa_dets],
+                            "severity": "Critical" if is_high_varroa else "Medium",
+                        }
+                    ]
+                    if mite_cnt > 0
+                    else []
+                ),
                 "detections": [],
                 "recommendations": [
-                    f"[Visual Findings]: Roboflow bee detector ({rf_source}) localized {len(rf_detections)} targets ({caste_summary}).",
-                    "[Varroa & IPM Protocol]: Perform a confirmatory 300-bee alcohol/soap wash (<2% low, 2-3% caution, >3% treatment required; COLOSS BEEBOOK).",
+                    f"[Visual Findings]: Roboflow ensemble ({rf_source}) localized {bee_cnt} bees and {mite_cnt} Varroa mites ({caste_summary}).",
+                    (
+                        f"[Varroa & IPM Protocol]: {mite_cnt} visible Varroa mite(s) detected (~{mites_per_100}% visible rate across {max(1, bee_cnt)} bees). Perform an immediate 300-bee alcohol/soap wash (<2% low, 2-3% caution, >3% treatment required; COLOSS BEEBOOK) and plan organic oxalic/formic IPM."
+                        if mite_cnt > 0
+                        else "[Varroa & IPM Protocol]: 0 visible mites flagged in this frame. Still perform a confirmatory 300-bee alcohol/soap wash (<2% low, 2-3% caution, >3% treatment required; COLOSS BEEBOOK)."
+                    ),
                     "[East African Biosecurity]: Inspect A. m. scutellata hives early morning (06:30-09:00) and maintain shaded water floats within 30 m.",
                 ],
             }
@@ -1212,11 +1293,32 @@ def register_image_edge_routes(app: FastAPI) -> None:
             image_size=image_size,
         )
         if rf_detections and isinstance(response_payload.get("results"), dict):
-            response_payload["results"]["detections"] = rf_detections
-            response_payload["results"]["bee_count"] = max(
-                int(response_payload["results"].get("bee_count") or 0),
-                len(rf_detections),
+            res_obj = response_payload["results"]
+            res_obj["detections"] = rf_detections
+            res_obj["bee_count"] = max(
+                int(res_obj.get("bee_count") or 0),
+                len(rf_bee_dets),
             )
+            if rf_varroa_dets:
+                mite_cnt = len(rf_varroa_dets)
+                bee_cnt = max(1, int(res_obj["bee_count"]))
+                mites_per_100 = round((mite_cnt / bee_cnt) * 100.0, 2)
+                res_obj["varroa_count"] = mite_cnt
+                res_obj["varroa_rate_pct"] = mites_per_100
+                indicators = list(res_obj.get("disease_indicators") or [])
+                if not any("varroa" in str(ind.get("disease", "")).lower() for ind in indicators):
+                    indicators.insert(
+                        0,
+                        {
+                            "disease": "Varroa destructor (Visible Mites)",
+                            "probability": round(max(d["confidence"] for d in rf_varroa_dets), 3),
+                            "affected_bees": [d["id"] for d in rf_varroa_dets],
+                            "severity": "Critical" if (mites_per_100 >= 3.0 or mite_cnt >= 3) else "Medium",
+                        },
+                    )
+                    res_obj["disease_indicators"] = indicators
+                if res_obj.get("health_status") == "Healthy":
+                    res_obj["health_status"] = "Critical" if (mites_per_100 >= 3.0 or mite_cnt >= 3) else "Warning"
         res = response_payload["results"]
         _RECENT_ANALYSES.insert(
             0,

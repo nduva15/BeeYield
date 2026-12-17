@@ -51,6 +51,10 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
     assert body["beehealth_6class_training"]["cv_metrics"]["min_class_f1"] >= 0.85
     assert body["verified_cv_metrics"]["accuracy"] >= 0.95
     assert body["roboflow_model_id"] == "honey-bee-detection-model-zgjnb/2"
+    assert body["roboflow_varroa_model_id"] == "varroa-mite-detec/5"
+    assert "varroa-mite-detec/5" in body["roboflow_models"]
+    assert "honey_bees_dataset/5" in body["roboflow_models"]
+    assert body["roboflow_segmentation_workflow"] == "timothy-mathuva/workflows/general-segmentation-api"
     assert body["roboflow_kenya_distill"]["bee_crops_trained"] >= 400
     assert body["roboflow_kenya_distill"]["cv_metrics"]["bee_detection_f1"] >= 0.80
 
@@ -70,13 +74,14 @@ def test_roboflow_serverless_workflow_prediction_parser() -> None:
                         {"x": 200, "y": 150, "width": 80, "height": 60, "confidence": 0.92, "class": "pollenbee"},
                         {"x": 450, "y": 300, "width": 110, "height": 70, "confidence": 0.88, "class": "queen"},
                         {"x": 120, "y": 400, "width": 64, "height": 48, "confidence": 0.81, "class": "drone"},
+                        {"x": 208, "y": 152, "width": 14, "height": 12, "confidence": 0.79, "class": "varroa mite"},
                     ],
                 }
             }
         ]
     }
     preds = _extract_roboflow_predictions(sample_workflow_response)
-    assert len(preds) == 3
+    assert len(preds) == 4
     dets = _convert_roboflow_predictions_to_detections(preds, image_size=(800, 600))
-    assert [d["label"] for d in dets] == ["Pollen Bee", "Queen Bee", "Drone Bee"]
+    assert [d["label"] for d in dets] == ["Pollen Bee", "Queen Bee", "Drone Bee", "Varroa Mite"]
     assert dets[0]["bbox"] == {"x": 160, "y": 120, "width": 80, "height": 60}
