@@ -1435,7 +1435,12 @@ const AdminDashboard: React.FC = () => {
                         </div>
 
                         <TabsContent value="ceba-ai" className="space-y-5">
-                            <AdminDailyDataPointsPanel />
+                            <AdminDailyDataPointsPanel
+                                registeredUsers={systemUsers}
+                                farmers={farmers}
+                                apiaries={apiaries}
+                                hives={hives}
+                            />
                             <AdminCebaAITab
                                 orders={orders}
                                 contacts={contacts}
@@ -1465,7 +1470,12 @@ const AdminDashboard: React.FC = () => {
                                     </div>
                                 }
                             />
-                            <AdminDailyDataPointsPanel />
+                            <AdminDailyDataPointsPanel
+                                registeredUsers={systemUsers}
+                                farmers={farmers}
+                                apiaries={apiaries}
+                                hives={hives}
+                            />
 
                             {/* Primary KPI Strip */}
                             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3.5">

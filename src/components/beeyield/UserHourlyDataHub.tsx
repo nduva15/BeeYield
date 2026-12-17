@@ -117,33 +117,39 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     };
   }, [latitude, longitude]);
 
-  // Automatically record per-user hourly data points, daily report, notification & CEBA AI training
+  // Automatically record per-user, per-hive hourly data points, daily report, notification & CEBA AI training
+  // and keep them automatically updated every 15 minutes while the user is in the dashboard.
   useEffect(() => {
     if (!weather) return;
     let cancelled = false;
-    setSyncing(true);
-    syncUserHourlyDataPointsAndTrainCeba({
-      userId: effectiveUserId,
-      userEmail: effectiveEmail,
-      apiaryId,
-      apiaryName,
-      latitude,
-      longitude,
-      hives,
-      weather,
-      forage,
-    })
-      .then(({ hourlyPoints: pts, cebaQueued }) => {
-        if (cancelled) return;
-        setHourlyPoints(pts);
-        setCebaCount(cebaQueued);
-        setDailyReports(getStoredUserDailyReports(effectiveUserId));
+    const runSync = () => {
+      setSyncing(true);
+      syncUserHourlyDataPointsAndTrainCeba({
+        userId: effectiveUserId,
+        userEmail: effectiveEmail,
+        apiaryId,
+        apiaryName,
+        latitude,
+        longitude,
+        hives,
+        weather,
+        forage,
       })
-      .finally(() => {
-        if (!cancelled) setSyncing(false);
-      });
+        .then(({ hourlyPoints: pts, cebaQueued }) => {
+          if (cancelled) return;
+          setHourlyPoints(pts);
+          setCebaCount(cebaQueued);
+          setDailyReports(getStoredUserDailyReports(effectiveUserId));
+        })
+        .finally(() => {
+          if (!cancelled) setSyncing(false);
+        });
+    };
+    runSync();
+    const intervalId = setInterval(runSync, 15 * 60 * 1000);
     return () => {
       cancelled = true;
+      clearInterval(intervalId);
     };
   }, [effectiveUserId, effectiveEmail, apiaryId, apiaryName, latitude, longitude, hives, weather, forage]);
 
