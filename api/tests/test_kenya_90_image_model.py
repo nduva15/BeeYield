@@ -51,6 +51,8 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
     assert body["beehealth_6class_training"]["cv_metrics"]["min_class_f1"] >= 0.85
     assert body["verified_cv_metrics"]["accuracy"] >= 0.95
     assert body["roboflow_model_id"] == "honey-bee-detection-model-zgjnb/2"
+    assert body["roboflow_kenya_distill"]["bee_crops_trained"] >= 400
+    assert body["roboflow_kenya_distill"]["cv_metrics"]["bee_detection_f1"] >= 0.80
 
 
 def test_roboflow_serverless_workflow_prediction_parser() -> None:

@@ -107,6 +107,25 @@ MULTILABEL_PATHOLOGY_CLASSES: List[str] = [
 _RECENT_ANALYSES: List[Dict[str, Any]] = []
 _KENYA_90_MODEL_CACHE: Optional[Dict[str, Any]] = None
 _BEEHEALTH_6CLASS_MODEL_CACHE: Optional[Dict[str, Any]] = None
+_ROBOFLOW_DISTILL_MODEL_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _load_roboflow_distill_model() -> Optional[Dict[str, Any]]:
+    """Load the Roboflow Teacher-Student distilled Kenyan bee detector weights (70 KB JSON)."""
+    global _ROBOFLOW_DISTILL_MODEL_CACHE
+    if _ROBOFLOW_DISTILL_MODEL_CACHE is not None:
+        return _ROBOFLOW_DISTILL_MODEL_CACHE
+    model_path = Path(__file__).resolve().parent / "_roboflow_kenya_distill_model.json"
+    if not model_path.exists():
+        return None
+    try:
+        data = json.loads(model_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("bee_crops_trained"):
+            _ROBOFLOW_DISTILL_MODEL_CACHE = data
+            return data
+    except Exception as exc:
+        logger.warning("Could not load Roboflow distilled model %s: %s", model_path, exc)
+    return None
 
 
 def _load_beehealth_6class_model() -> Optional[Dict[str, Any]]:
@@ -247,6 +266,7 @@ def _load_beehealth_status() -> Dict[str, Any]:
 
     kenya_model = _load_kenya_90_model()
     mlp_model = _load_beehealth_6class_model()
+    rf_distill = _load_roboflow_distill_model()
     if mlp_model and verified_cv_metrics is None:
         verified_cv_metrics = mlp_model.get("cv_metrics")
     if mlp_model and not backbone:
@@ -322,6 +342,19 @@ def _load_beehealth_status() -> Dict[str, Any]:
             else None
         ),
         "kenya_local_training": kenya_summary,
+        "roboflow_kenya_distill": (
+            {
+                "model_version": rf_distill.get("model_version"),
+                "trained_at": rf_distill.get("trained_at"),
+                "teacher_models": rf_distill.get("teacher_models"),
+                "bee_crops_trained": rf_distill.get("bee_crops_trained"),
+                "background_crops_trained": rf_distill.get("background_crops_trained"),
+                "teacher_class_counts": rf_distill.get("teacher_class_counts"),
+                "cv_metrics": rf_distill.get("cv_metrics"),
+            }
+            if rf_distill
+            else None
+        ),
         "prd_targets": {
             "weighted_f1": 0.97,
             "accuracy": 0.98,
@@ -694,11 +727,13 @@ async def _detect_with_roboflow_serverless(
                     if detections:
                         return detections, source_tag, None
 
-            # Direct Roboflow Serverless v1.5.0+ models (Authorization: Bearer header, never in URL)
-            # Tries primary (honey-bee-detection-model-zgjnb/2) then fallback (honey_bees_dataset/5)
-            last_err: Optional[str] = None
-            for mid in dict.fromkeys([m for m in (primary_model_id, fallback_model_id) if m]):
-                url = f"https://serverless.roboflow.com/{mid}"
+            # Run BOTH Roboflow Serverless v1.5.0+ models in PARALLEL (caste + dense honeybee)
+            # and merge their bounding boxes with IoU deduplication (prioritizing Queen/Drone/Pollen Bee!)
+            model_ids = list(dict.fromkeys([m for m in (primary_model_id, fallback_model_id) if m]))
+            import asyncio as _asyncio
+
+            async def _call_one(mid: str) -> Tuple[str, List[Dict[str, Any]], Optional[str]]:
+                url = f"https://serverless.roboflow.com/{mid}?confidence=20"
                 resp = await client.post(
                     url,
                     headers={
@@ -707,15 +742,44 @@ async def _detect_with_roboflow_serverless(
                     },
                     content=img_b64,
                 )
-                source_tag = f"roboflow:{mid}"
                 if resp.status_code != 200:
-                    last_err = f"Roboflow ({source_tag}) HTTP {resp.status_code}"
-                    logger.warning("%s: %s", last_err, resp.text[:240])
-                    continue
+                    err_msg = f"Roboflow ({mid}) HTTP {resp.status_code}"
+                    logger.warning("%s: %s", err_msg, resp.text[:240])
+                    return mid, [], err_msg
                 preds = _extract_roboflow_predictions(resp.json())
-                detections = _convert_roboflow_predictions_to_detections(preds, image_size=image_size)
-                if detections:
-                    return detections, source_tag, None
+                return mid, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None
+
+            results = await _asyncio.gather(*[_call_one(mid) for mid in model_ids], return_exceptions=True)
+            merged: List[Dict[str, Any]] = []
+            used_models: List[str] = []
+            last_err: Optional[str] = None
+
+            def _box_iou(a: Dict[str, Any], b: Dict[str, Any]) -> float:
+                ba, bb = a["bbox"], b["bbox"]
+                ax1, ay1, ax2, ay2 = ba["x"], ba["y"], ba["x"] + ba["width"], ba["y"] + ba["height"]
+                bx1, by1, bx2, by2 = bb["x"], bb["y"], bb["x"] + bb["width"], bb["y"] + bb["height"]
+                ix1, iy1, ix2, iy2 = max(ax1, bx1), max(ay1, by1), min(ax2, bx2), min(ay2, by2)
+                inter = max(0, ix2 - ix1) * max(0, iy2 - iy1)
+                if inter <= 0:
+                    return 0.0
+                return inter / float(max(1, ba["width"] * ba["height"] + bb["width"] * bb["height"] - inter))
+
+            for res in results:
+                if isinstance(res, Exception):
+                    last_err = str(res)
+                    continue
+                mid, dets, err_msg = res
+                if err_msg:
+                    last_err = err_msg
+                if dets:
+                    used_models.append(mid)
+                    for d in dets:
+                        if not any(_box_iou(d, ex) > 0.45 for ex in merged):
+                            d["id"] = len(merged) + 1
+                            merged.append(d)
+
+            if merged:
+                return merged[:120], f"roboflow:{'+'.join(used_models)}", None
             return [], None, last_err
     except Exception as exc:
         err = f"Roboflow inference error: {exc}"

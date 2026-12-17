@@ -1,0 +1,24 @@
+{
+  "model_version": "roboflow-kenya-distill-v1.0",
+  "trained_at": "2026-12-17T13:51:19.841966+00:00",
+  "teacher_models": [
+    "honey_bees_dataset/5",
+    "honey-bee-detection-model-zgjnb/2"
+  ],
+  "source_kenyan_images": 90,
+  "unique_kenyan_scenes": 16,
+  "bee_crops_trained": 454,
+  "background_crops_trained": 467,
+  "teacher_class_counts": {
+    "queen": 1,
+    "honeybee": 447,
+    "bee": 6
+  },
+  "feature_dims": 112,
+  "cv_folds": 5,
+  "cv_metrics": {
+    "accuracy": 0.8241,
+    "weighted_f1": 0.8241,
+    "bee_detection_f1": 0.8251
+  }
+}
