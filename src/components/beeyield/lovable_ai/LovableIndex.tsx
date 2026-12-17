@@ -468,7 +468,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
     let telemetryPrompt = "";
     try {
       telemetryContext = await getCebaTelemetryContext(user, profile);
-      telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext)}`;
+      telemetryPrompt = `\n\n${buildCebaContextPrompt(telemetryContext, text)}`;
     } catch (e) {
       console.warn("Failed to get Ceba telemetry context:", e);
     }
