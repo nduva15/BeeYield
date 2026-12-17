@@ -1067,9 +1067,17 @@ export async function fetchAdminDailyDataPointsSummary(): Promise<{
     }
   }
 
-  // 2. Backend live summary (already aggregates across apiaries & Supabase when configured)
+  // 2. Backend live summary (attaches verified admin JWT for sole-admin middleware)
   try {
-    const res = await fetch("/api/v1/admin/daily-datapoints-summary");
+    let authHeaders: Record<string, string> = {};
+    try {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const token = sessionData?.session?.access_token;
+      if (token) authHeaders = { Authorization: `Bearer ${token}` };
+    } catch {
+      // ignore session lookup errors
+    }
+    const res = await fetch("/api/v1/admin/daily-datapoints-summary", { headers: authHeaders });
     if (res.ok) {
       const json = await res.json();
       if (Array.isArray(json?.users)) {

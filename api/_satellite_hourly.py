@@ -904,7 +904,11 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         }
 
     @app.get("/api/v1/admin/daily-datapoints-summary")
-    async def get_admin_daily_datapoints_summary():
+    async def get_admin_daily_datapoints_summary(request: Request):
+        from api._admin_beeyield import _require_admin_user
+        _, err_resp = await _require_admin_user(request)
+        if err_resp is not None:
+            return err_resp
         summary = _compute_combined_daily_summary()
         return JSONResponse(
             content=summary,
@@ -1269,23 +1273,17 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         )
 
     @app.get("/api/v1/ceba/training/reports")
-    async def get_ceba_training_reports(email: str = ""):
+    async def get_ceba_training_reports(request: Request):
         """
         Return full CEBA AI Training Proof & Per-User Training Reports.
-        Explicitly grants access to timothynduva349@gmail.com and configured SUPER_ADMIN_EMAIL.
+        Strictly verified server-side via JWT for sole admin (timothynduva349@gmail.com).
+        Returns 404 Not Found for any unauthorized caller.
         """
-        allowed_emails = {
-            "timothynduva349@gmail.com",
-            (os.environ.get("SUPER_ADMIN_EMAIL") or os.environ.get("VITE_SUPER_ADMIN_EMAIL") or "").strip().lower(),
-        }
-        allowed_emails.discard("")
-        requester = (email or "").strip().lower()
-        if requester and requester not in allowed_emails:
-            return JSONResponse(
-                status_code=403,
-                content={"error": "Training reports are restricted to authorized administrators (timothynduva349@gmail.com)."},
-                headers={"Access-Control-Allow-Origin": "*"},
-            )
+        from api._admin_beeyield import _require_admin_user, _allowed_admin_emails
+        _, err_resp = await _require_admin_user(request)
+        if err_resp is not None:
+            return err_resp
+        allowed_emails = _allowed_admin_emails()
 
         summary = _compute_combined_daily_summary()
         user_reports: List[Dict[str, Any]] = []

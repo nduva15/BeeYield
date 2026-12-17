@@ -31,11 +31,13 @@ ADMIN_CORS_HEADERS: Dict[str, str] = {
     "Access-Control-Allow-Headers": "*",
 }
 
-DEFAULT_ADMIN_EMAILS = {
-    "timothynduva349@gmail.com",
-    "info@beeyield.com",
-    "admin@beeyield.com",
-}
+SOLE_ADMIN_EMAIL = (
+    os.environ.get("ADMIN_EMAIL")
+    or os.environ.get("SUPER_ADMIN_EMAIL")
+    or "timothynduva349@gmail.com"
+).strip().lower()
+
+DEFAULT_ADMIN_EMAILS = {SOLE_ADMIN_EMAIL}
 
 
 def _beeyield_url() -> str:
@@ -90,35 +92,42 @@ def _auth_project_candidates() -> List[Tuple[str, str]]:
 
 
 def _allowed_admin_emails() -> set[str]:
-    allowed = set(DEFAULT_ADMIN_EMAILS)
-    for env_key in ("SUPER_ADMIN_EMAIL", "ADMIN_EMAILS", "VITE_SUPER_ADMIN_EMAIL"):
-        raw = os.environ.get(env_key) or ""
-        for item in raw.split(","):
-            cleaned = item.strip().lower()
-            if cleaned:
-                allowed.add(cleaned)
-    return allowed
+    """Single-admin allowlist: only the sole verified admin email is permitted."""
+    sole = (
+        os.environ.get("ADMIN_EMAIL")
+        or os.environ.get("SUPER_ADMIN_EMAIL")
+        or "timothynduva349@gmail.com"
+    ).strip().lower()
+    return {sole} if sole else {"timothynduva349@gmail.com"}
+
+
+def _is_email_verified(user_data: Dict[str, Any]) -> bool:
+    return bool(
+        user_data.get("email_confirmed_at")
+        or user_data.get("confirmed_at")
+        or user_data.get("emailVerified") is True
+    )
 
 
 def _is_admin_user_payload(user_data: Dict[str, Any]) -> bool:
+    """
+    Strict single-admin check: NEVER trusts client-modifiable user_metadata/app_metadata roles.
+    Requires both a verified email and an exact match against the sole admin allowlist.
+    """
     email = str(user_data.get("email") or "").strip().lower()
-    if email and email in _allowed_admin_emails():
-        return True
-    user_meta = user_data.get("user_metadata") if isinstance(user_data.get("user_metadata"), dict) else {}
-    app_meta = user_data.get("app_metadata") if isinstance(user_data.get("app_metadata"), dict) else {}
-    for role_val in (user_meta.get("role"), app_meta.get("role"), user_data.get("role")):
-        if str(role_val or "").strip().lower() in {"admin", "super_admin", "staff"}:
-            return True
-    return False
+    if not email or not _is_email_verified(user_data):
+        return False
+    return email in _allowed_admin_emails()
 
 
 async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
     auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
     if not token:
+        # Return 404 to conceal the existence of admin API routes from unauthenticated callers
         return None, JSONResponse(
-            status_code=401,
-            content={"detail": "Admin authentication required"},
+            status_code=404,
+            content={"error": "Not found"},
             headers=ADMIN_CORS_HEADERS,
         )
 
@@ -135,8 +144,8 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
                         if _is_admin_user_payload(data):
                             return data, None
                         return None, JSONResponse(
-                            status_code=403,
-                            content={"detail": "Admin privileges required"},
+                            status_code=404,
+                            content={"error": "Not found"},
                             headers=ADMIN_CORS_HEADERS,
                         )
             except Exception as exc:
@@ -144,8 +153,8 @@ async def _require_admin_user(request: Request) -> Tuple[Optional[Dict[str, Any]
                 continue
 
     return None, JSONResponse(
-        status_code=401,
-        content={"detail": "Invalid or expired admin session"},
+        status_code=404,
+        content={"error": "Not found"},
         headers=ADMIN_CORS_HEADERS,
     )
 

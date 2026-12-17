@@ -10,6 +10,8 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
 import { canAccessCebaTrainingReports } from "@/config/constants";
+import { supabase } from "@/integrations/supabase/client";
+import { supabaseBeeYield, supabaseCEBA } from "@/lib/supabase";
 
 interface CebaUserTrainingReportRow {
   user_id: string;
@@ -63,8 +65,21 @@ export const CebaTrainingReportsPanel: React.FC<CebaTrainingReportsPanelProps> =
     setLoading(true);
     setError(null);
     try {
-      const q = email ? `?email=${encodeURIComponent(email)}` : "";
-      const res = await fetch(`/api/v1/ceba/training/reports${q}`);
+      let token = "";
+      for (const client of [supabaseCEBA, supabaseBeeYield, supabase]) {
+        try {
+          const { data } = await (client as any)?.auth?.getSession?.();
+          if (data?.session?.access_token) {
+            token = data.session.access_token;
+            break;
+          }
+        } catch {
+          // try next client
+        }
+      }
+      const res = await fetch("/api/v1/ceba/training/reports", {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
       if (!res.ok) {
         const j = await res.json().catch(() => ({}));
         throw new Error(j.error || `HTTP ${res.status}`);

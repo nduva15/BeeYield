@@ -1,15 +1,21 @@
 import React from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/contexts/AuthContext';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { isSoleAdminEmail } from '@/config/constants';
 import { isEmailVerifiedUser } from '@/lib/emailVerification';
+import NotFound from '@/pages/NotFound';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
     requireBeeYield?: boolean;
+    requireSoleAdmin?: boolean;
 }
 
-const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireBeeYield = false }) => {
+const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
+    children,
+    requireBeeYield = false,
+    requireSoleAdmin = false,
+}) => {
     const { user, loading, beeyieldUser, cebaUser } = useAuth();
     const location = useLocation();
 
@@ -21,17 +27,35 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireBeeYie
         );
     }
 
-    // Determine the relevant user for the current path
+    const path = location.pathname.toLowerCase();
+    const isAdminRoute =
+        requireSoleAdmin ||
+        path === '/admin' ||
+        path.startsWith('/admin/') ||
+        path === '/ceba' ||
+        path.startsWith('/ceba/');
+
+    // Layer 1 Admin Lockdown: render standard 404 Not Found (no redirect, no Access Denied leak)
+    // unless the authenticated, email-verified user matches the sole admin email.
+    if (isAdminRoute) {
+        const adminCandidate = cebaUser || beeyieldUser || user;
+        const isAuthorizedAdmin =
+            Boolean(adminCandidate) &&
+            isEmailVerifiedUser(adminCandidate) &&
+            isSoleAdminEmail(adminCandidate?.email);
+        if (!isAuthorizedAdmin) {
+            return <NotFound />;
+        }
+        return <>{children}</>;
+    }
+
+    // Determine the relevant user for non-admin protected paths
     let effectiveUser = user;
     let loginPath = '/login';
-    const path = location.pathname.toLowerCase();
 
     if (requireBeeYield || path.includes('beeyield') || path.startsWith('/assistant')) {
         effectiveUser = beeyieldUser || user;
         loginPath = '/beeyield-login';
-    } else if (path.includes('ceba') || path.startsWith('/admin')) {
-        effectiveUser = cebaUser;
-        loginPath = '/ceba/login';
     }
 
     if (!effectiveUser) {
@@ -48,7 +72,7 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, requireBeeYie
         const isBeeYieldActive =
             Boolean(effectiveUser) ||
             !!user?.user_metadata?.beeyield_active ||
-            ['timothynduva349@gmail.com', SUPER_ADMIN_EMAIL.toLowerCase()].includes(user?.email?.toLowerCase() || '') ||
+            isSoleAdminEmail(user?.email) ||
             !!beeyieldUser;
         if (!isBeeYieldActive) {
             return <Navigate to="/beeyield-login" replace />;

@@ -16,15 +16,14 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { isSoleAdminEmail } from '@/config/constants';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 
 import CebaLoginForm from '@/components/auth/ceba/CebaLoginForm';
 import { isEmailVerifiedUser } from '@/lib/emailVerification';
-import CebaRegisterForm from '@/components/auth/ceba/CebaRegisterForm';
 import CebaForgotPasswordForm from '@/components/auth/ceba/CebaForgotPasswordForm';
 
-type AuthMode = 'login' | 'register' | 'forgot-password';
+type AuthMode = 'login' | 'forgot-password';
 
 const AdminAuth = () => {
     const { user, cebaUser, loading, signOut } = useAuth();
@@ -36,9 +35,7 @@ const AdminAuth = () => {
 
     const redirectPath = searchParams.get('redirect') || '/admin';
 
-    const userRole = activeUser?.user_metadata?.role || 'user';
-    const isSuperAdminEmail = [SUPER_ADMIN_EMAIL.toLowerCase()].includes(activeUser?.email?.toLowerCase() || '');
-    const isAdmin = Boolean(activeUser) && isEmailVerifiedUser(activeUser) && (userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail);
+    const isAdmin = Boolean(activeUser) && isEmailVerifiedUser(activeUser) && isSoleAdminEmail(activeUser?.email);
     const justVerified = searchParams.get('verified') === '1';
     const verifyRequired = searchParams.get('verify_required') === '1';
 
@@ -176,18 +173,7 @@ const AdminAuth = () => {
                                 {authMode === 'login' && (
                                     <CebaLoginForm
                                         onSuccess={() => navigate(redirectPath, { replace: true })}
-                                        onSwitchToRegister={() => setAuthMode('register')}
                                         onForgotPassword={() => setAuthMode('forgot-password')}
-                                    />
-                                )}
-
-                                {authMode === 'register' && (
-                                    <CebaRegisterForm
-                                        onSuccess={() => {
-                                            toast.success("Request received", { description: "We will review your application soon." });
-                                            setAuthMode('login');
-                                        }}
-                                        onSwitchToLogin={() => setAuthMode('login')}
                                     />
                                 )}
 

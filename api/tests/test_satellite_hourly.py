@@ -87,21 +87,16 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
     assert rec["input"]["sensors_connected"] is False
     assert rec["output"]["flight_verdict"] == "optimal"
 
-    # Admin summary reflects user, exact daily total & queued points
-    r_admin = client.get("/api/v1/admin/daily-datapoints-summary")
-    assert r_admin.status_code == 200
-    adm = r_admin.json()
-    assert adm["total_users_reporting"] >= 1
-    assert adm["total_ceba_training_datapoints"] >= 1
-    assert adm["combined_daily_datapoints"] >= 40
-    assert any(u["user_email"] == "farmer@beeyield.com" for u in adm["users"])
+    # Admin summary without JWT MUST return 404 Not Found (concealing admin API routes)
+    r_admin_unauth = client.get("/api/v1/admin/daily-datapoints-summary")
+    assert r_admin_unauth.status_code == 404
 
     # Public combined daily data points endpoint (PII-free, linked to frontend)
     r_pub = client.get("/api/v1/public/daily-datapoints")
     assert r_pub.status_code == 200
     pub = r_pub.json()
-    assert pub["combined_daily_datapoints"] == adm["combined_daily_datapoints"]
-    assert pub["total_users_reporting"] == adm["total_users_reporting"]
+    assert pub["combined_daily_datapoints"] >= 40
+    assert pub["total_users_reporting"] >= 1
     assert pub["sensors_connected"] is False
     assert "users" not in pub
 
@@ -167,16 +162,30 @@ def test_per_hive_multiplication_for_184_hives() -> None:
     assert pub["combined_hive_hours"] >= 4416
     assert pub["combined_daily_datapoints"] >= 211968
 
-    # Training reports: timothynduva349@gmail.com authorized, random email blocked (403)
-    r_rep_ok = client.get("/api/v1/ceba/training/reports?email=timothynduva349@gmail.com")
-    assert r_rep_ok.status_code == 200
-    rep = r_rep_ok.json()
-    assert rep["status"] == "trained_and_active"
-    assert rep["total_hives_trained"] >= 184
-    assert rep["combined_daily_datapoints"] >= 211968
+    # Training reports without verified sole-admin JWT MUST return 404 Not Found
+    r_rep_unauth = client.get("/api/v1/ceba/training/reports")
+    assert r_rep_unauth.status_code == 404
 
-    r_rep_denied = client.get("/api/v1/ceba/training/reports?email=random@example.com")
-    assert r_rep_denied.status_code == 403
+    # Sole-admin payload verifier: rejects forged role metadata & unverified emails, accepts verified sole admin only
+    from api._admin_beeyield import _is_admin_user_payload
+    assert _is_admin_user_payload({
+        "email": "attacker@example.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+        "user_metadata": {"role": "admin"},
+        "app_metadata": {"role": "super_admin"},
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "info@beeyield.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "timothynduva349@gmail.com",
+        "email_confirmed_at": None,
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "timothynduva349@gmail.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+    }) is True
 
     # Per-user specific-day lookup strictly isolates to requested user_id
     r_day = client.get("/api/v1/ceba/user-day-datapoints?user_id=timothy-184&date=2026-12-17")
