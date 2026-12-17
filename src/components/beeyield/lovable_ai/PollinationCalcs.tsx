@@ -42,6 +42,7 @@ import {
 import { IoTColonyHealthStatusCard } from "@/components/beeyield/IoTColonyHealthStatusCard";
 import { computeFrameAccountingLedger } from "@/lib/pollinationCalculations";
 import { FrameAccountingLedgerCard } from "@/components/beeyield/FrameAccountingLedgerCard";
+import { CebaDataDrivenPollinationCard } from "@/components/beeyield/CebaDataDrivenPollinationCard";
 import {
   loadSharedPollinationContext,
   subscribePollinationContext,
@@ -546,6 +547,25 @@ In <=200 words give a strictly grounded tactical plan referencing ONLY these num
             )}
           </div>
         </div>
+
+        {/* CEBA AI Daily Data-Trained Pollination Calibration */}
+        <CebaDataDrivenPollinationCard
+          apiaryName={siteSnapshot?.locationName}
+          latitude={siteSnapshot?.latitude ?? null}
+          longitude={siteSnapshot?.longitude ?? null}
+          hivesCount={userRegistryHiveCount ?? currentHives}
+          cropName={cropId}
+          onApplyLiveCalibration={(prof) => {
+            setAmbientTempC(Math.round(prof.ambientTempC));
+            setWindKmh(Math.round(prof.windKmh));
+            setRelativeHumidityPct(Math.round(prof.relativeHumidityPct));
+            setCompetingFloraPct(Math.round(prof.derivedCompetingFloraPct));
+            toast.success(
+              `Applied today's trained daily data points (${Math.round(prof.ambientTempC)}°C, ${Math.round(prof.windKmh)} km/h wind, ${prof.derivedCompetingFloraPct}% competing flora from Sentinel-2 NDVI) to Pollination Calculators.`
+            );
+          }}
+          onAskCeba={onTabChange ? (prompt) => onTabChange("assistant", prompt) : undefined}
+        />
 
         {/* Precise Hive Placement Sync Banner (Removes 100%-Symmetry Assumption) */}
         {precisePlacement && precisePlacement.pads.length > 0 ? (

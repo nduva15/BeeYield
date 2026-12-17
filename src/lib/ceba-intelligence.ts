@@ -53,6 +53,7 @@ import {
   getCustomerForageZonesStorageKey,
   type SyncedForageZoneRecord,
 } from "@/lib/forage-zones-sync";
+import { buildCebaTrainedPollinationProfile } from "@/lib/ceba-daily-training-bridge";
 
 export interface HiveWeatherSummary {
   apiaryId: string;
@@ -875,7 +876,15 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext, query?: string
       iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
       iotDevicesSynced: ctx.syncedDevices.length,
     });
+    const dailyTrainedProfile = buildCebaTrainedPollinationProfile({
+      userId: user.id || user.email,
+      apiaryName: ctx.apiaries[0]?.name || firstWeather?.apiaryName,
+      latitude: firstWeather?.latitude ?? null,
+      longitude: firstWeather?.longitude ?? null,
+      hivesCount: ctx.hives.length,
+    });
     const pollinationLines = [
+      dailyTrainedProfile.cebaPromptBlock,
       `• **Healthy Bees = Healthy Pollination Gate**: ${healthGate.gradeLabel} | η_health=${healthGate.healthMultiplier} (${healthGate.effectiveForcePct}% effective pollination force) | Varroa Simulator Load: ${healthGate.varroaLoadPct}% (peak ${healthGate.varroaPeakPct}%) | FrameSense Brood: ${healthGate.frameSense.avgBroodAreaPct !== null ? `${healthGate.frameSense.avgBroodAreaPct}% (${healthGate.frameSense.inspectionCount} scans)` : "Pending scan"} | Synced IoT: ${healthGate.iotDevicesSynced}`,
       bloom
         ? `• **Linked Bloom Phenology**: ${bloom.cropName} | Stage: ${bloom.stageLabel} | Intensity: ${bloom.intensity}% | Region: ${bloom.region} | Window: ${bloom.bloomStart || "TBD"} -> Peak ${bloom.peakBloom || "TBD"} -> End ${bloom.bloomEnd || "TBD"} | Action: ${bloom.deploymentAction}`

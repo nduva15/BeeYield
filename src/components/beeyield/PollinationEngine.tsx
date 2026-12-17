@@ -88,6 +88,7 @@ Surrounding forage baseline: **${selectedFlorage.join(", ") || "Standard field m
 
 import React from 'react';
 import { DailyPollinationWeatherBanner } from './DailyPollinationWeatherBanner';
+import { CebaDataDrivenPollinationCard } from './CebaDataDrivenPollinationCard';
 import { useLiveWeather } from '@/services/weatherService';
 import {
   Binary,
@@ -1242,6 +1243,24 @@ Required sections:
           hives={apiaryHives as any}
           isLoading={livePlanWeatherLoading}
         />
+        <CebaDataDrivenPollinationCard
+          apiaryName={activeApiaryForWeather?.name || livePlanWeather?.locationName}
+          latitude={activeApiaryForWeather?.latitude ?? null}
+          longitude={activeApiaryForWeather?.longitude ?? null}
+          hivesCount={apiaryHives.length}
+          weather={livePlanWeather}
+          cropName={selectedCrop || florageCrop}
+          onApplyLiveCalibration={(prof) => {
+            const wf = Math.max(0.45, Math.min(1.0, Number((prof.optimalFlightHours / 7.5).toFixed(2))));
+            setWeatherFactor(wf);
+            setSchemeB((prev) => ({
+              ...prev,
+              hivesPerAcre: Number(Math.max(1, prev.hivesPerAcre * prof.hiveDensityMultiplier).toFixed(2)),
+            }));
+            toast.success(`Applied today's trained data points (${prof.hiveDensityMultiplier}× hive density, ${prof.optimalFlightHours}h flight) to Pollination Planning.`);
+          }}
+          onAskCeba={onTabChange ? (prompt) => onTabChange('ceba-ai', prompt) : undefined}
+        />
         {content}
       </motion.div>
     );
@@ -1290,6 +1309,26 @@ Required sections:
           locationLabel={activeApiaryForWeather?.name || livePlanWeather?.locationName}
           hives={apiaryHives as any}
           isLoading={livePlanWeatherLoading}
+          className="mb-4"
+        />
+
+        <CebaDataDrivenPollinationCard
+          apiaryName={activeApiaryForWeather?.name || livePlanWeather?.locationName}
+          latitude={activeApiaryForWeather?.latitude ?? null}
+          longitude={activeApiaryForWeather?.longitude ?? null}
+          hivesCount={apiaryHives.length}
+          weather={livePlanWeather}
+          cropName={selectedCrop || florageCrop}
+          onApplyLiveCalibration={(prof) => {
+            const wf = Math.max(0.45, Math.min(1.0, Number((prof.optimalFlightHours / 7.5).toFixed(2))));
+            setWeatherFactor(wf);
+            setSchemeB((prev) => ({
+              ...prev,
+              hivesPerAcre: Number(Math.max(1, prev.hivesPerAcre * prof.hiveDensityMultiplier).toFixed(2)),
+            }));
+            toast.success(`Applied today's trained data points (${prof.hiveDensityMultiplier}× hive density, ${prof.optimalFlightHours}h flight) to Pollination Planning.`);
+          }}
+          onAskCeba={onTabChange ? (prompt) => onTabChange('ceba-ai', prompt) : undefined}
           className="mb-6"
         />
 
