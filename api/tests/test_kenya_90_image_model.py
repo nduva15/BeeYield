@@ -50,3 +50,31 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
     assert body["beehealth_6class_training"]["cv_metrics"]["weighted_f1"] >= 0.95
     assert body["beehealth_6class_training"]["cv_metrics"]["min_class_f1"] >= 0.85
     assert body["verified_cv_metrics"]["accuracy"] >= 0.95
+    assert body["roboflow_model_id"] == "honey-bee-detection-model-zgjnb/2"
+
+
+def test_roboflow_serverless_workflow_prediction_parser() -> None:
+    from api._image_edge import (
+        _convert_roboflow_predictions_to_detections,
+        _extract_roboflow_predictions,
+    )
+
+    sample_workflow_response = {
+        "outputs": [
+            {
+                "predictions": {
+                    "image": {"width": 800, "height": 600},
+                    "predictions": [
+                        {"x": 200, "y": 150, "width": 80, "height": 60, "confidence": 0.92, "class": "pollenbee"},
+                        {"x": 450, "y": 300, "width": 110, "height": 70, "confidence": 0.88, "class": "queen"},
+                        {"x": 120, "y": 400, "width": 64, "height": 48, "confidence": 0.81, "class": "drone"},
+                    ],
+                }
+            }
+        ]
+    }
+    preds = _extract_roboflow_predictions(sample_workflow_response)
+    assert len(preds) == 3
+    dets = _convert_roboflow_predictions_to_detections(preds, image_size=(800, 600))
+    assert [d["label"] for d in dets] == ["Pollen Bee", "Queen Bee", "Drone Bee"]
+    assert dets[0]["bbox"] == {"x": 160, "y": 120, "width": 80, "height": 60}
