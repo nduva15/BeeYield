@@ -24,6 +24,7 @@ interface ChatHistoryProps {
   onSelect: (id: string) => void;
   onNew: () => void;
   onDelete: (id: string) => void;
+  onClearAll?: () => void;
   onRename: (id: string, newTitle: string) => void;
   isOpen: boolean;
   onClose: () => void;
@@ -36,6 +37,7 @@ export default function ChatHistory({
   onSelect,
   onNew,
   onDelete,
+  onClearAll,
   onRename,
   isOpen,
   onClose,
@@ -45,6 +47,7 @@ export default function ChatHistory({
   const [editTitle, setEditTitle] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<{ id: string; title: string } | null>(null);
+  const [clearAllConfirm, setClearAllConfirm] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -58,7 +61,7 @@ export default function ChatHistory({
       onClose();
     };
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && !deleteConfirm) {
+      if (e.key === "Escape" && !deleteConfirm && !clearAllConfirm) {
         onClose();
       }
     };
@@ -68,7 +71,7 @@ export default function ChatHistory({
       document.removeEventListener("pointerdown", handlePointerDown);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [isOpen, onClose, deleteConfirm]);
+  }, [isOpen, onClose, deleteConfirm, clearAllConfirm]);
 
   if (!isOpen) return null;
 
@@ -134,6 +137,17 @@ export default function ChatHistory({
         <div className="px-3.5 py-3 border-b border-border flex items-center justify-between gap-2 bg-muted/30">
           <h2 className="font-sans font-bold text-foreground text-xs sm:text-sm">Chat History</h2>
           <div className="flex items-center gap-1.5">
+            {onClearAll && conversations.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setClearAllConfirm(true)}
+                className="flex items-center gap-1 text-xs px-2 py-1 rounded-lg border border-destructive/30 text-destructive hover:bg-destructive/10 font-medium transition-all"
+                title="Clear all chats"
+              >
+                <Trash2 className="w-3 h-3" />
+                Clear
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
@@ -253,6 +267,30 @@ export default function ChatHistory({
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction onClick={confirmDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
               Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={clearAllConfirm} onOpenChange={(open) => !open && setClearAllConfirm(false)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Clear all Ceba AI chats?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This will permanently remove all {conversations.length} conversation{conversations.length === 1 ? "" : "s"} and their messages from your history. This action cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                setClearAllConfirm(false);
+                onClearAll?.();
+                onClose();
+              }}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Clear All
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

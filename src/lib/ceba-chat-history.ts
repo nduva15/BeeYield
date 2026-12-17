@@ -17,13 +17,24 @@ export interface CebaChatMessage {
 interface StoredHistory {
   conversations: CebaConversation[];
   messagesByConv: Record<string, CebaChatMessage[]>;
+  deletedIds?: string[];
+  clearedBefore?: string | null;
 }
 
 const STORAGE_PREFIX = "ceba_ai_history_v2_";
 const MAX_CONVERSATIONS = 50;
+const MAX_TOMBSTONES = 500;
 
 function getStorageKey(scopeKey: string): string {
   return `${STORAGE_PREFIX}${scopeKey || "guest"}`;
+}
+
+function getAllScopeKeys(userId?: string | null, deviceId?: string | null): string[] {
+  const keys = new Set<string>();
+  if (userId) keys.add(userId);
+  if (deviceId) keys.add(deviceId);
+  if (keys.size === 0) keys.add("guest");
+  return Array.from(keys);
 }
 
 function getActiveSupabase() {
@@ -32,11 +43,11 @@ function getActiveSupabase() {
 
 function readLocal(scopeKey: string): StoredHistory {
   if (typeof window === "undefined") {
-    return { conversations: [], messagesByConv: {} };
+    return { conversations: [], messagesByConv: {}, deletedIds: [], clearedBefore: null };
   }
   try {
     const raw = localStorage.getItem(getStorageKey(scopeKey));
-    if (!raw) return { conversations: [], messagesByConv: {} };
+    if (!raw) return { conversations: [], messagesByConv: {}, deletedIds: [], clearedBefore: null };
     const parsed = JSON.parse(raw);
     return {
       conversations: Array.isArray(parsed?.conversations) ? parsed.conversations : [],
@@ -44,16 +55,25 @@ function readLocal(scopeKey: string): StoredHistory {
         parsed?.messagesByConv && typeof parsed.messagesByConv === "object"
           ? parsed.messagesByConv
           : {},
+      deletedIds: Array.isArray(parsed?.deletedIds) ? parsed.deletedIds.map(String) : [],
+      clearedBefore: typeof parsed?.clearedBefore === "string" ? parsed.clearedBefore : null,
     };
   } catch {
-    return { conversations: [], messagesByConv: {} };
+    return { conversations: [], messagesByConv: {}, deletedIds: [], clearedBefore: null };
   }
 }
 
 function writeLocal(scopeKey: string, state: StoredHistory): void {
   if (typeof window === "undefined") return;
   try {
+    const deletedSet = new Set(state.deletedIds || []);
+    const clearedTs = state.clearedBefore ? new Date(state.clearedBefore).getTime() : 0;
     const trimmedConvs = [...state.conversations]
+      .filter((c) => {
+        if (!c?.id || deletedSet.has(c.id)) return false;
+        if (clearedTs > 0 && new Date(c.updated_at || 0).getTime() <= clearedTs) return false;
+        return true;
+      })
       .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
       .slice(0, MAX_CONVERSATIONS);
     const keepIds = new Set(trimmedConvs.map((c) => c.id));
@@ -61,9 +81,15 @@ function writeLocal(scopeKey: string, state: StoredHistory): void {
     for (const [cid, msgs] of Object.entries(state.messagesByConv)) {
       if (keepIds.has(cid)) trimmedMsgs[cid] = msgs;
     }
+    const trimmedDeleted = Array.from(deletedSet).slice(-MAX_TOMBSTONES);
     localStorage.setItem(
       getStorageKey(scopeKey),
-      JSON.stringify({ conversations: trimmedConvs, messagesByConv: trimmedMsgs }),
+      JSON.stringify({
+        conversations: trimmedConvs,
+        messagesByConv: trimmedMsgs,
+        deletedIds: trimmedDeleted,
+        clearedBefore: state.clearedBefore || null,
+      }),
     );
   } catch {
     // Ignore storage quota errors
@@ -76,14 +102,21 @@ export function getScopeKey(userId?: string | null, deviceId?: string | null): s
 
 export function readCachedConversations(userId?: string | null, deviceId?: string | null): CebaConversation[] {
   const local = readLocal(getScopeKey(userId, deviceId));
-  return [...local.conversations].sort(
-    (a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime(),
-  );
+  const deletedSet = new Set(local.deletedIds || []);
+  const clearedTs = local.clearedBefore ? new Date(local.clearedBefore).getTime() : 0;
+  return [...local.conversations]
+    .filter((c) => {
+      if (!c?.id || deletedSet.has(c.id)) return false;
+      if (clearedTs > 0 && new Date(c.updated_at || 0).getTime() <= clearedTs) return false;
+      return true;
+    })
+    .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime());
 }
 
 /**
  * Load conversations from both Supabase (scoped by user_id or device_id) and
- * per-user localStorage, merging by id with newest `updated_at` winning.
+ * per-user localStorage, merging by id with newest `updated_at` winning while
+ * strictly respecting local tombstones (`deletedIds` & `clearedBefore`).
  */
 export async function listCebaConversations(
   userId?: string | null,
@@ -91,10 +124,29 @@ export async function listCebaConversations(
 ): Promise<CebaConversation[]> {
   const scopeKey = getScopeKey(userId, deviceId);
   const local = readLocal(scopeKey);
+  const deletedSet = new Set<string>(local.deletedIds || []);
+  let clearedTs = local.clearedBefore ? new Date(local.clearedBefore).getTime() : 0;
+
+  // Also respect tombstones recorded on deviceId scope when signed in
+  for (const k of getAllScopeKeys(userId, deviceId)) {
+    if (k === scopeKey) continue;
+    const other = readLocal(k);
+    for (const did of other.deletedIds || []) deletedSet.add(did);
+    if (other.clearedBefore) {
+      clearedTs = Math.max(clearedTs, new Date(other.clearedBefore).getTime());
+    }
+  }
+
+  const isSuppressed = (id: string, updatedAt?: string): boolean => {
+    if (deletedSet.has(id)) return true;
+    if (clearedTs > 0 && new Date(updatedAt || 0).getTime() <= clearedTs) return true;
+    return false;
+  };
+
   const merged = new Map<string, CebaConversation>();
 
   for (const c of local.conversations) {
-    if (c?.id) merged.set(c.id, c);
+    if (c?.id && !isSuppressed(c.id, c.updated_at)) merged.set(c.id, c);
   }
 
   const sb = getActiveSupabase();
@@ -126,12 +178,15 @@ export async function listCebaConversations(
       if (Array.isArray(rows)) {
         for (const r of rows) {
           if (!r?.id) continue;
-          const existing = merged.get(r.id);
-          const remoteTs = new Date(r.updated_at || 0).getTime();
+          const rid = String(r.id);
+          const rUpdated = r.updated_at || new Date(0).toISOString();
+          if (isSuppressed(rid, rUpdated)) continue;
+          const existing = merged.get(rid);
+          const remoteTs = new Date(rUpdated).getTime();
           const localTs = existing ? new Date(existing.updated_at || 0).getTime() : -1;
           if (!existing || remoteTs >= localTs) {
-            merged.set(r.id, {
-              id: String(r.id),
+            merged.set(rid, {
+              id: rid,
               title: String(r.title || "Untitled chat"),
               updated_at: r.updated_at || new Date().toISOString(),
             });
@@ -147,7 +202,12 @@ export async function listCebaConversations(
     .sort((a, b) => new Date(b.updated_at).getTime() - new Date(a.updated_at).getTime())
     .slice(0, MAX_CONVERSATIONS);
 
-  writeLocal(scopeKey, { ...local, conversations: sorted });
+  writeLocal(scopeKey, {
+    ...local,
+    conversations: sorted,
+    deletedIds: Array.from(deletedSet),
+    clearedBefore: clearedTs > 0 ? new Date(clearedTs).toISOString() : local.clearedBefore || null,
+  });
   return sorted;
 }
 
@@ -312,19 +372,68 @@ export async function deleteCebaConversation(
   userId?: string | null,
   deviceId?: string | null,
 ): Promise<void> {
-  const scopeKey = getScopeKey(userId, deviceId);
-  const local = readLocal(scopeKey);
-  local.conversations = local.conversations.filter((c) => c.id !== conversationId);
-  delete local.messagesByConv[conversationId];
-  writeLocal(scopeKey, local);
+  // Remove from every local scope and record a tombstone so remote rows never resurrect it
+  for (const key of getAllScopeKeys(userId, deviceId)) {
+    const local = readLocal(key);
+    const deletedSet = new Set(local.deletedIds || []);
+    deletedSet.add(conversationId);
+    local.deletedIds = Array.from(deletedSet);
+    local.conversations = local.conversations.filter((c) => c.id !== conversationId);
+    delete local.messagesByConv[conversationId];
+    writeLocal(key, local);
+  }
 
-  const sb = getActiveSupabase();
-  if (sb) {
+  const clients = [supabaseBeeYield, supabase].filter((c, i, arr) => Boolean(c) && arr.indexOf(c) === i);
+  for (const sb of clients) {
     try {
       await (sb as any).from("chat_messages").delete().eq("conversation_id", conversationId);
       await (sb as any).from("conversations").delete().eq("id", conversationId);
     } catch {
-      // Non-blocking
+      // Tombstone guarantees deleted chat never reappears even if remote RLS rejects delete
+    }
+  }
+}
+
+export async function clearAllCebaConversations(
+  userId?: string | null,
+  deviceId?: string | null,
+): Promise<void> {
+  const clearedAt = new Date().toISOString();
+  const idsToDelete = new Set<string>();
+
+  for (const key of getAllScopeKeys(userId, deviceId)) {
+    const local = readLocal(key);
+    const deletedSet = new Set(local.deletedIds || []);
+    for (const c of local.conversations) {
+      if (c?.id) {
+        deletedSet.add(c.id);
+        idsToDelete.add(c.id);
+      }
+    }
+    writeLocal(key, {
+      conversations: [],
+      messagesByConv: {},
+      deletedIds: Array.from(deletedSet),
+      clearedBefore: clearedAt,
+    });
+  }
+
+  const clients = [supabaseBeeYield, supabase].filter((c, i, arr) => Boolean(c) && arr.indexOf(c) === i);
+  const idList = Array.from(idsToDelete);
+  for (const sb of clients) {
+    try {
+      if (idList.length > 0) {
+        await (sb as any).from("chat_messages").delete().in("conversation_id", idList);
+        await (sb as any).from("conversations").delete().in("id", idList);
+      }
+      if (userId) {
+        await (sb as any).from("conversations").delete().eq("user_id", userId);
+      }
+      if (deviceId) {
+        await (sb as any).from("conversations").delete().eq("device_id", deviceId);
+      }
+    } catch {
+      // Tombstones + clearedBefore ensure cleared history stays completely gone
     }
   }
 }

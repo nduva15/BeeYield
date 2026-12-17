@@ -70,6 +70,7 @@ import {
   saveCebaMessage,
   renameCebaConversation,
   deleteCebaConversation,
+  clearAllCebaConversations,
   readCachedConversations,
 } from "@/lib/ceba-chat-history";
 import ChatHistory, { type Conversation } from "./ChatHistory";
@@ -567,10 +568,17 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
   };
 
   const handleDeleteConversation = async (id: string) => {
-    await deleteCebaConversation(id, user?.id, deviceId);
     if (conversationId === id) resetChat();
     setConversations((prev) => prev.filter((c) => c.id !== id));
-    void loadConversations();
+    await deleteCebaConversation(id, user?.id, deviceId);
+    toast.success("Chat deleted");
+  };
+
+  const handleClearAllConversations = async () => {
+    resetChat();
+    setConversations([]);
+    await clearAllCebaConversations(user?.id, deviceId);
+    toast.success("All Ceba AI chats cleared");
   };
 
   const handleRenameConversation = async (id: string, newTitle: string) => {
@@ -734,6 +742,7 @@ export default function Index({ embedded = false, initialMessage, onInitialMessa
                   setHistoryOpen(false);
                 }}
                 onDelete={handleDeleteConversation}
+                onClearAll={handleClearAllConversations}
                 onRename={handleRenameConversation}
                 isOpen={historyOpen}
                 onClose={() => setHistoryOpen(false)}
