@@ -21,13 +21,39 @@ export interface LiveDailyDataPointsState {
  * (PollinationServices, OurStory, Impact, Team) directly to the combined
  * all-users daily data points total reported in AdminDashboard & /api/v1/public/daily-datapoints.
  */
+const PUBLIC_DP_CACHE_KEY = "beeyield_public_daily_dp_v1";
+
+function readCachedPublicDaily(): PublicDailyDataPointsSummary | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = sessionStorage.getItem(PUBLIC_DP_CACHE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed.combined_daily_datapoints === "number") {
+      return parsed as PublicDailyDataPointsSummary;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export function useLiveDailyDataPoints(): LiveDailyDataPointsState {
-  const [summary, setSummary] = useState<PublicDailyDataPointsSummary | null>(null);
+  const [summary, setSummary] = useState<PublicDailyDataPointsSummary | null>(() =>
+    readCachedPublicDaily()
+  );
 
   const load = useCallback(async () => {
     try {
       const data = await fetchPublicDailyDataPoints();
       setSummary(data);
+      if (typeof window !== "undefined" && data.combined_daily_datapoints > 0) {
+        try {
+          sessionStorage.setItem(PUBLIC_DP_CACHE_KEY, JSON.stringify(data));
+        } catch {
+          // ignore
+        }
+      }
     } catch {
       // keep previous summary
     }

@@ -175,6 +175,15 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     [hourlyPoints, activeHiveId]
   );
 
+  // O(N) pre-indexed daily point total per hive so rendering 20+ hive pills is O(1) per pill
+  const hiveDailyTotalsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const pt of hourlyPoints) {
+      map.set(pt.hive_id, (map.get(pt.hive_id) || 0) + (pt.measured_variables_count || 0));
+    }
+    return map;
+  }, [hourlyPoints]);
+
   const filteredHourly = useMemo(() => {
     if (hourlyFilter === "optimal") return visibleHourly.filter((p) => p.flight_verdict === "optimal");
     if (hourlyFilter === "risk") return visibleHourly.filter((p) => p.flight_verdict === "restricted" || p.flight_verdict === "moderate");
@@ -426,9 +435,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           </span>
           {hiveChoices.slice(0, 20).map((h) => {
             const selected = h.id === activeHiveId;
-            const hivePtsTotal = hourlyPoints
-              .filter((p) => p.hive_id === h.id)
-              .reduce((acc, p) => acc + (p.measured_variables_count || 0), 0);
+            const hivePtsTotal = hiveDailyTotalsMap.get(h.id) || 0;
             return (
               <button
                 key={h.id}

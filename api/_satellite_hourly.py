@@ -507,8 +507,6 @@ def _fetch_osm_forage_ring(lat: float, lon: float, radius_m: int = 1500) -> Dict
     data = urllib.parse.urlencode({"data": query}).encode("utf-8")
     endpoints = [
         "https://overpass-api.de/api/interpreter",
-        "https://overpass.kumi.systems/api/interpreter",
-        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     ]
     features: List[Dict[str, Any]] = []
     counts = {"crop": 0, "forage_meadow": 0, "woodland": 0, "water": 0}
@@ -524,7 +522,7 @@ def _fetch_osm_forage_ring(lat: float, lon: float, radius_m: int = 1500) -> Dict
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=6) as resp:
+            with urllib.request.urlopen(req, timeout=2.5) as resp:
                 raw = json.loads(resp.read().decode("utf-8"))
             break
         except Exception as exc:
@@ -593,16 +591,25 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
         if cached and (now - cached["ts"]) < _FORAGE_CACHE_TTL_S:
             return JSONResponse(
                 content=cached["data"],
-                headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=900"},
+                headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
             )
 
         with ThreadPoolExecutor(max_workers=3) as pool:
             f_osm = pool.submit(_fetch_osm_forage_ring, lat_r, lon_r, 1500)
             f_sat = pool.submit(_fetch_cdse_sentinel2_stats, lat_r, lon_r)
             f_heat = pool.submit(_fetch_open_meteo_spatial_heatmap, lat_r, lon_r)
-            osm = f_osm.result()
             sat = f_sat.result()
             spatial_heatmap = f_heat.result()
+            try:
+                osm = f_osm.result(timeout=2.8)
+            except Exception:
+                osm = {
+                    "osm_status": "unavailable",
+                    "features": [],
+                    "counts": {"crop": 0, "forage_meadow": 0, "woodland": 0, "water": 0},
+                    "cropland_share_pct": None,
+                    "woodland_forage_pct": None,
+                }
 
         payload = {
             "latitude": lat_r,
@@ -627,7 +634,7 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
 
         return JSONResponse(
             content=payload,
-            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=900"},
+            headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=1800, stale-while-revalidate=3600"},
         )
 
     @app.post("/api/v1/ceba/training/ingest")
