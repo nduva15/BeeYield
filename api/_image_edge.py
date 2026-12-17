@@ -573,6 +573,8 @@ async def _analyze_with_gemini_vision(
 
 _ROBOFLOW_LABEL_MAP: Dict[str, str] = {
     "bee": "Healthy Bee",
+    "honeybee": "Healthy Bee",
+    "honey_bee": "Healthy Bee",
     "worker": "Healthy Bee",
     "worker_bee": "Healthy Bee",
     "drone": "Drone Bee",
@@ -663,8 +665,9 @@ async def _detect_with_roboflow_serverless(
 
     workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or "").strip()
     workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or "").strip()
-    model_id = (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip()
-    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "drone, bee, pollenbee, queen").strip()
+    primary_model_id = (os.environ.get("ROBOFLOW_MODEL_ID") or "honey-bee-detection-model-zgjnb/2").strip()
+    fallback_model_id = (os.environ.get("ROBOFLOW_FALLBACK_MODEL_ID") or "honey_bees_dataset/5").strip()
+    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "drone, bee, pollenbee, queen, Honeybee").strip()
     img_b64 = base64.b64encode(image_bytes).decode("ascii")
 
     try:
@@ -685,25 +688,35 @@ async def _detect_with_roboflow_serverless(
                     },
                 )
                 source_tag = f"roboflow-workflow:{workflow_id}"
-            else:
-                url = f"https://detect.roboflow.com/{model_id}"
+                if resp.status_code == 200:
+                    preds = _extract_roboflow_predictions(resp.json())
+                    detections = _convert_roboflow_predictions_to_detections(preds, image_size=image_size)
+                    if detections:
+                        return detections, source_tag, None
+
+            # Direct Roboflow Serverless v1.5.0+ models (Authorization: Bearer header, never in URL)
+            # Tries primary (honey-bee-detection-model-zgjnb/2) then fallback (honey_bees_dataset/5)
+            last_err: Optional[str] = None
+            for mid in dict.fromkeys([m for m in (primary_model_id, fallback_model_id) if m]):
+                url = f"https://serverless.roboflow.com/{mid}"
                 resp = await client.post(
                     url,
-                    params={"api_key": api_key, "confidence": 30},
-                    headers={"Content-Type": "application/x-www-form-urlencoded"},
+                    headers={
+                        "Authorization": f"Bearer {api_key}",
+                        "Content-Type": "application/x-www-form-urlencoded",
+                    },
                     content=img_b64,
                 )
-                source_tag = f"roboflow:{model_id}"
-
-            if resp.status_code != 200:
-                err = f"Roboflow ({source_tag}) HTTP {resp.status_code}"
-                logger.warning("%s: %s", err, resp.text[:240])
-                return [], None, err
-
-            raw_json = resp.json()
-            preds = _extract_roboflow_predictions(raw_json)
-            detections = _convert_roboflow_predictions_to_detections(preds, image_size=image_size)
-            return detections, source_tag, None
+                source_tag = f"roboflow:{mid}"
+                if resp.status_code != 200:
+                    last_err = f"Roboflow ({source_tag}) HTTP {resp.status_code}"
+                    logger.warning("%s: %s", last_err, resp.text[:240])
+                    continue
+                preds = _extract_roboflow_predictions(resp.json())
+                detections = _convert_roboflow_predictions_to_detections(preds, image_size=image_size)
+                if detections:
+                    return detections, source_tag, None
+            return [], None, last_err
     except Exception as exc:
         err = f"Roboflow inference error: {exc}"
         logger.warning("%s", err)
