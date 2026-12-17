@@ -13,6 +13,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { type LiveWeatherData } from "@/services/weatherService";
 import { CEBA_NOTIS_EVENT, type CebaNotification } from "@/services/cebaDailyBriefingService";
+import { computeRealisticFlightEnvelope } from "@/lib/flightAnomalyEngine";
 
 export interface ForageMapFeature {
   id: string;
@@ -127,9 +128,15 @@ export interface HourlyHiveDataPoint {
   satellite_scene_date: string | null;
   ndvi_core_250m: number | null;
   ndvi_forage_1500m: number | null;
+  ndvi_delta_14d: number | null;
+  evi_forage_1500m: number | null;
   ndmi_canopy_moisture: number | null;
+  ndwi_surface_water: number | null;
   cropland_share_pct: number | null;
   woodland_forage_pct: number | null;
+  mapped_forage_features: number;
+  flight_efficiency_pct: number;
+  effective_forage_radius_m: number;
   flight_verdict: "optimal" | "moderate" | "restricted" | "night";
   plain_advice: string;
   sensors_connected: false;
@@ -273,35 +280,87 @@ export async function fetchHiveSatelliteForage(
   };
 }
 
-function evaluateHourlyFlight(
-  tempC: number,
-  windKph: number,
-  precipMm: number,
-  isDay: boolean,
-  vpdKpa: number | null
-): { verdict: "optimal" | "moderate" | "restricted" | "night"; advice: string } {
-  if (!isDay) {
-    return { verdict: "night", advice: "Nighttime — bees rest inside the hive." };
+function evaluateHourlyFlight(params: {
+  hourLabel: string;
+  tempC: number;
+  humidityPct: number | null;
+  vpdKpa: number | null;
+  windKph: number;
+  gustKph: number | null;
+  precipMm: number;
+  cloudPct: number | null;
+  pressureDelta3hHpa: number | null;
+  isDay: boolean;
+  forage?: HiveSatelliteForagePayload | null;
+}): {
+  verdict: "optimal" | "moderate" | "restricted" | "night";
+  efficiencyPct: number;
+  effectiveRadiusM: number;
+  advice: string;
+} {
+  const parsedHour = parseInt(params.hourLabel.slice(0, 2), 10);
+  const localHour = Number.isFinite(parsedHour) ? parsedHour : 12;
+
+  const env = computeRealisticFlightEnvelope({
+    nominalRadiusM: 1500,
+    maxNominalRadiusM: 3000,
+    weather: {
+      temperatureC: params.tempC,
+      relativeHumidityPct: params.humidityPct,
+      vpdKpa: params.vpdKpa,
+      windKmh: params.windKph,
+      windGustsKmh: params.gustKph,
+      precipMm: params.precipMm,
+      cloudPct: params.cloudPct,
+      pressureDelta3hHpa: params.pressureDelta3hHpa,
+      localHour,
+    },
+  });
+
+  // Modulate slightly by real satellite canopy moisture / NDVI when live Sentinel-2 pass is present
+  let forageMult = 1.0;
+  if (params.forage?.satellite_status === "valid" && params.forage.ndvi_forage_1500m !== null) {
+    if (params.forage.ndvi_forage_1500m < 0.2) forageMult = 0.85;
+    else if (params.forage.ndvi_forage_1500m >= 0.55) forageMult = 1.05;
   }
-  if (precipMm >= 0.3) {
-    return { verdict: "restricted", advice: "Rain expected — bees will stay inside the hive." };
+
+  const efficiencyPct = !params.isDay
+    ? 0
+    : Math.max(0, Math.min(100, Math.round(env.flightEfficiencyPct * forageMult)));
+  const effectiveRadiusM = !params.isDay ? 0 : Math.round(env.effectiveRadiusM);
+
+  if (!params.isDay) {
+    return {
+      verdict: "night",
+      efficiencyPct: 0,
+      effectiveRadiusM: 0,
+      advice: "Nighttime — bees rest inside the hive.",
+    };
   }
-  if (windKph >= 25) {
-    return { verdict: "restricted", advice: "Strong wind — hard for bees to fly and forage." };
+  if (efficiencyPct < 35) {
+    const reason = env.anomalies[0]?.title || "Rain, strong wind, or temperature stress";
+    return {
+      verdict: "restricted",
+      efficiencyPct,
+      effectiveRadiusM,
+      advice: `${reason} — bees stay inside (${efficiencyPct}% flight efficiency).`,
+    };
   }
-  if (tempC < 14) {
-    return { verdict: "restricted", advice: "Too cool — wait for warmer sun before bees fly." };
+  if (efficiencyPct < 70) {
+    const reason = env.anomalies[0]?.title || "Moderate wind, cloud, or heat";
+    return {
+      verdict: "moderate",
+      efficiencyPct,
+      effectiveRadiusM,
+      advice: `${reason} — shorter foraging trips up to ${effectiveRadiusM} m (${efficiencyPct}% efficiency).`,
+    };
   }
-  if (tempC > 36) {
-    return { verdict: "moderate", advice: "Very hot — bees spend more time cooling the hive and fetching water." };
-  }
-  if (windKph >= 18 || precipMm > 0.05) {
-    return { verdict: "moderate", advice: "Breezy or light drizzle — short foraging trips near the hive." };
-  }
-  if (vpdKpa !== null && vpdKpa > 1.8) {
-    return { verdict: "optimal", advice: "Good bee flight, but dry air may dry flower nectar faster." };
-  }
-  return { verdict: "optimal", advice: "Great conditions for bees to fly and collect nectar & pollen." };
+  return {
+    verdict: "optimal",
+    efficiencyPct,
+    effectiveRadiusM,
+    advice: `Strong bee foraging up to ${effectiveRadiusM} m (${efficiencyPct}% flight efficiency).`,
+  };
 }
 
 export function buildUserHourlyHiveDataPoints(params: {
@@ -338,10 +397,25 @@ export function buildUserHourlyHiveDataPoints(params: {
     for (let i = 0; i < hourly.length; i++) {
       const slot = hourly[i];
       const wind = slot.windKph ?? weather.currentWind ?? 0;
+      const gust = slot.windGustKph ?? (i === 0 ? (weather.gustKph ?? null) : null);
       const precip = slot.precipMm ?? 0;
       const isDay = slot.isDay ?? true;
+      const hum = slot.humidity ?? (i === 0 ? weather.currentHumidity : null);
+      const cloud = slot.cloudPct ?? (i === 0 ? (weather.cloudPct ?? null) : null);
       const vpd = slot.vpdKpa ?? weather.vpdKpa ?? null;
-      const { verdict, advice } = evaluateHourlyFlight(slot.temp, wind, precip, isDay, vpd);
+      const { verdict, efficiencyPct, effectiveRadiusM, advice } = evaluateHourlyFlight({
+        hourLabel: slot.time.slice(0, 5),
+        tempC: slot.temp,
+        humidityPct: hum,
+        vpdKpa: vpd,
+        windKph: wind,
+        gustKph: gust,
+        precipMm: precip,
+        cloudPct: cloud,
+        pressureDelta3hHpa: weather.pressureDelta3hHpa ?? null,
+        isDay,
+        forage,
+      });
 
       const observedIso = `${reportDate}T${slot.time.slice(0, 5)}:00Z`;
       points.push({
@@ -401,9 +475,15 @@ export function buildUserHourlyHiveDataPoints(params: {
         satellite_scene_date: forage?.satellite_scene_date ?? null,
         ndvi_core_250m: forage?.ndvi_core_250m ?? null,
         ndvi_forage_1500m: forage?.ndvi_forage_1500m ?? null,
+        ndvi_delta_14d: forage?.ndvi_delta_14d ?? null,
+        evi_forage_1500m: forage?.evi_forage_1500m ?? null,
         ndmi_canopy_moisture: forage?.ndmi_canopy_moisture ?? null,
+        ndwi_surface_water: forage?.ndwi_surface_water ?? null,
         cropland_share_pct: forage?.cropland_share_pct ?? null,
         woodland_forage_pct: forage?.woodland_forage_pct ?? null,
+        mapped_forage_features: forage?.features?.length ?? 0,
+        flight_efficiency_pct: efficiencyPct,
+        effective_forage_radius_m: effectiveRadiusM,
         flight_verdict: verdict,
         plain_advice: advice,
         sensors_connected: false,
