@@ -6,7 +6,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, User, Sparkles, UserPlus } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
-import { completeSignupFlow, getBackendStorageKey } from '@/services/backendAuth';
+import { completeSignupFlow, getBackendStorageKey, validateNistPassword } from '@/services/backendAuth';
 import { VerificationSentPanel } from '@/components/auth/EmailVerificationNotice';
 
 interface ShopRegisterFormProps {
@@ -41,8 +41,9 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
             return;
         }
 
-        if (password.length < 6) {
-            toast.error("Password must be at least 6 characters");
+        const pwError = validateNistPassword(password);
+        if (pwError) {
+            toast.error(pwError);
             return;
         }
 
@@ -55,16 +56,13 @@ const ShopRegisterForm: React.FC<ShopRegisterFormProps> = ({
                 localStorage.setItem(getBackendStorageKey('shop', 'newUser'), 'true');
                 if (result.requiresEmailVerification) {
                     setPendingVerificationEmail(result.email || email.trim().toLowerCase());
-                    toast.success("Verification email sent!", {
-                        description: "Please verify your email address before signing in.",
+                    toast.success("Check your email to continue", {
+                        description: "If eligible, a verification link has been sent to your email address.",
                     });
                 } else {
                     toast.success("Account created! Logging you in...");
                     onSuccess?.();
                 }
-            } else if (result.alreadyExists) {
-                toast.info("Account already exists", { description: result.error });
-                onSwitchToLogin?.();
             } else {
                 toast.error("Signup failed", { description: result.error || 'Please try again' });
             }

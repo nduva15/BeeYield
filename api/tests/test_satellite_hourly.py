@@ -87,21 +87,16 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
     assert rec["input"]["sensors_connected"] is False
     assert rec["output"]["flight_verdict"] == "optimal"
 
-    # Admin summary reflects user, exact daily total & queued points
-    r_admin = client.get("/api/v1/admin/daily-datapoints-summary")
-    assert r_admin.status_code == 200
-    adm = r_admin.json()
-    assert adm["total_users_reporting"] >= 1
-    assert adm["total_ceba_training_datapoints"] >= 1
-    assert adm["combined_daily_datapoints"] >= 40
-    assert any(u["user_email"] == "farmer@beeyield.com" for u in adm["users"])
+    # Admin summary without JWT MUST return 404 Not Found (concealing admin API routes)
+    r_admin_unauth = client.get("/api/v1/admin/daily-datapoints-summary")
+    assert r_admin_unauth.status_code == 404
 
     # Public combined daily data points endpoint (PII-free, linked to frontend)
     r_pub = client.get("/api/v1/public/daily-datapoints")
     assert r_pub.status_code == 200
     pub = r_pub.json()
-    assert pub["combined_daily_datapoints"] == adm["combined_daily_datapoints"]
-    assert pub["total_users_reporting"] == adm["total_users_reporting"]
+    assert pub["combined_daily_datapoints"] >= 40
+    assert pub["total_users_reporting"] >= 1
     assert pub["sensors_connected"] is False
     assert "users" not in pub
 
@@ -125,3 +120,109 @@ def test_invalid_coordinates_rejected() -> None:
     client = _make_client()
     r = client.get("/api/v1/satellite/hive-forage?lat=999&lon=37.9")
     assert r.status_code == 400
+
+
+def test_per_hive_multiplication_for_184_hives() -> None:
+    client = _make_client()
+    # 184 hives × 24 hours = 4,416 hive-hours × 48 live variables = 211,968 daily data points
+    payload = {
+        "user_id": "timothy-184",
+        "user_email": "timothy@beeyield.com",
+        "apiary_id": "kibwezi-main",
+        "apiary_name": "Kibwezi Main",
+        "report_date": "2026-12-17",
+        "hives_tracked": 184,
+        "hourly_points_count": 184 * 24,
+        "daily_datapoints_total": 184 * 24 * 48,
+        "avg_variables_per_hour": 48,
+        "datapoints": [
+            {
+                "hive_id": "KIB-001",
+                "hive_name": "KIB-001",
+                "observed_hour": "2026-12-17T08:00:00Z",
+                "latitude": -2.4167,
+                "longitude": 37.9667,
+                "measured_variables_count": 48,
+                "weather": {"temp_c": 26.5, "humidity_pct": 66},
+                "flight_verdict": "optimal",
+            }
+        ],
+    }
+    r = client.post("/api/v1/ceba/training/ingest", json=payload)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["hives_tracked"] == 184
+    assert body["user_total_queued"] == 4416
+    assert body["user_daily_datapoints_total"] == 211968
+
+    r_pub = client.get("/api/v1/public/daily-datapoints")
+    assert r_pub.status_code == 200
+    pub = r_pub.json()
+    assert pub["total_hives_tracked"] >= 184
+    assert pub["combined_hive_hours"] >= 4416
+    assert pub["combined_daily_datapoints"] >= 211968
+
+    # Training reports without verified sole-admin JWT MUST return 404 Not Found
+    r_rep_unauth = client.get("/api/v1/ceba/training/reports")
+    assert r_rep_unauth.status_code == 404
+
+    # Sole-admin payload verifier: rejects forged role metadata & unverified emails, accepts verified sole admin only
+    from api._admin_beeyield import _is_admin_user_payload
+    assert _is_admin_user_payload({
+        "email": "attacker@example.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+        "user_metadata": {"role": "admin"},
+        "app_metadata": {"role": "super_admin"},
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "info@beeyield.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "timothynduva349@gmail.com",
+        "email_confirmed_at": None,
+    }) is False
+    assert _is_admin_user_payload({
+        "email": "timothynduva349@gmail.com",
+        "email_confirmed_at": "2026-12-17T00:00:00Z",
+    }) is True
+
+    # Per-user specific-day lookup strictly isolates to requested user_id
+    r_day = client.get("/api/v1/ceba/user-day-datapoints?user_id=timothy-184&date=2026-12-17")
+    assert r_day.status_code == 200
+    day_data = r_day.json()
+    assert day_data["user_id"] == "timothy-184"
+    assert day_data["found"] is True
+    assert day_data["sensors_connected"] is False
+
+    r_other = client.get("/api/v1/ceba/user-day-datapoints?user_id=other-user-999&date=2026-12-17")
+    assert r_other.status_code == 200
+    assert r_other.json()["found"] is False
+
+
+def test_security_guards_cors_rate_limit_and_audit_sanitization() -> None:
+    from types import SimpleNamespace
+    from api._security_guards import check_rate_limit, sanitize_audit_metadata, strict_cors_headers
+
+    # CORS locks to exact allowlist and rejects untrusted origins
+    good_req = SimpleNamespace(headers={"origin": "https://www.beeyield.com"})
+    bad_req = SimpleNamespace(headers={"origin": "https://evil-attacker.example"})
+    assert strict_cors_headers(good_req)["Access-Control-Allow-Origin"] == "https://www.beeyield.com"
+    assert strict_cors_headers(bad_req)["Access-Control-Allow-Origin"] == "https://www.beeyield.com"
+    assert strict_cors_headers(bad_req)["Access-Control-Allow-Origin"] != "*"
+
+    # Rate limiter blocks after max_requests
+    key = "test-login-ip:1.2.3.4"
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is True
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is True
+    assert check_rate_limit(key, max_requests=2, window_seconds=60) is False
+
+    # Audit log strips all secret fields
+    cleaned = sanitize_audit_metadata({
+        "action": "login_failed",
+        "password": "super-secret-password",
+        "access_token": "jwt-123",
+        "cookie": "sid=abc",
+        "shop_id": "shop-1",
+    })
+    assert cleaned == {"action": "login_failed", "shop_id": "shop-1"}

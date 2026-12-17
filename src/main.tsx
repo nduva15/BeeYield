@@ -274,15 +274,17 @@ root.render(
                                                         <Route path="/assistant" element={<ProtectedRoute requireBeeYield={true}><ErrorBoundary><BeeYieldDashboard /></ErrorBoundary></ProtectedRoute>} />
                                                         <Route path="/bee-calculator" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
                                                         <Route path="/calculator-suite" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
-                                                        <Route path="/ceba" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-                                                        <Route path="/admin" element={<ProtectedRoute><AdminDashboard /></ProtectedRoute>} />
-                                                        <Route path="/ceba/content/editor/:id" element={<ProtectedRoute><ContentEditor /></ProtectedRoute>} />
-                                                        <Route path="/admin/content/editor/:id" element={<ProtectedRoute><ContentEditor /></ProtectedRoute>} />
-                                                        <Route path="/ceba/login" element={<AdminLogin />} />
-                                                        <Route path="/admin/login" element={<AdminLogin />} />
-                                                        <Route path="/my-account" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
-                                                        <Route path="/buyer-dashboard" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
-                                                        <Route path="/shop-dashboard" element={<ProtectedRoute><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/ceba" element={<ProtectedRoute requireSoleAdmin><AdminDashboard /></ProtectedRoute>} />
+                                                        <Route path="/admin" element={<ProtectedRoute requireSoleAdmin><AdminDashboard /></ProtectedRoute>} />
+                                                        <Route path="/ceba/content/editor/:id" element={<ProtectedRoute requireSoleAdmin><ContentEditor /></ProtectedRoute>} />
+                                                        <Route path="/admin/content/editor/:id" element={<ProtectedRoute requireSoleAdmin><ContentEditor /></ProtectedRoute>} />
+                                                        <Route path="/ceba/login" element={<NotFound />} />
+                                                        <Route path="/admin/login" element={<NotFound />} />
+                                                        <Route path="/admin/signup" element={<NotFound />} />
+                                                        <Route path="/admin/register" element={<NotFound />} />
+                                                        <Route path="/my-account" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/buyer-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
+                                                        <Route path="/shop-dashboard" element={<ProtectedRoute requireShop><ShopDashboard /></ProtectedRoute>} />
                                                         <Route path="/account-settings" element={<ProtectedRoute><AccountSettings /></ProtectedRoute>} />
                                                         <Route path="/update-password" element={<ProtectedRoute><UpdatePassword /></ProtectedRoute>} />
                                                         <Route path="/login" element={<ShopAuth />} />
