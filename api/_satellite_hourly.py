@@ -21,6 +21,7 @@ Provides:
 
 from __future__ import annotations
 
+from concurrent.futures import ThreadPoolExecutor
 import json
 import math
 import os
@@ -224,14 +225,14 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
         payload = {
             "input": {
                 "bounds": {"geometry": {"type": "Polygon", "coordinates": [_circle_polygon_wgs84(lat, lon, radius_m)]}},
-                "data": [{"type": "sentinel-2-l2a", "dataFilter": {"maxCloudCoverage": 60}}],
+                "data": [{"type": "sentinel-2-l2a", "dataFilter": {"maxCloudCoverage": 80}}],
             },
             "aggregation": {
                 "timeRange": {"from": from_iso, "to": to_iso},
                 "aggregationInterval": {"of": "P7D"},
                 "evalscript": evalscript,
-                "resx": 20,
-                "resy": 20,
+                "width": 64,
+                "height": 64,
             },
         }
         req = urllib.request.Request(
@@ -244,40 +245,51 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
             },
         )
         try:
-            with urllib.request.urlopen(req, timeout=10) as resp:
+            with urllib.request.urlopen(req, timeout=14) as resp:
                 return json.loads(resp.read().decode("utf-8")).get("data") or []
         except Exception:
             return None
 
-    def _extract_latest(intervals: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[Dict[str, float]], Optional[str], Optional[float]]:
+    def _extract_latest(intervals: Optional[List[Dict[str, Any]]]) -> Tuple[Optional[Dict[str, float]], Optional[str], Optional[float], Optional[float]]:
         if not intervals:
-            return None, None, None
-        valid_entries: List[Tuple[str, Dict[str, float]]] = []
+            return None, None, None, None
+        valid_entries: List[Tuple[str, Dict[str, float], Optional[float]]] = []
         for row in intervals:
             bands = (row.get("outputs") or {}).get("indices", {}).get("bands") or {}
             b0 = (bands.get("B0") or {}).get("stats") or {}
             mean_ndvi = b0.get("mean")
             sample_cnt = b0.get("sampleCount") or 0
             no_data = b0.get("noDataCount") or 0
-            if isinstance(mean_ndvi, (int, float)) and sample_cnt > no_data:
+            if isinstance(mean_ndvi, (int, float)) and not math.isnan(mean_ndvi) and sample_cnt > no_data:
+                cloud_pct = round(max(0.0, min(100.0, (float(no_data) / float(sample_cnt)) * 100.0)), 1) if sample_cnt > 0 else None
+                def _band_mean(b_key: str) -> Optional[float]:
+                    val = ((bands.get(b_key) or {}).get("stats") or {}).get("mean")
+                    return round(float(val), 4) if isinstance(val, (int, float)) and not math.isnan(val) else None
                 valid_entries.append((
                     (row.get("interval") or {}).get("to", "")[:10],
                     {
                         "ndvi": round(float(mean_ndvi), 4),
-                        "evi": round(float(((bands.get("B1") or {}).get("stats") or {}).get("mean", 0.0)), 4),
-                        "ndmi": round(float(((bands.get("B2") or {}).get("stats") or {}).get("mean", 0.0)), 4),
-                        "ndwi": round(float(((bands.get("B3") or {}).get("stats") or {}).get("mean", 0.0)), 4),
-                        "yellowness": round(float(((bands.get("B4") or {}).get("stats") or {}).get("mean", 0.0)), 4),
+                        "evi": _band_mean("B1"),
+                        "ndmi": _band_mean("B2"),
+                        "ndwi": _band_mean("B3"),
+                        "yellowness": _band_mean("B4"),
                     },
+                    cloud_pct,
                 ))
         if not valid_entries:
-            return None, None, None
-        latest_date, latest_vals = valid_entries[-1]
+            return None, None, None, None
+        latest_date, latest_vals, latest_cloud_pct = valid_entries[-1]
         delta_14d = round(latest_vals["ndvi"] - valid_entries[0][1]["ndvi"], 4) if len(valid_entries) >= 2 else None
-        return latest_vals, latest_date, delta_14d
+        return latest_vals, latest_date, delta_14d, latest_cloud_pct
 
-    core_vals, core_date, _ = _extract_latest(_query_ring(250.0))
-    forage_vals, forage_date, delta_14d = _extract_latest(_query_ring(1500.0))
+    with ThreadPoolExecutor(max_workers=2) as ring_pool:
+        f_core = ring_pool.submit(_query_ring, 250.0)
+        f_forage = ring_pool.submit(_query_ring, 1500.0)
+        core_raw = f_core.result()
+        forage_raw = f_forage.result()
+
+    core_vals, core_date, core_delta, core_cloud = _extract_latest(core_raw)
+    forage_vals, forage_date, delta_14d, forage_cloud = _extract_latest(forage_raw)
 
     if not forage_vals and not core_vals:
         return {
@@ -303,18 +315,19 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
         except ValueError:
             age_days = None
 
+    primary_vals = forage_vals or core_vals or {}
     return {
         "satellite_status": "valid",
         "satellite_scene_date": scene_date,
         "scene_age_days": age_days,
-        "cloud_cover_pct": None,
+        "cloud_cover_pct": forage_cloud if forage_cloud is not None else core_cloud,
         "ndvi_core_250m": core_vals["ndvi"] if core_vals else None,
         "ndvi_forage_1500m": forage_vals["ndvi"] if forage_vals else None,
-        "ndvi_delta_14d": delta_14d,
-        "evi_forage_1500m": forage_vals["evi"] if forage_vals else None,
-        "ndmi_canopy_moisture": forage_vals["ndmi"] if forage_vals else None,
-        "ndwi_surface_water": forage_vals["ndwi"] if forage_vals else None,
-        "yellowness_bloom_index": forage_vals["yellowness"] if forage_vals else None,
+        "ndvi_delta_14d": delta_14d if delta_14d is not None else core_delta,
+        "evi_forage_1500m": primary_vals.get("evi"),
+        "ndmi_canopy_moisture": primary_vals.get("ndmi"),
+        "ndwi_surface_water": primary_vals.get("ndwi"),
+        "yellowness_bloom_index": primary_vals.get("yellowness"),
     }
 
 
@@ -353,6 +366,7 @@ def _fetch_osm_forage_ring(lat: float, lon: float, radius_m: int = 1500) -> Dict
     endpoints = [
         "https://overpass-api.de/api/interpreter",
         "https://overpass.kumi.systems/api/interpreter",
+        "https://maps.mail.ru/osm/tools/overpass/api/interpreter",
     ]
     features: List[Dict[str, Any]] = []
     counts = {"crop": 0, "forage_meadow": 0, "woodland": 0, "water": 0}
@@ -440,9 +454,13 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                 headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "public, s-maxage=900"},
             )
 
-        osm = _fetch_osm_forage_ring(lat_r, lon_r, radius_m=1500)
-        sat = _fetch_cdse_sentinel2_stats(lat_r, lon_r)
-        spatial_heatmap = _fetch_open_meteo_spatial_heatmap(lat_r, lon_r)
+        with ThreadPoolExecutor(max_workers=3) as pool:
+            f_osm = pool.submit(_fetch_osm_forage_ring, lat_r, lon_r, 1500)
+            f_sat = pool.submit(_fetch_cdse_sentinel2_stats, lat_r, lon_r)
+            f_heat = pool.submit(_fetch_open_meteo_spatial_heatmap, lat_r, lon_r)
+            osm = f_osm.result()
+            sat = f_sat.result()
+            spatial_heatmap = f_heat.result()
 
         payload = {
             "latitude": lat_r,
