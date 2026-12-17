@@ -157,7 +157,7 @@ def _decode_upload_to_rgb(raw_bytes: bytes) -> np.ndarray:
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid image upload: {exc}",
+            detail="Invalid image upload.",
         ) from exc
 
 
@@ -178,7 +178,7 @@ def _decode_pcm16_b64(audio_b64: str) -> np.ndarray:
     except Exception as exc:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Invalid base64 PCM16 audio payload: {exc}",
+            detail="Invalid base64 PCM16 audio payload.",
         ) from exc
 
 
@@ -753,7 +753,7 @@ async def triage_audio_clip(
         except Exception as exc:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Malformed WAV audio upload: {exc}",
+                detail="Malformed WAV audio upload.",
             ) from exc
     else:
         pcm = np.frombuffer(raw_bytes[: len(raw_bytes) - (len(raw_bytes) % 2)], dtype=np.int16)

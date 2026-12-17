@@ -40,14 +40,24 @@ except ImportError:
         is_personal_account_query,
     )
 
+try:
+    from api._security_guards import strict_cors_headers  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers  # type: ignore
+
 logger = logging.getLogger("beeyield.vercel_beegpt")
 
 BEEGPT_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
+    **strict_cors_headers(None),
     "Access-Control-Expose-Headers": "X-Ceba-Provider, X-Ceba-Model",
 }
+
+
+def _beegpt_cors(request: Optional[Request] = None) -> Dict[str, str]:
+    return {
+        **strict_cors_headers(request),
+        "Access-Control-Expose-Headers": "X-Ceba-Provider, X-Ceba-Model",
+    }
 
 MAX_HISTORY_MESSAGES = 8
 MAX_HIVES_IN_PROMPT = 15
@@ -1281,7 +1291,7 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
     )
     provider, _, model_name = provider_raw.partition(":")
     headers = {
-        **BEEGPT_CORS_HEADERS,
+        **_beegpt_cors(request),
         "X-Ceba-Provider": provider,
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",
@@ -1295,5 +1305,5 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
     )
 
 
-def handle_beegpt_options() -> Response:
-    return Response(status_code=200, headers=BEEGPT_CORS_HEADERS)
+def handle_beegpt_options(request: Optional[Request] = None) -> Response:
+    return Response(status_code=200, headers=_beegpt_cors(request))

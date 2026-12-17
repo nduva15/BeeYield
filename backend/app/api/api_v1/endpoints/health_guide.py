@@ -8,7 +8,10 @@ Why:
 - Keep the content centrally maintainable and versionable.
 """
 
+import logging
 from fastapi import APIRouter, HTTPException, Query
+
+logger = logging.getLogger(__name__)
 from typing import Literal, Optional, Any
 import json
 from pathlib import Path
@@ -25,7 +28,8 @@ def _load_health_guide() -> dict[str, Any]:
     try:
         return json.loads(data_path.read_text(encoding="utf-8"))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Health guide data load failed: {exc}")
+        logger.exception("Health guide data load failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Health guide data load failed")
 
 
 async def _load_live_disease_rows() -> list[dict[str, Any]]:

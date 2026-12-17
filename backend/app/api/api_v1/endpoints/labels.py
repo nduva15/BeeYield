@@ -4,7 +4,10 @@ from pydantic import BaseModel, Field, ConfigDict
 from uuid import uuid4
 import datetime
 import json
+import logging
 from pathlib import Path
+
+logger = logging.getLogger(__name__)
 
 from app.core import security
 from app.db.supabase_db import db_select, db_delete, db_insert, db_update
@@ -398,7 +401,8 @@ async def export_label_pdf(
     try:
         pdf_bytes = label_studio_service.generate_advanced_label_pdf(label_in.model_dump())
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"PDF Generation failed: {str(exc)}")
+        logger.exception("PDF Generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="PDF generation failed")
 
     prod_name = (label_in.productName or "honey").replace(" ", "_")
     filename = f"label_{prod_name}.pdf"

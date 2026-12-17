@@ -177,6 +177,8 @@ function mapRawHarvestToRow(raw: any, fallbackOperator: string): Harvest {
   };
 }
 
+const activeSb = supabaseBeeYield || supabase;
+
 export default function HarvestsPage({
   isOpen = true,
   onClose,
@@ -189,7 +191,6 @@ export default function HarvestsPage({
 }) {
   const { user, beeyieldUser } = useAuth();
   const activeUser = beeyieldUser || user;
-  const activeSb = supabaseBeeYield || supabase;
   const userId = activeUser?.id || "";
   const operatorName =
     activeUser?.user_metadata?.full_name ||

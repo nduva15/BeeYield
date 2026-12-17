@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 import re
 import urllib.error
@@ -6,6 +7,13 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from http import HTTPStatus
+
+try:
+    from api._security_guards import allowed_cors_origins  # type: ignore
+except ImportError:
+    from _security_guards import allowed_cors_origins  # type: ignore
+
+logger = logging.getLogger("beeyield.forms")
 
 
 EMAIL_RE = re.compile(r"^[^\s@]+@[^\s@]+\.[^\s@]+$")
@@ -167,15 +175,17 @@ def supabase_write(table, payload, on_conflict=None, ignore_duplicates=False):
             body = response.read().decode("utf-8")
             return json.loads(body) if body else []
     except urllib.error.HTTPError as error:
-        detail = error.read().decode("utf-8")
+        detail = error.read().decode("utf-8", errors="replace")
+        logger.warning("Supabase write HTTP %s on %s: %s", error.code, table, detail[:300])
         raise FormError(
             HTTPStatus.INTERNAL_SERVER_ERROR,
-            f"Database insert failed: {detail or error.reason}",
+            "Database insert failed.",
         ) from error
     except urllib.error.URLError as error:
+        logger.warning("Supabase write network error on %s: %s", table, error.reason)
         raise FormError(
             HTTPStatus.SERVICE_UNAVAILABLE,
-            f"Database unavailable: {error.reason}",
+            "Database service temporarily unavailable.",
         ) from error
 
 
@@ -252,13 +262,23 @@ def pollination_payload(data):
     )
 
 
+def _resolve_cors_origin(handler):
+    headers = getattr(handler, "headers", None)
+    origin = ""
+    if headers is not None:
+        origin = (headers.get("origin") or headers.get("Origin") or "").strip().rstrip("/")
+    return origin if origin in allowed_cors_origins() else "https://www.beeyield.com"
+
+
 def json_response(handler, status_code, payload):
     encoded = json.dumps(payload).encode("utf-8")
     handler.send_response(status_code)
     handler.send_header("Content-Type", "application/json")
-    handler.send_header("Access-Control-Allow-Origin", "*")
+    handler.send_header("Access-Control-Allow-Origin", _resolve_cors_origin(handler))
     handler.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
     handler.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+    handler.send_header("Access-Control-Allow-Credentials", "true")
+    handler.send_header("Vary", "Origin")
     handler.send_header("Content-Length", str(len(encoded)))
     handler.end_headers()
     handler.wfile.write(encoded)

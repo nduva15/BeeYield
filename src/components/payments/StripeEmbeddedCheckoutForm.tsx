@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { loadStripe, type StripeCheckoutForm, type StripeCheckoutFormSdkOptions } from '@stripe/stripe-js';
 import { AlertCircle, Loader2, Lock } from 'lucide-react';
 import { toast } from 'sonner';
@@ -54,6 +54,19 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
   const [loading, setLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
+  const onSuccessRef = useRef(onSuccess);
+  const onErrorRef = useRef(onError);
+  const onUnavailableRef = useRef(onUnavailable);
+
+  useEffect(() => {
+    onSuccessRef.current = onSuccess;
+    onErrorRef.current = onError;
+    onUnavailableRef.current = onUnavailable;
+  }, [onSuccess, onError, onUnavailable]);
+
+  const itemsKey = JSON.stringify(items);
+  const stableItems = useMemo<EmbeddedCheckoutLineItem[]>(() => JSON.parse(itemsKey), [itemsKey]);
+
   useEffect(() => {
     let active = true;
     let mountedForm: StripeCheckoutForm | null = null;
@@ -66,7 +79,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
         const publishableKey = (import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY || '').trim();
         if (!publishableKey || !publishableKey.startsWith('pk_')) {
           const msg = 'Card checkout is currently unavailable.';
-          onUnavailable?.(msg);
+          onUnavailableRef.current?.(msg);
           setErrorMsg(msg);
           setLoading(false);
           return;
@@ -77,7 +90,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
 
         if (!stripe || typeof stripe.initCheckoutFormSdk !== 'function') {
           const msg = 'Card checkout is unavailable in this environment.';
-          onUnavailable?.(msg);
+          onUnavailableRef.current?.(msg);
           setErrorMsg(msg);
           setLoading(false);
           return;
@@ -97,7 +110,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
             'Idempotency-Key': idempotencyKey,
           },
           body: JSON.stringify({
-            items: items.length > 0 ? items : undefined,
+            items: stableItems.length > 0 ? stableItems : undefined,
             amount: totalAmountMajor,
             currency,
             customer_email: customerEmail || undefined,
@@ -143,20 +156,20 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
             if (confirmResult.type === 'error') {
               const msg = confirmResult.error?.message || 'Payment confirmation failed.';
               toast.error(msg);
-              onError?.(msg);
+              onErrorRef.current?.(msg);
             } else {
-              onSuccess?.({ sessionId: createdSessionId });
+              onSuccessRef.current?.({ sessionId: createdSessionId });
             }
           });
         } else {
           const msg = loadActionsResult.error?.message || 'Unable to load payment form.';
-          onUnavailable?.(msg);
+          onUnavailableRef.current?.(msg);
           setErrorMsg(msg);
         }
       } catch (err: any) {
         if (!active) return;
         const msg = err?.message || 'Unable to initialize card payment form.';
-        onUnavailable?.(msg);
+        onUnavailableRef.current?.(msg);
         setErrorMsg(msg);
       } finally {
         if (active) setLoading(false);
@@ -173,7 +186,7 @@ export const StripeEmbeddedCheckoutForm: React.FC<StripeEmbeddedCheckoutFormProp
         // Ignore unmount errors
       }
     };
-  }, [totalAmountMajor, currency, customerEmail, orderId, orderNumber]);
+  }, [stableItems, totalAmountMajor, currency, customerEmail, orderId, orderNumber]);
 
   return (
     <div className="space-y-4 text-left">

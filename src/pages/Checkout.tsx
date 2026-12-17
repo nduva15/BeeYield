@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '@/hooks/useAuth';
 import { useCart } from '@/contexts/CartContext';
@@ -117,6 +117,11 @@ const Checkout = () => {
         notes: '',
     });
 
+    const clearCartRef = useRef(clearCart);
+    useEffect(() => {
+        clearCartRef.current = clearCart;
+    }, [clearCart]);
+
     // Verify Stripe Checkout Session when returning from Stripe redirect
     useEffect(() => {
         const params = new URLSearchParams(window.location.search);
@@ -136,7 +141,7 @@ const Checkout = () => {
                         setOrderedTotals((prev) => ({ ...prev, total: major }));
                     }
                     setPaymentMethod('card');
-                    clearCart();
+                    clearCartRef.current();
                     setCurrentStep('receipt');
                     toast.success('Card payment confirmed! Your receipt is ready.');
                     window.history.replaceState(null, '', window.location.pathname);

@@ -5,7 +5,10 @@ Database-backed bee species and bee diseases reference library.
 from __future__ import annotations
 
 import json
+import logging
 import re
+
+logger = logging.getLogger(__name__)
 from pathlib import Path
 from typing import Any, Literal, Optional
 
@@ -44,7 +47,8 @@ def _load_bundled_health_guide() -> dict[str, Any]:
     try:
         return json.loads(data_path.read_text(encoding="utf-8"))
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Health guide data load failed: {exc}") from exc
+        logger.exception("Health guide data load failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Health guide data load failed") from exc
 
 
 def _slugify(value: str) -> str:

@@ -21,13 +21,14 @@ import httpx
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
+try:
+    from api._security_guards import strict_cors_headers  # type: ignore
+except ImportError:
+    from _security_guards import strict_cors_headers  # type: ignore
+
 logger = logging.getLogger("beeyield.acoustic_edge")
 
-ACOUSTIC_CORS_HEADERS: Dict[str, str] = {
-    "Access-Control-Allow-Origin": "*",
-    "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-    "Access-Control-Allow-Headers": "*",
-}
+ACOUSTIC_CORS_HEADERS: Dict[str, str] = strict_cors_headers(None)
 
 VALID_VERIFIED_LABELS = {"Healthy", "Queenless", "Swarming", "Stressed", "Noise_NonBee"}
 
@@ -85,13 +86,14 @@ def _load_deployed_ensemble_meta() -> Dict[str, Any]:
 
 
 async def _verify_user_jwt(request: Request) -> Tuple[Optional[Dict[str, Any]], Optional[JSONResponse]]:
+    cors = strict_cors_headers(request)
     auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
     token = auth_header[7:].strip() if auth_header.lower().startswith("bearer ") else ""
     if not token:
         return None, JSONResponse(
             status_code=401,
             content={"detail": "Authentication required"},
-            headers=ACOUSTIC_CORS_HEADERS,
+            headers=cors,
         )
 
     base_url, anon_key, service_key = _beeyield_supabase_creds()
@@ -99,7 +101,7 @@ async def _verify_user_jwt(request: Request) -> Tuple[Optional[Dict[str, Any]], 
         return None, JSONResponse(
             status_code=503,
             content={"detail": "Supabase auth backend not configured"},
-            headers=ACOUSTIC_CORS_HEADERS,
+            headers=cors,
         )
 
     async with httpx.AsyncClient(timeout=10.0) as client:
@@ -115,7 +117,7 @@ async def _verify_user_jwt(request: Request) -> Tuple[Optional[Dict[str, Any]], 
     return None, JSONResponse(
         status_code=401,
         content={"detail": "Invalid or expired user session"},
-        headers=ACOUSTIC_CORS_HEADERS,
+        headers=cors,
     )
 
 
@@ -153,11 +155,12 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
     """Mount Vercel-native edge sound model status, Ceba AI triage, and ground-truth label routes."""
 
     @app.get("/api/v1/acoustic/model-status")
-    async def acoustic_model_status():
-        return JSONResponse(content=_load_deployed_ensemble_meta(), headers=ACOUSTIC_CORS_HEADERS)
+    async def acoustic_model_status(request: Request):
+        return JSONResponse(content=_load_deployed_ensemble_meta(), headers=strict_cors_headers(request))
 
     @app.post("/api/v1/acoustic/ground-truth")
     async def save_acoustic_ground_truth(request: Request):
+        cors = strict_cors_headers(request)
         user_data, err = await _verify_user_jwt(request)
         if err or not user_data:
             return err
@@ -174,7 +177,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"detail": f"verified_label must be one of {sorted(VALID_VERIFIED_LABELS)}"},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
         feature_vector = body.get("feature_vector")
@@ -182,7 +185,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"detail": "feature_vector must be a 13-element numeric array"},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
         uid = str(user_data["id"])
@@ -191,7 +194,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=503,
                 content={"detail": "Supabase service key not configured"},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
         row: Dict[str, Any] = {
@@ -233,10 +236,11 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
                 json=row,
             )
             if ins_resp.status_code >= 400:
+                logger.warning("Failed to store acoustic ground-truth label (%s): %s", ins_resp.status_code, ins_resp.text[:300])
                 return JSONResponse(
                     status_code=ins_resp.status_code,
-                    content={"detail": "Failed to store ground-truth label", "error": ins_resp.text[:300]},
-                    headers=ACOUSTIC_CORS_HEADERS,
+                    content={"detail": "Failed to store ground-truth label"},
+                    headers=cors,
                 )
 
             if row.get("sound_analysis_id"):
@@ -254,11 +258,12 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=200,
                 content={"ok": True, "record": saved[0] if isinstance(saved, list) and saved else saved},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
     @app.post("/api/v1/acoustic/ceba-triage")
     async def acoustic_ceba_triage(request: Request):
+        cors = strict_cors_headers(request)
         try:
             body = await request.json()
             if not isinstance(body, dict):
@@ -271,7 +276,7 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"ok": False, "detail": "Prompt is required"},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
         ai_text = await _call_gemini_acoustic_triage(prompt)
@@ -279,11 +284,11 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=200,
                 content={"ok": True, "provider": "gemini", "analysis": ai_text},
-                headers=ACOUSTIC_CORS_HEADERS,
+                headers=cors,
             )
 
         return JSONResponse(
             status_code=200,
             content={"ok": False, "provider": "fallback_required", "analysis": None},
-            headers=ACOUSTIC_CORS_HEADERS,
+            headers=cors,
         )

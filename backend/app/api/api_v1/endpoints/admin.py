@@ -1,4 +1,7 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, status, Request
+
+logger = logging.getLogger(__name__)
 from datetime import datetime
 from typing import Any, Optional
 from app.db.supabase_db import db_select, db_insert, db_update, db_delete, db_upsert, get_supabase
@@ -343,7 +346,8 @@ async def update_user_role(
         await db_update("profiles", {"role": role}, {"id": user_id}, token=token)
         return {"status": "success", "message": f"User role updated to {role}"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Failed to update user role for %s: %s", user_id, e)
+        raise HTTPException(status_code=500, detail="Failed to update user role")
 
 @router.post("/users", response_model=dict[str, Any])
 async def create_user(
@@ -393,9 +397,11 @@ async def create_user(
         
         return {"status": "success", "user_id": user_id}
 
+    except HTTPException:
+        raise
     except Exception as e:
-        print(f"Error creating user: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error creating user: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to create user")
 
 @router.put("/users/{user_id}", response_model=dict[str, Any])
 async def update_user_details(
@@ -437,8 +443,8 @@ async def update_user_details(
         return {"status": "success", "message": "User updated"}
 
     except Exception as e:
-        print(f"Error updating user: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error updating user %s: %s", user_id, e)
+        raise HTTPException(status_code=500, detail="Failed to update user")
 
 @router.delete("/users/{user_id}")
 async def delete_user(
@@ -457,7 +463,8 @@ async def delete_user(
         await db_delete("profiles", {"id": user_id}, token=token)
         return {"status": "success"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Error deleting user %s: %s", user_id, e)
+        raise HTTPException(status_code=500, detail="Failed to delete user")
 
 @router.get("/contact", response_model=list[dict[str, Any]])
 async def get_contact_submissions(current_admin: dict = Depends(check_admin_role), token: Optional[str] = Depends(get_token)):
@@ -646,8 +653,8 @@ async def get_admin_stats(current_admin: dict = Depends(check_admin_role), token
             "last_updated": datetime.utcnow().isoformat()
         }
     except Exception as e:
-        print(f"Stats Error: {e}")
-        return {"error": str(e)}
+        logger.exception("Stats Error: %s", e)
+        return {"error": "Failed to compute admin stats"}
 
 @router.post("/sync-all")
 async def sync_all_data(current_admin: dict = Depends(check_admin_role), token: Optional[str] = Depends(get_token)):
@@ -704,7 +711,8 @@ async def relink_beeyield_account_admin(
             token=token,
         )
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Relink failed: {exc}") from exc
+        logger.exception("Relink failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Relink operation failed") from exc
 
 # --- Traceability (Honey Chain) ---
 
@@ -811,7 +819,8 @@ async def create_farmer_admin(
         
         res = await db_insert("farmers", farmer_in, token=token)
         if not res.get("success"):
-            raise HTTPException(status_code=500, detail=f"Failed to register farmer: {res.get('error') or str(e)}")
+            logger.error("Failed to register farmer (%s): %s", res.get("error"), e)
+            raise HTTPException(status_code=500, detail="Failed to register farmer")
         return res.get("data")[0] if res.get("data") else farmer_in
 
 @router.put("/farmers/{farmer_id}", response_model=dict[str, Any])
@@ -1051,5 +1060,6 @@ async def clear_all_traceability(current_admin: dict = Depends(check_admin_role)
         await db_delete("honey_batches", {}, token=token)
         return {"success": True, "message": "All traceability records purged from database."}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Failed to purge traceability records: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to purge traceability records")
 

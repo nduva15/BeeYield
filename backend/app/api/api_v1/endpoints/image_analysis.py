@@ -5,7 +5,10 @@ Production-ready endpoints for bee image analysis, detection, and health classif
 """
 
 from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Query
+import logging
 from typing import Optional
+
+logger = logging.getLogger(__name__)
 import uuid
 from datetime import datetime
 
@@ -181,8 +184,8 @@ async def analyze_image(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Image analysis error: {e}")
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+        logger.exception("Image analysis error: %s", e)
+        raise HTTPException(status_code=500, detail="Image analysis failed")
 
 
 @router.get("/analysis/{analysis_id}", response_model=ImageAnalysisResponse)
@@ -226,8 +229,8 @@ async def get_analysis(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Get analysis error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to retrieve analysis: {str(e)}")
+        logger.exception("Get analysis error: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to retrieve analysis")
 
 
 @router.get("/analyses", response_model=AnalysisHistoryResponse)
@@ -289,8 +292,8 @@ async def list_analyses(
         }
         
     except Exception as e:
-        print(f"List analyses error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to list analyses: {str(e)}")
+        logger.exception("List analyses error: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to list analyses")
 
 
 @router.delete("/analysis/{analysis_id}")
@@ -335,8 +338,8 @@ async def delete_analysis(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"Delete analysis error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to delete analysis: {str(e)}")
+        logger.exception("Delete analysis error: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to delete analysis")
 
 
 @router.get("/hive/{hive_id}/analyses", response_model=AnalysisHistoryResponse)
@@ -407,5 +410,5 @@ async def get_health_trends(
         }
         
     except Exception as e:
-        print(f"Health trends error: {e}")
-        raise HTTPException(status_code=500, detail=f"Failed to get trends: {str(e)}")
+        logger.exception("Health trends error: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to get health trends")

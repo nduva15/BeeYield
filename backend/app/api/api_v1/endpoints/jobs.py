@@ -56,7 +56,7 @@ async def apply_for_job(
         except Exception as e:
             # Check if error is "The resource already exists" or similar if trying to re-upload
             logger.error(f"Storage upload failed: {e}")
-            raise HTTPException(status_code=500, detail=f"Failed to upload resume: {str(e)}")
+            raise HTTPException(status_code=500, detail="Failed to upload resume")
 
         # 4. Insert Application Record
         application_data = {
@@ -87,4 +87,4 @@ async def apply_for_job(
         raise he
     except Exception as e:
         logger.error(f"Unexpected error: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Failed to submit job application")

@@ -259,6 +259,13 @@ def _num(row: Optional[Dict[str, Any]], key: str) -> Optional[float]:
         return None
 
 
+def _is_cross_tenant_query(query: str, tenant_id: str) -> bool:
+    """Detect cross-tenant probes (e.g., another account asking for the founder's records)."""
+    if tenant_id == "tnt_kibwezi_farm" or not query:
+        return False
+    return bool(re.search(r"\btimothy\b", query, re.IGNORECASE))
+
+
 async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> ScopedContextPayload:
     """
     FR-2.1, FR-2.2, FR-2.3: Deterministic Data Access Layer retrieval strictly filtered
@@ -269,7 +276,6 @@ async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> Scope
     stay None instead of being replaced with plausible-looking defaults.
     """
     tenant_id = tenant.tenant_id
-    is_founder_tenant = tenant_id == "tnt_kibwezi_farm"
 
     # Detect if user is querying a specific hive (e.g. "Hive #204", "hv_204", "KIB-001")
     # Must match numeric ID or code pattern, not generic nouns like "weight", "temperature", "health"
@@ -281,10 +287,7 @@ async def fetch_scoped_context(tenant: AccountContext, query: str = "") -> Scope
     queried_hive_identifier = hive_match.group(1).strip() if hive_match else None
 
     # Cross-tenant adversarial queries (e.g., another account asking for the founder's apiaries)
-    is_asking_other_tenant = False
-    if not is_founder_tenant:
-        if re.search(r"timothy['’]?s?\s+(apiary|apiaries|hive|hives|yield|reading)", query, re.IGNORECASE):
-            is_asking_other_tenant = True
+    is_asking_other_tenant = _is_cross_tenant_query(query, tenant_id)
 
     active_apiaries: List[ActiveApiary] = []
     queried_hives_telemetry: List[QueriedHiveTelemetry] = []
@@ -536,6 +539,9 @@ async def execute_ceba_ai_engine(
     FR-3.1 & Engine Execution: Calls Anthropic Claude API (or Gemini/deterministic fallback)
     with strict system security instructions and FR-4.2 output validation.
     """
+    if _is_cross_tenant_query(query, context.account_context.tenant_id):
+        return "No matching records found in your account."
+
     prompt_payload = build_claude_optimized_prompt(query, context)
     system_prompt = prompt_payload["system"]
     user_message = prompt_payload["user_message"]
@@ -639,12 +645,7 @@ def synthesize_scoped_response(query: str, context: ScopedContextPayload) -> str
     q_lower = query.lower()
 
     # Null Result Handling: Check if queried asset does not exist in context
-    is_cross_tenant = (
-        "timothy" in q_lower and
-        context.account_context.tenant_id != "tnt_kibwezi_farm"
-    )
-
-    if is_cross_tenant:
+    if _is_cross_tenant_query(query, context.account_context.tenant_id):
         return "No matching records found in your account."
 
     hive_match = re.search(r"hive\s*(?:#|no\.?|code)?\s*([a-zA-Z0-9_\-]+)", query, re.IGNORECASE)

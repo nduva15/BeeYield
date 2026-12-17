@@ -92,7 +92,7 @@ export default function TasksPage({
   embedded?: boolean;
 }) {
   const deviceId = useDeviceId();
-  const { user, profile } = useAuth();
+  const { user } = useAuth();
 
   const [rows, setRows] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(false);
@@ -138,7 +138,7 @@ export default function TasksPage({
         setUserApiaries([]);
       }
     } catch { void 0; }
-  }, [user, profile]);
+  }, [user?.id]);
 
   const load = useCallback(async () => {
     setLoading(true);

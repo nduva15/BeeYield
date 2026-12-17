@@ -11,6 +11,9 @@ from pydantic import BaseModel, Field
 from datetime import date, datetime
 from uuid import UUID
 import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 try:
     from beeyield_core import DashboardEngine  # type: ignore
@@ -1082,9 +1085,8 @@ async def get_user_batches(
             limit=limit or 1000,
         )
     except Exception as e:
-        import traceback
-        traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Failed to fetch user batches: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to fetch batches")
 
 @router.post("/harvests/log", response_model=dict, status_code=status.HTTP_201_CREATED)
 async def log_harvest_batch(
@@ -2024,9 +2026,10 @@ async def get_user_stats(
             }
         return stats
     except Exception as e:
+        logger.exception("Failed to fetch stats: %s", e)
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Failed to fetch stats: {str(e)}"
+            detail="Failed to fetch stats",
         )
 
 # ============================================
@@ -2443,6 +2446,6 @@ async def get_hive_detail(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"[ERROR] get_hive_detail: {e}")
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("get_hive_detail failed: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to fetch hive detail")
 

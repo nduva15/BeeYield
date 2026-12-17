@@ -139,7 +139,7 @@ async def analyze_audio_direct(
         }
     except Exception as e:
         logger.error("Analysis failed: %s", e)
-        raise HTTPException(status_code=500, detail=f"Analysis failed: {str(e)}")
+        raise HTTPException(status_code=500, detail="Acoustic analysis failed")
 
 
 @router.post("/inference/trigger", status_code=status.HTTP_202_ACCEPTED)
@@ -236,7 +236,7 @@ async def trigger_acoustic_inference(
             {"id": job_id},
             token=token,
         )
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail="Acoustic analysis failed")
 
 
 @router.get("/inferences/{job_id}")

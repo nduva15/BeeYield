@@ -13,8 +13,11 @@ from pydantic import BaseModel, Field
 from datetime import datetime
 from pathlib import Path
 import io
+import logging
 import uuid
 import json
+
+logger = logging.getLogger(__name__)
 
 from app.core.security import get_optional_current_user
 from app.db.supabase_db import db_select, db_insert, db_update, db_delete
@@ -318,8 +321,11 @@ async def download_report(
             media_type=content_type,
             headers={"Content-Disposition": f"attachment; filename={filename}"}
         )
+    except HTTPException:
+        raise
     except Exception as gen_err:
-        raise HTTPException(status_code=500, detail=f"Failed generating report download: {gen_err}")
+        logger.exception("Failed generating report download: %s", gen_err)
+        raise HTTPException(status_code=500, detail="Failed generating report download")
 
 
 # =======================

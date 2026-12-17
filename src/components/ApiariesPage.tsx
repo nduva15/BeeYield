@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo, useCallback, startTransition, useDeferredValue, memo, Suspense } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef, startTransition, useDeferredValue, memo, Suspense } from "react";
 import { createPortal } from "react-dom";
 import {
   getLastSyncedGps,
@@ -6754,6 +6754,11 @@ export function ApiaryDetailModal({
     return isTimothyUser(user, profile) ? CANONICAL_KIBWEZI_HIVES : [];
   });
 
+  const hivesListRef = useRef(hivesList);
+  useEffect(() => {
+    hivesListRef.current = hivesList;
+  }, [hivesList]);
+
   // Load strictly this customer's own harvests for this apiary (never global/hardcoded totals)
   const [harvestsList, setHarvestsList] = useState<ApiaryHarvestItem[]>(() => {
     try {
@@ -6783,7 +6788,7 @@ export function ApiaryDetailModal({
           .eq("user_id", user.id)
           .order("harvest_date", { ascending: false });
         if (!active || error || !Array.isArray(data)) return;
-        const apiaryHiveIds = new Set(hivesList.map((h) => h.id));
+        const apiaryHiveIds = new Set(hivesListRef.current.map((h) => h.id));
         const scoped = data.filter((r: any) => {
           if (r.apiary_id && String(r.apiary_id) === String(apiary.id)) return true;
           if (r.hive_id && apiaryHiveIds.has(String(r.hive_id))) return true;

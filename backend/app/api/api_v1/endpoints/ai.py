@@ -1,4 +1,7 @@
+import logging
 from fastapi import APIRouter, HTTPException
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
@@ -51,7 +54,8 @@ async def generate_blurb(payload: GenerateBlurbRequest):
         )
         return {"blurb": blurb}
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Blurb generation failed: {exc}")
+        logger.exception("Blurb generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Blurb generation failed")
 
 
 @router.post("/generate-label-pack", response_model=LabelPack)
@@ -69,5 +73,6 @@ async def generate_label_pack(payload: GenerateLabelPackRequest):
         )
         return LabelPack(**pack)
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Label pack generation failed: {exc}")
+        logger.exception("Label pack generation failed: %s", exc)
+        raise HTTPException(status_code=500, detail="Label pack generation failed")
 

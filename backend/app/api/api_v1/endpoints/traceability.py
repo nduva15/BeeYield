@@ -1,5 +1,8 @@
+import logging
 import re
 from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Depends
+
+logger = logging.getLogger(__name__)
 from typing import Optional, Any
 from app.schemas import traceability as schemas
 from app.services import traceability_service
@@ -43,11 +46,10 @@ async def get_trace_by_code(code: str, request: Request, background_tasks: Backg
     except HTTPException:
         raise
     except Exception as exc:
-        import traceback
-        traceback.print_exc()
+        logger.exception("Internal error while tracing batch '%s': %s", code, exc)
         raise HTTPException(
             status_code=500,
-            detail=f"Internal error while tracing batch '{code}': {type(exc).__name__}: {exc}",
+            detail="Internal error while tracing batch.",
         )
 
     raise HTTPException(status_code=404, detail=f"Traceability code '{code}' not found. Please verify the code on your jar.")

@@ -6,10 +6,12 @@ helpers consumed by the /assistant/* endpoint router.
 """
 import httpx
 import json
+import logging
 import os
 from typing import Optional, List
 
-RUST_SERVICE_URL = "http://127.0.0.1:9091"
+logger = logging.getLogger(__name__)
+RUST_SERVICE_URL = os.getenv("RUST_SERVICE_URL", "http://127.0.0.1:9091")
 
 # ---------------------------------------------------------------------------
 # Core AI class — delegates to the Rust Actix service
@@ -102,7 +104,8 @@ class DataRetriever:
             results = await db_select("orders", filters={"id": order_id}, token=token)
             return results[0] if results else {"error": "Order not found"}
         except Exception as e:
-            return {"error": str(e)}
+            logger.exception("Failed to fetch order %s: %s", order_id, e)
+            return {"error": "Unable to retrieve order information."}
 
     @staticmethod
     async def get_shop_products(category: Optional[str] = None, limit: int = 10, token: Optional[str] = None) -> list:
@@ -216,7 +219,8 @@ async def chat(message: str, **kwargs) -> dict:
         result = await BeeYieldAI.query_assistant({"message": message, **kwargs})
         return result
     except Exception as e:
-        return {"response": f"I'm having trouble connecting right now. Error: {e}"}
+        logger.exception("Assistant chat query failed: %s", e)
+        return {"response": "I'm having trouble connecting right now. Please try again shortly."}
 
 
 async def trace_batch(batch_code: str) -> dict:
@@ -233,7 +237,8 @@ async def trace_batch(batch_code: str) -> dict:
             }
         return {"info": f"Batch {batch_code} not found in database."}
     except Exception as e:
-        return {"info": f"Trace lookup error: {e}"}
+        logger.exception("Trace lookup failed for batch %s: %s", batch_code, e)
+        return {"info": "Unable to complete trace lookup right now."}
 
 
 async def get_hive_status(hive_id: str) -> dict:
@@ -254,4 +259,5 @@ async def get_hive_status(hive_id: str) -> dict:
             "latest_reading": readings[0] if readings else None,
         }
     except Exception as e:
-        return {"hive_id": hive_id, "status": "error", "error": str(e)}
+        logger.exception("Failed to retrieve hive status for %s: %s", hive_id, e)
+        return {"hive_id": hive_id, "status": "error", "error": "Unable to retrieve hive status."}

@@ -1,4 +1,7 @@
+import logging
 from fastapi import APIRouter, HTTPException
+
+logger = logging.getLogger(__name__)
 from pydantic import BaseModel, EmailStr
 from app.db.supabase_db import db_select, db_upsert, get_supabase
 from typing import Literal, Optional
@@ -90,8 +93,11 @@ def register(user_in: UserCreate):
             
         return {"message": "User registered successfully. Please check email for verification."}
         
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=400, detail=str(e))
+        logger.exception("Registration failed: %s", e)
+        raise HTTPException(status_code=400, detail="Registration failed")
 
 @router.post("/login", response_model=Token)
 def login(user_in: UserLogin):

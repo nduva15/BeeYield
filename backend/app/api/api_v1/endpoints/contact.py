@@ -1,3 +1,4 @@
+import logging
 import time
 import json
 import os
@@ -10,6 +11,7 @@ from app.db.supabase_db import db_insert, db_select, db_update, db_upsert
 from app.core.config import settings
 
 router = APIRouter()
+logger = logging.getLogger(__name__)
 
 # Simple in-memory rate limiter
 _rate_limit_store = {}
@@ -283,7 +285,8 @@ async def update_message_status(
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+        logger.exception("Failed to update contact message status: %s", e)
+        raise HTTPException(status_code=500, detail="Failed to update message status")
 
 
 @router.post("/newsletter", response_model=dict)

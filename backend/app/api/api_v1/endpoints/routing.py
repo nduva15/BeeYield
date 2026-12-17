@@ -3,8 +3,11 @@ from typing import List, Optional
 from pydantic import BaseModel
 from app.core import security
 from app.db.supabase_db import db_select
+import logging
 import networkx as nx
 import math
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
@@ -134,5 +137,5 @@ async def plan_route(
                 
         return {"path": result}
     except Exception as e:
-        print(f"[ERROR] Routing failed: {str(e)}")
-        raise HTTPException(status_code=500, detail=f"Route optimization failed: {str(e)}")
+        logger.exception("Routing failed: %s", e)
+        raise HTTPException(status_code=500, detail="Route optimization failed")
