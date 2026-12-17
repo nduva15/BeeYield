@@ -20,12 +20,18 @@ import uuid
 from pathlib import Path
 from types import SimpleNamespace
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO_ROOT))
 
+from api._acoustic_edge import register_acoustic_edge_routes  # noqa: E402
+from api._admin_beeyield import register_admin_routes  # noqa: E402
+from api._dashboard_command import register_dashboard_command_routes  # noqa: E402
+from api._email_verification import register_email_verification_routes  # noqa: E402
 from api._forms import json_response  # noqa: E402
+from api._image_edge import register_image_edge_routes  # noqa: E402
 from api._security_guards import (  # noqa: E402
     _RATE_LIMIT_BUCKETS,
     check_rate_limit,
@@ -170,11 +176,63 @@ def test_api_endpoints_cors_and_auth_hardening() -> None:
     assert r_beegpt.headers.get("access-control-allow-origin") == "http://localhost:5173"
 
     r_dash = client.get(
-        "/api/v1/dashboard/system-status",
+        "/api/dashboard/system-status",
         headers={"Origin": "https://evil.example.com"},
     )
     assert r_dash.status_code == 200
     assert r_dash.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+
+    # Standalone serverless module checks (unaffected by backend/app router precedence)
+    edge_app = FastAPI()
+    register_admin_routes(edge_app)
+    register_dashboard_command_routes(edge_app)
+    register_email_verification_routes(edge_app)
+    register_acoustic_edge_routes(edge_app)
+    register_image_edge_routes(edge_app)
+    edge_client = TestClient(edge_app)
+
+    r_edge_dash = edge_client.get(
+        "/api/v1/dashboard/system-status",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert r_edge_dash.status_code == 200
+    assert r_edge_dash.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+
+    r_edge_dash_ok = edge_client.get(
+        "/api/v1/dashboard/system-status",
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert r_edge_dash_ok.status_code == 200
+    assert r_edge_dash_ok.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    r_edge_admin = edge_client.get(
+        "/api/v1/admin/beeyield-overview",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert r_edge_admin.status_code == 404
+    assert r_edge_admin.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+
+    r_edge_ac = edge_client.get(
+        "/api/v1/acoustic/model-status",
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert r_edge_ac.status_code == 200
+    assert r_edge_ac.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+
+    r_edge_img = edge_client.get(
+        "/api/v1/image/model-status",
+        headers={"Origin": "http://localhost:5173"},
+    )
+    assert r_edge_img.status_code == 200
+    assert r_edge_img.headers.get("access-control-allow-origin") == "http://localhost:5173"
+
+    r_edge_verif = edge_client.post(
+        "/api/auth/verify-email",
+        json={"token": "invalid"},
+        headers={"Origin": "https://evil.example.com"},
+    )
+    assert r_edge_verif.status_code == 400
+    assert r_edge_verif.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
 
 
 def test_static_repository_security_scan() -> None:
