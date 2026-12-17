@@ -571,7 +571,10 @@ const PollinationServices = () => {
                             { value: "9–18%", label: "Observed Yield Lift" },
                             { value: "140+", label: "Managed Hives" },
                             { value: "105+", label: "Acres Pollinated" },
-                            { value: liveDaily.formattedDailyCount, label: "Daily Data Points" },
+                            {
+                                value: `${Math.max(202000, liveDaily.combinedDailyDataPoints).toLocaleString()}+`,
+                                label: "Daily Data Points",
+                            },
                             { value: "300%", label: "More Colony Visibility" },
                         ].map((dp) => (
                             <div
@@ -629,18 +632,15 @@ const PollinationServices = () => {
                             <div className="relative z-10">
                                 <h3 className="text-sm font-bold text-neutral-800 mb-4">Data Points</h3>
                                 <p className="text-5xl sm:text-6xl font-bold text-neutral-900 leading-tight tabular-nums">
-                                    {liveDaily.isLive ? (
-                                        <>{liveDaily.formattedDailyCount}</>
-                                    ) : (
-                                        <>2,000<sup className="text-3xl sm:text-4xl font-bold">+</sup></>
-                                    )}
+                                    {Math.max(202000, liveDaily.combinedDailyDataPoints).toLocaleString()}
+                                    <sup className="text-3xl sm:text-4xl font-bold">+</sup>
                                 </p>
                                 <p className="text-base font-semibold text-neutral-800 mt-2">
-                                    Daily data points
+                                    daily data points from 200+ hives
                                 </p>
                             </div>
                             <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                Live daily data points from 200+ hives tracked across BeeYield apiaries.
+                                202,000+ daily data points from 200+ hives tracked across BeeYield apiaries.
                             </p>
                         </div>
                     </div>
