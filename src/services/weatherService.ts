@@ -1239,6 +1239,75 @@ async function fetchFromWttrIn(lat: number, lon: number): Promise<LiveWeatherDat
   }
 }
 
+export interface WeatherLocationOption {
+  id: string;
+  name: string;
+  region?: string;
+  country?: string;
+  latitude: number;
+  longitude: number;
+  elevation?: number;
+  timezone?: string;
+}
+
+/**
+ * Live worldwide location autocomplete via Open-Meteo Geocoding API (zero API key needed).
+ */
+export async function searchWeatherLocations(query: string, limit: number = 6): Promise<WeatherLocationOption[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const res = await fetch(
+    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=${Math.min(10, Math.max(1, limit))}&language=en&format=json`
+  );
+  if (!res.ok) {
+    throw new Error(`Location search failed (${res.status})`);
+  }
+  const json = await res.json();
+  const results: any[] = Array.isArray(json?.results) ? json.results : [];
+  return results.map((r) => ({
+    id: `${r.id ?? `${r.latitude},${r.longitude}`}`,
+    name: String(r.name || trimmed),
+    region: typeof r.admin1 === "string" ? r.admin1 : undefined,
+    country: typeof r.country === "string" ? r.country : undefined,
+    latitude: Number(r.latitude),
+    longitude: Number(r.longitude),
+    elevation: typeof r.elevation === "number" ? Math.round(r.elevation) : undefined,
+    timezone: typeof r.timezone === "string" ? r.timezone : undefined,
+  }));
+}
+
+/**
+ * Fetch live Open-Meteo weather for a specific WeatherLocationOption (preserves city/region/country metadata).
+ */
+export async function fetchWeatherForLocation(
+  loc: WeatherLocationOption,
+  options?: { forceRefresh?: boolean; days?: number; crop?: string }
+): Promise<LiveWeatherData> {
+  const crop = options?.crop || "none";
+  const days = options?.days ?? 7;
+  const cacheKey = `loc_v4_${loc.latitude.toFixed(3)}_${loc.longitude.toFixed(3)}_${crop}`;
+  const now = Date.now();
+
+  if (!options?.forceRefresh) {
+    const cached = memoryCache.get(cacheKey);
+    if (cached && now - cached.timestamp < CACHE_TTL_MS) {
+      return cached.data;
+    }
+  }
+
+  const data = await fetchFromOpenMeteo(loc.latitude, loc.longitude, {
+    days,
+    crop,
+    locationMeta: {
+      name: loc.name,
+      region: loc.region,
+      country: loc.country,
+    },
+  });
+  memoryCache.set(cacheKey, { data, timestamp: now });
+  return data;
+}
+
 /**
  * Fetch live weather by city/location query string (e.g., "Kibwezi", "London", or "-2.4167,37.9667").
  * Uses Open-Meteo Geocoding + Forecast API first, with WeatherAPI fallback.

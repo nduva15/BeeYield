@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   Calendar,
   ChevronRight,
@@ -26,9 +26,36 @@ import { cn } from "@/lib/utils";
 import {
   expandWindDirection,
   fetchWeatherByQuery,
+  fetchWeatherForLocation,
   LiveWeatherData,
+  searchWeatherLocations,
   SUPPORTED_AGRI_CROPS,
+  type WeatherLocationOption,
 } from "@/services/weatherService";
+
+const SAVED_LOCATIONS_KEY = "beeyield_saved_weather_locations_v1";
+
+const QUICK_LOCATIONS: WeatherLocationOption[] = [
+  { id: "ke-nairobi", name: "Nairobi", region: "Nairobi", country: "Kenya", latitude: -1.2921, longitude: 36.8219 },
+  { id: "ke-nakuru", name: "Nakuru", region: "Nakuru", country: "Kenya", latitude: -0.3031, longitude: 36.08 },
+  { id: "ke-eldoret", name: "Eldoret", region: "Uasin Gishu", country: "Kenya", latitude: 0.5143, longitude: 35.2698 },
+  { id: "ke-kisumu", name: "Kisumu", region: "Kisumu", country: "Kenya", latitude: -0.0917, longitude: 34.768 },
+  { id: "ke-mombasa", name: "Mombasa", region: "Mombasa", country: "Kenya", latitude: -4.0435, longitude: 39.6682 },
+  { id: "ke-nyeri", name: "Nyeri", region: "Nyeri", country: "Kenya", latitude: -0.4167, longitude: 36.95 },
+  { id: "tz-arusha", name: "Arusha", region: "Arusha", country: "Tanzania", latitude: -3.3869, longitude: 36.683 },
+  { id: "ug-kampala", name: "Kampala", region: "Central Region", country: "Uganda", latitude: 0.3476, longitude: 32.5825 },
+];
+
+function loadSavedLocations(): WeatherLocationOption[] {
+  try {
+    const raw = localStorage.getItem(SAVED_LOCATIONS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
 
 export interface ApiaryWeatherAppProps {
   weather: LiveWeatherData | null;
@@ -124,20 +151,114 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   const [showAgriDetails, setShowAgriDetails] = useState(true);
   const [showSearch, setShowSearch] = useState(false);
   const [searchInput, setSearchInput] = useState("");
+  const [searchSuggestions, setSearchSuggestions] = useState<WeatherLocationOption[]>([]);
+  const [searchingSuggestions, setSearchingSuggestions] = useState(false);
+  const [savedLocations, setSavedLocations] = useState<WeatherLocationOption[]>(() => loadSavedLocations());
+  const [activeCustomLocation, setActiveCustomLocation] = useState<WeatherLocationOption | null>(null);
   const [customWeather, setCustomWeather] = useState<LiveWeatherData | null>(null);
   const [customSearching, setCustomSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
 
   const weather = customWeather || propWeather;
+  const effectiveLoading = isLoading || customSearching;
+
+  const persistSavedLocations = (next: WeatherLocationOption[]) => {
+    setSavedLocations(next);
+    try {
+      localStorage.setItem(SAVED_LOCATIONS_KEY, JSON.stringify(next));
+    } catch {
+      // ignore storage quota errors
+    }
+  };
+
+  const selectLocation = async (loc: WeatherLocationOption, saveToPinned = true) => {
+    setCustomSearching(true);
+    setSearchError(null);
+    setActiveCustomLocation(loc);
+    try {
+      const data = await fetchWeatherForLocation(loc, { forceRefresh: false, days: 7, crop: selectedCrop });
+      setCustomWeather(data);
+      setShowSearch(false);
+      setSearchInput("");
+      setSearchSuggestions([]);
+      if (saveToPinned) {
+        const exists = savedLocations.some(
+          (s) => s.id === loc.id || (Math.abs(s.latitude - loc.latitude) < 0.01 && Math.abs(s.longitude - loc.longitude) < 0.01)
+        );
+        if (!exists) {
+          persistSavedLocations([loc, ...savedLocations].slice(0, 8));
+        }
+      }
+    } catch (err: any) {
+      setSearchError(err?.message || "Could not load weather for location");
+    } finally {
+      setCustomSearching(false);
+    }
+  };
+
+  const removeSavedLocation = (id: string) => {
+    const next = savedLocations.filter((l) => l.id !== id);
+    persistSavedLocations(next);
+    if (activeCustomLocation?.id === id) {
+      setActiveCustomLocation(null);
+      setCustomWeather(null);
+    }
+  };
+
+  // Debounced live autocomplete for any city/town worldwide
+  useEffect(() => {
+    if (!showSearch) return;
+    const q = searchInput.trim();
+    if (q.length < 2 || /^-?\d+(\.\d+)?\s*,\s*-?\d+(\.\d+)?$/.test(q)) {
+      setSearchSuggestions([]);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(async () => {
+      setSearchingSuggestions(true);
+      try {
+        const hits = await searchWeatherLocations(q, 6);
+        if (!cancelled) setSearchSuggestions(hits);
+      } catch {
+        if (!cancelled) setSearchSuggestions([]);
+      } finally {
+        if (!cancelled) setSearchingSuggestions(false);
+      }
+    }, 280);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [searchInput, showSearch]);
+
+  // Re-fetch active custom location if crop profile changes
+  useEffect(() => {
+    if (!activeCustomLocation) return;
+    let cancelled = false;
+    fetchWeatherForLocation(activeCustomLocation, { forceRefresh: false, days: 7, crop: selectedCrop })
+      .then((data) => {
+        if (!cancelled) setCustomWeather(data);
+      })
+      .catch(() => {
+        // keep last valid snapshot
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedCrop, activeCustomLocation]);
 
   const handleCitySearch = async (e: React.FormEvent) => {
     e.preventDefault();
     const q = searchInput.trim();
     if (!q) return;
+    if (searchSuggestions.length > 0) {
+      await selectLocation(searchSuggestions[0], true);
+      return;
+    }
     setCustomSearching(true);
     setSearchError(null);
     try {
-      const data = await fetchWeatherByQuery(q, { forceRefresh: true, days: 5, crop: selectedCrop });
+      const data = await fetchWeatherByQuery(q, { forceRefresh: true, days: 7, crop: selectedCrop });
       setCustomWeather(data);
       setShowSearch(false);
     } catch (err: any) {
@@ -145,6 +266,27 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
     } finally {
       setCustomSearching(false);
     }
+  };
+
+  const handleRefreshClick = async () => {
+    if (activeCustomLocation) {
+      setCustomSearching(true);
+      setSearchError(null);
+      try {
+        const data = await fetchWeatherForLocation(activeCustomLocation, {
+          forceRefresh: true,
+          days: 7,
+          crop: selectedCrop,
+        });
+        setCustomWeather(data);
+      } catch (err: any) {
+        setSearchError(err?.message || "Could not refresh weather");
+      } finally {
+        setCustomSearching(false);
+      }
+      return;
+    }
+    onRefresh?.();
   };
 
   const displayTitle =
@@ -364,12 +506,13 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   type="button"
                   onClick={() => {
                     setCustomWeather(null);
+                    setActiveCustomLocation(null);
                     setSearchInput("");
                   }}
                   className="inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 px-2 py-0.5 text-[11px] font-medium text-white transition-colors cursor-pointer"
                   title="Return to apiary weather"
                 >
-                  Reset <X className="w-3 h-3" />
+                  Apiary <X className="w-3 h-3" />
                 </button>
               )}
               <span
@@ -421,45 +564,161 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               <button
                 type="button"
                 onClick={() => setShowSearch((v) => !v)}
-                className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
-                title="Search any city or coordinates"
+                className={cn(
+                  "h-8 px-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
+                  showSearch
+                    ? "bg-white/25 border-white/35 text-white"
+                    : "bg-white/12 hover:bg-white/22 border-white/15 text-white"
+                )}
+                title="Search any city, town, or coordinates worldwide"
               >
-                <Plus className={cn("w-4 h-4 transition-transform", showSearch && "rotate-45")} />
+                <Search className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Locations</span>
               </button>
             )}
-            {onRefresh && (
+            {(onRefresh || activeCustomLocation) && (
               <button
                 type="button"
-                onClick={onRefresh}
-                disabled={isLoading}
+                onClick={handleRefreshClick}
+                disabled={effectiveLoading}
                 className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
                 title="Refresh weather"
               >
-                <RefreshCw className={cn("w-3.5 h-3.5", isLoading && "animate-spin")} />
+                <RefreshCw className={cn("w-3.5 h-3.5", effectiveLoading && "animate-spin")} />
               </button>
             )}
           </div>
         </div>
 
-        {/* Optional City / Coordinates Search Bar */}
-        {showSearch && (
-          <form onSubmit={handleCitySearch} className="flex items-center gap-2 bg-[#163166]/65 border border-white/15 rounded-2xl p-2">
-            <Search className="w-4 h-4 text-white/60 ml-1.5 shrink-0" />
-            <input
-              type="text"
-              value={searchInput}
-              onChange={(e) => setSearchInput(e.target.value)}
-              placeholder="Search city or lat,lon (e.g. Kibwezi, London, 52.2,0.12)..."
-              className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-white/50 focus:outline-none"
-            />
+        {/* Multi-Location Switcher Strip (Apiary + Pinned Locations + Quick Add) */}
+        {allowCitySearch && (
+          <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
             <button
-              type="submit"
-              disabled={customSearching}
-              className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+              type="button"
+              onClick={() => {
+                setActiveCustomLocation(null);
+                setCustomWeather(null);
+                setSearchError(null);
+              }}
+              className={cn(
+                "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
+                !customWeather
+                  ? "bg-white text-[#1C3D7A] border-white"
+                  : "bg-white/10 text-white/85 border-white/15 hover:bg-white/20"
+              )}
             >
-              {customSearching ? "Loading..." : "Check"}
+              <MapPin className="w-3 h-3" />
+              {locationTitle || "My Apiary"}
             </button>
-          </form>
+
+            {savedLocations.map((loc) => {
+              const isSelected = activeCustomLocation?.id === loc.id;
+              return (
+                <div
+                  key={loc.id}
+                  className={cn(
+                    "shrink-0 inline-flex items-center rounded-full border text-[11px] font-semibold transition-colors",
+                    isSelected
+                      ? "bg-white text-[#1C3D7A] border-white"
+                      : "bg-white/10 text-white/90 border-white/15 hover:bg-white/20"
+                  )}
+                >
+                  <button
+                    type="button"
+                    onClick={() => selectLocation(loc, false)}
+                    className="pl-2.5 pr-1.5 py-1 cursor-pointer"
+                  >
+                    {loc.name}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => removeSavedLocation(loc.id)}
+                    aria-label={`Remove ${loc.name}`}
+                    className="pr-2 pl-0.5 py-1 opacity-65 hover:opacity-100 cursor-pointer"
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              );
+            })}
+
+            <button
+              type="button"
+              onClick={() => setShowSearch((v) => !v)}
+              className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium bg-white/10 hover:bg-white/20 border border-dashed border-white/30 text-white/90 transition-colors cursor-pointer"
+            >
+              <Plus className="w-3 h-3" />
+              Add location
+            </button>
+          </div>
+        )}
+
+        {/* Worldwide City / Coordinates Search & Autocomplete Drawer */}
+        {showSearch && (
+          <div className="bg-[#163166]/75 border border-white/15 rounded-2xl p-2.5 space-y-2.5">
+            <form onSubmit={handleCitySearch} className="flex items-center gap-2">
+              <Search className="w-4 h-4 text-white/60 ml-1 shrink-0" />
+              <input
+                type="text"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                placeholder="Search any city, town, or lat,lon worldwide (e.g. Nairobi, Meru, Arusha, London)..."
+                className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-white/50 focus:outline-none"
+                autoFocus
+              />
+              <button
+                type="submit"
+                disabled={customSearching}
+                className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+              >
+                {customSearching ? "Loading..." : "Go"}
+              </button>
+            </form>
+
+            {searchingSuggestions && (
+              <p className="text-[11px] text-white/65 px-1">Searching Open-Meteo global locations...</p>
+            )}
+
+            {searchSuggestions.length > 0 && (
+              <div className="divide-y divide-white/10 rounded-xl bg-[#0F244D]/60 border border-white/10 overflow-hidden">
+                {searchSuggestions.map((hit) => (
+                  <button
+                    key={hit.id}
+                    type="button"
+                    onClick={() => selectLocation(hit, true)}
+                    className="w-full px-3 py-2 text-left hover:bg-white/10 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                  >
+                    <div className="min-w-0">
+                      <p className="text-xs font-semibold text-white truncate">{hit.name}</p>
+                      <p className="text-[10px] text-white/65 truncate">
+                        {[hit.region, hit.country].filter(Boolean).join(", ")}
+                        {hit.elevation !== undefined ? ` · ${hit.elevation}m asl` : ""}
+                      </p>
+                    </div>
+                    <span className="text-[10px] font-mono text-white/55 shrink-0">
+                      {hit.latitude.toFixed(2)}°, {hit.longitude.toFixed(2)}°
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <p className="text-[10px] uppercase tracking-wider text-white/55 px-1">Quick locations</p>
+              <div className="flex flex-wrap gap-1.5">
+                {QUICK_LOCATIONS.map((loc) => (
+                  <button
+                    key={loc.id}
+                    type="button"
+                    onClick={() => selectLocation(loc, true)}
+                    className="rounded-full bg-white/10 hover:bg-white/22 border border-white/15 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors cursor-pointer"
+                  >
+                    {loc.name}, {loc.country}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
         )}
         {searchError && <p className="text-xs text-rose-200 px-1">{searchError}</p>}
         {error && !weather && (
