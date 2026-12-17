@@ -22,15 +22,19 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 try:
-    from api._security_guards import strict_cors_headers  # type: ignore
+    from api._security_guards import check_rate_limit, strict_cors_headers  # type: ignore
 except ImportError:
-    from _security_guards import strict_cors_headers  # type: ignore
+    from _security_guards import check_rate_limit, strict_cors_headers  # type: ignore
 
 logger = logging.getLogger("beeyield.acoustic_edge")
 
 ACOUSTIC_CORS_HEADERS: Dict[str, str] = strict_cors_headers(None)
 
 VALID_VERIFIED_LABELS = {"Healthy", "Queenless", "Swarming", "Stressed", "Noise_NonBee"}
+MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
+MIN_PROMOTION_BEE_GATE_ROC_AUC = 0.70
+MIN_MAGNITUDE_FLATNESS_MEAN = 0.005
+MAX_TRIAGE_PROMPT_CHARS = 12000
 
 
 def _beeyield_supabase_creds() -> Tuple[str, str, str]:
@@ -66,12 +70,37 @@ def _load_deployed_ensemble_meta() -> Dict[str, Any]:
         if path.exists():
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
+                loho = data.get("lohoBenchmark") if isinstance(data.get("lohoBenchmark"), dict) else None
+                macro_f1 = float(loho.get("macroF1", 0.0)) if loho else 0.0
+                quarantined = macro_f1 < MIN_PROMOTION_LOHO_MACRO_F1
+                quarantine_reason = (
+                    f"LOHO Macro-F1 {macro_f1:.4f} below {MIN_PROMOTION_LOHO_MACRO_F1:.2f} promotion floor"
+                    if quarantined
+                    else None
+                )
+                bee_gate = data.get("beeGate") if isinstance(data.get("beeGate"), dict) else None
+                gate_roc = float(bee_gate.get("lohoRocAuc", 0.0)) if bee_gate else 0.0
+                gate_means = bee_gate.get("scalerMean") if bee_gate else None
+                gate_flat_mean = float(gate_means[3]) if isinstance(gate_means, list) and len(gate_means) > 3 else 0.0
+                bee_gate_quarantined = bool(
+                    bee_gate
+                    and (gate_roc < MIN_PROMOTION_BEE_GATE_ROC_AUC or gate_flat_mean < MIN_MAGNITUDE_FLATNESS_MEAN)
+                )
+                active_engine = (
+                    "conditioned-dsp-gaussian-v3"
+                    if quarantined
+                    else ("cnn2d-edge" if data.get("cnn2d") else "trained-ensemble-json")
+                )
                 return {
-                    "engine": "cnn2d-edge" if data.get("cnn2d") else ("onnx-web" if data.get("onnxModelUrl") else "trained-ensemble-json"),
-                    "version": data.get("version", "3.0.0"),
-                    "checkpoint_loaded": True,
-                    "loho_benchmark": data.get("lohoBenchmark"),
-                    "bee_gate_benchmark": data.get("beeGate"),
+                    "engine": active_engine,
+                    "version": "3.0.0-dsp" if quarantined else data.get("version", "3.0.0"),
+                    "checkpoint_loaded": not quarantined,
+                    "checkpoint_quarantined": quarantined,
+                    "quarantine_reason": quarantine_reason,
+                    "quarantined_version": data.get("version") if quarantined else None,
+                    "loho_benchmark": loho,
+                    "bee_gate_benchmark": bee_gate,
+                    "bee_gate_quarantined": bee_gate_quarantined,
                     "onnx_model_url": data.get("onnxModelUrl"),
                 }
             except Exception as exc:
@@ -125,9 +154,7 @@ async def _call_gemini_acoustic_triage(prompt: str) -> Optional[str]:
     api_key = (os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY") or "").strip()
     if not api_key:
         return None
-    model = (os.environ.get("GEMINI_MODEL") or "gemini-3.5-flash").strip()
-    if model.startswith(("gemini-2.5", "gemini-2.0", "gemini-1.5")):
-        model = "gemini-3.5-flash"
+    model = (os.environ.get("GEMINI_MODEL") or "gemini-2.5-flash").strip()
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={quote(api_key, safe='')}"
     try:
         async with httpx.AsyncClient(timeout=24.0) as client:
@@ -146,6 +173,13 @@ async def _call_gemini_acoustic_triage(prompt: str) -> Optional[str]:
                     text = "".join(str(p.get("text") or "") for p in parts).strip()
                     if text:
                         return text
+            else:
+                logger.warning(
+                    "Gemini acoustic triage returned HTTP %s for model %s: %s",
+                    resp.status_code,
+                    model,
+                    resp.text[:200],
+                )
     except Exception as exc:
         logger.warning("Gemini acoustic triage fallback triggered: %s", exc)
     return None
@@ -264,6 +298,22 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
     @app.post("/api/v1/acoustic/ceba-triage")
     async def acoustic_ceba_triage(request: Request):
         cors = strict_cors_headers(request)
+        user_data, err = await _verify_user_jwt(request)
+        if err or not user_data:
+            return err
+
+        uid = str(user_data["id"])
+        client_ip = (
+            (request.headers.get("x-forwarded-for") or "").split(",")[0].strip()
+            or (request.client.host if request.client else "unknown")
+        )
+        if not check_rate_limit(f"acoustic_ceba_triage:{uid}:{client_ip}", max_requests=15, window_seconds=60):
+            return JSONResponse(
+                status_code=429,
+                content={"ok": False, "detail": "Rate limit exceeded; retry in one minute"},
+                headers=cors,
+            )
+
         try:
             body = await request.json()
             if not isinstance(body, dict):
@@ -276,6 +326,12 @@ def register_acoustic_edge_routes(app: FastAPI) -> None:
             return JSONResponse(
                 status_code=400,
                 content={"ok": False, "detail": "Prompt is required"},
+                headers=cors,
+            )
+        if len(prompt) > MAX_TRIAGE_PROMPT_CHARS:
+            return JSONResponse(
+                status_code=413,
+                content={"ok": False, "detail": f"Prompt exceeds {MAX_TRIAGE_PROMPT_CHARS} character limit"},
                 headers=cors,
             )
 

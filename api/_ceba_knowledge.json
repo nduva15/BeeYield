@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.13-africa-bloom-pollination-iot-expert-v2",
-  "entry_count": 210,
+  "version": 50,
+  "entry_count": 222,
   "sources": [
     "Lovable Core Encyclopedia (12 KnowledgeDashboard domains)",
     "BeeYield & Lovable Disease Reference Library (beeHealthData.ts)",
@@ -11,7 +11,15 @@
     "Lovable Varroa Population Simulator Model",
     "ICIPE & KALRO East African Pollination & Melliferous Flora Trials (2024-2026)",
     "Pan-African Bloom Calendars (Kenya, Tanzania Miombo, Ethiopia Tigray/Kaffa, West Africa Shea/Cashew, Southern Africa Fynbos/Citrus)",
-    "Honeybee Biometeorology & IoT Telemetry Anomaly Thresholds (Meikle, Ferrari, Klein, Garibaldi, Codex/KEBS)"
+    "Honeybee Biometeorology & IoT Telemetry Anomaly Thresholds (Meikle, Ferrari, Klein, Garibaldi, Codex/KEBS)",
+    "Seeley, T.D. (2010) Honeybee Democracy — Princeton University Press & Cornell Extension Bait Hive Guidelines",
+    "Meikle, W.G. et al. (2016, 2018, 2022) Continuous Beehive Monitoring, 25h Weight Detrending & NDIR CO2 Telemetry — Apidologie / PLOS ONE",
+    "De Groot, A.P. (1953) Protein and Amino Acid Requirements of the Honeybee (Apis mellifera L.)",
+    "Free, J.B. (1993) Insect Pollination of Crops, 2nd Ed.; Delaplane & Mayer (2000) Crop Pollination by Bees; Klein et al. (2007) Proc. R. Soc. B",
+    "Garibaldi et al. (2013) Science — Wild Pollinators Enhance Fruit Set of Crops Regardless of Honey Bee Abundance",
+    "USDA-ARS / COLOSS Honey Bee Health & Pathology Manuals (Tropilaelaps mercedesae, CBPV, SBV, Stonebrood, Vespa velutina)",
+    "UC IPM Bee Precaution Pesticide Ratings & Cytochrome P450 Fungicide-Insecticide Synergy Studies",
+    "icipe African Reference Laboratory for Bee Health (A. m. scutellata foraging thermodynamics, 2023/2024 Kenya Colony Loss Report)"
   ],
   "entries": [
     {
@@ -3688,6 +3696,274 @@
       "citation": "KEBS KS EAS 36:2020 (Honey Specification); KS EAS 991:2020 (Stingless Bee Honey); AOAC / International Honey Commission (IHC); Directorate of Veterinary Services (DVS Kenya)",
       "summary": "Exact KS EAS 36:2020 physicochemical limits for Kenyan & East African honey certification and export: moisture <=20% (target 15-18.5%), HMF <=40 mg/kg (80 tropical), Diastase >=8 DN, reducing sugars >=60 g/100g, sucrose <=5 g/100g, conductivity <0.8 mS/cm.",
       "body": "### KS EAS 36:2020 (KEBS / East African Honey Standard) Physicochemical Limits\n\n| Parameter | KS EAS 36:2020 Limit | Field / Export Interpretation |\n| :--- | :--- | :--- |\n| **Moisture Content** | **<= 20.0%** (target **15.0–18.5%**) | >19% risks osmophilic yeast fermentation in humid tropics. |\n| **HMF (Hydroxymethylfurfural)** | **<= 40 mg/kg** (up to 80 mg/kg tropical allowance) | Measures overheating or aged storage; keep extraction <35°C. |\n| **Diastase Activity (DN)** | **>= 8 Schade units** (or HMF <=15 mg/kg if naturally low) | Confirms raw, unheated enzymatic integrity. |\n| **Reducing Sugars (Fructose + Glucose)** | **>= 60 g / 100 g** (blossom honey) | Below 60 g/100 g flags sugar-syrup adulteration. |\n| **Apparent Sucrose** | **<= 5 g / 100 g** | >5 g/100 g flags sugar feeding during flow or direct adulteration. |\n| **Electrical Conductivity** | **< 0.8 mS/cm** (blossom); >=0.8 mS/cm (honeydew) | Kenyan Baringo/Kilifi/West Pokot blossom honey typically tests **0.30–0.55 mS/cm**. |\n\n### Related East African Standards & Export Checklist\n* **KS EAS 991:2020:** Stingless Bee (*Meliponini*) Honey Specification.\n* **KS EAS 1147:2024** (Flavoured Honey) & **KS EAS 1149:2024** (Industrial Honey).\n* **Export Mandates:** (1) KEBS Standardization / Diamond Mark permit, (2) ISO 17025 accredited lab **Certificate of Analysis** (moisture, HMF, sugars, heavy metals Pb/Sn, zero antibiotic/acaricide residues), (3) **DVS Sanitary/Phytosanitary (SPS)** certificate, and (4) Hive-to-jar botanical/geographical traceability (e.g., BeeYield QR Verify)."
+    },
+    {
+      "id": "swarming-biology-seeley-bait-hives-and-demaree-splits",
+      "category": "behavior",
+      "title": "Swarming Biology, Seeley 40 L Bait Hives, Demaree Splits & Swarm vs. Supersedure Cells",
+      "tags": [
+        "swarm",
+        "swarming",
+        "bait hive",
+        "swarm trap",
+        "seeley",
+        "demaree",
+        "demaree split",
+        "swarm cell",
+        "supersedure",
+        "lemongrass",
+        "nasonov",
+        "absconding",
+        "queen piping",
+        "tooting",
+        "quacking"
+      ],
+      "citation": "Seeley, T.D. (2010) Honeybee Democracy, Princeton Univ. Press; Cornell Extension Bait Hive Specs; Demaree (1892) Proactive Swarm Control",
+      "summary": "Evidence-based swarm capture using Thomas Seeley's 40 L bait-hive parameters, Demaree vertical split management with Day-7 queen-cell checks, and morphological separation of swarm, supersedure, and emergency queen cells.",
+      "body": "> **Summary / Verdict:** Reproductive swarming is prevented proactively with a **Demaree vertical split** (and mandatory **Day-7 queen-cell check**) before congestion triggers queen-cell capping, while stray swarms are captured most reliably in **Seeley-calibrated 40 L bait hives** mounted 3–5 m high with **1–2 drops of lemongrass oil** mimicking Nasonov pheromone.\n\n### 1. Seeley Bait-Hive Specifications (Cornell University / *Honeybee Democracy*)\n| Parameter | Optimal Specification | Biological Rationale |\n|---|---|---|\n| **Internal Cavity Volume** | **40 L** (1.0–1.5 cu ft; standard 5-frame deep Langstroth ≈ 21 L, 10-frame deep ≈ 42 L) | Scouts measure cavity volume via interior walking distance before voting; 40 L accommodates winter honey stores without wasting thermoregulatory energy. |\n| **Entrance Area & Position** | **10–15 cm²** (approx. 3.5 cm hole or 1.3 × 10 cm slot) at the **floor/bottom**, facing **South or Southeast** | Bottom South/SE entrances reduce wind chill and draft while optimizing defense against wasps, robbing bees, and wax moths. |\n| **Height Above Ground** | **3.0–5.0 m** (shaded tree branch or pole, visible silhouette) | Elevated cavities sharply outperform ground-level traps for primary reproductive swarms in *A. mellifera*. |\n| **Comb & Lure Conditioning** | **1 dark old brood comb** (not dripping with honey) + blank foundationless/starter frames + **1–2 drops lemongrass essential oil** (citral/geraniol) | Dark brood comb provides nest-cavity odor; excess lemongrass (>3 drops) repels scouts, whereas 1–2 drops mimics Nasonov gland aggregation pheromone. |\n\n### 2. Swarm Cells vs. Supersedure Cells vs. Emergency Cells\n| Feature | Swarm Cells (Reproductive) | Supersedure Cells (Queen Replacement) | Emergency Cells (Sudden Queen Loss) |\n|---|---|---|---|\n| **Location on Frame** | **Bottom edge** of brood frames or outer burrs, often hanging vertically | **Face/middle** of the brood frame within active brood area | Built directly from **worker cells** containing 1–3 day old larvae anywhere on brood face |\n| **Count & Timing** | Numerous (**8–20+ cells**) of staggered ages; colony is populous and congested | Few (**1–3 large cells**); colony often has spotty brood or aging/injured queen | **3–10 cells**, uniform age; zero eggs present in the colony |\n| **Immediate Action** | Perform **Demaree split** or nucleus split immediately before first cell is capped | Leave the strongest capped cell undisturbed unless requeening manually; do not destroy blindly | Verify absence of queen/eggs for 3 days, select 1–2 large un-deformed cells, protect from chilling |\n\n### 3. Proactive Demaree Split Protocol (4 Steps + Day-7 Audit)\n1. **Locate the Queen:** Find the queen and place her on **1 frame of open brood + 9 empty/drawn combs** inside the **bottom brood box**.\n2. **Isolate with Queen Excluder:** Place a queen excluder directly on top of the bottom box, then stack **1–2 honey supers** above it as vertical buffer space.\n3. **Elevate Remaining Brood:** Place all remaining **capped and open brood frames** into the **top brood box** above the honey supers.\n4. **Mandatory Day-7 Check:** Inspect the top brood box **exact Day 7** after splitting and destroy any emergency queen cells raised in the nurse-rich upper chamber (or bleed them into a nucleus mating hive). Failing this Day-7 check produces virgin after-swarms or trapped queens above the excluder.\n"
+    },
+    {
+      "id": "apiary-siting-and-beehive-location-science",
+      "category": "management",
+      "title": "Apiary Siting, Microclimate Engineering & Beehive Location Science",
+      "tags": [
+        "apiary siting",
+        "apiary location",
+        "beehive location",
+        "hive placement",
+        "windbreak",
+        "shade",
+        "elevation",
+        "water source",
+        "entrance orientation",
+        "flight corridor",
+        "thermal stress"
+      ],
+      "citation": "Delaplane & Mayer (2000); Winston (1987) Biology of the Honey Bee; icipe East Africa Apiary Establishment Guidelines",
+      "summary": "Quantitative criteria for selecting and orienting apiary sites across temperate and tropical agro-ecosystems, balancing solar gain, wind protection, air drainage, water proximity, and safe flight corridors.",
+      "body": "> **Summary / Verdict:** Optimal apiary siting raises net foraging hours by **15–30%** and cuts absconding/chalkbrood risk by pairing **morning East/Southeast solar exposure**, **afternoon dappled shade (40–60% in tropics)**, **filtered windbreaks**, **upslope air drainage**, and **clean water within 50–150 m**.\n\n| Site Parameter | Temperate / Highland Standard | Tropical / East African Semi-Arid Standard | Consequence of Poor Siting |\n|---|---|---|---|\n| **Entrance Orientation** | **East to Southeast** (captures early sun) | **East / away from prevailing dry wind & afternoon glare** | Delayed morning flight initiation; brood chilling in damp shadow. |\n| **Shade & Thermal Load** | Full morning sun, light afternoon shade above 32°C | **40–60% dappled overhead shade** (e.g., *Acacia*, *Melia volkensii*) + white ventilated roofs | Bees abandon foraging to beard and fan when internal comb approaches **36–38°C**; comb collapse above 40°C; *A. m. scutellata* absconds. |\n| **Wind & Air Drainage** | Porous **50% permeability windbreak** (hedgerow/slatted fence) on windward side; never in frost hollows | Elevated dry terrace above seasonal flood/cold-air pools; away from dust corridors | Solid walls create turbulent eddies; valley bottoms trap cold damp air, worsening Nosema and Chalkbrood. |\n| **Water Proximity** | Shallow pebbled/cork-floated trough **20–100 m** from hives | **Permanent shaded drip/moss-lined trough within 15–50 m** (before crop sprays) | Up to **25% of summer colony labor** diverted to hauling water in hot weather; bees visit contaminated drainage ditches or livestock troughs. |\n| **Stand Height & Spacing** | **30–45 cm** off damp soil; **>=1 m** between hives or staggered painted cues | **50–70 cm** ant-proof metal/concrete stands with **grease/ash moats**; staggered U/crescent layout (**1.5–2 m** apart) | Safari ants (*siafu*), termites, and honey badgers destroy low wooden stands overnight; tight rows increase drifting of *Varroa* and robbing. |\n| **Setback & Flight Corridor** | **>=10–15 m** from walkways/roads with a **2 m flyway barrier** (hedge/mesh) | **>=30–100 m** from homes, tethered livestock, footpaths, and public gates (*A. m. scutellata* defensive perimeter) | Forces flight paths >2.5 m overhead, preventing human/livestock stinging incidents and pesticide-drift exposure. |\n"
+    },
+    {
+      "id": "precision-hive-placement-distance-decay",
+      "category": "pollination",
+      "title": "Precision Hive Placement, Spatial Distance-Decay Curves & Foraging Radius Modeling",
+      "tags": [
+        "precision pollination",
+        "hive placement",
+        "distance decay",
+        "foraging radius",
+        "hives per acre",
+        "frames per acre",
+        "spatial distribution",
+        "crop block",
+        "edge effect",
+        "pollination coverage"
+      ],
+      "citation": "Free (1993) Insect Pollination of Crops; Cunningham et al. (2016) J. Appl. Ecol.; Rollin & Garibaldi (2019); BeeYield Spatial Pollination Model",
+      "summary": "Mathematical distance-decay dynamics of honey bee visitation in commercial crop blocks, explaining why distributed micro-apiary clusters outperform single edge drops and why frames-per-acre beats raw box count.",
+      "body": "> **Summary / Verdict:** Honey bee visitation follows a steep **exponential/inverse distance-decay curve**, dropping **35–60% beyond 150–250 m** from the hive under cool, windy, or competing-bloom conditions; placing **smaller clusters (4–8 strong hives) every 150–250 m** inside crop blocks outperforms single perimeter dumps.\n\n### 1. Visitation Decay vs. Distance & Placement Geometry\n| Placement Strategy | Effective High-Density Zone | Center-Block Fruit Set Outcome | Recommended Use Case |\n|---|---|---|---|\n| **Single Edge Drop (1 mega-apiary)** | 0–150 m from edge | Edge over-foraged; block interior (>250 m) under-pollinated by 25–45% | Only viable for small plots (<5 ha) or highly attractive sole bloom. |\n| **Distributed Interior Clusters (4–8 hives / drop)** | Uniform **75–150 m** overlap across entire block | Eliminates center-field yield troughs; **+9–18% observed yield lift** | Commercial avocado, macadamia, mango, melon, cucurbit, and canola blocks. |\n| **Alternating Row-End Pairs + Pollinizer Alignment** | 0–100 m along wind-sheltered alleys | Maximizes cross-pollen transfer between compatible cultivars (e.g., Hass/Ettinger Type A/B avocado) | Cross-fertile tree/vine crops and hybrid seed production. |\n\n### 2. Why Frames-of-Bees-Per-Acre Outperforms Hives-Per-Acre\n- Colony foraging strength is **non-linear**: a **16-frame populous colony** dispatches roughly **30–40% more foraging bees** than two weak 8-frame colonies combined because fewer bees remain behind for brood thermoregulation.\n- **BeeYield Frame-Equivalent Standard:** Express pollination density in **Grade-A Frame Equivalents (GAFE)** (minimum **6–8 frames of active brood + 12+ frames covered in bees** per contracted hive). Two 4-frame nucleus boxes equal **zero** commercial pollination units on difficult crops like avocado or blueberry.\n\n### 3. Competing Bloom & Timing Rules\n1. **Delay Entry Until 10–20% Crop Bloom:** Moving hives too early (0% bloom) trains scouts onto surrounding wildflowers/weeds; lock hives onto target crop bloom by moving at **10–20% open flowers**.\n2. **Sequential Wave Introduction (50/50 Split):** On crops with low sugar nectar (e.g., avocado at 10–15% Brix, kiwifruit with zero nectar), deploy 50% of colonies at 10% bloom and the second wave at 40% bloom so naive foragers sample the crop before switching to competing flora.\n"
+    },
+    {
+      "id": "global-tropical-crop-pollination-master-guide",
+      "category": "pollination",
+      "title": "Global & Tropical Crop Pollination Master Matrix (Stocking Rates, Sugar Brix & Floral Biology)",
+      "tags": [
+        "crop pollination",
+        "avocado",
+        "macadamia",
+        "mango",
+        "coffee",
+        "watermelon",
+        "cucumber",
+        "pumpkin",
+        "blueberry",
+        "almond",
+        "canola",
+        "sunflower",
+        "brix",
+        "pollinizer",
+        "dichogamy"
+      ],
+      "citation": "Klein et al. (2007) Proc. R. Soc. B; McGregor (1976) USDA Insect Pollination of Cultivated Crop Plants; Sagili & Burgett (OSU); icipe",
+      "summary": "Comprehensive reference matrix of pollinator dependence, stocking rates (hives/acre & hives/ha), nectar sugar Brix profiles, floral biology barriers, and BeeYield placement prescriptions across 12 key global and East African crops.",
+      "body": "> **Summary / Verdict:** Crop pollination requirements range from **0.5 hives/acre** (sunflower/coffee supplementation) up to **2–5 hives/acre** (avocado, macadamia, blueberry, hybrid seed cucurbits), governed primarily by **nectar sugar concentration (Brix%)**, **short stigma receptivity windows**, and **cultivar cross-fertility (dichogamy/self-incompatibility)**.\n\n| Crop | Pollinator Yield Dependence | Target Stocking Rate | Nectar Sugar (Brix %) & Attractiveness | Key Floral Bottleneck & Precision Action |\n|---|---|---|---|---|\n| **Avocado** (*Persea americana*) | **High (40–90% lift)** | **2.0–4.0 hives/acre** (5–10/ha) | **10–18% Brix** (low; high potassium repels bees if citrus/weeds bloom nearby) | **Synchronous protogynous dichogamy (Type A × Type B)**; interplant **Hass (A) + Fuerte/Ettinger (B)** at <=30 m spacing and move hives in 2 waves. |\n| **Macadamia** (*M. integrifolia*) | **Essential (50–95% self-incompatible)** | **2.0–3.5 hives/acre** (5–8/ha) | **15–28% Brix**; high pollen demand | Racemes release pollen tightly; **bees collect pollen** aggressively—place colonies with **uncapped brood** to elevate pollen foraging demand. |\n| **Mango** (*Mangifera indica*) | **Moderate–High (25–70%)** | **1.5–2.5 hives/acre** (4–6/ha) | **12–22% Brix** (moderate) | Sensitive to competing wildflower bloom; combine honey bees with stingless bees (*Meliponula*) & hoverflies; eliminate pyrethroid thrips sprays at bloom. |\n| **Coffee** (*Coffea arabica/canephora*) | **Moderate (15–35% *arabica*; >50% *robusta*)** | **1.0–2.0 hives/acre** (2.5–5/ha) | **30–45% Brix** (highly attractive, short flush) | Mass synchronized flowering lasts **2–4 days** after rains; pre-stage colonies 7 days before rain-triggered anthesis. |\n| **Watermelon / Melon** (*Citrullus / Cucumis*) | **Essential (95–100%)** | **1.5–2.5 hives/acre** (4–6/ha) | **25–40% Brix** (good morning flow) | **Monoecious flowers open 1 morning only**; each pistillate flower needs **8–15 bee visits (500–1,000 pollen grains)** before 11:00 AM. |\n| **Passion Fruit** (*Passiflora edulis*) | **Essential (85–100%)** | **1.0–1.5 hives/acre** + carpenter bees | **35–50% Brix** (high) | *Xylocopa* carpenter bees make primary dorsal contact; honey bees boost set when stocked early before afternoon wilting. |\n| **Blueberry** (*Vaccinium* spp.) | **High (50–90%)** | **3.0–5.0 hives/acre** (7–12/ha) | **25–40% Brix** | Urn-shaped corolla limits *A. mellifera* buzz pollination; require **high hive density + warm sunny afternoon foraging** or *Bombus* synergy. |\n| **Apple / Pear** (*Malus / Pyrus*) | **High–Essential (70–95%)** | **1.5–2.5 hives/acre** (pear: 2–3) | Apple **35–55% Brix**; Pear **8–15% Brix** (poor) | Self-incompatible cultivars need compatible crabapple/pollinizer trees; pear blossoms lose nectar competitiveness fast—introduce late at **25–30% bloom**. |\n| **Almond** (*Prunus dulcis*) | **Essential (90–100%)** | **2.0–2.5 hives/acre** (5–6/ha) | **25–40% Brix** (early cool spring) | Cold weather restricts flight; insist on **>=8 frames of bees** per hive at Feb bloom and pair rows of Nonpareil + pollinizers. |\n| **Sunflower** (*Helianthus annuus*) | **High in hybrids (60–90%)** | **0.5–1.5 hives/acre** (hybrid seed: 2.0) | **30–50% Brix** | Protandrous florets open sequentially; bees boost oil content & seed weight; watch neonicotinoid seed-coat dust drift at planting. |\n| **Canola / Rapeseed** (*Brassica napus*) | **Moderate–High (20–45%, hybrid seed 90%)** | **1.0–2.0 hives/acre** (hybrid: 2.5–3) | **35–60% Brix** (heavy honey yield) | High nectar volume makes canola both top pollination and surplus honey crop; maintain >=24°C extraction/filtration readiness. |\n| **Strawberry** (*Fragaria* × *ananassa*) | **Moderate–High (30–60% weight/grade)** | **1.0–2.0 hives/acre** | **25–40% Brix** | Incomplete pistil fertilization causes **cat-facing / malformed berries**; gentle micro-ventilation needed inside poly-tunnels. |\n"
+    },
+    {
+      "id": "beehive-engineering-bee-space-and-cell-size",
+      "category": "management",
+      "title": "Beehive Engineering: Bee Space, Comb Thermal Physics, Hive Systems & Subspecies Cell Size",
+      "tags": [
+        "beehive",
+        "bee space",
+        "langstroth",
+        "ktbh",
+        "top bar",
+        "warre",
+        "cell size",
+        "scutellata",
+        "comb spacing",
+        "thermoregulation",
+        "ventilation"
+      ],
+      "citation": "Langstroth (1853); Crane (1999) World History of Beekeeping; Hepburn & Radloff (1998) Honeybees of Africa; FAO KTBH Manual",
+      "summary": "Engineering tolerances for bee space (6–9 mm), comb center-to-center spacing, subspecies brood cell geometry (A. m. scutellata vs. European A. mellifera), and structural trade-offs across Langstroth, KTBH, Warré, and Log hives.",
+      "body": "> **Summary / Verdict:** Precision hive carpentry lives or dies by **bee space (6–9 mm; optimal 7.5–8.0 mm)** and **subspecies-matched brood cell diameter** (**4.7–4.9 mm** for East African *A. m. scutellata* vs. **5.1–5.4 mm** for European *A. mellifera*), preventing burr-comb welds, propolis lock-up, and crushed queens.\n\n### 1. Critical Engineering Tolerances\n| Engineering Dimension | Standard Value | Tolerance Breach Consequence |\n|---|---|---|\n| **Bee Space (Passage Gap)** | **6–9 mm** (ideal **7.5–8.0 mm**; ~5–6 mm for *scutellata*) | **<4.5 mm:** bees glue gap shut with **propolis**. **>9.5 mm:** bees build brace/burr comb bridges, rolling bees and potentially killing the queen during inspection. |\n| **Brood Comb Center-to-Center Spacing** | **32–35 mm** (natural spacing; 35 mm Langstroth standard) | Spacing at 38–40 mm induces **excess drone comb**, heat loss between combs, and slower spring brood buildup. |\n| **Brood Cell Diameter (Flat-to-Flat)** | **European *A. mellifera*:** 5.1–5.4 mm; ***A. m. scutellata*:** **4.7–4.9 mm** | Oversized 5.4 mm commercial plastic/wax foundation forces *scutellata* colonies to build irregular wavy comb or abandon foundation entirely. |\n| **KTBH Side Wall Angle & Bar Width** | **120°–125° inward slope** (base narrower than top); **32 mm** bar width | Vertical walls cause bees to attach heavy combs to hive sides, breaking during harvest; 32 mm bars ensure single-comb alignment per bar. |\n\n### 2. Structural Comparison of Major Hive Systems\n| System | Mean Yield (Kenya Field) | Mobility / Pollination Grade | Capital Cost | Best Fit |\n|---|---|---|---|---|\n| **Langstroth (10-Frame Deep + Supers)** | **25–45 kg/yr** | **Grade A (Transportable)** | Medium–High | Commercial honey farms, centrifugal extraction, precision pollination contracts, Apisense IoT instrumentation. |\n| **Kenya Top Bar Hive (KTBH)** | **12–22 kg/yr** | Low–Moderate | Low–Medium | Rural smallholder apiaries, lower capital entry, press-extraction + high beeswax yield. |\n| **Warré People's Hive** | **15–25 kg/yr** | Low | Low–Medium | Low-intervention natural comb management mimicking hollow-tree thermal chimneys (nadiring). |\n| **Traditional Log Hive** | **4–10 kg/yr** | None (Fixed comb) | Minimal | Legacy bark/log systems — avoid felling native trees; migrate colonies gradually into KTBH/Langstroth. |\n"
+    },
+    {
+      "id": "queen-rearing-laying-workers-and-degroot-nutrition",
+      "category": "management",
+      "title": "Queen Rearing Timelines, Laying Workers vs. Drone Layers & De Groot Essential Amino Acids",
+      "tags": [
+        "queen rearing",
+        "16 day",
+        "laying worker",
+        "drone laying queen",
+        "amino acids",
+        "de groot",
+        "royal jelly",
+        "grafting",
+        "syrup",
+        "pollen",
+        "protein",
+        "nutrition"
+      ],
+      "citation": "De Groot (1953) Physiol. Comp. Oecol.; Laidlaw & Page (1997) Queen Rearing and Bee Breeding; Doolittle (1889)",
+      "summary": "Exact 16-day queen developmental milestones for grafting and mating-nuc timing, rapid diagnosis of laying workers versus drone-laying queens, 1:1/2:1 syrup physics, and B.S. De Groot's 10 essential honey bee amino acids.",
+      "body": "> **Summary / Verdict:** A queen emerges in **16 days** (grafting **12–24 hour larvae on Day 4** triggers emergency transfer **Day 14** before virgin emergence **Day 16**), whereas **multiple eggs stuck to cell walls** signal **laying workers** (requiring distant shake-out or combine) rather than a centered single-egg **drone-laying queen**.\n\n### 1. Caste Developmental Timeline (Days from Egg Laying)\n| Developmental Stage | Queen (*A. mellifera*) | Worker | Drone |\n|---|---|---|---|\n| **Egg** | Days 0–3 | Days 0–3 | Days 0–3 |\n| **Uncapped Larva** | Days 3–8 (**pure royal jelly**) | Days 3–8.5 (jelly days 3–5, bee bread 6+) | Days 3–10 |\n| **Cell Capped** | **Day 8** | Day 8.5–9 | Day 10 |\n| **Emergence** | **Day 16** (15d *scutellata*) | **Day 21** (19.5–20d *scutellata*) | **Day 24** |\n| **Mating Flights & First Eggs** | Days 21–30 (peaks Days 22–26) | — | Matures Day 36+ |\n\n### 2. Laying Workers vs. Drone-Laying Queen Diagnosis\n| Diagnostic Clue | Laying Workers (Queenless >2–3 wks) | Drone-Laying Queen (Failed/Unmated/Sperm-Depleted) |\n|---|---|---|\n| **Eggs per Cell** | **2–15+ eggs per cell** | **Single egg per cell** |\n| **Egg Placement** | **Glued sideways on cell walls** (short worker abdomen cannot reach cell bottom) | **Centered neatly at cell bottom** (except occasional crowded cells) |\n| **Brood Pattern & Cappings** | Scattered **bullet-shaped drone cappings** in standard worker cells | Compact patch of **bullet-shaped drone cappings** in worker cells |\n| **Corrective Action** | Do **not** drop a caged queen directly (they will kill her). Add **1 frame of open young brood** every 5 days OR **shake all bees 50+ m away** onto grass and merge surviving nurse bees via newspaper method. | Find and **cull the failing queen first**, confirm queenlessness 24h, then introduce a **mated caged queen** or ripe queen cell. |\n\n### 3. Colony Nutrition: Syrup Chemistry & De Groot's 10 Essential Amino Acids\n- **1:1 Sugar Syrup (1 kg white sucrose : 1 L water):** Stimulates wax building, spring/rains brood expansion, and queen-cell builder nursing.\n- **2:1 Sugar Syrup (2 kg sucrose : 1 L water):** Rapid emergency dearth/winter store buildup with low dehydration load; **never boil** sugar in water (>50°C thermal hydrolysis generates **HMF**, hydroxymethylfurfural, toxic to bees — heat water separately, remove from flame, dissolve <50°C).\n- **De Groot (1953) 10 Essential Amino Acids:** Bees **cannot synthesize** *Threonine, Valine, Methionine, Isoleucine, Leucine, Phenylalanine, Lysine, Histidine, Arginine, and Tryptophan*. Single-species pollen (e.g., maize/sunflower/pine alone) frequently lacks **Isoleucine or Methionine** — multi-floral native forage (or balanced 15–20% crude protein pollen patties during dearth) is mandatory for hypopharyngeal gland development.\n"
+    },
+    {
+      "id": "emerging-bee-diseases-tropilaelaps-cbpv-sbv-stonebrood-vespa",
+      "category": "disease",
+      "title": "Emerging Threats: Tropilaelaps mercedesae, CBPV, Sacbrood Virus, Stonebrood & Vespa velutina",
+      "tags": [
+        "tropilaelaps",
+        "cbpv",
+        "chronic bee paralysis virus",
+        "sacbrood",
+        "sbv",
+        "stonebrood",
+        "aspergillus",
+        "tracheal mite",
+        "acarapis woodi",
+        "vespa velutina",
+        "yellow-legged hornet",
+        "k-wing",
+        "biosecurity"
+      ],
+      "citation": "USDA-ARS Honey Bee Health; COLOSS BeeBook Vol. II; EFSA Panel on Animal Health (Tropilaelaps / Vespa velutina)",
+      "summary": "Differential field diagnostics, biosecurity escalation, and non-contaminating management protocols for Tropilaelaps mercedesae, Chronic Bee Paralysis Virus (CBPV), Sacbrood Virus (SBV), Stonebrood (Aspergillus), Tracheal Mites, and Vespa velutina.",
+      "body": "> **Summary / Verdict:** Field teams must distinguish *Varroa* from fast-running **elongated *Tropilaelaps mercedesae*** mites (which reproduce twice as fast and collapse colonies in weeks) and spot **CBPV trembling/hairless black bees**, **Sacbrood fluid sacs**, **Stonebrood mummies (zoonotic PPE required)**, and ***Vespa velutina* hawking sieges** before apiary-wide loss.\n\n| Threat / Pathogen | Key Field & Visual Symptoms | Differential Check vs. Lookalikes | Evidence-Based Intervention & Biosecurity |\n|---|---|---|---|\n| ***Tropilaelaps mercedesae*** (Foreign Animal Disease Threat) | Rapidly moving, **elongated reddish-brown mites (<1 mm × 0.5 mm)** scurrying across comb; perforated cappings, **bald brood**, stunted/wingless workers, total colony collapse in **2–4 weeks**. | *Varroa* is wider-than-long (crab-shaped, 1.1 × 1.6 mm) and clings slowly to bees; *Tropilaelaps* is **longer than wide** and rushes rapidly when uncapped. | **Report immediately** to national veterinary authority. Dependent on brood to survive (<72h on adults): **induced 14–21 day brood break** (queen caging) + approved formic/oxalic protocols. |\n| **Chronic Bee Paralysis Virus (CBPV)** | **Syndrome 1:** Trembling, flightless crawlers carpeting the entrance. **Syndrome 2:** Shiny, hairless, **greasy black bees** attacked/evicted by nestmates as perceived robbers. | Bees lack pollen mites/K-wing mites but show distended fluid-filled abdomens and trembling wings; often peaks during prolonged confinement/rainy weather. | Eliminate honey-flow robbing, reduce colony crowding/shook-swarm onto clean foundation, improve ventilation, and **requeen with hygienic stock** (susceptibility is strongly heritable). |\n| **Sacbrood Virus (SBV)** | Prepupae fail to pupate; head darkens slightly and curves upward like a **canoe/Chinese slipper**; larva forms a **tough, fluid-filled leather sac** easily lifted intact with forceps. | **AFB** melts into brown caramel **ropiness (>2.5 cm)** with foul odor; **EFB** twists white/yellow without an intact tough skin sac. | Non-chemical hygiene: requeen with strong hygienic queen, tighten brood nest warmth, feed balanced 1:1 syrup + pollen if stressed by dearth. |\n| **Stonebrood** (*Aspergillus flavus / A. fumigatus*) | Larvae and pupae mummify into **rock-hard chalky greenish-yellow or grey-green mummies** coated in powdery spores. | **Chalkbrood** (*Ascosphaera apis*) produces softer white or charcoal-black chalk mummies without olive-green *Aspergillus* spore dust. | **Zoonotic Hazard (Mycotoxins / Aspergillosis):** Wear **N95/FFP2 respirator and gloves**—never sniff brood frames or blow spores. Burn/destroy severely infected combs; improve floor drainage/ventilation. |\n| **Tracheal Mites** (*Acarapis woodi*) | **K-wing** (hindwing unhooked from forewing), crawling bees in cool mornings, dwindling winter/highland clusters. | Dissect prothoracic spiracle tracheae under 40× microscope: dark scarred brown-black tubes vs. pearly white healthy tracheae. | **Menthol crystals** (above 18°C), **formic acid pads**, or **vegetable oil / Crisco extender patties** (interrupt mite host-transfer onto young bees <4 days old). |\n| **Yellow-Legged Hornet** (*Vespa velutina*) | Hornets **hover 20–40 cm in front of hive entrances ('hawking')** catching incoming foragers; bees lock down foraging (**foraging paralysis**). | Distinct dark velvety thorax, yellow tarsi/legs, narrow orange abdominal band on 4th tergite (larger than native *Vespa* spp. or mason wasps). | Fit **hive entrance muzzles/wire grids** (5.5 mm mesh lets bees pass, excludes hornets), deploy **electric hornet harps** in front of stands, and report primary nests for early spring queen trapping. |\n"
+    },
+    {
+      "id": "pesticide-toxicology-ld50-sublethal-and-mitigation",
+      "category": "diseases",
+      "title": "Pesticide Toxicology: LD50 Toxicity Tiers, Fungicide P450 Synergy & Grower Mitigation",
+      "tags": [
+        "pesticide",
+        "insecticide",
+        "neonicotinoid",
+        "imidacloprid",
+        "clothianidin",
+        "thiamethoxam",
+        "pyrethroid",
+        "fungicide",
+        "chlorothalonil",
+        "propiconazole",
+        "ld50",
+        "p450",
+        "bee kill",
+        "sublethal"
+      ],
+      "citation": "UC IPM Bee Precaution Pesticide Ratings; Johnson et al. (2013) PLOS ONE (Fungicide P450 Synergy); Sanchez-Bayo & Goka (2014)",
+      "summary": "Toxicological classification of neonicotinoids, pyrethroids, organophosphates, and ergosterol-biosynthesis-inhibiting fungicides (CYP450 synergy), acute 48h LD50 benchmarks, sublethal navigation/learning damage, and grower-beekeeper spray protocols.",
+      "body": "> **Summary / Verdict:** True bee kills frequently arise not just from **acute contact insecticides (<2 µg/bee LD50)** but from **fungicide + pyrethroid tank mixes** (where DMI fungicides block **Cytochrome P450 detoxification**, amplifying insecticide lethality up to **100–1,000×**) and **sublethal neonicotinoid residues** causing homing failure.\n\n### 1. Chemical Classes, Acute Toxicity & Sublethal Mechanisms\n| Class & Examples | Acute 48h Oral/Contact LD50 | Primary Mode & Sublethal Damage | Field Persistence & Risk |\n|---|---|---|---|\n| **Neonicotinoids** (Imidacloprid, Clothianidin, Thiamethoxam; Acetamiprid lower) | **0.004–0.06 µg/bee** (Extremely Toxic) | nAChR agonists; **homing failure, disrupted waggle dance memory**, impaired immune clearance of *Nosema* & DWV. | Systemic in **pollen, nectar & seedling guttation water**; persistent in soil & woody plant sap for weeks/months. |\n| **Pyrethroids** (Cypermethrin, Lambda-cyhalothrin, Deltamethrin, Permethrin) | **0.02–0.13 µg/bee** (Extremely Toxic) | Voltage-gated Na⁺ channel neurotoxin; rapid knockdown, twitching entrance piles, queen supersedure triggered by contaminated pollen. | Moderate residual on foliage (1–5 days); strongly **potentiated by DMI fungicides**. |\n| **Organophosphates / Carbamates** (Chlorpyrifos, Malathion, Carbaryl) | **0.06–0.4 µg/bee** (Highly Toxic) | Acetylcholinesterase inhibitors; trembling, regurgitated nectar droplets on tongues, rapid mass mortality of field force. | **Micro-encapsulated carbamates/OPs** mimic pollen grain size—carried back to hive and kill brood for weeks. |\n| **DMI / EBI Fungicides & Chlorothalonil** (Propiconazole, Tebuconazole, Myclobutanil) | >25–100 µg/bee alone ('Bee Safe' on label) | Inhibits **Cytochrome P450 (CYP9Q)** enzyme detoxification in bees, multiplying toxicity of pyrethroids & in-hive miticides (*tau*-fluvalinate/coumaphos) by **10–1,000×**; impairs *Nosema* & Chalkbrood resistance. | **NEVER tank-mix DMI fungicides with insecticides** or spray during active bloom foraging. |\n\n### 2. Zero-Kill Spray & Grower-Beekeeper Protocol\n1. **48–72 Hour Prior Notification (DriftWatch / SMS Alert):** Gives beekeepers time to close/ventilate entrances overnight or relocate movable hives >5 km.\n2. **Dusk-to-Pre-Dawn Only (19:00–05:30) When Air Temp <13°C or Zero Bees on Bloom:** Allows spray droplets to dry before morning foraging begins.\n3. **Eliminate Competing Bloom Groundcover First:** Mow flowering clover/weeds under tree crops before dormant/pre-bloom sprays.\n4. **Emergency Bee-Kill Sampling:** Collect **>=100 freshly dead bees** in clean foil/glass (keep frozen at -20°C), photograph carpet density at hive fronts, and record wind speed + exact chemical batch/receipt for regulatory lab residue assay.\n"
+    },
+    {
+      "id": "precision-apiculture-iot-meikle-detrending-telemetry",
+      "category": "iot_telemetry",
+      "title": "Precision Apiculture IoT Telemetry: Meikle 25h Weight Detrending, Brood Thermal Envelope & NDIR CO2",
+      "tags": [
+        "iot",
+        "telemetry",
+        "meikle",
+        "detrending",
+        "hive scale",
+        "weight",
+        "co2",
+        "temperature",
+        "brood temperature",
+        "humidity",
+        "acoustic",
+        "piping",
+        "apisense",
+        "plip",
+        "framesense"
+      ],
+      "citation": "Meikle, W.G. et al. (2016) Apidologie; Meikle et al. (2018) PLOS ONE; Meikle et al. (2022) Apidologie; Cecchi et al. (2020) Precision Apiculture",
+      "summary": "Quantitative signal-processing benchmarks for continuous beehive telemetry including W.G. Meikle's 25-hour running-average hive-weight detrending, sine-wave forager departure amplitudes, brood thermoregulation (34.5–35.5°C), NDIR CO2 cycles, and queen-piping harmonic thresholds.",
+      "body": "> **Summary / Verdict:** Raw hive-scale weight mixes nectar gain, rain moisture, and foraging departures; applying **Meikle's 25-hour centered running-average detrending** cleanly separates **net colony food/brood balance** from **within-day sine-wave foraging departure amplitude (forager workforce size)**.\n\n### 1. Signal-Processing & Sensor Threshold Table (Apisense / PLIP / Scale Integrations)\n| Telemetry Stream | Optimal Biological Envelope | Stress / Pre-Failure Anomaly Signature | Scientific Basis & Corrective Action |\n|---|---|---|---|\n| **Brood Center Temperature** | **34.5–35.5°C** (SD < ±0.5°C even when ambient swings 5–40°C) | **>36.8°C** sustained heat stress OR **<32.5°C** chilled/abandoned brood OR sudden **-1.5°C transient spike** | Brood cooling <32°C triggers Chalkbrood & deformed bees; sudden thermal instability precedes queenlessness or swarming. |\n| **Meikle 25h Running-Average Mass** | Smooth positive slope (+0.2 to +2.5 kg/day during main nectar flow) | Sudden **-1.5 to -3.0 kg drop in 2–4 hours** = **swarm departure** (~10,000–20,000 bees leaving) | Detrend raw hourly data: `Detrended(t) = Raw(t) - Mean(t-12h .. t+12h)`. Separate sudden mass loss (swarm/predation) from steady dearth draw-down (-0.05 to -0.15 kg/day). |\n| **Within-Day Sine/Piecewise Mass Amplitude** | Sharp morning drop (07:00–10:00) of **-0.15 to -0.60 kg** followed by afternoon recovery + nectar net gain | Flat daytime sine curve (<0.05 kg departure) on warm sunny day (>18°C) | Flat within-day amplitude despite good weather flags **spray kill, robbing lockdown, or severe foraging paralysis**. |\n| **Internal Relative Humidity** | **50–65% RH** in central brood area | **>78% RH** sustained in wet season or **<35% RH** in arid drought | High RH impairs nectar evaporation (moisture >20% ferments) and favors Chalkbrood/Stonebrood; low RH causes larval desiccation. |\n| **In-Hive NDIR CO₂** | **400–5,000 ppm** (rhythmic fanning cycles) | **>10,000–25,000 ppm** spikes with flattened rhythmic fanning | Reflects sudden metabolic respiration surge (defensive disturbance, smoke, queenlessness, or obstructed ventilation). |\n| **Entrance / Brood Acoustic Harmonics** | Steady fundamental buzz **190–260 Hz** | Shifting energy into **300–550 Hz** warble + **queen piping ('tooting' ~450 Hz / 'quacking' ~320 Hz)** | Pair acoustic cues with **BeeVision & FrameSense Image AI** and **PLIP scale mass** before opening brood boxes unnecessarily. |\n"
+    },
+    {
+      "id": "scutellata-flight-envelope-nectar-viscosity-gdd",
+      "category": "pollination",
+      "title": "Foraging Biophysics: A. m. scutellata Flight Envelope, Nectar Viscosity, Wind Limits & Bloom GDD",
+      "tags": [
+        "flight envelope",
+        "foraging",
+        "scutellata",
+        "viscosity",
+        "brix",
+        "gdd",
+        "growing degree days",
+        "wind speed",
+        "solar radiation",
+        "vapor pressure deficit",
+        "vpd",
+        "flight activity"
+      ],
+      "citation": "Hepburn & Radloff (1998); Kim et al. (2011) PNAS (Nectar Viscosity Mechanics); icipe Foraging Biometeorology",
+      "summary": "Biophysical thresholds governing honey bee wingbeat, thorax thermoregulation, wind-speed flight ceiling, optimal nectar viscosity (30–45% sucrose Brix), and Growing Degree Day (GDD) crop-bloom synchronization.",
+      "body": "> **Summary / Verdict:** Pollination efficiency peaks inside a narrow biophysical window—**18–34°C**, **wind <=20 km/h (5.5 m/s)**, **solar radiation >=300 W/m²**, and **30–45% Brix nectar viscosity**—while East African ***Apis mellifera scutellata*** starts foraging **45–60 minutes earlier (11–12°C)** and tolerates higher peak heat than temperate European strains.\n\n### 1. Weather & Microclimate Flight Boundaries\n| Variable | Zero / Severe Drop-off | Optimal Foraging Window | East African *A. m. scutellata* Advantage |\n|---|---|---|---|\n| **Air Temperature** | **<10°C** (thorax cannot sustain 35°C flight muscle) or **>39°C** (foraging shifts to emergency water hauling) | **18–32°C** | Initiates morning flights down to **11–12°C** (vs. 13–14°C *ligustica*), capturing early-morning coffee/avocado dew nectar. |\n| **Wind Speed (2 m)** | **>24–28 km/h** (7–8 m/s — navigation drift, wing wear) | **0–15 km/h** | Higher cruising airspeed (**~24–29 km/h unloaded**, 21 km/h loaded) helps handle upland ridge gusts up to 20 km/h. |\n| **Vapor Pressure Deficit (VPD)** | **>2.8 kPa** (nectar dries into crystalline crust) or **<0.2 kPa** (rain/fog) | **0.5–1.8 kPa** | Monitors flower hydration state directly—when VPD >2.5 kPa at midday, nectar volume drops sharply and water troughs become critical. |\n| **Nectar Sugar Concentration (Brix %)** | **<10% Brix** (calorically unprofitable; abandoned) or **>65% Brix** (exponential viscosity jump stalls tongue capillary suction) | **30–45% Brix** (viscous-energetic optimum per PNAS Kim et al. 2011) | Explains why low-Brix avocado/pear (~10–15%) loses bees to surrounding **35–50% Brix** weeds unless hives are flooded into the block late. |\n\n### 2. Growing Degree Days (GDD) for Precision Bloom Sync\n- Standard accumulation: `GDD = max(0, (T_max + T_min)/2 - T_base)` (commonly `T_base = 7°C` to `10°C` for tropical/subtropical tree crops).\n- Stage apiary inspection **14 days (approx. 120–150 GDD)** prior to projected **10% anthesis** so colonies have 6+ frames of emerging nurse bees ready when first pollinizer buds open.\n"
+    },
+    {
+      "id": "wild-and-managed-pollinator-synergy",
+      "category": "pollination",
+      "title": "Wild & Managed Pollinator Synergy: Garibaldi Fruit-Set Science, Meliponiculture & Habitat Strips",
+      "tags": [
+        "wild pollinator",
+        "synergy",
+        "garibaldi",
+        "stingless bee",
+        "meliponula",
+        "carpenter bee",
+        "xylocopa",
+        "bumblebee",
+        "hedgerow",
+        "biodiversity",
+        "fruit set"
+      ],
+      "citation": "Garibaldi et al. (2013) Science; Brittain et al. (2013) Proc. R. Soc. B; Kiatoko et al. (icipe East Africa Stingless Bee Studies)",
+      "summary": "Empirical evidence across 41 global cropping systems showing that wild pollinators and managed honey bees work synergistically—wild bees trigger more inter-row pollen movement and double fruit-set responsiveness when paired with managed colonies.",
+      "body": "> **Summary / Verdict:** Across **41 global cropping systems** (*Garibaldi et al., Science 2013*), wild pollinators increased fruit set in **every crop studied** regardless of honey bee density—combining **managed *Apis mellifera* hives + preserved semi-natural wild-pollinator margins** outperforms honey-bee-only stocking by **up to 2× fruit set stability**.\n\n### 1. Why Honey Bees + Wild Bees Outperform Either Alone\n| Mechanism | Scientific Evidence (*Science* / *Proc. R. Soc. B*) | Farm Management Takeaway |\n|---|---|---|\n| **Behavioral Cross-Pollination Perturbation** | Wild bees (*Osmia*, *Bombus*, *Xylocopa*, *Meliponula*) move frequently **between rows and between cultivars**, startling *A. mellifera* workers to switch trees more often rather than walking down one self-row. | Never treat honey bees as a monoculture replacement for wild bees—the inter-species disturbance multiplies cross-pollination per visit. |\n| **Microclimate Buffering** | *Bombus* and native solitary bees forage **4–6°C cooler** and in heavier drizzle than honey bees, while *Xylocopa* carpenter bees buzz-pollinate passion fruit & Solanaceae. | Protects yield when cold/wet bloom mornings suppress *Apis* flight hours. |\n| **Kenya / East Africa Native Guild** | Native **stingless bees (*Meliponula ferruginea*, *M. bocandei*, *Hypotrigona*)** thrive alongside *A. m. scutellata* on mango, macadamia, avocado, and cucurbits without stings near homesteads. | Reserve **5–10% farm margin** as pesticide-free native hedgerow/deadwood habitat + **Project Panda Miti** nectar trees to sustain year-round wild brood. |\n"
+    },
+    {
+      "id": "commercial-pollination-contracts-and-yield-audit",
+      "category": "pollination",
+      "title": "Commercial Pollination Contracts, Minimum Colony Grade Standards & Post-Bloom Yield Audits",
+      "tags": [
+        "pollination contract",
+        "colony grade",
+        "hive audit",
+        "fruit set",
+        "yield audit",
+        "rental",
+        "placement timing",
+        "pesticide indemnity",
+        "payment terms"
+      ],
+      "citation": "Burgett et al. (Pacific Northwest Pollination Standards); Sagili & Burgett (OSU); BeeYield Precision Pollination Protocol",
+      "summary": "Standardized commercial pollination contract architecture defining verifiable Grade-A colony strength (frame count, open brood, queenright status), pesticide-indemnity clauses, BeeVision/FrameSense pre-placement audits, and post-bloom fruit-set verification.",
+      "body": "> **Summary / Verdict:** Growers paying per box without strength verification frequently receive weak 3–4 frame colonies delivering **<35% effective pollination value**; modern contracts mandate **Grade-A Frame Equivalents (>=6 frames brood / >=12 frames bees)** audited via **BeeVision & FrameSense Image AI + PLIP scale logs**, staggered delivery at **10–20% bloom**, and **48-hour spray indemnity**.\n\n### 1. Minimum Verifiable Colony Strength Grades\n| Contract Tier | Frames Covered in Bees (at 18°C) | Active Brood Frames | Queenright & Disease Check | Pollination Efficacy Score |\n|---|---|---|---|---|\n| **Grade A (Premium Pollination Unit)** | **>=12–16 Langstroth frames** (populated double/1.5 box) | **>=6–8 frames** (all stages: eggs, open larvae, capped) | Laying queen verified; Varroa **<2%**, zero AFB/EFB/Chalkbrood | **100% Reference Standard** |\n| **Grade B (Standard Single Deep)** | **8–10 frames** covered | **>=4 frames** active brood | Laying queen verified; feed reserves >=5 kg | **~65–70% of Grade A** (discount rate or supplement count) |\n| **Rejected / Substandard Box** | **<6 frames** covered | **<3 frames** or queenless | Failing/drone-layer/heavy disease | **Unacceptable** — zero fee or immediate 48h swap required |\n\n### 2. Essential Contract & Audit Clauses\n1. **Placement & Removal Windows:** Deliver at **10–20% open bloom**; remove promptly at **>=90% petal drop** so post-bloom insecticide applications never trap hives.\n2. **Independent Strength Verification:** Random **10–20% FrameSense photographic audit** at delivery plus continuous **PLIP weight + flight-activity telemetry** shared with the grower dashboard.\n3. **Pesticide Indemnity Clause:** Zero daytime bloom spraying of acute toxins or tank-mixed DMI fungicides; **48-hour written notice** mandatory, with full colony-replacement compensation if pesticide residue testing confirms grower breach.\n4. **Post-Bloom Fruit-Set Audit:** Measure **initial fruit set (%) at 21–30 days post-petal-fall**, **seed count per fruit** (cucurbits/apples/macadamia), and distance-decay gradient from cluster centers to calibrate stocking density for next season.\n"
     }
   ]
 }
