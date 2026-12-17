@@ -2,7 +2,8 @@ import React, { useCallback, useEffect, useState } from "react";
 import { CloudSun, MapPin } from "lucide-react";
 import { BeeYieldPageHeader, BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { ApiaryWeatherApp } from "@/components/beeyield/ApiaryWeatherApp";
-import { useApiaries } from "@/hooks/useHives";
+import { DailyPollinationWeatherBanner } from "@/components/beeyield/DailyPollinationWeatherBanner";
+import { useApiaries, useHives } from "@/hooks/useHives";
 import { useSelectedApiary } from "@/hooks/useSelectedApiary";
 import { fetchLiveWeather, LiveWeatherData } from "@/services/weatherService";
 import {
@@ -30,6 +31,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
   const { selectedApiaryId, setSelectedApiaryId } = useSelectedApiary();
   const activeApiary =
     apiaries.find((a) => a.id === selectedApiaryId) || apiaries[0] || null;
+  const { data: apiaryHives = [] } = useHives(activeApiary?.id);
 
   const [selectedCrop, setSelectedCrop] = useState<string>("none");
   const [weather, setWeather] = useState<LiveWeatherData | null>(null);
@@ -120,7 +122,14 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
         onBack={onTabChange ? () => onTabChange("home") : undefined}
       />
 
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-4xl mx-auto space-y-5">
+        <DailyPollinationWeatherBanner
+          weather={weather}
+          locationLabel={activeApiary?.name || weather?.locationName || "Kibwezi"}
+          hives={apiaryHives}
+          isLoading={isLoading}
+        />
+
         <ApiaryWeatherApp
           weather={weather}
           latitude={Number(lat)}

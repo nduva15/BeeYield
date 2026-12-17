@@ -87,6 +87,8 @@ Surrounding forage baseline: **${selectedFlorage.join(", ") || "Standard field m
 }
 
 import React from 'react';
+import { DailyPollinationWeatherBanner } from './DailyPollinationWeatherBanner';
+import { useLiveWeather } from '@/services/weatherService';
 import {
   Binary,
   Calculator,
@@ -345,6 +347,12 @@ const PollinationEngine: React.FC<PollinationEngineProps> = ({
   const activeApiary = React.useMemo(
     () => apiaries.find((apiary) => apiary.id === selectedApiaryId) || null,
     [apiaries, selectedApiaryId],
+  );
+  const activeApiaryForWeather = activeApiary || apiaries[0] || null;
+  const { weather: livePlanWeather, loading: livePlanWeatherLoading } = useLiveWeather(
+    Number((activeApiaryForWeather as any)?.latitude ?? -2.4167),
+    Number((activeApiaryForWeather as any)?.longitude ?? 37.9667),
+    5 * 60 * 1000
   );
 
   const hivesQuery = useHives(selectedApiaryId || undefined);
@@ -1228,6 +1236,12 @@ Required sections:
             )
           }
         />
+        <DailyPollinationWeatherBanner
+          weather={livePlanWeather}
+          locationLabel={activeApiaryForWeather?.name || livePlanWeather?.locationName}
+          hives={apiaryHives as any}
+          isLoading={livePlanWeatherLoading}
+        />
         {content}
       </motion.div>
     );
@@ -1270,6 +1284,14 @@ Required sections:
             </span>
           </div>
         )}
+
+        <DailyPollinationWeatherBanner
+          weather={livePlanWeather}
+          locationLabel={activeApiaryForWeather?.name || livePlanWeather?.locationName}
+          hives={apiaryHives as any}
+          isLoading={livePlanWeatherLoading}
+          className="mb-6"
+        />
 
         {content}
       </div>
