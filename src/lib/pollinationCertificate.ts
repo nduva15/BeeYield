@@ -8,6 +8,7 @@
 
 import type { FrameSenseAnalysis } from "@/lib/framesense-engine";
 import type { PollinationHealthAssessment } from "@/lib/healthPollinationBridge";
+import { escapeHtml } from "@/lib/sanitizeHtml";
 
 export type PollinationGrade =
   | "Grade A — Export Ready"
@@ -110,12 +111,23 @@ export function openPrintablePollinationCertificate(
 
   const win = window.open("", "_blank", "width=840,height=960");
   if (!win) return cert;
+  try {
+    win.opener = null;
+  } catch {
+    // Ignore read-only opener errors in restricted environments
+  }
+
+  const modalitiesText = (cert.activeModalities || ["BeeVision"]).map((m) => escapeHtml(m)).join(" • ");
+  const epuHtml =
+    cert.epuPerHive != null
+      ? `<strong>${escapeHtml(cert.epuPerHive.toFixed(2))} EPU</strong> (${escapeHtml(cert.epuEfficiencyPct)}% of Grade-A standard)`
+      : "Not audited (pair BeeSound/BeeTrack/IoT for full EPU)";
 
   const html = `<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>BeeYield Pollination Certificate — ${cert.certificateCode}</title>
+  <title>BeeYield Pollination Certificate — ${escapeHtml(cert.certificateCode)}</title>
   <style>
     body { font-family: system-ui, -apple-system, sans-serif; color: #1c1917; margin: 0; padding: 32px; background: #fafaf9; }
     .card { max-width: 740px; margin: 0 auto; background: #fff; border: 2px solid #d97706; border-radius: 16px; padding: 32px; }
@@ -140,32 +152,32 @@ export function openPrintablePollinationCertificate(
       <div>
         <div class="brand">BeeYield Precision Pollination Certificate</div>
         <div class="sub">COLOSS BEEBOOK &amp; Liebefeld FrameSense Verified Colony Strength</div>
-        <div class="badge">${cert.grade}</div>
+        <div class="badge">${escapeHtml(cert.grade)}</div>
       </div>
-      <img src="${qrImgUrl}" alt="Verification QR" width="110" height="110" />
+      <img src="${escapeHtml(qrImgUrl)}" alt="Verification QR" width="110" height="110" />
     </div>
 
     <div class="grid">
-      <div class="kpi"><div class="v">${input.analysis.broodAreaPct}%</div><div class="l">Comb Brood Area</div></div>
-      <div class="kpi"><div class="v">${input.analysis.reservesAreaPct}%</div><div class="l">Honey &amp; Pollen Reserves</div></div>
-      <div class="kpi"><div class="v">${input.analysis.totalBees}</div><div class="l">Visible Bees (Frame)</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(input.analysis.broodAreaPct)}%</div><div class="l">Comb Brood Area</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(input.analysis.reservesAreaPct)}%</div><div class="l">Honey &amp; Pollen Reserves</div></div>
+      <div class="kpi"><div class="v">${escapeHtml(input.analysis.totalBees)}</div><div class="l">Visible Bees (Frame)</div></div>
     </div>
 
     <table>
-      <tr><td class="k">Certificate Code</td><td><strong>${cert.certificateCode}</strong></td></tr>
-      <tr><td class="k">Orchard / Farm Partner</td><td>${input.orchardName} (${input.county})</td></tr>
-      <tr><td class="k">Target Crop</td><td>${input.cropType}</td></tr>
-      <tr><td class="k">Hive ID &amp; Architecture</td><td>${input.hiveId} (${input.hiveType.toUpperCase()})</td></tr>
-      <tr><td class="k">Cells Classified / Readable Area</td><td>${input.analysis.totalCells} cells • ${input.analysis.readablePct}% readable comb</td></tr>
-      <tr><td class="k">Queen &amp; Swarm Indicators</td><td>Queen spotted: ${input.analysis.queenDetected ? "Yes" : "Not visible (normal)"} • Queen cells: ${input.analysis.queenCellCount} • Eggs (&lt;3d): ${input.analysis.indicators.eggsPresent ? "Yes" : "Check physically"}</td></tr>
-      <tr><td class="k">Effective Pollination Unit (EPU)</td><td>${cert.epuPerHive != null ? `<strong>${cert.epuPerHive.toFixed(2)} EPU</strong> (${cert.epuEfficiencyPct}% of Grade-A standard)` : "Not audited (pair BeeSound/BeeTrack/IoT for full EPU)"}</td></tr>
-      <tr><td class="k">Verified Sensing Modalities</td><td>${(cert.activeModalities || ["BeeVision"]).join(" • ")}</td></tr>
-      <tr><td class="k">Verification Hash</td><td><code>${cert.verificationHash}</code></td></tr>
-      <tr><td class="k">Issued / Valid Until</td><td>${cert.issuedAtIso.slice(0, 10)} → ${cert.validUntilIso.slice(0, 10)}</td></tr>
+      <tr><td class="k">Certificate Code</td><td><strong>${escapeHtml(cert.certificateCode)}</strong></td></tr>
+      <tr><td class="k">Orchard / Farm Partner</td><td>${escapeHtml(input.orchardName)} (${escapeHtml(input.county)})</td></tr>
+      <tr><td class="k">Target Crop</td><td>${escapeHtml(input.cropType)}</td></tr>
+      <tr><td class="k">Hive ID &amp; Architecture</td><td>${escapeHtml(input.hiveId)} (${escapeHtml(input.hiveType.toUpperCase())})</td></tr>
+      <tr><td class="k">Cells Classified / Readable Area</td><td>${escapeHtml(input.analysis.totalCells)} cells • ${escapeHtml(input.analysis.readablePct)}% readable comb</td></tr>
+      <tr><td class="k">Queen &amp; Swarm Indicators</td><td>Queen spotted: ${input.analysis.queenDetected ? "Yes" : "Not visible (normal)"} • Queen cells: ${escapeHtml(input.analysis.queenCellCount)} • Eggs (&lt;3d): ${input.analysis.indicators.eggsPresent ? "Yes" : "Check physically"}</td></tr>
+      <tr><td class="k">Effective Pollination Unit (EPU)</td><td>${epuHtml}</td></tr>
+      <tr><td class="k">Verified Sensing Modalities</td><td>${modalitiesText}</td></tr>
+      <tr><td class="k">Verification Hash</td><td><code>${escapeHtml(cert.verificationHash)}</code></td></tr>
+      <tr><td class="k">Issued / Valid Until</td><td>${escapeHtml(cert.issuedAtIso.slice(0, 10))} → ${escapeHtml(cert.validUntilIso.slice(0, 10))}</td></tr>
     </table>
 
     <div class="foot">
-      <div>Verify online: ${cert.verificationUrl}<br/>Standard: Imdorf et al. (1987) Liebefeld &amp; Delaplane et al. (2013) COLOSS BEEBOOK</div>
+      <div>Verify online: ${escapeHtml(cert.verificationUrl)}<br/>Standard: Imdorf et al. (1987) Liebefeld &amp; Delaplane et al. (2013) COLOSS BEEBOOK</div>
       <button class="no-print" onclick="window.print()" style="padding:8px 14px;background:#d97706;color:#fff;border:none;border-radius:8px;font-weight:700;cursor:pointer;">Print / Save PDF</button>
     </div>
   </div>

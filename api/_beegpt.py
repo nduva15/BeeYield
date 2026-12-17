@@ -25,7 +25,7 @@ from typing import Any, AsyncIterator, Dict, List, Optional, Tuple
 
 import httpx
 from fastapi import Request
-from fastapi.responses import Response, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 
 try:
     from api._ceba_knowledge import (
@@ -41,9 +41,26 @@ except ImportError:
     )
 
 try:
-    from api._security_guards import strict_cors_headers  # type: ignore
+    from api._security_guards import (  # type: ignore
+        check_rate_limit,
+        require_verified_user,
+        strict_cors_headers,
+    )
 except ImportError:
-    from _security_guards import strict_cors_headers  # type: ignore
+    from _security_guards import (  # type: ignore
+        check_rate_limit,
+        require_verified_user,
+        strict_cors_headers,
+    )
+
+try:
+    from api._admin_beeyield import _is_admin_user_payload  # type: ignore
+except ImportError:
+    try:
+        from _admin_beeyield import _is_admin_user_payload  # type: ignore
+    except ImportError:
+        def _is_admin_user_payload(_user_data: Dict[str, Any]) -> bool:  # type: ignore
+            return False
 
 logger = logging.getLogger("beeyield.vercel_beegpt")
 
@@ -64,6 +81,21 @@ MAX_HIVES_IN_PROMPT = 15
 MAX_HARVESTS_IN_PROMPT = 10
 MAX_DEVICES_IN_PROMPT = 15
 DEFAULT_MAX_OUTPUT_TOKENS = 2048
+MAX_IMAGE_BASE64_BYTES = int(5.5 * 1024 * 1024)
+MAX_AUDIO_BASE64_BYTES = int(8.0 * 1024 * 1024)
+
+_FOUNDER_USER_IDS = frozenset(
+    {
+        "usr_983214",
+        "00000000-0000-0000-0000-000000000001",
+    }
+)
+_FOUNDER_VERIFIED_EMAILS = frozenset(
+    {
+        "timothy@beeyield.com",
+        "timothynduva349@gmail.com",
+    }
+)
 
 # Connection pooling & fast-path caches (reused across warm serverless invocations)
 _HTTP_CLIENT: Optional[httpx.AsyncClient] = None
@@ -100,7 +132,45 @@ def _mark_model_dead(model: str) -> None:
 
 def _general_cache_key(user_text: str, language: str, prompt_variant: str) -> str:
     norm = re.sub(r"\s+", " ", (user_text or "").strip().lower())
-    return f"{language.strip().lower()}|{prompt_variant.strip().lower()}|{norm}"
+    return f"guest|{language.strip().lower()}|{prompt_variant.strip().lower()}|{norm}"
+
+
+def _has_private_or_live_context(compact_ctx: Dict[str, Any]) -> bool:
+    """
+    Returns True if compact_ctx holds any authenticated account or live multimodal/telemetry
+    data that must NEVER be placed into the shared guest response cache (PRD-14 P0-01).
+    """
+    if not compact_ctx:
+        return False
+    user = compact_ctx.get("user") or {}
+    if not bool(user.get("isGuest", True)):
+        return True
+    for key in (
+        "apiaries",
+        "hives_sample",
+        "harvests_recent",
+        "weatherByApiary",
+        "syncedDevices",
+        "forageZones",
+        "sensorDeltas",
+        "anomalies",
+        "bloomPhenology",
+        "pollinationScenario",
+        "beeVisionReport",
+        "beeSoundReport",
+        "dailyTrainedProfile",
+        "healthGate",
+        "userDailyReports",
+        "userHourlyDataPoints",
+        "recentSoundAnalyses",
+        "recentVisionAnalyses",
+        "recentInspections",
+        "adminPulse",
+    ):
+        val = compact_ctx.get(key)
+        if val:
+            return True
+    return False
 
 
 def _get_cached_general_response(cache_key: str) -> Optional[Tuple[str, str]]:
@@ -123,27 +193,36 @@ def _set_cached_general_response(cache_key: str, text: str, provider: str) -> No
     _GENERAL_RESPONSE_CACHE[cache_key] = (time.monotonic(), text, provider)
 
 
+_INTERNAL_SCRUB_PATTERNS = (
+    r"public\.iot_telemetry",
+    r"public\.ceba_audit_logs",
+    r"public\.inland_weather",
+    r"public\.harvest_batches",
+    r"public\.get_auth_tenant_id",
+    r"request\.jwt\.claim",
+    r"SUPABASE_SERVICE_ROLE_KEY",
+    r"ANTHROPIC_API_KEY",
+)
+
+
 def _sanitize_stream_chunk(chunk: str) -> str:
     if not chunk:
         return ""
-    # Fast per-chunk scrub for sensitive tokens/table names without stripping leading spaces
+    # Scrub sensitive tokens/table names without stripping leading/trailing whitespace
     if "eyJ" in chunk:
         chunk = re.sub(
             r"\beyJ[a-zA-Z0-9_\-]{10,}\.eyJ[a-zA-Z0-9_\-]{10,}\.[a-zA-Z0-9_\-]{10,}\b",
             "[REDACTED_SECURITY_TOKEN]",
             chunk,
         )
-    if "public." in chunk or "SUPABASE_" in chunk or "ANTHROPIC_" in chunk or "<" in chunk:
-        for term in (
-            r"public\.iot_telemetry",
-            r"public\.ceba_audit_logs",
-            r"public\.inland_weather",
-            r"public\.harvest_batches",
-            r"public\.get_auth_tenant_id",
-            r"request\.jwt\.claim",
-            r"SUPABASE_SERVICE_ROLE_KEY",
-            r"ANTHROPIC_API_KEY",
-        ):
+    if (
+        "public." in chunk
+        or "request.jwt" in chunk
+        or "SUPABASE_" in chunk
+        or "ANTHROPIC_" in chunk
+        or "<" in chunk
+    ):
+        for term in _INTERNAL_SCRUB_PATTERNS:
             chunk = re.sub(term, "[SECURE_TENANT_STORE]", chunk, flags=re.IGNORECASE)
         chunk = re.sub(
             r"</?(?:system_instructions|tenant_data|user_query)>",
@@ -152,6 +231,42 @@ def _sanitize_stream_chunk(chunk: str) -> str:
             flags=re.IGNORECASE,
         )
     return chunk
+
+
+class _SlidingStreamSanitizer:
+    """
+    PRD-14 P0-05: Stateful sliding-window SSE stream scrubber.
+    Holds a trailing `holdback`-char buffer so JWTs, internal schema names,
+    or XML wrapper tags split across adjacent token chunks cannot escape redaction.
+    """
+
+    def __init__(self, holdback: int = 64) -> None:
+        self._holdback = max(16, holdback)
+        self._buf = ""
+
+    def push(self, chunk: str) -> str:
+        if not chunk:
+            return ""
+        self._buf = _sanitize_stream_chunk(self._buf + chunk)
+        if len(self._buf) <= self._holdback:
+            return ""
+        # If a contiguous JWT token is still growing at the end of the buffer, hold from its FIRST `eyJ`
+        jwt_match = re.search(r"eyJ[a-zA-Z0-9_\-\.]*$", self._buf)
+        if jwt_match and (len(self._buf) - jwt_match.start()) < 1024:
+            safe_prefix = self._buf[: jwt_match.start()]
+            self._buf = self._buf[jwt_match.start() :]
+            return safe_prefix
+        cut = len(self._buf) - self._holdback
+        out = self._buf[:cut]
+        self._buf = self._buf[cut:]
+        return out
+
+    def finalize(self) -> str:
+        if not self._buf:
+            return ""
+        out = _sanitize_stream_chunk(self._buf)
+        self._buf = ""
+        return out
 
 _INJECTION_PATTERNS = [
     r"(?i)\bignore\s+(?:all\s+)?(?:previous|prior|above)\s+instructions?\b",
@@ -168,7 +283,87 @@ def sanitize_user_prompt(text: str) -> str:
     return cleaned[:4000]
 
 
-def validate_and_sanitize_output(response: str) -> str:
+_SYNTHETIC_MITICIDE_RE = re.compile(
+    r"\b(?:amitraz|apivar|fluvalinate|apistan|coumaphos|checkmite|bayvarol)\b",
+    re.IGNORECASE,
+)
+_NEGATION_WINDOW_RE = re.compile(
+    r"\b(?:never|avoid|do\s+not|don't|prohibited|ban|forbid|not\s+recommended|refrain|skip|defer|without)\b",
+    re.IGNORECASE,
+)
+_OPEN_HIVE_RE = re.compile(
+    r"\b(?:open\s+(?:the\s+)?(?:hive|brood\s+box)|pull\s+(?:brood\s+)?frames?|inspect\s+brood\s+frames?)\b",
+    re.IGNORECASE,
+)
+_BROOD_TEMP_CLAIM_RE = re.compile(
+    r"brood\s+temp(?:erature)?\s*(?:is|at|of|:|=|reached|reads?)\s*(-?\d+(?:\.\d+)?)\s*°?\s*c\b",
+    re.IGNORECASE,
+)
+
+
+def audit_beegpt_output_faithfulness(
+    response: str,
+    compact_ctx: Optional[Dict[str, Any]] = None,
+) -> Tuple[bool, List[str], List[str]]:
+    """
+    PRD-14 P1-07: Lightweight post-generation numerical faithfulness and biosecurity
+    hard-rule audit for serverless BeeGPT completions.
+    Returns `(is_faithful, numerical_issues, biosecurity_violations)`.
+    """
+    if not response or not compact_ctx:
+        return True, [], []
+
+    num_issues: List[str] = []
+    bio_issues: List[str] = []
+
+    known_temps: List[float] = []
+    for h in compact_ctx.get("hives_sample") or []:
+        if isinstance(h, dict) and isinstance(h.get("latest_temp"), (int, float)):
+            known_temps.append(float(h["latest_temp"]))
+    for d in compact_ctx.get("syncedDevices") or []:
+        if isinstance(d, dict) and isinstance(d.get("broodTempC"), (int, float)):
+            known_temps.append(float(d["broodTempC"]))
+
+    for match in _BROOD_TEMP_CLAIM_RE.finditer(response):
+        try:
+            claimed = float(match.group(1))
+        except ValueError:
+            continue
+        window = response[max(0, match.start() - 40) : min(len(response), match.end() + 40)].lower()
+        if any(k in window for k in ("optimal", "normal", "threshold", "range", "target", "limit")):
+            continue
+        if known_temps and not any(abs(claimed - t) <= 0.25 for t in known_temps):
+            num_issues.append(f"Brood temp claim {claimed}C drifted from live telemetry {known_temps}")
+
+    bloom = compact_ctx.get("bloomPhenology") or {}
+    stage_label = str(bloom.get("stageLabel") or "").lower() if isinstance(bloom, dict) else ""
+    honey_flow_active = any(k in stage_label for k in ("peak", "bloom", "flow", "active"))
+    if honey_flow_active:
+        for m in _SYNTHETIC_MITICIDE_RE.finditer(response):
+            ctx_slice = response[max(0, m.start() - 60) : min(len(response), m.end() + 60)]
+            if not _NEGATION_WINDOW_RE.search(ctx_slice):
+                bio_issues.append(f"Synthetic miticide '{m.group(0)}' suggested during active bloom/flow.")
+
+    weather_map = compact_ctx.get("weatherByApiary") or {}
+    cold_ambient = any(
+        isinstance(w, dict)
+        and isinstance(w.get("outsideTemp"), (int, float))
+        and float(w["outsideTemp"]) < 12.0
+        for w in (weather_map.values() if isinstance(weather_map, dict) else [])
+    )
+    if cold_ambient:
+        for m in _OPEN_HIVE_RE.finditer(response):
+            ctx_slice = response[max(0, m.start() - 60) : min(len(response), m.end() + 40)]
+            if not _NEGATION_WINDOW_RE.search(ctx_slice):
+                bio_issues.append("Open-hive brood inspection advised below 12C ambient.")
+
+    return (len(num_issues) == 0), num_issues, bio_issues
+
+
+def validate_and_sanitize_output(
+    response: str,
+    compact_ctx: Optional[Dict[str, Any]] = None,
+) -> str:
     if not response:
         return ""
     sanitized = response
@@ -177,16 +372,7 @@ def validate_and_sanitize_output(response: str) -> str:
         "[REDACTED_SECURITY_TOKEN]",
         sanitized,
     )
-    for term in (
-        r"public\.iot_telemetry",
-        r"public\.ceba_audit_logs",
-        r"public\.inland_weather",
-        r"public\.harvest_batches",
-        r"public\.get_auth_tenant_id",
-        r"request\.jwt\.claim",
-        r"SUPABASE_SERVICE_ROLE_KEY",
-        r"ANTHROPIC_API_KEY",
-    ):
+    for term in _INTERNAL_SCRUB_PATTERNS:
         sanitized = re.sub(term, "[SECURE_TENANT_STORE]", sanitized, flags=re.IGNORECASE)
     sanitized = re.sub(
         r"</?(?:system_instructions|tenant_data|user_query)>",
@@ -194,7 +380,19 @@ def validate_and_sanitize_output(response: str) -> str:
         sanitized,
         flags=re.IGNORECASE,
     )
-    return sanitized.strip()
+    sanitized = sanitized.strip()
+    if compact_ctx:
+        is_faithful, num_issues, bio_issues = audit_beegpt_output_faithfulness(sanitized, compact_ctx)
+        if not is_faithful:
+            logger.warning("beegpt_numerical_faithfulness_violation: %s", num_issues)
+        if bio_issues:
+            logger.warning("beegpt_biosecurity_violation: %s", bio_issues)
+            if "[BIOSECURITY SAFETY OVERRIDE]" not in sanitized:
+                sanitized += (
+                    "\n\n> **[BIOSECURITY SAFETY OVERRIDE]:** Never apply synthetic chemical miticides "
+                    "during an active honey flow, and never open brood frames below 12°C."
+                )
+    return sanitized
 
 
 def _is_usable_key(key: Optional[str]) -> bool:
@@ -343,16 +541,104 @@ def compact_telemetry_context(telemetry_context: Optional[Dict[str, Any]]) -> Di
             if isinstance(telemetry_context.get("pollinationScenario"), dict)
             else None
         ),
+        # PRD-14 Batch C1/C2: Multimodal CV/DSP, Daily-Trained, Health Gate & Admin Pulse fields
+        "beeVisionReport": (
+            telemetry_context.get("beeVisionReport")
+            if isinstance(telemetry_context.get("beeVisionReport"), (dict, str))
+            and telemetry_context.get("beeVisionReport")
+            else None
+        ),
+        "beeSoundReport": (
+            telemetry_context.get("beeSoundReport")
+            if isinstance(telemetry_context.get("beeSoundReport"), (dict, str))
+            and telemetry_context.get("beeSoundReport")
+            else None
+        ),
+        "dailyTrainedProfile": (
+            telemetry_context.get("dailyTrainedProfile")
+            if isinstance(telemetry_context.get("dailyTrainedProfile"), dict)
+            else None
+        ),
+        "healthGate": (
+            telemetry_context.get("healthGate")
+            if isinstance(telemetry_context.get("healthGate"), dict)
+            else None
+        ),
+        "userDailyReports": (
+            telemetry_context.get("userDailyReports")[:14]
+            if isinstance(telemetry_context.get("userDailyReports"), list)
+            else []
+        ),
+        "userHourlyDataPoints": (
+            telemetry_context.get("userHourlyDataPoints")[:24]
+            if isinstance(telemetry_context.get("userHourlyDataPoints"), list)
+            else []
+        ),
+        "recentSoundAnalyses": (
+            telemetry_context.get("recentSoundAnalyses")[:5]
+            if isinstance(telemetry_context.get("recentSoundAnalyses"), list)
+            else []
+        ),
+        "recentVisionAnalyses": (
+            telemetry_context.get("recentVisionAnalyses")[:5]
+            if isinstance(telemetry_context.get("recentVisionAnalyses"), list)
+            else []
+        ),
+        "recentInspections": (
+            telemetry_context.get("recentInspections")[:5]
+            if isinstance(telemetry_context.get("recentInspections"), list)
+            else []
+        ),
+        "adminPulse": (
+            telemetry_context.get("adminPulse")[:8000]
+            if isinstance(telemetry_context.get("adminPulse"), str)
+            and telemetry_context.get("adminPulse").strip()
+            else (
+                telemetry_context.get("adminPulse")
+                if isinstance(telemetry_context.get("adminPulse"), dict)
+                and telemetry_context.get("adminPulse")
+                else None
+            )
+        ),
         "timestamp": telemetry_context.get("timestamp"),
     }
 
 
 def _strip_embedded_context_block(text: str) -> str:
-    marker = "[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:"
-    idx = text.find(marker)
-    if idx > 0:
-        return text[:idx].strip()
-    return text
+    """
+    PRD-14 P0-09: Strip ONLY the delimited `[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]: ...`
+    block so trailing multimodal reports (`[BeeVision Scientific CV Report]`,
+    `[BeeSound ...]`, `[FrameSense ...]`) or user text are NEVER silently destroyed.
+    """
+    start_marker = "[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:"
+    end_marker = "[END CEBA AI LIVE APICULTURAL CONTEXT]"
+    idx = text.find(start_marker)
+    if idx < 0:
+        return text
+
+    prefix = text[:idx].strip()
+    after_start = text[idx + len(start_marker) :]
+    end_idx = after_start.find(end_marker)
+    if end_idx >= 0:
+        suffix = after_start[end_idx + len(end_marker) :].strip()
+        return "\n\n".join(part for part in (prefix, suffix) if part).strip()
+
+    # Legacy client without explicit end marker: preserve any trailing multimodal report block
+    preserved_suffix = ""
+    for report_marker in (
+        "[BeeVision Scientific CV Report]",
+        "[BeeVision",
+        "[BeeSound",
+        "[FrameSense",
+    ):
+        r_idx = after_start.find(report_marker)
+        if r_idx >= 0:
+            preserved_suffix = after_start[r_idx:].strip()
+            break
+
+    if prefix and preserved_suffix:
+        return f"{prefix}\n\n{preserved_suffix}"
+    return prefix or preserved_suffix or text
 
 
 _SWAHILI_MARKERS = (
@@ -407,6 +693,11 @@ def build_beegpt_system_prompt(
         variant_note = "Focus on weather-driven foraging flight viability, wind/temperature thresholds, and daily flight windows.\n"
     elif prompt_variant == "bloom-flight":
         variant_note = "Combine bloom phenology with weather-driven flight viability for deployment timing.\n"
+    elif prompt_variant == "admin_ops":
+        variant_note = (
+            "ADMIN OPERATIONS CO-PILOT MODE: You are assisting an authenticated BeeYield platform administrator. "
+            "Ground operational summaries strictly in the Verified BeeYield Admin Operations Pulse supplied below.\n"
+        )
 
     isolation_rule = (
         f"You are advising {user_name}. Reference ONLY this user's own apiaries, hives, harvests, weather, and sensor records."
@@ -466,7 +757,7 @@ def build_beegpt_system_prompt(
         "BeeYield Brand Integration (MANDATORY for all bee, pollination, bee-health, and honey questions):\n"
         "- In EVERY answer related to bees, pollination, colony health/diseases, beekeeping, or honey, creatively and naturally weave in **BeeYield** — quoting or explaining what BeeYield does, the real problem we solve, how we solve it, and why it matters to the exact topic asked. Never use a robotic boilerplate sign-off; tailor the angle, metaphor, or field insight organically to the user's question (e.g., via a crisp `### How BeeYield Solves This` subsection, an inline field insight, or a punchy blockquote).\n"
         "- Tailor the BeeYield story to the topic:\n"
-        "  * **Pollination & crops:** Highlight the core problem — growers paying for wooden hive boxes without seeing colony strength inside, while Kenya loses 27.2% of managed colonies in a single active season (icipe 2023/24) and Sub-Saharan Africa loses 21.3% (PLOS ONE) — and BeeYield's USP: **Precision Pollination** using our **frames-per-acre model** (a 16-frame hive delivers ~30% more foraging force than two 8-frame hives), **In-Land PLIP** farm monitoring, and **21 live IoT devices** (20 Apisense in-hive IoT devices + 1 PLIP device) across **105+ pollinated acres** delivering **9–18% observed yield lift**.\n"
+        "  * **Pollination & crops:** Highlight the core problem — growers paying for wooden hive boxes without seeing colony strength inside, while Kenya loses 27.2% of managed colonies in a single active season (icipe 2023/24) and Sub-Saharan Africa loses 21.3% (PLOS ONE) — and BeeYield's USP: **Precision Pollination** using our **frames-per-acre model** (a 16-frame hive delivers ~30% more foraging force than two 8-frame hives), **In-Land PLIP** farm monitoring, and **partner IoT devices** (Apisense VitalSensor in-hive telemetry + PLIP load-cell/field stations) across **105+ pollinated acres** delivering **9–18% observed yield lift**.\n"
         "  * **Bee health, diseases, Varroa, swarming & climate:** Connect to East African colony losses and show how BeeYield pairs **Apisense VitalSensor in-hive IoT devices** (deployed through our official partnership — never claim BeeYield owns Apisense hardware), **BeeVision & FrameSense Image AI**, **PLIP cellular hive scales**, and **Ceba AI** to spot brood stress, Foulbrood, *Tropilaelaps*, Nosema, Varroa, and pre-swarm spikes before visible collapse, backed by **Project Panda Miti** (2,500+ native trees planted toward 45,000 in Kibwezi to cool hives and sustain forage).\n"
         "  * **Honey, purity, fraud, nutrition & beekeeping:** Contrast global honey adulteration (~46% of imported honey suspected of syrup dilution) with **BeeYield — Your Partner in Pollination and Traceable Honey**: 100% pure raw honey cold-extracted below 35°C, protected by our **50/50 Ethical Harvest Rule** (*\"the bees always eat first\"* — half of every harvest stays in the hive), and QR-verifiable hive-to-jar at [BeeYield Verify](https://www.beeyield.com/verify).\n"
         "- Always include 1–2 relevant clickable BeeYield links from the directory above, and never leak any private user's records when telling the public BeeYield story.\n\n"
@@ -489,23 +780,59 @@ def build_beegpt_system_prompt(
     if rag_block:
         prompt += f"\n{rag_block}\n"
     q_lower = (user_query or "").lower()
+    has_multimodal_attachments = bool(
+        compact_ctx.get("beeVisionReport")
+        or compact_ctx.get("beeSoundReport")
+    )
+    has_rich_training_context = bool(
+        compact_ctx.get("dailyTrainedProfile")
+        or compact_ctx.get("healthGate")
+        or compact_ctx.get("userDailyReports")
+        or compact_ctx.get("userHourlyDataPoints")
+        or compact_ctx.get("recentSoundAnalyses")
+        or compact_ctx.get("recentVisionAnalyses")
+        or compact_ctx.get("recentInspections")
+    )
     needs_live_context = (
         not user_query
         or is_personal_account_query(user_query)
+        or has_multimodal_attachments
+        or has_rich_training_context
         or any(
             kw in q_lower
             for kw in (
                 "anomaly", "anomalies", "pressure", "humidity", "temperature", "weight",
                 "weather", "bloom", "phenology", "pollination", "forage", "harvest",
                 "swarm", "dearth", "wcraw", "sensor", "iot", "brix", "moisture",
+                "audio", "sound", "photo", "image", "frame", "comb", "varroa",
             )
         )
     )
+    if prompt_variant == "admin_ops" and compact_ctx.get("adminPulse"):
+        admin_pulse = compact_ctx["adminPulse"]
+        pulse_text = (
+            admin_pulse
+            if isinstance(admin_pulse, str)
+            else json.dumps(admin_pulse, separators=(",", ":"))
+        )
+        prompt += f"\nVerified BeeYield Admin Operations Pulse:\n{pulse_text}\n"
     if compact_ctx and (not is_guest) and needs_live_context:
         prompt += (
-            "\nAuthorized Account, IoT Telemetry, Anomalies, Forage Zones, Pollination & Bloom Phenology Context (JSON):\n"
+            "\nAuthorized Account, IoT Telemetry, Multimodal CV/Audio, Anomalies, Forage Zones, Pollination & Bloom Phenology Context (JSON):\n"
             f"{json.dumps(compact_ctx, separators=(',', ':'))}"
         )
+    elif compact_ctx and is_guest and has_multimodal_attachments:
+        # Guest attached an image or audio clip in this turn: share ONLY the current-turn CV/DSP report
+        guest_media_ctx = {
+            k: compact_ctx[k]
+            for k in ("beeVisionReport", "beeSoundReport")
+            if compact_ctx.get(k)
+        }
+        if guest_media_ctx:
+            prompt += (
+                "\nCurrent-Turn Attached Multimodal Analysis Report (JSON — screening only, requires physical confirmation):\n"
+                f"{json.dumps(guest_media_ctx, separators=(',', ':'))}"
+            )
     return prompt
 
 
@@ -548,7 +875,7 @@ async def _call_anthropic(
     messages: List[Dict[str, str]],
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
-) -> Optional[str]:
+) -> Tuple[Optional[str], Optional[str]]:
     env_model = (os.environ.get("ANTHROPIC_MODEL") or "").strip()
     anthropic_models: List[str] = [env_model] if env_model else []
     for candidate_m in (
@@ -607,19 +934,19 @@ async def _call_anthropic(
                 parts = [b.get("text", "") for b in data.get("content", []) if isinstance(b, dict) and b.get("type") == "text"]
                 text = "".join(parts).strip()
                 if text:
-                    return text
+                    return text, model
             else:
                 if res.status_code in (400, 404):
                     _mark_model_dead(f"anthropic:{model}")
                 logger.warning("Anthropic (%s) HTTP %s: %s", model, res.status_code, res.text[:240])
         except Exception as exc:
             logger.warning("Anthropic (%s) error: %s", model, exc)
-    return None
+    return None, None
 
 
 DEFAULT_GEMINI_MODELS: Tuple[str, ...] = (
-    "gemini-3.5-flash-lite",
-    "gemini-3.5-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.5-flash",
     "gemini-flash-lite-latest",
     "gemini-flash-latest",
 )
@@ -642,21 +969,34 @@ def _build_gemini_payload(
     messages: List[Dict[str, str]],
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
+    audio_base64: Optional[str] = None,
+    audio_type: Optional[str] = None,
 ) -> Dict[str, Any]:
     contents: List[Dict[str, Any]] = []
     for idx, msg in enumerate(messages):
         role = "model" if msg["role"] == "assistant" else "user"
         parts: List[Dict[str, Any]] = []
-        if idx == len(messages) - 1 and role == "user" and image_base64:
-            raw_b64 = image_base64.split(",", 1)[-1]
-            parts.append(
-                {
-                    "inlineData": {
-                        "mimeType": image_type or "image/jpeg",
-                        "data": raw_b64,
+        if idx == len(messages) - 1 and role == "user":
+            if image_base64:
+                raw_b64 = image_base64.split(",", 1)[-1]
+                parts.append(
+                    {
+                        "inlineData": {
+                            "mimeType": image_type or "image/jpeg",
+                            "data": raw_b64,
+                        }
                     }
-                }
-            )
+                )
+            if audio_base64:
+                raw_audio_b64 = audio_base64.split(",", 1)[-1]
+                parts.append(
+                    {
+                        "inlineData": {
+                            "mimeType": audio_type or "audio/webm",
+                            "data": raw_audio_b64,
+                        }
+                    }
+                )
         parts.append({"text": msg["content"]})
         contents.append({"role": role, "parts": parts})
 
@@ -665,7 +1005,7 @@ def _build_gemini_payload(
         "maxOutputTokens": DEFAULT_MAX_OUTPUT_TOKENS,
     }
     # Disable hidden reasoning tokens on Gemini 2.5 flash models for fast chat TTFT
-    if "2.5-flash" in model and not image_base64:
+    if "2.5-flash" in model and not image_base64 and not audio_base64:
         gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
 
     return {
@@ -682,9 +1022,19 @@ async def _call_gemini_native(
     messages: List[Dict[str, str]],
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
+    audio_base64: Optional[str] = None,
+    audio_type: Optional[str] = None,
 ) -> Optional[str]:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
-    payload = _build_gemini_payload(model, system_prompt, messages, image_base64, image_type)
+    payload = _build_gemini_payload(
+        model,
+        system_prompt,
+        messages,
+        image_base64=image_base64,
+        image_type=image_type,
+        audio_base64=audio_base64,
+        audio_type=audio_type,
+    )
     client = _get_http_client()
     try:
         res = await client.post(
@@ -704,7 +1054,7 @@ async def _call_gemini_native(
                 if text:
                     return text
         else:
-            if res.status_code == 404:
+            if res.status_code in (400, 404):
                 _mark_model_dead(f"gemini:{model}")
             logger.warning("Gemini native %s HTTP %s: %s", model, res.status_code, res.text[:240])
     except Exception as exc:
@@ -719,10 +1069,20 @@ async def _stream_gemini_native(
     messages: List[Dict[str, str]],
     image_base64: Optional[str] = None,
     image_type: Optional[str] = None,
+    audio_base64: Optional[str] = None,
+    audio_type: Optional[str] = None,
 ) -> AsyncIterator[str]:
     """True token-level SSE stream from Gemini `:streamGenerateContent?alt=sse`."""
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:streamGenerateContent"
-    payload = _build_gemini_payload(model, system_prompt, messages, image_base64, image_type)
+    payload = _build_gemini_payload(
+        model,
+        system_prompt,
+        messages,
+        image_base64=image_base64,
+        image_type=image_type,
+        audio_base64=audio_base64,
+        audio_type=audio_type,
+    )
     client = _get_http_client()
     async with client.stream(
         "POST",
@@ -733,7 +1093,7 @@ async def _stream_gemini_native(
     ) as res:
         if res.status_code != 200:
             body_preview = (await res.aread()).decode("utf-8", errors="ignore")[:240]
-            if res.status_code == 404:
+            if res.status_code in (400, 404):
                 _mark_model_dead(f"gemini:{model}")
             logger.warning("Gemini stream %s HTTP %s: %s", model, res.status_code, body_preview)
             return
@@ -1033,6 +1393,13 @@ async def generate_beegpt_completion(
     raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context") or {}
     image_base64 = body.get("imageBase64") if isinstance(body.get("imageBase64"), str) else None
     image_type = body.get("imageType") if isinstance(body.get("imageType"), str) else None
+    audio_base64 = body.get("audioBase64") if isinstance(body.get("audioBase64"), str) else None
+    audio_type = body.get("audioType") if isinstance(body.get("audioType"), str) else None
+
+    if image_base64 and len(image_base64.encode("utf-8")) > MAX_IMAGE_BASE64_BYTES:
+        image_base64 = None
+    if audio_base64 and len(audio_base64.encode("utf-8")) > MAX_AUDIO_BASE64_BYTES:
+        audio_base64 = None
 
     compact_ctx = compact_telemetry_context(raw_telemetry if isinstance(raw_telemetry, dict) else {})
     messages = _normalize_messages(raw_messages, str(body.get("prompt") or ""), has_compact_ctx=bool(compact_ctx))
@@ -1055,7 +1422,7 @@ async def generate_beegpt_completion(
                 gemini_keys.append(cleaned_key)
     openai_key = os.environ.get("OPENAI_API_KEY")
 
-    # 1. Primary Engine: Google Gemini (native generateContent with multimodal support)
+    # 1. Primary Engine: Google Gemini (native generateContent with image + audio multimodal support)
     if gemini_keys:
         gemini_candidates = _get_gemini_model_candidates()
         for g_key in gemini_keys:
@@ -1067,31 +1434,34 @@ async def generate_beegpt_completion(
                     messages,
                     image_base64=image_base64,
                     image_type=image_type,
+                    audio_base64=audio_base64,
+                    audio_type=audio_type,
                 )
                 if text:
-                    return validate_and_sanitize_output(text), f"gemini:{g_model}"
+                    return validate_and_sanitize_output(text, compact_ctx), f"gemini:{g_model}"
 
     # 2. Secondary Engine: Anthropic Claude
     if _is_usable_key(anthropic_key):
-        text = await _call_anthropic(
+        text, a_model = await _call_anthropic(
             anthropic_key.strip(), system_prompt, messages, image_base64=image_base64, image_type=image_type
         )
         if text:
-            return validate_and_sanitize_output(text), "anthropic"
+            return validate_and_sanitize_output(text, compact_ctx), f"anthropic:{a_model or 'claude'}"
 
     if _is_usable_key(openai_key):
+        o_model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
         text = await _call_openai_compat(
             "https://api.openai.com/v1/chat/completions",
             openai_key.strip(),
-            os.environ.get("OPENAI_MODEL") or "gpt-4o-mini",
+            o_model,
             system_prompt,
             messages,
         )
         if text:
-            return validate_and_sanitize_output(text), "openai"
+            return validate_and_sanitize_output(text, compact_ctx), f"openai:{o_model}"
 
     fallback = generate_scoped_fallback_response(messages[-1]["content"], compact_ctx)
-    return validate_and_sanitize_output(fallback), "fallback"
+    return validate_and_sanitize_output(fallback, compact_ctx), "fallback"
 
 
 async def _sse_word_stream(text: str) -> AsyncIterator[str]:
@@ -1112,9 +1482,11 @@ async def _stream_beegpt_sse(
 ) -> Tuple[AsyncIterator[str], str]:
     """
     True token-streaming pipeline:
-      1. Instant cache hit (<50 ms) for single-turn general apiculture queries.
-      2. Live SSE token piping from Gemini -> Anthropic -> OpenAI with zero wait.
-      3. Instant deterministic fallback if all upstream providers fail.
+      1. Instant cache hit (<50 ms) STRICTLY for guest, zero-private-context, text-only single-turn queries (P0-01).
+      2. Live SSE token piping from Gemini -> Anthropic -> OpenAI with sliding-window stream sanitizer (P0-05).
+      3. Accurate provider/model resolution on first emitted chunk before response headers are sent (P1-01).
+      4. Cache writes strictly gated on clean stream completion (P1-02).
+      5. Instant deterministic fallback if all upstream providers fail.
     """
     raw_messages = body.get("messages") if isinstance(body.get("messages"), list) else []
     prompt_variant = str(body.get("promptVariant") or "")
@@ -1122,14 +1494,25 @@ async def _stream_beegpt_sse(
     raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context") or {}
     image_base64 = body.get("imageBase64") if isinstance(body.get("imageBase64"), str) else None
     image_type = body.get("imageType") if isinstance(body.get("imageType"), str) else None
+    audio_base64 = body.get("audioBase64") if isinstance(body.get("audioBase64"), str) else None
+    audio_type = body.get("audioType") if isinstance(body.get("audioType"), str) else None
 
     compact_ctx = compact_telemetry_context(raw_telemetry if isinstance(raw_telemetry, dict) else {})
     messages = _normalize_messages(raw_messages, str(body.get("prompt") or ""), has_compact_ctx=bool(compact_ctx))
     last_user_text = messages[-1]["content"]
 
+    user_meta = compact_ctx.get("user") or {}
+    is_guest = bool(user_meta.get("isGuest", True))
+    has_live_context = _has_private_or_live_context(compact_ctx)
+
+    # PRD-14 P0-01: Strictly forbid caching any authenticated, live-context, multimodal, or admin_ops query
     cacheable = (
         len(messages) == 1
+        and is_guest
+        and not has_live_context
         and not image_base64
+        and not audio_base64
+        and prompt_variant.strip().lower() != "admin_ops"
         and not is_personal_account_query(last_user_text)
     )
     cache_key = _general_cache_key(last_user_text, language, prompt_variant) if cacheable else ""
@@ -1157,25 +1540,20 @@ async def _stream_beegpt_sse(
                 gemini_keys.append(cleaned_key)
     openai_key = os.environ.get("OPENAI_API_KEY")
 
-    provider_hint = "fallback"
-    if gemini_keys:
-        cands = _get_gemini_model_candidates()
-        provider_hint = f"gemini:{cands[0]}" if cands else "gemini"
-    elif _is_usable_key(anthropic_key):
-        provider_hint = "anthropic"
-    elif _is_usable_key(openai_key):
-        provider_hint = "openai"
-
-    async def _token_generator() -> AsyncIterator[str]:
+    async def _raw_provider_stream() -> AsyncIterator[Tuple[str, str]]:
+        # Yields (sse_line, actual_provider_raw) so headers reflect the exact executing provider/model
         collected: List[str] = []
-        used_provider = "fallback"
 
-        # 1. Primary: Google Gemini true SSE stream
+        # 1. Primary: Google Gemini true SSE stream (with image + audio inlineData)
         if gemini_keys:
             gemini_candidates = _get_gemini_model_candidates()
             for g_key in gemini_keys:
                 for g_model in gemini_candidates:
                     emitted = False
+                    stream_completed = False
+                    sanitizer = _SlidingStreamSanitizer()
+                    collected.clear()
+                    provider_tag = f"gemini:{g_model}"
                     try:
                         async for piece in _stream_gemini_native(
                             g_key,
@@ -1184,33 +1562,53 @@ async def _stream_beegpt_sse(
                             messages,
                             image_base64=image_base64,
                             image_type=image_type,
+                            audio_base64=audio_base64,
+                            audio_type=audio_type,
                         ):
-                            clean = _sanitize_stream_chunk(piece)
+                            clean = sanitizer.push(piece)
                             if clean:
                                 emitted = True
                                 collected.append(clean)
                                 payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
-                                yield f"data: {payload}\n\n"
+                                yield f"data: {payload}\n\n", provider_tag
+                        tail = sanitizer.finalize()
+                        if tail:
+                            emitted = True
+                            collected.append(tail)
+                            payload = json.dumps({"choices": [{"delta": {"content": tail}}]})
+                            yield f"data: {payload}\n\n", provider_tag
+                        stream_completed = True
                     except Exception as exc:
                         logger.warning("Gemini stream %s failed: %s", g_model, exc)
                     if emitted:
-                        used_provider = f"gemini:{g_model}"
-                        if cacheable:
-                            _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
-                        yield "data: [DONE]\n\n"
+                        full_text = "".join(collected).strip()
+                        if compact_ctx:
+                            is_faithful, num_issues, bio_issues = audit_beegpt_output_faithfulness(full_text, compact_ctx)
+                            if not is_faithful:
+                                logger.warning("beegpt_stream_faithfulness_violation (%s): %s", provider_tag, num_issues)
+                            if bio_issues:
+                                logger.warning("beegpt_stream_biosecurity_violation (%s): %s", provider_tag, bio_issues)
+                        if cacheable and stream_completed:
+                            _set_cached_general_response(cache_key, full_text, provider_tag)
+                        yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
+                        yield "data: [DONE]\n\n", provider_tag
                         return
 
         # 2. Secondary: Anthropic Claude true SSE stream
         if _is_usable_key(anthropic_key):
             env_model = (os.environ.get("ANTHROPIC_MODEL") or "").strip()
             anthropic_models: List[str] = [env_model] if env_model else []
-            for candidate_m in ("claude-3-5-haiku-latest", "claude-sonnet-4-20250514", "claude-3-5-sonnet-latest"):
+            for candidate_m in ("claude-sonnet-4-20250514", "claude-3-5-sonnet-latest", "claude-3-5-haiku-latest"):
                 if candidate_m not in anthropic_models:
                     anthropic_models.append(candidate_m)
             for a_model in anthropic_models:
                 if _is_model_marked_dead(f"anthropic:{a_model}"):
                     continue
                 emitted = False
+                stream_completed = False
+                sanitizer = _SlidingStreamSanitizer()
+                collected.clear()
+                provider_tag = f"anthropic:{a_model}"
                 try:
                     async for piece in _stream_anthropic(
                         anthropic_key.strip(),
@@ -1220,25 +1618,37 @@ async def _stream_beegpt_sse(
                         image_base64=image_base64,
                         image_type=image_type,
                     ):
-                        clean = _sanitize_stream_chunk(piece)
+                        clean = sanitizer.push(piece)
                         if clean:
                             emitted = True
                             collected.append(clean)
                             payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
-                            yield f"data: {payload}\n\n"
+                            yield f"data: {payload}\n\n", provider_tag
+                    tail = sanitizer.finalize()
+                    if tail:
+                        emitted = True
+                        collected.append(tail)
+                        payload = json.dumps({"choices": [{"delta": {"content": tail}}]})
+                        yield f"data: {payload}\n\n", provider_tag
+                    stream_completed = True
                 except Exception as exc:
                     logger.warning("Anthropic stream %s failed: %s", a_model, exc)
                 if emitted:
-                    used_provider = f"anthropic:{a_model}"
-                    if cacheable:
-                        _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
-                    yield "data: [DONE]\n\n"
+                    full_text = "".join(collected).strip()
+                    if cacheable and stream_completed:
+                        _set_cached_general_response(cache_key, full_text, provider_tag)
+                    yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
+                    yield "data: [DONE]\n\n", provider_tag
                     return
 
         # 3. Tertiary: OpenAI true SSE stream
         if _is_usable_key(openai_key):
             o_model = os.environ.get("OPENAI_MODEL") or "gpt-4o-mini"
             emitted = False
+            stream_completed = False
+            sanitizer = _SlidingStreamSanitizer()
+            collected.clear()
+            provider_tag = f"openai:{o_model}"
             try:
                 async for piece in _stream_openai_compat(
                     "https://api.openai.com/v1/chat/completions",
@@ -1247,32 +1657,77 @@ async def _stream_beegpt_sse(
                     system_prompt,
                     messages,
                 ):
-                    clean = _sanitize_stream_chunk(piece)
+                    clean = sanitizer.push(piece)
                     if clean:
                         emitted = True
                         collected.append(clean)
                         payload = json.dumps({"choices": [{"delta": {"content": clean}}]})
-                        yield f"data: {payload}\n\n"
+                        yield f"data: {payload}\n\n", provider_tag
+                tail = sanitizer.finalize()
+                if tail:
+                    emitted = True
+                    collected.append(tail)
+                    payload = json.dumps({"choices": [{"delta": {"content": tail}}]})
+                    yield f"data: {payload}\n\n", provider_tag
+                stream_completed = True
             except Exception as exc:
                 logger.warning("OpenAI stream %s failed: %s", o_model, exc)
             if emitted:
-                used_provider = f"openai:{o_model}"
-                if cacheable:
-                    _set_cached_general_response(cache_key, "".join(collected).strip(), used_provider)
-                yield "data: [DONE]\n\n"
+                full_text = "".join(collected).strip()
+                if cacheable and stream_completed:
+                    _set_cached_general_response(cache_key, full_text, provider_tag)
+                yield f": ceba-meta {json.dumps({'provider': provider_tag})}\n\n", provider_tag
+                yield "data: [DONE]\n\n", provider_tag
                 return
 
         # 4. Deterministic scoped fallback
         fallback = validate_and_sanitize_output(
-            generate_scoped_fallback_response(last_user_text, compact_ctx)
+            generate_scoped_fallback_response(last_user_text, compact_ctx),
+            compact_ctx,
         )
         async for chunk in _sse_word_stream(fallback):
+            yield chunk, "fallback"
+
+    # Peek the very first emitted chunk so X-Ceba-Provider / X-Ceba-Model headers match the real executing provider (P1-01)
+    raw_iter = _raw_provider_stream()
+    first_chunk: Optional[str] = None
+    resolved_provider = "fallback"
+    try:
+        first_chunk, resolved_provider = await raw_iter.__anext__()
+    except StopAsyncIteration:
+        first_chunk = "data: [DONE]\n\n"
+        resolved_provider = "fallback"
+
+    async def _token_generator() -> AsyncIterator[str]:
+        if first_chunk is not None:
+            yield first_chunk
+        async for chunk, _ in raw_iter:
             yield chunk
 
-    return _token_generator(), provider_hint
+    return _token_generator(), resolved_provider
 
 
-async def handle_beegpt_request(request: Request) -> StreamingResponse:
+def _client_ip_from_request(request: Request) -> str:
+    xff = (request.headers.get("x-forwarded-for") or "").strip()
+    if xff:
+        return xff.split(",")[0].strip()
+    if request.client and request.client.host:
+        return request.client.host
+    return "unknown"
+
+
+async def handle_beegpt_request(request: Request) -> Response:
+    cors = _beegpt_cors(request)
+
+    # PRD-14 P0-05: Per-IP sliding-window rate limiting
+    client_ip = _client_ip_from_request(request)
+    if not check_rate_limit(f"beegpt:{client_ip}", max_requests=30, window_seconds=60):
+        return JSONResponse(
+            status_code=429,
+            content={"error": "Rate limit exceeded. Please wait before sending more messages."},
+            headers=cors,
+        )
+
     body: Dict[str, Any] = {}
     if request.method == "POST":
         try:
@@ -1282,7 +1737,74 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
         except Exception:
             body = {}
     else:
-        body = dict(request.query_params)
+        # PRD-14 P0-05: Reject telemetryContext and media payloads on GET requests
+        body = {
+            k: v
+            for k, v in request.query_params.items()
+            if k not in ("telemetryContext", "telemetry_context", "imageBase64", "audioBase64")
+        }
+
+    # PRD-14 P0-05: Enforce base64 size caps on attached image / audio payloads
+    raw_img = body.get("imageBase64")
+    if isinstance(raw_img, str) and len(raw_img.encode("utf-8")) > MAX_IMAGE_BASE64_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={"error": "Attached image exceeds maximum allowed size (4 MB)."},
+            headers=cors,
+        )
+    raw_aud = body.get("audioBase64")
+    if isinstance(raw_aud, str) and len(raw_aud.encode("utf-8")) > MAX_AUDIO_BASE64_BYTES:
+        return JSONResponse(
+            status_code=413,
+            content={"error": "Attached audio exceeds maximum allowed size (6 MB)."},
+            headers=cors,
+        )
+
+    # PRD-14 P0-05 & P0-11: Server-side Bearer JWT identity verification
+    auth_header = request.headers.get("Authorization") or request.headers.get("authorization") or ""
+    has_bearer = auth_header.lower().startswith("bearer ") and bool(auth_header[7:].strip())
+    verified_user: Optional[Dict[str, Any]] = None
+    is_verified_admin = False
+    is_verified_founder = False
+
+    if has_bearer:
+        user_data, auth_err = await require_verified_user(request)
+        if auth_err is None and isinstance(user_data, dict):
+            verified_user = user_data
+            uid = str(user_data.get("id") or "").strip()
+            v_email = str(user_data.get("email") or "").strip().lower()
+            is_verified_founder = (uid in _FOUNDER_USER_IDS) or (v_email in _FOUNDER_VERIFIED_EMAILS)
+            is_verified_admin = _is_admin_user_payload(user_data)
+
+    prompt_variant = str(body.get("promptVariant") or "").strip().lower()
+    if prompt_variant == "admin_ops" and not is_verified_admin:
+        return JSONResponse(
+            status_code=403,
+            content={"error": "Authenticated admin session required for admin operations copilot."},
+            headers=cors,
+        )
+
+    # Sanitize client-supplied telemetryContext identity flags server-side (never trust client isTimothy or adminPulse)
+    raw_telemetry = body.get("telemetryContext") or body.get("telemetry_context")
+    if isinstance(raw_telemetry, dict):
+        sanitized_tel = dict(raw_telemetry)
+        if not is_verified_admin:
+            sanitized_tel.pop("adminPulse", None)
+        raw_user = sanitized_tel.get("user") if isinstance(sanitized_tel.get("user"), dict) else {}
+        sanitized_user = dict(raw_user)
+        if verified_user is not None:
+            sanitized_user["id"] = str(verified_user.get("id") or sanitized_user.get("id") or "")
+            sanitized_user["email"] = verified_user.get("email") or sanitized_user.get("email")
+            sanitized_user["isGuest"] = False
+            sanitized_user["isTimothy"] = is_verified_founder
+        else:
+            # Unauthenticated request: NEVER trust spoofed isTimothy claim
+            sanitized_user["isTimothy"] = False
+            if not sanitized_user.get("id") and not sanitized_user.get("email"):
+                sanitized_user["isGuest"] = True
+        sanitized_tel["user"] = sanitized_user
+        body["telemetryContext"] = sanitized_tel
+        body.pop("telemetry_context", None)
 
     stream, provider_raw = await _stream_beegpt_sse(
         body=body,
@@ -1291,7 +1813,7 @@ async def handle_beegpt_request(request: Request) -> StreamingResponse:
     )
     provider, _, model_name = provider_raw.partition(":")
     headers = {
-        **_beegpt_cors(request),
+        **cors,
         "X-Ceba-Provider": provider,
         "Cache-Control": "no-cache, no-transform",
         "X-Accel-Buffering": "no",

@@ -1,0 +1,426 @@
+"""
+Comprehensive Tests for Vercel Edge Acoustic API (`api/_acoustic_edge.py`) and
+Deployed BeeSound Ensemble Artifact Schema & Parity
+(`public/models/beesound_v3_ensemble.json` vs `backend/brain/beesound_v3_ensemble.json`).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from pathlib import Path
+from typing import Any, Dict, List, Tuple
+
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+import numpy as np
+import pytest
+
+import api._acoustic_edge as acoustic_edge
+from api._security_guards import _RATE_LIMIT_BUCKETS
+
+REPO_ROOT = Path(__file__).resolve().parents[2]
+PUBLIC_ENSEMBLE_PATH = REPO_ROOT / "public" / "models" / "beesound_v3_ensemble.json"
+BACKEND_ENSEMBLE_PATH = REPO_ROOT / "backend" / "brain" / "beesound_v3_ensemble.json"
+
+
+def _build_acoustic_client() -> TestClient:
+    app = FastAPI()
+    acoustic_edge.register_acoustic_edge_routes(app)
+    return TestClient(app)
+
+
+def _all_finite(values: Any) -> bool:
+    if isinstance(values, (int, float)):
+        return math.isfinite(float(values))
+    if isinstance(values, list):
+        return all(_all_finite(v) for v in values)
+    return False
+
+
+# ---------------------------------------------------------------------------
+# 1. Model Status & Promotion-Gate Quarantine (`api/_acoustic_edge.py`)
+# ---------------------------------------------------------------------------
+
+
+class TestAcousticModelStatusAndQuarantine:
+    def test_deployed_model_status_enforces_quarantine_and_strict_cors(self) -> None:
+        client = _build_acoustic_client()
+        resp = client.get(
+            "/api/v1/acoustic/model-status",
+            headers={"Origin": "https://www.beeyield.com"},
+        )
+        assert resp.status_code == 200
+        assert resp.headers.get("access-control-allow-origin") == "https://www.beeyield.com"
+
+        # Untrusted origin must never be reflected in ACAO
+        evil_resp = client.get(
+            "/api/v1/acoustic/model-status",
+            headers={"Origin": "https://evil-attacker.example"},
+        )
+        assert evil_resp.status_code == 200
+        assert evil_resp.headers.get("access-control-allow-origin") != "https://evil-attacker.example"
+
+        meta = resp.json()
+        # Deployed v4.1.0-beehive-sounds-cnn2d has LOHO Macro-F1 = 0.3798 < 0.65 floor
+        assert meta["checkpoint_loaded"] is False
+        assert meta["checkpoint_quarantined"] is True
+        assert meta["engine"] == "conditioned-dsp-gaussian-v3"
+        assert meta["version"] == "3.0.0-dsp"
+        assert meta["quarantined_version"] == "4.1.0-beehive-sounds-cnn2d"
+        assert meta["quarantine_reason"] is not None
+        assert "0.65" in meta["quarantine_reason"]
+        assert meta["bee_gate_quarantined"] is True
+        assert isinstance(meta["loho_benchmark"], dict)
+        assert meta["loho_benchmark"]["macroF1"] < acoustic_edge.MIN_PROMOTION_LOHO_MACRO_F1
+
+    def test_load_deployed_ensemble_meta_promotion_boundaries(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        fake_root = tmp_path / "repo"
+        public_model = fake_root / "public" / "models" / "beesound_v3_ensemble.json"
+        public_model.parent.mkdir(parents=True, exist_ok=True)
+        fake_api_file = fake_root / "api" / "_acoustic_edge.py"
+        fake_api_file.parent.mkdir(parents=True, exist_ok=True)
+        fake_api_file.write_text("# stub\n", encoding="utf-8")
+
+        monkeypatch.setattr(acoustic_edge, "__file__", str(fake_api_file))
+
+        # 1. Missing artifact -> clean DSP fallback
+        missing_meta = acoustic_edge._load_deployed_ensemble_meta()
+        assert missing_meta["checkpoint_loaded"] is False
+        assert missing_meta["engine"] == "conditioned-dsp-gaussian-v3"
+        assert missing_meta["loho_benchmark"] is None
+
+        # 2. Passing CNN2D artifact + trusted beeGate -> active cnn2d-edge
+        passing_cnn = {
+            "version": "5.0.0-verified",
+            "cnn2d": {"inputShape": [1, 32, 32]},
+            "lohoBenchmark": {"macroF1": 0.74},
+            "beeGate": {
+                "lohoRocAuc": 0.91,
+                "scalerMean": [0.3, 0.05, 0.5, 0.12, 0.5, 0.2, 0.1, 0.03, 0.4, 0.0, 0.1, 0.1, 0.4],
+            },
+            "onnxModelUrl": "/models/bc_resnet2_int8.onnx",
+        }
+        public_model.write_text(json.dumps(passing_cnn), encoding="utf-8")
+        meta_cnn = acoustic_edge._load_deployed_ensemble_meta()
+        assert meta_cnn["checkpoint_loaded"] is True
+        assert meta_cnn["checkpoint_quarantined"] is False
+        assert meta_cnn["quarantine_reason"] is None
+        assert meta_cnn["bee_gate_quarantined"] is False
+        assert meta_cnn["engine"] == "cnn2d-edge"
+        assert meta_cnn["version"] == "5.0.0-verified"
+        assert meta_cnn["onnx_model_url"] == "/models/bc_resnet2_int8.onnx"
+
+        # 3. Passing tabular ensemble (no cnn2d) + flatness-mismatched beeGate -> beeGate quarantined
+        passing_tab = {
+            "version": "5.0.1-tabular",
+            "lohoBenchmark": {"macroF1": 0.68},
+            "beeGate": {
+                "lohoRocAuc": 0.88,
+                "scalerMean": [0.3, 0.05, 0.5, 0.0002, 0.5, 0.2, 0.1, 0.03, 0.4, 0.0, 0.1, 0.1, 0.4],
+            },
+        }
+        public_model.write_text(json.dumps(passing_tab), encoding="utf-8")
+        meta_tab = acoustic_edge._load_deployed_ensemble_meta()
+        assert meta_tab["checkpoint_loaded"] is True
+        assert meta_tab["engine"] == "trained-ensemble-json"
+        assert meta_tab["bee_gate_quarantined"] is True
+
+
+# ---------------------------------------------------------------------------
+# 2. Ground-Truth Label Persistence & Validation (`POST /api/v1/acoustic/ground-truth`)
+# ---------------------------------------------------------------------------
+
+
+class TestAcousticGroundTruthEndpoint:
+    def test_ground_truth_requires_jwt_and_validates_payload(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = _build_acoustic_client()
+
+        # No auth header -> 401
+        r_unauth = client.post(
+            "/api/v1/acoustic/ground-truth",
+            json={"verified_label": "Healthy", "feature_vector": [0.0] * 13},
+        )
+        assert r_unauth.status_code == 401
+
+        async def _fake_verify(_request: Any) -> Tuple[Dict[str, Any], None]:
+            return {"id": "user-uuid-123"}, None
+
+        monkeypatch.setattr(acoustic_edge, "_verify_user_jwt", _fake_verify)
+
+        # Invalid verified_label -> 400
+        r_bad_label = client.post(
+            "/api/v1/acoustic/ground-truth",
+            json={"verified_label": "FabricatedState", "feature_vector": [0.0] * 13},
+        )
+        assert r_bad_label.status_code == 400
+        assert "verified_label" in r_bad_label.json()["detail"]
+
+        # Wrong feature_vector length -> 400
+        r_bad_vec = client.post(
+            "/api/v1/acoustic/ground-truth",
+            json={"verified_label": "Healthy", "feature_vector": [0.1, 0.2, 0.3]},
+        )
+        assert r_bad_vec.status_code == 400
+        assert "13-element" in r_bad_vec.json()["detail"]
+
+        # Missing Supabase service key -> 503
+        monkeypatch.setattr(acoustic_edge, "_beeyield_supabase_creds", lambda: ("https://sb.local", "anon", ""))
+        r_no_svc = client.post(
+            "/api/v1/acoustic/ground-truth",
+            json={"verified_label": "Queenless", "feature_vector": [0.1] * 13},
+        )
+        assert r_no_svc.status_code == 503
+
+    def test_ground_truth_persists_with_jwt_bound_user_id_and_patches_analysis(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        client = _build_acoustic_client()
+
+        async def _fake_verify(_request: Any) -> Tuple[Dict[str, Any], None]:
+            return {"id": "jwt-owner-42"}, None
+
+        monkeypatch.setattr(acoustic_edge, "_verify_user_jwt", _fake_verify)
+        monkeypatch.setattr(
+            acoustic_edge,
+            "_beeyield_supabase_creds",
+            lambda: ("https://sb.local", "anon-key", "service-secret"),
+        )
+
+        calls: List[Dict[str, Any]] = []
+
+        class _FakeResp:
+            def __init__(self, status_code: int, payload: Any) -> None:
+                self.status_code = status_code
+                self._payload = payload
+                self.text = json.dumps(payload)
+
+            def json(self) -> Any:
+                return self._payload
+
+        class _FakeAsyncClient:
+            def __init__(self, *args: Any, **kwargs: Any) -> None:
+                pass
+
+            async def __aenter__(self) -> "_FakeAsyncClient":
+                return self
+
+            async def __aexit__(self, *args: Any) -> None:
+                return None
+
+            async def post(self, url: str, headers: Dict[str, str], json: Dict[str, Any]) -> _FakeResp:
+                calls.append({"method": "POST", "url": url, "json": json})
+                return _FakeResp(201, [{"id": "gt-row-1", **json}])
+
+            async def patch(self, url: str, headers: Dict[str, str], json: Dict[str, Any]) -> _FakeResp:
+                calls.append({"method": "PATCH", "url": url, "json": json})
+                return _FakeResp(200, [])
+
+        monkeypatch.setattr(acoustic_edge.httpx, "AsyncClient", _FakeAsyncClient)
+
+        resp = client.post(
+            "/api/v1/acoustic/ground-truth",
+            json={
+                "user_id": "spoofed-attacker-id",
+                "hive_code": "KBZ-04",
+                "sound_analysis_id": "sa-99/special",
+                "verified_label": "Swarming",
+                "feature_vector": [float(i) * 0.1 for i in range(13)],
+                "queen_seen": False,
+                "swarm_cells_seen": True,
+            },
+        )
+        assert resp.status_code == 200
+        body = resp.json()
+        assert body["ok"] is True
+        assert body["record"]["user_id"] == "jwt-owner-42"
+        assert body["record"]["verified_label"] == "Swarming"
+        assert len(calls) == 2
+        assert calls[0]["method"] == "POST"
+        assert calls[0]["url"].endswith("/rest/v1/acoustic_ground_truth_labels")
+        assert calls[0]["json"]["user_id"] == "jwt-owner-42"
+        assert calls[1]["method"] == "PATCH"
+        # Verify URL-encoding of sound_analysis_id and user_id ownership filter
+        assert "id=eq.sa-99%2Fspecial" in calls[1]["url"]
+        assert "user_id=eq.jwt-owner-42" in calls[1]["url"]
+        assert calls[1]["json"]["verified_by_inspection"] is True
+
+
+# ---------------------------------------------------------------------------
+# 3. Ceba AI Acoustic Triage (`POST /api/v1/acoustic/ceba-triage`)
+# ---------------------------------------------------------------------------
+
+
+class TestAcousticCebaTriageEndpoint:
+    def test_ceba_triage_auth_prompt_limits_rate_limit_and_fallback(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        _RATE_LIMIT_BUCKETS.clear()
+        client = _build_acoustic_client()
+
+        # Unauthenticated -> 401
+        assert client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "Inspect hive"}).status_code == 401
+
+        async def _fake_verify(_request: Any) -> Tuple[Dict[str, Any], None]:
+            return {"id": "triage-user-1"}, None
+
+        monkeypatch.setattr(acoustic_edge, "_verify_user_jwt", _fake_verify)
+
+        async def _fake_gemini_none(_prompt: str) -> None:
+            return None
+
+        monkeypatch.setattr(acoustic_edge, "_call_gemini_acoustic_triage", _fake_gemini_none)
+
+        # Empty prompt -> 400
+        assert client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "   "}).status_code == 400
+
+        # Oversized prompt (> 12000 chars) -> 413
+        oversized = "A" * (acoustic_edge.MAX_TRIAGE_PROMPT_CHARS + 1)
+        assert client.post("/api/v1/acoustic/ceba-triage", json={"prompt": oversized}).status_code == 413
+
+        # Fallback response when Gemini is not configured
+        r_fb = client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "210 Hz brood hum, SNR 18 dB"})
+        assert r_fb.status_code == 200
+        assert r_fb.json() == {"ok": False, "provider": "fallback_required", "analysis": None}
+
+        # Gemini active response
+        async def _fake_gemini_ok(prompt: str) -> str:
+            return f"Scientific triage for: {prompt[:20]}"
+
+        monkeypatch.setattr(acoustic_edge, "_call_gemini_acoustic_triage", _fake_gemini_ok)
+        r_ok = client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "550 Hz surge detected"})
+        assert r_ok.status_code == 200
+        assert r_ok.json()["ok"] is True
+        assert r_ok.json()["provider"] == "gemini"
+        assert "Scientific triage" in r_ok.json()["analysis"]
+
+        # Exhaust remaining requests in the 15/min window (4 already used above -> 11 more succeed, 16th -> 429)
+        for _ in range(11):
+            r = client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "status check"})
+            assert r.status_code == 200
+        r_limited = client.post("/api/v1/acoustic/ceba-triage", json={"prompt": "over limit"})
+        assert r_limited.status_code == 429
+
+
+# ---------------------------------------------------------------------------
+# 4. Deployed Ensemble JSON Schema & Byte-for-Byte Parity
+# ---------------------------------------------------------------------------
+
+
+class TestEnsembleSchemaAndParity:
+    def test_public_and_backend_ensemble_artifacts_are_byte_identical(self) -> None:
+        assert PUBLIC_ENSEMBLE_PATH.exists(), f"Missing {PUBLIC_ENSEMBLE_PATH}"
+        assert BACKEND_ENSEMBLE_PATH.exists(), f"Missing {BACKEND_ENSEMBLE_PATH}"
+
+        pub_bytes = PUBLIC_ENSEMBLE_PATH.read_bytes()
+        bak_bytes = BACKEND_ENSEMBLE_PATH.read_bytes()
+        assert hashlib.sha256(pub_bytes).hexdigest() == hashlib.sha256(bak_bytes).hexdigest()
+        assert pub_bytes == bak_bytes
+
+    def test_ensemble_artifact_schema_shapes_and_finiteness(self) -> None:
+        data = json.loads(PUBLIC_ENSEMBLE_PATH.read_text(encoding="utf-8"))
+
+        required_keys = {
+            "version",
+            "format",
+            "featureDim",
+            "classes",
+            "scaler",
+            "mlp",
+            "linear",
+            "cnn2d",
+            "beeGate",
+            "ensembleWeights",
+            "temperature",
+            "lohoBenchmark",
+        }
+        assert required_keys.issubset(data.keys())
+        assert data["format"] == "beeyield-ensemble-v3"
+        assert data["featureDim"] == 13
+        assert data["classes"] == ["Healthy", "Queenless", "Swarming", "Stressed"]
+        assert float(data["temperature"]) > 0.0
+
+        # Scaler
+        assert len(data["scaler"]["mean"]) == 13
+        assert len(data["scaler"]["std"]) == 13
+        assert _all_finite(data["scaler"]["mean"])
+        assert _all_finite(data["scaler"]["std"])
+        assert all(float(s) > 0.0 for s in data["scaler"]["std"])
+
+        # MLP (13 -> 32 -> 16 -> 4)
+        mlp = data["mlp"]
+        assert len(mlp["w1"]) == 32 and all(len(r) == 13 for r in mlp["w1"])
+        assert len(mlp["b1"]) == 32
+        assert len(mlp["w2"]) == 16 and all(len(r) == 32 for r in mlp["w2"])
+        assert len(mlp["b2"]) == 16
+        assert len(mlp["w3"]) == 4 and all(len(r) == 16 for r in mlp["w3"])
+        assert len(mlp["b3"]) == 4
+        assert all(_all_finite(mlp[k]) for k in ("w1", "b1", "w2", "b2", "w3", "b3"))
+
+        # Linear (4 x 13 + 4)
+        lin = data["linear"]
+        assert len(lin["weights"]) == 4 and all(len(r) == 13 for r in lin["weights"])
+        assert len(lin["bias"]) == 4
+        assert _all_finite(lin["weights"]) and _all_finite(lin["bias"])
+
+        # 2D CNN schema & tensor parameter counts
+        cnn = data["cnn2d"]
+        assert cnn["inputShape"] == [1, 32, 32]
+        prev_ch = cnn["inputShape"][0]
+        for blk in cnn["convBlocks"]:
+            assert blk["inChannels"] == prev_ch
+            k = int(blk["kernelSize"])
+            expected_w = int(blk["outChannels"]) * int(blk["inChannels"]) * k * k
+            assert len(blk["weight"]) == expected_w
+            assert len(blk["bias"]) == int(blk["outChannels"])
+            assert _all_finite(blk["weight"]) and _all_finite(blk["bias"])
+            prev_ch = int(blk["outChannels"])
+        fc = cnn["fc"]
+        assert len(fc["weights"]) == 4 and all(len(r) == prev_ch for r in fc["weights"])
+        assert len(fc["bias"]) == 4
+        assert _all_finite(fc["weights"]) and _all_finite(fc["bias"])
+
+        # BeeGate schema
+        gate = data["beeGate"]
+        assert len(gate["scalerMean"]) == 13 and len(gate["scalerStd"]) == 13 and len(gate["weights"]) == 13
+        assert _all_finite(gate["scalerMean"]) and _all_finite(gate["scalerStd"]) and _all_finite(gate["weights"])
+        assert math.isfinite(float(gate["bias"]))
+        assert 0.0 <= float(gate["lohoRocAuc"]) <= 1.0
+
+        # Ensemble weights sum to 1.0
+        ew = data["ensembleWeights"]
+        assert abs(sum(float(v) for v in ew.values()) - 1.0) < 1e-4
+
+        # LOHO benchmark schema & confusion matrix consistency
+        loho = data["lohoBenchmark"]
+        cm = loho["confusionMatrix"]
+        assert len(cm) == 4 and all(len(row) == 4 for row in cm)
+        assert sum(sum(int(c) for c in row) for row in cm) == int(loho["windowCount"])
+        assert set(loho["perClassF1"].keys()) == set(data["classes"])
+
+    def test_backend_acoustic_analyzer_quarantine_and_cnn_parity(self) -> None:
+        from backend.app.services.acoustic_analyzer import (
+            _get_checkpoint_quarantine_reason,
+            _is_bee_gate_trusted,
+            _run_cnn2d_logits,
+        )
+
+        data = json.loads(BACKEND_ENSEMBLE_PATH.read_text(encoding="utf-8"))
+        edge_meta = acoustic_edge._load_deployed_ensemble_meta()
+
+        # Backend and Vercel edge must agree on quarantine status
+        backend_reason = _get_checkpoint_quarantine_reason(data)
+        assert (backend_reason is not None) == bool(edge_meta["checkpoint_quarantined"])
+        assert (not _is_bee_gate_trusted(data.get("beeGate"))) == bool(edge_meta["bee_gate_quarantined"])
+
+        # Pure-NumPy CNN2D forward pass on valid 32x32 input returns 4 finite logits
+        rng = np.random.default_rng(0)
+        mel_patch = rng.normal(0.0, 1.0, size=(1, 32, 32)).astype(np.float64)
+        logits = _run_cnn2d_logits(data["cnn2d"], mel_patch)
+        assert logits.shape == (4,)
+        assert np.all(np.isfinite(logits))

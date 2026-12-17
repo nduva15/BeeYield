@@ -441,8 +441,8 @@ async def process_mpesa_callback(payload: Dict[str, Any]) -> dict:
                 if isinstance(it, dict) and it.get("Name") == "MpesaReceiptNumber":
                     mpesa_code = str(it.get("Value") or "").strip().upper()
                     break
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to extract MpesaReceiptNumber from callback payload: %s", exc)
 
         # 1. Update Ledger status
         status = "completed" if res_code == 0 else "failed"

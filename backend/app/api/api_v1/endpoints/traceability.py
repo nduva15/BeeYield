@@ -4,6 +4,7 @@ from fastapi import APIRouter, HTTPException, Request, BackgroundTasks, Depends
 
 logger = logging.getLogger(__name__)
 from typing import Optional, Any
+from app.core import security
 from app.schemas import traceability as schemas
 from app.services import traceability_service
 from app.blockchain.honey_chain import honey_blockchain
@@ -67,27 +68,46 @@ def get_blockchain_status():
     }
 
 @router.post("/farmers", response_model=dict[str, Any])
-async def create_farmer(farmer_in: schemas.FarmerCreate, token: Optional[str] = Depends(get_token)):
+async def create_farmer(
+    farmer_in: schemas.FarmerCreate,
+    current_user: dict = Depends(security.get_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """Register a new farmer/beekeeper."""
     return await traceability_service.register_farmer(farmer_in, token=token)
 
 @router.post("/apiaries", response_model=dict[str, Any])
-async def create_apiary(apiary_in: schemas.ApiaryCreate, token: Optional[str] = Depends(get_token)):
+async def create_apiary(
+    apiary_in: schemas.ApiaryCreate,
+    current_user: dict = Depends(security.get_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """Register a new apiary location."""
     return await traceability_service.register_apiary(apiary_in, token=token)
 
 @router.post("/hives", response_model=dict[str, Any])
-async def create_hive(hive_in: schemas.HiveCreate, token: Optional[str] = Depends(get_token)):
+async def create_hive(
+    hive_in: schemas.HiveCreate,
+    current_user: dict = Depends(security.get_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """Register a new hive."""
     return await traceability_service.register_hive(hive_in, token=token)
 
 @router.post("/sensors", response_model=dict[str, Any])
-async def record_sensor_data(sensor_in: schemas.HiveSensorData):
+async def record_sensor_data(
+    sensor_in: schemas.HiveSensorData,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Record IoT sensor data for a hive."""
     return traceability_service.record_sensor_data(sensor_in)
 
 @router.post("/harvests", response_model=dict[str, Any])
-async def record_harvest(harvest_in: schemas.HarvestCreate, token: Optional[str] = Depends(get_token)):
+async def record_harvest(
+    harvest_in: schemas.HarvestCreate,
+    current_user: dict = Depends(security.get_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """Record a harvest."""
     return await traceability_service.record_harvest(harvest_in, token=token)
 
@@ -107,7 +127,11 @@ async def get_hives(limit: int = 100, token: Optional[str] = Depends(get_token))
     return await traceability_service.get_all_hives(limit=limit, token=token)
 
 @router.post("/batches", response_model=dict[str, Any])
-async def create_batch(batch_in: dict[str, Any], token: Optional[str] = Depends(get_token)):
+async def create_batch(
+    batch_in: dict[str, Any],
+    current_user: dict = Depends(security.get_current_user),
+    token: Optional[str] = Depends(get_token),
+):
     """Create a final product batch."""
     return await traceability_service.create_batch(batch_in, token=token)
 
@@ -156,7 +180,11 @@ def verify_on_polygon(batch_code: str):
 
 
 @router.post("/polygon/anchor/{batch_code}", response_model=dict[str, Any])
-def anchor_to_polygon(batch_code: str, background_tasks: BackgroundTasks):
+def anchor_to_polygon(
+    batch_code: str,
+    background_tasks: BackgroundTasks,
+    current_user: dict = Depends(security.get_current_user),
+):
     """
     Manually anchor a batch hash to the Polygon blockchain.
     This creates an immutable public record of the batch.

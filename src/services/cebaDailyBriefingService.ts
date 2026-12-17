@@ -1,9 +1,12 @@
 import { beeyieldService } from "@/services/beeyieldService";
 import { getLastSyncedGps } from "@/services/gpsSyncService";
 import { resolveEastAfricaCountyBloomAlert } from "@/lib/eastAfricaBloomAlerts";
-import { getLinkedBloomPhenology, getLinkedPollinationScenario } from "@/lib/bloom-pollination-bridge";
+import {
+  type LinkedBloomPhenology,
+  type LinkedPollinationScenario,
+} from "@/lib/bloom-pollination-bridge";
 import { ensureApiaryForageZones, getCustomerForageZonesStorageKey } from "@/lib/forage-zones-sync";
-import { getCebaTelemetryContext } from "@/lib/ceba-intelligence";
+import { getCebaTelemetryContext, readUserScopedBridgeRecord } from "@/lib/ceba-intelligence";
 
 export interface CebaBriefingPreference {
   enabled: boolean;
@@ -179,6 +182,10 @@ export function pushCebaAcousticNotification(
     created_at: new Date().toISOString(),
     dateKey: today,
     read: false,
+    relatedTools: [
+      { tab: "sound-analysis", label: "Sound Analysis" },
+      { tab: "hive-health", label: "Hive Health & IoT" },
+    ],
   };
 
   const existing = getCebaNotifications(userId);
@@ -207,8 +214,8 @@ export function pushCebaVisionNotification(
     id: `ceba-vision-${Date.now()}`,
     userId,
     title: `BeeVision Alert · ${params.hiveLabel || "Hive"} — ${params.modeLabel}`,
-    summary: `${params.headline}${confTxt} — Confirmed via BeeVision IoT Edge Triage.`,
-    markdownReport: `### BeeVision Field Alert — ${params.hiveLabel}\n- **Module:** ${params.modeLabel}\n- **Finding:** ${params.headline}${confTxt}\n- **Action:** Verify physically when ambient temperature >= 12°C and log ground-truth feedback in BeeVision.`,
+    summary: `${params.headline}${confTxt} — Flagged via BeeVision screening; verify physically before treating.`,
+    markdownReport: `### BeeVision Field Alert — ${params.hiveLabel}\n- **Module:** ${params.modeLabel}\n- **Finding:** ${params.headline}${confTxt}\n- **Action:** Verify physically when ambient temperature >= 12°C and log ground-truth feedback in Image Analysis (BeeVision).`,
     severity: params.severity || "warning",
     category: "hive-alert",
     apiaryCount: 0,
@@ -216,6 +223,11 @@ export function pushCebaVisionNotification(
     created_at: new Date().toISOString(),
     dateKey: today,
     read: false,
+    relatedTools: [
+      { tab: "beevision-lab", label: "Image Analysis" },
+      { tab: "varroa-simulator", label: "Varroa Simulator" },
+      { tab: "inspections", label: "Log Inspection" },
+    ],
   };
   const existing = getCebaNotifications(userId);
   saveCebaNotifications(userId, [noti, ...existing]);
@@ -379,8 +391,14 @@ export async function runCebaDailyBriefing(
   }
   const apiaryCountLabel = `${userApiaries.length} ${userApiaries.length === 1 ? "Apiary" : "Apiaries"}`;
   const hiveCountLabel = `${userHives.length} ${userHives.length === 1 ? "Hive" : "Hives"}`;
-  const linkedBloom = getLinkedBloomPhenology();
-  const linkedPollination = getLinkedPollinationScenario();
+  const linkedBloom = readUserScopedBridgeRecord<LinkedBloomPhenology>(
+    "beeyield_linked_bloom_phenology_v1",
+    userId
+  );
+  const linkedPollination = readUserScopedBridgeRecord<LinkedPollinationScenario>(
+    "beeyield_linked_pollination_scenario_v1",
+    userId
+  );
   const customerForageZones = (() => {
     try {
       const fzKey = getCustomerForageZonesStorageKey(userId, null);
@@ -405,11 +423,39 @@ export async function runCebaDailyBriefing(
   })();
 
   let liveAnomalies: Array<{ severity: string; category: string; target: string; metric: string; summary: string; recommendedAction: string }> = [];
+  let recentAlertVision: { health_status?: string | null; health_score?: number | null; pest_count?: number | null } | null = null;
+  let recentAlertSound: { hive_label: string; health_state: string | null } | null = null;
   try {
     const telemetryCtx = await getCebaTelemetryContext({ id: userId }, null);
     liveAnomalies = telemetryCtx.anomalies || [];
+    recentAlertVision =
+      (telemetryCtx.recentVisionAnalyses || []).find(
+        (v) => v.health_status === "Critical" || v.health_status === "Warning" || (v.pest_count ?? 0) > 0
+      ) || null;
+    recentAlertSound =
+      (telemetryCtx.recentSoundAnalyses || []).find((s) =>
+        ["Queenless", "Swarming", "Stressed"].includes(s.health_state || "")
+      ) || null;
   } catch {
     liveAnomalies = [];
+  }
+
+  if (recentAlertVision) {
+    if (recentAlertVision.health_status === "Critical") severity = "critical";
+    else if (severity === "info") severity = "warning";
+    directives.push(
+      `[BEEVISION SCREENING] Recent comb scan flagged ${recentAlertVision.health_status || "Warning"} (pests: ${recentAlertVision.pest_count ?? 0}) — verify physically before treating.`
+    );
+  }
+  if (recentAlertSound) {
+    if (recentAlertSound.health_state === "Queenless" || recentAlertSound.health_state === "Swarming") {
+      severity = "critical";
+    } else if (severity === "info") {
+      severity = "warning";
+    }
+    directives.push(
+      `[BEESOUND SCREENING · ${recentAlertSound.hive_label}] Recent acoustic scan flagged ${recentAlertSound.health_state} — verify day-old eggs / swarm cells physically.`
+    );
   }
 
   if (weather?.pressureTrend === "rapid_drop") {

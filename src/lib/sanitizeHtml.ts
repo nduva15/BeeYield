@@ -64,10 +64,10 @@ function sanitizeHtmlFallback(html: string): string {
     "",
   );
 
-  // Strip on* event handlers, srcdoc, and dangerous URIs inside tag attributes
+  // Strip on* event handlers, srcdoc, style, and dangerous URIs inside tag attributes
   sanitized = sanitized.replace(/<[^>]+>/g, (tag) =>
     tag
-      .replace(/([\s/])(?:on[a-z0-9_-]*|srcdoc)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>/]*)/gi, "$1")
+      .replace(/([\s/])(?:on[a-z0-9_-]*|srcdoc|style)\s*=\s*(?:"[^"]*"|'[^']*'|[^\s>/]*)/gi, "$1")
       .replace(
         /([\s/])(?:href|src|action|formaction)\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s>/]*))/gi,
         (attrMatch, prefix, dq, sq, uq) => {
@@ -99,7 +99,7 @@ function sanitizeElementTree(root: ParentNode): void {
 
     for (const attr of Array.from(el.attributes)) {
       const attrName = attr.name.toLowerCase();
-      if (attrName.startsWith("on") || attrName === "srcdoc") {
+      if (attrName.startsWith("on") || attrName === "srcdoc" || attrName === "style") {
         el.removeAttribute(attr.name);
         continue;
       }
@@ -108,7 +108,7 @@ function sanitizeElementTree(root: ParentNode): void {
       }
     }
 
-    if (tag === "a" && el.getAttribute("target") === "_blank") {
+    if (tag === "a" && (el.getAttribute("target") || "").trim().toLowerCase() === "_blank") {
       el.setAttribute("rel", "noopener noreferrer");
     }
 
@@ -131,4 +131,17 @@ export function sanitizeHtml(html: string): string {
   }
 
   return sanitizeHtmlFallback(html);
+}
+
+/**
+ * Escapes untrusted text before interpolation into HTML templates.
+ */
+export function escapeHtml(text: unknown): string {
+  if (text == null) return "";
+  return String(text)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }

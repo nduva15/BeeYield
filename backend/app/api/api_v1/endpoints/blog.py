@@ -1,13 +1,16 @@
 """
 Blog/CMS Endpoints with AI Content Engine Integration
 """
+import logging
 from fastapi import APIRouter, HTTPException, Query, Body, Depends, Request
 from typing import Optional
+from app.api.api_v1.endpoints.admin import check_admin_role
 from app.schemas import blog as schemas
 from app.db.supabase_db import db_select, db_insert, db_update, db_get_by_id, db_delete
 from app.services.blog_ai_service import BlogAiService
 from datetime import datetime
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 def get_token(request: Request) -> Optional[str]:
@@ -94,27 +97,43 @@ def get_blog_categories():
 # ============ AI CONTENT ENGINE ENDPOINTS ============
 
 @router.post("/generate-outline")
-async def generate_blog_outline(request: schemas.OutlineGenerationRequest):
+async def generate_blog_outline(
+    request: schemas.OutlineGenerationRequest,
+    current_admin: dict = Depends(check_admin_role),
+):
     """
     AI-assisted generation of a multi-chapter outline.
     """
     result = await BlogAiService.generate_outline(request.post_id)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=result.get("error", "Failed to generate outline"))
+        logger.error("Failed to generate blog outline for %s: %s", request.post_id, result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to generate outline")
     return result
 
 @router.post("/generate-chapter")
-async def generate_blog_chapter(request: schemas.ChapterGenerationRequest):
+async def generate_blog_chapter(
+    request: schemas.ChapterGenerationRequest,
+    current_admin: dict = Depends(check_admin_role),
+):
     """
     AI-assisted generation of content for a specific chapter.
     """
     result = await BlogAiService.generate_chapter_content(request.post_id, request.chapter_id)
     if not result["success"]:
-        raise HTTPException(status_code=500, detail=result.get("error", "Failed to generate chapter content"))
+        logger.error(
+            "Failed to generate blog chapter %s for post %s: %s",
+            request.chapter_id,
+            request.post_id,
+            result.get("error"),
+        )
+        raise HTTPException(status_code=500, detail="Failed to generate chapter content")
     return result
 
 @router.post("/analyze-seo/{post_id}")
-async def analyze_blog_seo(post_id: str):
+async def analyze_blog_seo(
+    post_id: str,
+    current_admin: dict = Depends(check_admin_role),
+):
     """
     Analyze post for SEO/AEO/GEO scores.
     """
@@ -124,7 +143,11 @@ async def analyze_blog_seo(post_id: str):
 # ============ ADMIN CRUD ENDPOINTS ============
 
 @router.post("/posts", response_model=dict)
-async def create_blog_post(post: schemas.BlogPostCreate, token: Optional[str] = Depends(get_token)):
+async def create_blog_post(
+    post: schemas.BlogPostCreate,
+    current_admin: dict = Depends(check_admin_role),
+    token: Optional[str] = Depends(get_token),
+):
     """
     Create a new blog post.
     """
@@ -137,27 +160,39 @@ async def create_blog_post(post: schemas.BlogPostCreate, token: Optional[str] = 
     post_data["created_at"] = datetime.utcnow().isoformat()
     result = await db_insert("blog_posts", post_data, token=token)
     if not result["success"]:
-        raise HTTPException(status_code=400, detail=result["error"])
+        logger.error("Failed to create blog post: %s", result.get("error"))
+        raise HTTPException(status_code=400, detail="Failed to create blog post")
     return result["data"]
 
 @router.put("/posts/{post_id}", response_model=dict)
-async def update_blog_post(post_id: str, post: dict = Body(...), token: Optional[str] = Depends(get_token)):
+async def update_blog_post(
+    post_id: str,
+    post: dict = Body(...),
+    current_admin: dict = Depends(check_admin_role),
+    token: Optional[str] = Depends(get_token),
+):
     """
     Update an existing blog post.
     """
     result = await db_update("blog_posts", post, {"id": post_id}, token=token)
     if not result["success"]:
-        raise HTTPException(status_code=400, detail=result["error"])
+        logger.error("Failed to update blog post %s: %s", post_id, result.get("error"))
+        raise HTTPException(status_code=400, detail="Failed to update blog post")
     return result["data"]
 
 @router.delete("/posts/{post_id}")
-async def delete_blog_post(post_id: str, token: Optional[str] = Depends(get_token)):
+async def delete_blog_post(
+    post_id: str,
+    current_admin: dict = Depends(check_admin_role),
+    token: Optional[str] = Depends(get_token),
+):
     """
     Delete a blog post.
     """
     result = await db_delete("blog_posts", {"id": post_id}, token=token)
     if not result["success"]:
-        raise HTTPException(status_code=400, detail=result.get("error", "Delete failed"))
+        logger.error("Failed to delete blog post %s: %s", post_id, result.get("error"))
+        raise HTTPException(status_code=400, detail="Delete failed")
     return {"status": "success"}
 
 @router.get("/stats", response_model=dict)

@@ -18,6 +18,7 @@ import {
   runOnDeviceFrameSense,
 } from "../../../lib/framesense-engine";
 import { FrameSensePanel } from "./FrameSensePanel";
+import { useLanguage } from "@/contexts/LanguageContext";
 import { FrameSenseDotOverlay } from "./FrameSenseDotOverlay";
 import {
   type AppLocale,
@@ -515,7 +516,15 @@ export const PhotoTriageView: React.FC<PhotoTriageViewProps> = ({
   runOodGate,
   onTriageComplete,
 }) => {
-  const [internalLocale, setInternalLocale] = useState<AppLocale>("en");
+  const { language: dashboardLanguage } = useLanguage();
+  const [internalLocale, setInternalLocale] = useState<AppLocale>(
+    dashboardLanguage === "SW" ? "sw" : "en"
+  );
+  useEffect(() => {
+    if (!controlledLocale) {
+      setInternalLocale(dashboardLanguage === "SW" ? "sw" : "en");
+    }
+  }, [controlledLocale, dashboardLanguage]);
   const locale = controlledLocale ?? internalLocale;
   const t = I18N[locale];
 

@@ -50,6 +50,22 @@ export const DEFAULT_EXAMPLE_CODES = Array.from(
   (_, i) => `BEE-2026-01-04${String(i + 1).padStart(2, "0")}`
 );
 
+function isKibweziCanonicalTrace(data: TraceResponse | null): boolean {
+  if (!data) return false;
+  const batchCode = String(data.batch_code || "").toUpperCase();
+  const farmerId = String(data.farmer?.farmer_id || "").toUpperCase();
+  const apiaryCode = String(data.apiary?.apiary_code || "").toUpperCase();
+  const apiaryId = String(data.apiary?.apiary_id || "").toUpperCase();
+  const farmerName = String(data.farmer?.name || "");
+  return (
+    batchCode.startsWith("KY-") ||
+    farmerId === "F-NDUVA-01" ||
+    apiaryCode === "KIB-HQ" ||
+    apiaryId === "API-KIBWEZI-01" ||
+    /timothy\s+nduva/i.test(farmerName)
+  );
+}
+
 const Traceability = () => {
   const [qrCode, setQrCode] = useState("");
   const [loading, setLoading] = useState(false);
@@ -140,7 +156,7 @@ const Traceability = () => {
       adminService.logTrace({
         batch_code: code,
         honey_type: data.product_name || 'Unknown Honey',
-        farmer_name: data.farmer?.name || 'Timothy Nduva',
+        farmer_name: data.farmer?.name || (isKibweziCanonicalTrace(data) ? 'Timothy Nduva' : 'Verified BeeYield Producer'),
         trace_source: 'website_scan',
         is_authenticated: true
       }).catch(err => console.error("Failed to log trace:", err));
@@ -789,8 +805,8 @@ const Traceability = () => {
                       <div className="relative">
                         <div className="absolute -inset-3 bg-gradient-to-r from-amber-400 to-green-500 rounded-full blur-xl opacity-20"></div>
                         <img
-                          src={traceData?.farmer?.photo_url || TIMOTHY_PHOTO || PLACEHOLDER_SVG}
-                          alt={traceData?.farmer?.name || "Timothy Nduva"}
+                          src={traceData?.farmer?.photo_url || (isKibweziCanonicalTrace(traceData) ? TIMOTHY_PHOTO : PLACEHOLDER_SVG)}
+                          alt={traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}
                           className="h-32 w-32 md:h-40 md:w-40 rounded-full object-cover border-4 border-white relative z-10 shadow-2xl bg-white"
                         />
                       </div>
@@ -1295,7 +1311,7 @@ const Traceability = () => {
                           <div className="flex items-center gap-6">
                             <div className="relative group">
                               <div className="absolute -inset-2 bg-gradient-to-tr from-amber-400 to-green-500 rounded-[1.8rem] blur-lg opacity-40 group-hover:opacity-60 transition-opacity"></div>
-                              <img src={traceData?.farmer?.photo_url || TIMOTHY_PHOTO || PLACEHOLDER_SVG} alt={traceData?.farmer?.name || "Timothy Nduva"} className="h-24 w-24 md:h-32 md:w-32 rounded-[1.5rem] object-cover border-2 border-[#F4D03F]/40 shadow-2xl relative z-10" />
+                              <img src={traceData?.farmer?.photo_url || (isKibweziCanonicalTrace(traceData) ? TIMOTHY_PHOTO : PLACEHOLDER_SVG)} alt={traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")} className="h-24 w-24 md:h-32 md:w-32 rounded-[1.5rem] object-cover border-2 border-[#F4D03F]/40 shadow-2xl relative z-10" />
                             </div>
                             <div className="relative flex flex-col items-center gap-2 group">
                               <img src={LOGO} alt="BeeYield" className="h-20 w-20 md:h-24 md:w-24 object-contain transition-transform group-hover:scale-110 duration-500 drop-shadow-[0_0_15px_rgba(255,255,255,0.2)]" />
@@ -1308,7 +1324,7 @@ const Traceability = () => {
 
                       {/* Info */}
                       <div className="space-y-3">
-                        <div className="text-2xl font-bold tracking-tight text-neutral-900">{traceData?.farmer?.name || "Timothy Nduva"}</div>
+                        <div className="text-2xl font-bold tracking-tight text-neutral-900">{traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}</div>
                         <Badge className="bg-[#F4D03F] text-neutral-900 border-none font-bold text-xs px-2.5 py-1 inline-flex items-center gap-1 shadow-sm">
                           <Award className="h-3.5 w-3.5 text-neutral-900" /> Head Beekeeper
                         </Badge>
@@ -1465,7 +1481,7 @@ const Traceability = () => {
                       </div>
                       <div className="space-y-4 text-sm text-slate-700">
                         <p>
-                          Farmer <span className="font-bold text-[#1A1A1A]">{traceData?.farmer?.name || "Timothy Nduva"}</span> harvested batch <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.batch_code)}</span> from hive <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.hive?.hive_code)}</span> at apiary <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.name)}</span> on <span className="font-bold text-[#1A1A1A]">{dateOrMissing(traceData?.harvest_date || traceData?.timeline?.find(s => s.title === "Harvest Day")?.date)}</span>.
+                          Farmer <span className="font-bold text-[#1A1A1A]">{traceData?.farmer?.name || (isKibweziCanonicalTrace(traceData) ? "Timothy Nduva" : "Verified BeeYield Producer")}</span> harvested batch <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.batch_code)}</span> from hive <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.hive?.hive_code)}</span> at apiary <span className="font-bold text-[#1A1A1A]">{textOrMissing(traceData?.apiary?.name)}</span> on <span className="font-bold text-[#1A1A1A]">{dateOrMissing(traceData?.harvest_date || traceData?.timeline?.find(s => s.title === "Harvest Day")?.date)}</span>.
                         </p>
                         <p>
                           Flowers for this batch: <span className="font-bold text-[#1A1A1A]">{traceData?.apiary?.flora_types?.length ? traceData.apiary.flora_types.join(", ") : textOrMissing(traceData?.florage_type)}</span>.

@@ -1,14 +1,26 @@
 /**
- * BeeYield Pure Kamusi ya Kiswahili Sanifu Translation Engine
- * ===========================================================
- * Uses authentic, standard Kamusi ya Kiswahili Sanifu vocabulary
+ * BeeYield Master Kamusi ya Kiswahili Sanifu Translation Engine
+ * =============================================================
+ * Unifies all 6 modular Kamusi dictionaries covering every tool, modal,
+ * chart, weather readout, diagnostic lab, pollination planner, and map
+ * in the BeeYield Dashboard (~4,700+ exact phrases & ~700+ dynamic patterns).
+ *
+ * Uses authentic, standard Kamusi ya Kiswahili Sanifu (BAKITA/TUKI) vocabulary
  * (e.g., halijoto, unyevunyevu, shinikizo la angahewa, mbochi, chavua,
- * kiigaji, sega la asali, nta, gundi ya nyuki, ubao wa udhibiti)
- * with zero Sheng or unnecessary English loanwords across all 33 dashboard tools.
+ * kiigaji, sega la asali, nta, gundi ya nyuki, ubao wa udhibiti) with zero
+ * Sheng or awkward half-translated Swanglish.
  */
 
-export const EXACT_SWAHILI_PHRASES: Record<string, string> = {
-  // --- Core Navigation & Groups (Kamusi Sanifu) ---
+import type { SwahiliPatternRule } from "./swahili/types";
+import { KAMUSI_CORE_OPS } from "./swahili/kamusiCoreOps";
+import { KAMUSI_APIARIES_WEATHER_HIVES } from "./swahili/kamusiApiariesWeatherHives";
+import { KAMUSI_OPERATIONS_LOGS } from "./swahili/kamusiOperationsLogs";
+import { KAMUSI_DIAGNOSTICS_AI } from "./swahili/kamusiDiagnosticsAI";
+import { KAMUSI_POLLINATION_YIELD } from "./swahili/kamusiPollinationYield";
+import { KAMUSI_BLOOM_FLIGHT } from "./swahili/kamusiBloomFlight";
+
+const BASE_SWAHILI_PHRASES: Record<string, string> = {
+  // --- Core Navigation & Shared Labels ---
   "Dashboard Home": "Mwanzo — Ubao wa Udhibiti",
   "Home": "Mwanzo",
   "Overview": "Muhtasari",
@@ -27,35 +39,25 @@ export const EXACT_SWAHILI_PHRASES: Record<string, string> = {
   "My Tasks": "Kazi Zangu",
   "Tasks": "Kazi",
   "Diagnostics AI": "Uchunguzi wa Akili Bandia",
+  "Image Analysis": "Uchambuzi wa Picha (BeeVision)",
+  "Sound Analysis": "Uchambuzi wa Sauti ya Mzinga",
   "BeeVision CV Lab": "Maabara ya Picha (BeeVision)",
   "Acoustic Monitor (BeeSound)": "Kipima Sauti cha Mzinga",
   "Acoustic Monitor": "Kipima Sauti cha Mzinga",
   "Varroa Tracker & Sim": "Kiigaji cha Kupe wa Varroa",
   "Varroa Simulator": "Kiigaji cha Kupe wa Varroa",
-  "Varroa Mite & Hive Health Forecast": "Utabiri wa Kupe wa Varroa na Afya ya Mzinga",
   "Hive Health Scorecard": "Alama za Afya ya Mzinga",
   "Sensor Alerts": "Tahadhari za Vihisi",
   "Yield & Pollination": "Mavuno na Uchavushaji",
   "Pollination & Yield": "Uchavushaji na Mavuno",
   "Pollination Planner": "Mpango wa Uchavushaji",
-  "Pollination Planning": "Upangaji wa Uchavushaji",
   "Precision Pollination Grid": "Ramani ya Uchavushaji Sahihi",
-  "Precision Pollination Spatial Drilldown": "Uchambuzi wa Kina wa Uchavushaji",
-  "Precision Pollination Drilldown": "Uchambuzi wa Uchavushaji",
-  "Calculator Hub": "Kituo cha Vikokotoo",
-  "Beeyield Calculators": "Vikokotoo vya BeeYield",
-  "Pollination & Yield Science": "Sayansi ya Uchavushaji na Mavuno",
   "Pollination Calcs": "Mahesabu ya Uchavushaji",
+  "Harvest & Yield Projection": "Makadirio ya Mavuno na Asali",
   "Honey Yield Projection": "Makadirio ya Mavuno ya Asali",
   "Pollination Data & Charts": "Takwimu na Michoro ya Uchavushaji",
-  "Pollination Data & Analytics": "Takwimu na Uchambuzi wa Uchavushaji",
-  "Stocking Density Lookup (PSI)": "Kiwango cha Mizinga kwa Eneo",
-  "Stocking Density Lookup": "Kiwango cha Mizinga kwa Eneo",
   "Performance Optimizer (HPA)": "Kiboreshaji cha Mizinga kwa Ekari",
   "Pollination Audit Reports": "Ripoti za Ukaguzi wa Uchavushaji",
-  "Pollination Reports": "Ripoti za Uchavushaji",
-  "Pollination Report": "Ripoti ya Uchavushaji",
-  "Farm Pollination Report": "Ripoti ya Uchavushaji wa Shamba",
   "Bloom & Flight": "Maua na Kuruka kwa Nyuki",
   "Hive Placement Map": "Ramani ya Uwekaji wa Mizinga",
   "Forage Zones & Floral Resources": "Maeneo ya Malisho, Mbochi na Chavua",
@@ -64,219 +66,45 @@ export const EXACT_SWAHILI_PHRASES: Record<string, string> = {
   "Flight Map & Activity Hub": "Ramani ya Kuruka na Shughuli za Nyuki",
   "Flight Map": "Ramani ya Kuruka",
   "Bloom Phenology": "Hatua za Kuchanua kwa Maua",
-  "Activity Counter (IoT Synced)": "Kihesabu cha Shughuli za Nyuki",
-  "Activity Counter": "Kihesabu cha Nyuki",
-  "Bee Activity Forecaster": "Utabiri wa Shughuli za Nyuki",
-  "Activity Forecast": "Utabiri wa Shughuli za Nyuki",
+  "Weather & Agri-Forecast": "Hali ya Hewa na Utabiri wa Kilimo",
   "Business & System": "Biashara na Mfumo",
   "Reports & Exports": "Ripoti na Upakuaji",
   "Labels & QR Codes": "Lebo na Misimbo ya QR",
-  "Integrations (Shopify, QuickBooks, eTIMS)": "Viunganishi vya Biashara",
   "Integrations": "Viunganishi",
   "Support & Tickets": "Msaada wa Kiufundi na Maombi",
   "Support": "Msaada wa Kiufundi",
-  "Contact Support": "Wasiliana na Msaada wa Kiufundi",
   "Settings — Control Center": "Mipangilio — Kituo cha Udhibiti",
   "Settings": "Mipangilio",
   "Ceba AI": "Msaidizi wa Ceba AI",
 
-  // --- Header, Auth, Common Buttons & Actions ---
+  // --- Common Actions & States ---
   "New Record": "Rekodi Mpya",
   "Quick jump...": "Tafuta haraka...",
   "AI Ready": "Mfumo Tayari",
   "AI ONNX Live": "Akili Bandia Hai",
   "Offline": "Bila Mtandao",
-  "Sign in to continue": "Ingia ili kuendelea",
-  "You need an account to access the BeeYield Dashboard.":
-    "Unahitaji akaunti ili kufungua Ubao wa Udhibiti wa BeeYield.",
+  "Online": "Mtandaoni",
   "Sign in": "Ingia",
   "Back home": "Rudi Mwanzo",
   "Log out": "Ondoka",
   "Logout": "Ondoka",
   "Save": "Hifadhi",
-  "Save Run": "Hifadhi Jaribio",
-  "Save run": "Hifadhi jaribio",
   "Save Changes": "Hifadhi Mabadiliko",
   "Cancel": "Ghairi",
   "Close": "Funga",
   "Delete": "Futa",
   "Edit": "Hariri",
-  "Edit Inputs": "Hariri Taarifa",
-  "Hide Inputs": "Ficha Taarifa",
   "Add": "Ongeza",
   "Remove": "Ondoa",
   "Export": "Pakua",
   "Export CSV": "Pakua CSV",
+  "Export PDF": "Pakua PDF",
   "Download": "Pakua",
   "Print": "Chapisha",
   "Refresh": "Onyesha Upya",
   "Retry": "Jaribu Tena",
   "Try Again": "Jaribu Tena",
-  "Reload Page": "Pakia Upya Ukurasa",
   "Loading...": "Inapakia...",
-  "Loading tool workspace...": "Inapakia eneo la kazi...",
-  "Something went wrong": "Hitilafu imetokea",
-  "Live Weather": "Hali ya Hewa Sasa",
-  "Ask Ceba": "Uliza Ceba",
-  "Ask Ceba AI": "Uliza Ceba AI",
-  "Report": "Ripoti",
-  "Bloom": "Maua",
-  "Drill-Down": "Uchambuzi",
-  "Calcs": "Mahesabu",
-  "Hive Map": "Ramani ya Mizinga",
-  "From Apiary": "Kutoka Shambani",
-  "External Field": "Shamba la Nje",
-  "External Field Mode": "Hali ya Shamba la Nje",
-  "MOA View": "Mwonekano wa MOA",
-  "MOA Run Comparison": "Ulinganisho wa Majaribio (MOA)",
-  "Feeding": "Ulishaji wa Nyuki",
-  "Equipment & sizing": "Vifaa na Vipimo",
-  "Economics & ROI": "Uchumi na Faida",
-  "Quizzes & decisions": "Maswali na Maamuzi",
-
-  // --- Pollination & Crop Yield (Kamusi Sanifu) ---
-  "Harvest & Quality": "Mavuno na Ubora",
-  "Weather & Bees": "Hali ya Hewa na Nyuki",
-  "How to Fix": "Jinsi ya Kurekebisha",
-  "Flower temp": "Halijoto ya maua",
-  "Air dryness": "Ukavu wa hewa",
-  "Nectar flow": "Mtiririko wa mbochi",
-  "Storm shift": "Mabadiliko ya dhoruba",
-  "Bee distance": "Umbali wa nyuki",
-  "Bloom timing": "Wakati wa kuchanua",
-  "Temperature": "Halijoto",
-  "Air Humidity": "Unyevunyevu wa Hewa",
-  "Humidity (VPD)": "Unyevunyevu wa Hewa",
-  "Barometric Pressure": "Shinikizo la Angahewa",
-  "3-Hour Pressure Trend": "Mabadiliko ya Shinikizo (Saa 3)",
-  "Storm / Pressure Drop": "Dhoruba / Kushuka kwa Shinikizo",
-  "Wind Speed": "Kasi ya Upepo",
-  "Forage Flight Reach": "Umbali wa Kutafuta Mbochi",
-  "Distance From Hives": "Umbali Kutoka Mizingani",
-  "On target": "Kiko sawa",
-  "Expected Harvest": "Mavuno Yanayotarajiwa",
-  "Active Bee Hours / Day": "Saa za Kazi za Nyuki / Siku",
-  "Pollination Score": "Alama ya Uchavushaji",
-  "Bloom & Bee Match": "Uwiano wa Maua na Nyuki",
-  "Bloom & Bee Timing Match": "Uwiano wa Wakati wa Maua na Nyuki",
-  "Summary & Actions": "Muhtasari na Hatua",
-  "Weather & Harvest": "Hali ya Hewa na Mavuno",
-  "Crop Guides": "Mwongozo wa Mazao",
-  "Verification Certificate": "Cheti cha Uthibitisho",
-  "Seasonal Bee-Hours": "Saa za Nyuki kwa Msimu",
-  "Colony Grade": "Daraja la Kundi la Nyuki",
-  "Bloom Window": "Muda wa Kuchanua Maua",
-  "Packout Effect": "Athari kwa Ubora wa Mazao",
-  "Urgent Field Actions": "Hatua za Haraka Shambani",
-  "Fix to protect harvest": "Rekebisha ili kulinda mavuno",
-  "Everything is on track — bee activity, hive strength, coverage, and bloom timing look great.":
-    "Kila kitu kiko sawa — shughuli za nyuki, nguvu ya mizinga, eneo la uchavushaji, na wakati wa kuchanua ni bora.",
-  "How to Boost Your Harvest": "Jinsi ya Kuongeza Mavuno Yako",
-  "Sorted by highest extra income": "Imepangwa kuanzia mapato ya juu zaidi",
-  "Coverage": "Eneo Lililofikiwa",
-  "Cold Spots": "Maeneo Yasiyofikiwa",
-  "Decay λ_eff": "Umbali Bora wa Nyuki",
-  "Published Crop Benchmarks": "Viwango vya Utafiti wa Mazao",
-  "Tap any crop to switch audit": "Gusa zao lolote kubadili ripoti",
-  "Crop": "Zao",
-  "Bloom stage": "Hatua ya kuchanua",
-  "Area (ha)": "Ukubwa (hekta)",
-  "Frames / hive": "Masega / mzinga",
-  "Temp (°C)": "Halijoto (°C)",
-  "Yield Lift": "Ongezeko la Mavuno",
-  "Harvest Boost": "Ongezeko la Mavuno",
-  "Harvest Gain": "Mavuno ya Ziada",
-  "Extra Harvest": "Mavuno ya Ziada",
-  "Saturation": "Uchavushaji",
-  "Flowers Pollinated": "Maua Yaliyochavushwa",
-  "Bloom Sync": "Uwiano wa Maua",
-  "90% Stocking": "Mizinga Inayohitajika",
-  "Hives Needed": "Mizinga Inayohitajika",
-
-  // --- Crop Yield Components (Kamusi Sanifu) ---
-  "Panicle Fruit Retention": "Matunda Yanayoshika kwenye Tawi",
-  "Export Grade-A (Non-Nubbin)": "Ubora wa Daraja la Kwanza (Mauzo ya Nje)",
-  "Realized Mango Yield": "Mavuno ya Embe Yanayotarajiwa",
-  "Arabica Berry Set": "Kushika kwa Mbegu za Kahawa",
-  "AA / Supremo Screen Packout": "Ubora wa Kahawa Daraja AA",
-  "Realized Green-Bean Yield": "Mavuno ya Kahawa Yanayotarajiwa",
-  "Type A/B Dichogamy Overlap": "Uwiano wa Maua ya Kike na Kiume",
-  "Export Flesh Oil / Dry Matter": "Mafuta na Ubora wa Parachichi",
-  "Fruitlet Retention & Yield": "Kushika kwa Matunda na Mavuno",
-  "Cross-Pollinated Raceme Set": "Kushika kwa Karanga za Makadamia",
-  "Sound Kernel Recovery (SKR)": "Ubora wa Kiini cha Karanga",
-  "Nut-in-Shell (NIS) Yield": "Mavuno ya Makadamia",
-  "Symmetrical Grade-A Melons": "Matikiti Bora ya Daraja la Kwanza",
-  "Estimated Flesh Sweetness": "Utamu Unaokadiriwa (Brix)",
-  "Marketable Melon Yield": "Mavuno ya Matikiti Yanayouzika",
-  "Grade-A Commercial Packout": "Ubora wa Daraja la Kwanza wa Kibiashara",
-  "Realized Marketable Yield": "Mavuno Yanayouzika",
-
-  // --- Varroa & Hive Health (Kamusi Sanifu) ---
-  "See how mites grow on bees and inside sealed brood, and test treatments before you apply them.":
-    "Ona jinsi kupe wanavyoongezeka juu ya nyuki na ndani ya kizazi kilichofunikwa kwa nta, kisha jaribu tiba kabla ya kuitumia.",
-  "Current Mite Level": "Kiwango cha Kupe Sasa",
-  "Hive Survival & Virus Risk": "Uhai wa Mzinga na Hatari ya Virusi",
-  "Safe & Strong": "Salama na Imara",
-  "Pollination Ready?": "Tayari kwa Uchavushaji?",
-  "Yes — Ready": "Ndiyo — Tayari",
-  "Not Yet": "Bado",
-  "Needs under 2% mites & strong colony": "Inahitaji kupe chini ya 2% na kundi imara",
-  "Forecast Charts": "Michoro ya Utabiri",
-  "Hive & Mite Test": "Mzinga na Kipimo cha Kupe",
-  "Compare Plans": "Linganisha Mipango",
-  "Mite Level Over Time (Best to Worst Case)": "Kiwango cha Kupe kwa Muda (Hali Bora hadi Mbaya)",
-  "Red 3% line = time to treat · Shaded band shows normal weather & brood variation":
-    "Mstari mwekundu wa 3% = wakati wa kutibu · Kivuli kinaonyesha mabadiliko ya kawaida",
-  "Where Mites Are: On Bees vs. Hidden in Sealed Brood":
-    "Walipo Kupe: Juu ya Nyuki dhidi ya Ndani ya Kizazi",
-  "Oxalic acid only kills mites on adult bees — mites inside wax cells stay protected until they hatch":
-    "Asidi ya Oxalic huua kupe walio juu ya nyuki pekee — kupe walio ndani ya seli za nta hubaki salama hadi waanguliwe",
-  "Bee Colony Size vs. Deformed Wing Virus Risk (%)":
-    "Ukubwa wa Kundi dhidi ya Hatari ya Virusi vya Mabawa (%)",
-  "High mites spread wing virus that cuts bee lifespan in half — treat early before bees die off":
-    "Kupe wengi husambaza virusi vinavyofupisha maisha ya nyuki kwa nusu — tibu mapema kabla nyuki hawajafa",
-  "How You Checked for Mites": "Njia Uliyotumia Kupima Kupe",
-  "Alcohol / Soap Wash (300 bees)": "Kuosha kwa Pombe au Sabuni (nyuki 300)",
-  "Powdered Sugar Shake (300 bees)": "Kutingisha kwa Sukari ya Unga (nyuki 300)",
-  "24-Hour Sticky Board Drop": "Ubao wa Gundi wa Saa 24",
-  "Honeybee Subspecies / Stock": "Aina ya Nyuki",
-  "Brood Rearing Intensity": "Kiwango cha Uzalishaji wa Kizazi",
-  "Drone Brood Share": "Asilimia ya Kizazi cha Nyuki Dume",
-  "External Drift / Robbing": "Kupe Wanaoingia Kutoka Mizinga Mingine",
-  "Ambient Temperature": "Halijoto ya Mazingira",
-  "Starting Adult Bees / Horizon": "Idadi ya Nyuki / Siku za Utabiri",
-  "Honey Supers On": "Masanduku ya Asali Yako Juu",
-  "Enforces super-safe miticide rules": "Inahakikisha dawa salama kwa asali",
-  "Planned Treatments": "Tiba Zilizopangwa",
-  "We check temperature safety, honey super safety, and whether the treatment reaches mites inside brood":
-    "Tunakagua usalama wa halijoto, usalama wa asali, na iwapo tiba inafikia kupe ndani ya kizazi",
-  "Apply Strategy to Simulator": "Tumia Mpango Huu",
-  "Untreated Control": "Bila Tiba (Kipimo)",
-  "Single OA Vapor (Day 45)": "Mvuke wa OA Mara Moja (Siku ya 45)",
-  "Organic OA 3× Series (Days 40 & 120)": "Mvuke wa OA Mara 3 (Siku ya 40 na 120)",
-  "Integrated IPM (Brood Break + OA + Formic)": "Mpango Kamili wa Udhibiti (IPM)",
-
-  // --- Crop Names (Pure Kamusi Sanifu) ---
-  "Mango (Apple / Ngowe)": "Embe (Apple / Ngowe)",
-  "Avocado (Hass)": "Parachichi (Hass)",
-  "Citrus / Oranges": "Machungwa na Malimau",
-  "Macadamia": "Makadamia",
-  "Coffee (Arabica)": "Kahawa ya Arabika",
-  "Sunflower (Hybrid)": "Alizeti Chotara",
-  "Watermelon": "Tikiti Maji",
-  "Almonds": "Mlozi",
-  "Apples": "Tufaha",
-  "Blueberries (Highbush)": "Beri za Buluu",
-
-  // --- Support, Settings & Account ---
-  "Experts available for hardware calibration, app issues, or data interpretation.":
-    "Wataalamu wapo tayari kusaidia urekebishaji wa vifaa, masuala ya programu, au ufasiri wa takwimu.",
-  "Mail": "Barua Pepe",
-  "Phone": "Simu",
-  "Location": "Mahali",
-  "Troubleshooting": "Utatuzi wa Matatizo",
-  "Export Service Form": "Pakua Fomu ya Huduma",
   "Language": "Lugha",
   "Profile": "Wasifu",
   "Notifications": "Taarifa",
@@ -284,29 +112,24 @@ export const EXACT_SWAHILI_PHRASES: Record<string, string> = {
   "All Hives": "Mizinga Yote",
 };
 
-interface PatternRule {
-  regex: RegExp;
-  replace: (match: RegExpMatchArray) => string;
-}
+/**
+ * Merged master Kamusi phrase table across all 6 domain modules.
+ * Domain modules override base defaults where more specific context exists.
+ */
+export const EXACT_SWAHILI_PHRASES: Record<string, string> = {
+  ...BASE_SWAHILI_PHRASES,
+  ...KAMUSI_BLOOM_FLIGHT.phrases,
+  ...KAMUSI_POLLINATION_YIELD.phrases,
+  ...KAMUSI_DIAGNOSTICS_AI.phrases,
+  ...KAMUSI_OPERATIONS_LOGS.phrases,
+  ...KAMUSI_APIARIES_WEATHER_HIVES.phrases,
+  ...KAMUSI_CORE_OPS.phrases,
+};
 
-const DYNAMIC_SWAHILI_PATTERNS: PatternRule[] = [
-  { regex: /^Expected harvest$/i, replace: () => "Mavuno yanayotarajiwa" },
-  {
-    regex: /^Highest Mite Level \((\d+)d\)$/i,
-    replace: (m) => `Kiwango cha Juu cha Kupe (Siku ${m[1]})`,
-  },
-  {
-    regex: /^Needs treatment by Day (\d+)$/i,
-    replace: (m) => `Inahitaji tiba kufikia Siku ya ${m[1]}`,
-  },
-  {
-    regex: /^Stays in the safe zone \(under 3%\)$/i,
-    replace: () => "Inabaki katika eneo salama (chini ya 3%)",
-  },
-  {
-    regex: /^At Risk \(Day (\d+)\)$/i,
-    replace: (m) => `Hatarini (Siku ya ${m[1]})`,
-  },
+const BASE_PATTERNS: SwahiliPatternRule[] = [
+  { regex: /^Highest Mite Level \((\d+)d\)$/i, replace: (m) => `Kiwango cha Juu cha Kupe (Siku ${m[1]})` },
+  { regex: /^Needs treatment by Day (\d+)$/i, replace: (m) => `Inahitaji tiba kufikia Siku ya ${m[1]}` },
+  { regex: /^At Risk \(Day (\d+)\)$/i, replace: (m) => `Hatarini (Siku ya ${m[1]})` },
   { regex: /^Treatments \((\d+)\)$/i, replace: (m) => `Tiba (${m[1]})` },
   { regex: /^How to Fix \((\d+)\)$/i, replace: (m) => `Jinsi ya Kurekebisha (${m[1]})` },
   { regex: /^Urgent Field Actions \((\d+)\)$/i, replace: (m) => `Hatua za Haraka Shambani (${m[1]})` },
@@ -318,42 +141,36 @@ const DYNAMIC_SWAHILI_PATTERNS: PatternRule[] = [
   { regex: /^(\d+) hives$/i, replace: (m) => `Mizinga ${m[1]}` },
   { regex: /^Target (.+)$/i, replace: (m) => `Lengo: ${m[1]}` },
   { regex: /^At risk: (.+)$/i, replace: (m) => `Hatarini: ${m[1]}` },
-  {
-    regex: /^Flowers stay open ([\d.]+) days · ([\d.]+) good bee hrs\/day · Target (\d+) bee hrs\/ha$/i,
-    replace: (m) =>
-      `Maua hubaki wazi siku ${m[1]} · Saa ${m[2]} bora za nyuki/siku · Lengo saa ${m[3]}/ha`,
-  },
-  {
-    regex: /^Flowers stay open ([\d.]+) days · ([\d.]+) of ([\d.]+) good bee hrs\/day · Target (\d+) bee hrs\/ha$/i,
-    replace: (m) =>
-      `Maua hubaki wazi siku ${m[1]} · Saa ${m[2]} kati ya ${m[3]} bora za nyuki/siku · Lengo saa ${m[4]}/ha`,
-  },
-  {
-    regex: /^Bloom & Bee Timing Match: (\d+)% \((.+)\)$/i,
-    replace: (m) => `Uwiano wa Maua na Nyuki: ${m[1]}% (${m[2]})`,
-  },
-  {
-    regex: /^(\d+) on bees · (\d+) in brood$/i,
-    replace: (m) => `${m[1]} juu ya nyuki · ${m[2]} ndani ya kizazi`,
-  },
-  {
-    regex: /^Wing virus risk (\d+)% · ([\d,]+) bees$/i,
-    replace: (m) => `Hatari ya virusi ${m[1]}% · Nyuki ${m[2]}`,
-  },
-  {
-    regex: /^Mites Counted \((\d+) = ([\d.]+)% level\)$/i,
-    replace: (m) => `Kupe Waliohesabiwa (${m[1]} = kiwango cha ${m[2]}%)`,
-  },
   { regex: /^\+([\d.]+)% from bees$/i, replace: (m) => `+${m[1]}% kutokana na nyuki` },
-  {
-    regex: /^\+([\d,]+) kg you can still gain$/i,
-    replace: (m) => `+${m[1]} kg zaidi unazoweza kuvuna`,
-  },
+  { regex: /^\+([\d,]+) kg you can still gain$/i, replace: (m) => `+${m[1]} kg zaidi unazoweza kuvuna` },
 ];
 
-// Comprehensive Kamusi ya Kiswahili Sanifu phrase & word lexicon for broad dashboard coverage
+const ALL_DYNAMIC_PATTERNS: SwahiliPatternRule[] = [
+  ...KAMUSI_CORE_OPS.patterns,
+  ...KAMUSI_APIARIES_WEATHER_HIVES.patterns,
+  ...KAMUSI_OPERATIONS_LOGS.patterns,
+  ...KAMUSI_DIAGNOSTICS_AI.patterns,
+  ...KAMUSI_POLLINATION_YIELD.patterns,
+  ...KAMUSI_BLOOM_FLIGHT.patterns,
+  ...BASE_PATTERNS,
+];
+
+// Fast O(1) normalized lookup tables (exact whitespace-collapsed & lowercase)
+const NORMALIZED_EXACT_MAP = new Map<string, string>();
+const LOWERCASE_EXACT_MAP = new Map<string, string>();
+
+for (const [en, sw] of Object.entries(EXACT_SWAHILI_PHRASES)) {
+  const norm = en.trim().replace(/\s+/g, " ");
+  if (!norm) continue;
+  NORMALIZED_EXACT_MAP.set(norm, sw);
+  const lower = norm.toLowerCase();
+  if (!LOWERCASE_EXACT_MAP.has(lower)) {
+    LOWERCASE_EXACT_MAP.set(lower, sw);
+  }
+}
+
+// Comprehensive Kamusi ya Kiswahili Sanifu sub-phrase & lexicon fallback
 const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
-  // Multi-word technical & apiculture phrases first
   [/\bBeeYield Dashboard\b/g, "Ubao wa Udhibiti wa BeeYield"],
   [/\bHoney bees?\b/gi, "nyuki wa asali"],
   [/\bQueen bee\b/gi, "malkia wa nyuki"],
@@ -377,8 +194,6 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\bLearn more\b/gi, "Jifunze zaidi"],
   [/\bExport PDF\b/gi, "Pakua PDF"],
   [/\bExport CSV\b/gi, "Pakua CSV"],
-
-  // Core Kamusi nouns & adjectives
   [/\bPollination\b/g, "Uchavushaji"],
   [/\bpollination\b/g, "uchavushaji"],
   [/\bPollinators?\b/g, "Wachavushaji"],
@@ -413,13 +228,12 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\bframes\b/g, "masega"],
   [/\bFrame\b/g, "Sega"],
   [/\bframe\b/g, "sega"],
-  [/\bMites\b/g, "Kupe"],
-  [/\bmites\b/g, "kupe"],
-  [/\bMite\b/g, "Kupe"],
-  [/\bmite\b/g, "kupe"],
+  [/\bMites?\b/g, "Kupe"],
+  [/\bmites?\b/g, "kupe"],
   [/\bSwarming\b/g, "Kuhama kwa kundi"],
   [/\bswarming\b/g, "kuhama kwa kundi"],
-  [/\bSwarm\b/g, "Kundi linalohama"],
+  [/\bAbsconding\b/g, "Kutoroka kwa kundi"],
+  [/\babsconding\b/g, "kutoroka kwa kundi"],
   [/\bWeather\b/g, "Hali ya hewa"],
   [/\bweather\b/g, "hali ya hewa"],
   [/\bTemperature\b/g, "Halijoto"],
@@ -446,19 +260,18 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\borchard\b/g, "shamba la matunda"],
   [/\bField\b/g, "Shamba"],
   [/\bfield\b/g, "shamba"],
-  [/\bCrop\b/g, "Zao"],
-  [/\bcrop\b/g, "zao"],
   [/\bCrops\b/g, "Mazao"],
   [/\bcrops\b/g, "mazao"],
+  [/\bCrop\b/g, "Zao"],
+  [/\bcrop\b/g, "zao"],
   [/\bForecast\b/g, "Utabiri"],
   [/\bforecast\b/g, "utabiri"],
-  [/\bAlerts\b/g, "Tahadhari"],
-  [/\balerts\b/g, "tahadhari"],
-  [/\bAlert\b/g, "Tahadhari"],
-  [/\bInspections\b/g, "Ukaguzi"],
-  [/\bInspection\b/g, "Ukaguzi"],
-  [/\bReports\b/g, "Ripoti"],
-  [/\bReport\b/g, "Ripoti"],
+  [/\bAlerts?\b/g, "Tahadhari"],
+  [/\balerts?\b/g, "tahadhari"],
+  [/\bInspections?\b/g, "Ukaguzi"],
+  [/\binspections?\b/g, "ukaguzi"],
+  [/\bReports?\b/g, "Ripoti"],
+  [/\breports?\b/g, "ripoti"],
   [/\bSettings\b/g, "Mipangilio"],
   [/\bSearch\b/g, "Tafuta"],
   [/\bFilter\b/g, "Chuja"],
@@ -473,10 +286,9 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\bToday\b/g, "Leo"],
   [/\bYesterday\b/g, "Jana"],
   [/\bTomorrow\b/g, "Kesho"],
-  [/\bDays\b/g, "Siku"],
-  [/\bDay\b/g, "Siku"],
-  [/\bHours\b/g, "Saa"],
-  [/\bMinutes\b/g, "Dakika"],
+  [/\bDays?\b/g, "Siku"],
+  [/\bHours?\b/g, "Saa"],
+  [/\bMinutes?\b/g, "Dakika"],
   [/\bWeight\b/g, "Uzito"],
   [/\bBattery\b/g, "Betri"],
   [/\bSensors\b/g, "Vihisi"],
@@ -491,8 +303,6 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\bRecommended\b/g, "Inayopendekezwa"],
   [/\bUpload\b/g, "Pakia"],
   [/\bDownload\b/g, "Pakua"],
-
-  // Months (Kamusi ya Kiswahili Sanifu)
   [/\bJanuary\b/g, "Januari"],
   [/\bFebruary\b/g, "Februari"],
   [/\bMarch\b/g, "Machi"],
@@ -507,8 +317,32 @@ const SUBPHRASE_SWAHILI: Array<[RegExp, string]> = [
   [/\bDecember\b/g, "Desemba"],
 ];
 
+// Memoization cache for instant repeat DOM passes (bounded to 8,000 entries)
+const TRANSLATION_CACHE = new Map<string, string>();
+const MAX_CACHE_SIZE = 8000;
+
+function lookupExact(normalized: string): string | undefined {
+  const exact = NORMALIZED_EXACT_MAP.get(normalized);
+  if (exact) return exact;
+
+  const lower = LOWERCASE_EXACT_MAP.get(normalized.toLowerCase());
+  if (lower) return lower;
+
+  // Strip trailing colon/punctuation (e.g., "Temperature:" -> "Halijoto:")
+  const punctMatch = normalized.match(/^(.+?)([:!?…])$/);
+  if (punctMatch) {
+    const base = punctMatch[1].trim();
+    const punct = punctMatch[2];
+    const baseHit = NORMALIZED_EXACT_MAP.get(base) ?? LOWERCASE_EXACT_MAP.get(base.toLowerCase());
+    if (baseHit) {
+      return baseHit.endsWith(punct) ? baseHit : `${baseHit}${punct}`;
+    }
+  }
+  return undefined;
+}
+
 /**
- * Translates any dashboard UI string into pure Kamusi ya Kiswahili Sanifu.
+ * Translates any BeeYield Dashboard UI string into pure Kamusi ya Kiswahili Sanifu.
  * Preserves pure numbers, units, emails, URLs, and GPS coordinates untouched.
  */
 export function translateToSwahili(input: string): string {
@@ -518,7 +352,7 @@ export function translateToSwahili(input: string): string {
 
   // Skip pure numbers, currencies, coordinates, emails, URLs, or single punctuation
   if (
-    /^[\d.,+\-%°$€£/:\s()–—·×]+$/.test(trimmed) ||
+    /^[\d.,+\-%°$€£/:\s()–—·×•|]+$/.test(trimmed) ||
     trimmed.includes("@") ||
     trimmed.startsWith("http") ||
     /^-?\d+\.\d+,\s*-?\d+\.\d+$/.test(trimmed)
@@ -526,28 +360,53 @@ export function translateToSwahili(input: string): string {
     return input;
   }
 
-  // 1. Exact Kamusi Sanifu phrase lookup (preserving leading/trailing whitespace)
-  const exact = EXACT_SWAHILI_PHRASES[trimmed];
-  if (exact) {
-    return input.replace(trimmed, exact);
+  const cached = TRANSLATION_CACHE.get(trimmed);
+  if (cached !== undefined) {
+    return cached === trimmed ? input : input.replace(trimmed, cached);
   }
 
-  // 2. Dynamic pattern templates
-  for (const rule of DYNAMIC_SWAHILI_PATTERNS) {
-    const m = trimmed.match(rule.regex);
-    if (m) {
-      return input.replace(trimmed, rule.replace(m));
+  const normalized = trimmed.replace(/\s+/g, " ");
+  let result: string | undefined = lookupExact(normalized);
+
+  // 2. Dynamic Kamusi pattern templates across all 6 domain modules
+  if (result === undefined) {
+    for (const rule of ALL_DYNAMIC_PATTERNS) {
+      try {
+        const m = normalized.match(rule.regex);
+        if (m) {
+          result = rule.replace(m);
+          break;
+        }
+      } catch {
+        // Ignore malformed runtime match edge cases safely
+      }
     }
   }
 
-  // 3. Comprehensive Kamusi Sanifu sub-phrase & lexicon fallback
-  let out = trimmed;
-  let changed = false;
-  for (const [rx, sw] of SUBPHRASE_SWAHILI) {
-    if (rx.test(out)) {
-      out = out.replace(rx, sw);
-      changed = true;
+  // 3. Fallback Kamusi ya Kiswahili Sanifu sub-phrase & lexicon
+  if (result === undefined) {
+    let out = normalized;
+    let changed = false;
+    for (const [rx, sw] of SUBPHRASE_SWAHILI) {
+      if (rx.test(out)) {
+        out = out.replace(rx, sw);
+        changed = true;
+      }
     }
+    result = changed ? out : trimmed;
   }
-  return changed ? input.replace(trimmed, out) : input;
+
+  if (TRANSLATION_CACHE.size >= MAX_CACHE_SIZE) {
+    TRANSLATION_CACHE.clear();
+  }
+  TRANSLATION_CACHE.set(trimmed, result);
+
+  return result === trimmed ? input : input.replace(trimmed, result);
 }
+
+/** Diagnostic stats helper for QA / verification */
+export const SWAHILI_KAMUSI_STATS = {
+  exactPhraseCount: NORMALIZED_EXACT_MAP.size,
+  dynamicPatternCount: ALL_DYNAMIC_PATTERNS.length,
+  subphraseRuleCount: SUBPHRASE_SWAHILI.length,
+};

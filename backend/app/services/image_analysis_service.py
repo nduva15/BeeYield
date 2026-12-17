@@ -10,6 +10,7 @@ Priority order:
 from typing import Dict, Any, List, Optional
 import io
 import json
+import logging
 import math
 import os
 from pathlib import Path
@@ -19,6 +20,8 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageOps
 
 from app.core.config import settings
+
+logger = logging.getLogger(__name__)
 
 BEEHEALTH_CLASSES: List[str] = [
     "healthy",
@@ -443,7 +446,8 @@ class ImageAnalysisService:
             image_rgb = image.convert("RGB")
             width, height = image_rgb.size
         except Exception as e:
-            return {"error": f"Invalid image: {str(e)}", "bee_count": 0, "processing_time_ms": 0}
+            logger.warning("Failed to decode uploaded image: %s", e)
+            return {"error": "Invalid or unreadable image file.", "bee_count": 0, "processing_time_ms": 0}
 
         analysis_type_str = str(analysis_type.value if hasattr(analysis_type, "value") else analysis_type).strip().lower()
 
@@ -617,7 +621,7 @@ class ImageAnalysisService:
                     for res in results:
                         res_names = getattr(res, "names", None) or model_names
                         if res.boxes:
-                            for i, box in enumerate(res.boxes):
+                            for _i, box in enumerate(res.boxes):
                                 x1, y1, x2, y2 = box.xyxy[0].tolist()
                                 cls_id = int(box.cls[0]) if box.cls is not None else -1
                                 raw_name = (
@@ -634,8 +638,8 @@ class ImageAnalysisService:
                                 })
                     if detections:
                         return detections[:100]
-                except Exception:
-                    pass
+                except Exception as exc:
+                    logger.warning("Local YOLO detection failed: %s", exc)
         
         # Zero guesswork: never fabricate simulated bee detections when custom YOLO is unavailable
         return []

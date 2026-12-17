@@ -1,8 +1,9 @@
 import logging
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 from typing import List, Optional
 
 logger = logging.getLogger(__name__)
+from app.core import security
 from app.services.meter_service import MeterService
 from app.schemas import meter as schemas
 
@@ -36,7 +37,10 @@ async def get_meter(meter_id: str):
     return meter
 
 @router.post("/devices", response_model=schemas.Meter)
-async def create_meter(body: schemas.MeterCreate):
+async def create_meter(
+    body: schemas.MeterCreate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Create/enroll a new meter device."""
     try:
         return await MeterService.create_meter(body.model_dump(mode="json", exclude_none=True))
@@ -45,7 +49,11 @@ async def create_meter(body: schemas.MeterCreate):
         raise HTTPException(status_code=400, detail="Failed to create meter")
 
 @router.patch("/devices/{meter_id}", response_model=schemas.Meter)
-async def update_meter(meter_id: str, body: schemas.MeterUpdate):
+async def update_meter(
+    meter_id: str,
+    body: schemas.MeterUpdate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Update a meter device."""
     try:
         updated = await MeterService.update_meter(meter_id, body.model_dump(mode="json", exclude_unset=True))
@@ -59,7 +67,10 @@ async def update_meter(meter_id: str, body: schemas.MeterUpdate):
         raise HTTPException(status_code=400, detail="Failed to update meter")
 
 @router.delete("/devices/{meter_id}", status_code=204)
-async def delete_meter(meter_id: str):
+async def delete_meter(
+    meter_id: str,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Delete a meter device."""
     ok = await MeterService.delete_meter(meter_id)
     if not ok:
@@ -67,7 +78,10 @@ async def delete_meter(meter_id: str):
     return None
 
 @router.post("/readings", response_model=schemas.Reading)
-async def create_meter_reading(body: schemas.ReadingCreate):
+async def create_meter_reading(
+    body: schemas.ReadingCreate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Create a meter reading and refresh the device snapshot."""
     try:
         return await MeterService.create_reading(body.model_dump(mode="json", exclude_none=True))
@@ -94,7 +108,10 @@ async def get_billing_rate(rate_id: str):
     return rate
 
 @router.post("/billing-rates", response_model=schemas.BillingRate)
-async def create_billing_rate(body: schemas.BillingRateCreate):
+async def create_billing_rate(
+    body: schemas.BillingRateCreate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Create a new billing rate."""
     try:
         return await MeterService.create_billing_rate(body.model_dump())
@@ -103,7 +120,11 @@ async def create_billing_rate(body: schemas.BillingRateCreate):
         raise HTTPException(status_code=400, detail="Failed to create billing rate")
 
 @router.patch("/billing-rates/{rate_id}", response_model=schemas.BillingRate)
-async def update_billing_rate(rate_id: str, body: schemas.BillingRateUpdate):
+async def update_billing_rate(
+    rate_id: str,
+    body: schemas.BillingRateUpdate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Update an existing billing rate."""
     try:
         updated = await MeterService.update_billing_rate(rate_id, body.model_dump(exclude_unset=True))
@@ -117,7 +138,10 @@ async def update_billing_rate(rate_id: str, body: schemas.BillingRateUpdate):
         raise HTTPException(status_code=400, detail="Failed to update billing rate")
 
 @router.delete("/billing-rates/{rate_id}", status_code=204)
-async def delete_billing_rate(rate_id: str):
+async def delete_billing_rate(
+    rate_id: str,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Delete a billing rate."""
     ok = await MeterService.delete_billing_rate(rate_id)
     if not ok:
@@ -130,7 +154,10 @@ async def get_meter_events(severity: Optional[str] = None, limit: int = 50):
     return await MeterService.get_events(severity, limit)
 
 @router.post("/events", response_model=schemas.MeterEvent)
-async def create_meter_event(body: schemas.MeterEventCreate):
+async def create_meter_event(
+    body: schemas.MeterEventCreate,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Create a meter event/alarm."""
     try:
         return await MeterService.create_event(body.model_dump(mode="json", exclude_none=True))
@@ -139,7 +166,10 @@ async def create_meter_event(body: schemas.MeterEventCreate):
         raise HTTPException(status_code=400, detail="Failed to create meter event")
 
 @router.patch("/events/{event_id}/resolve", response_model=schemas.MeterEvent)
-async def resolve_meter_event(event_id: str):
+async def resolve_meter_event(
+    event_id: str,
+    current_user: dict = Depends(security.get_current_user),
+):
     """Mark a meter event/alarm as resolved."""
     try:
         updated = await MeterService.resolve_event(event_id)

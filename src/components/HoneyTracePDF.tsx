@@ -424,6 +424,24 @@ function resolveHiveCode(
   return "KIB-001";
 }
 
+function isKibweziTraceRecord(
+  traceData: TraceResponse,
+  farmer?: { name?: string | null } | null,
+): boolean {
+  const batchCode = String(traceData.batch_code || "").toUpperCase();
+  const farmerId = String(traceData.farmer?.farmer_id || "").toUpperCase();
+  const apiaryCode = String(traceData.apiary?.apiary_code || "").toUpperCase();
+  const apiaryId = String(traceData.apiary?.apiary_id || "").toUpperCase();
+  const resolvedName = String(farmer?.name || traceData.farmer?.name || "");
+  return (
+    batchCode.startsWith("KY-") ||
+    farmerId === "F-NDUVA-01" ||
+    apiaryCode === "KIB-HQ" ||
+    apiaryId === "API-KIBWEZI-01" ||
+    /timothy\s+nduva/i.test(resolvedName)
+  );
+}
+
 const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTracePDFProps) => {
   const generatedDate = formatTraceDate(new Date().toISOString());
   const effectiveWeather = dashboardData?.weatherSummary ?? weatherSummary ?? null;
@@ -460,15 +478,22 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
   const weatherFacts = buildWeatherFacts(traceData, effectiveWeather);
   const storyParagraphs = buildDeepTraceabilityStory(traceData);
 
-  // Actual Farmer Record (Timothy Nduva — 2020–2026 experience)
+  // Actual Farmer Record (preserves Kibwezi canonical history; generic fallback for other producers)
   const farmer = dashboardData?.farmerRecord;
-  const farmerName = farmer?.name || traceData.farmer?.name || "Timothy Nduva";
+  const isKibwezi = isKibweziTraceRecord(traceData, farmer);
+  const farmerName =
+    farmer?.name ||
+    traceData.farmer?.name ||
+    (isKibwezi ? "Timothy Nduva" : "Verified BeeYield Producer");
   const farmerLocation =
     farmer?.location_name ||
     traceData.farmer?.location_name ||
     traceData.apiary?.location_name ||
-    "Kibwezi, Makueni County, Kenya";
-  const farmerPhoto = farmer?.photo_url || traceData.farmer?.photo_url || TIMOTHY_PHOTO;
+    (isKibwezi ? "Kibwezi, Makueni County, Kenya" : "Verified Apiary Location");
+  const farmerPhoto =
+    farmer?.photo_url ||
+    traceData.farmer?.photo_url ||
+    (isKibwezi ? TIMOTHY_PHOTO : BEEYIELD_LOGO);
   const farmerRows: Array<{ label: string; value: string }> = [
     { label: "Beekeeper / Steward", value: farmerName },
     { label: "Actual Experience", value: "6+ Years Active Beekeeping (Dec 2020 – 2026)" },
@@ -599,7 +624,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <View style={styles.card} wrap={false}>
               <View style={styles.cardHeader}>
                 <Text style={styles.sectionTitle}>Apiary Detail</Text>
-                <Text style={styles.sectionTag}>Timothy Nduva</Text>
+                <Text style={styles.sectionTag}>{farmerName}</Text>
               </View>
               {renderRows(apiaryRows)}
             </View>
@@ -622,7 +647,9 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
                 {String(
                   farmer?.story ||
                     traceData.farmer?.story ||
-                    "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 140+ managed Langstroth hives, harvesting 843.0 kg of pure raw honey across 7 verified seasons under the 50/50 ethical rule.",
+                    (isKibwezi
+                      ? "Started in December 2020 with 4 hives on half an acre in Kibwezi and grew to 140+ managed Langstroth hives, harvesting 843.0 kg of pure raw honey across 7 verified seasons under the 50/50 ethical rule."
+                      : "Verified BeeYield producer practicing ethical 50/50 harvesting, cold extraction, and transparent batch-level traceability."),
                 )}
               </Text>
             </View>
@@ -873,7 +900,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
 
         <View style={styles.footer} fixed>
           <Text style={styles.footerText}>
-            Actual data only: Verified Timothy Nduva hive/harvest records &amp; apiary weather — no simulated IoT readings.
+            Actual data only: Verified {farmerName} hive/harvest records &amp; apiary weather — no simulated IoT readings.
           </Text>
           <Text style={styles.footerText}>Page 2 of 3</Text>
         </View>
@@ -888,7 +915,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
             <Image src={BEEYIELD_LOGO} style={styles.logo} />
             <View>
               <Text style={styles.brandTitle}>Beekeeping Experience (2020–2026)</Text>
-              <Text style={styles.brandSub}>Timothy Nduva • Kibwezi Apiary Track Record &amp; 50/50 Ethical Rule</Text>
+              <Text style={styles.brandSub}>{farmerName} • {String(dashApiary?.name || traceApiary?.name || (isKibwezi ? "Kibwezi Apiary" : "Verified Apiary"))} Track Record &amp; 50/50 Ethical Rule</Text>
             </View>
           </View>
           <Text style={styles.badge}>2020–2026 RECORD</Text>
@@ -897,7 +924,7 @@ const HoneyTracePDF = ({ traceData, weatherSummary, dashboardData }: HoneyTraceP
         {/* Actual 2020-2026 Beekeeping Experience Table */}
         <View style={styles.card} wrap={false}>
           <View style={styles.cardHeader}>
-            <Text style={styles.sectionTitle}>Timothy Nduva — Actual Beekeeping Experience (2020–2026)</Text>
+            <Text style={styles.sectionTitle}>{farmerName} — Actual Beekeeping Experience (2020–2026)</Text>
             <Text style={styles.sectionTag}>7 Verified Seasons</Text>
           </View>
           <View style={styles.table}>

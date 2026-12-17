@@ -1,6 +1,7 @@
 """
 Careers Endpoints - Connected to Supabase
 """
+import logging
 from fastapi import APIRouter, HTTPException, UploadFile, File, Form, BackgroundTasks, Request, Depends
 from typing import Optional
 from datetime import date
@@ -8,6 +9,7 @@ from app.schemas import careers as schemas
 from app.db.supabase_db import db_select, db_insert, get_supabase
 from app.services import email
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 def get_token(request: Request) -> Optional[str]:
@@ -99,7 +101,8 @@ async def apply_for_job(
     result = await db_insert("job_applications", application_data, token=token)
     
     if not result.get("success"):
-        raise HTTPException(status_code=500, detail=f"Database error: {result.get('error')}")
+        logger.error("Failed to save job application: %s", result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to submit job application")
     
     # Send notification emails
     background_tasks.add_task(

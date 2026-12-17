@@ -583,8 +583,8 @@ async def create_customer_portal_session(
                 )
                 if res.data:
                     customer_id = res.data[0].get("stripe_customer_id")
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to look up Stripe customer ID in Supabase for user %s: %s", user_id, exc)
 
         if not customer_id and user_email:
             try:

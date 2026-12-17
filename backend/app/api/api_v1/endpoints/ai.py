@@ -1,10 +1,11 @@
 import logging
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException
 
 logger = logging.getLogger(__name__)
 from pydantic import BaseModel, Field
 from typing import List, Optional
 
+from app.core import security
 from app.services.ai_service import AIService
 
 
@@ -41,7 +42,10 @@ class GenerateLabelPackRequest(BaseModel):
 
 
 @router.post("/generate-blurb", response_model=dict)
-async def generate_blurb(payload: GenerateBlurbRequest):
+async def generate_blurb(
+    payload: GenerateBlurbRequest,
+    current_user: dict = Depends(security.get_current_user),
+):
     """
     Generates a short label blurb. Kept for backward compatibility with the frontend.
     """
@@ -59,7 +63,10 @@ async def generate_blurb(payload: GenerateBlurbRequest):
 
 
 @router.post("/generate-label-pack", response_model=LabelPack)
-async def generate_label_pack(payload: GenerateLabelPackRequest):
+async def generate_label_pack(
+    payload: GenerateLabelPackRequest,
+    current_user: dict = Depends(security.get_current_user),
+):
     """
     Generates a structured "Label Pack" for the label generator UI.
     """

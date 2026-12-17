@@ -100,11 +100,28 @@ def evaluate_prd09_gates(
     return (len(failures) == 0), failures
 
 
+def extract_per_class_ap50(val_metrics: object) -> Dict[int, float]:
+    """
+    Safely map Ultralytics `val_metrics.box.ap50` by `val_metrics.box.ap_class_index`.
+    Ultralytics omits classes absent from the validation split, so direct list indexing
+    silently reads the wrong class or raises IndexError.
+    """
+    box = getattr(val_metrics, "box", None)
+    if box is None:
+        return {}
+    ap50_vals = list(getattr(box, "ap50", []) or [])
+    cls_indices = getattr(box, "ap_class_index", None)
+    if cls_indices is not None:
+        return {int(c): float(ap) for c, ap in zip(cls_indices, ap50_vals)}
+    return {int(i): float(ap) for i, ap in enumerate(ap50_vals)}
+
+
 def train_entrance_detector(
     data_yaml: Path,
     config_yaml: Path,
     output_dir: Path,
     manifest_csv: Optional[Path] = None,
+    calib_dir: Optional[Path] = None,
     device: str = "0",
     dry_run: bool = False,
 ) -> Dict[str, object]:
@@ -164,12 +181,13 @@ def train_entrance_detector(
     best_model = YOLO(str(best_pt))
     val_metrics = best_model.val(data=str(data_yaml), imgsz=int(model_cfg["imgsz"]))
 
-    ap50_per_class = list(getattr(val_metrics.box, "ap50", []))
+    ap50_by_cls = extract_per_class_ap50(val_metrics)
     measured = {
         "map50_all": float(getattr(val_metrics.box, "map50", 0.0)),
         "map50_95_all": float(getattr(val_metrics.box, "map", 0.0)),
-        "map50_pollen": float(ap50_per_class[1]) if len(ap50_per_class) > 1 else 0.0,
-        "map50_wasp_hornet": float(ap50_per_class[4]) if len(ap50_per_class) > 4 else 0.0,
+        "map50_pollen": float(ap50_by_cls.get(1, 0.0)),
+        "map50_wasp_hornet": float(ap50_by_cls.get(4, 0.0)),
+        "per_class_ap50": {str(k): round(v, 4) for k, v in sorted(ap50_by_cls.items())},
     }
     promoted, gate_failures = evaluate_prd09_gates(measured, gates_cfg)
 
@@ -189,9 +207,27 @@ def train_entrance_detector(
             from ml.beehealth_ai.beehealth.iot_edge_runner import quantize_onnx_static_int8_qdq
 
             data_cfg = yaml.safe_load(data_yaml.read_text(encoding="utf-8"))
-            val_dir = Path(data_cfg.get("path", data_yaml.parent)) / str(data_cfg.get("val", "images/val"))
+            data_root = Path(data_cfg.get("path", data_yaml.parent))
+            val_dir = (data_root / str(data_cfg.get("val", "images/val"))).resolve()
+            if calib_dir is not None:
+                resolved_calib_dir = calib_dir.resolve()
+            elif data_cfg.get("calib"):
+                resolved_calib_dir = (data_root / str(data_cfg["calib"])).resolve()
+            else:
+                # Never leak validation images into Static INT8 QDQ calibration; use train split if no dedicated calib_dir.
+                resolved_calib_dir = (data_root / str(data_cfg.get("train", "images/train"))).resolve()
+
+            if resolved_calib_dir == val_dir:
+                raise RuntimeError(
+                    "PRD-09 INT8 QDQ leakage violation: calibration directory must be disjoint from val_dir."
+                )
+
+            val_files = {p.resolve() for p in val_dir.rglob("*") if p.is_file()} if val_dir.exists() else set()
             cal_imgs = sorted(
-                [p for p in val_dir.rglob("*") if p.suffix.lower() in (".jpg", ".jpeg", ".png")]
+                p for p in resolved_calib_dir.rglob("*")
+                if p.is_file()
+                and p.suffix.lower() in (".jpg", ".jpeg", ".png")
+                and p.resolve() not in val_files
             )[: int(gates_cfg.get("calibration_frames", 300))]
             if cal_imgs:
                 target_int8 = output_dir / "bee_entrance_yolo11n.int8.onnx"
@@ -201,6 +237,7 @@ def train_entrance_detector(
                     calibration_images=cal_imgs,
                     image_size=int(model_cfg["imgsz"]),
                     input_name="images",
+                    preprocess_mode="yolo_letterbox",
                 )
         except Exception as exc:
             gate_failures.append(f"int8_qdq_export_skipped: {exc}")
@@ -230,6 +267,7 @@ def main() -> int:
         default=Path("ml/beehealth_ai/configs/entrance_yolo11n_v2.yaml"),
     )
     parser.add_argument("--manifest", type=Path, default=None, help="Optional hive_id x date split CSV")
+    parser.add_argument("--calib-dir", type=Path, default=None, help="Dedicated hive-disjoint calibration frames dir (never val_dir)")
     parser.add_argument("--output-dir", type=Path, default=Path("services/ml-api/weights/entrance_v2"))
     parser.add_argument("--device", type=str, default="0")
     parser.add_argument("--dry-run", action="store_true")
@@ -240,6 +278,7 @@ def main() -> int:
         config_yaml=args.config,
         output_dir=args.output_dir,
         manifest_csv=args.manifest,
+        calib_dir=args.calib_dir,
         device=args.device,
         dry_run=args.dry_run,
     )

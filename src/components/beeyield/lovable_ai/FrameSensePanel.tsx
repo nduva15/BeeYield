@@ -20,6 +20,7 @@ import {
   type FrameSenseCellClass,
 } from "@/lib/framesense-engine";
 import { openPrintablePollinationCertificate } from "@/lib/pollinationCertificate";
+import { useBeeYieldWorkspace } from "@/contexts/BeeYieldWorkspaceContext";
 import {
   computeColonyTrend,
   listHiveFrameSenseHistory,
@@ -31,6 +32,9 @@ export interface FrameSensePanelProps {
   analysis: FrameSenseAnalysis;
   hiveId?: string;
   hiveType?: "langstroth" | "ktbh" | "log";
+  orchardName?: string;
+  cropType?: string;
+  county?: string;
   locale?: "en" | "sw";
   isEnhancingAi?: boolean;
   onEnhanceWithAi?: () => void;
@@ -44,11 +48,15 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   analysis,
   hiveId = "KIB-001",
   hiveType = "ktbh",
+  orchardName,
+  cropType,
+  county,
   locale = "en",
   isEnhancingAi = false,
   onEnhanceWithAi,
   onRetake,
 }) => {
+  const workspace = useBeeYieldWorkspace();
   const [focus, setFocus] = useState<LayerFocus>("grid");
   const [hiddenClasses, setHiddenClasses] = useState<Set<FrameSenseCellClass>>(new Set());
   const [inspectionMode, setInspectionMode] = useState<"quick" | "complete">("quick");
@@ -74,10 +82,24 @@ export const FrameSensePanel: React.FC<FrameSensePanelProps> = ({
   };
 
   const handlePrintCertificate = () => {
+    const resolvedOrchardName =
+      orchardName?.trim() ||
+      workspace?.selectedApiary?.name?.trim() ||
+      "Managed Apiary";
+    const resolvedCropType =
+      cropType?.trim() ||
+      workspace?.selectedApiary?.forage_type?.trim() ||
+      "Mixed Agricultural Forage";
+    const resolvedCounty =
+      county?.trim() ||
+      workspace?.selectedApiary?.county?.trim() ||
+      workspace?.selectedApiary?.location_name?.trim() ||
+      "East Africa";
+
     openPrintablePollinationCertificate({
-      orchardName: "BeeYield Partner Orchard",
-      cropType: "Mango / Avocado / Citrus",
-      county: "Makueni County, Kenya",
+      orchardName: resolvedOrchardName,
+      cropType: resolvedCropType,
+      county: resolvedCounty,
       hiveId,
       hiveType,
       analysis,

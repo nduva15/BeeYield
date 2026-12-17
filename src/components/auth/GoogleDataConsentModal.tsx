@@ -139,11 +139,11 @@ export const GoogleDataConsentModal: React.FC<GoogleDataConsentModalProps> = ({
 
           <p className="text-[11px] text-neutral-500 leading-relaxed">
             By clicking <strong>Allow &amp; Continue</strong>, you confirm you have reviewed BeeYield&apos;s{' '}
-            <Link to="/privacy" target="_blank" className="text-beeyield-green underline font-semibold">
+            <Link to="/privacy" target="_blank" rel="noopener noreferrer" className="text-beeyield-green underline font-semibold">
               Privacy Policy
             </Link>{' '}
             and{' '}
-            <Link to="/terms" target="_blank" className="text-beeyield-green underline font-semibold">
+            <Link to="/terms" target="_blank" rel="noopener noreferrer" className="text-beeyield-green underline font-semibold">
               Terms of Service
             </Link>{' '}
             explaining how your data is used and protected.

@@ -25,7 +25,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageOps
 from scipy.optimize import minimize_scalar
 from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import accuracy_score, balanced_accuracy_score, f1_score
@@ -184,7 +184,8 @@ def stream_and_extract_one(args: Tuple[str, str]) -> Optional[Tuple[str, np.ndar
     url = f"https://www.kaggle.com/api/v1/datasets/download/{DATASET_SLUG}?fileName={urllib.parse.quote(fname)}"
     try:
         raw = _kaggle_https_get(url, timeout=8)
-        img = Image.open(io.BytesIO(raw)).convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BILINEAR)
+        with Image.open(io.BytesIO(raw)) as raw_img:
+            img = ImageOps.exif_transpose(raw_img).convert("RGB").resize((IMG_SIZE, IMG_SIZE), Image.Resampling.BILINEAR)
         arr = np.asarray(img, dtype=np.float32) / 255.0
         vec = extract_48d_features(arr)
         return cls, vec
@@ -253,9 +254,11 @@ def main() -> None:
             if i % 100 == 0 or i == len(jobs):
                 print(f"[BeeVision] Streamed {i}/{len(jobs)} -> {len(X_list)} valid feature vectors")
 
+    if not X_list:
+        raise RuntimeError("No valid images were streamed from Kaggle; aborting model export.")
     X = np.vstack(X_list)
     y = np.array(y_list, dtype=np.int64)
-    print(f"[BeeVision] Training 5-fold Stratified CV ensemble on {len(X)} images x {FEATURE_DIM}D...")
+    print(f"[BeeVision] Training Stratified CV ensemble on {len(X)} images x {FEATURE_DIM}D...")
 
     n_classes = len(class_names)
     min_per_class = min(int(np.sum(y == c)) for c in range(n_classes) if np.any(y == c))
@@ -329,7 +332,7 @@ def main() -> None:
         "temperature": round(temp, 4),
         "cvBenchmark": {
             "evaluatedAt": datetime.now(timezone.utc).isoformat(),
-            "folds": 5,
+            "folds": n_splits,
             "sampleCount": int(len(X)),
             "classCount": len(class_names),
             "top1Accuracy": round(acc, 4),

@@ -417,9 +417,14 @@ async def _insert_calculator_log_with_fallback(
         record = rows[0] if isinstance(rows, list) and rows else legacy_payload
         return _normalize_calculator_log(record)
 
+    logger.error(
+        "Failed to create calculator log (legacy=%s, modern=%s)",
+        legacy_result.get("error"),
+        modern_result.get("error"),
+    )
     raise HTTPException(
         status_code=500,
-        detail=legacy_result.get("error") or modern_result.get("error") or "Failed to create calculator log",
+        detail="Failed to create calculator log",
     )
 
 
@@ -491,9 +496,15 @@ async def _update_calculator_log_with_fallback(
         record = rows[0] if isinstance(rows, list) and rows else {**existing_row, **legacy_patch}
         return _normalize_calculator_log(record)
 
+    logger.error(
+        "Failed to update calculator log %s (legacy=%s, modern=%s)",
+        log_id,
+        legacy_result.get("error"),
+        modern_result.get("error"),
+    )
     raise HTTPException(
         status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-        detail=legacy_result.get("error") or modern_result.get("error") or "Failed to update calculator log",
+        detail="Failed to update calculator log",
     )
 
 def get_user_id(current_user: dict = Depends(security.get_current_user)) -> str:
@@ -521,8 +532,8 @@ async def get_user_and_farmer_ids(user_id: str, token: Optional[str] = None) -> 
         farmers = await db_select("farmers", filters={"user_id": user_id}, token=token)
         if farmers:
             ids.append(farmers[0]["id"])
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed looking up farmer ID for user %s: %s", user_id, exc)
     return list(set(ids))
 
 async def check_apiary_access(apiary_id: str, user_id: str, required_permission: str = "view", token: Optional[str] = None) -> dict:
@@ -576,8 +587,8 @@ async def get_user_apiaries(
          # Try finding by farmer_id column if it exists in schema
          try:
              owned_apiaries = await db_select("apiaries", filters={"farmer_id": relevant_ids[1]}, order_by="created_at", ascending=False, token=token)
-         except Exception:
-             pass
+         except Exception as exc:
+             logger.warning("Fallback apiary lookup by farmer_id failed: %s", exc)
     
     # Post-process for status filter and ensure 'status' field exists
     def process_apiary(a):
@@ -747,8 +758,8 @@ async def get_user_hives(
     if not owned_apiaries and len(relevant_ids) > 1:
         try:
             owned_apiaries = await db_select("apiaries", filters={"farmer_id": relevant_ids[1]}, token=token)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Fallback apiaries lookup for hives failed: %s", exc)
             
     # Shared apiary shares
     shares = await db_select("apiary_shares", filters={"shared_with_user_id": user_id}, token=token)
@@ -981,8 +992,8 @@ async def get_user_harvests(
                 all_harvests.extend(
                     await db_select("harvests", filters=h_filters, columns=columns, order_by="harvest_date", ascending=False, limit=2000, token=token)
                 )
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Fallback harvest lookup by farmer_id failed: %s", exc)
 
     deduped_harvests: list[dict[str, Any]] = []
     for harvest in all_harvests:
@@ -1126,8 +1137,8 @@ async def log_harvest_batch(
             last = p.get("last_name") or ""
             full = f"{first} {last}".strip()
             farmer_name = full or p.get("display_name") or p.get("username") or p.get("email") or "Unknown"
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed resolving farmer name from profile %s: %s", user_id, exc)
     
     # Determine harvest date (defaults to today)
     harvest_date = str(batch_in.harvest_date) if batch_in.harvest_date else datetime.now().date().isoformat()
@@ -1272,15 +1283,15 @@ async def create_harvest(
                 h['moisture_content_percent'] = h['moisture_content']
             try:
                 h["public_batch"] = await sync_public_batch_from_harvest(h, token=token)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed syncing public batch for created harvest: %s", exc)
             return h
 
     record = result["data"][0] if result.get("data") else data
     try:
         record["public_batch"] = await sync_public_batch_from_harvest(record, token=token)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed syncing public batch for harvest record: %s", exc)
     return record
 
 @router.put("/harvests/{harvest_id}", response_model=dict)
@@ -1337,8 +1348,8 @@ async def update_harvest(
             h['nectar_source'] = h['floral_source']
         try:
             h["public_batch"] = await sync_public_batch_from_harvest(h, token=token)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed syncing public batch for updated harvest %s: %s", harvest_id, exc)
             
         if h.get('hive') and h['hive'].get('apiary'):
             h['apiary'] = h['hive']['apiary']
@@ -1371,9 +1382,10 @@ async def delete_harvest(
     result = await db_delete("harvests", {"id": harvest_id}, token=token)
     
     if not result.get("success"):
+        logger.error("Failed to delete harvest %s: %s", harvest_id, result.get("error"))
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=result.get("error", "Failed to delete harvest")
+            detail="Failed to delete harvest",
         )
     
     return None
@@ -1482,7 +1494,8 @@ async def create_activity_log(
 
     res = await db_insert("activity_logs", payload, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=res.get("error", "Failed to create activity log"))
+        logger.error("Failed to create activity log: %s", res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to create activity log")
     rows = res.get("data") or []
     return rows[0] if isinstance(rows, list) and rows else payload
 
@@ -1545,7 +1558,8 @@ async def delete_calculator_log(
     await _get_calculator_log_for_user(log_id, user_id, token)
     result = await db_delete("calculator_logs", {"id": log_id, "user_id": user_id}, token=token)
     if not result.get("success"):
-        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail=result.get("error", "Failed to delete calculator log"))
+        logger.error("Failed to delete calculator log %s: %s", log_id, result.get("error"))
+        raise HTTPException(status_code=status.HTTP_500_INTERNAL_SERVER_ERROR, detail="Failed to delete calculator log")
     return None
 
 
@@ -1566,6 +1580,7 @@ async def get_infrastructure_registry(
 async def update_infrastructure_registry(
     serial_number: str,
     body: dict,
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token),
 ):
     rows = await db_select("infrastructure_registry", filters={"serial_number": serial_number}, limit=1, token=token)
@@ -1578,7 +1593,8 @@ async def update_infrastructure_registry(
 
     res = await db_update("infrastructure_registry", patch, {"serial_number": serial_number}, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=res.get("error", "Failed to update registry"))
+        logger.error("Failed to update infrastructure registry %s: %s", serial_number, res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to update registry")
     updated = res.get("data") or []
     return updated[0] if isinstance(updated, list) and updated else rows[0]
 
@@ -1614,8 +1630,8 @@ async def get_user_tasks(
              if apiary_id:
                  h_filters["apiary_id"] = apiary_id
              owned_tasks = await db_select("tasks", filters=h_filters, limit=1000, token=token)
-        except Exception:
-             pass
+        except Exception as exc:
+             logger.warning("Fallback tasks lookup by farmer_id failed: %s", exc)
 
     # 2. Shared tasks (tasks from shared apiaries)
     shared_tasks = []
@@ -1808,8 +1824,8 @@ async def get_user_inspections(
             if hive_id:
                 h_filters["hive_id"] = hive_id
             owned = await db_select("inspections", filters=h_filters, order_by="inspection_date", ascending=False, token=token)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Fallback inspections lookup by farmer_id failed: %s", exc)
     
     # 2. Shared inspections
     shared = []
@@ -1980,8 +1996,8 @@ async def get_user_stats(
         if not owned_apiaries and len(relevant_ids) > 1:
             try:
                 owned_apiaries = await db_select("apiaries", filters={"farmer_id": relevant_ids[1]}, token=token)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Fallback stats apiaries lookup by farmer_id failed: %s", exc)
 
         shares = await db_select("apiary_shares", filters={"shared_with_user_id": user_id}, token=token)
         
@@ -2012,8 +2028,8 @@ async def get_user_stats(
         if all_apiary_ids:
             try:
                 tasks = await db_select("tasks", filters={"apiary_id": all_apiary_ids}, limit=2000, token=token)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Stats tasks query failed: %s", exc)
 
         if engine is not None:
             stats = engine.compute_stats(all_apiaries, hives, harvests, tasks)
@@ -2427,8 +2443,8 @@ async def get_hive_detail(
         requests_list = []
         try:
             requests_list = await db_select("requests", filters={"hive_id": hive_id}, order_by="created_at", ascending=False, limit=10, token=token)
-        except Exception:
-            pass  # requests table may not exist
+        except Exception as exc:
+            logger.warning("Hive requests lookup skipped for hive %s: %s", hive_id, exc)
 
         # Fetch queen rearing batches for this hive
         rearing_batches = await db_select("queen_rearing_batches", filters={"hive_id": hive_id}, order_by="created_at", ascending=False, token=token)

@@ -22,6 +22,7 @@ training report (`ml/beehealth_ai/reports/roboflow_kenya_distill_report.json`).
 
 from __future__ import annotations
 
+import argparse
 import base64
 from collections import Counter
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -32,6 +33,7 @@ import json
 from pathlib import Path
 import sys
 import time
+import urllib.parse
 import urllib.request
 import zipfile
 from typing import Any, Dict, List, Tuple
@@ -39,13 +41,29 @@ from typing import Any, Dict, List, Tuple
 import cv2
 import numpy as np
 from sklearn.metrics import accuracy_score, f1_score
-from sklearn.model_selection import StratifiedKFold
+from sklearn.model_selection import StratifiedGroupKFold
 from sklearn.neural_network import MLPClassifier
 from sklearn.preprocessing import StandardScaler
 
 # Reuse the exact 112-dim visual feature extractor from train_beeimage_6class.py
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from train_beeimage_6class import extract_112d_features  # noqa: E402
+
+try:
+    from ml.beehealth_ai.beehealth.dataset_registry import (
+        audit_cielab_lightness_confounding,
+        rgb_to_cielab_lightness_mean,
+    )
+except ImportError:
+    audit_cielab_lightness_confounding = None  # type: ignore
+    rgb_to_cielab_lightness_mean = None  # type: ignore
+
+ALLOWED_ROBOFLOW_HOSTS = (
+    "serverless.roboflow.com",
+    "api.roboflow.com",
+    "source.roboflow.com",
+    "storage.googleapis.com",
+)
 
 ZIP_PATH = Path(
     r"C:\Users\aggym\.gemini\antigravity\brain\e276862f-a383-45fe-8416-a8c928a2093a\.user_uploaded\media_1797509575232_12db9afe.zip"
@@ -92,19 +110,37 @@ def _extract_nested_preds(payload: Any) -> List[Dict[str, Any]]:
     return found
 
 
+def _validated_https_open(
+    url: str,
+    *,
+    data: bytes | None = None,
+    headers: Dict[str, str] | None = None,
+    method: str = "GET",
+    timeout: int = 22,
+) -> bytes:
+    parsed = urllib.parse.urlparse(url)
+    host = (parsed.hostname or "").lower()
+    allowed_host = host in ALLOWED_ROBOFLOW_HOSTS or host.endswith(".roboflow.com")
+    if parsed.scheme != "https" or not allowed_host:
+        raise ValueError(f"Blocked non-Roboflow HTTPS URL: {url}")
+    req = urllib.request.Request(url, data=data, headers=headers or {}, method=method)  # noqa: S310
+    with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
+        return resp.read()
+
+
 def _call_roboflow_model(model_id: str, b64_img: str, api_key: str, confidence: int = 20) -> List[Dict[str, Any]]:
-    req = urllib.request.Request(
-        f"https://serverless.roboflow.com/{model_id}?confidence={confidence}",
-        data=b64_img.encode("ascii"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/x-www-form-urlencoded",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=22) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        raw = _validated_https_open(
+            f"https://serverless.roboflow.com/{model_id}?confidence={confidence}",
+            data=b64_img.encode("ascii"),
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/x-www-form-urlencoded",
+            },
+            method="POST",
+            timeout=22,
+        )
+        data = json.loads(raw.decode("utf-8"))
         return _extract_nested_preds(data)
     except Exception as exc:
         print(f"  [warn] {model_id} failed: {exc}", file=sys.stderr)
@@ -120,18 +156,18 @@ def _call_roboflow_workflow(wf_path: str, b64_img: str, api_key: str, classes: s
             }
         }
     ).encode("utf-8")
-    req = urllib.request.Request(
-        f"https://serverless.roboflow.com/{wf_path}",
-        data=body,
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-        },
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        raw = _validated_https_open(
+            f"https://serverless.roboflow.com/{wf_path}",
+            data=body,
+            headers={
+                "Authorization": f"Bearer {api_key}",
+                "Content-Type": "application/json",
+            },
+            method="POST",
+            timeout=25,
+        )
+        data = json.loads(raw.decode("utf-8"))
         return _extract_nested_preds(data)
     except Exception as exc:
         print(f"  [warn] workflow {wf_path} failed: {exc}", file=sys.stderr)
@@ -145,15 +181,15 @@ def _fetch_workspace_sample_urls(api_key: str, limit: int = 40) -> List[Dict[str
             "fields": ["id", "annotations", "url", "width", "height"],
         }
     ).encode("utf-8")
-    req = urllib.request.Request(
-        f"https://api.roboflow.com/{ROBOFLOW_WORKSPACE_PROJECT}/search?api_key={api_key}",
-        data=body,
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
     try:
-        with urllib.request.urlopen(req, timeout=25) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
+        raw = _validated_https_open(
+            f"https://api.roboflow.com/{ROBOFLOW_WORKSPACE_PROJECT}/search?api_key={api_key}",
+            data=body,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+            timeout=25,
+        )
+        data = json.loads(raw.decode("utf-8"))
         results = data.get("results") or []
         return [r for r in results if isinstance(r, dict) and r.get("url") and (r.get("annotations") or {}).get("count", 0) > 0]
     except Exception as exc:
@@ -162,9 +198,7 @@ def _fetch_workspace_sample_urls(api_key: str, limit: int = 40) -> List[Dict[str
 
 
 def _download_bytes(url: str) -> bytes:
-    req = urllib.request.Request(url, headers={"User-Agent": "BeeYield-Distill/2.0"})
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        return resp.read()
+    return _validated_https_open(url, headers={"User-Agent": "BeeYield-Distill/2.0"}, method="GET", timeout=20)
 
 
 def _iou(b1: Tuple[int, int, int, int], b2: Tuple[int, int, int, int]) -> float:
@@ -182,34 +216,25 @@ def _is_varroa_class(cls_name: str) -> bool:
     return "varroa" in low or "mite" in low
 
 
-def _process_scene_with_teachers(
-    raw_bytes: bytes,
-    api_key: str,
-    run_workflow: bool = True,
-    seed: int = 42,
-) -> Tuple[List[np.ndarray], List[int], Counter, int, int, int]:
-    """Run all Roboflow teachers on one image in memory and extract crops."""
-    arr = np.frombuffer(raw_bytes, dtype=np.uint8)
-    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-    if bgr is None:
-        return [], [], Counter(), 0, 0, 0
-    img_h, img_w = bgr.shape[:2]
-    b64_img = base64.b64encode(raw_bytes).decode("ascii")
+def deduplicate_teacher_boxes(
+    all_preds: List[Dict[str, Any]],
+    img_w: int,
+    img_h: int,
+    iou_threshold: float = 0.45,
+) -> Tuple[List[Tuple[Tuple[int, int, int, int], str]], List[Tuple[Tuple[int, int, int, int], str]]]:
+    """
+    Jointly deduplicate mite and bee teacher boxes with strict priority to `mite_boxes`
+    so the same physical region can NEVER enter both Class 1 (bee) and Class 2 (varroa).
+    """
+    mite_entries: List[Tuple[Tuple[int, int, int, int], str]] = []
+    bee_entries: List[Tuple[Tuple[int, int, int, int], str]] = []
 
-    preds_dense = _call_roboflow_model("honey_bees_dataset/5", b64_img, api_key, confidence=20)
-    preds_caste = _call_roboflow_model("honey-bee-detection-model-zgjnb/2", b64_img, api_key, confidence=20)
-    preds_varroa = _call_roboflow_model("varroa-mite-detec/5", b64_img, api_key, confidence=18)
-    preds_wf = _call_roboflow_workflow(ROBOFLOW_WORKFLOW_PATH, b64_img, api_key, "bee, varroa mite") if run_workflow else []
-
-    all_preds = preds_varroa + preds_caste + preds_wf + preds_dense
-
-    feats: List[np.ndarray] = []
-    labels: List[int] = []
-    cls_counts: Counter = Counter()
-    bee_boxes: List[Tuple[int, int, int, int]] = []
-    mite_boxes: List[Tuple[int, int, int, int]] = []
-
-    for p in all_preds:
+    # Sort mite predictions before bee predictions so mites take priority on overlapping boxes
+    ordered = sorted(
+        all_preds,
+        key=lambda p: (0 if _is_varroa_class(str(p.get("class") or "bee")) else 1, -float(p.get("confidence", 0.0))),
+    )
+    for p in ordered:
         cx, cy, pw, ph = float(p["x"]), float(p["y"]), float(p["width"]), float(p["height"])
         x1 = max(0, int(round(cx - pw / 2.0)))
         y1 = max(0, int(round(cy - ph / 2.0)))
@@ -222,25 +247,73 @@ def _process_scene_with_teachers(
             continue
         box = (x1, y1, x2, y2)
         if is_mite:
-            if any(_iou(box, prev) > 0.45 for prev in mite_boxes):
+            if any(_iou(box, prev) > iou_threshold for prev, _ in mite_entries):
                 continue
-            mite_boxes.append(box)
-            crop = bgr[y1:y2, x1:x2]
-            if crop.size == 0:
-                continue
-            feats.append(extract_112d_features(crop))
-            labels.append(2)
-            cls_counts[raw_cls] += 1
+            mite_entries.append((box, raw_cls))
         else:
-            if any(_iou(box, prev) > 0.45 for prev in bee_boxes):
+            # Joint deduplication: suppress bee box if it overlaps an accepted mite OR bee box
+            if any(_iou(box, prev) > iou_threshold for prev, _ in mite_entries) or any(
+                _iou(box, prev) > iou_threshold for prev, _ in bee_entries
+            ):
                 continue
-            bee_boxes.append(box)
-            crop = bgr[y1:y2, x1:x2]
-            if crop.size == 0:
-                continue
-            feats.append(extract_112d_features(crop))
-            labels.append(1)
-            cls_counts[raw_cls] += 1
+            bee_entries.append((box, raw_cls))
+
+    return mite_entries, bee_entries
+
+
+def _process_scene_with_teachers(
+    raw_bytes: bytes,
+    api_key: str,
+    run_workflow: bool = True,
+    seed: int = 42,
+) -> Tuple[List[np.ndarray], List[int], List[float], Counter, int, int, int]:
+    """Run all Roboflow teachers on one image in memory and extract jointly deduplicated crops."""
+    arr = np.frombuffer(raw_bytes, dtype=np.uint8)
+    bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+    if bgr is None:
+        return [], [], [], Counter(), 0, 0, 0
+    img_h, img_w = bgr.shape[:2]
+    b64_img = base64.b64encode(raw_bytes).decode("ascii")
+
+    preds_dense = _call_roboflow_model("honey_bees_dataset/5", b64_img, api_key, confidence=20)
+    preds_caste = _call_roboflow_model("honey-bee-detection-model-zgjnb/2", b64_img, api_key, confidence=20)
+    preds_varroa = _call_roboflow_model("varroa-mite-detec/5", b64_img, api_key, confidence=18)
+    preds_wf = _call_roboflow_workflow(ROBOFLOW_WORKFLOW_PATH, b64_img, api_key, "bee, varroa mite") if run_workflow else []
+
+    all_preds = preds_varroa + preds_caste + preds_wf + preds_dense
+    mite_entries, bee_entries = deduplicate_teacher_boxes(all_preds, img_w=img_w, img_h=img_h, iou_threshold=0.45)
+
+    feats: List[np.ndarray] = []
+    labels: List[int] = []
+    l_stars: List[float] = []
+    cls_counts: Counter = Counter()
+    mite_boxes = [b for b, _ in mite_entries]
+    bee_boxes = [b for b, _ in bee_entries]
+
+    def _crop_l_star(crop_bgr: np.ndarray) -> float:
+        rgb = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2RGB)
+        if rgb_to_cielab_lightness_mean is not None:
+            return rgb_to_cielab_lightness_mean(rgb)
+        lab = cv2.cvtColor(crop_bgr, cv2.COLOR_BGR2LAB)
+        return float(np.mean(lab[:, :, 0]) * (100.0 / 255.0))
+
+    for (x1, y1, x2, y2), raw_cls in mite_entries:
+        crop = bgr[y1:y2, x1:x2]
+        if crop.size == 0:
+            continue
+        feats.append(extract_112d_features(crop))
+        labels.append(2)
+        l_stars.append(_crop_l_star(crop))
+        cls_counts[raw_cls] += 1
+
+    for (x1, y1, x2, y2), raw_cls in bee_entries:
+        crop = bgr[y1:y2, x1:x2]
+        if crop.size == 0:
+            continue
+        feats.append(extract_112d_features(crop))
+        labels.append(1)
+        l_stars.append(_crop_l_star(crop))
+        cls_counts[raw_cls] += 1
 
     # Hard-negative dark-comb / hive background patches
     rng = np.random.default_rng(seed)
@@ -263,12 +336,21 @@ def _process_scene_with_teachers(
             continue
         feats.append(extract_112d_features(crop))
         labels.append(0)
+        l_stars.append(_crop_l_star(crop))
         neg_added += 1
 
-    return feats, labels, cls_counts, len(bee_boxes), len(mite_boxes), neg_added
+    return feats, labels, l_stars, cls_counts, len(bee_boxes), len(mite_boxes), neg_added
 
 
 def main() -> int:
+    parser = argparse.ArgumentParser(description="Roboflow 4-Teacher Kenyan Distillation (leakage-free v3)")
+    parser.add_argument(
+        "--include-matched-kaggle-controls",
+        action="store_true",
+        help="Include balanced healthy+varroa Kaggle BeeImage controls (prevents class-domain shortcut confounding).",
+    )
+    args = parser.parse_args()
+
     t0 = time.time()
     api_key = _load_roboflow_key()
     if not api_key:
@@ -277,12 +359,15 @@ def main() -> int:
 
     X_feats: List[np.ndarray] = []
     y_labels: List[int] = []
+    scene_groups: List[str] = []
+    source_tags: List[str] = []
+    lightness_by_class: Dict[str, List[float]] = {c: [] for c in CLASSES}
     teacher_class_counts: Counter = Counter()
     total_bee_crops = 0
     total_varroa_crops = 0
     total_bg_crops = 0
 
-    # --- SOURCE 1: All 90 Kenyan Apis mellifera scutellata hive photos (in memory from bees.zip) ---
+    # --- SOURCE 1: Unique Kenyan Apis mellifera scutellata hive photos (in memory from bees.zip) ---
     unique_kenyan: Dict[str, Tuple[bytes, int]] = {}
     total_zip_files = 0
     if ZIP_PATH.exists():
@@ -306,9 +391,13 @@ def main() -> int:
         }
         for fut in as_completed(futs):
             idx, sha, cnt = futs[fut]
-            feats, lbls, cc, n_bee, n_mite, n_bg = fut.result()
+            feats, lbls, l_vals, cc, n_bee, n_mite, n_bg = fut.result()
             X_feats.extend(feats)
             y_labels.extend(lbls)
+            scene_groups.extend([f"kenya::{sha}"] * len(lbls))
+            source_tags.extend(["kenya_teacher"] * len(lbls))
+            for lbl, lv in zip(lbls, l_vals):
+                lightness_by_class[CLASSES[lbl]].append(lv)
             teacher_class_counts.update(cc)
             total_bee_crops += n_bee
             total_varroa_crops += n_mite
@@ -320,96 +409,163 @@ def main() -> int:
     print(f"[2/3] Streaming {len(ws_records)} annotated images from Roboflow workspace `{ROBOFLOW_WORKSPACE_PROJECT}`...")
     ws_processed = 0
 
-    def _run_ws_item(idx: int, rec: Dict[str, Any]) -> Tuple[List[np.ndarray], List[int], Counter, int, int, int]:
+    def _run_ws_item(idx: int, rec: Dict[str, Any]) -> Tuple[str, List[np.ndarray], List[int], List[float], Counter, int, int, int]:
         try:
             raw = _download_bytes(rec["url"])
         except Exception:
-            return [], [], Counter(), 0, 0, 0
-        return _process_scene_with_teachers(raw, api_key, False, 500 + idx)
+            return "", [], [], [], Counter(), 0, 0, 0
+        sha = hashlib.sha256(raw).hexdigest()[:12]
+        feats, lbls, l_vals, cc, n_bee, n_mite, n_bg = _process_scene_with_teachers(raw, api_key, False, 500 + idx)
+        return sha, feats, lbls, l_vals, cc, n_bee, n_mite, n_bg
 
     with ThreadPoolExecutor(max_workers=4) as pool:
         futs = [pool.submit(_run_ws_item, idx, rec) for idx, rec in enumerate(ws_records, start=1)]
         for fut in as_completed(futs):
-            feats, lbls, cc, n_bee, n_mite, n_bg = fut.result()
+            sha, feats, lbls, l_vals, cc, n_bee, n_mite, n_bg = fut.result()
             if feats:
                 ws_processed += 1
                 X_feats.extend(feats)
                 y_labels.extend(lbls)
+                scene_groups.extend([f"roboflow_ws::{sha}"] * len(lbls))
+                source_tags.extend(["roboflow_workspace"] * len(lbls))
+                for lbl, lv in zip(lbls, l_vals):
+                    lightness_by_class[CLASSES[lbl]].append(lv)
                 teacher_class_counts.update(cc)
                 total_bee_crops += n_bee
                 total_varroa_crops += n_mite
                 total_bg_crops += n_bg
     print(f"  Roboflow workspace streamed: {ws_processed} images -> total crops so far: {len(y_labels)}")
 
-    # --- SOURCE 3: Real Varroa-infected BeeImage crops (in memory from local kagglehub cache) ---
-    varroa_img_paths: List[Path] = []
-    csv_path = KAGGLE_CACHE_DIR / "bee_data.csv"
-    img_dir = KAGGLE_CACHE_DIR / "bee_imgs" / "bee_imgs"
-    if not img_dir.exists():
-        img_dir = KAGGLE_CACHE_DIR / "bee_imgs"
-    if csv_path.exists() and img_dir.exists():
-        with csv_path.open(encoding="utf-8") as f:
-            for row in csv.DictReader(f):
-                h = (row.get("health") or "").lower()
-                if "varroa" in h or "varrao" in h:
-                    p = img_dir / row["file"]
-                    if p.exists():
-                        varroa_img_paths.append(p)
-
-    # Sample up to 350 real Varroa-infected bee crops directly (plus run varroa-mite-detec/5 on 20 of them)
-    rng = np.random.default_rng(42)
-    if len(varroa_img_paths) > 350:
-        chosen_idx = rng.choice(len(varroa_img_paths), size=350, replace=False)
-        varroa_sample = [varroa_img_paths[i] for i in chosen_idx]
-    else:
-        varroa_sample = varroa_img_paths
-
-    print(f"[3/3] Extracting {len(varroa_sample)} real Varroa-infected bee crops (cross-checking 20 with varroa-mite-detec/5)...")
+    # --- SOURCE 3: Matched Kaggle BeeImage controls (ONLY when matched across both Class 1 & Class 2) ---
+    # BV-PRD-V3-IMG P0-M8: Never mix unmatched whole-image Kaggle photos solely into Class 2 (99.15% shortcut confounding).
+    varroa_sample: List[Path] = []
+    healthy_sample: List[Path] = []
     varroa_teacher_hits = 0
-    for i, vp in enumerate(varroa_sample):
-        raw = vp.read_bytes()
-        arr = np.frombuffer(raw, dtype=np.uint8)
-        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
-        if bgr is None:
-            continue
-        X_feats.append(extract_112d_features(bgr))
-        y_labels.append(2)
-        total_varroa_crops += 1
-        teacher_class_counts["varroa_infected_bee"] += 1
-        if i < 20:
-            b64_img = base64.b64encode(raw).decode("ascii")
-            preds_v = _call_roboflow_model("varroa-mite-detec/5", b64_img, api_key, confidence=15)
-            for p in preds_v:
-                raw_cls = str(p.get("class") or "").strip().lower()
-                if _is_varroa_class(raw_cls):
-                    img_h, img_w = bgr.shape[:2]
-                    cx, cy, pw, ph = float(p["x"]), float(p["y"]), float(p["width"]), float(p["height"])
-                    x1 = max(0, int(round(cx - pw / 2.0)))
-                    y1 = max(0, int(round(cy - ph / 2.0)))
-                    x2 = min(img_w, int(round(cx + pw / 2.0)))
-                    y2 = min(img_h, int(round(cy + ph / 2.0)))
-                    if (x2 - x1) >= 6 and (y2 - y1) >= 6:
-                        crop = bgr[y1:y2, x1:x2]
-                        if crop.size > 0:
-                            X_feats.append(extract_112d_features(crop))
-                            y_labels.append(2)
-                            total_varroa_crops += 1
-                            varroa_teacher_hits += 1
-                            teacher_class_counts[raw_cls] += 1
+    if args.include_matched_kaggle_controls:
+        varroa_img_paths: List[Path] = []
+        healthy_img_paths: List[Path] = []
+        csv_path = KAGGLE_CACHE_DIR / "bee_data.csv"
+        img_dir = KAGGLE_CACHE_DIR / "bee_imgs" / "bee_imgs"
+        if not img_dir.exists():
+            img_dir = KAGGLE_CACHE_DIR / "bee_imgs"
+        if csv_path.exists() and img_dir.exists():
+            with csv_path.open(encoding="utf-8") as f:
+                for row in csv.DictReader(f):
+                    h = (row.get("health") or "").lower().strip()
+                    p = img_dir / row["file"]
+                    if not p.exists():
+                        continue
+                    if "varroa" in h or "varrao" in h:
+                        varroa_img_paths.append(p)
+                    elif h == "healthy":
+                        healthy_img_paths.append(p)
+
+        rng = np.random.default_rng(42)
+        n_matched = min(200, len(varroa_img_paths), len(healthy_img_paths))
+        if n_matched > 0:
+            v_idx = rng.choice(len(varroa_img_paths), size=n_matched, replace=False)
+            h_idx = rng.choice(len(healthy_img_paths), size=n_matched, replace=False)
+            varroa_sample = [varroa_img_paths[i] for i in v_idx]
+            healthy_sample = [healthy_img_paths[i] for i in h_idx]
+
+        print(
+            f"[3/3] Adding matched Kaggle BeeImage controls ({len(varroa_sample)} varroa + "
+            f"{len(healthy_sample)} healthy) to avoid class-origin shortcut confounding..."
+        )
+        for cls_lbl, sample_paths, tag in ((2, varroa_sample, "kaggle_varroa"), (1, healthy_sample, "kaggle_healthy")):
+            for vp in sample_paths:
+                raw = vp.read_bytes()
+                sha = hashlib.sha256(raw).hexdigest()[:12]
+                arr = np.frombuffer(raw, dtype=np.uint8)
+                bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+                if bgr is None:
+                    continue
+                X_feats.append(extract_112d_features(bgr))
+                y_labels.append(cls_lbl)
+                scene_groups.append(f"kaggle::{sha}")
+                source_tags.append(tag)
+                rgb = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
+                lv = (
+                    rgb_to_cielab_lightness_mean(rgb)
+                    if rgb_to_cielab_lightness_mean is not None
+                    else float(np.mean(cv2.cvtColor(bgr, cv2.COLOR_BGR2LAB)[:, :, 0]) * (100.0 / 255.0))
+                )
+                lightness_by_class[CLASSES[cls_lbl]].append(lv)
+                if cls_lbl == 2:
+                    total_varroa_crops += 1
+                    teacher_class_counts["varroa_infected_bee"] += 1
+                else:
+                    total_bee_crops += 1
+                    teacher_class_counts["healthy_bee_control"] += 1
+    else:
+        print(
+            "[3/3] Skipping unmatched whole-image Kaggle BeeImage photos (BV-PRD-V3-IMG P0-M8). "
+            "Pass --include-matched-kaggle-controls to add balanced Class 1 + Class 2 controls."
+        )
+
+    if not X_feats:
+        print("ERROR: No crops extracted from any source.", file=sys.stderr)
+        return 1
 
     X = np.vstack(X_feats).astype(np.float32)
     y = np.array(y_labels, dtype=np.int64)
+    groups = np.array(scene_groups)
     print(
-        f"\n[Distill] Dataset ready: {len(y)} total crops "
+        f"\n[Distill] Dataset ready: {len(y)} total crops across {len(set(scene_groups))} unique scenes "
         f"(bg={total_bg_crops}, bee={total_bee_crops}, varroa={total_varroa_crops}, "
         f"varroa_teacher_boxes={varroa_teacher_hits})"
     )
     print(f"[Distill] Teacher/source class counts: {dict(teacher_class_counts)}")
 
-    # 5-fold Stratified Cross-Validation
-    skf = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    # Source-domain imbalance & CIELAB L* confounding audit (Choi, 2026; BV-PRD-V3-IMG P0-M8)
+    source_by_class: Dict[str, Counter] = {c: Counter() for c in CLASSES}
+    for lbl, src in zip(y_labels, source_tags):
+        source_by_class[CLASSES[lbl]][src] += 1
+    confounding_warnings: List[str] = []
+    for src in set(source_tags):
+        counts_for_src = [source_by_class[c][src] for c in CLASSES if source_by_class[c][src] > 0]
+        if len(counts_for_src) == 1 and counts_for_src[0] >= 10:
+            confounding_warnings.append(
+                f"Source '{src}' appears exclusively in one class ({counts_for_src[0]} samples) — severe domain-shortcut risk!"
+            )
+        elif len(counts_for_src) >= 2 and (max(counts_for_src) / max(min(counts_for_src), 1)) > 5.0:
+            confounding_warnings.append(
+                f"Source '{src}' has >5x class imbalance ({dict((c, source_by_class[c][src]) for c in CLASSES)}) — domain-shortcut warning."
+            )
+
+    cielab_audit = (
+        audit_cielab_lightness_confounding(lightness_by_class, max_abs_hedges_g=0.80)
+        if audit_cielab_lightness_confounding is not None
+        else {"passed": True, "flagged_pairs": []}
+    )
+    if not cielab_audit.get("passed", True):
+        confounding_warnings.append(
+            f"CIELAB L* lightness confounding detected (|Hedges' g| > 0.80): {cielab_audit.get('flagged_pairs')}"
+        )
+    for w in confounding_warnings:
+        print(f"  [CONFOUNDING WARNING] {w}", file=sys.stderr)
+
+    # Scene-grouped StratifiedGroupKFold (zero same-scene crop leakage!)
+    unique_group_count = len(set(scene_groups))
+    min_class_groups = min(
+        (len({g for g, lbl in zip(scene_groups, y_labels) if lbl == c}) for c in set(y_labels)),
+        default=0,
+    )
+    n_splits = min(5, unique_group_count, min_class_groups)
+    if n_splits < 2:
+        print(
+            f"ERROR: Insufficient distinct scene groups per class for leakage-free CV "
+            f"(unique_scenes={unique_group_count}, min_class_scenes={min_class_groups}).",
+            file=sys.stderr,
+        )
+        return 1
+
+    sgkf = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
     oof_preds = np.zeros(len(y), dtype=np.int64)
-    for fold, (tr_idx, va_idx) in enumerate(skf.split(X, y), start=1):
+    for fold, (tr_idx, va_idx) in enumerate(sgkf.split(X, y, groups=groups), start=1):
+        tr_g, va_g = set(groups[tr_idx]), set(groups[va_idx])
+        if not tr_g.isdisjoint(va_g):
+            raise RuntimeError(f"Scene leakage in fold {fold}: {sorted(tr_g & va_g)[:3]}")
         sc = StandardScaler().fit(X[tr_idx])
         clf = MLPClassifier(
             hidden_layer_sizes=(96, 48),
@@ -425,7 +581,7 @@ def main() -> int:
 
     acc = float(accuracy_score(y, oof_preds))
     wf1 = float(f1_score(y, oof_preds, average="weighted"))
-    per_class_f1 = f1_score(y, oof_preds, average=None, labels=[0, 1, 2])
+    per_class_f1 = f1_score(y, oof_preds, average=None, labels=[0, 1, 2], zero_division=0)
     bg_f1, bee_f1, varroa_f1 = float(per_class_f1[0]), float(per_class_f1[1]), float(per_class_f1[2])
 
     # Fit final distilled 3-class model on all crops
@@ -443,9 +599,15 @@ def main() -> int:
 
     trained_at = datetime.now(timezone.utc).isoformat()
     artifact = {
-        "model_version": "roboflow-kenya-varroa-distill-v2.0",
+        "model_version": "roboflow-kenya-varroa-distill-v3.0",
         "trained_at": trained_at,
         "classes": CLASSES,
+        "cv_strategy": f"StratifiedGroupKFold({n_splits}, grouped_by=source_image_sha256)",
+        "confounding_audit": {
+            "cielab_l_star": cielab_audit,
+            "warnings": confounding_warnings,
+            "source_by_class": {c: dict(cnt) for c, cnt in source_by_class.items()},
+        },
         "teacher_models": [
             "honey_bees_dataset/5",
             "honey-bee-detection-model-zgjnb/2",
@@ -455,7 +617,7 @@ def main() -> int:
         "source_datasets": [
             f"Local Kenyan Apis mellifera scutellata ({total_zip_files} images / {len(unique_kenyan)} scenes)",
             f"Roboflow Workspace `{ROBOFLOW_WORKSPACE_PROJECT}` ({ws_processed} streamed annotated images)",
-            f"BeeImage Varroa-Infected Subset ({len(varroa_sample)} images cross-checked with varroa-mite-detec/5)",
+            f"Matched Kaggle BeeImage Controls ({len(varroa_sample)} varroa + {len(healthy_sample)} healthy)",
         ],
         "source_kenyan_images": total_zip_files,
         "unique_kenyan_scenes": len(unique_kenyan),
@@ -465,7 +627,7 @@ def main() -> int:
         "background_crops_trained": total_bg_crops,
         "teacher_class_counts": dict(teacher_class_counts),
         "feature_dims": 112,
-        "cv_folds": 5,
+        "cv_folds": n_splits,
         "cv_metrics": {
             "accuracy": round(acc, 4),
             "weighted_f1": round(wf1, 4),

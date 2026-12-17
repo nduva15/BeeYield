@@ -23,15 +23,16 @@ Quick Start in Google Colab / Kaggle:
 from __future__ import annotations
 
 import argparse
+import copy
 import json
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Dict, List
+from typing import Callable, Dict, List, Optional
 
 import kagglehub
 import torch
 import torch.nn as nn
-from torch.utils.data import DataLoader, random_split
+from torch.utils.data import DataLoader, Dataset, Subset, random_split
 from torchvision import datasets, models, transforms
 
 # Pollinator-safe East African IPM guidance attached to each dataset class
@@ -61,6 +62,23 @@ IPM_NOTES: Dict[str, Dict[str, str]] = {
         "ipm": "Improve irrigation/humidity and apply horticultural oil or predatory mites outside flight hours.",
     },
 }
+
+
+class TransformSubset(Dataset):
+    """Applies an independent transform to a dataset Subset without mutating the shared base dataset."""
+
+    def __init__(self, subset: Subset, transform: Optional[Callable] = None) -> None:
+        self.subset = subset
+        self.transform = transform
+
+    def __len__(self) -> int:
+        return len(self.subset)
+
+    def __getitem__(self, idx: int):
+        img, label = self.subset[idx]
+        if self.transform is not None:
+            img = self.transform(img)
+        return img, label
 
 
 def find_image_root(dataset_dir: Path) -> Path:
@@ -102,14 +120,16 @@ def main() -> None:
         transforms.Normalize([0.485, 0.456, 0.406], [0.229, 0.224, 0.225]),
     ])
 
-    full_ds = datasets.ImageFolder(str(image_root), transform=train_tf)
+    # Keep base ImageFolder without a transform so train/val subsets apply isolated transforms (P0-M9)
+    full_ds = datasets.ImageFolder(str(image_root), transform=None)
     class_names: List[str] = list(full_ds.classes)
     print(f"[BeeVision] Loaded {len(full_ds)} images across {len(class_names)} classes: {class_names}")
 
     val_size = max(1, int(0.2 * len(full_ds)))
     train_size = len(full_ds) - val_size
-    train_ds, val_ds = random_split(full_ds, [train_size, val_size], generator=torch.Generator().manual_seed(42))
-    val_ds.dataset.transform = val_tf
+    train_subset, val_subset = random_split(full_ds, [train_size, val_size], generator=torch.Generator().manual_seed(42))
+    train_ds = TransformSubset(train_subset, transform=train_tf)
+    val_ds = TransformSubset(val_subset, transform=val_tf)
 
     train_loader = DataLoader(train_ds, batch_size=args.batch_size, shuffle=True, num_workers=2)
     val_loader = DataLoader(val_ds, batch_size=args.batch_size, shuffle=False, num_workers=2)
@@ -125,7 +145,8 @@ def main() -> None:
     criterion = nn.CrossEntropyLoss()
     optimizer = torch.optim.AdamW(model.classifier.parameters(), lr=args.lr)
 
-    best_acc = 0.0
+    best_acc = -1.0
+    best_state = copy.deepcopy(model.state_dict())
     for epoch in range(1, args.epochs + 1):
         model.train()
         for xb, yb in train_loader:
@@ -144,9 +165,13 @@ def main() -> None:
                 correct += int((preds == yb).sum().item())
                 total += len(yb)
         val_acc = correct / max(total, 1)
-        best_acc = max(best_acc, val_acc)
-        print(f"[BeeVision] Epoch {epoch}/{args.epochs} | val_acc={val_acc:.4f}")
+        if val_acc > best_acc:
+            best_acc = val_acc
+            best_state = copy.deepcopy(model.state_dict())
+        print(f"[BeeVision] Epoch {epoch}/{args.epochs} | val_acc={val_acc:.4f} (best={best_acc:.4f})")
 
+    # Restore best validation checkpoint weights prior to ONNX export (P0-M9)
+    model.load_state_dict(best_state)
     out_dir = Path(args.out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     onnx_path = out_dir / "beevision_farm_insects.onnx"

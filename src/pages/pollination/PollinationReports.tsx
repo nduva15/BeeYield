@@ -84,6 +84,11 @@ const PollinationReports: React.FC = () => {
       toast.success("Downloaded report HTML (open to print PDF)");
       return;
     }
+    try {
+      win.opener = null;
+    } catch {
+      // Ignore read-only opener errors in restricted environments
+    }
     win.document.open();
     win.document.write(html);
     win.document.close();

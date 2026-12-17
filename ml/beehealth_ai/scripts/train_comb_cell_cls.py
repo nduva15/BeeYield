@@ -148,7 +148,7 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     import torch.nn.functional as F
     from torch.utils.data import DataLoader, Dataset, WeightedRandomSampler
     import timm
-    from PIL import Image
+    from PIL import Image, ImageOps
     from torchvision import transforms
 
     seed = int(cfg["experiment"]["seed"])
@@ -239,7 +239,8 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
             img_path = Path(rec.get("crop_path") or rec["image_path"])
             if not img_path.is_absolute():
                 img_path = root_dir / img_path
-            img = Image.open(img_path).convert("RGB")
+            with Image.open(img_path) as raw_img:
+                img = ImageOps.exif_transpose(raw_img).convert("RGB")
             label_idx = CELL_CLASS_TO_IDX[_label_of(rec)]
             sub_idx = sub_label_to_idx.get(str(rec.get("sub_label") or "none"), 0)
 
@@ -256,12 +257,28 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
                 tensor = torch.from_numpy(arr)
             return tensor, label_idx, sub_idx
 
+    def _resolve_backbone_with_width_mult(backbone_name: str, width_mult: Optional[float]) -> str:
+        """Map config width_mult (e.g. 0.75 on mobilenetv3_small_100) to the matching timm width variant."""
+        if width_mult is None or abs(float(width_mult) - 1.0) < 1e-6:
+            return backbone_name
+        pct = int(round(float(width_mult) * 100))
+        if backbone_name.endswith("_100"):
+            candidate = f"{backbone_name[:-4]}_{pct:03d}"
+            if hasattr(timm, "is_model") and timm.is_model(candidate):
+                return candidate
+        return backbone_name
+
     class DualHeadCombCellNet(nn.Module):
         def __init__(self) -> None:
             super().__init__()
             m_cfg = cfg["model"]
+            resolved_backbone = _resolve_backbone_with_width_mult(
+                str(m_cfg["backbone"]),
+                m_cfg.get("width_mult"),
+            )
+            self.resolved_backbone = resolved_backbone
             self.backbone = timm.create_model(
-                m_cfg["backbone"],
+                resolved_backbone,
                 pretrained=bool(m_cfg["timm_kwargs"].get("pretrained", True)),
                 num_classes=0,
                 global_pool=m_cfg.get("global_pool", "avg"),
@@ -281,6 +298,17 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
             primary = self.classifier(feats)
             aux = self.auxiliary_sub_label(feats) if self.auxiliary_sub_label is not None else None
             return primary, aux
+
+    class PrimaryOnlyOnnxWrapper(nn.Module):
+        """Returns a single primary_logits tensor for clean ONNX export when aux_enabled=False."""
+
+        def __init__(self, inner: DualHeadCombCellNet) -> None:
+            super().__init__()
+            self.inner = inner
+
+        def forward(self, x: torch.Tensor) -> torch.Tensor:
+            primary, _ = self.inner(x)
+            return primary
 
     class ClassBalancedFocalLoss(nn.Module):
         def __init__(self, weights: torch.Tensor, gamma: float = 2.0, label_smoothing: float = 0.03) -> None:
@@ -379,13 +407,16 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
             best_f1 = macro_f1
             torch.save({"state_dict": model.state_dict(), "val_macro_f1": best_f1, "class_names": CELL_CLASS_NAMES}, best_path)
 
+    # Always restore best validation macro-F1 checkpoint before calibration AND ONNX export (P0-M10)
+    if best_path.exists():
+        ckpt = torch.load(best_path, map_location=device, weights_only=False)
+        model.load_state_dict(ckpt["state_dict"])
+    model.eval()
+
     # Post-hoc Per-Class Temperature Scaling on held-out calibration hives
     temp_vector = np.ones(num_classes, dtype=np.float32)
     calib_summary: Dict[str, Any] = {"fitted": False}
     if calib_recs:
-        ckpt = torch.load(best_path, map_location=device)
-        model.load_state_dict(ckpt["state_dict"])
-        model.eval()
         calib_loader = DataLoader(CellCropDataset(calib_recs, is_train=False), batch_size=batch_size, shuffle=False)
         logits_list, targets_list = [], []
         with torch.no_grad():
@@ -423,15 +454,17 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
             "brier_improved": bool(post_brier < pre_brier),
         }
 
-    # Dynamic-batch ONNX opset-17 export
+    # Dynamic-batch ONNX opset-17 export (wrap when aux_enabled=False so forward returns a single tensor)
     onnx_path = out_dir / f"comb_cell_cls_v3_fold{fold}.onnx"
     dummy = torch.randn(4, 3, 64, 64, device=device)
+    export_module: nn.Module = model if aux_enabled else PrimaryOnlyOnnxWrapper(model)
+    export_module.eval()
     output_names = ["primary_logits", "sub_label_logits"] if aux_enabled else ["primary_logits"]
     dyn_axes = {"input_crops": {0: "batch_size"}, "primary_logits": {0: "batch_size"}}
     if aux_enabled:
         dyn_axes["sub_label_logits"] = {0: "batch_size"}
     torch.onnx.export(
-        model,
+        export_module,
         dummy,
         str(onnx_path),
         opset_version=int(cfg["export_and_quantization"].get("onnx_opset", 17)),
@@ -441,10 +474,16 @@ def _run_torch_training(cfg: Dict[str, Any], manifest_path: Path, fold: int, out
     )
 
     meta = {
+        "schema_version": "3.0",
+        "task": "comb_cell_7class",
         "experiment": cfg["experiment"]["name"],
+        "arch": model.resolved_backbone,
+        "width_mult": cfg["model"].get("width_mult"),
+        "img_size": int(ds_cfg["crop_spec"].get("input_size", 64)),
         "fold": fold,
         "best_val_macro_f1": round(best_f1, 4),
         "class_names": list(CELL_CLASS_NAMES),
+        "aux_enabled": aux_enabled,
         "calibration": calib_summary,
         "onnx_path": str(onnx_path),
     }

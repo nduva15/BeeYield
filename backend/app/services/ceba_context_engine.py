@@ -1371,6 +1371,6 @@ async def log_ceba_audit(
                 "status_code": status_code,
             },
         )
-    except Exception:
-        # Audit log failures must not block the AI response, but can be logged to stdout
-        pass
+    except Exception as exc:
+        # Audit log failures must not block the AI response, but are logged server-side
+        logger.warning("CEBA audit log insert failed: %s", exc)

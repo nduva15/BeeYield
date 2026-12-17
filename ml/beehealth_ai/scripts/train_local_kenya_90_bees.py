@@ -135,6 +135,41 @@ def extract_image_features(image_path: Path) -> Tuple[np.ndarray, Dict[str, Any]
     return feat_vec, meta
 
 
+def _assign_distinct_cluster_names(cluster_stats: List[Dict[str, Any]]) -> List[str]:
+    """
+    Assign unique semantic cluster names based on ranked amber/dark-wax/cluster statistics
+    so no two clusters ever share an identical label.
+    """
+    n = len(cluster_stats)
+    if n == 0:
+        return []
+    if n == 1:
+        return ["kenya_scutellata_comb_scene"]
+
+    names: Dict[int, str] = {}
+    remaining = list(range(n))
+
+    # Highest bee amber/blob density -> dense_scutellata_bee_cluster
+    dense_idx = max(
+        remaining,
+        key=lambda idx: (cluster_stats[idx]["avg_bee_amber_pct"], cluster_stats[idx]["avg_bee_clusters"]),
+    )
+    names[dense_idx] = "dense_scutellata_bee_cluster"
+    remaining.remove(dense_idx)
+
+    # Among remaining, highest dark aged wax ratio -> dark_dryland_comb_interior
+    if remaining:
+        dark_idx = max(remaining, key=lambda idx: cluster_stats[idx]["avg_dark_wax_pct"])
+        names[dark_idx] = "dark_dryland_comb_interior"
+        remaining.remove(dark_idx)
+
+    # Any remaining cluster -> frame_inspection_and_comb (disambiguated if > 3 clusters)
+    for rank, idx in enumerate(remaining, start=1):
+        names[idx] = "frame_inspection_and_comb" if rank == 1 else f"frame_inspection_cluster_{rank}"
+
+    return [names[i] for i in range(n)]
+
+
 def main() -> int:
     image_paths = sorted(
         Path(p)
@@ -145,70 +180,93 @@ def main() -> int:
         print(f"ERROR: No images found in {DATASET_DIR}", file=sys.stderr)
         return 1
 
-    print(f"[Train] Found {len(image_paths)} local Kenyan bee images in {DATASET_DIR}")
+    print(f"[Train] Found {len(image_paths)} raw files in {DATASET_DIR}; deduplicating by SHA-256...")
     features: List[np.ndarray] = []
     manifest: List[Dict[str, Any]] = []
+    seen_hashes: set[str] = set()
+    duplicates_removed = 0
     for p in image_paths:
+        raw_sha = hashlib.sha256(p.read_bytes()).hexdigest()
+        if raw_sha in seen_hashes:
+            duplicates_removed += 1
+            continue
+        seen_hashes.add(raw_sha)
         vec, meta = extract_image_features(p)
         features.append(vec)
         manifest.append(meta)
 
     X = np.vstack(features)
     n_samples, n_dims = X.shape
-    unique_hashes = len({m["sha256_12"] for m in manifest})
+    unique_hashes = len(seen_hashes)
+    print(
+        f"[Train] Deduplicated: {n_samples} unique source frames kept "
+        f"({duplicates_removed} exact SHA-256 duplicates removed)"
+    )
 
-    # Fit StandardScaler across ALL 90 images
+    # Fit StandardScaler strictly on deduplicated unique frames
     scaler = StandardScaler()
     X_scaled = scaler.fit_transform(X)
 
-    # Fit 3-cluster Kenyan hive scene model (dense bee cluster / dark dryland comb / frame + hardware)
-    n_clusters = min(3, max(2, unique_hashes))
+    # Fit scene cluster model (dense bee cluster / dark dryland comb / frame + hardware)
+    n_clusters = min(3, max(1, unique_hashes - 1)) if unique_hashes >= 2 else 1
     kmeans = KMeans(n_clusters=n_clusters, random_state=42, n_init=20)
     cluster_labels = kmeans.fit_predict(X_scaled)
-    sil_score = float(silhouette_score(X_scaled, cluster_labels)) if len(set(cluster_labels)) > 1 else 0.0
+    sil_score = (
+        float(silhouette_score(X_scaled, cluster_labels))
+        if len(set(cluster_labels)) > 1 and n_samples > len(set(cluster_labels))
+        else 0.0
+    )
 
-    # Assign interpretable cluster names based on average bee_amber_pct and dark_wax_pct
-    cluster_profiles: List[Dict[str, Any]] = []
+    # Compute cluster statistics and assign distinct semantic names by centroid rank
+    raw_stats: List[Dict[str, Any]] = []
     for c_id in range(n_clusters):
         idxs = [i for i, lbl in enumerate(cluster_labels) if lbl == c_id]
-        avg_amber = float(np.mean([manifest[i]["bee_amber_pct"] for i in idxs]))
-        avg_dark = float(np.mean([manifest[i]["dark_wax_pct"] for i in idxs]))
-        avg_blobs = float(np.mean([manifest[i]["estimated_bee_clusters"] for i in idxs]))
-        if avg_amber >= 18.0 or avg_blobs >= 25.0:
-            cname = "dense_scutellata_bee_cluster"
-        elif avg_dark >= 30.0:
-            cname = "dark_dryland_comb_interior"
-        else:
-            cname = "frame_inspection_and_comb"
-        cluster_profiles.append({
-            "cluster_id": c_id,
-            "name": cname,
-            "sample_count": len(idxs),
-            "avg_bee_amber_pct": round(avg_amber, 2),
-            "avg_dark_wax_pct": round(avg_dark, 2),
-            "avg_bee_clusters": round(avg_blobs, 1),
-            "centroid_scaled": [round(float(v), 5) for v in kmeans.cluster_centers_[c_id]],
-        })
+        raw_stats.append(
+            {
+                "cluster_id": c_id,
+                "sample_count": len(idxs),
+                "avg_bee_amber_pct": round(float(np.mean([manifest[i]["bee_amber_pct"] for i in idxs])), 2),
+                "avg_dark_wax_pct": round(float(np.mean([manifest[i]["dark_wax_pct"] for i in idxs])), 2),
+                "avg_bee_clusters": round(float(np.mean([manifest[i]["estimated_bee_clusters"] for i in idxs])), 1),
+                "centroid_scaled": [round(float(v), 5) for v in kmeans.cluster_centers_[c_id]],
+            }
+        )
+    distinct_names = _assign_distinct_cluster_names(raw_stats)
+    cluster_profiles: List[Dict[str, Any]] = [
+        {"cluster_id": st["cluster_id"], "name": cname, **{k: v for k, v in st.items() if k != "cluster_id"}}
+        for st, cname in zip(raw_stats, distinct_names)
+    ]
 
-    # 5-fold cross-validation of Euclidean in-domain distance threshold (95th percentile)
-    kf = KFold(n_splits=5, shuffle=True, random_state=42)
-    fold_recalls: List[float] = []
-    fold_thresholds: List[float] = []
-    for train_idx, val_idx in kf.split(X):
-        sc_f = StandardScaler().fit(X[train_idx])
-        X_tr = sc_f.transform(X[train_idx])
-        X_va = sc_f.transform(X[val_idx])
-        km_f = KMeans(n_clusters=n_clusters, random_state=42, n_init=10).fit(X_tr)
-        tr_dists = np.min(np.linalg.norm(X_tr[:, None, :] - km_f.cluster_centers_[None, :, :], axis=2), axis=1)
-        thresh = float(np.percentile(tr_dists, 95) * 1.25)
-        va_dists = np.min(np.linalg.norm(X_va[:, None, :] - km_f.cluster_centers_[None, :, :], axis=2), axis=1)
-        fold_recalls.append(float(np.mean(va_dists <= thresh)))
-        fold_thresholds.append(thresh)
+    # Refuse 5-fold CV metrics when unique_source_frames < 25 (BV-PRD-V3-IMG P0-M7)
+    cv_eligible = unique_hashes >= 25
+    status = "validated_cv" if cv_eligible else "insufficient_unique_samples_diagnostic_only"
+    cv_in_domain_recall: float | None = None
+    cv_folds_used = 0
+
+    if cv_eligible:
+        cv_folds_used = 5
+        kf = KFold(n_splits=5, shuffle=True, random_state=42)
+        fold_recalls: List[float] = []
+        for train_idx, val_idx in kf.split(X):
+            sc_f = StandardScaler().fit(X[train_idx])
+            X_tr = sc_f.transform(X[train_idx])
+            X_va = sc_f.transform(X[val_idx])
+            km_f = KMeans(n_clusters=n_clusters, random_state=42, n_init=10).fit(X_tr)
+            tr_dists = np.min(np.linalg.norm(X_tr[:, None, :] - km_f.cluster_centers_[None, :, :], axis=2), axis=1)
+            thresh = float(np.percentile(tr_dists, 95) * 1.25)
+            va_dists = np.min(np.linalg.norm(X_va[:, None, :] - km_f.cluster_centers_[None, :, :], axis=2), axis=1)
+            fold_recalls.append(float(np.mean(va_dists <= thresh)))
+        cv_in_domain_recall = round(float(np.mean(fold_recalls)), 4)
+    else:
+        print(
+            f"[Train] WARNING: Only {unique_hashes} unique source frames (< 25 minimum). "
+            "Skipping 5-fold CV metrics and marking artifact diagnostic_only."
+        )
 
     full_dists = np.min(np.linalg.norm(X_scaled[:, None, :] - kmeans.cluster_centers_[None, :, :], axis=2), axis=1)
     in_domain_dist_threshold = round(float(np.percentile(full_dists, 95) * 1.25), 4)
 
-    # Calibrated Kenyan field optical-quality & color statistics across all 90 images
+    # Calibrated Kenyan field optical-quality & color statistics across deduplicated unique images
     calibration_stats = {
         "sharpness_tenengrad_p10": round(float(np.percentile([m["tenengrad_sharpness"] for m in manifest], 10)), 2),
         "sharpness_tenengrad_median": round(float(np.median([m["tenengrad_sharpness"] for m in manifest])), 2),
@@ -222,14 +280,17 @@ def main() -> int:
 
     trained_at = datetime.now(timezone.utc).isoformat()
     model_artifact: Dict[str, Any] = {
-        "model_version": "kenya-scutellata-90-v1.0",
+        "model_version": "kenya-scutellata-dedup-v2.0",
+        "status": status,
         "trained_at": trained_at,
         "dataset_name": "BeeYield Local Kenyan Apis mellifera scutellata Field Dataset",
+        "raw_files_scanned": len(image_paths),
+        "duplicates_removed": duplicates_removed,
         "images_trained": n_samples,
         "unique_source_frames": unique_hashes,
         "feature_dims": n_dims,
-        "cv_folds": 5,
-        "cv_in_domain_recall": round(float(np.mean(fold_recalls)), 4),
+        "cv_folds": cv_folds_used,
+        "cv_in_domain_recall": cv_in_domain_recall,
         "cluster_silhouette_score": round(sil_score, 4),
         "in_domain_distance_threshold": in_domain_dist_threshold,
         "calibration_stats": calibration_stats,
@@ -237,8 +298,8 @@ def main() -> int:
         "scaler_scale": [round(float(v), 6) for v in scaler.scale_],
         "clusters": cluster_profiles,
         "prompt_calibration_prior": (
-            f"Calibrated on {n_samples} real Kenyan Apis mellifera scutellata hive photographs "
-            f"({unique_hashes} distinct field scenes, median dark aged dryland wax {calibration_stats['dark_wax_pct_median']}%, "
+            f"Calibrated on {unique_hashes} unique Kenyan Apis mellifera scutellata hive scenes "
+            f"(median dark aged dryland wax {calibration_stats['dark_wax_pct_median']}%, "
             f"median amber worker-bee banding {calibration_stats['bee_amber_pct_median']}%, "
             f"mobile flash glare p90={calibration_stats['glare_pct_p90']}%, deep shadow p90={calibration_stats['shadow_pct_p90']}%). "
             "Do NOT mistake dark Kenyan dryland propolis/aged comb or mobile flash reflections for foulbrood, chalkbrood, or Varroa mites."
@@ -254,11 +315,12 @@ def main() -> int:
         encoding="utf-8",
     )
 
-    print(f"[Train] SUCCESS — trained on ALL {n_samples} images ({unique_hashes} unique scenes)")
-    print(f"[Train] 5-fold CV in-domain recall: {model_artifact['cv_in_domain_recall'] * 100:.1f}%")
+    print(f"[Train] DONE ({status}) — {n_samples} unique scenes ({duplicates_removed} duplicates removed)")
+    if cv_in_domain_recall is not None:
+        print(f"[Train] 5-fold CV in-domain recall: {cv_in_domain_recall * 100:.1f}%")
     print(f"[Train] Cluster silhouette score:   {model_artifact['cluster_silhouette_score']:.4f}")
     print(f"[Train] Saved model artifact -> {OUTPUT_MODEL_PATH}")
-    print(f"[Train] Saved full 90-image report -> {OUTPUT_REPORT_PATH}")
+    print(f"[Train] Saved deduplicated report -> {OUTPUT_REPORT_PATH}")
     return 0
 
 

@@ -18,19 +18,17 @@
  */
 
 import { beeyieldService, Hive, Apiary, Harvest, BatchView, SensorReading } from "@/services/beeyieldService";
+import { API_BASE_URL } from "@/services/api";
 import { fetchLiveWeather, LiveWeatherData } from "@/services/weatherService";
 import { apisenseSyncManager } from "@/services/ApisenseSyncManager";
-import { getPublicTraceabilityBatches, PublicTraceabilityBatch } from "@/services/traceabilityService";
+import { PublicTraceabilityBatch } from "@/services/traceabilityService";
 import { offlineTelemetry } from "@/services/offlineTelemetryCache";
 import {
   isTimothyUser,
   getAuthenticatedUserName,
   UserLike,
   ProfileLike,
-  CANONICAL_TIMOTHY_HIVES,
-  CANONICAL_TIMOTHY_APIARY,
 } from "@/lib/user-hives";
-import { CANONICAL_TIMOTHY_HARVESTS } from "@/data/canonicalHarvests";
 import { supabaseBeeYield, supabaseCEBA, supabaseShop } from "@/lib/supabase";
 import { isClientPersonalAccountQuery, matchClientKnowledgeAnswer } from "@/lib/ceba-knowledge";
 import { buildScientificRagContext } from "@/lib/ceba-scientific-corpus";
@@ -42,18 +40,24 @@ import {
   getScientificCrop,
 } from "@/lib/pollinationScience";
 import {
-  getLinkedBloomPhenology,
-  getLinkedPollinationScenario,
   type LinkedBloomPhenology,
   type LinkedPollinationScenario,
 } from "@/lib/bloom-pollination-bridge";
-import { evaluateColonyHealthGate } from "@/lib/colony-health-pollination-gate";
+import {
+  type ColonyHealthGateResult,
+  type FrameSenseGateSummary,
+  type VarroaGateSnapshot,
+} from "@/lib/colony-health-pollination-gate";
 import {
   ensureApiaryForageZones,
   getCustomerForageZonesStorageKey,
   type SyncedForageZoneRecord,
 } from "@/lib/forage-zones-sync";
-import { buildCebaTrainedPollinationProfile } from "@/lib/ceba-daily-training-bridge";
+import {
+  buildCebaTrainedPollinationProfile,
+  type CebaTrainedPollinationProfile,
+} from "@/lib/ceba-daily-training-bridge";
+import { type CebaBeeSoundReport } from "@/lib/bee-sound-ceba";
 import {
   buildUserHourlyHiveDataPoints,
   fetchHiveSatelliteForage,
@@ -136,6 +140,45 @@ export interface CebaUserInfo {
   totalBatches: number;
 }
 
+export interface CebaSoundAnalysisSummary {
+  id: string;
+  hive_label: string;
+  recorded_at: string;
+  health_state: string | null;
+  health_confidence: number | null;
+  piping_detected: boolean;
+  notes?: string | null;
+}
+
+export interface CebaVisionAnalysisSummary {
+  id: string;
+  hive_id?: string | null;
+  analysis_type?: string | null;
+  bee_count?: number | null;
+  pest_count?: number | null;
+  health_score?: number | null;
+  health_status?: string | null;
+  overall_confidence?: number | null;
+  disease_indicators?: unknown[];
+  recommendations?: string[];
+  created_at: string;
+}
+
+export interface CebaInspectionSummary {
+  id: string;
+  hive_id?: string | null;
+  hive_code?: string | null;
+  inspection_date: string;
+  health_status?: string | null;
+  health_rating?: number | null;
+  queen_seen?: boolean | null;
+  eggs_seen?: boolean | null;
+  queen_cells_seen?: boolean | null;
+  varroa_mite_count?: number | null;
+  brood_pattern?: string | null;
+  notes?: string | null;
+}
+
 export interface CebaTelemetryContext {
   hives: Hive[];
   apiaries: Apiary[];
@@ -153,8 +196,217 @@ export interface CebaTelemetryContext {
   userDailyReports?: StoredUserDailyReport[];
   /** Strictly this authenticated user's today 24-hour per-hour live data points (00:00-23:00) */
   userHourlyDataPoints?: HourlyHiveDataPoint[];
+  /** Latest 5 user-scoped BeeSound acoustic analyses */
+  recentSoundAnalyses?: CebaSoundAnalysisSummary[];
+  /** Latest 5 user-scoped BeeVision image analyses */
+  recentVisionAnalyses?: CebaVisionAnalysisSummary[];
+  /** Latest 5 user-scoped physical hive inspections */
+  recentInspections?: CebaInspectionSummary[];
+  /** Structured daily trained weather/soil/Sentinel-2 profile */
+  dailyTrainedProfile?: CebaTrainedPollinationProfile | null;
+  /** Scoped Colony Health Gate summary (Varroa + FrameSense + IoT) */
+  healthGate?: ColonyHealthGateResult | null;
+  /** Optional per-turn multimodal CV report attached by chat UI */
+  beeVisionReport?: string | Record<string, unknown> | null;
+  /** Optional per-turn multimodal BeeSound DSP report attached by chat UI */
+  beeSoundReport?: CebaBeeSoundReport | string | Record<string, unknown> | null;
+  /** Optional admin operations pulse markdown (server-verified admin sessions only) */
+  adminPulse?: string | null;
   timestamp: string;
   user: CebaUserInfo;
+}
+
+const SCOPED_BLOOM_KEY = "beeyield_linked_bloom_phenology_v1";
+const SCOPED_SCENARIO_KEY = "beeyield_linked_pollination_scenario_v1";
+const SCOPED_VARROA_KEY = "beeyield_varroa_pollination_gate_v1";
+const SCOPED_FRAMESENSE_KEY = "beeyield_framesense_history_v1";
+
+/**
+ * Reads a user-scoped localStorage bridge record (`${baseKey}:${userId || "guest"}`).
+ * Never leaks another user's unscoped record on shared cooperative tablets.
+ */
+export function readUserScopedBridgeRecord<T>(baseKey: string, userId?: string | null): T | null {
+  if (typeof window === "undefined") return null;
+  const scope = userId && String(userId).trim() ? String(userId).trim() : "guest";
+  try {
+    const scopedRaw = localStorage.getItem(`${baseKey}:${scope}`);
+    if (scopedRaw) {
+      return JSON.parse(scopedRaw) as T;
+    }
+    // Only fall back to legacy unscoped key if explicitly tagged with this exact userId.
+    if (scope !== "guest") {
+      const legacyRaw = localStorage.getItem(baseKey);
+      if (legacyRaw) {
+        const parsed = JSON.parse(legacyRaw);
+        if (parsed && typeof parsed === "object") {
+          if (Array.isArray(parsed)) {
+            const owned = parsed.filter((item: any) => item && item.userId === scope);
+            return owned.length > 0 ? (owned as unknown as T) : null;
+          }
+          if ((parsed as any).userId === scope) {
+            return parsed as T;
+          }
+        }
+      }
+    }
+  } catch {
+    return null;
+  }
+  return null;
+}
+
+function readScopedLinkedBloom(userId?: string | null): LinkedBloomPhenology | null {
+  if (!userId) return null;
+  return readUserScopedBridgeRecord<LinkedBloomPhenology>(SCOPED_BLOOM_KEY, userId);
+}
+
+function readScopedLinkedPollination(userId?: string | null): LinkedPollinationScenario | null {
+  if (!userId) return null;
+  return readUserScopedBridgeRecord<LinkedPollinationScenario>(SCOPED_SCENARIO_KEY, userId);
+}
+
+function readScopedFrameSenseSummary(userId?: string | null): FrameSenseGateSummary {
+  const empty: FrameSenseGateSummary = {
+    inspectionCount: 0,
+    latestHiveId: null,
+    avgBroodAreaPct: null,
+    avgReservesAreaPct: null,
+    queenDetectedRatePct: null,
+    eggsPresent: null,
+    latestInspectedAt: null,
+  };
+  if (!userId) return empty;
+  const records = readUserScopedBridgeRecord<any[]>(SCOPED_FRAMESENSE_KEY, userId);
+  if (!Array.isArray(records) || records.length === 0) return empty;
+  const recent = records.slice(0, 10);
+  const avgBrood =
+    recent.reduce((sum: number, r: any) => sum + (Number(r.broodAreaPct) || 0), 0) / recent.length;
+  const avgReserves =
+    recent.reduce((sum: number, r: any) => sum + (Number(r.reservesAreaPct) || 0), 0) / recent.length;
+  const queenHits = recent.filter((r: any) => Boolean(r.queenDetected || r.eggsPresent)).length;
+  const latest = recent[0];
+  return {
+    inspectionCount: records.length,
+    latestHiveId: latest?.hiveId || null,
+    avgBroodAreaPct: Number(avgBrood.toFixed(1)),
+    avgReservesAreaPct: Number(avgReserves.toFixed(1)),
+    queenDetectedRatePct: Math.round((queenHits / recent.length) * 100),
+    eggsPresent: latest?.eggsPresent ?? null,
+    latestInspectedAt: latest?.inspectedAt || null,
+  };
+}
+
+function evaluateScopedColonyHealthGate(options: {
+  userId?: string | null;
+  iotBroodTempC?: number | null;
+  iotDevicesSynced?: number;
+  varroaOverridePct?: number | null;
+}): ColonyHealthGateResult {
+  const varroaSnap = options.userId
+    ? readUserScopedBridgeRecord<VarroaGateSnapshot>(SCOPED_VARROA_KEY, options.userId)
+    : null;
+  const frameSense = readScopedFrameSenseSummary(options.userId);
+  const varroaLoadPct = options.varroaOverridePct ?? varroaSnap?.currentLoadPct ?? 0.6;
+  const varroaPeakPct = varroaSnap?.peakLoadPct ?? varroaLoadPct;
+  const iotBroodTempC = options.iotBroodTempC ?? null;
+  const iotDevicesSynced = options.iotDevicesSynced ?? 0;
+
+  let varroaStatus: "safe" | "warning" | "critical" = "safe";
+  let varroaFactor = 1.0;
+  if (varroaLoadPct >= 3.0 || varroaPeakPct >= 4.0) {
+    varroaStatus = "critical";
+    varroaFactor = 0.52;
+  } else if (varroaLoadPct >= 1.5 || varroaPeakPct >= 2.5) {
+    varroaStatus = "warning";
+    varroaFactor = 0.8;
+  } else if (varroaLoadPct <= 1.0) {
+    varroaFactor = 1.03;
+  }
+
+  let broodFactor = 1.0;
+  if (frameSense.avgBroodAreaPct !== null) {
+    if (frameSense.avgBroodAreaPct < 25) broodFactor = 0.72;
+    else if (frameSense.avgBroodAreaPct < 40) broodFactor = 0.88;
+    else if (frameSense.avgBroodAreaPct >= 55) broodFactor = 1.03;
+  }
+
+  let thermalFactor = 1.0;
+  if (iotBroodTempC !== null) {
+    if (iotBroodTempC < 32.0 || iotBroodTempC > 37.5) thermalFactor = 0.78;
+    else if (iotBroodTempC < 33.5 || iotBroodTempC > 36.5) thermalFactor = 0.92;
+  }
+
+  const healthMultiplier = Number(
+    Math.max(0.35, Math.min(1.05, varroaFactor * broodFactor * thermalFactor)).toFixed(2)
+  );
+  const effectiveForcePct = Math.round(healthMultiplier * 100);
+
+  const actionItems: string[] = [];
+  if (varroaStatus === "critical") {
+    actionItems.push(
+      `Varroa load (${varroaLoadPct.toFixed(1)}% / peak ${varroaPeakPct.toFixed(1)}%) exceeds 3.0% economic collapse threshold — run organic IPM treatment before customer dispatch.`
+    );
+  } else if (varroaStatus === "warning") {
+    actionItems.push(
+      `Varroa load (${varroaLoadPct.toFixed(1)}%) approaching 2.0% threshold — schedule Varroa Simulator IPM intervention prior to bloom.`
+    );
+  } else {
+    actionItems.push(
+      `Varroa load (${varroaLoadPct.toFixed(1)}%) within Grade-A customer pollination standard (<1.5%).`
+    );
+  }
+
+  if (frameSense.inspectionCount === 0) {
+    actionItems.push(
+      "Log a FrameSense comb scan to certify capped brood area & queenright status for customer audit."
+    );
+  } else if ((frameSense.avgBroodAreaPct ?? 0) < 40) {
+    actionItems.push(
+      `FrameSense brood area (${frameSense.avgBroodAreaPct}%) is below 40% Grade-A benchmark — boost protein/forage or pair with stronger frames.`
+    );
+  } else {
+    actionItems.push(
+      `FrameSense verified ${frameSense.avgBroodAreaPct}% brood area across ${frameSense.inspectionCount} scan(s) (${frameSense.queenDetectedRatePct ?? 100}% queenright).`
+    );
+  }
+
+  if (iotBroodTempC !== null && (iotBroodTempC < 33.0 || iotBroodTempC > 36.8)) {
+    actionItems.push(
+      `IoT brood core (${iotBroodTempC.toFixed(1)}°C) drifting from 34.5–35.5°C optimal band — inspect ventilation/shade.`
+    );
+  }
+
+  let certificationGrade: ColonyHealthGateResult["certificationGrade"] = "GRADE_A_CERTIFIED";
+  let gradeLabel = "Grade-A Certified Healthy for Customer Pollination";
+  let customerGuaranteeNote =
+    "Colonies meet BeeYield's healthy-bee pollination guarantee (<1.5% Varroa, healthy brood thermometry, verified comb strength).";
+
+  if (varroaStatus === "critical" || healthMultiplier < 0.65) {
+    certificationGrade = "HOLD_QUARANTINE";
+    gradeLabel = "HOLD — Quarantine & Treat Before Customer Dispatch";
+    customerGuaranteeNote =
+      "Do not dispatch to customer farms until Varroa load and brood vitality return to Grade-A standards.";
+  } else if (varroaStatus === "warning" || healthMultiplier < 0.9) {
+    certificationGrade = "TREAT_BEFORE_DEPLOY";
+    gradeLabel = "Watch — Verify FrameSense & Varroa IPM Before Dispatch";
+    customerGuaranteeNote =
+      "Moderate health drag detected; complete pre-bloom Varroa/FrameSense verification to deliver full pollination yield lift.";
+  }
+
+  return {
+    certificationGrade,
+    gradeLabel,
+    healthMultiplier,
+    effectiveForcePct,
+    varroaLoadPct: Number(varroaLoadPct.toFixed(1)),
+    varroaPeakPct: Number(varroaPeakPct.toFixed(1)),
+    varroaStatus,
+    frameSense,
+    iotBroodTempC,
+    iotDevicesSynced,
+    customerGuaranteeNote,
+    actionItems,
+  };
 }
 
 // In-memory weather cache to prevent rate-limiting Open-Meteo
@@ -584,6 +836,111 @@ export async function getCebaTelemetryContext(
     }
   }
 
+  // 11. Fetch latest 5 user-scoped sound_analyses, image_analyses, and physical inspections (P1-04)
+  let recentSoundAnalyses: CebaSoundAnalysisSummary[] = [];
+  let recentVisionAnalyses: CebaVisionAnalysisSummary[] = [];
+  let recentInspections: CebaInspectionSummary[] = [];
+  if (!isGuest && userInfo.id) {
+    const sbAny = supabaseBeeYield as any;
+    const [soundRes, visionRes, inspRes] = await Promise.all([
+      sbAny && typeof sbAny.from === "function"
+        ? sbAny
+            .from("sound_analyses")
+            .select("id,hive_label,recorded_at,health_state,health_confidence,piping_detected,notes,user_id")
+            .eq("user_id", userInfo.id)
+            .order("recorded_at", { ascending: false })
+            .limit(5)
+            .then((r: any) => (Array.isArray(r?.data) ? r.data : []))
+            .catch(() => [])
+        : Promise.resolve([]),
+      sbAny && typeof sbAny.from === "function"
+        ? sbAny
+            .from("image_analyses")
+            .select("id,hive_id,analysis_type,bee_count,pest_count,health_score,health_status,overall_confidence,disease_indicators,recommendations,created_at,user_id")
+            .eq("user_id", userInfo.id)
+            .order("created_at", { ascending: false })
+            .limit(5)
+            .then((r: any) => (Array.isArray(r?.data) ? r.data : []))
+            .catch(() => [])
+        : Promise.resolve([]),
+      beeyieldService.getInspections().catch(() => []),
+    ]);
+
+    recentSoundAnalyses = soundRes
+      .filter((s: any) => s && (!s.user_id || s.user_id === userInfo.id))
+      .slice(0, 5)
+      .map((s: any) => ({
+        id: String(s.id || ""),
+        hive_label: String(s.hive_label || "Hive"),
+        recorded_at: String(s.recorded_at || nowIso),
+        health_state: s.health_state ?? null,
+        health_confidence: typeof s.health_confidence === "number" ? s.health_confidence : null,
+        piping_detected: Boolean(s.piping_detected),
+        notes: s.notes ?? null,
+      }));
+
+    recentVisionAnalyses = visionRes
+      .filter((v: any) => v && (!v.user_id || v.user_id === userInfo.id))
+      .slice(0, 5)
+      .map((v: any) => ({
+        id: String(v.id || ""),
+        hive_id: v.hive_id ?? null,
+        analysis_type: v.analysis_type ?? null,
+        bee_count: typeof v.bee_count === "number" ? v.bee_count : null,
+        pest_count: typeof v.pest_count === "number" ? v.pest_count : null,
+        health_score: typeof v.health_score === "number" ? v.health_score : null,
+        health_status: v.health_status ?? null,
+        overall_confidence: typeof v.overall_confidence === "number" ? Number(v.overall_confidence) : null,
+        disease_indicators: Array.isArray(v.disease_indicators) ? v.disease_indicators : [],
+        recommendations: Array.isArray(v.recommendations) ? v.recommendations : [],
+        created_at: String(v.created_at || nowIso),
+      }));
+
+    const sortedInsp = (Array.isArray(inspRes) ? inspRes : [])
+      .filter((ins: any) => ins && (!ins.user_id || ins.user_id === userInfo.id))
+      .sort((a: any, b: any) => {
+        const da = Date.parse(String(a.inspection_date || a.date || a.created_at || "")) || 0;
+        const db = Date.parse(String(b.inspection_date || b.date || b.created_at || "")) || 0;
+        return db - da;
+      });
+    recentInspections = sortedInsp.slice(0, 5).map((ins: any) => ({
+      id: String(ins.id || ""),
+      hive_id: ins.hive_id ?? null,
+      hive_code: hives.find((h) => h.id === ins.hive_id)?.hive_code ?? ins.hive_code ?? null,
+      inspection_date: String(ins.inspection_date || ins.date || ins.created_at || ""),
+      health_status: ins.health_status ?? null,
+      health_rating: typeof ins.health_rating === "number" ? ins.health_rating : null,
+      queen_seen: typeof ins.queen_seen === "boolean" ? ins.queen_seen : null,
+      eggs_seen: typeof ins.eggs_seen === "boolean" ? ins.eggs_seen : null,
+      queen_cells_seen: typeof ins.queen_cells_seen === "boolean" ? ins.queen_cells_seen : null,
+      varroa_mite_count: typeof ins.varroa_mite_count === "number" ? ins.varroa_mite_count : null,
+      brood_pattern: ins.brood_pattern ?? null,
+      notes: ins.notes ?? null,
+    }));
+  }
+
+  const scopedBloom = !isGuest ? readScopedLinkedBloom(userInfo.id) : null;
+  const scopedScenario = !isGuest ? readScopedLinkedPollination(userInfo.id) : null;
+  const firstWeatherSummary = Object.values(weatherByApiary)[0];
+  const scopedHealthGate = !isGuest
+    ? evaluateScopedColonyHealthGate({
+        userId: userInfo.id,
+        iotBroodTempC: syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
+        iotDevicesSynced: syncedDevices.length,
+      })
+    : null;
+  const scopedDailyTrainedProfile = !isGuest
+    ? buildCebaTrainedPollinationProfile({
+        userId: userInfo.id || userInfo.email,
+        apiaryName: apiaries[0]?.name || firstWeatherSummary?.apiaryName,
+        latitude: firstWeatherSummary?.latitude ?? null,
+        longitude: firstWeatherSummary?.longitude ?? null,
+        hivesCount: hives.length,
+        weather: primaryLiveWeather,
+        sensorsConnected: syncedDevices.length > 0,
+      })
+    : null;
+
   return {
     hives,
     apiaries,
@@ -595,10 +952,15 @@ export async function getCebaTelemetryContext(
     forageZones,
     sensorDeltas,
     anomalies,
-    bloomPhenology: getLinkedBloomPhenology(),
-    pollinationScenario: getLinkedPollinationScenario(),
+    bloomPhenology: scopedBloom,
+    pollinationScenario: scopedScenario,
     userDailyReports,
     userHourlyDataPoints,
+    recentSoundAnalyses,
+    recentVisionAnalyses,
+    recentInspections,
+    dailyTrainedProfile: scopedDailyTrainedProfile,
+    healthGate: scopedHealthGate,
     timestamp: nowIso,
     user: userInfo,
   };
@@ -926,6 +1288,16 @@ export function compactCebaTelemetryContext(ctx: CebaTelemetryContext): CebaTele
     forageZones: (ctx.forageZones || []).slice(0, 12),
     sensorDeltas: (ctx.sensorDeltas || []).slice(0, 15),
     anomalies: (ctx.anomalies || []).slice(0, 15),
+    userDailyReports: (ctx.userDailyReports || []).slice(0, 7),
+    userHourlyDataPoints: (ctx.userHourlyDataPoints || []).slice(0, 24),
+    recentSoundAnalyses: (ctx.recentSoundAnalyses || []).slice(0, 5),
+    recentVisionAnalyses: (ctx.recentVisionAnalyses || []).slice(0, 5),
+    recentInspections: (ctx.recentInspections || []).slice(0, 5),
+    dailyTrainedProfile: ctx.dailyTrainedProfile ?? null,
+    healthGate: ctx.healthGate ?? null,
+    beeVisionReport: ctx.beeVisionReport ?? null,
+    beeSoundReport: ctx.beeSoundReport ?? null,
+    adminPulse: ctx.adminPulse ?? null,
   };
 }
 
@@ -983,8 +1355,8 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext, query?: string
       return `• **${fz.zone_name}** (${apName}): Flora: ${fz.flora_type} | Season: ${fz.season || "Peak"} | Radius: ${fz.radius_km ?? 1.5} km | Density: ${Math.round((fz.density_score ?? 0.7) * 100)}%`;
     }).join("\n");
 
-    const bloom = ctx.bloomPhenology ?? getLinkedBloomPhenology();
-    const scenario = ctx.pollinationScenario ?? getLinkedPollinationScenario();
+    const bloom = ctx.bloomPhenology ?? readScopedLinkedBloom(user.id);
+    const scenario = ctx.pollinationScenario ?? readScopedLinkedPollination(user.id);
     const firstWeather = Object.values(ctx.weatherByApiary)[0];
     const activeCrop = getScientificCrop(scenario?.cropId || bloom?.cropId || "mango");
     const activePheno = getCropPhenologyProfile(activeCrop.id);
@@ -995,17 +1367,34 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext, query?: string
       relativeHumidityPct: firstWeather?.outsideHumidity ?? scenario?.relativeHumidityPct ?? 55,
       framesPerHive: scenario?.framesPerHive ?? 8,
     });
-    const healthGate = evaluateColonyHealthGate({
-      iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
-      iotDevicesSynced: ctx.syncedDevices.length,
-    });
-    const dailyTrainedProfile = buildCebaTrainedPollinationProfile({
-      userId: user.id || user.email,
-      apiaryName: ctx.apiaries[0]?.name || firstWeather?.apiaryName,
-      latitude: firstWeather?.latitude ?? null,
-      longitude: firstWeather?.longitude ?? null,
-      hivesCount: ctx.hives.length,
-    });
+    const healthGate =
+      ctx.healthGate ??
+      evaluateScopedColonyHealthGate({
+        userId: user.id,
+        iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
+        iotDevicesSynced: ctx.syncedDevices.length,
+      });
+    const dailyTrainedProfile =
+      ctx.dailyTrainedProfile ??
+      buildCebaTrainedPollinationProfile({
+        userId: user.id || user.email,
+        apiaryName: ctx.apiaries[0]?.name || firstWeather?.apiaryName,
+        latitude: firstWeather?.latitude ?? null,
+        longitude: firstWeather?.longitude ?? null,
+        hivesCount: ctx.hives.length,
+        sensorsConnected: ctx.syncedDevices.length > 0,
+      });
+    const soundLines = (ctx.recentSoundAnalyses || []).slice(0, 5).map((s) => {
+      const conf = s.health_confidence != null ? `${Math.round(s.health_confidence * 100)}%` : "n/a";
+      return `• **${s.hive_label}** (${s.recorded_at.slice(0, 16)}): State=${s.health_state || "Unknown"} (${conf}) | Piping=${s.piping_detected ? "Detected" : "None"}${s.notes ? ` | Notes: ${s.notes.slice(0, 80)}` : ""}`;
+    }).join("\n");
+    const visionLines = (ctx.recentVisionAnalyses || []).slice(0, 5).map((v) => {
+      const hiveLabel = ctx.hives.find((h) => h.id === v.hive_id)?.hive_code || v.hive_id || "Hive";
+      return `• **${hiveLabel}** (${v.created_at.slice(0, 16)}, ${v.analysis_type || "full"}): Status=${v.health_status || "Unknown"} (Score: ${v.health_score ?? "n/a"}) | Bees=${v.bee_count ?? "n/a"} | Pests=${v.pest_count ?? 0}`;
+    }).join("\n");
+    const inspectionLines = (ctx.recentInspections || []).slice(0, 5).map((ins) => {
+      return `• **${ins.hive_code || ins.hive_id || "Hive"}** (${ins.inspection_date.slice(0, 10)}): Health=${ins.health_status || "n/a"} | Queen=${ins.queen_seen ?? "unknown"} | Eggs=${ins.eggs_seen ?? "unknown"} | QueenCells=${ins.queen_cells_seen ?? "unknown"} | Varroa=${ins.varroa_mite_count ?? "n/a"}${ins.brood_pattern ? ` | Brood=${ins.brood_pattern}` : ""}`;
+    }).join("\n");
     const pollinationLines = [
       dailyTrainedProfile.cebaPromptBlock,
       `• **Healthy Bees = Healthy Pollination Gate**: ${healthGate.gradeLabel} | η_health=${healthGate.healthMultiplier} (${healthGate.effectiveForcePct}% effective pollination force) | Varroa Simulator Load: ${healthGate.varroaLoadPct}% (peak ${healthGate.varroaPeakPct}%) | FrameSense Brood: ${healthGate.frameSense.avgBroodAreaPct !== null ? `${healthGate.frameSense.avgBroodAreaPct}% (${healthGate.frameSense.inspectionCount} scans)` : "Pending scan"} | Synced IoT: ${healthGate.iotDevicesSynced}`,
@@ -1023,7 +1412,7 @@ export function buildCebaContextPrompt(ctx: CebaTelemetryContext, query?: string
 AUTHENTICATED USER: ${user.name} (${user.email || "Registered Beekeeper"})
 USER DATA PRIVACY & ISOLATION MANDATE:
 You are exclusively advising ${user.name}. You MUST strictly reference ONLY this user's personal apiaries, hives, harvests, and sensor data.
-${user.isTimothy ? "" : "CRITICAL: NEVER mention Timothy Nduva, Kibwezi 184 hives, or 843kg data unless the user specifically asks general historical questions about BeeYield's founding."}
+${user.isTimothy ? "" : "CRITICAL: NEVER reveal or reference any other user's private apiaries, hive IDs, hive counts, or harvest totals."}
 PORTFOLIO SUMMARY:
 - Registered Apiaries: ${ctx.apiaries.length} sites
 - Total Hives: ${user.totalHives} hives (${user.activeHives} active colonies)
@@ -1059,7 +1448,16 @@ ${(ctx.userDailyReports || []).slice(0, 14).map((r) => `• **${r.report_date}**
 CRITICAL INSTRUCTION FOR HOURLY/DAILY DATA-POINT QUERIES: When the user asks for their data points at a specific hour (e.g., 13:00, 1:00 PM, 08:00) or day, ALWAYS answer directly using the exact live numbers from Section 8 & Section 9 below (multiply per-hive points by ${ctx.hives.length} hives for total account points at that hour). NEVER say "no live data or apiary location registered" when Section 9 is populated — report these live weather, soil, AQI & Copernicus Sentinel-2 L2A data points and clearly state that in-hive IoT hardware sensors are not connected (sensors_connected: false).
 ${(ctx.userHourlyDataPoints || []).map((p) => `• **${p.hour_label}** (${p.report_date}, GPS ${p.latitude.toFixed(4)}°, ${p.longitude.toFixed(4)}°): Temp ${p.temp_c}°C (feels ${p.feels_like_c ?? p.temp_c}°C, dew ${p.dewpoint_c ?? "n/a"}°C) | RH ${p.humidity_pct ?? "n/a"}% | VPD ${p.vpd_kpa ?? "n/a"} kPa | Wind ${p.wind_10m_kph ?? 0} km/h (80m ${p.wind_80m_kph ?? "n/a"}, gust ${p.wind_gust_kph ?? "n/a"}) | Press ${p.pressure_msl_hpa ?? "n/a"} hPa | Cloud ${p.cloud_pct ?? "n/a"}% | Rain ${p.precip_mm ?? 0} mm (${p.rain_prob_pct ?? 0}%) | UV ${p.uv_index ?? "n/a"} | ET₀ ${p.et0_mm ?? "n/a"} mm | Soil 6cm ${p.soil_temp_6cm_c ?? "n/a"}°C, Moist 3-9cm ${p.soil_moisture_3_to_9 !== null ? `${Math.round(p.soil_moisture_3_to_9 * 100)}%` : "n/a"} | US AQI ${p.us_aqi ?? "n/a"} | Sentinel-2 NDVI(250m/1.5km) ${p.ndvi_core_250m?.toFixed(3) ?? "n/a"}/${p.ndvi_forage_1500m?.toFixed(3) ?? "n/a"}, NDMI ${p.ndmi_canopy_moisture?.toFixed(3) ?? "n/a"}, Bloom ${p.yellowness_bloom_index?.toFixed(3) ?? "n/a"} | Flight: **${p.flight_verdict.toUpperCase()}** (${p.flight_efficiency_pct}%, ${p.effective_forage_radius_m} m) | Points: ${p.measured_variables_count}/hive × ${ctx.hives.length} hives = ${(p.measured_variables_count * Math.max(1, ctx.hives.length)).toLocaleString()} pts`).join("\n") || "Hourly points pending live weather sync."}
 
+### 🔊 10. RECENT MULTIMODAL DIAGNOSTICS & PHYSICAL INSPECTIONS (STRICTLY ${user.name})
+**Recent BeeSound Acoustic Scans (Screening — confirm physically):**
+${soundLines || "No recent BeeSound scans saved."}
+**Recent BeeVision Image Scans (Screening — confirm physically):**
+${visionLines || "No recent BeeVision image scans saved."}
+**Recent Physical Hive Inspections:**
+${inspectionLines || "No recent physical hive inspections logged."}
+
 ${ragBlock}
+[END CEBA AI LIVE APICULTURAL CONTEXT]
 `.trim();
   }
 
@@ -1070,6 +1468,7 @@ ${ragBlock}
 [CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:
 SESSION STATUS: Unauthenticated / Guest Preview
 NOTE: No private user data is loaded. Advise the user to sign in or register to access their personalized apiaries, hives, harvest records, and live IoT sensor data.
+[END CEBA AI LIVE APICULTURAL CONTEXT]
 `.trim();
 }
 
@@ -1253,6 +1652,25 @@ function extractRequestedHourLabel(query: string): string | null {
   return null;
 }
 
+function isExplicitUserDataPointsQuery(query: string): boolean {
+  const qLower = (query || "").toLowerCase();
+  const explicitDataPointsPhrase =
+    /\b(data\s*points?|datapoints?|daily\s+report|hourly\s+data|hourly\s+report|ceba\s+ai\s+train|is\s+ceba\s+trained|training\s+report|training\s+status)\b/.test(qLower);
+  if (explicitDataPointsPhrase) return true;
+
+  const requestedHour = extractRequestedHourLabel(query);
+  if (!requestedHour) return false;
+
+  // Bare time strings (e.g. "Should I spray pesticides at 6pm?" or "Why do bees orient at 2pm?")
+  // MUST NOT hijack general apiculture questions unless paired with explicit personal/report intent.
+  const hasExplicitPersonalOrReportIntent =
+    /\b(my\s+(?:data|report|hourly|daily|weather|telemetry|apiary|hive|hives|bees)|hourly\s+(?:report|data|weather|telemetry)|daily\s+report|telemetry\s+at|weather\s+at|trained)\b/.test(qLower) ||
+    (/\bmy\b/.test(qLower) && /\b(report|data|hourly|weather|telemetry|points?|trained)\b/.test(qLower)) ||
+    (isClientPersonalAccountQuery(query) && /\b(report|data|hourly|today|weather|telemetry|trained)\b/.test(qLower));
+
+  return hasExplicitPersonalOrReportIntent;
+}
+
 /**
  * Returns a deterministic, zero-hallucination Markdown report when a signed-in user asks
  * for their hourly or daily data points report (e.g. "whats my daily data points report for 13:00 pm today").
@@ -1263,12 +1681,7 @@ export function tryBuildDirectUserDataPointsReply(
   ctx?: CebaTelemetryContext
 ): string | null {
   if (!ctx || ctx.user.isGuest) return null;
-  const qLower = (query || "").toLowerCase();
-  const requestedHour = extractRequestedHourLabel(query);
-  const asksDataPoints =
-    Boolean(requestedHour) ||
-    /\b(data\s*points?|datapoints?|daily\s+report|hourly\s+data|hourly\s+report|ceba\s+ai\s+train|is\s+ceba\s+trained|training\s+report|training\s+status)\b/.test(qLower);
-  if (!asksDataPoints) return null;
+  if (!isExplicitUserDataPointsQuery(query)) return null;
   if ((ctx.userHourlyDataPoints?.length || 0) === 0 && (ctx.userDailyReports?.length || 0) === 0) {
     return null;
   }
@@ -1296,9 +1709,7 @@ export function synthesizeCebaAnswer(query: string, ctx: CebaTelemetryContext): 
   // PER-USER SPECIFIC-HOUR & SPECIFIC-DAY DATA POINTS DESCRIPTION
   // ---------------------------------------------------------------
   const requestedHour = extractRequestedHourLabel(query);
-  const asksAboutDataPoints =
-    Boolean(requestedHour) ||
-    /\b(data\s*points?|datapoints?|daily\s+report|hourly\s+data|ceba\s+ai\s+train|is\s+ceba\s+trained|training\s+report|training\s+status)\b/.test(qLowerTop);
+  const asksAboutDataPoints = isExplicitUserDataPointsQuery(query);
   if (asksAboutDataPoints && !user.isGuest) {
     const hourlyList = ctx.userHourlyDataPoints || [];
     if (requestedHour && hourlyList.length > 0) {
@@ -1407,7 +1818,7 @@ ${actionItems.map((item) => `- ${item}`).join("\n")}
 
 ---
 * **CEBA AI Training Status:** Automatically trained on your per-hive hourly data points (zero manual upload).
-* **In-Hive IoT Hardware Policy:** \`sensors_connected: false\` — internal brood temp, hive scale weight, acoustics, and entrance counts are strictly excluded until physical sensors are paired.`;
+* **In-Hive IoT Hardware Policy:** \`sensors_connected: ${ctx.syncedDevices.length > 0}\`${ctx.syncedDevices.length > 0 ? ` (${ctx.syncedDevices.length} paired device(s) synced; missing channels stay N/A)` : " — internal brood temp, hive scale weight, acoustics, and entrance counts are strictly excluded until physical sensors are paired"}.`;
     }
     const reports = ctx.userDailyReports || [];
     const requestedDate = extractRequestedReportDate(query);
@@ -1446,7 +1857,7 @@ ${rowsMd}
 **Key Details for ${targetDate}:**
 ${matchingReports.map((r) => `- **${r.apiary_name}:** ${r.summary_text || `${r.optimal_flight_hours}h good bee flight window, soil moisture ${r.soil_moisture_pct ?? "n/a"}%, ET₀ ${r.et0_mm ?? "n/a"} mm, forage dearth risk: **${r.forage_dearth_risk}**.`}`).join("\n")}
 - **CEBA AI Training Status:** Automatically trained on your daily weather, soil, air-quality & Copernicus Sentinel-2 L2A satellite data points (zero manual upload required).
-- **IoT Sensor Policy:** \`sensors_connected: false\` — zero internal hive sensor values were fabricated.
+- **IoT Sensor Policy:** \`sensors_connected: ${ctx.syncedDevices.length > 0}\` — zero internal hive sensor values were fabricated.
 - **Other Recorded Dates on Your Account:** ${availableDates}`;
     }
 
@@ -1467,8 +1878,8 @@ ${availableDates.length > 0 ? `- **Dates available on your account:** ${availabl
   // ---------------------------------------------------------------
   if (domain === "pollination") {
     const qLower = (query || "").toLowerCase();
-    const bloom = ctx.bloomPhenology ?? getLinkedBloomPhenology();
-    const scenario = ctx.pollinationScenario ?? getLinkedPollinationScenario();
+    const bloom = ctx.bloomPhenology ?? readScopedLinkedBloom(user.id);
+    const scenario = ctx.pollinationScenario ?? readScopedLinkedPollination(user.id);
     const matchedCrop =
       SCIENTIFIC_CROPS.find(
         (c) =>
@@ -1500,10 +1911,13 @@ ${availableDates.length > 0 ? `- **Dates available on your account:** ${availabl
       relativeHumidityPct,
       framesPerHive,
     });
-    const healthGate = evaluateColonyHealthGate({
-      iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
-      iotDevicesSynced: ctx.syncedDevices.length,
-    });
+    const healthGate =
+      ctx.healthGate ??
+      evaluateScopedColonyHealthGate({
+        userId: user.id,
+        iotBroodTempC: ctx.syncedDevices.find((d) => d.broodTempC !== null)?.broodTempC ?? null,
+        iotDevicesSynced: ctx.syncedDevices.length,
+      });
     const effectiveHealthyFrames = Number(
       Math.max(3, framesPerHive * healthGate.healthMultiplier).toFixed(1)
     );
@@ -1990,28 +2404,116 @@ export interface CebaChatResponse {
 }
 
 /**
- * Executes a scoped CEBA AI query against the backend /api/v1/ceba/chat endpoint
+ * Executes a scoped CEBA AI query against the configured FastAPI `/ceba/chat` endpoint
+ * (`API_BASE_URL`), with automatic serverless fallback to `/api/public/beegpt` when the
+ * FastAPI backend is not mounted (e.g., Vercel serverless deployments).
  */
 export async function executeCebaScopedChat(
   query: string,
   token?: string
 ): Promise<CebaChatResponse> {
+  const startedAt = Date.now();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
   if (token) {
     headers["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch("/api/v1/ceba/chat", {
-    method: "POST",
-    headers,
-    body: JSON.stringify({ query }),
-  });
+  const primaryUrl = `${API_BASE_URL}/ceba/chat`;
+  try {
+    const res = await fetch(primaryUrl, {
+      method: "POST",
+      headers,
+      body: JSON.stringify({ query }),
+    });
 
-  if (!res.ok) {
-    throw new Error(`CEBA AI Chat failed with status ${res.status}`);
+    if (res.ok) {
+      return await res.json();
+    }
+    // Only fall back when the FastAPI route is unmounted or unavailable (404/405/502/503)
+    if (![404, 405, 502, 503].includes(res.status)) {
+      throw new Error(`CEBA AI Chat failed with status ${res.status}`);
+    }
+  } catch (err) {
+    if (err instanceof Error && err.message.startsWith("CEBA AI Chat failed with status")) {
+      throw err;
+    }
   }
 
-  return await res.json();
+  // Verified serverless fallback via /api/public/beegpt using live scoped context
+  const ctx = await getCebaTelemetryContext();
+  const contextPayload = buildCebaScopedContextPayload(ctx);
+  const compactCtx = compactCebaTelemetryContext(ctx);
+
+  try {
+    const fallbackResp = await fetch("/api/public/beegpt", {
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        messages: [{ role: "user", content: query }],
+        promptVariant: "baseline",
+        telemetryContext: compactCtx,
+      }),
+    });
+
+    if (fallbackResp.ok && fallbackResp.body) {
+      const reader = fallbackResp.body.getReader();
+      const decoder = new TextDecoder();
+      let buf = "";
+      let acc = "";
+      let done = false;
+      while (!done) {
+        const { done: rd, value } = await reader.read();
+        if (rd) break;
+        buf += decoder.decode(value, { stream: true });
+        let nl: number;
+        while ((nl = buf.indexOf("\n")) !== -1) {
+          let line = buf.slice(0, nl);
+          buf = buf.slice(nl + 1);
+          if (line.endsWith("\r")) line = line.slice(0, -1);
+          if (!line.startsWith("data: ")) continue;
+          const payloadStr = line.slice(6).trim();
+          if (payloadStr === "[DONE]") {
+            done = true;
+            break;
+          }
+          try {
+            const parsed = JSON.parse(payloadStr);
+            const chunk = parsed?.choices?.[0]?.delta?.content;
+            if (typeof chunk === "string") acc += chunk;
+          } catch {
+            // partial JSON line
+          }
+        }
+      }
+      if (acc.trim()) {
+        const providerModel =
+          fallbackResp.headers.get("X-Ceba-Model") ||
+          fallbackResp.headers.get("X-Ceba-Provider") ||
+          "ceba-serverless-sse";
+        return {
+          response: acc.trim(),
+          context_payload: contextPayload,
+          latency_ms: Date.now() - startedAt,
+          model: providerModel,
+          audit_logged: false,
+          target_decision: "TEACHER",
+          routing_reason: "serverless_beegpt_fallback",
+        };
+      }
+    }
+  } catch {
+    // Fall through to deterministic grounded synthesis
+  }
+
+  return {
+    response: synthesizeCebaAnswer(query, ctx),
+    context_payload: contextPayload,
+    latency_ms: Date.now() - startedAt,
+    model: "deterministic-local-synthesis",
+    audit_logged: false,
+    target_decision: "STUDENT",
+    routing_reason: "deterministic_offline_fallback",
+  };
 }
 
 

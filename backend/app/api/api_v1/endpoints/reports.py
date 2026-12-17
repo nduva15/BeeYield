@@ -19,7 +19,7 @@ import json
 
 logger = logging.getLogger(__name__)
 
-from app.core.security import get_optional_current_user
+from app.core import security
 from app.db.supabase_db import db_select, db_insert, db_update, db_delete
 from app.services.report_worker import DataAggregator, PDFReportGenerator, ExcelReportGenerator
 
@@ -44,8 +44,8 @@ def load_local_reports() -> List[dict]:
         data = json.loads(REPORTS_FILE_PATH.read_text(encoding="utf-8"))
         if isinstance(data, list):
             return data
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to read local reports cache: %s", exc)
     return []
 
 def save_local_report(record: dict):
@@ -103,19 +103,15 @@ class ScheduledReportUpdate(BaseModel):
 # =======================
 
 def resolve_user_id(
-    current_user: Optional[dict] = Depends(get_optional_current_user),
-    request: Optional[Request] = None
+    current_user: dict = Depends(security.get_current_user),
 ) -> str:
-    if current_user and current_user.get("sub"):
-        return current_user["sub"]
-    if request:
-        device_id = request.headers.get("X-Device-Id") or request.headers.get("X-User-Id")
-        if device_id:
-            return device_id
-        qp_uid = request.query_params.get("user_id")
-        if qp_uid:
-            return qp_uid
-    return "guest-beekeeper"
+    user_id = current_user.get("sub") if current_user else None
+    if not user_id:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authentication required",
+        )
+    return str(user_id)
 
 def get_token(request: Request) -> Optional[str]:
     auth_header = request.headers.get("Authorization")
@@ -130,10 +126,9 @@ def get_token(request: Request) -> Optional[str]:
 @router.post("/generate")
 @router.post("/generate/")
 async def generate_report_post_endpoint(
-    request: Request,
     background_tasks: BackgroundTasks,
     body: ReportGenerateRequest,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """
@@ -141,7 +136,7 @@ async def generate_report_post_endpoint(
     Triggers async report generation.
     Returns { job_id, status: 'pending' }
     """
-    user_id = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     job_id = str(uuid.uuid4())
     parameters = body.parameters or {}
 
@@ -159,7 +154,7 @@ async def generate_report_post_endpoint(
     try:
         await db_insert("generated_reports", job_record, token=token)
     except Exception as db_err:
-        print(f"[REPORTS] db_insert notice: {db_err}")
+        logger.warning("db_insert notice during report generation: %s", db_err)
 
     background_tasks.add_task(
         _run_report_generation,
@@ -177,21 +172,19 @@ async def generate_report_post_endpoint(
 @router.get("/generate")
 @router.get("/generate/")
 async def generate_report_get_endpoint(
-    request: Request,
     background_tasks: BackgroundTasks,
     type: str = "season",
     file_format: str = "PDF",
     scope_days: int = 365,
     place_id: Optional[str] = None,
     hive_id: Optional[str] = None,
-    user_id: Optional[str] = None,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """
     GET /api/v1/reports/generate (Eliminates 405 Method Not Allowed)
     """
-    resolved_uid = user_id or resolve_user_id(current_user, request)
+    resolved_uid = resolve_user_id(current_user)
     job_id = str(uuid.uuid4())
     params = {"scope_days": scope_days}
     if place_id:
@@ -213,7 +206,7 @@ async def generate_report_get_endpoint(
     try:
         await db_insert("generated_reports", job_record, token=token)
     except Exception as db_err:
-        print(f"[REPORTS] db_insert notice: {db_err}")
+        logger.warning("db_insert notice during GET report generation: %s", db_err)
 
     background_tasks.add_task(
         _run_report_generation,
@@ -234,25 +227,27 @@ async def generate_report_get_endpoint(
 @router.post("/status/{job_id}/")
 async def get_report_status(
     job_id: str,
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """
     GET/POST /api/v1/reports/status/{job_id}
     Returns { status, file_url, file_name }
     """
+    user_id = resolve_user_id(current_user)
     report = get_local_report(job_id)
     if not report:
         try:
-            reports = await db_select("generated_reports", filters={"id": job_id}, token=token)
+            reports = await db_select("generated_reports", filters={"id": job_id, "user_id": user_id}, token=token)
             if reports:
                 report = reports[0]
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to query report status for %s: %s", job_id, exc)
 
     if not report:
         raise HTTPException(status_code=404, detail="Report job not found")
+    if report.get("user_id") and str(report.get("user_id")) != user_id:
+        raise HTTPException(status_code=403, detail="Access denied")
 
     return {
         "job_id": job_id,
@@ -271,26 +266,28 @@ async def get_report_status(
 @router.post("/download/{filename}/")
 async def download_report(
     filename: str,
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """
     Download report file by filename. Streams local file if cached, or regenerates dynamically.
     """
-    user_id = resolve_user_id(current_user, request)
-    is_excel = filename.endswith(".xlsx")
+    user_id = resolve_user_id(current_user)
+    safe_filename = Path(filename).name
+    if safe_filename != filename:
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    is_excel = safe_filename.endswith(".xlsx")
     content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if is_excel else "application/pdf"
 
     # 1. Check local cached file on disk
     _ensure_dirs()
-    local_file = REPORTS_FILES_DIR / filename
+    local_file = REPORTS_FILES_DIR / safe_filename
     if local_file.exists():
         file_bytes = local_file.read_bytes()
         return StreamingResponse(
             io.BytesIO(file_bytes),
             media_type=content_type,
-            headers={"Content-Disposition": f"attachment; filename={filename}"}
+            headers={"Content-Disposition": f"attachment; filename={safe_filename}"}
         )
 
     # 2. Generate on-the-fly using current user's aggregated data
@@ -313,13 +310,13 @@ async def download_report(
 
         try:
             local_file.write_bytes(file_bytes)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed caching report file %s: %s", safe_filename, exc)
 
         return StreamingResponse(
             io.BytesIO(file_bytes),
             media_type=content_type,
-            headers={"Content-Disposition": f"attachment; filename={filename}"}
+            headers={"Content-Disposition": f"attachment; filename={safe_filename}"}
         )
     except HTTPException:
         raise
@@ -335,13 +332,12 @@ async def download_report(
 @router.get("", response_model=List[dict])
 @router.get("/", response_model=List[dict])
 async def get_generated_reports(
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Get all generated reports for the current user"""
-    user_id = resolve_user_id(current_user, request)
-    local_items = [r for r in load_local_reports() if r.get("user_id") == user_id or user_id in ("guest-beekeeper", "local-user")]
+    user_id = resolve_user_id(current_user)
+    local_items = [r for r in load_local_reports() if r.get("user_id") == user_id]
     try:
         db_items = await db_select("generated_reports", filters={"user_id": user_id}, order_by="created_at", ascending=False, token=token)
         if db_items:
@@ -349,8 +345,8 @@ async def get_generated_reports(
             for d in db_items:
                 if d.get("id") not in existing_ids:
                     local_items.append(d)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed querying generated_reports for user %s: %s", user_id, exc)
     return local_items
 
 
@@ -358,13 +354,12 @@ async def get_generated_reports(
 @router.post("/", response_model=dict)
 async def generate_report_legacy(
     report_in: ReportCreate,
-    request: Request,
     background_tasks: BackgroundTasks,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Legacy endpoint: Trigger report generation (backward compatible)"""
-    user_id = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     job_id = str(uuid.uuid4())
 
     data = report_in.dict()
@@ -377,8 +372,8 @@ async def generate_report_legacy(
     save_local_report(data)
     try:
         await db_insert("generated_reports", data, token=token)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed inserting legacy generated report %s: %s", job_id, exc)
 
     background_tasks.add_task(
         _run_report_generation,
@@ -396,15 +391,15 @@ async def generate_report_legacy(
 @router.get("/scheduled", response_model=List[dict])
 @router.get("/scheduled/", response_model=List[dict])
 async def get_scheduled_reports(
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Get all scheduled reports"""
-    user_id = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     try:
         return await db_select("scheduled_reports", filters={"user_id": user_id}, order_by="created_at", ascending=False, token=token)
-    except Exception:
+    except Exception as exc:
+        logger.warning("Failed fetching scheduled reports for user %s: %s", user_id, exc)
         return []
 
 
@@ -412,12 +407,11 @@ async def get_scheduled_reports(
 @router.post("/scheduled/", response_model=dict)
 async def create_scheduled_report(
     schedule_in: ScheduledReportCreate,
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Create a new scheduled report"""
-    user_id = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     data = schedule_in.dict()
     data["user_id"] = user_id
 
@@ -425,8 +419,8 @@ async def create_scheduled_report(
         result = await db_insert("scheduled_reports", data, token=token)
         if result.get("success"):
             return result["data"][0] if result.get("data") else data
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed creating scheduled report for user %s: %s", user_id, exc)
 
     return data
 
@@ -436,20 +430,19 @@ async def create_scheduled_report(
 async def update_scheduled_report(
     schedule_id: str,
     schedule_in: ScheduledReportUpdate,
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Update an existing scheduled report."""
-    _ = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     patch = schedule_in.model_dump(exclude_unset=True)
     try:
-        result = await db_update("scheduled_reports", patch, {"id": schedule_id}, token=token)
+        result = await db_update("scheduled_reports", patch, {"id": schedule_id, "user_id": user_id}, token=token)
         rows = result.get("data") or []
         if isinstance(rows, list) and rows:
             return rows[0]
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed updating scheduled report %s: %s", schedule_id, exc)
     return {"id": schedule_id, **patch}
 
 
@@ -457,16 +450,15 @@ async def update_scheduled_report(
 @router.delete("/scheduled/{schedule_id}/", status_code=status.HTTP_204_NO_CONTENT)
 async def delete_scheduled_report(
     schedule_id: str,
-    request: Request,
-    current_user: Optional[dict] = Depends(get_optional_current_user),
+    current_user: dict = Depends(security.get_current_user),
     token: Optional[str] = Depends(get_token)
 ):
     """Delete a schedule"""
-    _ = resolve_user_id(current_user, request)
+    user_id = resolve_user_id(current_user)
     try:
-        await db_delete("scheduled_reports", {"id": schedule_id}, token=token)
-    except Exception:
-        pass
+        await db_delete("scheduled_reports", {"id": schedule_id, "user_id": user_id}, token=token)
+    except Exception as exc:
+        logger.warning("Failed deleting scheduled report %s: %s", schedule_id, exc)
     return None
 
 
@@ -492,8 +484,8 @@ async def _run_report_generation(
                 {"id": job_id},
                 token=token
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed marking report %s as processing in DB: %s", job_id, exc)
 
         scope_days = int(parameters.get("scope_days", 365))
         sections = parameters.get("sections", ["apiaries", "hives", "harvests", "overview"])
@@ -556,8 +548,8 @@ async def _run_report_generation(
                 {"id": job_id},
                 token=token
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed marking report %s as completed in DB: %s", job_id, exc)
 
         print(f"[REPORT] Report {job_id} completed: {filename}")
 
@@ -571,5 +563,5 @@ async def _run_report_generation(
                 {"id": job_id},
                 token=token
             )
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed marking report %s as failed in DB: %s", job_id, exc)

@@ -1055,15 +1055,44 @@ export function QrScannerModal({
 // ----------------------------------------------------------------------
 // Certificate Download Generators for Harvest Batches
 // ----------------------------------------------------------------------
-function downloadBatchCert(batch: HiveHarvestBatch, hiveCode: string, apiaryName?: string, locationName?: string) {
+function resolveApiaryBeekeeperLabel(
+  apiary?: { owner_name?: string | null } | null,
+  user?: { id?: string | null; email?: string | null; user_metadata?: Record<string, any> | null } | null,
+  profile?: { id?: string | null; email?: string | null; full_name?: string | null } | null,
+): string {
+  const ownerName = apiary?.owner_name?.trim();
+  if (ownerName) return ownerName;
+  const profileName = profile?.full_name?.trim();
+  if (profileName) return profileName;
+  const metaFullName = user?.user_metadata?.full_name?.trim();
+  if (metaFullName) return metaFullName;
+  const metaName = user?.user_metadata?.name?.trim();
+  if (metaName) return metaName;
+  if (user || profile) {
+    const resolved = getAuthenticatedUserName(user, profile);
+    if (resolved && resolved !== "Apiary Owner" && resolved !== "Beekeeper") {
+      return resolved;
+    }
+  }
+  return "Registered Apiarist";
+}
+
+function downloadBatchCert(
+  batch: HiveHarvestBatch,
+  hiveCode: string,
+  apiaryName?: string,
+  locationName?: string,
+  beekeeperName?: string,
+) {
   const moisture = batch.moisturePct || 17.1;
   const isExport = moisture <= 18.0;
+  const resolvedBeekeeper = beekeeperName?.trim() || "Registered Apiarist";
   void downloadReportPdf({
     filename: `Harvest-Batch-${safeName(hiveCode)}-${safeName(batch.batchCode)}.pdf`,
     title: `Honey Harvest Extraction Certificate • ${hiveCode}`,
     subtitle: `Batch ${batch.batchCode} • ${batch.honeyType} • ${isExport ? "Export Grade A Raw" : "Standard Raw Honey"}`,
     meta: [
-      { label: "Producer / Beekeeper", value: "Timothy Nduva (Lead Apiarist)" },
+      { label: "Producer / Beekeeper", value: resolvedBeekeeper },
       { label: "Date of Extraction", value: batch.date },
       { label: "Hive Identifier", value: hiveCode },
       { label: "Batch Lot Number", value: batch.batchCode },
@@ -1080,7 +1109,7 @@ function downloadBatchCert(batch: HiveHarvestBatch, hiveCode: string, apiaryName
         type: "kv",
         heading: "Commercial Compliance & Laboratory Specifications",
         rows: [
-          ["Certified Apiarist", "Timothy Nduva (Lead Beekeeper)"],
+          ["Certified Apiarist", resolvedBeekeeper],
           ["Moisture Content (Max 20%)", `${moisture}% (${isExport ? "Compliant - Export Grade" : "Standard"})`],
           ["Sucrose Content (Max 5g/100g)", "< 1.8g / 100g (Pure Blossom Verified)"],
           ["HMF (Hydroxymethylfurfural)", "< 10 mg/kg (Zero heat damage)"],
@@ -1092,34 +1121,44 @@ function downloadBatchCert(batch: HiveHarvestBatch, hiveCode: string, apiaryName
   });
 }
 
-function downloadHarvestCert(harvest: ApiaryHarvestItem, apiaryName?: string, locationName?: string) {
+function downloadHarvestCert(
+  harvest: ApiaryHarvestItem,
+  apiaryName?: string,
+  locationName?: string,
+  beekeeperName?: string,
+  cumulativeYieldKg?: number,
+) {
   const moisture = harvest.moisture_pct;
   const isExport = moisture <= 18.0;
+  const resolvedBeekeeper = beekeeperName?.trim() || "Registered Apiarist";
+  const meta = [
+    { label: "Producer / Beekeeper", value: resolvedBeekeeper },
+    { label: "Date of Extraction", value: harvest.harvested_on },
+    { label: "Hive Identifier", value: harvest.hiveCode || "Colony Lot" },
+    { label: "Batch Lot Number", value: harvest.batch },
+    { label: "Florage & Nectar Source", value: "Acacia, Neem, Maize, Mango & Forest Multifloral" },
+    { label: "Apiary Site", value: normalizeApiaryName(apiaryName) },
+    { label: "Location", value: normalizeApiaryLocation(locationName) },
+    { label: "Net Volume Extracted", value: `${harvest.quantity_kg.toFixed(1)} kg` },
+    { label: "Refractometer Moisture", value: `${harvest.moisture_pct}%` },
+    { label: "Color Classification", value: harvest.color_grade },
+    { label: "Official Quality Standard", value: harvest.quality_grade },
+    { label: "Fair Trade Beekeeper Value", value: `KES ${(harvest.quantity_kg * 1000).toLocaleString()}` },
+  ];
+  if (typeof cumulativeYieldKg === "number" && Number.isFinite(cumulativeYieldKg) && cumulativeYieldKg > 0) {
+    meta.push({ label: "Cumulative Certified Yield", value: `${cumulativeYieldKg.toFixed(1)} kg KEBS Certified` });
+  }
   void downloadReportPdf({
     filename: `Certified-Harvest-${safeName(harvest.batch)}.pdf`,
     title: `Certified Honey Harvest Batch • ${harvest.batch}`,
     subtitle: `${harvest.honey_type} • ${harvest.quality_grade}`,
-    meta: [
-      { label: "Producer / Beekeeper", value: "Timothy Nduva (Lead Apiarist)" },
-      { label: "Date of Extraction", value: harvest.harvested_on },
-      { label: "Hive Identifier", value: harvest.hiveCode || "Colony Lot" },
-      { label: "Batch Lot Number", value: harvest.batch },
-      { label: "Florage & Nectar Source", value: "Acacia, Neem, Maize, Mango & Forest Multifloral" },
-      { label: "Apiary Site", value: normalizeApiaryName(apiaryName) },
-      { label: "Location", value: normalizeApiaryLocation(locationName) },
-      { label: "Net Volume Extracted", value: `${harvest.quantity_kg.toFixed(1)} kg` },
-      { label: "Refractometer Moisture", value: `${harvest.moisture_pct}%` },
-      { label: "Color Classification", value: harvest.color_grade },
-      { label: "Official Quality Standard", value: harvest.quality_grade },
-      { label: "Fair Trade Beekeeper Value", value: `KES ${(harvest.quantity_kg * 1000).toLocaleString()}` },
-      { label: "Cumulative Certified Yield", value: "843.0 kg KEBS Certified" },
-    ],
+    meta,
     sections: [
       {
         type: "kv",
         heading: "Commercial Compliance & Quality Standards",
         rows: [
-          ["Certified Apiarist", "Timothy Nduva (Lead Beekeeper)"],
+          ["Certified Apiarist", resolvedBeekeeper],
           ["Moisture Content (Max 20%)", `${moisture}% (${isExport ? "Compliant - Export Grade" : "Standard"})`],
           ["Sucrose Content (Max 5g/100g)", "< 1.8g / 100g (Pure Blossom Verified)"],
           ["HMF (Hydroxymethylfurfural)", "< 10 mg/kg (Zero heat damage)"],
@@ -1903,7 +1942,7 @@ function HiveDetailModal({
   onEditBatch?: (batch: HiveHarvestBatch) => void;
 }) {
   const [activeHive, setActiveHive] = useState<ApiaryHiveItem>(initialHive);
-  const { user } = useAuth();
+  const { user, profile } = useAuth();
   const hive = activeHive;
   const [activeTab, setActiveTab] = useState<"hive_state" | "syrup" | "framesense" | "notes" | "inspections">(initialTab);
   const [activeSubScreen, setActiveSubScreen] = useState<"main" | "colony_strength">("main");
@@ -5411,7 +5450,15 @@ Provide:
                               <span className="font-bold text-amber-600">{b.quantityKg.toFixed(1)} kg</span>
                               <button
                                 type="button"
-                                onClick={() => downloadBatchCert(b, hive.code, apiary.name, apiary.location_name)}
+                                onClick={() =>
+                                  downloadBatchCert(
+                                    b,
+                                    hive.code,
+                                    apiary.name,
+                                    apiary.location_name,
+                                    resolveApiaryBeekeeperLabel(apiary as any, user, profile),
+                                  )
+                                }
                                 className="p-1 rounded-lg border border-amber-500/40 text-amber-600 hover:bg-amber-500/10"
                                 title="Download Certificate"
                               >
@@ -7448,7 +7495,7 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
               </span>
             </div>
             <p className="text-xs text-muted-foreground mt-0.5">
-              {normalizeApiaryLocation(apiary.location_name)} · {apiary.latitude}°, {apiary.longitude}° · {apiary.size_acres} Acres · Lead Beekeeper: Timothy Nduva
+              {normalizeApiaryLocation(apiary.location_name)} · {apiary.latitude}°, {apiary.longitude}° · {apiary.size_acres} Acres · Lead Beekeeper: {resolveApiaryBeekeeperLabel(apiary as any, user, profile)}
             </p>
           </div>
         </div>
@@ -9099,7 +9146,15 @@ Provide: (1) Colony status and viability assessment, (2) Frame utilization & bro
                               </button>
                               <button
                                 type="button"
-                                onClick={() => downloadHarvestCert(h, apiary.name, apiary.location_name)}
+                                onClick={() =>
+                                  downloadHarvestCert(
+                                    h,
+                                    apiary.name,
+                                    apiary.location_name,
+                                    resolveApiaryBeekeeperLabel(apiary as any, user, profile),
+                                    harvestsList.reduce((sum, item) => sum + (Number(item.quantity_kg) || 0), 0),
+                                  )
+                                }
                                 className="px-2.5 py-1.5 rounded-lg border border-amber-500/40 bg-amber-500/15 text-xs text-amber-700 dark:text-amber-400 hover:bg-amber-500/25 flex items-center gap-1 transition-colors font-bold shadow-sm"
                                 title="Download Certificate"
                               >

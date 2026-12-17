@@ -230,7 +230,8 @@ async def create_product(
     result = await db_insert("products", product_data, token=token)
     
     if not result.get("success"):
-        raise HTTPException(status_code=500, detail=result.get("error", "Unknown error"))
+        logger.error("Failed to create product: %s", result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to create product")
         
     inserted_data = result.get("data")
     if not inserted_data or len(inserted_data) == 0:
@@ -547,7 +548,8 @@ async def create_stock_movement(
     """Register a new stock movement. Requires admin."""
     res = await db_insert("stock_movements", movement_in, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=f"Failed to record movement: {res.get('error')}")
+        logger.error("Failed to record stock movement: %s", res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to record movement")
     return res.get("data")[0] if res.get("data") else movement_in
 
 
@@ -766,7 +768,8 @@ async def update_batch_admin(
     """
     res = await db_update("honey_batches", batch_in, {"id": batch_id}, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=f"Failed to update batch: {res.get('error')}")
+        logger.error("Failed to update batch %s: %s", batch_id, res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to update batch")
     return res.get("data")[0] if res.get("data") else batch_in
 
 @router.delete("/batches/{batch_id}")
@@ -832,7 +835,8 @@ async def update_farmer_admin(
 ):
     res = await db_update("farmers", farmer_in, {"id": farmer_id}, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=f"Update failed: {res.get('error')}")
+        logger.error("Failed to update farmer %s: %s", farmer_id, res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to update farmer")
     return res.get("data")[0] if res.get("data") else farmer_in
 
 @router.delete("/farmers/{farmer_id}")
@@ -843,7 +847,8 @@ async def delete_farmer_admin(
 ):
     res = await db_delete("farmers", {"id": farmer_id}, token=token)
     if not res.get("success"):
-        raise HTTPException(status_code=500, detail=f"Deletion failed: {res.get('error')}")
+        logger.error("Failed to delete farmer %s: %s", farmer_id, res.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to delete farmer")
     return {"status": "success"}
 
 # --- Apiaries & Hives ---
@@ -853,8 +858,8 @@ async def get_all_apiaries(current_admin: dict = Depends(check_admin_role), toke
     data = []
     try:
         data = await db_select("apiaries", columns="*,farmer:farmers(*)", order_by="created_at", ascending=False, token=token)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to fetch apiaries from DB, falling back to blockchain: %s", exc)
     
     if not data:
         from app.blockchain.honey_chain import honey_blockchain
@@ -887,8 +892,8 @@ async def get_all_hives(current_admin: dict = Depends(check_admin_role), token: 
     data = []
     try:
         data = await db_select("hives", columns="*,apiary:apiaries(*),farmer:farmers(*)", order_by="created_at", ascending=False, token=token)
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to fetch hives from DB, falling back to blockchain: %s", exc)
     
     if not data:
         from app.blockchain.honey_chain import honey_blockchain
@@ -976,7 +981,8 @@ async def create_harvest_admin(
 
     result = await db_insert("harvests", data, token=token)
     if not result.get("success"):
-        raise HTTPException(status_code=500, detail=result.get("error", "Failed to create harvest"))
+        logger.error("Failed to create harvest: %s", result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to create harvest")
 
     harvest_id = (result.get("data") or [{}])[0].get("id")
     if harvest_id:
@@ -984,8 +990,8 @@ async def create_harvest_admin(
         if enriched:
             try:
                 enriched["public_batch"] = await sync_public_batch_from_harvest(enriched, token=token)
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to sync public batch for harvest %s: %s", harvest_id, exc)
             return enriched
 
     return (result.get("data") or [data])[0]
@@ -1019,14 +1025,15 @@ async def update_harvest_admin(
 
     result = await db_update("harvests", data, {"id": harvest_id}, token=token)
     if not result.get("success"):
-        raise HTTPException(status_code=500, detail=result.get("error", "Failed to update harvest"))
+        logger.error("Failed to update harvest %s: %s", harvest_id, result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to update harvest")
 
     enriched = await _get_admin_harvest_by_id(harvest_id, token)
     if enriched:
         try:
             enriched["public_batch"] = await sync_public_batch_from_harvest(enriched, token=token)
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Failed to sync public batch for updated harvest %s: %s", harvest_id, exc)
         return enriched
     return (result.get("data") or [data])[0]
 
@@ -1039,7 +1046,8 @@ async def delete_harvest_admin(
 ):
     result = await db_delete("harvests", {"id": harvest_id}, token=token)
     if not result.get("success"):
-        raise HTTPException(status_code=500, detail=result.get("error", "Failed to delete harvest"))
+        logger.error("Failed to delete harvest %s: %s", harvest_id, result.get("error"))
+        raise HTTPException(status_code=500, detail="Failed to delete harvest")
     return {"status": "success"}
 
 # --- Database Cleanup (Danger Zone) ---

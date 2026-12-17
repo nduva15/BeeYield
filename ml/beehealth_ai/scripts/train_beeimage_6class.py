@@ -15,7 +15,6 @@ from __future__ import annotations
 import csv
 from datetime import datetime, timezone
 import json
-import math
 from pathlib import Path
 import sys
 import time
@@ -47,6 +46,7 @@ CSV_LABEL_TO_KEY: Dict[str, str] = {
     "Varroa, Small Hive Beetles": "varroa_small_hive_beetles",
     "ant problems": "ant_problems",
     "few varrao, hive beetles": "few_varroa_hive_beetles",
+    "few varroa, hive beetles": "few_varroa_hive_beetles",
     "hive being robbed": "hive_being_robbed",
     "missing queen": "missing_queen",
 }
@@ -100,7 +100,8 @@ def extract_112d_features(bgr: np.ndarray) -> np.ndarray:
     feats.append(np.array([float(mag.mean()), min(1.0, lap_var * 4.0)], dtype=np.float32))
 
     vec = np.concatenate(feats).astype(np.float32)
-    assert vec.shape == (112,), f"Expected 112 dims, got {vec.shape}"
+    if vec.shape != (112,):
+        raise ValueError(f"Expected 112 dims, got {vec.shape}")
     return vec
 
 

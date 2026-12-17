@@ -14,12 +14,15 @@ from __future__ import annotations
 import base64
 from datetime import datetime, timezone
 import io
+import logging
 from pathlib import Path
 import sys
 import time
 from typing import Any, AsyncIterator, Dict, List, Optional
 import uuid
 import wave
+
+logger = logging.getLogger(__name__)
 
 from fastapi import APIRouter, Depends, File, Form, Header, HTTPException, Query, UploadFile, status
 import numpy as np
@@ -113,9 +116,10 @@ def require_authenticated_actor(
     try:
         return verify_production_bearer_token(authorization)
     except ValueError as exc:
+        logger.warning("Authentication token verification failed: %s", exc)
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail=str(exc),
+            detail="Invalid or expired authentication token",
         ) from exc
 
 

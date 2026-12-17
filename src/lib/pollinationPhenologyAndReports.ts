@@ -15,6 +15,7 @@
  * - Vicens & Bosch (2000), Environ. Entomol. 29:413-420 — Thermal/wind flight envelope
  */
 
+import { escapeHtml } from "./sanitizeHtml";
 import {
   computeFloralCompetitionFactor,
   computeScientificYieldProof,
@@ -914,25 +915,25 @@ export function exportExpertReportHtml(
   const padRows = report.spatialPlacement.pads
     .map(
       (p) =>
-        `<tr><td>Pad #${p.id}</td><td>${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}</td><td>${p.hivesAllocated}</td><td>${p.entranceBearingDeg}° (${p.entranceCompass})</td><td>${p.localSaturationPct}%</td></tr>`
+        `<tr><td>Pad #${escapeHtml(p.id)}</td><td>${escapeHtml(p.lat.toFixed(5))}, ${escapeHtml(p.lng.toFixed(5))}</td><td>${escapeHtml(p.hivesAllocated)}</td><td>${escapeHtml(p.entranceBearingDeg)}° (${escapeHtml(p.entranceCompass)})</td><td>${escapeHtml(p.localSaturationPct)}%</td></tr>`
     )
     .join("");
   const leverRows = report.improvementLevers
     .map(
       (l) =>
-        `<tr><td><strong>${l.title}</strong><br/><small>${l.scientificBasis}</small></td><td>${l.currentState} → ${l.targetState}</td><td>+${l.projectedAdditionalKg.toLocaleString()} kg</td><td>+$${l.projectedAdditionalUsd.toLocaleString()}</td></tr>`
+        `<tr><td><strong>${escapeHtml(l.title)}</strong><br/><small>${escapeHtml(l.scientificBasis)}</small></td><td>${escapeHtml(l.currentState)} → ${escapeHtml(l.targetState)}</td><td>+${escapeHtml(l.projectedAdditionalKg.toLocaleString())} kg</td><td>+$${escapeHtml(l.projectedAdditionalUsd.toLocaleString())}</td></tr>`
     )
     .join("");
   const compRows = (extras?.yieldComponents ?? [])
     .map(
       (c) =>
-        `<tr><td><strong>${c.label}</strong></td><td>${c.value}</td><td>${c.target}</td><td>${c.explanation}</td></tr>`
+        `<tr><td><strong>${escapeHtml(c.label)}</strong></td><td>${escapeHtml(c.value)}</td><td>${escapeHtml(c.target)}</td><td>${escapeHtml(c.explanation)}</td></tr>`
     )
     .join("");
   const attrRows = (extras?.attributions ?? [])
     .map(
       (a) =>
-        `<tr><td><strong>${a.driver}</strong><br/><small>${a.currentReading}</small></td><td>-${a.kgLostTotal.toLocaleString()} kg</td><td>-$${a.usdLostTotal.toLocaleString()}</td><td>${a.recoveryAction}</td></tr>`
+        `<tr><td><strong>${escapeHtml(a.driver)}</strong><br/><small>${escapeHtml(a.currentReading)}</small></td><td>-${escapeHtml(a.kgLostTotal.toLocaleString())} kg</td><td>-$${escapeHtml(a.usdLostTotal.toLocaleString())}</td><td>${escapeHtml(a.recoveryAction)}</td></tr>`
     )
     .join("");
 
@@ -940,7 +941,7 @@ export function exportExpertReportHtml(
 <html lang="en">
 <head>
 <meta charset="utf-8" />
-<title>BeeYield Expert Pollination Report — ${report.crop.name} (${report.reportId})</title>
+<title>BeeYield Expert Pollination Report — ${escapeHtml(report.crop.name)} (${escapeHtml(report.reportId)})</title>
 <style>
   body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; max-width: 960px; margin: 24px auto; padding: 0 20px; line-height: 1.5; }
   h1, h2, h3 { color: #064e3b; }
@@ -961,39 +962,39 @@ export function exportExpertReportHtml(
   <div class="header">
     <div>
       <h1 style="margin:0;">BeeYield Expert Pollination & Yield Proof Report</h1>
-      <p style="margin:4px 0 0;color:#4b5563;">${report.crop.name} (<em>${report.crop.scientificName}</em>) · ${report.context.region} · ${report.context.hectares} ha</p>
+      <p style="margin:4px 0 0;color:#4b5563;">${escapeHtml(report.crop.name)} (<em>${escapeHtml(report.crop.scientificName)}</em>) · ${escapeHtml(report.context.region)} · ${escapeHtml(report.context.hectares)} ha</p>
     </div>
     <div style="text-align:right;">
-      <div class="badge">Readiness: ${report.readinessScore}/100 · ${report.readinessGrade}</div>
-      <div style="font-size:11px;color:#6b7280;margin-top:6px;">ID: ${report.reportId}<br/>${new Date(report.generatedAtIso).toLocaleString()}</div>
+      <div class="badge">Readiness: ${escapeHtml(report.readinessScore)}/100 · ${escapeHtml(report.readinessGrade)}</div>
+      <div style="font-size:11px;color:#6b7280;margin-top:6px;">ID: ${escapeHtml(report.reportId)}<br/>${escapeHtml(new Date(report.generatedAtIso).toLocaleString())}</div>
     </div>
   </div>
 
   <div class="grid">
-    <div class="card"><div class="k">Projected Yield Lift</div><div class="v">+${report.yieldProof.yieldLiftPct}%</div><div style="font-size:11px;color:#6b7280;">95% CI: +${report.yieldProof.yieldLiftLowPct}% to +${report.yieldProof.yieldLiftHighPct}%</div></div>
-    <div class="card"><div class="k">Incremental Harvest</div><div class="v">+${report.yieldProof.totalYieldGainKg.toLocaleString()} kg</div><div style="font-size:11px;color:#6b7280;">+$${report.yieldProof.grossRevenueLiftUsd.toLocaleString()} gross</div></div>
-    <div class="card"><div class="k">Stigmatic Saturation</div><div class="v">${Math.round(report.yieldProof.stigmaticSaturation * 100)}%</div><div style="font-size:11px;color:#6b7280;">${report.yieldProof.realizedVisitsPerFlower} / ${report.crop.visitsFor95Set} visits/flw</div></div>
-    <div class="card"><div class="k">Bloom × Flight Sync</div><div class="v">${Math.round(report.phenology.syncIndex * 100)}%</div><div style="font-size:11px;color:#6b7280;">${report.phenology.overlappingBfhHours}h BFH · EPP ${report.phenology.effectivePollinationPeriodDays}d</div></div>
+    <div class="card"><div class="k">Projected Yield Lift</div><div class="v">+${escapeHtml(report.yieldProof.yieldLiftPct)}%</div><div style="font-size:11px;color:#6b7280;">95% CI: +${escapeHtml(report.yieldProof.yieldLiftLowPct)}% to +${escapeHtml(report.yieldProof.yieldLiftHighPct)}%</div></div>
+    <div class="card"><div class="k">Incremental Harvest</div><div class="v">+${escapeHtml(report.yieldProof.totalYieldGainKg.toLocaleString())} kg</div><div style="font-size:11px;color:#6b7280;">+$${escapeHtml(report.yieldProof.grossRevenueLiftUsd.toLocaleString())} gross</div></div>
+    <div class="card"><div class="k">Stigmatic Saturation</div><div class="v">${escapeHtml(Math.round(report.yieldProof.stigmaticSaturation * 100))}%</div><div style="font-size:11px;color:#6b7280;">${escapeHtml(report.yieldProof.realizedVisitsPerFlower)} / ${escapeHtml(report.crop.visitsFor95Set)} visits/flw</div></div>
+    <div class="card"><div class="k">Bloom × Flight Sync</div><div class="v">${escapeHtml(Math.round(report.phenology.syncIndex * 100))}%</div><div style="font-size:11px;color:#6b7280;">${escapeHtml(report.phenology.overlappingBfhHours)}h BFH · EPP ${escapeHtml(report.phenology.effectivePollinationPeriodDays)}d</div></div>
   </div>
 
   <h2>1. Bloom Phenology & Effective Pollination Period (EPP) Audit</h2>
   ${
     extras?.certificateId
-      ? `<div class="note" style="background:#ecfdf5;border-color:#a7f3d0;"><strong>Grower Pollination Verification Certificate (${extras.certificateId}):</strong> ${extras.complianceStatus} · Delivered <strong>${extras.deliveredBeeHoursPerHaDay} / ${extras.targetBeeHoursPerHaDay} Bee-Hours/ha/day</strong> · ${extras.colonyGrade} · Export Packout Score: <strong>${extras.qualityPackoutScore}/100</strong> · Microclimate: ${report.context.ambientTempC}°C, ${report.context.relativeHumidityPct ?? 58}% RH (VPD ${extras.vpdKpa?.toFixed(2) ?? "—"} kPa), ${report.context.surfacePressureHpa ?? 940} hPa (Δ3h ${report.context.pressureDelta3hHpa ?? 0} hPa).</div>`
+      ? `<div class="note" style="background:#ecfdf5;border-color:#a7f3d0;"><strong>Grower Pollination Verification Certificate (${escapeHtml(extras.certificateId)}):</strong> ${escapeHtml(extras.complianceStatus)} · Delivered <strong>${escapeHtml(extras.deliveredBeeHoursPerHaDay)} / ${escapeHtml(extras.targetBeeHoursPerHaDay)} Bee-Hours/ha/day</strong> · ${escapeHtml(extras.colonyGrade)} · Export Packout Score: <strong>${escapeHtml(extras.qualityPackoutScore)}/100</strong> · Microclimate: ${escapeHtml(report.context.ambientTempC)}°C, ${escapeHtml(report.context.relativeHumidityPct ?? 58)}% RH (VPD ${escapeHtml(extras.vpdKpa?.toFixed(2) ?? "—")} kPa), ${escapeHtml(report.context.surfacePressureHpa ?? 940)} hPa (Δ3h ${escapeHtml(report.context.pressureDelta3hHpa ?? 0)} hPa).</div>`
       : ""
   }
   ${
     compRows
-      ? `<h2>1B. ${report.crop.name} Commercial Yield Components & Weather/Forage Attribution</h2>
+      ? `<h2>1B. ${escapeHtml(report.crop.name)} Commercial Yield Components & Weather/Forage Attribution</h2>
   <table><thead><tr><th>Commercial Component</th><th>Realized</th><th>Target</th><th>Physiological Basis</th></tr></thead><tbody>${compRows}</tbody></table>
   <table><thead><tr><th>Weather / Forage Driver</th><th>Loss (kg)</th><th>Loss (USD)</th><th>Crop-Specific Recovery Action</th></tr></thead><tbody>${attrRows}</tbody></table>`
       : ""
   }
-  <p><strong>Current Stage:</strong> ${report.phenology.stageMeta.code} (${report.phenology.stageMeta.label}) · <strong>Daily GDD:</strong> ${report.phenology.dailyGdd} °C·d (T<sub>base</sub> ${report.phenology.phenology.baseTempC}°C) · <strong>EPP:</strong> ${report.phenology.effectivePollinationPeriodDays} days (Ovule ${report.phenology.ovuleLongevityDays}d − Pollen tube ${report.phenology.pollenTubeDays}d).</p>
-  <div class="note"><strong>Agronomic Prescription:</strong> ${report.phenology.prescription}</div>
+  <p><strong>Current Stage:</strong> ${escapeHtml(report.phenology.stageMeta.code)} (${escapeHtml(report.phenology.stageMeta.label)}) · <strong>Daily GDD:</strong> ${escapeHtml(report.phenology.dailyGdd)} °C·d (T<sub>base</sub> ${escapeHtml(report.phenology.phenology.baseTempC)}°C) · <strong>EPP:</strong> ${escapeHtml(report.phenology.effectivePollinationPeriodDays)} days (Ovule ${escapeHtml(report.phenology.ovuleLongevityDays)}d − Pollen tube ${escapeHtml(report.phenology.pollenTubeDays)}d).</p>
+  <div class="note"><strong>Agronomic Prescription:</strong> ${escapeHtml(report.phenology.prescription)}</div>
 
   <h2>2. CEBA AI Anisotropic Forage-Pattern Placement Plan</h2>
-  <p><strong>Spatial Coverage:</strong> ${report.spatialPlacement.meanFieldSaturationPct}% mean saturation · <strong>Cold Spots (&lt;75%):</strong> ${report.spatialPlacement.coldSpotPct}% · <strong>Effective Decay λ<sub>eff</sub>:</strong> ${report.spatialPlacement.effectiveDecayLambdaM} m · <strong>Wind:</strong> ${report.context.windKmh} km/h from ${report.context.windFromDeg}°.</p>
+  <p><strong>Spatial Coverage:</strong> ${escapeHtml(report.spatialPlacement.meanFieldSaturationPct)}% mean saturation · <strong>Cold Spots (&lt;75%):</strong> ${escapeHtml(report.spatialPlacement.coldSpotPct)}% · <strong>Effective Decay λ<sub>eff</sub>:</strong> ${escapeHtml(report.spatialPlacement.effectiveDecayLambdaM)} m · <strong>Wind:</strong> ${escapeHtml(report.context.windKmh)} km/h from ${escapeHtml(report.context.windFromDeg)}°.</p>
   <table>
     <thead><tr><th>Pad</th><th>GPS Coordinates</th><th>Hives</th><th>Entrance Bearing</th><th>Local Saturation</th></tr></thead>
     <tbody>${padRows}</tbody>
@@ -1006,7 +1007,7 @@ export function exportExpertReportHtml(
   </table>
 
   <h2>4. Peer-Reviewed Scientific Citations</h2>
-  <ul style="font-size:12px;color:#374151;">${report.citations.map((c) => `<li>${c}</li>`).join("")}</ul>
+  <ul style="font-size:12px;color:#374151;">${report.citations.map((c) => `<li>${escapeHtml(c)}</li>`).join("")}</ul>
 </body>
 </html>`;
 }

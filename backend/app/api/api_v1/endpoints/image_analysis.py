@@ -102,7 +102,8 @@ async def analyze_image(
             analysis_type=analysis_type,
         )
         if analysis_result.get("error"):
-            raise HTTPException(status_code=422, detail=str(analysis_result["error"]))
+            logger.warning("Image analysis rejected uploaded file: %s", analysis_result["error"])
+            raise HTTPException(status_code=422, detail="Invalid or unreadable image file.")
 
         # Upload original image to Supabase Storage
         supabase = get_supabase()

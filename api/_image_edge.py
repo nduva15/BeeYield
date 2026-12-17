@@ -1232,16 +1232,18 @@ def _build_analysis_response(
         }
 
     # Truthful failure payload (returned with HTTP 503 — never HTTP 200 completed)
+    if fallback_error:
+        logger.warning("Vision screening backend failed (analysis_id=%s): %s", analysis_id, fallback_error)
     advisory_recs = (
         [
-            f"Vision screening backend failed ({fallback_error}).",
-            "Check Vercel Function logs, confirm GEMINI_API_KEY / ANTHROPIC_API_KEY quota & billing, or configure ML_API_URL.",
+            "Vision screening backend is temporarily unavailable.",
+            "Retry shortly or verify deployment vision backend configuration.",
             "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
         ]
         if fallback_error
         else [
-            "No vision inference backend (ML_API_URL, ROBOFLOW_API_KEY, GEMINI_API_KEY, or ANTHROPIC_API_KEY) is configured in this deployment.",
-            "Configure one of these credentials in Vercel Environment Variables and redeploy to enable live visual bee/Varroa screening.",
+            "No vision inference backend is configured in this deployment.",
+            "Configure a vision inference backend in deployment settings and redeploy to enable live visual bee/Varroa screening.",
             "In the field, confirm Varroa load with a 300-bee alcohol/sugar-roll wash (action threshold >=2-3% phoretic mites; COLOSS BEEBOOK).",
         ]
     )
@@ -1249,7 +1251,11 @@ def _build_analysis_response(
         "success": False,
         "analysis_id": analysis_id,
         "status": "failed",
-        "detail": fallback_error or "Vision screening backend is not configured or unavailable.",
+        "detail": (
+            "Vision screening backend is temporarily unavailable."
+            if fallback_error
+            else "Vision screening backend is not configured or unavailable."
+        ),
         "results": {
             "bee_count": 0,
             "varroa_count": 0,
@@ -1523,6 +1529,8 @@ def register_image_edge_routes(app: FastAPI) -> None:
         # Truthful HTTP 503 when no inference backend succeeded (never HTTP 200 completed)
         if not response_payload.get("success"):
             return JSONResponse(status_code=503, content=response_payload, headers=cors)
+        if combined_err:
+            logger.warning("Partial vision screening backend error (analysis_id=%s): %s", response_payload.get("analysis_id"), combined_err)
 
         if rf_annotated_url:
             response_payload["annotated_image_url"] = rf_annotated_url
@@ -1633,10 +1641,16 @@ def register_image_edge_routes(app: FastAPI) -> None:
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
         if not isinstance(parsed, dict):
+            if gemini_err:
+                logger.warning("Crop classification vision backend failed: %s", gemini_err)
             return JSONResponse(
                 status_code=503,
                 content={
-                    "detail": gemini_err or "Crop classification backend is unavailable or not configured.",
+                    "detail": (
+                        "Vision screening backend is temporarily unavailable."
+                        if gemini_err
+                        else "Crop classification backend is unavailable or not configured."
+                    ),
                     "processing_time_ms": elapsed_ms,
                 },
                 headers=cors,

@@ -11,9 +11,11 @@ Covers:
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -271,6 +273,8 @@ def test_static_repository_security_scan() -> None:
     for match in re.finditer(r"dangerouslySetInnerHTML\s*=\s*\{\{\s*__html:\s*([^}]+)\}\}", careers_text):
         assert "sanitizeHtml(" in match.group(1), f"Unsanitized dangerouslySetInnerHTML in Careers.tsx: {match.group(0)}"
 
+    _assert_no_unsafe_dangerously_set_inner_html()
+
     beeyield_service_path = REPO_ROOT / "src" / "services" / "beeyieldService.ts"
     service_text = beeyield_service_path.read_text(encoding="utf-8")
     assert not re.search(
@@ -284,103 +288,513 @@ def test_static_repository_security_scan() -> None:
             )
 
 
+_REGEX_PRECEDERS = frozenset("(=,:[!&|?;{}~^+-*%")
+_REGEX_KEYWORDS = frozenset(
+    {
+        "return",
+        "throw",
+        "case",
+        "else",
+        "do",
+        "typeof",
+        "void",
+        "delete",
+        "in",
+        "instanceof",
+        "new",
+        "await",
+        "yield",
+        "export",
+        "default",
+    }
+)
+_JS_SCAN_EXTS = {".ts", ".tsx", ".js", ".jsx"}
+_PRINT_PREVIEW_ALLOWED_FILES = frozenset(
+    {
+        "src/lib/pollinationCertificate.ts",
+        "src/pages/pollination/PollinationReports.tsx",
+    }
+)
+_KNOWN_SAFE_DANGEROUS_HTML_FILES = frozenset({"src/components/ui/chart.tsx"})
+
+
+def _can_start_regex(prev_kind: str | None, prev_text: str) -> bool:
+    if prev_kind is None:
+        return True
+    if prev_kind == "punct" and (prev_text in _REGEX_PRECEDERS or prev_text == "=>"):
+        return True
+    if prev_kind == "ident" and prev_text in _REGEX_KEYWORDS:
+        return True
+    return False
+
+
+def _skip_quoted_string(text: str, idx: int) -> int:
+    quote = text[idx]
+    j = idx + 1
+    while j < len(text):
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == quote:
+            return j + 1
+        j += 1
+    return j
+
+
+def _skip_regex_literal(text: str, idx: int) -> int:
+    j = idx + 1
+    in_class = False
+    while j < len(text):
+        ch = text[j]
+        if ch in ("\n", "\r"):
+            return idx + 1
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "[":
+            in_class = True
+        elif ch == "]":
+            in_class = False
+        elif ch == "/" and not in_class:
+            j += 1
+            while j < len(text) and text[j].isalpha():
+                j += 1
+            return j
+        j += 1
+    return j
+
+
+def _skip_template_literal(text: str, idx: int) -> int:
+    j = idx + 1
+    while j < len(text):
+        ch = text[j]
+        if ch == "\\":
+            j += 2
+            continue
+        if ch == "`":
+            return j + 1
+        if ch == "$" and j + 1 < len(text) and text[j + 1] == "{":
+            j = _scan_balanced_block(text, j + 2, "{", "}")
+            continue
+        j += 1
+    return j
+
+
+def _step_js_non_code(
+    text: str, idx: int, prev_kind: str | None, prev_text: str
+) -> tuple[int, str | None, str, bool]:
+    """Advance past JS/TS whitespace, comments, strings, templates, or regex literals."""
+    ch = text[idx]
+    if ch.isspace():
+        j = idx + 1
+        while j < len(text) and text[j].isspace():
+            j += 1
+        return j, prev_kind, prev_text, False
+
+    if ch == "/" and idx + 1 < len(text):
+        nxt = text[idx + 1]
+        if nxt == "/":
+            nl = text.find("\n", idx + 2)
+            return (len(text) if nl == -1 else nl + 1), prev_kind, prev_text, True
+        if nxt == "*":
+            end = text.find("*/", idx + 2)
+            return (len(text) if end == -1 else end + 2), prev_kind, prev_text, True
+        if _can_start_regex(prev_kind, prev_text):
+            return _skip_regex_literal(text, idx), "regex", "/", False
+
+    if ch in ("'", '"'):
+        return _skip_quoted_string(text, idx), "string", ch, False
+
+    if ch == "`":
+        return _skip_template_literal(text, idx), "string", "`", False
+
+    return idx, prev_kind, prev_text, False
+
+
+def _read_js_token(text: str, idx: int) -> tuple[int, str, str]:
+    ch = text[idx]
+    if ch == "=" and idx + 1 < len(text) and text[idx + 1] == ">":
+        return idx + 2, "punct", "=>"
+    if ch.isalpha() or ch in ("_", "$"):
+        j = idx + 1
+        while j < len(text) and (text[j].isalnum() or text[j] in ("_", "$")):
+            j += 1
+        return j, "ident", text[idx:j]
+    if ch.isdigit():
+        j = idx + 1
+        while j < len(text) and (text[j].isalnum() or text[j] in ("_", ".")):
+            j += 1
+        return j, "number", text[idx:j]
+    if ch in (")", "]"):
+        return idx + 1, "close", ch
+    return idx + 1, "punct", ch
+
+
+def _skip_ws_and_comments(text: str, idx: int) -> int:
+    while idx < len(text):
+        if text[idx].isspace():
+            idx += 1
+        elif text.startswith("//", idx):
+            nl = text.find("\n", idx + 2)
+            idx = len(text) if nl == -1 else nl + 1
+        elif text.startswith("/*", idx):
+            end = text.find("*/", idx + 2)
+            idx = len(text) if end == -1 else end + 2
+        else:
+            break
+    return idx
+
+
+def _scan_balanced_block(text: str, idx: int, open_ch: str, close_ch: str) -> int:
+    """Scan from just after `open_ch` until the matching `close_ch`, skipping non-code tokens."""
+    depth = 1
+    prev_kind: str | None = "punct"
+    prev_text = open_ch
+    while idx < len(text) and depth > 0:
+        next_idx, pk, pt, _ = _step_js_non_code(text, idx, prev_kind, prev_text)
+        if next_idx != idx:
+            idx, prev_kind, prev_text = next_idx, pk, pt
+            continue
+        ch = text[idx]
+        if ch == open_ch:
+            depth += 1
+            idx += 1
+            prev_kind, prev_text = "punct", open_ch
+        elif ch == close_ch:
+            depth -= 1
+            idx += 1
+            prev_kind, prev_text = "close", close_ch
+            if depth == 0:
+                return idx
+        else:
+            idx, prev_kind, prev_text = _read_js_token(text, idx)
+    return idx
+
+
 def _extract_window_open_calls(text: str) -> list[list[str]]:
     """Return top-level argument lists for every `window.open(...)` call in `text`."""
     calls: list[list[str]] = []
-    for match in re.finditer(r"\bwindow\.open\s*\(", text):
-        idx = match.end()
-        depth = 1
-        quote: str | None = None
-        escaped = False
-        arg_start = idx
-        args: list[str] = []
+    idx = 0
+    prev_kind: str | None = None
+    prev_text = ""
 
-        while idx < len(text) and depth > 0:
-            ch = text[idx]
-            if quote is not None:
-                if escaped:
-                    escaped = False
-                elif ch == "\\":
-                    escaped = True
-                elif ch == quote:
-                    quote = None
-                elif quote == "`" and ch == "$" and idx + 1 < len(text) and text[idx + 1] == "{":
-                    brace_depth = 1
-                    idx += 2
-                    inner_quote: str | None = None
-                    inner_escaped = False
-                    while idx < len(text) and brace_depth > 0:
-                        ich = text[idx]
-                        if inner_quote is not None:
-                            if inner_escaped:
-                                inner_escaped = False
-                            elif ich == "\\":
-                                inner_escaped = True
-                            elif ich == inner_quote:
-                                inner_quote = None
-                        else:
-                            if ich in ("'", '"', "`"):
-                                inner_quote = ich
-                            elif ich == "{":
-                                brace_depth += 1
-                            elif ich == "}":
-                                brace_depth -= 1
-                        idx += 1
-                    continue
-            else:
-                if ch in ("'", '"', "`"):
-                    quote = ch
-                elif ch == "(":
-                    depth += 1
-                elif ch == ")":
-                    depth -= 1
-                    if depth == 0:
-                        args.append(text[arg_start:idx].strip())
-                        break
-                elif ch == "," and depth == 1:
-                    args.append(text[arg_start:idx].strip())
-                    arg_start = idx + 1
-            idx += 1
+    while idx < len(text):
+        next_idx, pk, pt, _ = _step_js_non_code(text, idx, prev_kind, prev_text)
+        if next_idx != idx:
+            idx, prev_kind, prev_text = next_idx, pk, pt
+            continue
 
-        if depth == 0:
-            calls.append(args)
+        end_idx, tok_kind, tok_text = _read_js_token(text, idx)
+        if tok_kind == "ident" and tok_text == "window":
+            p = _skip_ws_and_comments(text, end_idx)
+            if p < len(text) and text[p] == ".":
+                p = _skip_ws_and_comments(text, p + 1)
+                if p < len(text) and (text[p].isalpha() or text[p] in ("_", "$")):
+                    open_end, open_kind, open_tok = _read_js_token(text, p)
+                    if open_kind == "ident" and open_tok == "open":
+                        p = _skip_ws_and_comments(text, open_end)
+                        if p < len(text) and text[p] == "(":
+                            p += 1
+                            depth = 1
+                            buf: list[str] = []
+                            args: list[str] = []
+                            ap_kind: str | None = "punct"
+                            ap_text = "("
+
+                            while p < len(text) and depth > 0:
+                                np, npk, npt, is_comment = _step_js_non_code(text, p, ap_kind, ap_text)
+                                if np != p:
+                                    if not is_comment:
+                                        buf.append(text[p:np])
+                                    p, ap_kind, ap_text = np, npk, npt
+                                    continue
+
+                                ach = text[p]
+                                if ach == "(":
+                                    depth += 1
+                                    buf.append(ach)
+                                    p += 1
+                                    ap_kind, ap_text = "punct", "("
+                                elif ach == ")":
+                                    depth -= 1
+                                    if depth == 0:
+                                        last_arg = "".join(buf).strip()
+                                        if last_arg:
+                                            args.append(last_arg)
+                                        p += 1
+                                        break
+                                    buf.append(ach)
+                                    p += 1
+                                    ap_kind, ap_text = "close", ")"
+                                elif ach == "," and depth == 1:
+                                    args.append("".join(buf).strip())
+                                    buf.clear()
+                                    p += 1
+                                    ap_kind, ap_text = "punct", ","
+                                else:
+                                    ep, ek, et = _read_js_token(text, p)
+                                    buf.append(text[p:ep])
+                                    p, ap_kind, ap_text = ep, ek, et
+
+                            if depth == 0:
+                                calls.append(args)
+                                idx, prev_kind, prev_text = p, "close", ")"
+                                continue
+
+        idx, prev_kind, prev_text = end_idx, tok_kind, tok_text
+
     return calls
 
 
+def _extract_html_value_from_object(obj_body: str) -> str | None:
+    """Extract the `__html` property value expression from an object literal body."""
+    idx = 0
+    prev_kind: str | None = "punct"
+    prev_text = "{"
+    brace_depth = 0
+    paren_depth = 0
+    bracket_depth = 0
+
+    while idx < len(obj_body):
+        next_idx, pk, pt, _ = _step_js_non_code(obj_body, idx, prev_kind, prev_text)
+        if next_idx != idx:
+            idx, prev_kind, prev_text = next_idx, pk, pt
+            continue
+
+        end_idx, tok_kind, tok_text = _read_js_token(obj_body, idx)
+        if brace_depth == 0 and paren_depth == 0 and bracket_depth == 0:
+            if tok_kind == "ident" and tok_text == "__html":
+                p = _skip_ws_and_comments(obj_body, end_idx)
+                if p < len(obj_body) and obj_body[p] == ":":
+                    val_start = _skip_ws_and_comments(obj_body, p + 1)
+                    q = val_start
+                    vp_kind: str | None = "punct"
+                    vp_text = ":"
+                    b_d = p_d = k_d = 0
+                    while q < len(obj_body):
+                        nq, npk, npt, _ = _step_js_non_code(obj_body, q, vp_kind, vp_text)
+                        if nq != q:
+                            q, vp_kind, vp_text = nq, npk, npt
+                            continue
+                        ch = obj_body[q]
+                        if ch == "{":
+                            b_d += 1
+                        elif ch == "}":
+                            b_d = max(0, b_d - 1)
+                        elif ch == "(":
+                            p_d += 1
+                        elif ch == ")":
+                            p_d = max(0, p_d - 1)
+                        elif ch == "[":
+                            k_d += 1
+                        elif ch == "]":
+                            k_d = max(0, k_d - 1)
+                        elif ch == "," and b_d == 0 and p_d == 0 and k_d == 0:
+                            break
+                        eq, ek, et = _read_js_token(obj_body, q)
+                        q, vp_kind, vp_text = eq, ek, et
+                    return obj_body[val_start:q].strip()
+
+        if tok_text == "{":
+            brace_depth += 1
+        elif tok_text == "}":
+            brace_depth = max(0, brace_depth - 1)
+        elif tok_text == "(":
+            paren_depth += 1
+        elif tok_text == ")":
+            paren_depth = max(0, paren_depth - 1)
+        elif tok_text == "[":
+            bracket_depth += 1
+        elif tok_text == "]":
+            bracket_depth = max(0, bracket_depth - 1)
+        idx, prev_kind, prev_text = end_idx, tok_kind, tok_text
+
+    return None
+
+
+def _extract_dangerously_set_inner_html_exprs(text: str) -> list[str]:
+    """Balance-aware extractor for every `dangerouslySetInnerHTML={...}` expression in `text`."""
+    exprs: list[str] = []
+    idx = 0
+    prev_kind: str | None = None
+    prev_text = ""
+
+    while idx < len(text):
+        next_idx, pk, pt, _ = _step_js_non_code(text, idx, prev_kind, prev_text)
+        if next_idx != idx:
+            idx, prev_kind, prev_text = next_idx, pk, pt
+            continue
+
+        end_idx, tok_kind, tok_text = _read_js_token(text, idx)
+        if tok_kind == "ident" and tok_text == "dangerouslySetInnerHTML":
+            p = _skip_ws_and_comments(text, end_idx)
+            if p < len(text) and text[p] == "=":
+                p = _skip_ws_and_comments(text, p + 1)
+                if p < len(text) and text[p] == "{":
+                    outer_end = _scan_balanced_block(text, p + 1, "{", "}")
+                    jsx_inner = text[p + 1 : outer_end - 1]
+                    inner_pos = _skip_ws_and_comments(jsx_inner, 0)
+                    if inner_pos < len(jsx_inner) and jsx_inner[inner_pos] == "{":
+                        obj_end = _scan_balanced_block(jsx_inner, inner_pos + 1, "{", "}")
+                        obj_body = jsx_inner[inner_pos + 1 : obj_end - 1]
+                        html_val = _extract_html_value_from_object(obj_body)
+                        exprs.append(html_val if html_val is not None else jsx_inner.strip())
+                    else:
+                        exprs.append(jsx_inner.strip())
+                    idx, prev_kind, prev_text = outer_end, "close", "}"
+                    continue
+
+        idx, prev_kind, prev_text = end_idx, tok_kind, tok_text
+
+    return exprs
+
+
+def _extract_js_function_body(text: str, func_name: str) -> str:
+    """Return the braced body of `function <func_name>(...) { ... }`."""
+    match = re.search(rf"\bfunction\s+{re.escape(func_name)}\s*\(", text)
+    assert match, f"Expected function '{func_name}' to exist"
+    paren_end = _scan_balanced_block(text, match.end(), "(", ")")
+    brace_pos = _skip_ws_and_comments(text, paren_end)
+    assert brace_pos < len(text) and text[brace_pos] == "{", (
+        f"Expected '{{' opening body for function '{func_name}'"
+    )
+    brace_end = _scan_balanced_block(text, brace_pos + 1, "{", "}")
+    return text[brace_pos:brace_end]
+
+
+def _assert_no_unsafe_dangerously_set_inner_html() -> None:
+    src_dir = REPO_ROOT / "src"
+    violations: list[str] = []
+    for file_path in sorted(src_dir.rglob("*")):
+        if not file_path.is_file() or file_path.suffix.lower() not in _JS_SCAN_EXTS:
+            continue
+        rel_path = file_path.relative_to(REPO_ROOT).as_posix()
+        if rel_path in _KNOWN_SAFE_DANGEROUS_HTML_FILES:
+            continue
+        text = file_path.read_text(encoding="utf-8", errors="ignore")
+        for expr in _extract_dangerously_set_inner_html_exprs(text):
+            if not re.search(r"\bsanitizeHtml\s*\(", expr) or "sanitizeHtml" not in text:
+                violations.append(f"{rel_path}: dangerouslySetInnerHTML={{ __html: {expr} }}")
+
+    assert violations == [], (
+        "All dangerouslySetInnerHTML usages in src/ must wrap HTML in sanitizeHtml(): "
+        f"{violations}"
+    )
+
+
+def test_extract_window_open_calls_parser_edge_cases() -> None:
+    sample = """
+    // window.open("https://commented.example.com", "_blank")
+    /* window.open("https://block-comment.example.com") */
+    const re = /['")]/;
+    const single = window.open("https://one-arg.example.com");
+    const zero = window.open();
+    const zeroWithComment = window.open(/* nothing */);
+    const tpl = window.open(`/trace/${`a${`b`}`}`, `_BLANK`, 'noopener,noreferrer');
+    function f() { return /['")]/; }
+    """
+    calls = _extract_window_open_calls(sample)
+    assert calls == [
+        ['"https://one-arg.example.com"'],
+        [],
+        [],
+        ['`/trace/${`a${`b`}`}`', "`_BLANK`", "'noopener,noreferrer'"],
+    ]
+
+
+def test_extract_dangerously_set_inner_html_exprs_balanced_braces() -> None:
+    sample = """
+    // <div dangerouslySetInnerHTML={{ __html: raw }} />
+    const a = <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.html || { a: "}" }.a) }} />;
+    const b = <div dangerouslySetInnerHTML={{ __html: `<span>${x}</span>` }} />;
+    """
+    exprs = _extract_dangerously_set_inner_html_exprs(sample)
+    assert exprs == [
+        'sanitizeHtml(item.html || { a: "}" }.a)',
+        "`<span>${x}</span>`",
+    ]
+
+
 def test_harvest_export_no_hardcoded_farmer_name() -> None:
-    """Ensure harvest export never hardcodes a static farmer name."""
+    """Ensure harvest export and ApiariesPage certificates/cards never hardcode static farmer/yield data."""
     export_path = REPO_ROOT / "src" / "lib" / "harvest-export.ts"
     text = export_path.read_text(encoding="utf-8")
     assert not re.search(r"timothy\s+nduva", text, re.IGNORECASE), (
         "src/lib/harvest-export.ts must not hardcode 'Timothy Nduva' as a static farmer name"
     )
 
+    apiaries_path = REPO_ROOT / "src" / "components" / "ApiariesPage.tsx"
+    apiaries_text = apiaries_path.read_text(encoding="utf-8")
+    assert "843.0 kg KEBS Certified" not in apiaries_text, (
+        "ApiariesPage.tsx must not hardcode '843.0 kg KEBS Certified'"
+    )
+
+    batch_cert_body = _extract_js_function_body(apiaries_text, "downloadBatchCert")
+    assert not re.search(r"timothy\s+nduva", batch_cert_body, re.IGNORECASE), (
+        "ApiariesPage.tsx downloadBatchCert must not hardcode 'Timothy Nduva'"
+    )
+
+    harvest_cert_body = _extract_js_function_body(apiaries_text, "downloadHarvestCert")
+    assert not re.search(r"timothy\s+nduva", harvest_cert_body, re.IGNORECASE), (
+        "ApiariesPage.tsx downloadHarvestCert must not hardcode 'Timothy Nduva'"
+    )
+    assert "843.0 kg" not in harvest_cert_body, (
+        "ApiariesPage.tsx downloadHarvestCert must not hardcode '843.0 kg'"
+    )
+
+    assert not re.search(
+        r"Acres\s*·\s*Lead Beekeeper:\s*Timothy\s+Nduva",
+        apiaries_text,
+        re.IGNORECASE,
+    ), "ApiariesPage.tsx apiary card footer must not hardcode 'Lead Beekeeper: Timothy Nduva'"
+
 
 def test_window_open_blank_uses_noopener_and_careers_sanitizes_html() -> None:
-    """Prevent reverse tabnabbing on `_blank` popups and ensure Careers.tsx sanitizes HTML."""
+    """Prevent reverse tabnabbing across all of src/ and verify XSS/escaping hardening."""
     violations: list[str] = []
-    target_dirs = (
-        REPO_ROOT / "src" / "components" / "admin",
-        REPO_ROOT / "src" / "components" / "beeyield",
-    )
-    for base_dir in target_dirs:
-        if not base_dir.exists():
+    src_dir = REPO_ROOT / "src"
+    for file_path in sorted(src_dir.rglob("*")):
+        if not file_path.is_file() or file_path.suffix.lower() not in _JS_SCAN_EXTS:
             continue
-        for file_path in sorted(base_dir.rglob("*")):
-            if not file_path.is_file() or file_path.suffix.lower() not in {".ts", ".tsx", ".js", ".jsx"}:
+        rel_path = file_path.relative_to(REPO_ROOT).as_posix()
+        text = file_path.read_text(encoding="utf-8", errors="ignore")
+        has_opener_null = bool(re.search(r"\.opener\s*=\s*null\b", text))
+
+        for args in _extract_window_open_calls(text):
+            if not args:
                 continue
-            text = file_path.read_text(encoding="utf-8")
-            for args in _extract_window_open_calls(text):
-                if len(args) >= 2 and re.fullmatch(r"""['"]_blank['"]""", args[1]):
-                    features = args[2].lower() if len(args) >= 3 else ""
-                    if "noopener" not in features:
-                        rel_path = file_path.relative_to(REPO_ROOT).as_posix()
-                        violations.append(f"{rel_path}: window.open({', '.join(args)})")
+            if rel_path in _PRINT_PREVIEW_ALLOWED_FILES and has_opener_null:
+                continue
+            if len(args) == 1:
+                violations.append(f"{rel_path}: 1-arg window.open({args[0]})")
+            elif len(args) >= 2 and re.fullmatch(r"""(['"`])_blank\1""", args[1].strip(), re.IGNORECASE):
+                features = args[2].lower() if len(args) >= 3 else ""
+                if "noopener" not in features:
+                    violations.append(f"{rel_path}: window.open({', '.join(args)})")
 
     assert violations == [], (
-        "Every window.open(..., '_blank') in admin/beeyield components must pass 'noopener': "
-        f"{violations}"
+        "Every 1-arg or '_blank' window.open() call in src/ must pass 'noopener' "
+        f"(or explicitly sever win.opener = null in approved print helpers): {violations}"
     )
+
+    # Assert approved print-preview helpers sever opener and escape interpolated HTML
+    for rel_preview in sorted(_PRINT_PREVIEW_ALLOWED_FILES):
+        preview_text = (REPO_ROOT / rel_preview).read_text(encoding="utf-8")
+        assert re.search(r"\.opener\s*=\s*null\b", preview_text), (
+            f"{rel_preview} must explicitly set win.opener = null on print preview windows"
+        )
+
+    for rel_escape_file in (
+        "src/lib/pollinationCertificate.ts",
+        "src/lib/pollinationPhenologyAndReports.ts",
+    ):
+        escape_text = (REPO_ROOT / rel_escape_file).read_text(encoding="utf-8")
+        assert "escapeHtml(" in escape_text, (
+            f"{rel_escape_file} must sanitize interpolated HTML fields with escapeHtml("
+        )
+
+    _assert_no_unsafe_dangerously_set_inner_html()
 
     careers_path = REPO_ROOT / "src" / "pages" / "Careers.tsx"
     careers_text = careers_path.read_text(encoding="utf-8")
@@ -388,12 +802,83 @@ def test_window_open_blank_uses_noopener_and_careers_sanitizes_html() -> None:
         r"""import\s*\{[^}]*\bsanitizeHtml\b[^}]*\}\s*from\s*["']@/lib/sanitizeHtml["']""",
         careers_text,
     ), "Careers.tsx must import sanitizeHtml from '@/lib/sanitizeHtml'"
-    html_usages = list(re.finditer(r"dangerouslySetInnerHTML\s*=\s*\{\{\s*__html:\s*([^}]+)\}\}", careers_text))
+    html_usages = _extract_dangerously_set_inner_html_exprs(careers_text)
     assert html_usages, "Expected dangerouslySetInnerHTML usage check in Careers.tsx"
-    for usage in html_usages:
-        assert "sanitizeHtml(" in usage.group(1), (
-            f"Unsanitized dangerouslySetInnerHTML in Careers.tsx: {usage.group(0)}"
+    for expr in html_usages:
+        assert "sanitizeHtml(" in expr, (
+            f"Unsanitized dangerouslySetInnerHTML in Careers.tsx: {expr}"
         )
+
+
+def test_sanitize_html_strips_style_and_checks_target_case_insensitively() -> None:
+    """Verify sanitizeHtml.ts strips style attributes and normalizes target case."""
+    sanitize_path = REPO_ROOT / "src" / "lib" / "sanitizeHtml.ts"
+    text = sanitize_path.read_text(encoding="utf-8")
+
+    tree_body = _extract_js_function_body(text, "sanitizeElementTree")
+    fallback_body = _extract_js_function_body(text, "sanitizeHtmlFallback")
+
+    assert re.search(r"""["']style["']""", tree_body), (
+        "sanitizeElementTree in sanitizeHtml.ts must strip 'style' attributes"
+    )
+    assert re.search(r"""\bstyle\b""", fallback_body), (
+        "sanitizeHtmlFallback in sanitizeHtml.ts must strip 'style' attributes"
+    )
+    assert re.search(
+        r"""getAttribute\(\s*["']target["']\s*\)[^\n;]*\.toLowerCase\s*\(""",
+        tree_body,
+    ), "sanitizeElementTree in sanitizeHtml.ts must check target attribute case-insensitively with toLowerCase()"
+
+
+def test_protected_endpoints_require_authentication() -> None:
+    """Verify all newly hardened mutation/report/registry endpoints enforce JWT auth."""
+    client = TestClient(app)
+
+    assert client.post(
+        "/api/v1/sensors/H26110038001/telemetry",
+        json={"temperature_c": 34.5},
+    ).status_code == 401
+
+    assert client.post(
+        "/api/v1/reports/generate",
+        json={"type": "season", "file_format": "PDF"},
+    ).status_code == 401
+    assert client.get("/api/v1/reports").status_code == 401
+
+    assert client.post("/api/v1/shop/wishlist/prod-1").status_code == 401
+    assert client.delete("/api/v1/shop/wishlist/prod-1").status_code == 401
+
+    assert client.post(
+        "/api/v1/meters/devices",
+        json={"building_id": "b1", "meter_type": "Water", "meter_number": "M-1"},
+    ).status_code in (401, 403)
+
+    assert client.post(
+        "/api/v1/blog/posts",
+        json={"title": "Test", "excerpt": "Test", "content": "Test", "category": "bees"},
+    ).status_code in (401, 403)
+
+    assert client.post(
+        "/api/v1/traceability/sensors",
+        json={
+            "hive_id": "h1",
+            "temperature_celsius": 34.5,
+            "humidity_percent": 55.0,
+            "weight_kg": 22.0,
+            "sound_level_db": 45.0,
+            "battery_level": 90.0,
+        },
+    ).status_code in (401, 403)
+
+    assert client.patch(
+        "/api/v1/beeyield/infrastructure-registry/H26110038001",
+        json={"status": "active"},
+    ).status_code in (401, 403)
+
+    assert client.post(
+        "/api/v1/ai/generate-blurb",
+        json={"floral_type": "Acacia", "location": "Kenya", "harvest_year": "2026"},
+    ).status_code in (401, 403)
 
 
 def test_sensors_endpoint_no_synthetic_h261_branch() -> None:
@@ -408,13 +893,23 @@ def test_sensors_endpoint_no_synthetic_h261_branch() -> None:
     )
 
 
+def _resolve_ruff_cmd() -> list[str]:
+    """Resolve ruff via active Python module when installed, else PATH binary."""
+    if importlib.util.find_spec("ruff") is not None:
+        return [sys.executable, "-m", "ruff"]
+    ruff_bin = shutil.which("ruff")
+    if ruff_bin:
+        return [ruff_bin]
+    raise AssertionError(
+        "ruff is not installed as a Python module in this interpreter and was not found on PATH"
+    )
+
+
 def test_ruff_critical_bug_and_security_gate() -> None:
     """Run Ruff critical bug and security checks across api/ and backend/app."""
     result = subprocess.run(
         [
-            sys.executable,
-            "-m",
-            "ruff",
+            *_resolve_ruff_cmd(),
             "check",
             "api",
             "backend/app",

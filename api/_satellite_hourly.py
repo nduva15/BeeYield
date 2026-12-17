@@ -24,6 +24,7 @@ from __future__ import annotations
 from concurrent.futures import ThreadPoolExecutor
 import hmac
 import json
+import logging
 import math
 import os
 import time
@@ -43,6 +44,8 @@ try:
 except ImportError:
     from _admin_beeyield import _auth_project_candidates, _is_admin_user_payload, _require_admin_user  # type: ignore # noqa: E402
     from _security_guards import strict_cors_headers  # type: ignore # noqa: E402
+
+logger = logging.getLogger(__name__)
 
 
 async def _verify_bearer_user(request: Request) -> Optional[Dict[str, Any]]:
@@ -1448,8 +1451,8 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     rows = json.loads(resp.read().decode("utf-8"))
                     if isinstance(rows, list):
                         daily_reports = rows
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to fetch user_daily_reports from Supabase for user_id=%s date=%s: %s", uid, target_date, exc)
             try:
                 req2 = urllib.request.Request(
                     f"{sb_url}/rest/v1/user_hourly_hive_datapoints?user_id=eq.{q_uid}&report_date=eq.{q_date}&select=hive_name,observed_hour,temp_c,humidity_pct,wind_10m_kph,precip_mm,soil_moisture_3_to_9,ndvi_forage_1500m,flight_verdict,plain_advice&order=observed_hour.asc&limit=48",
@@ -1459,8 +1462,8 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
                     hrows = json.loads(resp2.read().decode("utf-8"))
                     if isinstance(hrows, list):
                         hourly_samples = hrows
-            except Exception:
-                pass
+            except Exception as exc:
+                logger.warning("Failed to fetch user_hourly_hive_datapoints from Supabase for user_id=%s date=%s: %s", uid, target_date, exc)
 
         # Fallback to in-memory points for this exact user & date
         if not hourly_samples:

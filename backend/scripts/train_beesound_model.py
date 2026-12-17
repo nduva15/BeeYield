@@ -24,6 +24,7 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import math
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -31,7 +32,6 @@ from typing import Any, Dict, List, Tuple
 from urllib.parse import urlparse
 
 import httpx
-
 import numpy as np
 from scipy.optimize import minimize_scalar
 from sklearn.linear_model import LogisticRegression
@@ -59,6 +59,37 @@ FEATURE_NAMES = [
 ]
 FEATURE_DIM = len(FEATURE_NAMES)
 
+ENSEMBLE_W_MLP = 0.60
+ENSEMBLE_W_LIN = 0.30
+ENSEMBLE_W_GAUSS = 0.10
+GAUSS_PRIOR_TEMP = 4.5
+MIN_PROMOTION_LOHO_MACRO_F1 = 0.65
+MAX_PROMOTION_ECE_10BIN = 0.04
+
+# Gain-invariant 13-D Gaussian priors bit-aligned with src/lib/bee-sound-model.ts & acoustic_analyzer.py
+GAUSSIAN_CLASS_MODELS: Dict[str, Dict[str, Any]] = {
+    "Healthy": {
+        "mean": np.array([1.15, 0.085, 2.25, 0.16, 0.42, 0.14, 0.28, 0.16, 0.35, -0.14, 0.08, 0.22, 0.68], dtype=np.float64),
+        "std": np.array([0.55, 0.035, 0.85, 0.09, 0.14, 0.07, 0.11, 0.10, 0.35, 0.30, 0.24, 0.14, 0.16], dtype=np.float64),
+        "prior": 0.42,
+    },
+    "Queenless": {
+        "mean": np.array([0.78, 0.062, 1.55, 0.14, 0.56, 0.12, 0.22, 0.10, 0.52, -0.32, -0.05, 0.16, 0.58], dtype=np.float64),
+        "std": np.array([0.42, 0.028, 0.70, 0.08, 0.14, 0.06, 0.10, 0.08, 0.35, 0.30, 0.24, 0.12, 0.16], dtype=np.float64),
+        "prior": 0.22,
+    },
+    "Swarming": {
+        "mean": np.array([1.45, 0.135, 3.05, 0.24, 0.28, 0.28, 0.26, 0.18, 0.25, 0.05, 0.15, 0.46, 0.74], dtype=np.float64),
+        "std": np.array([0.60, 0.040, 0.95, 0.10, 0.12, 0.10, 0.11, 0.10, 0.35, 0.30, 0.24, 0.18, 0.15], dtype=np.float64),
+        "prior": 0.16,
+    },
+    "Stressed": {
+        "mean": np.array([1.55, 0.125, 2.95, 0.36, 0.30, 0.12, 0.26, 0.32, 0.40, -0.08, 0.20, 0.42, 0.40], dtype=np.float64),
+        "std": np.array([0.60, 0.042, 0.95, 0.12, 0.13, 0.07, 0.11, 0.13, 0.36, 0.30, 0.24, 0.18, 0.18], dtype=np.float64),
+        "prior": 0.20,
+    },
+}
+
 
 def softmax(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
     t = max(0.25, float(temperature))
@@ -66,6 +97,40 @@ def softmax(logits: np.ndarray, temperature: float = 1.0) -> np.ndarray:
     shifted = scaled - np.max(scaled, axis=1, keepdims=True)
     exps = np.exp(shifted)
     return exps / np.maximum(np.sum(exps, axis=1, keepdims=True), 1e-12)
+
+
+def gaussian_prior_probs(x: np.ndarray, temperature: float = GAUSS_PRIOR_TEMP) -> np.ndarray:
+    """Computes the exact 4-class Gaussian prior probabilities used in runtime blending."""
+    n = x.shape[0]
+    logp = np.zeros((n, len(CLASSES)), dtype=np.float64)
+    for c_idx, cls in enumerate(CLASSES):
+        m = GAUSSIAN_CLASS_MODELS[cls]
+        std = np.maximum(m["std"], 0.01)
+        z = (x - m["mean"][None, :]) / std[None, :]
+        ll = math.log(max(m["prior"], 1e-6)) + np.sum(-0.5 * z * z - np.log(std)[None, :], axis=1)
+        logp[:, c_idx] = ll
+    return softmax(logp, temperature)
+
+
+def blend_runtime_probs(
+    mlp_logits: np.ndarray,
+    lin_logits: np.ndarray,
+    gauss_probs: np.ndarray,
+    temperature: float,
+    w_mlp: float = ENSEMBLE_W_MLP,
+    w_lin: float = ENSEMBLE_W_LIN,
+    w_gauss: float = ENSEMBLE_W_GAUSS,
+) -> np.ndarray:
+    """
+    Matches exact runtime probability-space blending in `bee-sound-runtime.ts`
+    and `acoustic_analyzer.py`:
+        w_mlp * softmax(z_mlp, T) + w_lin * softmax(z_lin, T) + w_gauss * p_gauss
+    """
+    p_mlp = softmax(mlp_logits, temperature)
+    p_lin = softmax(lin_logits, temperature)
+    w_tot = max(w_mlp + w_lin + w_gauss, 1e-6)
+    blended = (w_mlp * p_mlp + w_lin * p_lin + w_gauss * gauss_probs) / w_tot
+    return np.clip(blended, 1e-12, 1.0)
 
 
 def expected_calibration_error(probs: np.ndarray, y_true: np.ndarray, n_bins: int = 10) -> float:
@@ -83,10 +148,18 @@ def expected_calibration_error(probs: np.ndarray, y_true: np.ndarray, n_bins: in
     return float(ece)
 
 
-def fit_temperature(oof_logits: np.ndarray, y_true: np.ndarray) -> float:
+def fit_temperature(
+    mlp_logits: np.ndarray,
+    lin_logits: np.ndarray,
+    gauss_probs: np.ndarray,
+    y_true: np.ndarray,
+) -> float:
+    """Fits scalar temperature T minimizing NLL of the exact runtime blended ensemble."""
+    idx = np.arange(len(y_true))
+
     def nll(temp: float) -> float:
-        p = softmax(oof_logits, temp)
-        p_true = np.clip(p[np.arange(len(y_true)), y_true], 1e-12, 1.0)
+        p = blend_runtime_probs(mlp_logits, lin_logits, gauss_probs, temp)
+        p_true = np.clip(p[idx, y_true], 1e-12, 1.0)
         return float(-np.mean(np.log(p_true)))
 
     res = minimize_scalar(nll, bounds=(0.35, 8.0), method="bounded")
@@ -172,12 +245,68 @@ def load_from_supabase() -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
 
 
 def _mlp_logits(mlp: MLPClassifier, x_scaled: np.ndarray) -> np.ndarray:
+    """
+    Computes pre-activation output logits matching exported weights.
+    For binary MLP (sklearn outputs a single sigmoid logit z for classes_[1]),
+    expands z -> [-0.5*z, +0.5*z] so softmax(logits, T=1) equals predict_proba
+    and avoids sign inversion / shape mismatch.
+    """
     h = x_scaled
-    for i, (w, b) in enumerate(zip(mlp.coefs_, mlp.intercepts_)):
+    for i, (w, b) in enumerate(zip(mlp.coefs_, mlp.intercepts_, strict=True)):
         h = h @ w + b
         if i < len(mlp.coefs_) - 1:
             h = np.maximum(0.0, h)
+    if h.ndim == 2 and h.shape[1] == 1 and len(mlp.classes_) == 2:
+        z = h[:, 0]
+        return np.column_stack([-0.5 * z, 0.5 * z])
     return h
+
+
+def _expand_out_layer(
+    w_raw: np.ndarray,
+    b_raw: np.ndarray,
+    cls_list: np.ndarray,
+) -> Tuple[List[List[float]], List[float]]:
+    """
+    Aligns output layer weights [in_dim, n_present] and bias [n_present] into
+    full 4-class ordering [Healthy, Queenless, Swarming, Stressed].
+    Handles binary single-column outputs (shape [in_dim, 1] with 2 classes)
+    without IndexError or sign inversion.
+    """
+    w_mat = np.asarray(w_raw, dtype=np.float64)
+    b_vec = np.asarray(b_raw, dtype=np.float64).reshape(-1)
+    if w_mat.ndim == 1:
+        w_mat = w_mat[:, None]
+    if w_mat.shape[1] == 1 and len(cls_list) == 2:
+        w_mat = np.column_stack([-0.5 * w_mat[:, 0], 0.5 * w_mat[:, 0]])
+        b_vec = np.array([-0.5 * b_vec[0], 0.5 * b_vec[0]], dtype=np.float64)
+
+    in_dim = w_mat.shape[0]
+    w_full = np.zeros((len(CLASSES), in_dim), dtype=np.float64)
+    b_full = np.full((len(CLASSES),), -6.0, dtype=np.float64)
+    for col_i, cls_idx in enumerate(cls_list):
+        w_full[int(cls_idx)] = w_mat[:, col_i]
+        b_full[int(cls_idx)] = b_vec[col_i]
+    return (
+        [[round(float(v), 6) for v in row] for row in w_full],
+        [round(float(v), 6) for v in b_full],
+    )
+
+
+def _make_mlp() -> MLPClassifier:
+    """Identical MLP hyperparameters for both LOHO folds and final refit (no non-grouped early_stopping)."""
+    return MLPClassifier(
+        hidden_layer_sizes=(32, 16),
+        activation="relu",
+        alpha=1e-2,
+        max_iter=600,
+        early_stopping=False,
+        random_state=42,
+    )
+
+
+def _make_lin() -> LogisticRegression:
+    return LogisticRegression(C=1.0, max_iter=500, class_weight="balanced", random_state=42)
 
 
 def train_and_evaluate_loho(
@@ -191,8 +320,11 @@ def train_and_evaluate_loho(
     if len(unique_hives) < 2:
         raise ValueError(f"Leave-One-Hive-Out CV requires at least 2 distinct hives (found {len(unique_hives)}).")
 
+    all_gauss_probs = gaussian_prior_probs(x)
+
     logo = LeaveOneGroupOut()
-    oof_logits = np.zeros((len(y), len(CLASSES)), dtype=np.float64)
+    oof_mlp_logits = np.full((len(y), len(CLASSES)), -10.0, dtype=np.float64)
+    oof_lin_logits = np.full((len(y), len(CLASSES)), -10.0, dtype=np.float64)
     oof_mask = np.zeros(len(y), dtype=bool)
 
     for train_idx, test_idx in logo.split(x, y, groups):
@@ -204,39 +336,67 @@ def train_and_evaluate_loho(
         x_tr = scaler.fit_transform(x[train_idx])
         x_te = scaler.transform(x[test_idx])
 
-        mlp = MLPClassifier(
-            hidden_layer_sizes=(32, 16),
-            activation="relu",
-            alpha=1e-2,
-            max_iter=600,
-            early_stopping=len(train_idx) >= 40,
-            random_state=42,
-        )
-        lin = LogisticRegression(C=1.0, max_iter=500, class_weight="balanced", random_state=42)
+        mlp = _make_mlp()
+        lin = _make_lin()
 
         mlp.fit(x_tr, y_train)
         lin.fit(x_tr, y_train)
 
-        # Map fitted classes into full 4-class logit tensor
+        # Map fitted classes into full 4-class logit tensors
         fold_mlp_raw = _mlp_logits(mlp, x_te)
         fold_lin_raw = lin.decision_function(x_te)
         if fold_lin_raw.ndim == 1:
-            fold_lin_raw = np.column_stack([-fold_lin_raw, fold_lin_raw])
+            fold_lin_raw = np.column_stack([-0.5 * fold_lin_raw, 0.5 * fold_lin_raw])
 
-        fold_logits = np.full((len(test_idx), len(CLASSES)), -10.0, dtype=np.float64)
+        fold_mlp_full = np.full((len(test_idx), len(CLASSES)), -10.0, dtype=np.float64)
         for col_i, cls_idx in enumerate(mlp.classes_):
-            mlp_part = fold_mlp_raw[:, col_i] if fold_mlp_raw.ndim == 2 and col_i < fold_mlp_raw.shape[1] else 0.0
-            lin_col = list(lin.classes_).index(cls_idx) if cls_idx in lin.classes_ else None
-            lin_part = fold_lin_raw[:, lin_col] if lin_col is not None else 0.0
-            fold_logits[:, int(cls_idx)] = 0.65 * mlp_part + 0.35 * lin_part
+            fold_mlp_full[:, int(cls_idx)] = fold_mlp_raw[:, col_i]
 
-        oof_logits[test_idx] = fold_logits
+        fold_lin_full = np.full((len(test_idx), len(CLASSES)), -10.0, dtype=np.float64)
+        for col_i, cls_idx in enumerate(lin.classes_):
+            fold_lin_full[:, int(cls_idx)] = fold_lin_raw[:, col_i]
+
+        oof_mlp_logits[test_idx] = fold_mlp_full
+        oof_lin_logits[test_idx] = fold_lin_full
         oof_mask[test_idx] = True
 
+    if not np.any(oof_mask):
+        raise ValueError("No LOHO fold contained at least 2 training classes; cannot evaluate ensemble.")
+
     eval_y = y[oof_mask]
-    eval_logits = oof_logits[oof_mask]
-    temperature = fit_temperature(eval_logits, eval_y)
-    eval_probs = softmax(eval_logits, temperature)
+    eval_groups = groups[oof_mask]
+    eval_mlp_logits = oof_mlp_logits[oof_mask]
+    eval_lin_logits = oof_lin_logits[oof_mask]
+    eval_gauss = all_gauss_probs[oof_mask]
+
+    # Fit final exported temperature on all OOF predictions using the exact runtime blend
+    temperature = fit_temperature(eval_mlp_logits, eval_lin_logits, eval_gauss, eval_y)
+
+    # Nested hive-disjoint calibration for honest out-of-sample ECE when >= 3 evaluated hives exist
+    eval_hives = np.unique(eval_groups)
+    if len(eval_hives) >= 3:
+        eval_probs = np.zeros((len(eval_y), len(CLASSES)), dtype=np.float64)
+        for h in eval_hives:
+            h_mask = eval_groups == h
+            cal_mask = ~h_mask
+            if len(np.unique(eval_y[cal_mask])) >= 2:
+                t_fold = fit_temperature(
+                    eval_mlp_logits[cal_mask],
+                    eval_lin_logits[cal_mask],
+                    eval_gauss[cal_mask],
+                    eval_y[cal_mask],
+                )
+            else:
+                t_fold = temperature
+            eval_probs[h_mask] = blend_runtime_probs(
+                eval_mlp_logits[h_mask],
+                eval_lin_logits[h_mask],
+                eval_gauss[h_mask],
+                t_fold,
+            )
+    else:
+        eval_probs = blend_runtime_probs(eval_mlp_logits, eval_lin_logits, eval_gauss, temperature)
+
     eval_preds = np.argmax(eval_probs, axis=1)
 
     present_classes = sorted(set(int(v) for v in eval_y))
@@ -255,34 +415,14 @@ def train_and_evaluate_loho(
     macro_pr_auc = float(np.mean(pr_aucs)) if pr_aucs else 0.0
     cm = confusion_matrix(eval_y, eval_preds, labels=list(range(len(CLASSES)))).tolist()
 
-    # Refit final production ensemble on all labeled hives
+    # Refit final production ensemble on all labeled hives using identical hyperparameters
     full_scaler = StandardScaler()
     x_all = full_scaler.fit_transform(x)
 
-    final_mlp = MLPClassifier(
-        hidden_layer_sizes=(32, 16),
-        activation="relu",
-        alpha=1e-2,
-        max_iter=800,
-        random_state=42,
-    )
-    final_lin = LogisticRegression(C=1.0, max_iter=500, class_weight="balanced", random_state=42)
+    final_mlp = _make_mlp()
+    final_lin = _make_lin()
     final_mlp.fit(x_all, y)
     final_lin.fit(x_all, y)
-
-    # Align final weights to full 4-class output ordering [Healthy, Queenless, Swarming, Stressed]
-    def _expand_out_layer(w_raw: np.ndarray, b_raw: np.ndarray, cls_list: np.ndarray) -> Tuple[List[List[float]], List[float]]:
-        # w_raw shape: [in_dim, n_present] -> export [4, in_dim]
-        in_dim = w_raw.shape[0]
-        w_full = np.zeros((len(CLASSES), in_dim), dtype=np.float64)
-        b_full = np.full((len(CLASSES),), -6.0, dtype=np.float64)
-        for col_i, cls_idx in enumerate(cls_list):
-            w_full[int(cls_idx)] = w_raw[:, col_i]
-            b_full[int(cls_idx)] = b_raw[col_i]
-        return (
-            [[round(float(v), 6) for v in row] for row in w_full],
-            [round(float(v), 6) for v in b_full],
-        )
 
     w1 = [[round(float(v), 6) for v in row] for row in final_mlp.coefs_[0].T]
     b1 = [round(float(v), 6) for v in final_mlp.intercepts_[0]]
@@ -290,8 +430,12 @@ def train_and_evaluate_loho(
     b2 = [round(float(v), 6) for v in final_mlp.intercepts_[1]]
     w3, b3 = _expand_out_layer(final_mlp.coefs_[2], final_mlp.intercepts_[2], final_mlp.classes_)
 
-    lin_w_raw = final_lin.coef_.T if final_lin.coef_.shape[0] > 1 else np.column_stack([-final_lin.coef_[0], final_lin.coef_[0]])
-    lin_b_raw = final_lin.intercept_ if len(final_lin.intercept_) > 1 else np.array([-final_lin.intercept_[0], final_lin.intercept_[0]])
+    if final_lin.coef_.shape[0] > 1:
+        lin_w_raw = final_lin.coef_.T
+        lin_b_raw = final_lin.intercept_
+    else:
+        lin_w_raw = np.column_stack([-0.5 * final_lin.coef_[0], 0.5 * final_lin.coef_[0]])
+        lin_b_raw = np.array([-0.5 * final_lin.intercept_[0], 0.5 * final_lin.intercept_[0]], dtype=np.float64)
     lin_w, lin_b = _expand_out_layer(lin_w_raw, lin_b_raw, final_lin.classes_)
 
     artifact: Dict[str, Any] = {
@@ -305,13 +449,14 @@ def train_and_evaluate_loho(
         },
         "mlp": {"w1": w1, "b1": b1, "w2": w2, "b2": b2, "w3": w3, "b3": b3},
         "linear": {"weights": lin_w, "bias": lin_b},
-        "ensembleWeights": {"mlp": 0.60, "linear": 0.30, "gaussian": 0.10},
+        "ensembleWeights": {"mlp": ENSEMBLE_W_MLP, "linear": ENSEMBLE_W_LIN, "gaussian": ENSEMBLE_W_GAUSS},
         "temperature": round(float(temperature), 4),
         "lohoBenchmark": {
             "evaluatedAt": datetime.now(timezone.utc).isoformat(),
             "datasetName": dataset_name,
-            "hiveCount": int(len(unique_hives)),
+            "hiveCount": int(len(eval_hives)),
             "windowCount": int(len(eval_y)),
+            "skippedWindows": int(len(y) - len(eval_y)),
             "macroF1": round(macro_f1, 4),
             "balancedAccuracy": round(bal_acc, 4),
             "macroPrAuc": round(macro_pr_auc, 4),
@@ -319,6 +464,9 @@ def train_and_evaluate_loho(
             "temperature": round(float(temperature), 4),
             "perClassF1": per_class_f1,
             "confusionMatrix": cm,
+            "promotionGatePassed": bool(
+                macro_f1 >= MIN_PROMOTION_LOHO_MACRO_F1 and ece <= MAX_PROMOTION_ECE_10BIN
+            ),
         },
         "onnxModelUrl": None,
     }
@@ -335,7 +483,7 @@ def maybe_export_onnx(x: np.ndarray, y: np.ndarray, out_onnx_paths: List[Path]) 
 
     pipe = Pipeline([
         ("scaler", StandardScaler()),
-        ("mlp", MLPClassifier(hidden_layer_sizes=(32, 16), activation="relu", alpha=1e-2, max_iter=800, random_state=42)),
+        ("mlp", _make_mlp()),
     ])
     pipe.fit(x, y)
     onnx_model = convert_sklearn(pipe, initial_types=[("features", FloatTensorType([None, FEATURE_DIM]))])
@@ -378,12 +526,13 @@ def main() -> int:
     bm = artifact["lohoBenchmark"]
     print("=== BeeYield LOHO Cross-Validation Report ===")
     print(f"Dataset:           {bm['datasetName']}")
-    print(f"Hives / Windows:   {bm['hiveCount']} hives / {bm['windowCount']} windows")
+    print(f"Hives / Windows:   {bm['hiveCount']} hives / {bm['windowCount']} windows (skipped {bm['skippedWindows']})")
     print(f"LOHO Macro-F1:     {bm['macroF1']:.4f}")
     print(f"Balanced Accuracy: {bm['balancedAccuracy']:.4f}")
     print(f"Macro PR-AUC:      {bm['macroPrAuc']:.4f}")
     print(f"10-bin ECE:        {bm['ece10Bin']:.4f} (Temperature T={bm['temperature']})")
     print(f"Per-class F1:      {bm['perClassF1']}")
+    print(f"Promotion Gate:    {'PASS' if bm['promotionGatePassed'] else 'QUARANTINED (sub-gate)'}")
     print(f"Exported JSON:     {args.out_public} & {args.out_backend}")
     if artifact.get("onnxModelUrl"):
         print("Exported ONNX:     public/models/beesound_v3.onnx & backend/brain/beesound_v3.onnx")

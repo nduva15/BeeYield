@@ -1,3 +1,4 @@
+import logging
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import StreamingResponse
 from typing import Optional
@@ -6,7 +7,7 @@ from app.core import security
 from app.schemas import shop as schemas
 from app.services import mpesa_c2b, shop_service
 
-
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 def get_token(request: Request) -> Optional[str]:
@@ -105,11 +106,42 @@ async def get_checkout_status(idempotency_key: str, token: Optional[str] = Depen
     return await shop_service.get_payment_status(idempotency_key, token=token)
 
 
+def _phone_tail(phone_value: Optional[str]) -> str:
+    digits = "".join(filter(str.isdigit, str(phone_value or "")))
+    return digits[-9:] if len(digits) >= 9 else digits
+
+
+def _authorize_mpesa_order(
+    order: dict,
+    current_user: Optional[dict],
+    phone: Optional[str] = None,
+    require_phone_for_guest: bool = False,
+) -> None:
+    order_user_id = order.get("user_id")
+    if order_user_id is not None and str(order_user_id).strip() != "":
+        if not current_user:
+            raise HTTPException(status_code=401, detail="Authentication required")
+        if str(current_user.get("sub")) != str(order_user_id):
+            raise HTTPException(status_code=403, detail="Access denied")
+        return
+
+    if require_phone_for_guest:
+        shipping_addr = order.get("shipping_address") or {}
+        order_phone = (
+            order.get("mpesa_phone")
+            or (shipping_addr.get("mpesa_phone") if isinstance(shipping_addr, dict) else None)
+            or (shipping_addr.get("phone") if isinstance(shipping_addr, dict) else None)
+        )
+        req_tail = _phone_tail(phone)
+        order_tail = _phone_tail(order_phone)
+        if not order_tail or not req_tail or req_tail != order_tail:
+            raise HTTPException(status_code=403, detail="Access denied")
+
+
 @router.post("/checkout/mpesa-push")
 async def send_mpesa_push(
     push_in: schemas.MpesaPushRequest,
     current_user: Optional[dict] = Depends(security.get_optional_current_user),
-    token: Optional[str] = Depends(get_token)
 ):
     """
     Trigger or re-trigger M-Pesa STK Push prompt to customer's phone.
@@ -119,14 +151,16 @@ async def send_mpesa_push(
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
 
-    amount = push_in.amount or float(order.get("total_kes", 0))
+    _authorize_mpesa_order(order, current_user, phone=push_in.phone, require_phone_for_guest=True)
+
+    order_total = float(order.get("total_kes") or 0)
+    amount = order_total if order_total > 0 else float(push_in.amount or 0)
     res = await shop_service.initiate_mpesa_stk_push(
         phone=push_in.phone,
         amount=amount,
         order_number=order.get("order_number", push_in.order_id),
-        order_id=push_in.order_id,
+        order_id=str(order.get("id", push_in.order_id)),
         id_key=order.get("idempotency_key"),
-        token=token
     )
     return res
 
@@ -135,16 +169,28 @@ async def send_mpesa_push(
 async def confirm_mpesa_checkout(
     confirm_in: schemas.MpesaConfirmRequest,
     current_user: Optional[dict] = Depends(security.get_optional_current_user),
-    token: Optional[str] = Depends(get_token)
 ):
     """
     Confirm M-Pesa payment with customer receipt code / verification.
     """
+    from app.core.config import settings
+    from app.db.supabase_db import db_select
+
+    order = await shop_service.get_order(confirm_in.order_id, token=settings.SUPABASE_SERVICE_ROLE_KEY)
+    if not order:
+        res = await db_select("orders", filters={"order_number": confirm_in.order_id}, token=settings.SUPABASE_SERVICE_ROLE_KEY)
+        if res:
+            order = res[0]
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    _authorize_mpesa_order(order, current_user, require_phone_for_guest=False)
+
+    verified_order_id = str(order.get("id") or confirm_in.order_id)
     result = await shop_service.confirm_mpesa_payment(
-        order_id=confirm_in.order_id,
+        order_id=verified_order_id,
         mpesa_code=confirm_in.mpesa_code,
         checkout_request_id=confirm_in.checkout_request_id,
-        token=token
     )
     if result.get("status") == "error":
         raise HTTPException(status_code=400, detail=result.get("message", "Payment confirmation failed"))
@@ -256,8 +302,8 @@ async def handle_post_wishlist(
         body = await request.json()
         if isinstance(body, dict):
             product_id = body.get("product_id") or body.get("id")
-    except Exception:
-        pass
+    except Exception as exc:
+        logger.warning("Failed to parse wishlist request JSON: %s", exc)
 
     if not product_id:
         product_id = request.query_params.get("product_id")

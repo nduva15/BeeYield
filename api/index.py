@@ -29,6 +29,7 @@ try:
         allowed_cors_origins,
         check_rate_limit,
         log_security_audit_event,
+        require_verified_user,
         strict_cors_headers,
     )
 except ImportError:
@@ -36,6 +37,7 @@ except ImportError:
         allowed_cors_origins,
         check_rate_limit,
         log_security_audit_event,
+        require_verified_user,
         strict_cors_headers,
     )
 
@@ -298,6 +300,30 @@ def public_traceability_batches(limit: int = 30, owner_name: str = "Timothy Nduv
 # Eliminates 405 Method Not Allowed completely in serverless deployments
 # ==========================================
 GENERATED_REPORTS_STORE = []
+_GENERATED_REPORTS_MAX_ENTRIES = 500
+
+
+def _sanitize_report_filename(file_name: str | None) -> str:
+    """Strip directory components and enforce strict allowlist [A-Za-z0-9._-] on report filenames."""
+    base = os.path.basename((file_name or "").replace("\\", "/"))
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "_", base).lstrip(".")
+    return cleaned or "report.pdf"
+
+
+async def _require_verified_uid(request: Request):
+    """Verify Bearer JWT via require_verified_user and return (uid, None) or (None, error_response)."""
+    user, auth_err = await require_verified_user(request)
+    if auth_err is not None:
+        return None, auth_err
+    uid = str((user or {}).get("id") or (user or {}).get("sub") or "").strip()
+    if not user or not uid:
+        return None, JSONResponse(
+            status_code=401,
+            content={"error": "Authentication required"},
+            headers=strict_cors_headers(request),
+        )
+    return uid, None
+
 
 @app.post("/api/v1/reports/generate")
 @app.post("/api/v1/reports/generate/")
@@ -308,8 +334,11 @@ GENERATED_REPORTS_STORE = []
 @app.get("/api/v1/beeyield/reports/generate")
 @app.get("/api/v1/beeyield/reports/generate/")
 async def vercel_report_generate(request: Request):
-    import uuid
-    from datetime import datetime
+    uid, auth_err = await _require_verified_uid(request)
+    if auth_err is not None or not uid:
+        return auth_err
+
+    cors = strict_cors_headers(request)
     body = {}
     if request.method == "POST":
         try:
@@ -318,24 +347,33 @@ async def vercel_report_generate(request: Request):
             body = {}
     else:
         body = dict(request.query_params)
-        
+    if not isinstance(body, dict):
+        body = {}
+
     job_id = f"job_{uuid.uuid4().hex[:12]}"
-    report_type = body.get("type") or body.get("report_type") or "full_summary"
-    date_str = datetime.now().strftime("%Y-%m-%d")
-    filename = f"BeeYield_{report_type}_{date_str}.pdf"
-    
+    raw_report_type = str(body.get("type") or body.get("report_type") or "full_summary")
+    report_type = re.sub(r"[^A-Za-z0-9_-]", "_", raw_report_type).strip("_")[:64] or "full_summary"
+    now_utc = datetime.now(timezone.utc)
+    date_str = now_utc.strftime("%Y-%m-%d")
+    filename = _sanitize_report_filename(f"BeeYield_{report_type}_{date_str}.pdf")
+
     record = {
         "id": job_id,
         "job_id": job_id,
+        "user_id": uid,
         "report_type": report_type,
         "status": "completed",
         "file_name": filename,
         "file_format": body.get("file_format", "PDF"),
-        "created_at": datetime.now().isoformat(),
-        "parameters": body.get("parameters") or {}
+        "created_at": now_utc.isoformat(),
+        "parameters": body.get("parameters") or {},
     }
     GENERATED_REPORTS_STORE.insert(0, record)
-    return {"job_id": job_id, "status": "completed", "file_name": filename}
+    del GENERATED_REPORTS_STORE[_GENERATED_REPORTS_MAX_ENTRIES:]
+    return JSONResponse(
+        content={"job_id": job_id, "status": "completed", "file_name": filename},
+        headers=cors,
+    )
 
 @app.get("/api/v1/reports/status/{job_id}")
 @app.get("/api/v1/reports/status/{job_id}/")
@@ -345,17 +383,18 @@ async def vercel_report_generate(request: Request):
 @app.get("/api/v1/beeyield/reports/status/{job_id}/")
 @app.post("/api/v1/beeyield/reports/status/{job_id}")
 @app.post("/api/v1/beeyield/reports/status/{job_id}/")
-async def vercel_report_status(job_id: str):
+async def vercel_report_status(job_id: str, request: Request):
+    uid, auth_err = await _require_verified_uid(request)
+    if auth_err is not None or not uid:
+        return auth_err
+
+    cors = strict_cors_headers(request)
     for r in GENERATED_REPORTS_STORE:
         if r.get("id") == job_id or r.get("job_id") == job_id:
-            return r
-    return {
-        "job_id": job_id,
-        "id": job_id,
-        "status": "completed",
-        "file_format": "PDF",
-        "report_type": "full_summary"
-    }
+            if r.get("user_id") != uid:
+                return JSONResponse(status_code=403, content={"detail": "Forbidden"}, headers=cors)
+            return JSONResponse(content=r, headers=cors)
+    return JSONResponse(status_code=404, content={"detail": "Report job not found"}, headers=cors)
 
 @app.get("/api/v1/reports")
 @app.get("/api/v1/reports/")
@@ -365,8 +404,13 @@ async def vercel_report_status(job_id: str):
 @app.get("/api/v1/beeyield/reports/")
 @app.post("/api/v1/beeyield/reports")
 @app.post("/api/v1/beeyield/reports/")
-async def vercel_reports_list():
-    return GENERATED_REPORTS_STORE
+async def vercel_reports_list(request: Request):
+    uid, auth_err = await _require_verified_uid(request)
+    if auth_err is not None or not uid:
+        return auth_err
+
+    user_reports = [r for r in GENERATED_REPORTS_STORE if r.get("user_id") == uid]
+    return JSONResponse(content=user_reports, headers=strict_cors_headers(request))
 
 @app.get("/api/v1/reports/scheduled")
 @app.get("/api/v1/reports/scheduled/")
@@ -383,7 +427,23 @@ async def vercel_scheduled_reports():
 @app.get("/api/v1/beeyield/reports/download/{file_name}/")
 @app.post("/api/v1/beeyield/reports/download/{file_name}")
 @app.post("/api/v1/beeyield/reports/download/{file_name}/")
-async def vercel_report_download(file_name: str):
+async def vercel_report_download(file_name: str, request: Request):
+    uid, auth_err = await _require_verified_uid(request)
+    if auth_err is not None or not uid:
+        return auth_err
+
+    cors = strict_cors_headers(request)
+    normalized_input = (file_name or "").replace("\\", "/")
+    if normalized_input != os.path.basename(normalized_input) or ".." in normalized_input:
+        return JSONResponse(status_code=400, content={"detail": "Invalid file name"}, headers=cors)
+
+    safe_name = _sanitize_report_filename(normalized_input)
+    matching = [r for r in GENERATED_REPORTS_STORE if r.get("file_name") == safe_name]
+    if not matching:
+        return JSONResponse(status_code=404, content={"detail": "Report not found"}, headers=cors)
+    if not any(r.get("user_id") == uid for r in matching):
+        return JSONResponse(status_code=403, content={"detail": "Forbidden"}, headers=cors)
+
     pdf_bytes = (
         b"%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n"
         b"2 0 obj<</Type/Pages/Kids[3 0 R]/Count 1>>endobj\n"
@@ -392,11 +452,10 @@ async def vercel_report_download(file_name: str):
         b"xref\n0 5\n0000000000 65535 f \n0000000010 00000 n \n0000000060 00000 n \n0000000117 00000 n \n0000000213 00000 n \n"
         b"trailer<</Size 5/Root 1 0 R>>\nstartxref\n308\n%%EOF"
     )
-    safe_name = re.sub(r"[^A-Za-z0-9._-]", "_", os.path.basename(file_name or "report.pdf")) or "report.pdf"
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
-        headers={"Content-Disposition": f'attachment; filename="{safe_name}"'}
+        headers={**cors, "Content-Disposition": f'attachment; filename="{safe_name}"'}
     )
 
 
@@ -728,6 +787,9 @@ async def vercel_shop_wishlist_options(request: Request, product_id: str = ""):
 @app.post("/api/v1/shop/wishlist")
 @app.post("/api/v1/shop/wishlist/")
 async def vercel_get_or_post_wishlist(request: Request):
+    _, auth_err = await _require_verified_uid(request)
+    if auth_err is not None:
+        return auth_err
     return JSONResponse(content=[], headers=strict_cors_headers(request))
 
 @app.post("/api/v1/shop/wishlist/{product_id}")
@@ -735,6 +797,9 @@ async def vercel_get_or_post_wishlist(request: Request):
 @app.delete("/api/v1/shop/wishlist/{product_id}")
 @app.delete("/api/v1/shop/wishlist/{product_id}/")
 async def vercel_toggle_wishlist(request: Request, product_id: str):
+    _, auth_err = await _require_verified_uid(request)
+    if auth_err is not None:
+        return auth_err
     return JSONResponse(content={"status": "success", "action": "added"}, headers=strict_cors_headers(request))
 
 # ==========================================

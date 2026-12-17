@@ -122,7 +122,7 @@ def load_wav_mono_resampled(wav_path: Path, target_sr: int) -> np.ndarray:
             elif sampwidth == 4:
                 samples = np.frombuffer(raw, dtype="<i4").astype(np.float64) / 2147483648.0
             else:
-                raise ValueError(f"Unsupported WAV sample width {sampwidth} bytes in {wav_path}")
+                raise ValueError(f"Unsupported WAV sample width {sampwidth} bytes in {wav_path}") from sc_exc
             if n_channels > 1:
                 samples = samples.reshape(-1, n_channels).mean(axis=1)
             wav = samples
