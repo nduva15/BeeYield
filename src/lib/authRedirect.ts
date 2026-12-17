@@ -1,3 +1,5 @@
+import { PRIVATE_ADMIN_PATH } from '@/config/constants';
+
 const AUTH_BACKENDS = ['shop', 'beeyield', 'ceba'] as const;
 
 export type AuthBackend = (typeof AUTH_BACKENDS)[number];
@@ -15,13 +17,13 @@ const STORAGE_KEYS = {
 const DEFAULT_RETURN_PATHS: Record<AuthBackend, string> = {
     shop: '/shop-dashboard',
     beeyield: '/beeyield-dashboard',
-    ceba: '/ceba',
+    ceba: PRIVATE_ADMIN_PATH,
 };
 
 const LOGIN_PATHS: Record<AuthBackend, string> = {
     shop: '/login',
     beeyield: '/beeyield-login',
-    ceba: '/ceba/login',
+    ceba: `${PRIVATE_ADMIN_PATH}/login`,
 };
 
 const isAuthBackend = (value: string | null): value is AuthBackend =>

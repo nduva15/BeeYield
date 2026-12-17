@@ -45,7 +45,7 @@ import { InvoicesTab } from '@/components/admin/tabs/InvoicesTab';
 import { RecruitmentTab } from '@/components/admin/tabs/RecruitmentTab';
 import { AdminCebaAITab } from '@/components/admin/tabs/AdminCebaAITab';
 import { Container, Grid, Col, Section } from '@/components/ui/layout';
-import { SUPER_ADMIN_EMAIL } from '@/config/constants';
+import { SUPER_ADMIN_EMAIL, PRIVATE_ADMIN_PATH } from '@/config/constants';
 import { BeeYieldPageShell } from '@/components/beeyield/BeeYieldUI';
 import { glass, PageHeader, GlassStatCard } from '@/components/beeyield/GlassTheme';
 import { motion } from 'framer-motion';
@@ -322,18 +322,18 @@ const AdminDashboard: React.FC = () => {
     const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!authLoading && !user) {
-            navigate('/ceba/login');
-        } else if (!authLoading && user && isAdmin) {
+        if (!authLoading && !adminUser) {
+            navigate(`${PRIVATE_ADMIN_PATH}/login`, { replace: true });
+        } else if (!authLoading && adminUser && isAdmin) {
             initDashboard(false);
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [user, authLoading, navigate, isAdmin]);
+    }, [adminUser, authLoading, navigate, isAdmin]);
 
     // Live auto-refresh every 30s, on window focus, AND immediately via Supabase Realtime on profiles
     // so new signups, occupations (Farmer / Apiarist / Pollination), hives, locations, harvests & batches update automatically
     useEffect(() => {
-        if (authLoading || !user || !isAdmin) return;
+        if (authLoading || !adminUser || !isAdmin) return;
         const intervalId = window.setInterval(() => {
             void initDashboard(true);
         }, 30000);

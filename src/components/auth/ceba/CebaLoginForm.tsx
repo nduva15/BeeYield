@@ -7,6 +7,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { toast } from 'sonner';
 import { Loader2, Mail, Lock as LockIcon, LogIn } from "lucide-react";
 import { buildAuthCallbackUrl, persistAuthRedirectState } from '@/lib/authRedirect';
+import { PRIVATE_ADMIN_PATH } from '@/config/constants';
 import { completeLoginFlow, getBackendStorageKey } from '@/services/backendAuth';
 import { UnverifiedEmailBanner } from '@/components/auth/EmailVerificationNotice';
 
@@ -96,8 +97,8 @@ const CebaLoginForm: React.FC<CebaLoginFormProps> = ({
     const handleGoogleSignIn = async () => {
         setGoogleLoading(true);
         try {
-            const redirectTo = buildAuthCallbackUrl({ backend: 'ceba', returnTo: '/ceba', intent: 'login' });
-            persistAuthRedirectState({ backend: 'ceba', returnTo: '/ceba', intent: 'login' });
+            const redirectTo = buildAuthCallbackUrl({ backend: 'ceba', returnTo: PRIVATE_ADMIN_PATH, intent: 'login' });
+            persistAuthRedirectState({ backend: 'ceba', returnTo: PRIVATE_ADMIN_PATH, intent: 'login' });
 
             const { error } = await signInWithGoogle(undefined, 'ceba', { redirectTo });
             if (error) {
@@ -167,7 +168,7 @@ const CebaLoginForm: React.FC<CebaLoginFormProps> = ({
                 <UnverifiedEmailBanner
                     email={unverifiedEmail}
                     backend="ceba"
-                    returnTo="/ceba"
+                    returnTo={PRIVATE_ADMIN_PATH}
                 />
             )}
             <Button
