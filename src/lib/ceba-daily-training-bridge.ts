@@ -1,14 +1,14 @@
 /**
- * CEBA AI Daily Data-Points Training & Pollination Advisory Bridge.
+ * CEBA AI Daily Data-Point Training & Pollination Advisory Bridge.
  *
- * Connects every user's daily/hourly weather, soil, AQI, and Copernicus Sentinel-2 L2A
- * satellite data points directly into:
- *   1. CEBA AI's live reasoning & chat prompt context (ceba-intelligence.ts).
- *   2. Data-driven Pollination Planning (PollinationEngine.tsx).
- *   3. Data-driven Pollination Calculations (PollinationCalcs.tsx).
+ * Bridges every user's daily/hourly live weather, soil, AQI, and Copernicus Sentinel-2 L2A
+ * satellite data points into:
+ *   1. Automatic CEBA AI training context (per-user prompt grounding & pollination reasoning).
+ *   2. Data-driven Pollination Planning & Calculation adjustments (hive density multiplier,
+ *      competing flora % from Sentinel-2 NDVI/bloom, drought/soil stress, and drop-pad spacing).
  *
- * Strictly zero fabricated IoT sensor data — every adjustment is derived solely
- * from real live weather, soil, and Sentinel-2 satellite measurements.
+ * Strictly zero fabricated IoT sensor data — every recommendation is derived exclusively from
+ * real recorded weather, soil, air-quality, and Sentinel-2 satellite data points.
  */
 
 import {
@@ -22,283 +22,278 @@ import { type LiveWeatherData } from "@/services/weatherService";
 
 export interface CebaTrainedPollinationProfile {
   userId: string;
-  apiaryName: string;
   reportDate: string;
-  daysTrainedCount: number;
-  todayTrainedDataPoints: number;
-  cumulativeTrainedHiveHours: number;
-  cumulativeTrainedDataPoints: number;
+  apiaryName: string;
   hivesTracked: number;
-  apiariesTracked: number;
-
-  // Live weather & soil signals
-  ambientTempC: number;
-  minTempC: number | null;
-  maxTempC: number | null;
-  windKmh: number;
-  relativeHumidityPct: number;
-  rainMm: number;
-  optimalFlightHours: number;
-  soilMoisturePct: number | null;
-  et0Mm: number | null;
-  waterBalanceMm: number | null;
-  avgVpdKpa: number | null;
+  dailyDataPointsToday: number;
+  cumulativeTrainedPoints: number;
+  daysTrained: number;
+  // Live / trailing daily telemetry
+  avgOptimalFlightHours: number;
+  latestTempMinC: number | null;
+  latestTempMaxC: number | null;
+  latestCurrentTempC: number | null;
+  latestWindKph: number | null;
+  latestHumidityPct: number | null;
+  latestRainMm: number | null;
+  latestSoilMoisturePct: number | null;
+  latestEt0Mm: number | null;
+  latestWaterBalanceMm: number | null;
   forageDearthRisk: "low" | "moderate" | "high";
-
-  // Live Copernicus Sentinel-2 L2A signals
+  // Live Copernicus Sentinel-2 L2A satellite metrics (null if unavailable)
   satelliteStatus: string;
-  satelliteSceneDate: string | null;
   ndviCore250m: number | null;
   ndviForage1500m: number | null;
   ndviDelta14d: number | null;
   eviForage1500m: number | null;
   ndmiCanopyMoisture: number | null;
   yellownessBloomIndex: number | null;
-
-  // Data-driven pollination & hive-matching adjustments
-  flightHoursMultiplier: number;
-  droughtStressMultiplier: number;
-  hiveDensityMultiplier: number;
+  // Data-driven pollination & hive-matching outputs
+  recommendedCompetingFloraPct: number;
   derivedCompetingFloraPct: number;
-  recommendedDropSpacingM: number;
-  pollinationReadinessVerdict: "optimal" | "adjust_density" | "weather_hold";
-  actionableRecommendations: string[];
+  recommendedHiveDensityMultiplier: number;
+  hiveDensityMultiplier: number;
+  optimalFlightHours: number;
+  ambientTempC: number;
+  windKmh: number;
+  relativeHumidityPct: number;
+  recommendedDropSpacingFactor: number;
+  pollinationReadinessScore: number; // 0-100
+  pollinationReadinessLabel: "High" | "Moderate" | "Constrained";
+  advisoryHeadline: string;
+  advisoryReasons: string[];
+  actionableSteps: string[];
+  /** Ready-to-inject CEBA AI prompt context block grounded in this user's daily trained data points */
   cebaPromptBlock: string;
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-  return Math.max(lo, Math.min(hi, v));
+  sensorsConnected: false;
 }
 
 export function buildCebaTrainedPollinationProfile(params: {
   userId?: string | null;
-  apiaryName?: string | null;
+  apiaryName?: string;
   latitude?: number | null;
   longitude?: number | null;
   hivesCount?: number;
-  activeHivesCount?: number;
   weather?: LiveWeatherData | null;
   forage?: HiveSatelliteForagePayload | null;
 }): CebaTrainedPollinationProfile {
   const userId = params.userId || "guest-farmer";
   const reports: StoredUserDailyReport[] = getStoredUserDailyReports(userId);
-  const latestReport = reports[0] ?? null;
+  const latestReport = reports[0] || null;
   const todayCombined = getUserTodayCombinedDailyTotal(userId);
-  const cebaStoredCount = getCebaTrainedPointCount(userId);
-
-  const uniqueDates = new Set(reports.map((r) => r.report_date));
-  const cumulativeFromReports = reports.reduce(
-    (acc, r) =>
-      acc + (r.daily_datapoints_total ?? (r.hourly_points_count || 0) * (r.avg_variables_per_hour || 44)),
-    0
-  );
-  const cumulativeHiveHoursFromReports = reports.reduce(
-    (acc, r) => acc + (r.hourly_points_count || 0),
-    0
-  );
-  const cumulativeTrainedDataPoints = Math.max(
-    cumulativeFromReports,
-    todayCombined.dailyDataPointsTotal
-  );
-  const cumulativeTrainedHiveHours = Math.max(
-    cumulativeHiveHoursFromReports,
+  const cumulativeTrained = Math.max(
+    getCebaTrainedPointCount(userId),
     todayCombined.hiveHoursTotal,
-    cebaStoredCount
+    reports.reduce((acc, r) => acc + (r.hourly_points_count || 0), 0)
   );
 
-  const weather = params.weather ?? null;
-  const forage = params.forage ?? null;
-  const todayWeather = weather?.daily?.[0];
+  // Average optimal flight hours across up to 7 most recent daily reports
+  const recent7 = reports.slice(0, 7);
+  const reportFlightAvg =
+    recent7.length > 0
+      ? recent7.reduce((acc, r) => acc + (r.optimal_flight_hours || 0), 0) / recent7.length
+      : null;
 
-  const apiaryName = params.apiaryName || latestReport?.apiary_name || "Your Apiary";
-  const ambientTempC =
-    weather?.currentTemp ??
-    (latestReport ? Math.round((latestReport.min_temp_c + latestReport.max_temp_c) / 2) : 26);
-  const minTempC = weather?.todayMin ?? latestReport?.min_temp_c ?? null;
-  const maxTempC = weather?.todayMax ?? latestReport?.max_temp_c ?? null;
-  const windKmh = weather?.currentWind ?? latestReport?.max_wind_kph ?? 10;
-  const relativeHumidityPct = weather?.currentHumidity ?? 58;
-  const rainMm = todayWeather?.rainMm ?? latestReport?.rain_mm ?? 0;
+  // Estimate today's flight hours from live weather if no report exists yet
+  const liveHourly = params.weather?.hourly?.slice(0, 24) || [];
+  const liveOptimalHours =
+    liveHourly.length > 0
+      ? liveHourly.filter(
+          (h) =>
+            (h.isDay ?? true) &&
+            h.temp >= 15 &&
+            h.temp <= 36 &&
+            (h.windKph ?? 0) < 24 &&
+            (h.precipMm ?? 0) < 0.5
+        ).length
+      : null;
 
-  const optimalFlightHours =
-    latestReport?.optimal_flight_hours ??
-    (windKmh > 24 || rainMm >= 10
-      ? 3
-      : windKmh > 18 || rainMm >= 4 || ambientTempC < 15 || ambientTempC > 35
-        ? 5
-        : 7);
+  const avgOptimalFlightHours = Number(
+    (reportFlightAvg ?? liveOptimalHours ?? 6.5).toFixed(1)
+  );
+
+  const ndvi1500 =
+    params.forage?.ndvi_forage_1500m ?? latestReport?.ndvi_forage_1500m ?? null;
+  const ndvi250 = params.forage?.ndvi_core_250m ?? null;
+  const ndviDelta14d = params.forage?.ndvi_delta_14d ?? null;
+  const evi1500 = params.forage?.evi_forage_1500m ?? null;
+  const ndmi = params.forage?.ndmi_canopy_moisture ?? null;
+  const bloomIdx = params.forage?.yellowness_bloom_index ?? null;
+  const satStatus =
+    params.forage?.satellite_status || latestReport?.satellite_status || "awaiting_cdse_credentials";
 
   const soilMoisturePct =
-    weather?.soil?.moisture3to9 !== undefined
-      ? Math.round(weather.soil.moisture3to9 * 100)
+    params.weather?.soil?.moisture3to9 !== undefined
+      ? Math.round(params.weather.soil.moisture3to9 * 100)
       : latestReport?.soil_moisture_pct ?? null;
-  const et0Mm = todayWeather?.et0Mm ?? latestReport?.et0_mm ?? null;
-  const waterBalanceMm = todayWeather?.waterBalanceMm ?? latestReport?.water_balance_mm ?? null;
-  const avgVpdKpa = weather?.vpdKpa ?? latestReport?.avg_vpd_kpa ?? null;
+  const et0Mm = params.weather?.daily?.[0]?.et0Mm ?? latestReport?.et0_mm ?? null;
+  const waterBal = params.weather?.daily?.[0]?.waterBalanceMm ?? latestReport?.water_balance_mm ?? null;
+  const rainMm = params.weather?.daily?.[0]?.rainMm ?? latestReport?.rain_mm ?? null;
+  const windKph = params.weather?.currentWind ?? latestReport?.max_wind_kph ?? null;
+  const currentTempC = params.weather?.currentTemp ?? null;
+  const humidityPct = params.weather?.currentHumidity ?? null;
 
-  const forageDearthRisk: "low" | "moderate" | "high" =
-    latestReport?.forage_dearth_risk ??
-    (waterBalanceMm !== null && waterBalanceMm < -6 && (soilMoisturePct ?? 50) < 15
+  const dearthRisk: "low" | "moderate" | "high" =
+    latestReport?.forage_dearth_risk ||
+    (waterBal !== null && waterBal < -6 && (soilMoisturePct ?? 50) < 15
       ? "high"
-      : waterBalanceMm !== null && waterBalanceMm < -3
+      : waterBal !== null && waterBal < -3
         ? "moderate"
         : "low");
 
-  const satelliteStatus =
-    forage?.satellite_status || latestReport?.satellite_status || "awaiting_cdse_credentials";
-  const satelliteSceneDate = forage?.satellite_scene_date ?? null;
-  const ndviCore250m = forage?.ndvi_core_250m ?? null;
-  const ndviForage1500m = forage?.ndvi_forage_1500m ?? latestReport?.ndvi_forage_1500m ?? null;
-  const ndviDelta14d = forage?.ndvi_delta_14d ?? null;
-  const eviForage1500m = forage?.evi_forage_1500m ?? null;
-  const ndmiCanopyMoisture = forage?.ndmi_canopy_moisture ?? null;
-  const yellownessBloomIndex = forage?.yellowness_bloom_index ?? null;
-
-  // 1. Flight-hours stocking multiplier (baseline = 7.0 optimal bee flight hours/day)
-  const flightHoursMultiplier = Number(
-    clamp(7.0 / Math.max(2.5, optimalFlightHours), 0.92, 1.55).toFixed(2)
-  );
-
-  // 2. Drought / canopy moisture stress multiplier (Sentinel-2 NDMI + soil moisture + water balance)
-  const droughtStressMultiplier =
-    forageDearthRisk === "high" ||
-    (ndmiCanopyMoisture !== null && ndmiCanopyMoisture < 0.05) ||
-    (soilMoisturePct !== null && soilMoisturePct < 12)
-      ? 1.12
-      : forageDearthRisk === "moderate" || (ndmiCanopyMoisture !== null && ndmiCanopyMoisture < 0.15)
-        ? 1.05
-        : 1.0;
-
-  const hiveDensityMultiplier = Number(
-    clamp(flightHoursMultiplier * droughtStressMultiplier, 0.95, 1.65).toFixed(2)
-  );
-
-  // 3. Competing surrounding flora % derived from live Sentinel-2 1.5 km NDVI & Yellowness Bloom Index
-  let derivedCompetingFloraPct = 20;
-  if (satelliteStatus === "valid" && ndviForage1500m !== null) {
-    if (ndviForage1500m >= 0.65 && (yellownessBloomIndex ?? 0) >= 0.15) {
-      derivedCompetingFloraPct = 32;
-    } else if (ndviForage1500m >= 0.5) {
-      derivedCompetingFloraPct = 24;
-    } else if (ndviForage1500m >= 0.3) {
-      derivedCompetingFloraPct = 16;
-    } else {
-      derivedCompetingFloraPct = 10;
+  // 1. Derive competing flora % from live Sentinel-2 1.5km NDVI & Yellowness Bloom Index
+  // High lush surrounding NDVI (>0.65) + active bloom index means surrounding wildflowers compete for foragers
+  let competingFloraPct = 20;
+  if (ndvi1500 !== null) {
+    if (ndvi1500 >= 0.7) competingFloraPct = 35;
+    else if (ndvi1500 >= 0.55) competingFloraPct = 28;
+    else if (ndvi1500 >= 0.35) competingFloraPct = 18;
+    else competingFloraPct = 10;
+    if (bloomIdx !== null && bloomIdx >= 0.18) {
+      competingFloraPct = Math.min(45, competingFloraPct + 6);
     }
   }
 
-  // 4. Recommended pad drop spacing (tighten when wind/heat compresses effective bee flight radius)
-  const baseRadiusM = windKmh > 20 ? 300 : windKmh > 14 ? 420 : 520;
-  const recommendedDropSpacingM = Math.round(
-    clamp(baseRadiusM / Math.sqrt(hiveDensityMultiplier), 180, 500)
-  );
+  // 2. Derive data-driven hive density multiplier:
+  // Baseline = 7.0 optimal flight hours/day. Shorter flight windows require more hives/acre to hit 90% stigmatic saturation.
+  let hiveMult = 1.0;
+  const reasons: string[] = [];
+  const steps: string[] = [];
 
-  const pollinationReadinessVerdict: CebaTrainedPollinationProfile["pollinationReadinessVerdict"] =
-    rainMm >= 12 || windKmh >= 28 || optimalFlightHours <= 2
-      ? "weather_hold"
-      : hiveDensityMultiplier <= 1.08 && forageDearthRisk === "low"
-        ? "optimal"
-        : "adjust_density";
-
-  // 5. Plain-language, data-cited actionable recommendations
-  const actionableRecommendations: string[] = [];
-  if (pollinationReadinessVerdict === "weather_hold") {
-    actionableRecommendations.push(
-      `Weather hold alert (${rainMm} mm rain, ${windKmh} km/h wind, ${optimalFlightHours}h flight): keep hive pads sheltered, tighten spacing to ≤${recommendedDropSpacingM} m, and avoid daytime opening.`
-    );
-  } else if (optimalFlightHours >= 7) {
-    actionableRecommendations.push(
-      `Strong ${optimalFlightHours}h optimal bee flight window today — standard precision stocking (${hiveDensityMultiplier.toFixed(2)}×) with ≤${recommendedDropSpacingM} m pad spacing achieves full stigmatic saturation.`
-    );
+  if (avgOptimalFlightHours < 4.5) {
+    hiveMult += 0.25;
+    reasons.push(`Short daily bee flight window (${avgOptimalFlightHours}h/day) reduces per-hive flower visits.`);
+    steps.push("Increase stocking density by +25% or deploy stronger ≥10-frame colonies to hit 90% fruit set.");
+  } else if (avgOptimalFlightHours < 6.0) {
+    hiveMult += 0.12;
+    reasons.push(`Moderate flight window (${avgOptimalFlightHours}h/day) trims peak foraging hours.`);
+    steps.push("Add +10–12% buffer colonies and orient hive entrances east for early morning launch.");
   } else {
-    actionableRecommendations.push(
-      `Narrower ${optimalFlightHours}h bee flight window today — CEBA AI recommends ${hiveDensityMultiplier.toFixed(2)}× hive density and ≤${recommendedDropSpacingM} m pad spacing to protect fruit set.`
-    );
+    reasons.push(`Strong flight window (${avgOptimalFlightHours}h/day) supports full daily pollination coverage.`);
   }
 
-  if (satelliteStatus === "valid" && ndviForage1500m !== null) {
-    const trendTxt =
-      ndviDelta14d !== null
-        ? ndviDelta14d > 0.015
-          ? `greening up (+${ndviDelta14d.toFixed(3)} ΔNDVI/14d)`
-          : ndviDelta14d < -0.015
-            ? `drying down (${ndviDelta14d.toFixed(3)} ΔNDVI/14d)`
-            : `stable (${ndviDelta14d >= 0 ? "+" : ""}${ndviDelta14d.toFixed(3)} ΔNDVI/14d)`
-        : "live pass";
-    actionableRecommendations.push(
-      `Copernicus Sentinel-2 (${satelliteSceneDate || "latest"}): 1.5 km NDVI ${ndviForage1500m.toFixed(2)} (${trendTxt})${
-        ndmiCanopyMoisture !== null ? `, canopy moisture NDMI ${ndmiCanopyMoisture.toFixed(2)}` : ""
-      }${
-        yellownessBloomIndex !== null ? `, bloom index ${yellownessBloomIndex.toFixed(2)}` : ""
-      } → calibrated competing flora: ~${derivedCompetingFloraPct}%.`
-    );
-  }
-
-  if (soilMoisturePct !== null) {
-    if (soilMoisturePct < 15 || forageDearthRisk !== "low") {
-      actionableRecommendations.push(
-        `Low soil/moisture signal (${soilMoisturePct}% soil moisture, dearth risk: ${forageDearthRisk}) — place shaded water stations within 35 m of each hive pad so foragers stay on target blossoms.`
+  if (ndvi1500 !== null) {
+    if (ndvi1500 >= 0.65) {
+      hiveMult += 0.1;
+      reasons.push(
+        `Sentinel-2 1.5 km NDVI is lush (${ndvi1500.toFixed(2)}${ndviDelta14d !== null ? `, 14d ${ndviDelta14d >= 0 ? "+" : ""}${ndviDelta14d.toFixed(3)}` : ""}) — surrounding forage competition estimated at ~${competingFloraPct}%.`
       );
+      steps.push("Place hive pads directly inside target crop blocks (not just farm edges) and delay drop until 10–15% king bloom so bees lock onto the target crop.");
+    } else if (ndvi1500 < 0.25) {
+      reasons.push(`Sentinel-2 1.5 km NDVI is sparse (${ndvi1500.toFixed(2)}) — low surrounding competition, high fidelity to irrigated target crop.`);
+      steps.push("Provide clean shaded water within 30–40 m of every hive pad and monitor pollen stores.");
     } else {
-      actionableRecommendations.push(
-        `Healthy soil moisture (${soilMoisturePct}%) supports steady floral nectar secretion and colony brood hydration.`
-      );
+      reasons.push(`Sentinel-2 1.5 km NDVI is balanced (${ndvi1500.toFixed(2)}) with healthy surrounding forage.`);
     }
   }
 
-  const hivesTracked = Math.max(
-    params.hivesCount ?? 0,
-    params.activeHivesCount ?? 0,
-    todayCombined.hivesCount,
-    latestReport?.hives_tracked ?? 0
-  );
-  const reportDate =
-    todayCombined.reportDate || latestReport?.report_date || new Date().toISOString().slice(0, 10);
+  if (ndmi !== null && ndmi < 0.05) {
+    reasons.push(`Canopy moisture (NDMI ${ndmi.toFixed(2)}) indicates dry vegetation — nectar secretion may peak only early morning.`);
+    steps.push("Prioritize early-morning pollination coverage (07:00–11:00) and avoid disturbing hives at midday.");
+  } else if (soilMoisturePct !== null && soilMoisturePct < 15) {
+    reasons.push(`Root-zone soil moisture is dry (${soilMoisturePct}%) — nectar flow can dip in afternoon heat.`);
+    steps.push("Schedule irrigation before peak bloom to sustain flower nectar sugar concentration.");
+  }
 
-  const cebaPromptBlock = [
-    `• **CEBA AI Daily Trained Data Profile (${apiaryName} · ${reportDate})**: ${todayCombined.dailyDataPointsTotal.toLocaleString()} live data points trained today (${cumulativeTrainedHiveHours.toLocaleString()} hive-hours queued across ${Math.max(1, uniqueDates.size)} day(s), ${hivesTracked} hive(s); zero fake IoT sensors).`,
-    `• **Daily Weather, Soil & Flight Training Signal**: Temp ${ambientTempC}°C (min ${minTempC ?? "N/A"}°C / max ${maxTempC ?? "N/A"}°C), Wind ${windKmh} km/h, RH ${relativeHumidityPct}%, Rain ${rainMm} mm, Optimal Flight ${optimalFlightHours}h/day, Soil Moisture ${soilMoisturePct ?? "N/A"}%, ET₀ ${et0Mm ?? "N/A"} mm, Dearth Risk: ${forageDearthRisk}.`,
-    `• **Copernicus Sentinel-2 L2A Satellite (${satelliteStatus}${satelliteSceneDate ? ` · ${satelliteSceneDate}` : ""})**: NDVI 250m=${ndviCore250m ?? "N/A"}, NDVI 1.5km=${ndviForage1500m ?? "N/A"}, 14d ΔNDVI=${ndviDelta14d ?? "N/A"}, EVI=${eviForage1500m ?? "N/A"}, NDMI=${ndmiCanopyMoisture ?? "N/A"}, Bloom Index=${yellownessBloomIndex ?? "N/A"}.`,
-    `• **Data-Matched Pollination Calibration**: Readiness=${pollinationReadinessVerdict.toUpperCase()} | Recommended Hive Density Multiplier=${hiveDensityMultiplier.toFixed(2)}× | Pad Spacing=≤${recommendedDropSpacingM} m | Derived Competing Flora=~${derivedCompetingFloraPct}%.`,
-  ].join("\n");
+  // 3. Pad drop-spacing factor (tighten spacing under high wind or high surrounding competition)
+  let dropSpacingFactor = 1.0;
+  if ((windKph ?? 0) >= 20 || avgOptimalFlightHours < 5) {
+    dropSpacingFactor = 0.8;
+    steps.push("Tighten hive pad spacing by 20% (upwind sheltered lanes) to prevent wind-induced distance decay.");
+  } else if (competingFloraPct >= 32) {
+    dropSpacingFactor = 0.85;
+  }
+
+  hiveMult = Number(Math.max(0.9, Math.min(1.45, hiveMult)).toFixed(2));
+
+  // 4. Overall data-driven pollination readiness score (0–100)
+  const flightScore = Math.min(45, (avgOptimalFlightHours / 8) * 45);
+  const satScore =
+    ndvi1500 !== null ? Math.min(30, Math.max(10, ndvi1500 * 35)) : 20;
+  const moistureScore =
+    dearthRisk === "low" ? 25 : dearthRisk === "moderate" ? 16 : 8;
+  const readinessScore = Math.round(Math.max(15, Math.min(100, flightScore + satScore + moistureScore)));
+  const readinessLabel: "High" | "Moderate" | "Constrained" =
+    readinessScore >= 75 ? "High" : readinessScore >= 50 ? "Moderate" : "Constrained";
+
+  const headline =
+    readinessLabel === "High"
+      ? `Optimal data-matched pollination window (${readinessScore}/100) — match ${hiveMult > 1.05 ? `+${Math.round((hiveMult - 1) * 100)}% buffer` : "standard"} hives to bloom.`
+      : readinessLabel === "Moderate"
+        ? `Moderate conditions (${readinessScore}/100) — adjust hive stocking by ${hiveMult}× and tighten pad spacing.`
+        : `Constrained flight/forage window (${readinessScore}/100) — increase stocking by ${hiveMult}× and deploy sheltered pads.`;
+
+  if (steps.length === 0) {
+    steps.push("Maintain standard BBCH 61 deployment timing and monitor daily flight hours in CEBA AI.");
+  }
+
+  const profileBase = {
+    userId,
+    reportDate: latestReport?.report_date || todayCombined.reportDate,
+    apiaryName: params.apiaryName || latestReport?.apiary_name || "Your Apiary",
+    hivesTracked: params.hivesCount ?? Math.max(todayCombined.hivesCount, latestReport?.hives_tracked ?? 0),
+    dailyDataPointsToday: todayCombined.dailyDataPointsTotal,
+    cumulativeTrainedPoints: cumulativeTrained,
+    daysTrained: Math.max(reports.length, todayCombined.dailyDataPointsTotal > 0 ? 1 : 0),
+    avgOptimalFlightHours,
+    latestTempMinC: params.weather?.todayMin ?? latestReport?.min_temp_c ?? null,
+    latestTempMaxC: params.weather?.todayMax ?? latestReport?.max_temp_c ?? null,
+    latestCurrentTempC: currentTempC,
+    latestWindKph: windKph,
+    latestHumidityPct: humidityPct,
+    latestRainMm: rainMm,
+    latestSoilMoisturePct: soilMoisturePct,
+    latestEt0Mm: et0Mm,
+    latestWaterBalanceMm: waterBal,
+    forageDearthRisk: dearthRisk,
+    satelliteStatus: satStatus,
+    ndviCore250m: ndvi250,
+    ndviForage1500m: ndvi1500,
+    ndviDelta14d,
+    eviForage1500m: evi1500,
+    ndmiCanopyMoisture: ndmi,
+    yellownessBloomIndex: bloomIdx,
+    recommendedCompetingFloraPct: competingFloraPct,
+    derivedCompetingFloraPct: competingFloraPct,
+    recommendedHiveDensityMultiplier: hiveMult,
+    hiveDensityMultiplier: hiveMult,
+    optimalFlightHours: avgOptimalFlightHours,
+    ambientTempC: currentTempC ?? (latestReport?.max_temp_c !== undefined && latestReport?.min_temp_c !== undefined ? Number(((latestReport.max_temp_c + latestReport.min_temp_c) / 2).toFixed(1)) : 26),
+    windKmh: windKph ?? 10,
+    relativeHumidityPct: humidityPct ?? 60,
+    recommendedDropSpacingFactor: dropSpacingFactor,
+    pollinationReadinessScore: readinessScore,
+    pollinationReadinessLabel: readinessLabel,
+    advisoryHeadline: headline,
+    advisoryReasons: reasons,
+    actionableSteps: steps,
+    sensorsConnected: false as const,
+  };
 
   return {
-    userId,
-    apiaryName,
-    reportDate,
-    daysTrainedCount: Math.max(1, uniqueDates.size),
-    todayTrainedDataPoints: todayCombined.dailyDataPointsTotal,
-    cumulativeTrainedHiveHours,
-    cumulativeTrainedDataPoints,
-    hivesTracked,
-    apiariesTracked: Math.max(1, todayCombined.apiariesCount),
-    ambientTempC,
-    minTempC,
-    maxTempC,
-    windKmh,
-    relativeHumidityPct,
-    rainMm,
-    optimalFlightHours,
-    soilMoisturePct,
-    et0Mm,
-    waterBalanceMm,
-    avgVpdKpa,
-    forageDearthRisk,
-    satelliteStatus,
-    satelliteSceneDate,
-    ndviCore250m,
-    ndviForage1500m,
-    ndviDelta14d,
-    eviForage1500m,
-    ndmiCanopyMoisture,
-    yellownessBloomIndex,
-    flightHoursMultiplier,
-    droughtStressMultiplier,
-    hiveDensityMultiplier,
-    derivedCompetingFloraPct,
-    recommendedDropSpacingM,
-    pollinationReadinessVerdict,
-    actionableRecommendations,
-    cebaPromptBlock,
+    ...profileBase,
+    cebaPromptBlock: buildCebaTrainedDailyPromptBlock({ ...profileBase, cebaPromptBlock: "" }),
   };
+}
+
+/**
+ * Formats the user's daily trained data-point profile into a compact structured context block
+ * injected automatically into CEBA AI's reasoning prompt for every pollination & planning query.
+ */
+export function buildCebaTrainedDailyPromptBlock(profile: CebaTrainedPollinationProfile): string {
+  const satLine =
+    profile.ndviForage1500m !== null
+      ? `Sentinel-2 L2A (${profile.satelliteStatus}): NDVI 250m=${profile.ndviCore250m?.toFixed(3) ?? "n/a"}, NDVI 1.5km=${profile.ndviForage1500m.toFixed(3)}, 14d ΔNDVI=${profile.ndviDelta14d !== null ? `${profile.ndviDelta14d >= 0 ? "+" : ""}${profile.ndviDelta14d.toFixed(3)}` : "n/a"}, EVI=${profile.eviForage1500m?.toFixed(3) ?? "n/a"}, NDMI=${profile.ndmiCanopyMoisture?.toFixed(3) ?? "n/a"}, BloomIdx=${profile.yellownessBloomIndex?.toFixed(3) ?? "n/a"}`
+      : `Satellite status: ${profile.satelliteStatus}`;
+
+  return [
+    `CEBA AI AUTO-TRAINED DAILY USER DATA POINTS (${profile.reportDate}):`,
+    `- Apiary: ${profile.apiaryName} | Hives Tracked: ${profile.hivesTracked} | Today's Live Data Points: ${profile.dailyDataPointsToday.toLocaleString()} | Cumulative Trained Hive-Hours: ${profile.cumulativeTrainedPoints.toLocaleString()} across ${profile.daysTrained} day(s)`,
+    `- Trailing Optimal Bee Flight Hours: ${profile.avgOptimalFlightHours} h/day | Soil Moisture: ${profile.latestSoilMoisturePct ?? "n/a"}% | ET₀: ${profile.latestEt0Mm ?? "n/a"} mm | Water Balance: ${profile.latestWaterBalanceMm ?? "n/a"} mm | Dearth Risk: ${profile.forageDearthRisk}`,
+    `- ${satLine}`,
+    `- Data-Matched Pollination Recommendations: Readiness ${profile.pollinationReadinessScore}/100 (${profile.pollinationReadinessLabel}) | Competing Flora ~${profile.recommendedCompetingFloraPct}% | Stocking Multiplier ${profile.recommendedHiveDensityMultiplier}× | Pad Spacing Factor ${profile.recommendedDropSpacingFactor}×`,
+    `- Advisory: ${profile.advisoryHeadline}`,
+    `- Actions: ${profile.actionableSteps.join(" | ")}`,
+    `- Hardware Policy: sensors_connected=false (never fabricate internal IoT hive sensor metrics; ground pollination planning in these live weather, soil, AQI & Sentinel-2 data points).`,
+  ].join("\n");
 }

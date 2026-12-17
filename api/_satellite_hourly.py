@@ -778,6 +778,222 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             },
         )
 
+    @app.get("/api/v1/ceba/training/daily-sync")
+    async def run_daily_ceba_training_cron():
+        """
+        Automated Daily CEBA AI Training Pipeline (Vercel Cron: 0 5 * * *).
+        Reads all registered apiaries & hives with real GPS coordinates from Supabase,
+        fetches live Open-Meteo 24h weather/soil + Copernicus Sentinel-2 L2A satellite stats,
+        records per-user hourly data points into Supabase (firing trg_enqueue_ceba_training_hourly)
+        and into the in-memory CEBA training queue — strictly zero fake GPS or sensor data.
+        """
+        sb_url = (os.environ.get("SUPABASE_URL") or os.environ.get("VITE_SUPABASE_URL") or "").strip().rstrip("/")
+        sb_key = (os.environ.get("SUPABASE_SERVICE_ROLE_KEY") or "").strip()
+        today_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+        now_iso = datetime.now(timezone.utc).isoformat()
+
+        if not sb_url or not sb_key:
+            summary = _compute_combined_daily_summary()
+            return JSONResponse(
+                content={
+                    "status": "skipped_missing_service_role_key",
+                    "report_date": today_str,
+                    "combined_daily_datapoints": summary["combined_daily_datapoints"],
+                    "total_users_reporting": summary["total_users_reporting"],
+                    "sensors_connected": False,
+                },
+                headers={"Access-Control-Allow-Origin": "*"},
+            )
+
+        def _sb_get(path: str) -> List[Dict[str, Any]]:
+            req = urllib.request.Request(
+                f"{sb_url}/rest/v1/{path}",
+                headers={"apikey": sb_key, "Authorization": f"Bearer {sb_key}", "Accept": "application/json"},
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    data = json.loads(resp.read().decode("utf-8"))
+                    return data if isinstance(data, list) else []
+            except Exception:
+                return []
+
+        def _sb_upsert(table: str, rows: List[Dict[str, Any]], on_conflict: str) -> bool:
+            if not rows:
+                return True
+            req = urllib.request.Request(
+                f"{sb_url}/rest/v1/{table}?on_conflict={urllib.parse.quote(on_conflict)}",
+                data=json.dumps(rows).encode("utf-8"),
+                method="POST",
+                headers={
+                    "apikey": sb_key,
+                    "Authorization": f"Bearer {sb_key}",
+                    "Content-Type": "application/json",
+                    "Prefer": "resolution=merge-duplicates,return=minimal",
+                },
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=10) as resp:
+                    return 200 <= resp.status < 300
+            except Exception:
+                return False
+
+        apiaries = _sb_get("apiaries?select=id,name,user_id,latitude,longitude&limit=200")
+        hives = _sb_get("hives?select=id,name,hive_code,apiary_id,user_id&limit=1000")
+        hives_by_apiary: Dict[str, List[Dict[str, Any]]] = {}
+        for h in hives:
+            aid = str(h.get("apiary_id") or "")
+            if aid:
+                hives_by_apiary.setdefault(aid, []).append(h)
+
+        weather_cache: Dict[str, Dict[str, Any]] = {}
+        sat_cache: Dict[str, Dict[str, Any]] = {}
+        synced_apiaries = 0
+        synced_hives = 0
+        synced_hourly_rows = 0
+
+        for ap in apiaries:
+            lat = ap.get("latitude")
+            lon = ap.get("longitude")
+            uid = str(ap.get("user_id") or "").strip()
+            aid = str(ap.get("id") or "").strip()
+            ap_hives = hives_by_apiary.get(aid) or []
+            if not uid or not aid or not isinstance(lat, (int, float)) or not isinstance(lon, (int, float)) or not ap_hives:
+                continue
+            coord_key = f"{round(float(lat), 3)},{round(float(lon), 3)}"
+            if coord_key not in weather_cache:
+                om_url = (
+                    f"https://api.open-meteo.com/v1/forecast?latitude={float(lat):.5f}&longitude={float(lon):.5f}"
+                    "&hourly=temperature_2m,relative_humidity_2m,dew_point_2m,vapour_pressure_deficit,"
+                    "wind_speed_10m,wind_speed_80m,wind_gusts_10m,pressure_msl,surface_pressure,cloud_cover,"
+                    "precipitation,precipitation_probability,et0_fao_evapotranspiration,uv_index,is_day,"
+                    "soil_temperature_0cm,soil_temperature_6cm,soil_temperature_18cm,"
+                    "soil_moisture_0_to_1cm,soil_moisture_3_to_9cm,soil_moisture_9_to_27cm"
+                    "&forecast_days=1&timezone=UTC"
+                )
+                try:
+                    with urllib.request.urlopen(urllib.request.Request(om_url, headers={"User-Agent": "BeeYield/1.0"}), timeout=8) as resp:
+                        weather_cache[coord_key] = json.loads(resp.read().decode("utf-8"))
+                except Exception:
+                    continue
+            if coord_key not in sat_cache:
+                sat_cache[coord_key] = _fetch_cdse_sentinel2_stats(float(lat), float(lon))
+
+            om = weather_cache[coord_key].get("hourly") or {}
+            sat = sat_cache[coord_key]
+            times = (om.get("time") or [])[:24]
+            if not times:
+                continue
+
+            temps = om.get("temperature_2m") or []
+            hums = om.get("relative_humidity_2m") or []
+            winds = om.get("wind_speed_10m") or []
+            precips = om.get("precipitation") or []
+            is_days = om.get("is_day") or []
+            vpds = om.get("vapour_pressure_deficit") or []
+            soil6 = om.get("soil_temperature_6cm") or []
+            moist39 = om.get("soil_moisture_3_to_9cm") or []
+
+            optimal_hrs = 0
+            hourly_upsert_rows: List[Dict[str, Any]] = []
+            for h_idx, h in enumerate(ap_hives[:50]):
+                hid = str(h.get("id"))
+                hname = str(h.get("name") or h.get("hive_code") or f"Hive {h_idx + 1}")
+                for i, t_str in enumerate(times):
+                    tc = temps[i] if i < len(temps) else None
+                    wk = winds[i] if i < len(winds) else 0
+                    pr = precips[i] if i < len(precips) else 0
+                    day = bool(is_days[i]) if i < len(is_days) else True
+                    if tc is None:
+                        continue
+                    verdict = "night" if not day else ("optimal" if 15 <= tc <= 36 and (wk or 0) < 24 and (pr or 0) < 0.5 else ("restricted" if (pr or 0) >= 1.5 or (wk or 0) >= 32 or tc < 12 or tc > 40 else "moderate"))
+                    if h_idx == 0 and verdict == "optimal":
+                        optimal_hrs += 1
+                    obs_iso = f"{t_str}:00Z" if len(t_str) == 16 else t_str
+                    hourly_upsert_rows.append({
+                        "user_id": uid,
+                        "apiary_id": aid,
+                        "hive_id": hid,
+                        "hive_name": hname,
+                        "observed_hour": obs_iso,
+                        "report_date": today_str,
+                        "latitude": round(float(lat), 5),
+                        "longitude": round(float(lon), 5),
+                        "coordinate_source": "apiary_gps",
+                        "weather_source": "Open-Meteo + Copernicus Sentinel-2 L2A (Daily Cron)",
+                        "temp_c": tc,
+                        "humidity_pct": hums[i] if i < len(hums) else None,
+                        "vpd_kpa": vpds[i] if i < len(vpds) else None,
+                        "wind_10m_kph": wk,
+                        "precip_mm": pr,
+                        "is_day": day,
+                        "soil_temp_6cm_c": soil6[i] if i < len(soil6) else None,
+                        "soil_moisture_3_to_9": moist39[i] if i < len(moist39) else None,
+                        "satellite_status": sat.get("satellite_status") if sat.get("satellite_status") in ("valid", "cloud_masked", "awaiting_pass", "awaiting_cdse_credentials") else "awaiting_cdse_credentials",
+                        "satellite_scene_date": sat.get("satellite_scene_date"),
+                        "ndvi_core_250m": sat.get("ndvi_core_250m"),
+                        "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
+                        "ndmi_canopy_moisture": sat.get("ndmi_canopy_moisture"),
+                        "flight_verdict": verdict,
+                    })
+                    dedup_key = f"{uid}:{hid}:{obs_iso}"
+                    _CEBA_TRAINING_INDEX[dedup_key] = {
+                        "user_id": uid,
+                        "apiary_id": aid,
+                        "hive_id": hid,
+                        "hive_name": hname,
+                        "observed_hour": obs_iso,
+                        "report_date": today_str,
+                        "latitude": round(float(lat), 5),
+                        "longitude": round(float(lon), 5),
+                        "measured_variables_count": 44 if sat.get("satellite_status") == "valid" else 36,
+                        "weather": {"temp_c": tc, "wind_10m_kph": wk, "precip_mm": pr},
+                        "satellite": {"status": sat.get("satellite_status"), "ndvi_forage_1500m": sat.get("ndvi_forage_1500m")},
+                        "flight_verdict": verdict,
+                        "sensors_connected": False,
+                        "ingested_at": now_iso,
+                    }
+
+            _sb_upsert("user_hourly_hive_datapoints", hourly_upsert_rows[:240], "user_id,hive_id,observed_hour")
+            valid_temps = [t for t in temps if isinstance(t, (int, float))]
+            _sb_upsert(
+                "user_daily_reports",
+                [{
+                    "user_id": uid,
+                    "apiary_id": aid,
+                    "apiary_name": str(ap.get("name") or "Apiary"),
+                    "report_date": today_str,
+                    "latitude": round(float(lat), 5),
+                    "longitude": round(float(lon), 5),
+                    "hives_tracked": len(ap_hives),
+                    "hourly_points_count": len(hourly_upsert_rows),
+                    "min_temp_c": min(valid_temps) if valid_temps else None,
+                    "max_temp_c": max(valid_temps) if valid_temps else None,
+                    "optimal_flight_hours": optimal_hrs,
+                    "rain_mm": round(sum(p for p in precips if isinstance(p, (int, float))), 2),
+                    "satellite_status": sat.get("satellite_status"),
+                    "ndvi_forage_1500m": sat.get("ndvi_forage_1500m"),
+                    "summary_text": f"Automated daily CEBA AI training sync: {len(hourly_upsert_rows)} hive-hours across {len(ap_hives)} hive(s).",
+                }],
+                "user_id,apiary_id,report_date",
+            )
+            synced_apiaries += 1
+            synced_hives += len(ap_hives)
+            synced_hourly_rows += len(hourly_upsert_rows)
+
+        summary = _compute_combined_daily_summary()
+        return JSONResponse(
+            content={
+                "status": "completed",
+                "report_date": today_str,
+                "synced_apiaries": synced_apiaries,
+                "synced_hives": synced_hives,
+                "synced_hourly_rows": synced_hourly_rows,
+                "combined_daily_datapoints": summary["combined_daily_datapoints"],
+                "sensors_connected": False,
+            },
+            headers={"Access-Control-Allow-Origin": "*"},
+        )
+
     @app.api_route("/api/v1/ceba/training/daily-sync", methods=["GET", "POST"])
     async def run_daily_ceba_training_sync():
         """
