@@ -120,7 +120,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
         onBack={onTabChange ? () => onTabChange("home") : undefined}
       />
 
-      <div className="max-w-4xl mx-auto">
+      <div className="max-w-7xl mx-auto">
         <ApiaryWeatherApp
           weather={weather}
           latitude={Number(lat)}
