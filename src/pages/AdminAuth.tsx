@@ -16,7 +16,7 @@ import { useAuth } from '@/contexts/AuthContext';
 import { supabase } from '@/integrations/supabase/client';
 import { Card, CardContent } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { isSoleAdminEmail } from '@/config/constants';
+import { isSoleAdminEmail, PRIVATE_ADMIN_PATH } from '@/config/constants';
 import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 
 import CebaLoginForm from '@/components/auth/ceba/CebaLoginForm';
@@ -26,14 +26,14 @@ import CebaForgotPasswordForm from '@/components/auth/ceba/CebaForgotPasswordFor
 type AuthMode = 'login' | 'forgot-password';
 
 const AdminAuth = () => {
-    const { user, cebaUser, loading, signOut } = useAuth();
-    const activeUser = cebaUser || user;
+    const { user, beeyieldUser, cebaUser, loading, signOut } = useAuth();
+    const activeUser = cebaUser || beeyieldUser || user;
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
     const [authMode, setAuthMode] = useState<AuthMode>('login');
     const [switchingAccount, setSwitchingAccount] = useState(false);
 
-    const redirectPath = searchParams.get('redirect') || '/admin';
+    const redirectPath = searchParams.get('redirect') || PRIVATE_ADMIN_PATH;
 
     const isAdmin = Boolean(activeUser) && isEmailVerifiedUser(activeUser) && isSoleAdminEmail(activeUser?.email);
     const justVerified = searchParams.get('verified') === '1';

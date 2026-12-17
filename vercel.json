@@ -44,6 +44,14 @@
       "destination": "/app.html"
     },
     {
+      "source": "/ops-kibwezi-9f4a2c",
+      "destination": "/app.html"
+    },
+    {
+      "source": "/ops-kibwezi-9f4a2c/:path*",
+      "destination": "/app.html"
+    },
+    {
       "source": "/ceba/login",
       "destination": "/app.html"
     },

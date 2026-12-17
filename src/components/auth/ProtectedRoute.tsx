@@ -40,11 +40,10 @@ const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     // Layer 1 Admin Lockdown: render standard 404 Not Found (no redirect, no Access Denied leak)
     // unless the authenticated, email-verified user matches the sole admin email.
     if (isAdminRoute) {
-        const adminCandidate = cebaUser || beeyieldUser || user;
-        const isAuthorizedAdmin =
-            Boolean(adminCandidate) &&
-            isEmailVerifiedUser(adminCandidate) &&
-            isSoleAdminEmail(adminCandidate?.email);
+        const candidates = [cebaUser, beeyieldUser, user].filter(Boolean);
+        const isAuthorizedAdmin = candidates.some(
+            (candidate) => isEmailVerifiedUser(candidate) && isSoleAdminEmail(candidate?.email)
+        );
         if (!isAuthorizedAdmin) {
             return <NotFound />;
         }

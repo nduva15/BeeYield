@@ -63,16 +63,15 @@ import {
 } from '@/lib/adminFarmerLinkage';
 
 const AdminDashboard: React.FC = () => {
-    const { user, cebaUser, loading: authLoading, signOut } = useAuth();
-    const adminUser = cebaUser || user;
+    const { user, beeyieldUser, cebaUser, loading: authLoading, signOut } = useAuth();
+    const adminUser = cebaUser || beeyieldUser || user;
     const navigate = useNavigate();
     const location = useLocation();
 
-    // Role check
-    const userRole = adminUser?.user_metadata?.role || 'user';
-    const isSuperAdminEmail = [SUPER_ADMIN_EMAIL].includes(adminUser?.email?.toLowerCase() || '');
-    const isAdmin = userRole === 'admin' || userRole === 'super_admin' || isSuperAdminEmail;
-    const isSuperAdmin = userRole === 'super_admin' || isSuperAdminEmail;
+    // Strict sole-admin check (never trusts client-modifiable role metadata)
+    const isSuperAdminEmail = Boolean(adminUser?.email) && adminUser!.email!.trim().toLowerCase() === SUPER_ADMIN_EMAIL.toLowerCase();
+    const isAdmin = isSuperAdminEmail;
+    const isSuperAdmin = isSuperAdminEmail;
 
     const handleAdminLogout = React.useCallback(async () => {
         try {
@@ -89,7 +88,7 @@ const AdminDashboard: React.FC = () => {
         } catch (err) {
             console.error('Admin logout error:', err);
         } finally {
-            navigate('/admin/login', { replace: true });
+            navigate('/', { replace: true });
         }
     }, [signOut, navigate]);
 

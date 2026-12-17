@@ -4,6 +4,7 @@ import { Buffer } from 'buffer';
 import { initPrefetch } from './prefetch'
 import { registerWebMcpTools } from './lib/webmcp'
 import { ensureFavicons } from './lib/favicon'
+import { PRIVATE_ADMIN_PATH } from './config/constants'
 
 // Global Vite preload error recovery for deployments
 if (typeof window !== 'undefined') {
@@ -274,10 +275,15 @@ root.render(
                                                         <Route path="/assistant" element={<ProtectedRoute requireBeeYield={true}><ErrorBoundary><BeeYieldDashboard /></ErrorBoundary></ProtectedRoute>} />
                                                         <Route path="/bee-calculator" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
                                                         <Route path="/calculator-suite" element={<ProtectedRoute requireBeeYield={true}><BeeCalculatorSuite /></ProtectedRoute>} />
-                                                        <Route path="/ceba" element={<ProtectedRoute requireSoleAdmin><AdminDashboard /></ProtectedRoute>} />
-                                                        <Route path="/admin" element={<ProtectedRoute requireSoleAdmin><AdminDashboard /></ProtectedRoute>} />
-                                                        <Route path="/ceba/content/editor/:id" element={<ProtectedRoute requireSoleAdmin><ContentEditor /></ProtectedRoute>} />
-                                                        <Route path="/admin/content/editor/:id" element={<ProtectedRoute requireSoleAdmin><ContentEditor /></ProtectedRoute>} />
+                                                        {/* Private Admin Portal (non-obvious URL, sole verified admin only) */}
+                                                        <Route path={PRIVATE_ADMIN_PATH} element={<ProtectedRoute requireSoleAdmin><AdminDashboard /></ProtectedRoute>} />
+                                                        <Route path={`${PRIVATE_ADMIN_PATH}/content/editor/:id`} element={<ProtectedRoute requireSoleAdmin><ContentEditor /></ProtectedRoute>} />
+                                                        <Route path={`${PRIVATE_ADMIN_PATH}/login`} element={<AdminLogin />} />
+                                                        {/* Public /admin & /ceba paths permanently return 404 */}
+                                                        <Route path="/ceba" element={<NotFound />} />
+                                                        <Route path="/admin" element={<NotFound />} />
+                                                        <Route path="/ceba/content/editor/:id" element={<NotFound />} />
+                                                        <Route path="/admin/content/editor/:id" element={<NotFound />} />
                                                         <Route path="/ceba/login" element={<NotFound />} />
                                                         <Route path="/admin/login" element={<NotFound />} />
                                                         <Route path="/admin/signup" element={<NotFound />} />
