@@ -190,12 +190,14 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
     }, [hivesQuery.data]);
 
     const getHivesForApiary = React.useCallback(
-        (apiary: Apiary) => {
+        (apiary: Apiary | null | undefined) => {
+            if (!apiary) return loadedHives;
+            const targetName = String(apiary.name || '').toLowerCase();
             let matched = loadedHives.filter(
                 (h: Hive) =>
-                    h.apiary_id === apiary.id ||
-                    (h.apiary_name && h.apiary_name.toLowerCase() === apiary.name.toLowerCase()) ||
-                    (h.apiary?.name && h.apiary.name.toLowerCase() === apiary.name.toLowerCase()),
+                    (apiary.id && h.apiary_id === apiary.id) ||
+                    (targetName && h.apiary_name && String(h.apiary_name).toLowerCase() === targetName) ||
+                    (targetName && h.apiary?.name && String(h.apiary.name).toLowerCase() === targetName),
             );
 
             if (matched.length === 0 && (loadedApiaries.length === 1 || !apiary.id)) {
