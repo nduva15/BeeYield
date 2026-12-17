@@ -1,0 +1,26 @@
+{
+  "model_version": "beehealth-6class-mlp-v1.0",
+  "trained_at": "2026-12-17T12:47:04.205658+00:00",
+  "dataset": "jenny18/honey-bee-annotated-images (v2)",
+  "images_trained": 5172,
+  "cv_folds": 5,
+  "cv_metrics": {
+    "accuracy": 0.9675,
+    "weighted_f1": 0.9674,
+    "macro_f1": 0.9431,
+    "min_class_f1": 0.8596,
+    "best_fold_weighted_f1": 0.9768,
+    "ece_10bin": 0.004,
+    "temperature": 1.25,
+    "cpu_latency_ms": 0.037,
+    "per_class_f1": {
+      "healthy": 0.9945,
+      "varroa_small_hive_beetles": 0.8596,
+      "ant_problems": 0.9945,
+      "few_varroa_hive_beetles": 0.8754,
+      "hive_being_robbed": 0.968,
+      "missing_queen": 0.9667
+    }
+  },
+  "artifact_bytes": 173671
+}

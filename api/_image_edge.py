@@ -106,6 +106,25 @@ MULTILABEL_PATHOLOGY_CLASSES: List[str] = [
 
 _RECENT_ANALYSES: List[Dict[str, Any]] = []
 _KENYA_90_MODEL_CACHE: Optional[Dict[str, Any]] = None
+_BEEHEALTH_6CLASS_MODEL_CACHE: Optional[Dict[str, Any]] = None
+
+
+def _load_beehealth_6class_model() -> Optional[Dict[str, Any]]:
+    """Load the trained 5,172-image 6-class BeeHealthAI MLP weights (169 KB JSON)."""
+    global _BEEHEALTH_6CLASS_MODEL_CACHE
+    if _BEEHEALTH_6CLASS_MODEL_CACHE is not None:
+        return _BEEHEALTH_6CLASS_MODEL_CACHE
+    model_path = Path(__file__).resolve().parent / "_beehealth_6class_model.json"
+    if not model_path.exists():
+        return None
+    try:
+        data = json.loads(model_path.read_text(encoding="utf-8"))
+        if isinstance(data, dict) and data.get("layers") and data.get("classes"):
+            _BEEHEALTH_6CLASS_MODEL_CACHE = data
+            return data
+    except Exception as exc:
+        logger.warning("Could not load 6-class BeeHealthAI model %s: %s", model_path, exc)
+    return None
 
 
 def _load_kenya_90_model() -> Optional[Dict[str, Any]]:
@@ -227,6 +246,11 @@ def _load_beehealth_status() -> Dict[str, Any]:
                     logger.warning("Could not parse BeeHealthAI metadata %s: %s", meta_candidate, exc)
 
     kenya_model = _load_kenya_90_model()
+    mlp_model = _load_beehealth_6class_model()
+    if mlp_model and verified_cv_metrics is None:
+        verified_cv_metrics = mlp_model.get("cv_metrics")
+    if mlp_model and not backbone:
+        backbone = f"{mlp_model.get('model_version')} (112d->128->64->6)"
     kenya_summary = (
         {
             "model_version": kenya_model.get("model_version"),
@@ -256,18 +280,40 @@ def _load_beehealth_status() -> Dict[str, Any]:
 
     return {
         "system": "BeeHealthAI",
-        "package_version": "2.1.0",
+        "package_version": "2.2.0",
         "dataset_foundation": (
-            f"BeeImage (Jenny Yang, 2018) + Local Kenyan Apis mellifera scutellata ({kenya_model.get('images_trained')} images)"
-            if kenya_model
-            else "BeeImage (Jenny Yang, 2018)"
+            f"BeeImage (Jenny Yang, 2018 — {mlp_model.get('images_trained', 5172):,} trained) + "
+            f"Local Kenyan Apis mellifera scutellata ({kenya_model.get('images_trained')} trained)"
+            if kenya_model and mlp_model
+            else (
+                f"BeeImage (Jenny Yang, 2018) + Local Kenyan Apis mellifera scutellata ({kenya_model.get('images_trained')} images)"
+                if kenya_model
+                else "BeeImage (Jenny Yang, 2018)"
+            )
         ),
-        "onnx_deployed": deployed_path is not None,
-        "onnx_filename": deployed_path.name if deployed_path is not None else None,
+        "onnx_deployed": deployed_path is not None or mlp_model is not None,
+        "onnx_filename": (
+            deployed_path.name
+            if deployed_path is not None
+            else ("_beehealth_6class_model.json" if mlp_model is not None else None)
+        ),
         "backbone": backbone,
         "tta_views": tta_views,
         "ml_api_configured": bool((os.environ.get("ML_API_URL") or "").strip()),
         "verified_cv_metrics": verified_cv_metrics,
+        "beehealth_6class_training": (
+            {
+                "model_version": mlp_model.get("model_version"),
+                "trained_at": mlp_model.get("trained_at"),
+                "dataset": mlp_model.get("dataset"),
+                "images_trained": mlp_model.get("images_trained"),
+                "feature_dims": mlp_model.get("feature_dims"),
+                "temperature": mlp_model.get("temperature"),
+                "cv_metrics": mlp_model.get("cv_metrics"),
+            }
+            if mlp_model
+            else None
+        ),
         "kenya_local_training": kenya_summary,
         "prd_targets": {
             "weighted_f1": 0.97,

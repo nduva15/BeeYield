@@ -40,7 +40,13 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
     resp = client.get("/api/v1/image/model-status")
     assert resp.status_code == 200
     body = resp.json()
-    assert "90 images" in body["dataset_foundation"]
+    assert "90 trained" in body["dataset_foundation"]
+    assert "5,172 trained" in body["dataset_foundation"]
     assert body["kenya_local_training"]["images_trained"] == 90
     assert body["kenya_local_training"]["model_version"] == "kenya-scutellata-90-v1.0"
     assert body["kenya_local_training"]["cv_in_domain_recall"] >= 0.90
+    assert body["beehealth_6class_training"]["images_trained"] == 5172
+    assert body["beehealth_6class_training"]["cv_metrics"]["accuracy"] >= 0.95
+    assert body["beehealth_6class_training"]["cv_metrics"]["weighted_f1"] >= 0.95
+    assert body["beehealth_6class_training"]["cv_metrics"]["min_class_f1"] >= 0.85
+    assert body["verified_cv_metrics"]["accuracy"] >= 0.95
