@@ -1445,9 +1445,23 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
         })()}
 
         {/* Footer Attribution */}
-        <p className="text-center text-[11px] text-white/55 pt-1">
-          Powered by <span className="font-semibold text-white/80">{weather?.source || "Open-Meteo Live"}</span> · Forecast, Pressure, Soil &amp; Air Quality API
-        </p>
+        <div className="rounded-2xl bg-[#16346B]/40 border border-white/10 px-3.5 py-2.5 text-[11px] text-white/65 leading-relaxed space-y-1">
+          <p className="font-semibold text-white/85">
+            Open-Meteo{weather?.source ? ` · ${weather.source}` : ""}
+          </p>
+          <p>
+            Forecasts, hourly and daily conditions, air quality and place search come from{" "}
+            <a
+              href="https://open-meteo.com/"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="underline text-sky-200 hover:text-white"
+            >
+              Open-Meteo
+            </a>
+            , which aggregates data from national weather services including NOAA, DWD, Meteo-France and ECMWF.
+          </p>
+        </div>
       </div>
     </div>
   );
