@@ -185,25 +185,27 @@ const BeeYieldDashboard: React.FC = () => {
 
     const handleTabChange = React.useCallback((tab: string, message?: string, action?: string) => {
         const canonical = resolveCanonicalTab(tab);
-        if (canonical === 'assistant' && message) {
-            setAiInitialMessage(message);
-        }
-        setViewParams({ message, action });
-        setActiveTab(canonical);
-        setSearchParams(
-            (prev) => {
-                const next = new URLSearchParams(prev);
-                if (canonical === 'home') {
-                    next.delete('tab');
-                } else {
-                    next.set('tab', canonical);
-                }
-                next.delete('message');
-                next.delete('action');
-                return next;
-            },
-            { replace: false },
-        );
+        React.startTransition(() => {
+            if (canonical === 'assistant' && message) {
+                setAiInitialMessage(message);
+            }
+            setViewParams({ message, action });
+            setActiveTab(canonical);
+            setSearchParams(
+                (prev) => {
+                    const next = new URLSearchParams(prev);
+                    if (canonical === 'home') {
+                        next.delete('tab');
+                    } else {
+                        next.set('tab', canonical);
+                    }
+                    next.delete('message');
+                    next.delete('action');
+                    return next;
+                },
+                { replace: false },
+            );
+        });
     }, [setSearchParams]);
 
     const handleLogout = async () => {

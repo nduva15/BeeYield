@@ -24,6 +24,8 @@ export default function ToolSidebar({
   activeTab?: string;
 }) {
   const [query, setQuery] = useState("");
+  const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
+  const effectiveActiveTab = optimisticTab ?? activeTab;
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -86,22 +88,34 @@ export default function ToolSidebar({
               <div className="space-y-0.5">
                 {g.items.map((item) => {
                   const isActive = Boolean(
-                    activeTab && (
-                      item.id === activeTab ||
-                      ((activeTab === 'beeyield' || activeTab === 'hives') && (item.id === 'beeyield' || item.id === 'hives'))
+                    effectiveActiveTab && (
+                      item.id === effectiveActiveTab ||
+                      ((effectiveActiveTab === 'beeyield' || effectiveActiveTab === 'hives') && (item.id === 'beeyield' || item.id === 'hives'))
                     )
                   );
                   const handleItemClick = (e: React.MouseEvent) => {
                     e.preventDefault();
-                    // Defer heavy tab transition to next event loop turn so click feedback paints in <16ms
-                    setTimeout(() => {
+                    // Instant lightweight visual feedback (<16ms paint) before yielding for heavy tab mount
+                    if (item.id) {
+                      setOptimisticTab(item.id);
+                    }
+                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                      onClose();
+                    }
+                    // Yield across rAF -> macrotask so the browser paints the active state before mounting the view (fixes INP)
+                    const runTransition = () => {
                       startTransition(() => {
-                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                          onClose();
-                        }
                         item.onClick();
+                        setOptimisticTab(null);
                       });
-                    }, 0);
+                    };
+                    if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+                      window.requestAnimationFrame(() => {
+                        window.setTimeout(runTransition, 0);
+                      });
+                    } else {
+                      setTimeout(runTransition, 0);
+                    }
                   };
 
                   return (

@@ -93,15 +93,27 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
             .filter((g) => g.items.length > 0);
     }, [groups, query]);
 
+    const [optimisticTab, setOptimisticTab] = useState<string | null>(null);
+    const effectiveActiveTab = optimisticTab ?? activeTab;
+
     const handleSelect = (id: string) => {
-        setTimeout(() => {
+        setOptimisticTab(id);
+        if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
+            onClose();
+        }
+        const runTransition = () => {
             startTransition(() => {
-                if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
-                    onClose();
-                }
                 onTabChange(id);
+                setOptimisticTab(null);
             });
-        }, 0);
+        };
+        if (typeof window !== 'undefined' && typeof window.requestAnimationFrame === 'function') {
+            window.requestAnimationFrame(() => {
+                window.setTimeout(runTransition, 0);
+            });
+        } else {
+            setTimeout(runTransition, 0);
+        }
     };
 
     return (
@@ -177,7 +189,7 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
                             </p>
                             <div className="space-y-0.5">
                                 {group.items.map((item) => {
-                                    const isActive = activeTab === item.id;
+                                    const isActive = effectiveActiveTab === item.id;
                                     const Icon = item.icon;
                                     return (
                                         <button
