@@ -1,15 +1,15 @@
 services:
   frontend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
       target: builder
     container_name: beeyield-frontend-dev
     ports:
       - "5173:5173"
     volumes:
-      - ./src:/app/src
-      - ./public:/app/public
+      - ../../src:/app/src
+      - ../../public:/app/public
       - /app/node_modules
     environment:
       - NODE_ENV=development
@@ -23,13 +23,13 @@ services:
 
   backend:
     build:
-      context: ./backend
+      context: ../../backend
       dockerfile: Dockerfile
     container_name: beeyield-backend-dev
     ports:
       - "8000:8000"
     volumes:
-      - ./backend:/app
+      - ../../backend:/app
       - /app/__pycache__
     environment:
       - DATABASE_URL=${DATABASE_URL}

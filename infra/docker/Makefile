@@ -114,7 +114,7 @@ backend-test: ## Run backend tests
 # Utility Commands
 env-check: ## Verify environment variables
 	@echo "Checking environment variables..."
-	@test -f .env && echo "✓ .env file exists" || echo "✗ .env file missing - copy .env.example"
+	@test -f .env && echo "✓ .env file exists" || echo "✗ .env file missing - copy infra/env/.env.example"
 	@grep -q "VITE_SUPABASE_URL" .env && echo "✓ VITE_SUPABASE_URL set" || echo "✗ VITE_SUPABASE_URL not set"
 	@grep -q "VITE_SUPABASE_ANON_KEY" .env && echo "✓ VITE_SUPABASE_ANON_KEY set" || echo "✗ VITE_SUPABASE_ANON_KEY not set"
 

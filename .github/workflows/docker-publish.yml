@@ -24,7 +24,7 @@ jobs:
       matrix:
         include:
           - context: .
-            file: ./Dockerfile
+            file: ./infra/docker/Dockerfile
             image: frontend
           - context: ./backend
             file: ./backend/Dockerfile

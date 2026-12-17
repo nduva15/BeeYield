@@ -1,8 +1,8 @@
 services:
   frontend:
     build:
-      context: .
-      dockerfile: Dockerfile
+      context: ../..
+      dockerfile: infra/docker/Dockerfile
       args:
         # Base Supabase config (required)
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
@@ -41,7 +41,7 @@ services:
 
   backend:
     build:
-      context: ./backend
+      context: ../../backend
       dockerfile: Dockerfile
     container_name: beeyield-backend
     ports:
