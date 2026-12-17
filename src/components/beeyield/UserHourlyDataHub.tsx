@@ -153,17 +153,20 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
     };
   }, [effectiveUserId, effectiveEmail, apiaryId, apiaryName, latitude, longitude, hives, weather, forage]);
 
-  const hiveChoices = useMemo(() => {
-    if (hives.length > 0) {
-      return hives.map((h) => ({ id: h.id, name: h.name || h.hive_code || "Hive" }));
-    }
-    return [{ id: `${apiaryId}-primary`, name: "Primary Apiary Site" }];
-  }, [hives, apiaryId]);
+  const hiveChoices = useMemo(
+    () =>
+      hives.map((h) => ({
+        id: h.id,
+        name: h.name || h.hive_code || "Hive",
+      })),
+    [hives]
+  );
 
   const activeHiveId =
     selectedHiveId && hiveChoices.some((h) => h.id === selectedHiveId)
       ? selectedHiveId
       : hiveChoices[0]?.id || "";
+  const activeHiveName = hiveChoices.find((h) => h.id === activeHiveId)?.name || "";
 
   const visibleHourly = useMemo(
     () => hourlyPoints.filter((p) => p.hive_id === activeHiveId).slice(0, 24),
@@ -392,6 +395,43 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
         </div>
       )}
 
+      {/* Per-Hive Switcher Strip (Every Registered Hive in This Apiary) */}
+      {hiveChoices.length > 0 ? (
+        <div className="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5 -mx-1 px-1">
+          <span className="shrink-0 text-[11px] font-semibold text-muted-foreground pr-1">
+            {apiaryName} Hives ({hiveChoices.length}):
+          </span>
+          {hiveChoices.slice(0, 20).map((h) => {
+            const selected = h.id === activeHiveId;
+            return (
+              <button
+                key={h.id}
+                type="button"
+                onClick={() => setSelectedHiveId(h.id)}
+                className={cn(
+                  "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
+                  selected
+                    ? "bg-amber-600 text-white border-amber-600"
+                    : "bg-muted/40 text-foreground border-border hover:bg-muted"
+                )}
+              >
+                <Hexagon className="w-3 h-3" />
+                {h.name}
+              </button>
+            );
+          })}
+          {hiveChoices.length > 20 && (
+            <span className="shrink-0 text-[10px] text-muted-foreground px-1">
+              +{hiveChoices.length - 20} more (use dropdown above)
+            </span>
+          )}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-dashed border-border bg-muted/20 px-4 py-3 text-xs text-muted-foreground">
+          No hives registered in <span className="font-semibold text-foreground">{apiaryName}</span> yet. Add a hive in your apiary to start recording per-hive, per-hour data points (zero fake hives generated).
+        </div>
+      )}
+
       {/* Sub-tabs */}
       <div className="flex items-center gap-1.5 border-b border-border pb-2.5 overflow-x-auto no-scrollbar">
         {[
@@ -553,7 +593,7 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                   <thead className="bg-muted/50 border-b border-border">
                     <tr>
                       <th className="sticky left-0 z-10 bg-muted/95 backdrop-blur-xs px-3 py-2 font-semibold text-foreground min-w-[175px] border-r border-border">
-                        Data Point (Every Hour)
+                        {activeHiveName ? `${activeHiveName} · Hourly` : "Data Point (Every Hour)"}
                       </th>
                       {filteredHourly.map((pt, idx) => (
                         <th

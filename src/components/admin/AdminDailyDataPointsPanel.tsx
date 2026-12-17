@@ -207,8 +207,12 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
       const usersWithApiaries = enrichedUsers.filter((u) => u.apiaries.length > 0);
       for (const u of usersWithApiaries) {
         for (const ap of u.apiaries) {
-          const lat = ap.latitude ?? -2.4167;
-          const lon = ap.longitude ?? 37.9667;
+          // Strict zero-fake-GPS rule: only sync apiaries with real coordinates and real hives
+          if (ap.latitude === null || ap.longitude === null || ap.hives.length === 0) {
+            continue;
+          }
+          const lat = ap.latitude;
+          const lon = ap.longitude;
           const coordKey = `${lat.toFixed(3)},${lon.toFixed(3)}`;
           let w = weatherByCoord.get(coordKey);
           if (!w) {

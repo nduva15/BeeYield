@@ -366,7 +366,13 @@ function evaluateHourlyFlight(params: {
 export function buildUserHourlyHiveDataPoints(params: {
   userId: string;
   apiaryId: string;
-  hives: Array<{ id: string; name?: string | null; hive_code?: string | null }>;
+  hives: Array<{
+    id: string;
+    name?: string | null;
+    hive_code?: string | null;
+    latitude?: number | null;
+    longitude?: number | null;
+  }>;
   latitude: number;
   longitude: number;
   coordinateSource?: "hive_gps" | "apiary_gps" | "live_gps";
@@ -383,17 +389,25 @@ export function buildUserHourlyHiveDataPoints(params: {
     forage,
   } = params;
 
-  const targetHives =
-    params.hives.length > 0
-      ? params.hives
-      : [{ id: `${apiaryId}-primary`, name: "Primary Apiary Site", hive_code: "SITE-1" }];
+  // Zero fake hives: only generate per-hive hourly data points for real registered hives in the apiary
+  if (!Array.isArray(params.hives) || params.hives.length === 0) {
+    return [];
+  }
 
   const reportDate = weather.daily?.[0]?.date || localDateKey();
   const hourly = (weather.hourly || []).slice(0, 24);
   const points: HourlyHiveDataPoint[] = [];
 
-  for (const hive of targetHives) {
+  for (const hive of params.hives) {
     const hiveName = hive.name || hive.hive_code || "Hive";
+    const hasOwnGps =
+      typeof hive.latitude === "number" &&
+      typeof hive.longitude === "number" &&
+      Number.isFinite(hive.latitude) &&
+      Number.isFinite(hive.longitude);
+    const hiveLat = hasOwnGps ? hive.latitude! : latitude;
+    const hiveLon = hasOwnGps ? hive.longitude! : longitude;
+    const hiveCoordSource: "hive_gps" | "apiary_gps" | "live_gps" = hasOwnGps ? "hive_gps" : coordinateSource;
     for (let i = 0; i < hourly.length; i++) {
       const slot = hourly[i];
       const wind = slot.windKph ?? weather.currentWind ?? 0;
@@ -426,9 +440,9 @@ export function buildUserHourlyHiveDataPoints(params: {
         observed_hour: observedIso,
         hour_label: slot.time.slice(0, 5),
         report_date: reportDate,
-        latitude: Number(latitude.toFixed(5)),
-        longitude: Number(longitude.toFixed(5)),
-        coordinate_source: coordinateSource,
+        latitude: Number(hiveLat.toFixed(5)),
+        longitude: Number(hiveLon.toFixed(5)),
+        coordinate_source: hiveCoordSource,
         weather_source: weather.source,
         temp_c: slot.temp,
         feels_like_c: slot.feelsLikeC ?? (i === 0 ? (weather.feelsLikeC ?? slot.temp) : null),
@@ -636,9 +650,11 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
         : "low";
 
   const summaryText =
-    `${optimalFlightHours} good bee flight hours today (${params.weather.todayMin}°–${params.weather.todayMax}°C, ` +
-    `${today?.rainMm ?? 0} mm rain, max wind ${today?.maxWindKph ?? params.weather.currentWind} km/h). ` +
-    `${hourlyPoints.length} hourly data points recorded across ${Math.max(1, params.hives.length)} hive(s) and queued to train CEBA AI.`;
+    params.hives.length > 0
+      ? `${optimalFlightHours} good bee flight hours today (${params.weather.todayMin}°–${params.weather.todayMax}°C, ` +
+        `${today?.rainMm ?? 0} mm rain, max wind ${today?.maxWindKph ?? params.weather.currentWind} km/h). ` +
+        `${hourlyPoints.length} per-hive hourly data points recorded across ${params.hives.length} hive(s) and queued to train CEBA AI.`
+      : `Live apiary weather synced (${params.weather.todayMin}°–${params.weather.todayMax}°C), awaiting registered hives in ${params.apiaryName} to record per-hive hourly points.`;
 
   const report: StoredUserDailyReport = {
     id: `${params.userId}-${params.apiaryId}-${reportDate}`,
@@ -649,7 +665,7 @@ export async function syncUserHourlyDataPointsAndTrainCeba(params: {
     report_date: reportDate,
     latitude: Number(params.latitude.toFixed(5)),
     longitude: Number(params.longitude.toFixed(5)),
-    hives_tracked: Math.max(1, params.hives.length),
+    hives_tracked: params.hives.length,
     hourly_points_count: hourlyPoints.length,
     min_temp_c: params.weather.todayMin,
     max_temp_c: params.weather.todayMax,
