@@ -496,8 +496,20 @@ async function fetchFromWeatherApi(
     ]);
 
     if (forecastRes.status !== "fulfilled" || !forecastRes.value.ok) {
-      const status = forecastRes.status === "fulfilled" ? forecastRes.value.status : "network_error";
-      throw new Error(`WeatherAPI forecast returned ${status}`);
+      if (forecastRes.status === "fulfilled") {
+        try {
+          const errBody = await forecastRes.value.json();
+          if (errBody?.error?.message) {
+            throw new Error(errBody.error.message);
+          }
+        } catch (parseErr) {
+          if (parseErr instanceof Error && !parseErr.message.includes("JSON")) {
+            throw parseErr;
+          }
+        }
+        throw new Error(`WeatherAPI forecast returned ${forecastRes.value.status}`);
+      }
+      throw new Error("WeatherAPI forecast returned network_error");
     }
 
     const forecastData = await forecastRes.value.json();
@@ -1455,29 +1467,72 @@ export interface WeatherLocationOption {
 }
 
 /**
- * Live worldwide location autocomplete via Open-Meteo Geocoding API (zero API key needed).
+ * Live worldwide location autocomplete via Open-Meteo Geocoding API with Nominatim fallback
+ * (handles villages, counties, and "City, Country" comma queries cleanly).
  */
 export async function searchWeatherLocations(query: string, limit: number = 6): Promise<WeatherLocationOption[]> {
   const trimmed = query.trim();
   if (trimmed.length < 2) return [];
-  const res = await fetch(
-    `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=${Math.min(10, Math.max(1, limit))}&language=en&format=json`
-  );
-  if (!res.ok) {
-    throw new Error(`Location search failed (${res.status})`);
+
+  // Open-Meteo Geocoding works best on the primary place name before any comma
+  const primaryName = trimmed.includes(",") ? trimmed.split(",")[0].trim() : trimmed;
+  try {
+    const res = await fetch(
+      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(primaryName)}&count=${Math.min(10, Math.max(1, limit))}&language=en&format=json`
+    );
+    if (res.ok) {
+      const json = await res.json();
+      const results: any[] = Array.isArray(json?.results) ? json.results : [];
+      if (results.length > 0) {
+        return results.map((r) => ({
+          id: `${r.id ?? `${r.latitude},${r.longitude}`}`,
+          name: String(r.name || primaryName),
+          region: typeof r.admin1 === "string" ? r.admin1 : undefined,
+          country: typeof r.country === "string" ? r.country : undefined,
+          latitude: Number(r.latitude),
+          longitude: Number(r.longitude),
+          elevation: typeof r.elevation === "number" ? Math.round(r.elevation) : undefined,
+          timezone: typeof r.timezone === "string" ? r.timezone : undefined,
+        }));
+      }
+    }
+  } catch {
+    // Fall through to Nominatim
   }
-  const json = await res.json();
-  const results: any[] = Array.isArray(json?.results) ? json.results : [];
-  return results.map((r) => ({
-    id: `${r.id ?? `${r.latitude},${r.longitude}`}`,
-    name: String(r.name || trimmed),
-    region: typeof r.admin1 === "string" ? r.admin1 : undefined,
-    country: typeof r.country === "string" ? r.country : undefined,
-    latitude: Number(r.latitude),
-    longitude: Number(r.longitude),
-    elevation: typeof r.elevation === "number" ? Math.round(r.elevation) : undefined,
-    timezone: typeof r.timezone === "string" ? r.timezone : undefined,
-  }));
+
+  // Fallback: OpenStreetMap Nominatim (finds small towns, wards, and full "Town, County, Country" strings)
+  try {
+    const nomRes = await fetch(
+      `https://nominatim.openstreetmap.org/search?format=json&addressdetails=1&limit=${Math.min(6, Math.max(1, limit))}&q=${encodeURIComponent(trimmed)}`
+    );
+    if (nomRes.ok) {
+      const nomList: any[] = await nomRes.json();
+      if (Array.isArray(nomList) && nomList.length > 0) {
+        return nomList.map((r) => {
+          const addr = r.address || {};
+          const name =
+            r.name ||
+            addr.village ||
+            addr.town ||
+            addr.city ||
+            addr.county ||
+            String(r.display_name || trimmed).split(",")[0];
+          return {
+            id: `nom-${r.place_id ?? `${r.lat},${r.lon}`}`,
+            name: String(name),
+            region: addr.state || addr.county || undefined,
+            country: addr.country || undefined,
+            latitude: Number(r.lat),
+            longitude: Number(r.lon),
+          };
+        });
+      }
+    }
+  } catch {
+    // ignore
+  }
+
+  return [];
 }
 
 /**
@@ -1544,38 +1599,43 @@ export async function fetchWeatherByQuery(
   }
 
   try {
-    const geoRes = await fetch(
-      `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(trimmed)}&count=1&language=en&format=json`
-    );
-    if (!geoRes.ok) throw new Error(`Open-Meteo Geocoding returned ${geoRes.status}`);
-    const geoJson = await geoRes.json();
-    const hit = geoJson?.results?.[0];
-    if (!hit) throw new Error(`Location "${trimmed}" not found`);
+    const matches = await searchWeatherLocations(trimmed, 1);
+    const hit = matches[0];
+    if (!hit) {
+      throw new Error(`Location "${trimmed}" not found. Try a nearby town or enter lat,lon coordinates.`);
+    }
 
     const data = await fetchFromOpenMeteo(hit.latitude, hit.longitude, {
       days,
       crop,
       locationMeta: {
         name: hit.name,
-        region: hit.admin1,
+        region: hit.region,
         country: hit.country,
       },
     });
     memoryCache.set(cacheKey, { data, timestamp: now });
     return data;
-  } catch (openMeteoGeoErr) {
-    console.warn("Open-Meteo geocoding/forecast failed for query, trying WeatherAPI...", openMeteoGeoErr);
-    const data = await fetchFromWeatherApi(trimmed, days, crop);
-    memoryCache.set(cacheKey, { data, timestamp: now });
-    return data;
+  } catch (geoErr) {
+    console.warn("Primary geocoding/forecast failed for query, trying WeatherAPI...", geoErr);
+    try {
+      const data = await fetchFromWeatherApi(trimmed, days, crop);
+      memoryCache.set(cacheKey, { data, timestamp: now });
+      return data;
+    } catch (waErr) {
+      throw new Error(
+        `Could not find weather for "${trimmed}". Try a nearby town name or enter coordinates (e.g. -1.29,36.82).`,
+        { cause: waErr }
+      );
+    }
   }
 }
 
 /**
  * Primary weather fetcher:
- * 1. Checks memory & localStorage cache (10 min TTL)
+ * 1. Checks memory & localStorage cache (3 min TTL)
  * 2. Deduplicates concurrent requests for the same coordinates + crop
- * 3. Uses Open-Meteo (Forecast + Air Quality + Soil + VPD + ET₀) FIRST
+ * 3. Uses MET Norway (Yr.no) + Open-Meteo (Forecast + Air Quality + Soil + VPD + ET₀) FIRST
  * 4. Falls back to WeatherAPI.com
  * 5. Falls back to wttr.in
  * 6. Throws a real error if all providers are unreachable (never fabricates fake data)
@@ -1585,6 +1645,9 @@ export async function fetchLiveWeather(
   lon: number,
   options?: { forceRefresh?: boolean; crop?: string; days?: number }
 ): Promise<LiveWeatherData> {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) {
+    throw new Error("Invalid location coordinates. Please select an apiary or tap Sync GPS.");
+  }
   const crop = options?.crop || "none";
   const cacheKey = getCacheKey(lat, lon, crop);
   const now = Date.now();
