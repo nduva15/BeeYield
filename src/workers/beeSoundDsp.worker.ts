@@ -1,7 +1,12 @@
 /// <reference lib="webworker" />
 
 import { analyzeAudio, type AnalysisResult } from "../lib/bee-sound";
-import { loadEdgeAcousticRuntime, type AcousticConditioningContext } from "../lib/bee-sound-runtime";
+import {
+  getEdgeRuntimeStatus,
+  loadEdgeAcousticRuntime,
+  type AcousticConditioningContext,
+  type EdgeRuntimeStatus,
+} from "../lib/bee-sound-runtime";
 
 type WorkerRequest = {
   id: number;
@@ -11,21 +16,22 @@ type WorkerRequest = {
 };
 
 type WorkerResponse =
-  | { id: number; ok: true; result: AnalysisResult }
+  | { id: number; ok: true; result: AnalysisResult; runtimeStatus: EdgeRuntimeStatus }
   | { id: number; ok: false; error: string };
-
-let runtimeLoaded = false;
 
 self.onmessage = async (event: MessageEvent<WorkerRequest>) => {
   const { id, pcmBuffer, sampleRate, context } = event.data;
   try {
-    if (!runtimeLoaded) {
-      await loadEdgeAcousticRuntime().catch(() => {});
-      runtimeLoaded = true;
-    }
+    const runtimeStatus = await loadEdgeAcousticRuntime().catch(() => getEdgeRuntimeStatus());
     const pcm = new Float32Array(pcmBuffer);
     const result = analyzeAudio(pcm, sampleRate, context);
-    const response: WorkerResponse = { id, ok: true, result };
+    const actualStatus = result.runtimeStatus ?? runtimeStatus;
+    const response: WorkerResponse = {
+      id,
+      ok: true,
+      result: { ...result, runtimeStatus: actualStatus },
+      runtimeStatus: actualStatus,
+    };
     self.postMessage(response);
   } catch (err: any) {
     const response: WorkerResponse = {

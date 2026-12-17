@@ -4,13 +4,14 @@ BeeYield Image Analysis API Endpoints
 Production-ready endpoints for bee image analysis, detection, and health classification.
 """
 
-from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Query
+from datetime import datetime
+import io
 import logging
 from typing import Optional
-
-logger = logging.getLogger(__name__)
 import uuid
-from datetime import datetime
+
+from fastapi import APIRouter, UploadFile, File, Form, Depends, HTTPException, Query
+from PIL import Image
 
 from app.core.auth import get_current_user_id
 from app.services.image_analysis_service import ImageAnalysisService
@@ -18,9 +19,10 @@ from app.db.supabase_db import get_supabase, db_insert, db_select
 from app.schemas.image_analysis import (
     ImageAnalysisResponse,
     AnalysisHistoryResponse,
-    AnalysisType
+    AnalysisType,
 )
 
+logger = logging.getLogger(__name__)
 router = APIRouter()
 
 # Constants
@@ -74,11 +76,34 @@ async def analyze_image(
     
     if len(image_bytes) == 0:
         raise HTTPException(status_code=400, detail="Empty file uploaded")
-    
+
+    # Validate image decodes cleanly BEFORE any Supabase storage upload or DB insert (FIX-04 / P0-R6)
+    try:
+        with Image.open(io.BytesIO(image_bytes)) as probe_img:
+            probe_img.load()
+    except Exception:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid or unsupported image file. Please upload a valid JPEG, PNG, or WebP photo.",
+        )
+
     try:
         # Generate unique analysis ID
         analysis_id = str(uuid.uuid4())
-        
+
+        # Run ML analysis first so corrupt/rejected frames never pollute storage or database
+        analysis_result = await ImageAnalysisService.analyze_image(
+            image_bytes=image_bytes,
+            user_id=user_id,
+            hive_id=hive_id,
+            apiary_id=apiary_id,
+            confidence_threshold=confidence_threshold,
+            overlap_threshold=overlap_threshold,
+            analysis_type=analysis_type,
+        )
+        if analysis_result.get("error"):
+            raise HTTPException(status_code=422, detail=str(analysis_result["error"]))
+
         # Upload original image to Supabase Storage
         supabase = get_supabase()
         if supabase:
@@ -87,25 +112,14 @@ async def analyze_image(
                 supabase.storage.from_("beeyield-images").upload(
                     storage_path,
                     image_bytes,
-                    {"content-type": image.content_type}
+                    {"content-type": image.content_type},
                 )
                 image_url = supabase.storage.from_("beeyield-images").get_public_url(storage_path)
             except Exception as storage_error:
-                print(f"Storage upload failed: {storage_error}")
+                logger.warning("Storage upload failed: %s", storage_error)
                 image_url = None
         else:
             image_url = None
-        
-        # Run ML analysis
-        analysis_result = await ImageAnalysisService.analyze_image(
-            image_bytes=image_bytes,
-            user_id=user_id,
-            hive_id=hive_id,
-            apiary_id=apiary_id,
-            confidence_threshold=confidence_threshold,
-            overlap_threshold=overlap_threshold,
-            analysis_type=analysis_type
-        )
         
         # Generate annotated image (if detections exist)
         annotated_image_url = None
@@ -174,6 +188,11 @@ async def analyze_image(
                 "health_probabilities": analysis_result.get("health_probabilities"),
                 "model_version": analysis_result.get("model_version", "v2.0-cv-hybrid"),
                 "limitations_disclosure": analysis_result.get("limitations_disclosure"),
+                "varroa_count": analysis_result.get("varroa_count"),
+                "varroa_rate_pct": analysis_result.get("varroa_rate_pct"),
+                "uncertainty_flagged": analysis_result.get("uncertainty_flagged"),
+                "optical_quality": analysis_result.get("optical_quality"),
+                "scientific_metrics": analysis_result.get("scientific_metrics"),
             },
             "image_url": image_url,
             "annotated_image_url": annotated_image_url,
@@ -218,7 +237,13 @@ async def get_analysis(
                 "confidence": analysis.get("overall_confidence", 0),
                 "detections": analysis.get("detections", []),
                 "disease_indicators": analysis.get("disease_indicators", []),
-                "recommendations": analysis.get("recommendations", [])
+                "recommendations": analysis.get("recommendations", []),
+                "predicted_health_class": analysis.get("predicted_health_class"),
+                "predicted_health_display_name": analysis.get("predicted_health_display_name"),
+                "health_probabilities": analysis.get("health_probabilities"),
+                "model_version": analysis.get("model_version"),
+                "limitations_disclosure": analysis.get("limitations_disclosure"),
+                "scientific_metrics": analysis.get("scientific_metrics"),
             },
             "image_url": analysis.get("original_image_path"),
             "annotated_image_url": analysis.get("annotated_image_path"),

@@ -63,7 +63,7 @@ MAX_HISTORY_MESSAGES = 8
 MAX_HIVES_IN_PROMPT = 15
 MAX_HARVESTS_IN_PROMPT = 10
 MAX_DEVICES_IN_PROMPT = 15
-DEFAULT_MAX_OUTPUT_TOKENS = 1536
+DEFAULT_MAX_OUTPUT_TOKENS = 2048
 
 # Connection pooling & fast-path caches (reused across warm serverless invocations)
 _HTTP_CLIENT: Optional[httpx.AsyncClient] = None
@@ -466,17 +466,17 @@ def build_beegpt_system_prompt(
         "BeeYield Brand Integration (MANDATORY for all bee, pollination, bee-health, and honey questions):\n"
         "- In EVERY answer related to bees, pollination, colony health/diseases, beekeeping, or honey, creatively and naturally weave in **BeeYield** — quoting or explaining what BeeYield does, the real problem we solve, how we solve it, and why it matters to the exact topic asked. Never use a robotic boilerplate sign-off; tailor the angle, metaphor, or field insight organically to the user's question (e.g., via a crisp `### How BeeYield Solves This` subsection, an inline field insight, or a punchy blockquote).\n"
         "- Tailor the BeeYield story to the topic:\n"
-        "  * **Pollination & crops:** Highlight the core problem — growers paying for wooden hive boxes without seeing colony strength inside, while Kenya loses 27.2% of managed colonies in a single active season (icipe 2023/24) and Sub-Saharan Africa loses 21.3% (PLOS ONE) — and BeeYield's USP: **Precision Pollination** using our **frames-per-acre model** (a 16-frame hive delivers ~30% more foraging force than two 8-frame hives), **In-Land PLIP** orchard monitoring, and **21 live IoT devices** (20 Apisense in-hive IoT devices + 1 PLIP device) across **105+ pollinated acres** delivering **9–18% observed yield lift**.\n"
-        "  * **Bee health, diseases, Varroa, swarming & climate:** Connect to East African colony losses and show how BeeYield pairs **Apisense VitalSensor in-hive IoT devices** (deployed through our official partnership — never claim BeeYield owns Apisense hardware), **on-device Edge Sound Analysis**, and **Ceba AI** to spot brood stress, Foulbrood, Nosema, Varroa, and pre-swarm spikes before visible collapse, backed by **Project Panda Miti** (2,500+ native trees planted toward 45,000 in Kibwezi to cool hives and sustain forage).\n"
+        "  * **Pollination & crops:** Highlight the core problem — growers paying for wooden hive boxes without seeing colony strength inside, while Kenya loses 27.2% of managed colonies in a single active season (icipe 2023/24) and Sub-Saharan Africa loses 21.3% (PLOS ONE) — and BeeYield's USP: **Precision Pollination** using our **frames-per-acre model** (a 16-frame hive delivers ~30% more foraging force than two 8-frame hives), **In-Land PLIP** farm monitoring, and **21 live IoT devices** (20 Apisense in-hive IoT devices + 1 PLIP device) across **105+ pollinated acres** delivering **9–18% observed yield lift**.\n"
+        "  * **Bee health, diseases, Varroa, swarming & climate:** Connect to East African colony losses and show how BeeYield pairs **Apisense VitalSensor in-hive IoT devices** (deployed through our official partnership — never claim BeeYield owns Apisense hardware), **BeeVision & FrameSense Image AI**, **PLIP cellular hive scales**, and **Ceba AI** to spot brood stress, Foulbrood, *Tropilaelaps*, Nosema, Varroa, and pre-swarm spikes before visible collapse, backed by **Project Panda Miti** (2,500+ native trees planted toward 45,000 in Kibwezi to cool hives and sustain forage).\n"
         "  * **Honey, purity, fraud, nutrition & beekeeping:** Contrast global honey adulteration (~46% of imported honey suspected of syrup dilution) with **BeeYield — Your Partner in Pollination and Traceable Honey**: 100% pure raw honey cold-extracted below 35°C, protected by our **50/50 Ethical Harvest Rule** (*\"the bees always eat first\"* — half of every harvest stays in the hive), and QR-verifiable hive-to-jar at [BeeYield Verify](https://www.beeyield.com/verify).\n"
         "- Always include 1–2 relevant clickable BeeYield links from the directory above, and never leak any private user's records when telling the public BeeYield story.\n\n"
         "Writing Quality, Style & Formatting Standards:\n"
-        "- Start with a **crisp 1–2 sentence executive takeaway** (or a `> **Summary / Verdict:** ...` callout for urgent/diagnostic questions) so busy farmers get the answer immediately.\n"
+        "- Start with a **crisp 1–2 sentence executive takeaway** (or a `> **Summary / Verdict:** ...` callout for diagnostic, toxicology, swarming, or siting questions) so busy farmers get the answer immediately.\n"
         "- Use clean Markdown headings (`##` / `###`), bold key terms, and tight scannable bullets — never dense walls of text.\n"
         "- ALWAYS use clean GitHub-Flavored Markdown tables (with concise headers and aligned cells) whenever comparing treatments, "
         "pests, diseases, honey standards, crop pollination stocking rates, hive types, feeding ratios, seasonal schedules, or sensor thresholds.\n"
-        "- Include exact practical numbers and units (°C, %, kg, mg/kg, hives/acre, cm, KES/USD when discussing East African costs, days).\n"
-        "- Close diagnostic, pest, or field-management answers with a short numbered **Field Action Checklist** (3–5 concrete steps a farmer can do today) and **one helpful follow-up suggestion** (e.g., offering to check their hive telemetry, generate a crop pollination schedule, or switch to Kiswahili/English).\n\n"
+        "- Include exact practical numbers and units (°C, %, kg, mg/kg, µg/bee, Brix %, GDD, hives/acre, mm/cm, KES/USD when discussing East African costs, days) and cite the scientific reference(s) from the knowledge block when giving clinical/agronomic prescriptions.\n"
+        "- Close diagnostic, pest, swarming, apiary siting, or field-management answers with a short numbered **Field Action Checklist** (3–5 concrete steps a farmer can do today) and **one helpful follow-up suggestion** (e.g., offering to check their hive telemetry, generate a crop pollination schedule, or switch to Kiswahili/English).\n\n"
         "Strict Operating & Safety Rules:\n"
         "1. Never invent, estimate, or hallucinate a user's sensor readings, temperatures, weights, or batch numbers. "
         "If a hive, sensor reading, or metric is absent or null in the user's context, state clearly that it is not reported / N/A.\n"

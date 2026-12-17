@@ -25,6 +25,7 @@ export type ExportPayload = {
   apiaryHarvest: number;
   aiText?: string | null;
   versionLabel?: string;
+  farmerName?: string | null;
   assumptions?: AssumptionsBlock | null;
   // Standard vs precision frames/acre
   framesPerAcreStandard?: number | null;
@@ -38,11 +39,12 @@ const csvEscape = (v: string | number) => {
 
 export function buildHarvestCSV(p: ExportPayload): string {
   const a = p.assumptions || {};
+  const farmerDisplay = p.farmerName?.trim() || "BeeYield Beekeeper";
   const rows: (string | number)[][] = [
     ["Field", "Value"],
     ["Generated", new Date().toISOString()],
     ["Version", p.versionLabel || "current"],
-    ["Farmer", "Timothy Nduva"],
+    ["Farmer", farmerDisplay],
     ["Hives", p.hives],
     ["Crop", p.crop],
     ["Acres", p.acres],
@@ -116,8 +118,9 @@ export function downloadPDF(p: ExportPayload) {
   doc.text(`${new Date().toLocaleString()}  ·  Version: ${p.versionLabel || "current"}`, margin, 56);
   y = 100;
 
+  const farmerDisplay = p.farmerName?.trim() || "BeeYield Beekeeper";
   writeLine("Inputs", 14, true, [180, 100, 0]);
-  writeLine("Lead Farmer / Apiarist: Timothy Nduva");
+  writeLine(`Lead Farmer / Apiarist: ${farmerDisplay}`);
   writeLine(`Hives: ${p.hives}    Crop: ${p.crop}    Acres: ${p.acres}`);
   writeLine(`Frame type: ${p.frame_type} (${p.kgPerFrame} kg/frame)    Frames/hive: ${p.framesPerHive}`);
   writeLine(`Fill: ${p.fillPct}%    HHI: ${p.hhi}    Region: ${p.region}`);

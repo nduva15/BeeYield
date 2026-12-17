@@ -597,7 +597,7 @@ export const FarmerProfileDrawer: React.FC<FarmerProfileDrawerProps> = ({
                                                     variant="outline"
                                                     className="h-7 w-7 rounded-lg"
                                                     title="Open public traceability record"
-                                                    onClick={() => window.open(`/trace?code=${b.batch_code}`, '_blank')}
+                                                    onClick={() => window.open(`/trace?code=${b.batch_code}`, '_blank', 'noopener,noreferrer')}
                                                 >
                                                     <ExternalLink className="w-3.5 h-3.5 text-[#f59e0b]" />
                                                 </Button>

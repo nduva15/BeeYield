@@ -48,7 +48,7 @@ export class LiveAcousticCoach {
     this.source.connect(this.analyser);
 
     const timeData = new Float32Array(this.analyser.fftSize);
-    const freqData = new Uint8Array(this.analyser.frequencyBinCount);
+    const freqDb = new Float32Array(this.analyser.frequencyBinCount);
     const sampleRate = this.audioCtx.sampleRate || 44100;
     const binHz = sampleRate / this.analyser.fftSize;
 
@@ -58,7 +58,7 @@ export class LiveAcousticCoach {
     this.timerId = window.setInterval(() => {
       if (!this.analyser) return;
       this.analyser.getFloatTimeDomainData(timeData);
-      this.analyser.getByteFrequencyData(freqData);
+      this.analyser.getFloatFrequencyData(freqDb);
       this.frameCount += 1;
 
       // 1. RMS + Clipping ratio
@@ -86,27 +86,41 @@ export class LiveAcousticCoach {
         Math.min(40, Math.round(10 * Math.log10(Math.max(rmsPow, 1e-7) / Math.max(this.noiseFloorPower, 1e-7)) * 10) / 10),
       );
 
-      // 2. Band energy lock (140-600 Hz bee buzz vs 100-4000 Hz total) + 50/60 Hz hum + <120 Hz wind rumble
+      // 2. True linear-power band energies from dBFS FFT spectrum:
+      //    bee buzz [140, 600) Hz vs [100, 4000] Hz total, 50/60 Hz hum [45, 68) Hz vs [75, 120) Hz floor, wind [20, 120) Hz
       let beeEnergy = 0;
-      let totalEnergy = 1e-6;
+      let totalEnergy = 0;
       let humEnergy = 0;
+      let humBins = 0;
+      let refLowEnergy = 0;
+      let refLowBins = 0;
       let windEnergy = 0;
-      for (let b = 1; b < freqData.length; b++) {
+      for (let b = 1; b < freqDb.length; b++) {
         const hz = b * binHz;
-        const p = (freqData[b] / 255) ** 2;
-        if (hz >= 45 && hz <= 68) humEnergy += p;
+        const db = Number.isFinite(freqDb[b]) ? Math.max(freqDb[b], -120) : -120;
+        const p = Math.pow(10, db / 10);
+        if (hz >= 45 && hz < 68) {
+          humEnergy += p;
+          humBins += 1;
+        }
+        if (hz >= 75 && hz < 120) {
+          refLowEnergy += p;
+          refLowBins += 1;
+        }
         if (hz >= 20 && hz < 120) windEnergy += p;
         if (hz >= 100 && hz <= 4000) {
           totalEnergy += p;
-          if (hz >= 140 && hz <= 600) beeEnergy += p;
+          if (hz >= 140 && hz < 600) beeEnergy += p;
         }
       }
-      const beeBandLock = Math.max(0, Math.min(1, beeEnergy / totalEnergy));
-      const mainsHumWarning = humEnergy > beeEnergy * 0.65 && humEnergy > 0.08;
-      const windRatio = Number((windEnergy / Math.max(beeEnergy, 1e-5)).toFixed(2));
-      const windWarning = windRatio > 1.35 && windEnergy > 0.12 && !mainsHumWarning;
+      const beeBandLock = Math.max(0, Math.min(1, beeEnergy / Math.max(totalEnergy, 1e-12)));
+      const humMean = humBins > 0 ? humEnergy / humBins : 0;
+      const refLowMean = refLowBins > 0 ? refLowEnergy / refLowBins : 1e-12;
+      const mainsHumWarning = humMean > refLowMean * 10 && humEnergy > beeEnergy * 0.5 && humEnergy > 1e-7;
+      const windRatio = Number(Math.min(99, windEnergy / Math.max(beeEnergy, 1e-12)).toFixed(2));
+      const windWarning = windRatio > 1.35 && windEnergy > 1e-6 && !mainsHumWarning;
 
-      // 3. 24-bar logarithmic spectrum from 100 Hz to 4000 Hz
+      // 3. 24-bar logarithmic spectrum from 100 Hz to 4000 Hz (dBFS mapped [-95, -20] -> [8, 100])
       const bars: number[] = [];
       const minF = 100;
       const maxF = 4000;
@@ -114,12 +128,14 @@ export class LiveAcousticCoach {
         const f0 = minF * Math.pow(maxF / minF, i / 24);
         const f1 = minF * Math.pow(maxF / minF, (i + 1) / 24);
         const b0 = Math.max(1, Math.floor(f0 / binHz));
-        const b1 = Math.min(freqData.length - 1, Math.max(b0, Math.ceil(f1 / binHz)));
-        let peak = 0;
+        const b1 = Math.min(freqDb.length - 1, Math.max(b0, Math.ceil(f1 / binHz)));
+        let peakDb = -100;
         for (let b = b0; b <= b1; b++) {
-          if (freqData[b] > peak) peak = freqData[b];
+          const val = Number.isFinite(freqDb[b]) ? freqDb[b] : -100;
+          if (val > peakDb) peakDb = val;
         }
-        bars.push(Math.max(8, Math.round((peak / 255) * 100)));
+        const norm = Math.max(0, Math.min(1, (peakDb + 95) / 75));
+        bars.push(Math.max(8, Math.round(norm * 100)));
       }
 
       // 4. Coaching guidance

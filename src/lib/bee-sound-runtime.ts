@@ -127,18 +127,59 @@ export type TrainedEnsembleArtifact = {
   onnxModelUrl?: string | null;
 };
 
+export const MIN_CHECKPOINT_LOHO_MACRO_F1 = 0.65;
+export const MIN_BEE_GATE_LOHO_ROC_AUC = 0.70;
+export const MIN_MAGNITUDE_FLATNESS_MEAN = 0.005;
+
 export type EdgeRuntimeStatus = {
   engine: "cnn2d-edge" | "onnx-web" | "trained-ensemble-json" | "conditioned-dsp-gaussian-v3";
   version: string;
   checkpointLoaded: boolean;
+  checkpointQuarantined?: boolean;
+  quarantineReason?: string | null;
+  beeGateQuarantined?: boolean;
   lohoBenchmark: LohoBenchmarkReport | null;
   beeGateBenchmark?: Pick<TrainedBeeGate, "dataset" | "clipCount" | "lohoAccuracy" | "lohoF1" | "lohoPrAuc" | "lohoRocAuc"> | null;
 };
 
 let cachedArtifact: TrainedEnsembleArtifact | null = null;
 let artifactLoadAttempted = false;
+let artifactLoadPromise: Promise<void> | null = null;
 let onnxSession: any = null;
 let onnxLoadAttempted = false;
+
+export function getCheckpointQuarantineReason(artifact: TrainedEnsembleArtifact | null): string | null {
+  if (!artifact) return null;
+  const macroF1 = artifact.lohoBenchmark?.macroF1;
+  if (typeof macroF1 !== "number" || !Number.isFinite(macroF1)) {
+    return "Missing verified hive-disjoint LOHO benchmark metadata";
+  }
+  if (macroF1 < MIN_CHECKPOINT_LOHO_MACRO_F1) {
+    return `LOHO Macro-F1 ${macroF1.toFixed(4)} below ${MIN_CHECKPOINT_LOHO_MACRO_F1.toFixed(2)} promotion floor`;
+  }
+  return null;
+}
+
+export function isBeeGateTrusted(gate: TrainedBeeGate | null | undefined): boolean {
+  if (!gate) return false;
+  if (typeof gate.lohoRocAuc !== "number" || gate.lohoRocAuc < MIN_BEE_GATE_LOHO_ROC_AUC) {
+    return false;
+  }
+  // Guard against power-vs-magnitude spectral flatness domain drift (e.g. mean[3]=0.000183)
+  const flatMean = gate.scalerMean?.[3];
+  if (typeof flatMean !== "number" || flatMean < MIN_MAGNITUDE_FLATNESS_MEAN) {
+    return false;
+  }
+  return true;
+}
+
+export function resetEdgeRuntimeForTest(): void {
+  cachedArtifact = null;
+  artifactLoadAttempted = false;
+  artifactLoadPromise = null;
+  onnxSession = null;
+  onnxLoadAttempted = false;
+}
 
 function softmaxWithTemperature(logits: number[], temperature: number): number[] {
   const T = Math.max(0.25, temperature || 1.0);
@@ -163,7 +204,7 @@ function matVecAdd(weights: number[][], vec: number[], bias: number[], relu = fa
 
 /**
  * Pure-TypeScript zero-WASM 2D Log-Mel Spectrogram ConvNet executor (~3 ms per 32x32 patch).
- * Executes folded Conv2d(3x3, pad=1) + ReLU + optional MaxPool2d(2) blocks + GlobalAvgPool + Linear.
+ * Executes folded Conv2d(k x k, pad=floor(k/2)) + ReLU + optional MaxPool2d(2) blocks + GlobalAvgPool + Linear.
  */
 function runCnn2dLogits(cnn: Cnn2dArtifact, logMel32x32: Float32Array): number[] {
   let cIn = cnn.inputShape[0] || 1;
@@ -173,6 +214,9 @@ function runCnn2dLogits(cnn: Cnn2dArtifact, logMel32x32: Float32Array): number[]
 
   for (const blk of cnn.convBlocks) {
     const cOut = blk.outChannels;
+    const k = Math.max(1, blk.kernelSize || 3);
+    const pad = Math.floor(k / 2);
+    const k2 = k * k;
     const weights = blk.weight;
     const bias = blk.bias;
     const convOut = new Float32Array(cOut * h * w);
@@ -180,7 +224,7 @@ function runCnn2dLogits(cnn: Cnn2dArtifact, logMel32x32: Float32Array): number[]
     for (let oc = 0; oc < cOut; oc++) {
       const bVal = bias[oc] ?? 0;
       const ocBase = oc * h * w;
-      const wOcBase = oc * cIn * 9;
+      const wOcBase = oc * cIn * k2;
 
       for (let y = 0; y < h; y++) {
         const yBase = ocBase + y * w;
@@ -188,16 +232,16 @@ function runCnn2dLogits(cnn: Cnn2dArtifact, logMel32x32: Float32Array): number[]
           let sum = bVal;
           for (let ic = 0; ic < cIn; ic++) {
             const icBase = ic * h * w;
-            const wIcBase = wOcBase + ic * 9;
-            for (let ky = -1; ky <= 1; ky++) {
-              const iy = y + ky;
+            const wIcBase = wOcBase + ic * k2;
+            for (let ky = 0; ky < k; ky++) {
+              const iy = y + ky - pad;
               if (iy < 0 || iy >= h) continue;
               const rowOff = icBase + iy * w;
-              const wkOff = wIcBase + (ky + 1) * 3;
-              for (let kx = -1; kx <= 1; kx++) {
-                const ix = x + kx;
+              const wkOff = wIcBase + ky * k;
+              for (let kx = 0; kx < k; kx++) {
+                const ix = x + kx - pad;
                 if (ix < 0 || ix >= w) continue;
-                sum += cur[rowOff + ix] * weights[wkOff + (kx + 1)];
+                sum += cur[rowOff + ix] * (weights[wkOff + kx] ?? 0);
               }
             }
           }
@@ -320,29 +364,51 @@ export function conditionAcousticVector(
 }
 
 /**
- * Attempt once per browser session to load a trained ensemble JSON artifact
- * (and optional ONNX model if `onnxruntime-web` is installed and `/models/beesound_v3.onnx` exists).
+ * Attempt to load a trained ensemble JSON artifact in either Window or Web Worker scope.
+ * Deduplicates concurrent calls and allows retry after transient network errors.
  */
-export async function loadEdgeAcousticRuntime(): Promise<EdgeRuntimeStatus> {
-  if (!artifactLoadAttempted && typeof window !== "undefined") {
-    artifactLoadAttempted = true;
-    try {
-      const res = await fetch("/models/beesound_v3_ensemble.json", { cache: "no-store" });
-      if (res.ok) {
-        const contentType = res.headers.get("content-type") || "";
-        if (contentType.includes("json")) {
-          const parsed = (await res.json()) as TrainedEnsembleArtifact;
-          if (parsed && parsed.format === "beeyield-ensemble-v3" && parsed.featureDim === FEATURE_DIM) {
-            cachedArtifact = parsed;
+export async function loadEdgeAcousticRuntime(baseUrl?: string): Promise<EdgeRuntimeStatus> {
+  const hasRelativeRuntime =
+    typeof fetch === "function" &&
+    typeof self !== "undefined" &&
+    typeof (self as unknown as { location?: { origin?: string } }).location !== "undefined";
+
+  if (!artifactLoadAttempted && (hasRelativeRuntime || (typeof fetch === "function" && Boolean(baseUrl)))) {
+    if (!artifactLoadPromise) {
+      const modelUrl = baseUrl
+        ? `${baseUrl.replace(/\/$/, "")}/models/beesound_v3_ensemble.json`
+        : "/models/beesound_v3_ensemble.json";
+      artifactLoadPromise = (async () => {
+        try {
+          const res = await fetch(modelUrl, { cache: "no-store" });
+          if (res.ok) {
+            const contentType = res.headers.get("content-type") || "";
+            if (contentType.includes("json")) {
+              const parsed = (await res.json()) as TrainedEnsembleArtifact;
+              if (parsed && parsed.format === "beeyield-ensemble-v3" && parsed.featureDim === FEATURE_DIM) {
+                cachedArtifact = parsed;
+              }
+            }
+            artifactLoadAttempted = true;
+          } else if (res.status === 404) {
+            artifactLoadAttempted = true;
           }
+        } catch {
+          // Transient offline/network error — leave artifactLoadAttempted=false so later calls can retry
+        } finally {
+          artifactLoadPromise = null;
         }
-      }
-    } catch {
-      // Optional checkpoint not deployed yet — fall back cleanly to conditioned DSP v3
+      })();
     }
+    await artifactLoadPromise;
   }
 
-  if (!onnxLoadAttempted && cachedArtifact?.onnxModelUrl && typeof window !== "undefined") {
+  if (
+    !onnxLoadAttempted &&
+    cachedArtifact?.onnxModelUrl &&
+    !getCheckpointQuarantineReason(cachedArtifact) &&
+    hasRelativeRuntime
+  ) {
     onnxLoadAttempted = true;
     try {
       const ortName = "onnxruntime-web";
@@ -371,21 +437,30 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
         lohoRocAuc: cachedArtifact.beeGate.lohoRocAuc,
       }
     : null;
+  const beeGateQuarantined = Boolean(cachedArtifact?.beeGate && !isBeeGateTrusted(cachedArtifact.beeGate));
+  const quarantineReason = getCheckpointQuarantineReason(cachedArtifact);
+
+  if (cachedArtifact && quarantineReason) {
+    return {
+      engine: "conditioned-dsp-gaussian-v3",
+      version: "3.0.0-dsp",
+      checkpointLoaded: false,
+      checkpointQuarantined: true,
+      quarantineReason,
+      beeGateQuarantined,
+      lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
+      beeGateBenchmark: gateBench,
+    };
+  }
 
   if (cachedArtifact?.cnn2d) {
     return {
       engine: "cnn2d-edge",
       version: cachedArtifact.version,
       checkpointLoaded: true,
-      lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
-      beeGateBenchmark: gateBench,
-    };
-  }
-  if (onnxSession && cachedArtifact) {
-    return {
-      engine: "onnx-web",
-      version: cachedArtifact.version,
-      checkpointLoaded: true,
+      checkpointQuarantined: false,
+      quarantineReason: null,
+      beeGateQuarantined,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
       beeGateBenchmark: gateBench,
     };
@@ -395,6 +470,9 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
       engine: "trained-ensemble-json",
       version: cachedArtifact.version,
       checkpointLoaded: true,
+      checkpointQuarantined: false,
+      quarantineReason: null,
+      beeGateQuarantined,
       lohoBenchmark: cachedArtifact.lohoBenchmark ?? null,
       beeGateBenchmark: gateBench,
     };
@@ -403,6 +481,9 @@ export function getEdgeRuntimeStatus(): EdgeRuntimeStatus {
     engine: "conditioned-dsp-gaussian-v3",
     version: "3.0.0-dsp",
     checkpointLoaded: false,
+    checkpointQuarantined: false,
+    quarantineReason: null,
+    beeGateQuarantined: false,
     lohoBenchmark: null,
     beeGateBenchmark: null,
   };
@@ -417,8 +498,8 @@ export function setTrainedEnsembleArtifact(artifact: TrainedEnsembleArtifact | n
 }
 
 /**
- * Score a 13-D acoustic feature vector using the highest-priority loaded runtime
- * (ONNX -> Trained JSON Ensemble -> Domain-Conditioned DSP Gaussian v3).
+ * Score a 13-D acoustic feature vector using the highest-priority gate-passing runtime
+ * (2D-CNN / Trained JSON Ensemble -> Domain-Conditioned DSP Gaussian v3).
  */
 export function classifyWithEdgeRuntime(
   rawFeatures: number[],
@@ -426,17 +507,19 @@ export function classifyWithEdgeRuntime(
   logMel32x32?: Float32Array | null,
 ): Classification & { engine: EdgeRuntimeStatus["engine"]; conditioningNotes: string[] } {
   const { vector, notes } = conditionAcousticVector(rawFeatures, conditioning);
-  const beeConf = cachedArtifact?.beeGate
-    ? scoreTrainedBeeGate(rawFeatures, cachedArtifact.beeGate)
-    : beeConfidence(vector);
+  const trustedGate = isBeeGateTrusted(cachedArtifact?.beeGate) ? cachedArtifact!.beeGate! : null;
+  const beeConf = trustedGate ? scoreTrainedBeeGate(vector, trustedGate) : beeConfidence(vector);
   const gaussianRes = classifyFeatures(vector, CLASS_MODELS, 4.5);
 
-  if (!cachedArtifact) {
+  const quarantineReason = getCheckpointQuarantineReason(cachedArtifact);
+  if (!cachedArtifact || quarantineReason) {
     return {
       ...gaussianRes,
       beeConfidence: beeConf,
       engine: "conditioned-dsp-gaussian-v3",
-      conditioningNotes: notes,
+      conditioningNotes: quarantineReason
+        ? [...notes, `Checkpoint quarantined (${quarantineReason}); using conditioned DSP Gaussian v3`]
+        : notes,
     };
   }
 
@@ -449,16 +532,14 @@ export function classifyWithEdgeRuntime(
   }
 
   let cnnProbs: number[] | null = null;
-  if (cachedArtifact.cnn2d && logMel32x32 && logMel32x32.length === 1024) {
-    const logits = runCnn2dLogits(cachedArtifact.cnn2d, logMel32x32);
-    cnnProbs = softmaxWithTemperature(logits, cachedArtifact.temperature);
+  if (cachedArtifact.cnn2d && logMel32x32) {
+    const [cIn, h, w] = cachedArtifact.cnn2d.inputShape;
+    const expectedLen = (cIn || 1) * (h || 32) * (w || 32);
+    if (logMel32x32.length === expectedLen) {
+      const logits = runCnn2dLogits(cachedArtifact.cnn2d, logMel32x32);
+      cnnProbs = softmaxWithTemperature(logits, cachedArtifact.temperature);
+    }
   }
-
-  const wCnn = cnnProbs ? (cachedArtifact.ensembleWeights?.cnn2d ?? 0.70) : 0;
-  const wMlp = cachedArtifact.ensembleWeights?.mlp ?? (cachedArtifact.mlp ? (cnnProbs ? 0.15 : 0.55) : 0);
-  const wLin = cachedArtifact.ensembleWeights?.linear ?? (cachedArtifact.linear ? (cnnProbs ? 0.10 : 0.30) : 0);
-  const wGauss = cachedArtifact.ensembleWeights?.gaussian ?? (cnnProbs ? 0.05 : 0.15);
-  const totalW = wCnn + wMlp + wLin + wGauss || 1;
 
   let mlpProbs: number[] | null = null;
   if (cachedArtifact.mlp) {
@@ -474,11 +555,25 @@ export function classifyWithEdgeRuntime(
     linProbs = softmaxWithTemperature(logits, cachedArtifact.temperature);
   }
 
+  const wCnn = cnnProbs ? (cachedArtifact.ensembleWeights?.cnn2d ?? 0.70) : 0;
+  const wMlp = mlpProbs ? (cachedArtifact.ensembleWeights?.mlp ?? (cnnProbs ? 0.15 : 0.55)) : 0;
+  const wLin = linProbs ? (cachedArtifact.ensembleWeights?.linear ?? (cnnProbs ? 0.10 : 0.30)) : 0;
+  const wGauss = cachedArtifact.ensembleWeights?.gaussian ?? (cnnProbs ? 0.05 : 0.15);
+  const totalW = wCnn + wMlp + wLin + wGauss || 1;
+
+  // Map artifact class order cleanly onto canonical HEALTH_CLASSES
+  const artifactClasses = Array.isArray(cachedArtifact.classes) && cachedArtifact.classes.length > 0
+    ? cachedArtifact.classes
+    : HEALTH_CLASSES;
+  const classIndexMap = new Map<HealthState, number>();
+  artifactClasses.forEach((cls, idx) => classIndexMap.set(cls, idx));
+
   const probabilities = {} as Record<HealthState, number>;
-  HEALTH_CLASSES.forEach((cls, idx) => {
-    const pCnn = cnnProbs ? cnnProbs[idx] : 0;
-    const pMlp = mlpProbs ? mlpProbs[idx] : 0;
-    const pLin = linProbs ? linProbs[idx] : 0;
+  HEALTH_CLASSES.forEach((cls, fallbackIdx) => {
+    const idx = classIndexMap.get(cls) ?? fallbackIdx;
+    const pCnn = cnnProbs ? (cnnProbs[idx] ?? 0) : 0;
+    const pMlp = mlpProbs ? (mlpProbs[idx] ?? 0) : 0;
+    const pLin = linProbs ? (linProbs[idx] ?? 0) : 0;
     const pGauss = gaussianRes.probabilities[cls] ?? 0;
     const blended = (wCnn * pCnn + wMlp * pMlp + wLin * pLin + wGauss * pGauss) / totalW;
     probabilities[cls] = Number(blended.toFixed(4));
@@ -494,7 +589,7 @@ export function classifyWithEdgeRuntime(
     confidence: probabilities[state],
     probabilities,
     beeConfidence: beeConf,
-    engine: cnnProbs ? "cnn2d-edge" : onnxSession ? "onnx-web" : "trained-ensemble-json",
+    engine: cnnProbs ? "cnn2d-edge" : "trained-ensemble-json",
     conditioningNotes: notes,
   };
 }

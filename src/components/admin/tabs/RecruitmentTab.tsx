@@ -109,7 +109,7 @@ export function RecruitmentTab() {
             const fileName = parts[parts.length - 1];
 
             const signedUrl = await adminService.getResumeSignedUrl(fileName);
-            window.open(signedUrl, '_blank');
+            window.open(signedUrl, '_blank', 'noopener,noreferrer');
         } catch (error) {
             console.error("Failed to generate signed URL:", error);
             toast.error("Could not open resume. Access denied.");

@@ -290,7 +290,7 @@ export const FarmerHarvestsBatchesDialog: React.FC<FarmerHarvestsBatchesDialogPr
                                                         size="icon"
                                                         variant="outline"
                                                         className="h-7 w-7 rounded-lg border-border text-[#1B9157] hover:bg-[#1B9157]/10"
-                                                        onClick={() => window.open(`/trace?code=${b.batch_code}`, '_blank')}
+                                                        onClick={() => window.open(`/trace?code=${b.batch_code}`, '_blank', 'noopener,noreferrer')}
                                                         title="Open public traceability record"
                                                     >
                                                         <Globe className="w-3 h-3" />

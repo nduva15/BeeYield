@@ -4951,7 +4951,7 @@ const AdminDashboard: React.FC = () => {
                                             </div>
 
                                             <div className="pt-2 flex justify-end">
-                                                <Button variant="outline" className="rounded-full text-xs font-bold" onClick={() => window.open(`mailto:${selectedContact.email}`)}>
+                                                <Button variant="outline" className="rounded-full text-xs font-bold" onClick={() => window.open(`mailto:${selectedContact.email}`, '_self', 'noopener,noreferrer')}>
                                                     <Mail className="w-3 h-3 mr-2" /> Reply via Email
                                                 </Button>
                                             </div>

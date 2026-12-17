@@ -252,7 +252,7 @@ def add_learn_more_section(text: str, detected_topics: List[str], max_suggestion
             url = PAGE_LINKS[topic_lower]
             if url not in added_urls:
                 # Create readable title from URL
-                title = url.split('?')[0].replace('/', ' › ').strip(' › ')
+                title = url.split('?')[0].replace('/', ' › ').strip().strip('›').strip()
                 title = title.replace('-', ' ').title()
                 suggestions.append(f"- {title} [Insert Link: beeyield.com{url}]")
                 added_urls.add(url)

@@ -679,7 +679,7 @@ class AcousticAnalyzer:
         segments, timestamps = self._segment_audio(cleaned, sr)
         seg_results = [
             self._analyze_segment(seg, sr, ts)
-            for seg, ts in zip(segments, timestamps)
+            for seg, ts in zip(segments, timestamps, strict=True)
             if seg.size > 0
         ]
         if not seg_results:

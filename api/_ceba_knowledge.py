@@ -258,6 +258,81 @@ _KNOWLEDGE_DOMAIN_TRIGGERS = (
     "swarm cell",
     "supersedure cell",
     "uchambuzi wa fremu",
+    "swarming",
+    "bait hive",
+    "swarm trap",
+    "seeley",
+    "demaree",
+    "lemongrass",
+    "nasonov",
+    "tooting",
+    "quacking",
+    "apiary siting",
+    "apiary location",
+    "beehive location",
+    "locations of beehives",
+    "where to put hives",
+    "windbreak",
+    "flight corridor",
+    "precision hive placement",
+    "distance decay",
+    "foraging radius",
+    "frames per acre",
+    "grade-a frame",
+    "gafe",
+    "brix",
+    "dichogamy",
+    "pollinizer",
+    "bee space",
+    "cell size",
+    "comb spacing",
+    "queen rearing",
+    "laying worker",
+    "drone-laying queen",
+    "drone laying queen",
+    "de groot",
+    "essential amino acid",
+    "tropilaelaps",
+    "cbpv",
+    "chronic bee paralysis",
+    "sacbrood",
+    "sbv",
+    "stonebrood",
+    "aspergillus",
+    "tracheal mite",
+    "acarapis woodi",
+    "vespa velutina",
+    "yellow-legged hornet",
+    "k-wing",
+    "ld50",
+    "neonicotinoid",
+    "imidacloprid",
+    "clothianidin",
+    "thiamethoxam",
+    "pyrethroid",
+    "chlorothalonil",
+    "propiconazole",
+    "cytochrome p450",
+    "p450",
+    "sublethal",
+    "meikle",
+    "detrending",
+    "ndir",
+    "precision apiculture",
+    "flight envelope",
+    "nectar viscosity",
+    "growing degree days",
+    "gdd",
+    "vapor pressure deficit",
+    "vpd",
+    "garibaldi",
+    "wild pollinator",
+    "meliponula",
+    "pollinator synergy",
+    "pollination contract",
+    "colony grade",
+    "yield audit",
+    "pesticide indemnity",
 )
 
 _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
@@ -282,6 +357,18 @@ _PRIORITY_TOPIC_MAP: List[Tuple[Tuple[str, ...], str]] = [
     (("syrup", "sugar syrup", "feeding ratio", "1:1", "2:1", "pollen patty", "dearth feeding", "sharubati", "kulisha nyuki", "hmf feeding"), "syrup-feeding-and-colony-nutrition"),
     (("frame analysis", "comb analysis", "brood frame", "brood pattern", "spotty brood", "brood solidity", "queen cell", "swarm cell", "supersedure", "uchambuzi wa fremu"), "frame-and-comb-analysis-protocol"),
     (("treatment", "treatment plan", "treatment options", "miticide", "acaricide", "oxalic acid", "formic acid", "thymol", "ipm rotation", "matibabu", "dawa ya nyuki"), "treatment-protocols-and-ipm-rotation"),
+    (("seeley", "bait hive", "swarm trap", "demaree", "demaree split", "swarming", "swarm control", "swarm biology", "tooting", "quacking"), "swarming-biology-seeley-bait-hives-and-demaree-splits"),
+    (("apiary siting", "apiary location", "beehive location", "locations of beehives", "where to put hives", "windbreak", "flight corridor", "dappled shade"), "apiary-siting-and-beehive-location-science"),
+    (("distance decay", "distance-decay", "precision hive placement", "frames per acre", "grade-a frame", "gafe", "foraging radius", "interior cluster"), "precision-hive-placement-distance-decay"),
+    (("brix", "sugar brix", "dichogamy", "protogynous", "pollinizer", "blueberry pollination", "almond pollination", "watermelon pollination", "passion fruit pollination"), "global-tropical-crop-pollination-master-guide"),
+    (("bee space", "cell size", "4.7 mm", "4.9 mm", "5.4 mm", "comb spacing", "beehive engineering"), "beehive-engineering-bee-space-and-cell-size"),
+    (("16 day", "16-day", "laying worker", "drone-laying queen", "drone laying queen", "de groot", "essential amino acid", "queen rearing"), "queen-rearing-laying-workers-and-degroot-nutrition"),
+    (("tropilaelaps", "cbpv", "chronic bee paralysis", "sacbrood", "sbv", "stonebrood", "aspergillus", "tracheal mite", "acarapis woodi", "vespa velutina", "yellow-legged hornet", "k-wing"), "emerging-bee-diseases-tropilaelaps-cbpv-sbv-stonebrood-vespa"),
+    (("ld50", "cytochrome p450", "p450", "chlorothalonil", "propiconazole", "neonicotinoid", "imidacloprid", "clothianidin", "thiamethoxam", "pyrethroid", "pesticide synergy", "sublethal"), "pesticide-toxicology-ld50-sublethal-and-mitigation"),
+    (("meikle", "25h", "25-hour", "detrending", "ndir", "co2 telemetry", "brood center temp", "precision apiculture"), "precision-apiculture-iot-meikle-detrending-telemetry"),
+    (("flight envelope", "nectar viscosity", "growing degree days", "gdd", "vapor pressure deficit", "vpd", "foraging biophysics"), "scutellata-flight-envelope-nectar-viscosity-gdd"),
+    (("garibaldi", "wild pollinator", "meliponula", "stingless bee synergy", "carpenter bee", "xylocopa", "pollinator synergy"), "wild-and-managed-pollinator-synergy"),
+    (("pollination contract", "colony grade", "yield audit", "pesticide indemnity", "rental standard"), "commercial-pollination-contracts-and-yield-audit"),
 ]
 
 
@@ -400,28 +487,33 @@ def retrieve_knowledge(query: str, top_k: int = 4) -> List[Dict[str, Any]]:
     return [item for _, item in scored[:top_k]]
 
 
-def build_rag_context_block(query: str, max_chars: int = 2200) -> str:
+def build_rag_context_block(query: str, max_chars: int = 3600) -> str:
     """
-    Builds a concise reference block from the unified Lovable + BeeYield corpus
-    to ground live LLM responses (Gemini / Claude / OpenAI) with low input-token latency.
+    Builds a concise reference block from the unified Lovable + BeeYield scientific corpus
+    to ground live LLM responses (Gemini / Claude / OpenAI) with cited peer-reviewed facts.
     """
-    matches = retrieve_knowledge(query, top_k=2)
+    matches = retrieve_knowledge(query, top_k=4)
     if not matches:
         return ""
 
     parts: List[str] = [
-        "Verified BeeYield & Lovable Apicultural Knowledge Reference (use these facts and citations accurately):"
+        "Verified BeeYield & Peer-Reviewed Apicultural Knowledge Reference (cite these facts, units, and references accurately):"
     ]
     used = len(parts[0])
     for item in matches:
         title = item.get("title", "")
         citation = item.get("citation", "")
-        body = str(item.get("body") or item.get("summary") or "").strip()
+        summary = str(item.get("summary") or "").strip()
+        body = str(item.get("body") or summary).strip()
         snippet = f"\n---\n## {title}\nCitation: {citation}\n{body}"
         if used + len(snippet) > max_chars:
             remaining = max_chars - used - 40
-            if remaining > 280:
+            if remaining > 320:
                 parts.append(snippet[:remaining].rstrip() + "...")
+            elif summary and used + len(summary) + len(title) + 80 <= max_chars:
+                compact_snip = f"\n---\n## {title}\nCitation: {citation}\nSummary: {summary}"
+                parts.append(compact_snip)
+                used += len(compact_snip)
             break
         parts.append(snippet)
         used += len(snippet)
@@ -574,10 +666,15 @@ def build_knowledge_fallback_response(
     primary = matches[0]
     secondary = [m for m in matches[1:] if m.get("id") != primary.get("id")]
 
+    primary_body = str(primary.get("body") or primary.get("summary") or "").strip()
+    primary_summary = str(primary.get("summary") or "").strip()
+
     sections: List[str] = [
         f"### 🐝 {primary.get('title', 'Ceba AI Apicultural Knowledge')}\n",
-        str(primary.get("body") or primary.get("summary") or "").strip(),
     ]
+    if primary_summary and not primary_body.lstrip().startswith("> **Summary"):
+        sections.append(f"> **Summary / Verdict:** {primary_summary}")
+    sections.append(primary_body)
 
     if secondary:
         related_lines = []
@@ -586,6 +683,15 @@ def build_knowledge_fallback_response(
                 f"* **{item.get('title')}:** {item.get('summary')}"
             )
         sections.append("\n---\n#### Related Knowledge in Ceba AI\n" + "\n".join(related_lines))
+
+    if primary.get("category") in ("disease", "diseases", "management", "pollination", "behavior", "iot_telemetry"):
+        sections.append(
+            "\n#### Field Action Checklist\n"
+            "1. **Verify Colony Condition:** Check brood pattern, queen status, and food stores before changing hive configuration.\n"
+            "2. **Record Quantitative Baselines:** Log mite drop, frame counts, weather window, or PLIP/Apisense readings prior to intervention.\n"
+            "3. **Follow Biosecurity & Timing Windows:** Respect organic-acid temperature limits and pesticide-free bloom intervals.\n"
+            "\n*Follow-up:* Would you like a crop-specific placement plan, localized Kiswahili guide, or a check against your live hive telemetry?"
+        )
 
     citation = primary.get("citation")
     if citation:

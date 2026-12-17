@@ -35,9 +35,9 @@ from fastapi.responses import JSONResponse
 import httpx
 
 try:
-    from api._security_guards import strict_cors_headers  # type: ignore
+    from api._security_guards import check_rate_limit, require_verified_user, strict_cors_headers  # type: ignore
 except ImportError:
-    from _security_guards import strict_cors_headers  # type: ignore
+    from _security_guards import check_rate_limit, require_verified_user, strict_cors_headers  # type: ignore
 
 logger = logging.getLogger("beeyield.image_edge")
 
@@ -312,12 +312,9 @@ def _load_beehealth_status() -> Dict[str, Any]:
                 else "BeeImage (Jenny Yang, 2018)"
             )
         ),
-        "onnx_deployed": deployed_path is not None or mlp_model is not None,
-        "onnx_filename": (
-            deployed_path.name
-            if deployed_path is not None
-            else ("_beehealth_6class_model.json" if mlp_model is not None else None)
-        ),
+        "onnx_deployed": deployed_path is not None,
+        "onnx_filename": deployed_path.name if deployed_path is not None else None,
+        "mlp_metadata_present": bool(mlp_model),
         "backbone": backbone,
         "tta_views": tta_views,
         "ml_api_configured": bool((os.environ.get("ML_API_URL") or "").strip()),
@@ -427,23 +424,21 @@ def _get_gemini_keys() -> List[str]:
     return keys
 
 
+def _has_anthropic_key() -> bool:
+    api_key = (os.environ.get("ANTHROPIC_API_KEY") or "").strip()
+    return bool(api_key) and "REPLACE" not in api_key.upper()
+
+
 def _get_gemini_vision_models() -> List[str]:
+    """Resolve Gemini Vision models, preserving configured gemini-2.5/2.0/1.5 env vars."""
     candidates: List[str] = []
     for var in ("GEMINI_VISION_MODEL", "GEMINI_MODEL"):
         val = (os.environ.get(var) or "").strip()
-        if (
-            val
-            and not val.startswith("gemini-2.5")
-            and not val.startswith("gemini-2.0")
-            and not val.startswith("gemini-1.5")
-            and val not in candidates
-        ):
+        if val and val not in candidates:
             candidates.append(val)
     for fallback in (
-        "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
-        "gemini-3.1-flash-lite",
-        "gemini-flash-lite-latest",
+        "gemini-2.5-flash",
+        "gemini-2.0-flash",
         "gemini-flash-latest",
     ):
         if fallback not in candidates:
@@ -509,7 +504,8 @@ async def _analyze_with_gemini_vision(
     analysis_type: str = "full",
 ) -> Tuple[Optional[Dict[str, Any]], Optional[str], Optional[str]]:
     gemini_keys = _get_gemini_keys()
-    if not gemini_keys:
+    has_anthropic = _has_anthropic_key()
+    if not gemini_keys and not has_anthropic:
         return None, None, None
 
     models = _get_gemini_vision_models()
@@ -567,52 +563,61 @@ async def _analyze_with_gemini_vision(
     )
 
     errors: List[str] = []
-    async with httpx.AsyncClient(timeout=25.0) as client:
-        for gemini_key in gemini_keys:
-            for gemini_model in models:
-                try:
-                    gen_cfg: Dict[str, Any] = {
-                        "temperature": 0.2,
-                        "maxOutputTokens": 2048,
-                        "responseMimeType": "application/json",
-                    }
-                    if gemini_model.startswith("gemini-2.5-flash"):
-                        gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
-                    resp = await client.post(
-                        f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
-                        params={"key": gemini_key},
-                        json={
-                            "contents": [
-                                {
-                                    "parts": [
-                                        {"text": prompt},
-                                        {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
-                                    ]
-                                }
-                            ],
-                            "generationConfig": gen_cfg,
-                        },
-                    )
-                    if resp.status_code != 200:
-                        err = f"Gemini Vision ({gemini_model}) HTTP {resp.status_code}"
+    deadline = time.perf_counter() + 18.0
+    if gemini_keys:
+        async with httpx.AsyncClient(timeout=12.0) as client:
+            for gemini_key in gemini_keys:
+                for gemini_model in models:
+                    remaining = deadline - time.perf_counter()
+                    if remaining <= 1.5:
+                        errors.append("Gemini Vision retry time budget exhausted")
+                        break
+                    try:
+                        gen_cfg: Dict[str, Any] = {
+                            "temperature": 0.2,
+                            "maxOutputTokens": 2048,
+                            "responseMimeType": "application/json",
+                        }
+                        if gemini_model.startswith("gemini-2.5-flash"):
+                            gen_cfg["thinkingConfig"] = {"thinkingBudget": 0}
+                        resp = await client.post(
+                            f"https://generativelanguage.googleapis.com/v1beta/models/{gemini_model}:generateContent",
+                            params={"key": gemini_key},
+                            timeout=min(12.0, remaining),
+                            json={
+                                "contents": [
+                                    {
+                                        "parts": [
+                                            {"text": prompt},
+                                            {"inline_data": {"mime_type": safe_mime, "data": img_b64}},
+                                        ]
+                                    }
+                                ],
+                                "generationConfig": gen_cfg,
+                            },
+                        )
+                        if resp.status_code != 200:
+                            err = f"Gemini Vision ({gemini_model}) HTTP {resp.status_code}"
+                            errors.append(err)
+                            logger.warning("%s: %s", err, resp.text[:300])
+                            continue
+
+                        data = resp.json()
+                        parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                        text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
+                        parsed = _extract_json_object(text)
+                        if isinstance(parsed, dict):
+                            return parsed, gemini_model, None
+                        err = f"Gemini Vision ({gemini_model}) unparseable JSON"
                         errors.append(err)
-                        logger.warning("%s: %s", err, resp.text[:300])
-                        continue
+                        logger.warning("%s: %s", err, text[:200])
+                    except Exception as exc:
+                        logger.warning("Gemini Vision (%s) error: %s", gemini_model, exc)
+                        errors.append(f"Gemini Vision ({gemini_model}) request failed")
+                if (deadline - time.perf_counter()) <= 1.5:
+                    break
 
-                    data = resp.json()
-                    parts = ((data.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
-                    text = "".join(str(p.get("text", "")) for p in parts if isinstance(p, dict) and not p.get("thought"))
-                    parsed = _extract_json_object(text)
-                    if isinstance(parsed, dict):
-                        return parsed, gemini_model, None
-                    err = f"Gemini Vision ({gemini_model}) unparseable JSON"
-                    errors.append(err)
-                    logger.warning("%s: %s", err, text[:200])
-                except Exception as exc:
-                    logger.warning("Gemini Vision (%s) error: %s", gemini_model, exc)
-                    errors.append(f"Gemini Vision ({gemini_model}) request failed")
-
-    # Automatic fallback to Anthropic Claude Vision if configured in Vercel
+    # Automatic fallback (or standalone path) to Anthropic Claude Vision if ANTHROPIC_API_KEY is configured
     ant_parsed, ant_model, ant_err = await _analyze_with_anthropic_vision(image_bytes, safe_mime, prompt)
     if isinstance(ant_parsed, dict):
         return ant_parsed, ant_model, None

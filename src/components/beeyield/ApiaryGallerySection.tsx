@@ -286,7 +286,7 @@ export const ApiaryGallerySection: React.FC<ApiaryGallerySectionProps> = ({
                       size="sm"
                       variant="outline"
                       className="text-xs border-neutral-300 hover:bg-neutral-100 text-neutral-900 h-8"
-                      onClick={() => window.open(activePhoto.src, '_blank')}
+                      onClick={() => window.open(activePhoto.src, '_blank', 'noopener,noreferrer')}
                     >
                       Full Res ↗
                     </Button>

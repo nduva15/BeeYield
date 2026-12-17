@@ -161,7 +161,7 @@ def _ridge_regression(train_x: list[list[float]], train_y: list[float], weights:
     xtwx = [[0.0 for _ in range(feature_count)] for _ in range(feature_count)]
     xtwy = [0.0 for _ in range(feature_count)]
 
-    for row, target, weight in zip(train_x, train_y, weights):
+    for row, target, weight in zip(train_x, train_y, weights, strict=True):
         for i in range(feature_count):
             xtwy[i] += row[i] * target * weight
             for j in range(feature_count):
@@ -174,7 +174,7 @@ def _ridge_regression(train_x: list[list[float]], train_y: list[float], weights:
 
 
 def _dot(row: list[float], coefficients: list[float]) -> float:
-    return sum(a * b for a, b in zip(row, coefficients))
+    return sum(a * b for a, b in zip(row, coefficients, strict=True))
 
 
 def _pick_activity_value(row: dict[str, Any]) -> Optional[float]:

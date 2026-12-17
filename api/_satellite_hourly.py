@@ -446,8 +446,8 @@ def _fetch_cdse_sentinel2_stats(lat: float, lon: float) -> Dict[str, Any]:
             no_data = b0.get("noDataCount") or 0
             if isinstance(mean_ndvi, (int, float)) and not math.isnan(mean_ndvi) and sample_cnt > no_data:
                 cloud_pct = round(max(0.0, min(100.0, (float(no_data) / float(sample_cnt)) * 100.0)), 1) if sample_cnt > 0 else None
-                def _band_mean(b_key: str) -> Optional[float]:
-                    val = ((bands.get(b_key) or {}).get("stats") or {}).get("mean")
+                def _band_mean(b_key: str, _bands: Dict[str, Any] = bands) -> Optional[float]:
+                    val = ((_bands.get(b_key) or {}).get("stats") or {}).get("mean")
                     return round(float(val), 4) if isinstance(val, (int, float)) and not math.isnan(val) else None
                 valid_entries.append((
                     (row.get("interval") or {}).get("to", "")[:10],

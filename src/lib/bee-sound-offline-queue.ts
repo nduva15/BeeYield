@@ -10,9 +10,16 @@ const DB_NAME = "beeyield_acoustic_offline_v1";
 const DB_VERSION = 1;
 const STORE_NAME = "queue";
 
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID_RE.test(value.trim());
+}
+
 export type QueuedAcousticItem =
   | {
       id: string;
+      localClientId?: string;
       userId: string;
       kind: "sound_analysis";
       payload: Record<string, any>;
@@ -26,6 +33,9 @@ export type QueuedAcousticItem =
       labelPayload: Record<string, any>;
       createdAt: string;
     };
+
+const flushInFlightByUser = new Map<string, Promise<{ synced: number; remaining: number }>>();
+const resolvedLocalScanIds = new Map<string, string>();
 
 function openDb(): Promise<IDBDatabase | null> {
   if (typeof window === "undefined" || !("indexedDB" in window)) {
@@ -85,15 +95,18 @@ export async function listQueuedAcousticItems(userId: string): Promise<QueuedAco
   });
 }
 
-export async function enqueueAcousticScan(userId: string, payload: Record<string, any>): Promise<void> {
-  if (!userId) return;
+export async function enqueueAcousticScan(userId: string, payload: Record<string, any>): Promise<string> {
+  if (!userId) return "";
+  const localClientId = `local_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
   await putItem({
-    id: `scan_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+    id: `scan_${localClientId}`,
+    localClientId,
     userId,
     kind: "sound_analysis",
     payload: { ...payload, user_id: userId },
     createdAt: new Date().toISOString(),
   });
+  return localClientId;
 }
 
 export async function enqueueGroundTruthLabel(
@@ -102,17 +115,22 @@ export async function enqueueGroundTruthLabel(
   labelPayload: Record<string, any>,
 ): Promise<void> {
   if (!userId) return;
+  const cleanPayload = {
+    ...labelPayload,
+    user_id: userId,
+    sound_analysis_id: isUuid(soundAnalysisId) ? soundAnalysisId : null,
+  };
   await putItem({
     id: `label_${soundAnalysisId}_${Date.now()}`,
     userId,
     kind: "ground_truth_label",
     soundAnalysisId,
-    labelPayload: { ...labelPayload, user_id: userId },
+    labelPayload: cleanPayload,
     createdAt: new Date().toISOString(),
   });
 }
 
-export async function flushAcousticOfflineQueue(
+async function runFlushAcousticOfflineQueue(
   sbClient: any,
   userId: string,
 ): Promise<{ synced: number; remaining: number }> {
@@ -122,30 +140,53 @@ export async function flushAcousticOfflineQueue(
   }
 
   const items = await listQueuedAcousticItems(userId);
+  // Sync parent sound_analysis rows first so localClientId -> server UUID mappings exist for dependent labels
+  const ordered = [
+    ...items.filter((i) => i.kind === "sound_analysis"),
+    ...items.filter((i) => i.kind === "ground_truth_label"),
+  ];
   let synced = 0;
 
-  for (const item of items) {
+  for (const item of ordered) {
     try {
       if (item.kind === "sound_analysis") {
-        const { error } = await sbClient.from("sound_analyses").insert(item.payload);
+        const { data: inserted, error } = await sbClient
+          .from("sound_analyses")
+          .insert(item.payload)
+          .select("id")
+          .single();
         if (!error) {
+          if (item.localClientId && inserted?.id && isUuid(inserted.id)) {
+            resolvedLocalScanIds.set(item.localClientId, inserted.id);
+          }
           await deleteItem(item.id);
           synced += 1;
         }
       } else if (item.kind === "ground_truth_label") {
+        const mappedId = resolvedLocalScanIds.get(item.soundAnalysisId) ?? item.soundAnalysisId;
+        const resolvedUuid = isUuid(mappedId) ? mappedId : null;
+        const payloadToInsert = {
+          ...item.labelPayload,
+          sound_analysis_id: resolvedUuid,
+        };
         const { error: lblErr } = await sbClient
           .from("acoustic_ground_truth_labels")
-          .insert(item.labelPayload);
+          .insert(payloadToInsert);
         if (!lblErr) {
-          await sbClient
-            .from("sound_analyses")
-            .update({
-              ground_truth_label: item.labelPayload.verified_label,
-              verified_by_inspection: true,
-              verified_at: new Date().toISOString(),
-            })
-            .eq("id", item.soundAnalysisId)
-            .eq("user_id", userId);
+          if (resolvedUuid) {
+            const { error: updErr } = await sbClient
+              .from("sound_analyses")
+              .update({
+                ground_truth_label: item.labelPayload.verified_label,
+                verified_by_inspection: true,
+                verified_at: new Date().toISOString(),
+              })
+              .eq("id", resolvedUuid)
+              .eq("user_id", userId);
+            if (updErr) {
+              console.warn("Failed to link offline ground-truth label to sound_analyses:", updErr.message || updErr);
+            }
+          }
           await deleteItem(item.id);
           synced += 1;
         }
@@ -157,4 +198,19 @@ export async function flushAcousticOfflineQueue(
 
   const remaining = (await listQueuedAcousticItems(userId)).length;
   return { synced, remaining };
+}
+
+export async function flushAcousticOfflineQueue(
+  sbClient: any,
+  userId: string,
+): Promise<{ synced: number; remaining: number }> {
+  if (!userId) return { synced: 0, remaining: 0 };
+  const existing = flushInFlightByUser.get(userId);
+  if (existing) return existing;
+
+  const task = runFlushAcousticOfflineQueue(sbClient, userId).finally(() => {
+    flushInFlightByUser.delete(userId);
+  });
+  flushInFlightByUser.set(userId, task);
+  return task;
 }

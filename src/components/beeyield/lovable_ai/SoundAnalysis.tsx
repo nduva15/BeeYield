@@ -326,7 +326,7 @@ export default function SoundAnalysis({
         setUserHives(options);
 
         if (options.length > 0) {
-          setHiveLabel((curr) => curr || options[0].code);
+          setHiveLabel((curr) => (curr && options.some((o) => o.code === curr) ? curr : options[0].code));
         }
       } catch (err) {
         console.error("Failed to load hives for SoundAnalysis:", err);
@@ -523,7 +523,7 @@ export default function SoundAnalysis({
     try {
       const res = await analyzeBlobOffThread(blob, conditioning);
       setResult(res);
-      setRuntimeStatus(getEdgeRuntimeStatus());
+      setRuntimeStatus(res.runtimeStatus ?? getEdgeRuntimeStatus());
       toast.success(
         res.health.inconclusive
           ? "Recording inconclusive — see quality guidance"
@@ -554,12 +554,22 @@ export default function SoundAnalysis({
       coachRef.current = coach;
       coach.start(stream, (m) => setLiveMetrics(m));
 
-      const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "audio/mp4";
-      const rec = new MediaRecorder(stream, { mimeType: mime });
+      const mimeCandidates = [
+        "audio/webm;codecs=opus",
+        "audio/webm",
+        "audio/mp4",
+        "audio/ogg;codecs=opus",
+      ];
+      const supportedMime =
+        typeof MediaRecorder !== "undefined" && typeof MediaRecorder.isTypeSupported === "function"
+          ? mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m))
+          : undefined;
+      const rec = supportedMime ? new MediaRecorder(stream, { mimeType: supportedMime }) : new MediaRecorder(stream);
+      const effectiveMime = supportedMime || rec.mimeType || "audio/webm";
       chunksRef.current = [];
       rec.ondataavailable = (e) => { if (e.data.size > 0) chunksRef.current.push(e.data); };
       rec.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: mime });
+        const blob = new Blob(chunksRef.current, { type: effectiveMime });
         stopEverything();
         void runAnalysis(blob);
       };
@@ -568,13 +578,26 @@ export default function SoundAnalysis({
       setRecording(true);
       setElapsed(0);
       timerRef.current = setInterval(() => setElapsed((s) => s + 1), 1000);
-    } catch {
-      toast.error("Microphone permission denied");
+    } catch (err: any) {
+      stopEverything();
+      setRecording(false);
+      const name = err?.name || "";
+      if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+        toast.error("Microphone permission denied");
+      } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        toast.error("No microphone detected on this device");
+      } else {
+        toast.error(err?.message || "Could not start audio recorder on this browser");
+      }
     }
   };
 
   const stopRecording = () => {
-    recorderRef.current?.stop();
+    if (recorderRef.current && recorderRef.current.state === "recording") {
+      recorderRef.current.stop();
+    } else {
+      stopEverything();
+    }
     setRecording(false);
   };
 
@@ -605,17 +628,24 @@ export default function SoundAnalysis({
       ...(notes.trim() ? { beekeeper_notes: notes.trim() } : {}),
     });
     try {
-      const apiRes = await fetch("/api/v1/acoustic/ceba-triage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt }),
-      });
-      if (apiRes.ok) {
-        const data = await apiRes.json();
-        if (data?.ok && data?.analysis) {
-          setAiText(data.analysis);
-          setAiLoading(false);
-          return;
+      const { data: sessionData } = await activeSb.auth.getSession();
+      const accessToken = sessionData?.session?.access_token;
+      if (accessToken) {
+        const apiRes = await fetch("/api/v1/acoustic/ceba-triage", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({ prompt }),
+        });
+        if (apiRes.ok) {
+          const data = await apiRes.json();
+          if (data?.ok && data?.analysis) {
+            setAiText(data.analysis);
+            setAiLoading(false);
+            return;
+          }
         }
       }
     } catch {
@@ -654,7 +684,7 @@ export default function SoundAnalysis({
       mic_placement: micPlacement,
       ambient_temp_c: conditioning.ambientTempC ?? null,
       baseline_drift_score: baselineDrift?.status === "ready" ? baselineDrift.driftScore : null,
-      model_version: runtimeStatus.version,
+      model_version: result.runtimeStatus?.version ?? runtimeStatus.version,
       features: {
         aggregate: result.aggregate,
         quality: result.quality,
@@ -676,7 +706,8 @@ export default function SoundAnalysis({
     };
 
     if (typeof navigator !== "undefined" && !navigator.onLine && user?.id) {
-      await enqueueAcousticScan(user.id, payload);
+      const localId = await enqueueAcousticScan(user.id, payload);
+      if (localId) setSavedScanId(localId);
       setPendingOfflineCount((c) => c + 1);
       setSaving(false);
       toast.info("Offline: scan saved locally and queued for automatic cloud sync");
@@ -687,7 +718,8 @@ export default function SoundAnalysis({
     setSaving(false);
     if (error) {
       if (user?.id) {
-        await enqueueAcousticScan(user.id, payload);
+        const localId = await enqueueAcousticScan(user.id, payload);
+        if (localId) setSavedScanId(localId);
         setPendingOfflineCount((c) => c + 1);
         toast.info("Network unavailable — scan queued offline and will auto-sync");
       } else {

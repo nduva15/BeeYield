@@ -1144,6 +1144,7 @@ export default function YieldProjection({
       ethicalPerHive: calc.ethicalCapPerHiveKg,
       apiaryHarvest: calc.totalSeasonHarvestKg,
       aiText: aiText || null,
+      farmerName: profile?.full_name || user?.user_metadata?.full_name || user?.email || undefined,
       framesPerAcreStandard: calc.framesPerAcreStandard,
       framesPerAcrePrecision: calc.framesPerAcrePrecision,
       notes: `Annual realistic yield: ${calc.realisticAnnualPerHiveKg.toFixed(2)} kg/hive/yr (${seasonsPerYear} seasons, threshold ${lowHarvestThresholdKgPerYear} kg/yr). Dead hives: ${calc.deadHivesCount}, Weak: ${calc.weakHivesCount}, Absconding: ${abscondingRatePct}%, Varroa: ${varroaLoadPct}%, Anomalies penalty: -${calc.totalAnomalyPenaltyPct}%.`,

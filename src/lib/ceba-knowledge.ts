@@ -165,9 +165,49 @@ const KNOWLEDGE_TRIGGERS = [
   "nectar viscosity",
   "burundi",
   "calliandra",
-  "icipe",
   "kalro",
   "honey potential",
+  "swarm",
+  "swarming",
+  "bait hive",
+  "swarm trap",
+  "seeley",
+  "demaree",
+  "lemongrass",
+  "queen rearing",
+  "laying worker",
+  "drone-laying queen",
+  "drone laying queen",
+  "de groot",
+  "essential amino acid",
+  "tropilaelaps",
+  "cbpv",
+  "chronic bee paralysis",
+  "sacbrood",
+  "stonebrood",
+  "aspergillus",
+  "tracheal mite",
+  "acarapis woodi",
+  "vespa velutina",
+  "yellow-legged hornet",
+  "k-wing",
+  "neonicotinoid",
+  "imidacloprid",
+  "pyrethroid",
+  "fungicide",
+  "chlorothalonil",
+  "propiconazole",
+  "ld50",
+  "p450",
+  "meikle",
+  "detrending",
+  "ndir",
+  "garibaldi",
+  "wild pollinator",
+  "meliponula",
+  "pollination contract",
+  "yield audit",
+  "pesticide indemnity",
 ];
 
 export function isClientPersonalAccountQuery(query: string): boolean {
@@ -395,14 +435,16 @@ export function matchClientKnowledgeAnswer(query: string): string | null {
   }
 
   // 2. Peer-reviewed scientific corpus retrieval (Precision Pollination, Hive Placement,
-  //    Beehive Engineering, Apiary Siting, Diseases/IPM, East Africa & Flight Biophysics)
-  const corpusHits = retrieveScientificCorpusEntries(lower, 2);
+  //    Beehive Engineering, Apiary Siting, Swarming, Diseases/IPM, Toxicology & IoT Telemetry)
+  const corpusHits = retrieveScientificCorpusEntries(lower, 3);
   if (corpusHits.length > 0) {
     return corpusHits
-      .map(
-        (hit) =>
-          `${hit.summaryMarkdown}\n\n*Scientific References: ${hit.citations.join(" · ")}*`
-      )
+      .map((hit) => {
+        const md = hit.summaryMarkdown.trim();
+        const hasVerdict = md.includes("> **Summary / Verdict:**");
+        const prefix = hasVerdict ? "" : `> **Summary / Verdict:** ${hit.title}\n\n`;
+        return `${prefix}${md}\n\n*Scientific References: ${hit.citations.join(" · ")}*`;
+      })
       .join("\n\n---\n\n");
   }
 

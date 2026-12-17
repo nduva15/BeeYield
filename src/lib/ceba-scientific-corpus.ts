@@ -16,7 +16,12 @@ export interface ScientificCorpusEntry {
     | "apiary_siting"
     | "bee_diseases"
     | "east_africa_apiculture"
-    | "flight_biophysics";
+    | "flight_biophysics"
+    | "swarming_biology"
+    | "queen_nutrition"
+    | "toxicology"
+    | "iot_telemetry"
+    | "pollination_contracts";
   title: string;
   keywords: string[];
   citations: string[];
@@ -305,6 +310,193 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
 - **Relative Humidity & Nectar Viscosity:** Moderate RH (**40–75%**) keeps floral nectar fluid for fast uptake. Very dry air (**<30–35% RH**) desiccates exposed nectar into high-viscosity sugar, while **>88–90% RH** with rain suppresses flight.
 - **Diurnal & Tropical Phenology:** In semi-arid East Africa, foraging peaks in **early morning (08:00–11:00)** and **late afternoon (16:00–18:00)** to avoid midday thermal extremes. Mass flowering is triggered by the interaction of **wet-season rainfall pulses** (>15–25 mm) and **cumulative Growing Degree Days (GDD)**.`,
   },
+  {
+    id: "swarming-seeley-bait-hives-demaree",
+    domain: "swarming_biology",
+    title: "Swarming Biology, Seeley 40 L Bait Hives, Demaree Splits & Queen-Cell Diagnostics",
+    keywords: [
+      "swarm",
+      "swarming",
+      "bait hive",
+      "swarm trap",
+      "seeley",
+      "demaree",
+      "demaree split",
+      "swarm cell",
+      "supersedure",
+      "lemongrass",
+      "nasonov",
+      "queen piping",
+      "tooting",
+      "quacking",
+    ],
+    citations: [
+      "Seeley, T.D. (2010) Honeybee Democracy — Princeton Univ. Press & Cornell Extension",
+      "Demaree (1892) Vertical Swarm-Control Split & Day-7 Audit Protocol",
+    ],
+    summaryMarkdown: `### 🐝 Swarming Control, Seeley 40 L Bait Hives & Demaree Splits
+
+> **Summary / Verdict:** Stop reproductive swarming proactively via a **Demaree vertical split** with a **mandatory Day-7 upper-box queen-cell check**, and capture stray swarms using **Seeley-calibrated 40 L bait hives** mounted **3–5 m high** facing **South/Southeast** with **1–2 drops of lemongrass oil**.
+
+| Parameter / Distinction | Verified Scientific Specification |
+|---|---|
+| **Seeley Bait-Hive Volume & Entrance** | **40 L cavity (1.0–1.5 cu ft)**, **10–15 cm² bottom entrance** facing South/SE, **3–5 m** off the ground, containing **1 dark old brood comb** + **1–2 drops lemongrass essential oil** (citral/geraniol Nasonov mimic). |
+| **Swarm vs. Supersedure Cells** | **Swarm cells:** **8–20+ staggered cells** on **bottom frame edges** in a populous, congested hive. **Supersedure cells:** **1–3 large cells** on the **mid-frame brood face** in a colony replacing an aging/failing queen. |
+| **Demaree 4-Step Split + Day 7** | Place queen on 1 open brood + 9 empty combs in bottom box → queen excluder → 1–2 honey supers → elevated brood frames on top → **inspect top box exact Day 7** to remove emergency queen cells or move them into mating nuclei. |`,
+  },
+  {
+    id: "queen-rearing-laying-workers-degroot",
+    domain: "queen_nutrition",
+    title: "Queen Rearing (16-Day Cycle), Laying Workers vs. Drone Layers & De Groot Amino Acids",
+    keywords: [
+      "queen rearing",
+      "16 day",
+      "laying worker",
+      "drone-laying queen",
+      "drone laying queen",
+      "amino acid",
+      "de groot",
+      "royal jelly",
+      "syrup",
+      "1:1",
+      "2:1",
+      "hmf",
+      "pollen patty",
+    ],
+    citations: [
+      "De Groot, A.P. (1953) Protein and Amino Acid Requirements of Apis mellifera",
+      "Laidlaw & Page (1997) Queen Rearing and Bee Breeding",
+    ],
+    summaryMarkdown: `### 👑 Queen Development, Laying Worker Rescue & De Groot Essential Amino Acids
+
+> **Summary / Verdict:** Queens emerge in **16 days** (grafting 12–24h larvae on Day 4; capped Day 8; transfer ripe cell Day 14), while **multiple eggs glued sideways on cell walls** identify **laying workers** rather than a centered single-egg **drone-laying queen**.
+
+- **Caste Developmental Timelines (Egg → Emergence):** **Queen = 16 days** (15d *scutellata*) · **Worker = 21 days** · **Drone = 24 days**. Mating flights peak Days 22–26.
+- **Laying Workers vs. Drone-Laying Queen:** Laying workers deposit **2–15+ eggs on cell walls** (never introduce a caged queen directly; shake bees **50+ m away** onto grass or introduce open young brood weekly / combine via newspaper). Drone-laying queens lay **1 centered egg per worker cell**—find/cull the failing queen first before requeening.
+- **Syrup Physics & De Groot (1953) Amino Acids:** Feed **1:1 (w:w)** to stimulate wax/brood buildup and **2:1** for dearth stores, always dissolving sucrose **below 50°C** (boiling generates toxic HMF). Multi-floral pollen (or 15–20% protein patties) supplies all **10 essential amino acids** (*Thr, Val, Met, Ile, Leu, Phe, Lys, His, Arg, Trp*).`,
+  },
+  {
+    id: "emerging-threats-tropilaelaps-cbpv-vespa",
+    domain: "bee_diseases",
+    title: "Emerging Threats: Tropilaelaps mercedesae, CBPV, Sacbrood, Stonebrood, Tracheal Mites & Vespa velutina",
+    keywords: [
+      "tropilaelaps",
+      "cbpv",
+      "chronic bee paralysis",
+      "sacbrood",
+      "sbv",
+      "stonebrood",
+      "aspergillus",
+      "tracheal mite",
+      "acarapis woodi",
+      "vespa velutina",
+      "yellow-legged hornet",
+      "k-wing",
+    ],
+    citations: [
+      "USDA-ARS & COLOSS BeeBook Vol. II (Tropilaelaps, CBPV, Viral & Fungal Pathology)",
+      "EFSA Panel on Animal Health — Vespa velutina & Tropilaelaps Surveillance",
+    ],
+    summaryMarkdown: `### 🔬 Emerging Biosecurity & Pathology (*Tropilaelaps*, CBPV, SBV, Stonebrood, *Vespa velutina*)
+
+> **Summary / Verdict:** Rapidly scurrying **elongated *Tropilaelaps mercedesae*** mites, **shiny hairless trembling bees (CBPV)**, **canoe-shaped tough fluid sacs (Sacbrood)**, **rock-hard greenish *Aspergillus* mummies (Stonebrood — wear N95 PPE)**, and **hovering *Vespa velutina*** hornets each require targeted non-contaminating intervention.
+
+| Threat | Hallmark Field Diagnostic | Actionable Control & Biosecurity |
+|---|---|---|
+| ***Tropilaelaps mercedesae*** | **Elongated (<1 × 0.5 mm)** mites sprinting across comb (*Varroa* is crab-shaped 1.1 × 1.6 mm); perforated brood & wingless bees. | **Notifiable pathogen**—induce **14–21 day brood break** (queen caging) + approved organic acid strips. |
+| **CBPV (Chronic Bee Paralysis)** | Syndrome 1: trembling crawlers. Syndrome 2: **shiny hairless black bees** harassed by guards. | Reduce crowding/robbing, shook-swarm onto clean comb, ventilate, requeen with hygienic stock. |
+| **Sacbrood / Stonebrood / Tracheal Mite** | **SBV:** tough fluid leather sac. **Stonebrood:** hard yellow-green *Aspergillus* mummies. **Tracheal mite:** **K-wing** at cool dawn. | SBV: requeen hygienic stock. Stonebrood: **N95 mask + burn severe combs**. Tracheal mite: menthol (>18°C) or vegetable-oil patties. |
+| ***Vespa velutina*** | Hornets **hover 20–40 cm off entrances**, triggering colony foraging lockdown. | Fit **5.5 mm wire entrance muzzles**, deploy **electric hornet harps**, and trap spring foundress queens. |`,
+  },
+  {
+    id: "pesticide-ld50-fungicide-p450-synergy",
+    domain: "toxicology",
+    title: "Pesticide Toxicology: 48h LD50 Tiers, Fungicide CYP450 Synergy & Zero-Kill Mitigation",
+    keywords: [
+      "pesticide",
+      "insecticide",
+      "neonicotinoid",
+      "imidacloprid",
+      "clothianidin",
+      "thiamethoxam",
+      "pyrethroid",
+      "fungicide",
+      "chlorothalonil",
+      "propiconazole",
+      "ld50",
+      "p450",
+      "bee kill",
+      "sublethal",
+    ],
+    citations: [
+      "UC IPM Bee Precaution Pesticide Ratings",
+      "Johnson et al. (2013) PLOS ONE — Fungicide Inhibition of Honey Bee Cytochrome P450",
+    ],
+    summaryMarkdown: `### ☣️ Pesticide Toxicology, CYP450 Fungicide Synergy & Grower Mitigation
+
+> **Summary / Verdict:** Extreme acute toxicity occurs at **<0.15 µg/bee** (neonicotinoids & pyrethroids), while **DMI fungicides** (propiconazole, tebuconazole, chlorothalonil) block **Cytochrome P450 (CYP9Q)** enzymes and amplify insecticide/miticide lethality up to **100–1,000×**.
+
+- **Acute 48h LD50 Reference:** **Neonicotinoids** (Imidacloprid/Clothianidin/Thiamethoxam: **0.004–0.06 µg/bee**, systemic in nectar, pollen & guttation; causes homing loss). **Pyrethroids** (Cypermethrin/Lambda-cyhalothrin/Deltamethrin: **0.02–0.13 µg/bee**). **Organophosphates/Carbamates** (Chlorpyrifos/Carbaryl: **0.06–0.4 µg/bee**).
+- **Mandatory Zero-Kill Protocol:** Give **48–72h advance notice**, mow flowering weeds underneath before spraying, spray **strictly dusk-to-dawn (19:00–05:30)** below flight temperature, and **never tank-mix DMI fungicides with pyrethroids or neonicotinoids**. Collect >=100 frozen bees (-20°C) in foil if an acute spray kill occurs.`,
+  },
+  {
+    id: "precision-apiculture-meikle-telemetry",
+    domain: "iot_telemetry",
+    title: "Precision Apiculture IoT: Meikle 25h Weight Detrending, Brood 34.5–35.5°C & NDIR CO2",
+    keywords: [
+      "meikle",
+      "25h",
+      "detrending",
+      "hive scale",
+      "weight",
+      "co2",
+      "ndir",
+      "brood temperature",
+      "telemetry",
+      "iot",
+      "apisense",
+      "plip",
+      "framesense",
+      "beevision",
+    ],
+    citations: [
+      "Meikle, W.G. et al. (2016, 2018, 2022) Apidologie & PLOS ONE — Continuous Hive Weight & CO2 Monitoring",
+      "Cecchi et al. (2020) — Multi-Sensor Precision Apiculture",
+    ],
+    summaryMarkdown: `### 📡 Precision Apiculture Telemetry (Meikle 25h Detrending · Brood °C · NDIR CO₂)
+
+> **Summary / Verdict:** Detrending continuous scale weights via **Meikle's 25-hour centered running average** isolates **net daily food storage** from **within-day forager departure amplitude**, while brood core stability (**34.5–35.5°C**) and **NDIR CO₂ cycles** detect swarming or spray kills days early.
+
+- **Meikle 25h Weight Detrending:** `Detrended(t) = Raw(t) - Mean(t-12h .. t+12h)`. A sharp **-1.5 to -3.0 kg drop in <4h** confirms swarm departure; a flat daytime departure sine wave (<0.05 kg) on warm sunny mornings signals **spray kill, robbing lockdown, or acute paralysis**.
+- **Sensor Action Thresholds:** Brood temp **34.5–35.5°C** (flag **<32.5°C** chilled brood or **>36.8°C** thermal stress) · Internal RH **50–65%** (flag **>78%** moisture) · NDIR CO₂ **400–5,000 ppm** (flag >10,000 ppm ventilation/stress). Confirm visual diagnosis with **BeeVision & FrameSense Image AI** and **PLIP scale telemetry** before opening frames.`,
+  },
+  {
+    id: "wild-pollinator-synergy-and-contracts",
+    domain: "pollination_contracts",
+    title: "Wild + Managed Pollinator Synergy (Garibaldi), Pollination Contracts & Yield Audits",
+    keywords: [
+      "garibaldi",
+      "wild pollinator",
+      "meliponula",
+      "stingless bee synergy",
+      "pollination contract",
+      "colony grade",
+      "grade-a",
+      "yield audit",
+      "fruit set",
+      "pesticide indemnity",
+    ],
+    citations: [
+      "Garibaldi et al. (2013) Science — Wild Pollinators Enhance Fruit Set Across 41 Cropping Systems",
+      "Sagili & Burgett (OSU) — Commercial Pollination Contract & Grade Standards",
+    ],
+    summaryMarkdown: `### 🤝 Wild + Managed Pollinator Synergy & Commercial Pollination Contracts
+
+> **Summary / Verdict:** Pairing **Grade-A managed honey bee colonies (>=12–16 bee frames, >=6 brood frames)** with preserved wild-pollinator hedgerows (*Garibaldi et al., Science 2013*) doubles cross-row fruit-set reliability, protected by verifiable **FrameSense pre-placement audits** and **48h pesticide indemnity clauses**.
+
+- **Multi-Guild Synergy (*Science* 2013):** Wild bees (*Meliponula* stingless bees, *Xylocopa* carpenter bees, solitary bees) startle honey bees into crossing cultivar rows rather than walking one row, lifting fruit set across 41 global cropping systems.
+- **Commercial Contract Standard:** Demand **Grade-A Frame Equivalents** verified via **10–20% FrameSense frame scans** at placement (**10–20% open bloom**), prompt exit at **>=90% petal drop**, **PLIP telemetry sharing**, and a **21–30 day post-bloom fruit-set & seed-count audit**.`,
+  },
 ];
 
 /**
@@ -312,7 +504,7 @@ Honey bees are **central-place foragers**: visitation intensity peaks near the h
  */
 export function retrieveScientificCorpusEntries(
   query: string,
-  topK = 2
+  topK = 3
 ): ScientificCorpusEntry[] {
   const q = (query || "").trim().toLowerCase();
   if (!q) return [];
@@ -347,8 +539,8 @@ export function retrieveScientificCorpusEntries(
  */
 export function buildScientificRagContext(query?: string): string {
   const hits = query
-    ? retrieveScientificCorpusEntries(query, 2)
-    : [CEBA_SCIENTIFIC_CORPUS[0], CEBA_SCIENTIFIC_CORPUS[3]];
+    ? retrieveScientificCorpusEntries(query, 3)
+    : [CEBA_SCIENTIFIC_CORPUS[0], CEBA_SCIENTIFIC_CORPUS[3], CEBA_SCIENTIFIC_CORPUS[7]];
   if (hits.length === 0) return "";
 
   return [

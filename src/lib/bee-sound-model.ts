@@ -28,12 +28,25 @@ export const HEALTH_CLASSES: HealthState[] = ["Healthy", "Queenless", "Swarming"
 
 /* ------------------------------------------------------ mel filterbank ---- */
 
-const hzToMel = (hz: number) => 2595 * Math.log10(1 + hz / 700);
-const melToHz = (mel: number) => 700 * (10 ** (mel / 2595) - 1);
+// Exact Slaney Mel scale matching librosa.mel_frequencies(htk=False)
+const SLANEY_F_SP = 200.0 / 3.0;
+const SLANEY_MIN_LOG_HZ = 1000.0;
+const SLANEY_MIN_LOG_MEL = SLANEY_MIN_LOG_HZ / SLANEY_F_SP; // 15.0
+const SLANEY_LOGSTEP = Math.log(6.4) / 27.0;
+
+const hzToMel = (hz: number) =>
+  hz < SLANEY_MIN_LOG_HZ
+    ? hz / SLANEY_F_SP
+    : SLANEY_MIN_LOG_MEL + Math.log(hz / SLANEY_MIN_LOG_HZ) / SLANEY_LOGSTEP;
+
+const melToHz = (mel: number) =>
+  mel < SLANEY_MIN_LOG_MEL
+    ? mel * SLANEY_F_SP
+    : SLANEY_MIN_LOG_HZ * Math.exp(SLANEY_LOGSTEP * (mel - SLANEY_MIN_LOG_MEL));
 
 let cachedBank: { key: string; bank: Float32Array[] } | null = null;
 
-/** Slaney area-normalized triangular mel filterbank over an FFT magnitude spectrum. */
+/** Slaney area-normalized triangular mel filterbank over an FFT magnitude spectrum (htk=False). */
 export function melFilterbank(nBins: number, sr: number, fftSize: number): Float32Array[] {
   const key = `${nBins}:${sr}:${fftSize}`;
   if (cachedBank && cachedBank.key === key) return cachedBank.bank;
@@ -62,23 +75,40 @@ export function melFilterbank(nBins: number, sr: number, fftSize: number): Float
   return bank;
 }
 
-/** Log-power mel spectrum (librosa.feature.melspectrogram + power_to_db). */
-export function melSpectrum(mag: Float32Array, sr: number, fftSize: number): Float32Array {
+/** Raw linear power Mel spectrum (librosa.feature.melspectrogram, htk=False, norm="slaney"). */
+export function melPowerSpectrum(mag: Float32Array, sr: number, fftSize: number): Float32Array {
   const bank = melFilterbank(mag.length, sr, fftSize);
   const out = new Float32Array(N_MELS);
-  let peak = 1e-10;
   for (let m = 0; m < N_MELS; m++) {
     let acc = 0;
     const filt = bank[m];
     for (let b = 0; b < mag.length; b++) acc += filt[b] * mag[b] * mag[b];
     out[m] = acc;
-    if (acc > peak) peak = acc;
   }
-  for (let m = 0; m < N_MELS; m++) {
-    const db = 10 * Math.log10(Math.max(out[m], 1e-10) / peak);
+  return out;
+}
+
+/** Convert a raw Mel power vector to normalized dB [-1, +1] against `refPeak` (segment-global max). */
+export function melPowerToNormDb(melPow: Float32Array, refPeak: number): Float32Array {
+  const peak = Math.max(refPeak, 1e-12);
+  const out = new Float32Array(melPow.length);
+  for (let m = 0; m < melPow.length; m++) {
+    const db = 10 * Math.log10(Math.max(melPow[m], peak * 1e-8) / peak);
     out[m] = (Math.max(db, -80) + 40) / 40;
   }
   return out;
+}
+
+/** Log-power mel spectrum (librosa.feature.melspectrogram + power_to_db). */
+export function melSpectrum(mag: Float32Array, sr: number, fftSize: number, refPeak?: number): Float32Array {
+  const raw = melPowerSpectrum(mag, sr, fftSize);
+  let peak = refPeak ?? 1e-12;
+  if (refPeak === undefined) {
+    for (let m = 0; m < raw.length; m++) {
+      if (raw[m] > peak) peak = raw[m];
+    }
+  }
+  return melPowerToNormDb(raw, peak);
 }
 
 /** DCT-II of the log-mel spectrum -> MFCCs (librosa.feature.mfcc, ortho-normalized). */
@@ -331,7 +361,7 @@ export const MODEL_META = {
     },
   ],
   weights:
-    "No unverified neural checkpoint is shipped. Every score comes from deterministic STFT/Welch/YIN acoustic signal processing and gain-invariant Gaussian priors, with explicit Inconclusive abstention on noisy or non-bee recordings.",
+    "Sub-gate neural checkpoints (including experimental v4.1.0-beehive-sounds-cnn2d at 12-hive LOHO Macro-F1 = 0.3798 < 0.65 promotion floor and TBON beeGate ROC-AUC = 0.5444 < 0.70) are automatically quarantined at runtime. Active scores use deterministic STFT/Welch/YIN bioacoustic DSP and gain-invariant Gaussian priors with explicit Inconclusive abstention until a LOHO gate-passing v5.0 checkpoint is promoted.",
   confidence: {
     headline: "Confidence = bee-weighted probability of the winning state across quality-gated STFT windows, paired with SNR & abstention checks.",
     steps: [

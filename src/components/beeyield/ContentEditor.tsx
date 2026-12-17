@@ -300,7 +300,7 @@ const ContentEditor = () => {
                         </SheetContent>
                     </Sheet>
 
-                    <Button variant="outline" size="sm" onClick={() => window.open(`/blogs/${post.slug}`, '_blank')}>
+                    <Button variant="outline" size="sm" onClick={() => window.open(`/blogs/${post.slug}`, '_blank', 'noopener,noreferrer')}>
                         <Eye className="w-4 h-4 mr-2" /> Preview
                     </Button>
                     <Button size="sm" onClick={handleSaveChapter} disabled={saving}>

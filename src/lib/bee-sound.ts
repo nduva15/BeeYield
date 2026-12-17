@@ -21,7 +21,8 @@
 import {
   classifyFeatures,
   FEATURE_DIM,
-  melSpectrum,
+  melPowerSpectrum,
+  melPowerToNormDb,
   mfccFromMel,
   voteClassifications,
   HEALTH_CLASSES,
@@ -163,7 +164,14 @@ export type AnalysisResult = {
   conditioningNotes?: string[];
   /** Active edge inference engine used to score this clip. */
   runtimeEngine?: EdgeRuntimeStatus["engine"];
-  inferenceMode: "stft-welch-yin-gaussian-v2" | "onnx-web" | "trained-ensemble-json" | "conditioned-dsp-gaussian-v3";
+  /** Exact runtime status from the thread/worker that actually executed this scan. */
+  runtimeStatus?: EdgeRuntimeStatus;
+  inferenceMode:
+    | "stft-welch-yin-gaussian-v2"
+    | "cnn2d-edge"
+    | "onnx-web"
+    | "trained-ensemble-json"
+    | "conditioned-dsp-gaussian-v3";
 };
 
 export type ReferenceClip = {
@@ -235,9 +243,9 @@ function frameMagnitudeSpectrum(frame: Float32Array, fftSize = STFT_N_FFT): Floa
   const im = new Float32Array(fftSize);
   for (let i = 0; i < n; i++) re[i] = frame[i] * win[i];
   fft(re, im);
-  const half = fftSize >> 1;
-  const mag = new Float32Array(half);
-  for (let i = 0; i < half; i++) mag[i] = Math.hypot(re[i], im[i]);
+  const nBins = (fftSize >> 1) + 1;
+  const mag = new Float32Array(nBins);
+  for (let i = 0; i < nBins; i++) mag[i] = Math.hypot(re[i], im[i]);
   return mag;
 }
 
@@ -466,11 +474,23 @@ const BANDS: Record<string, [number, number]> = {
   "3000-8000": [3000, 8000],
 };
 
-function bandPowerSum(psd: Float32Array, sr: number, fftSize: number, lo: number, hi: number) {
+function bandPowerSum(
+  psd: Float32Array,
+  sr: number,
+  fftSize: number,
+  lo: number,
+  hi: number,
+  includeUpper = false,
+) {
   const binHz = sr / fftSize;
+  const startBin = Math.max(1, Math.floor(lo / binHz));
+  const endBin = Math.min(psd.length - 1, Math.ceil(hi / binHz));
   let s = 0;
-  for (let i = Math.max(1, Math.floor(lo / binHz)); i <= Math.min(psd.length - 1, Math.ceil(hi / binHz)); i++) {
-    s += psd[i];
+  for (let i = startBin; i <= endBin; i++) {
+    const f = i * binHz;
+    if (f >= lo && (includeUpper ? f <= hi : f < hi)) {
+      s += psd[i];
+    }
   }
   return s;
 }
@@ -508,16 +528,15 @@ export function extractFeatures(
   const rms = Math.sqrt(sumSq / Math.max(1, segment.length));
   const zcr = crossings / Math.max(1, segment.length);
 
-  // Frame-level STFT (N_FFT = 1024, hop = 256)
+  // Frame-level STFT (N_FFT = 1024, hop = 256, nBins = 513 including Nyquist)
   const fftSize = STFT_N_FFT;
   const hop = STFT_HOP;
-  const half = fftSize >> 1;
+  const nBins = (fftSize >> 1) + 1;
   const binHz = sr / fftSize;
   const frameSec = hop / sr;
 
-  const welchPsd = new Float32Array(half);
-  const frameMfccs: Float32Array[] = [];
-  const frameMel32s: Float32Array[] = [];
+  const welchPsd = new Float32Array(nBins);
+  const frameRawMels: Float32Array[] = [];
   const f0Samples: number[] = [];
   let harmonicitySum = 0;
   let hnrDbSum = 0;
@@ -544,13 +563,13 @@ export function extractFeatures(
       : segment;
 
     const mag = frameMagnitudeSpectrum(frame, fftSize);
-    for (let b = 0; b < half; b++) welchPsd[b] += mag[b] * mag[b];
+    for (let b = 0; b < nBins; b++) welchPsd[b] += mag[b] * mag[b];
 
     // Normalized spectral flux (positive onset change)
     if (prevMag) {
       let fNorm = 0;
       let fFlux = 0;
-      for (let b = 1; b < half; b++) {
+      for (let b = 1; b < nBins; b++) {
         fNorm += mag[b];
         const diff = mag[b] - prevMag[b];
         if (diff > 0) fFlux += diff;
@@ -560,16 +579,9 @@ export function extractFeatures(
     }
     prevMag = mag;
 
-    // 128-mel MFCC + 32-band Log-Mel spectrogram patch per STFT frame (every 2nd frame)
+    // 128-mel raw power per sampled STFT frame (converted with segment-global peak below)
     if (f % 2 === 0 || numFrames <= 8) {
-      const mel = melSpectrum(mag, sr, fftSize);
-      frameMfccs.push(mfccFromMel(mel));
-      const mel32 = new Float32Array(32);
-      for (let m = 0; m < 32; m++) {
-        const b = m * 4;
-        mel32[m] = (mel[b] + mel[b + 1] + mel[b + 2] + mel[b + 3]) * 0.25;
-      }
-      frameMel32s.push(mel32);
+      frameRawMels.push(melPowerSpectrum(mag, sr, fftSize));
 
       // YIN pitch + HNR
       const yin = estimateYinPitch(frame, sr, 100, 650);
@@ -596,52 +608,65 @@ export function extractFeatures(
       }
 
       // Defensive hissing: broadband high-frequency burst (1500–8000 Hz) with low harmonicity
-      const fPsd = new Float32Array(half);
+      const fPsd = new Float32Array(nBins);
       let fTot = 0;
-      for (let b = 1; b < half; b++) { fPsd[b] = mag[b] * mag[b]; fTot += fPsd[b]; }
-      const highFrac = fTot > 1e-9 ? bandPowerSum(fPsd, sr, fftSize, 1500, 8000) / fTot : 0;
+      for (let b = 1; b < nBins; b++) { fPsd[b] = mag[b] * mag[b]; fTot += fPsd[b]; }
+      const highFrac = fTot > 1e-12 ? bandPowerSum(fPsd, sr, fftSize, 1500, 8000, true) / fTot : 0;
       hissFlags.push(highFrac > 0.42 && yin.harmonicity < 0.38);
     }
   }
 
-  for (let b = 0; b < half; b++) welchPsd[b] /= Math.max(1, numFrames);
+  for (let b = 0; b < nBins; b++) welchPsd[b] /= Math.max(1, numFrames);
+
+  // Convert raw 128-mel power frames to dB against the 2-second segment-global peak (matches librosa.power_to_db(S, ref=np.max))
+  let segmentMelPeak = 1e-12;
+  for (const rawMel of frameRawMels) {
+    for (let m = 0; m < rawMel.length; m++) {
+      if (rawMel[m] > segmentMelPeak) segmentMelPeak = rawMel[m];
+    }
+  }
+  const frameMfccs: Float32Array[] = frameRawMels.map((rawMel) =>
+    mfccFromMel(melPowerToNormDb(rawMel, segmentMelPeak)),
+  );
 
   // Welch magnitude spectrum for denoising + classic spectral descriptors
-  const welchMag = new Float32Array(half);
-  for (let b = 0; b < half; b++) welchMag[b] = Math.sqrt(welchPsd[b]);
+  const welchMag = new Float32Array(nBins);
+  for (let b = 0; b < nBins; b++) welchMag[b] = Math.sqrt(welchPsd[b]);
   const cleanMag = denoise(welchMag, 0.1);
-  const cleanPsd = new Float32Array(half);
-  for (let b = 0; b < half; b++) cleanPsd[b] = cleanMag[b] * cleanMag[b];
+  const cleanPsd = new Float32Array(nBins);
+  for (let b = 0; b < nBins; b++) cleanPsd[b] = cleanMag[b] * cleanMag[b];
 
   let totalPower = 0;
-  let totalMag = 0;
+  let rawPowerSum = 0;
   let weightedFreq = 0;
-  let logSum = 0;
   let entropySum = 0;
   let geomCount = 0;
   let peak = 0;
   let peakBin = 1;
 
-  for (let i = 1; i < half; i++) {
+  for (let i = 1; i < nBins; i++) {
     const freq = i * binHz;
     if (freq < BAND_LOW || freq > BAND_HIGH) continue;
     const p = cleanPsd[i];
-    const m = cleanMag[i];
     totalPower += p;
-    totalMag += m;
+    rawPowerSum += welchPsd[i];
     weightedFreq += freq * p;
-    logSum += Math.log(m + 1e-10);
     geomCount++;
     if (p > peak) { peak = p; peakBin = i; }
   }
 
   const spectralCentroid = totalPower > 0 ? weightedFreq / totalPower : 0;
 
+  // Gain-invariant Wiener spectral flatness on un-zeroed Welch PSD with scale-relative epsilon
+  const arithMeanPsd = geomCount > 0 ? rawPowerSum / geomCount : 0;
+  const flatnessEps = Math.max(arithMeanPsd * 1e-12, 1e-30);
+  let logPsdSum = 0;
   let cumPower = 0;
   let rolloff = 0;
-  for (let i = 1; i < half; i++) {
+  for (let i = 1; i < nBins; i++) {
     const freq = i * binHz;
     if (freq < BAND_LOW || freq > BAND_HIGH) continue;
+    logPsdSum += Math.log(welchPsd[i] + flatnessEps);
     const p = cleanPsd[i];
     cumPower += p;
     if (totalPower > 0 && p > 0) {
@@ -651,20 +676,20 @@ export function extractFeatures(
     if (rolloff === 0 && cumPower >= 0.85 * totalPower) rolloff = freq;
   }
 
-  const arithMean = geomCount > 0 ? totalMag / geomCount : 0;
-  const geoMean = geomCount > 0 ? Math.exp(logSum / Math.max(1, geomCount)) : 0;
-  const spectralFlatness = arithMean > 0 ? Math.min(1, geoMean / arithMean) : 0;
+  const geoMeanPsd = geomCount > 0 ? Math.exp(logPsdSum / Math.max(1, geomCount)) : 0;
+  const spectralFlatness = arithMeanPsd > 0 ? Math.min(1, geoMeanPsd / arithMeanPsd) : 0;
   const spectralEntropy = geomCount > 1 ? Math.min(1, entropySum / Math.log2(geomCount)) : 0;
   const spectralFlux = fluxCount > 0 ? fluxSum / fluxCount : 0;
 
   const bandEnergy: Record<string, number> = {};
   for (const [label, [lo, hi]] of Object.entries(BANDS)) {
-    bandEnergy[label] = totalPower > 0 ? bandPowerSum(cleanPsd, sr, fftSize, lo, hi) / totalPower : 0;
+    const includeUpper = hi >= BAND_HIGH;
+    bandEnergy[label] = totalPower > 0 ? bandPowerSum(cleanPsd, sr, fftSize, lo, hi, includeUpper) / totalPower : 0;
   }
 
-  // OSBH Welch power in 200–300 Hz and 450–550 Hz
-  const osbhLow = bandPowerSum(cleanPsd, sr, fftSize, 200, 300);
-  const osbhHigh = bandPowerSum(cleanPsd, sr, fftSize, 450, 550);
+  // OSBH Welch power in [200, 300) Hz and [450, 550) Hz
+  const osbhLow = bandPowerSum(cleanPsd, sr, fftSize, 200, 300, false);
+  const osbhHigh = bandPowerSum(cleanPsd, sr, fftSize, 450, 550, false);
 
   // Aggregate MFCCs + TRUE temporal Δ-MFCC across STFT frames
   const nMfcc = frameMfccs[0]?.length ?? 13;
@@ -743,18 +768,29 @@ export function extractFeatures(
     harmonicity,
   ];
 
-  // Build [32 mels x 32 time frames] normalized Log-Mel patch for on-device 2D CNN inference
+  // Build [32 mels x 32 time frames] segment-global normalized Log-Mel patch (pre-dB Mel pooling + area-averaged time pooling)
   let logMel32x32: Float32Array | null = null;
-  if (frameMel32s.length >= 2) {
-    logMel32x32 = new Float32Array(32 * 32);
-    const tCount = frameMel32s.length;
+  if (frameRawMels.length >= 2) {
+    const rawPatch = new Float32Array(32 * 32);
+    const tCount = frameRawMels.length;
+    let patchPeak = 1e-12;
     for (let t = 0; t < 32; t++) {
-      const srcIdx = Math.min(tCount - 1, Math.round((t * (tCount - 1)) / 31));
-      const col = frameMel32s[srcIdx];
+      const tStart = Math.floor((t * tCount) / 32);
+      const tEnd = Math.max(tStart + 1, Math.floor(((t + 1) * tCount) / 32));
+      const span = tEnd - tStart;
       for (let m = 0; m < 32; m++) {
-        logMel32x32[m * 32 + t] = col[m];
+        const b = m * 4;
+        let acc = 0;
+        for (let ti = tStart; ti < tEnd; ti++) {
+          const fm = frameRawMels[ti];
+          acc += (fm[b] + fm[b + 1] + fm[b + 2] + fm[b + 3]) * 0.25;
+        }
+        const avgPow = acc / span;
+        rawPatch[m * 32 + t] = avgPow;
+        if (avgPow > patchPeak) patchPeak = avgPow;
       }
     }
+    logMel32x32 = melPowerToNormDb(rawPatch, patchPeak);
   }
 
   return {
@@ -1132,7 +1168,7 @@ export function analyzeAudio(
   const diseases = inferDiseases(aggregate, health, piping, hissing, osbh);
 
   // Welch PSD display spectrum (64 frequency buckets across 100 Hz – 8 kHz)
-  const displayPsd = new Float32Array(STFT_N_FFT >> 1);
+  const displayPsd = new Float32Array((STFT_N_FFT >> 1) + 1);
   let displayFrames = 0;
   for (let off = 0; off + STFT_N_FFT <= cleaned.length; off += STFT_HOP * 4) {
     const m = frameMagnitudeSpectrum(cleaned.subarray(off, off + STFT_N_FFT), STFT_N_FFT);
@@ -1199,6 +1235,7 @@ export function analyzeAudio(
     meanModelVector,
     conditioningNotes: runtimeProbe.conditioningNotes,
     runtimeEngine: runtimeStatus.engine,
+    runtimeStatus,
     inferenceMode: runtimeStatus.checkpointLoaded ? runtimeStatus.engine : conditioning ? "conditioned-dsp-gaussian-v3" : "stft-welch-yin-gaussian-v2",
   };
 }
