@@ -700,23 +700,49 @@ def _convert_roboflow_predictions_to_detections(
     return out
 
 
+def _extract_roboflow_annotated_image(payload: Any) -> Optional[str]:
+    """Extract base64 annotated_image from Roboflow Serverless Workflow JSON as a data URL."""
+    if isinstance(payload, dict):
+        ann = payload.get("annotated_image")
+        if isinstance(ann, dict) and isinstance(ann.get("value"), str) and ann["value"].strip():
+            val = ann["value"].strip()
+            if val.startswith("data:image/"):
+                return val
+            return f"data:image/jpeg;base64,{val}"
+        if isinstance(ann, str) and len(ann.strip()) > 100:
+            val = ann.strip()
+            return val if val.startswith("data:image/") else f"data:image/jpeg;base64,{val}"
+        for v in payload.values():
+            if isinstance(v, (dict, list)):
+                found = _extract_roboflow_annotated_image(v)
+                if found:
+                    return found
+    elif isinstance(payload, list):
+        for item in payload:
+            if isinstance(item, (dict, list)):
+                found = _extract_roboflow_annotated_image(item)
+                if found:
+                    return found
+    return None
+
+
 async def _detect_with_roboflow_serverless(
     image_bytes: bytes,
     image_size: Optional[Tuple[int, int]] = None,
     analysis_type: str = "full",
-) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str]]:
+) -> Tuple[List[Dict[str, Any]], Optional[str], Optional[str], Optional[str]]:
     """
     Server-side Roboflow Inference proxy (keeps ROBOFLOW_API_KEY strictly secret on backend).
-    Runs a 3-model parallel Serverless v1.5.0+ ensemble:
-      1. honey-bee-detection-model-zgjnb/2  (caste: queen, drone, pollenbee, worker)
-      2. honey_bees_dataset/5               (dense honeybee counter)
-      3. varroa-mite-detec/5                (Varroa destructor mite + bee detector)
-    Plus optional Serverless Segmentation Workflow (timothy-mathuva/workflows/general-segmentation-api)
-    when analysis_type is 'varroa'/'pest'/'segmentation' or ROBOFLOW_WORKSPACE + ROBOFLOW_WORKFLOW_ID are set.
+    Runs a 4-way parallel Serverless v1.5.0+ ensemble:
+      1. varroa-mite-detec/5                                (Varroa destructor mite + bee detector)
+      2. honey-bee-detection-model-zgjnb/2                  (caste: queen, drone, pollenbee, worker)
+      3. honey_bees_dataset/5                               (dense honeybee counter)
+      4. timothy-mathuva/workflows/general-segmentation-api (segmentation + annotated_image for "bee, varroa mite")
+    Returns: (merged_detections, source_tag, annotated_image_data_url, last_error)
     """
     api_key = (os.environ.get("ROBOFLOW_API_KEY") or os.environ.get("VITE_ROBOFLOW_API_KEY") or "").strip()
     if not api_key or "REPLACE" in api_key.upper():
-        return [], None, None
+        return [], None, None, None
 
     workspace = (os.environ.get("ROBOFLOW_WORKSPACE") or os.environ.get("VITE_ROBOFLOW_WORKSPACE") or "").strip()
     workflow_id = (os.environ.get("ROBOFLOW_WORKFLOW_ID") or os.environ.get("VITE_ROBOFLOW_WORKFLOW_ID") or "").strip()
@@ -727,19 +753,17 @@ async def _detect_with_roboflow_serverless(
         os.environ.get("ROBOFLOW_VARROA_WORKFLOW_PATH")
         or "timothy-mathuva/workflows/general-segmentation-api"
     ).strip().lstrip("/")
-    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "bee, varroa mite, drone, pollenbee, queen").strip()
+    classes_str = (os.environ.get("ROBOFLOW_CLASSES") or "bee, varroa mite").strip()
     img_b64 = base64.b64encode(image_bytes).decode("ascii")
 
     try:
-        async with httpx.AsyncClient(timeout=22.0) as client:
-            # Run all 3 Serverless v1.5.0+ models in PARALLEL (caste + dense honeybee + Varroa mite)
-            # and optionally the general-segmentation-api workflow when explicitly configured or Varroa-focused.
+        async with httpx.AsyncClient(timeout=20.0) as client:
             model_ids = list(
                 dict.fromkeys([m for m in (varroa_model_id, primary_model_id, fallback_model_id) if m])
             )
             import asyncio as _asyncio
 
-            async def _call_one(mid: str) -> Tuple[str, List[Dict[str, Any]], Optional[str]]:
+            async def _call_one(mid: str) -> Tuple[str, List[Dict[str, Any]], Optional[str], Optional[str]]:
                 url = f"https://serverless.roboflow.com/{mid}?confidence=20"
                 resp = await client.post(
                     url,
@@ -752,11 +776,13 @@ async def _detect_with_roboflow_serverless(
                 if resp.status_code != 200:
                     err_msg = f"Roboflow ({mid}) HTTP {resp.status_code}"
                     logger.warning("%s: %s", err_msg, resp.text[:240])
-                    return mid, [], err_msg
+                    return mid, [], None, err_msg
                 preds = _extract_roboflow_predictions(resp.json())
-                return mid, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None
+                return mid, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None, None
 
-            async def _call_workflow(wf_path: str, wf_classes: str) -> Tuple[str, List[Dict[str, Any]], Optional[str]]:
+            async def _call_workflow(
+                wf_path: str, wf_classes: str
+            ) -> Tuple[str, List[Dict[str, Any]], Optional[str], Optional[str]]:
                 url = f"https://serverless.roboflow.com/{wf_path}"
                 resp = await client.post(
                     url,
@@ -770,25 +796,27 @@ async def _detect_with_roboflow_serverless(
                             "classes": wf_classes,
                         }
                     },
+                    timeout=18.0,
                 )
                 tag = f"workflow:{wf_path.split('/')[-1]}"
                 if resp.status_code != 200:
                     err_msg = f"Roboflow ({tag}) HTTP {resp.status_code}"
                     logger.warning("%s: %s", err_msg, resp.text[:240])
-                    return tag, [], err_msg
-                preds = _extract_roboflow_predictions(resp.json())
-                return tag, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), None
+                    return tag, [], None, err_msg
+                payload = resp.json()
+                preds = _extract_roboflow_predictions(payload)
+                ann_url = _extract_roboflow_annotated_image(payload)
+                return tag, _convert_roboflow_predictions_to_detections(preds, image_size=image_size), ann_url, None
 
             tasks = [_call_one(mid) for mid in model_ids]
-            atype_lower = (analysis_type or "").strip().lower()
-            if workspace and workflow_id:
-                tasks.append(_call_workflow(f"{workspace}/workflows/{workflow_id}", classes_str))
-            elif varroa_workflow_path and any(k in atype_lower for k in ("varroa", "pest", "mite", "segment")):
-                tasks.append(_call_workflow(varroa_workflow_path, "bee, varroa mite"))
+            active_wf_path = f"{workspace}/workflows/{workflow_id}" if (workspace and workflow_id) else varroa_workflow_path
+            if active_wf_path:
+                tasks.append(_call_workflow(active_wf_path, classes_str))
 
             results = await _asyncio.gather(*tasks, return_exceptions=True)
             merged: List[Dict[str, Any]] = []
             used_models: List[str] = []
+            annotated_image_url: Optional[str] = None
             last_err: Optional[str] = None
 
             def _box_iou(a: Dict[str, Any], b: Dict[str, Any]) -> float:
@@ -805,9 +833,11 @@ async def _detect_with_roboflow_serverless(
                 if isinstance(res, Exception):
                     last_err = str(res)
                     continue
-                mid, dets, err_msg = res
+                mid, dets, ann_url, err_msg = res
                 if err_msg:
                     last_err = err_msg
+                if ann_url and not annotated_image_url:
+                    annotated_image_url = ann_url
                 if dets:
                     used_models.append(mid)
                     for d in dets:
@@ -820,13 +850,13 @@ async def _detect_with_roboflow_serverless(
                             d["id"] = len(merged) + 1
                             merged.append(d)
 
-            if merged:
-                return merged[:140], f"roboflow:{'+'.join(used_models)}", None
-            return [], None, last_err
+            if merged or annotated_image_url:
+                return merged[:140], f"roboflow:{'+'.join(used_models) if used_models else 'workflow'}", annotated_image_url, None
+            return [], None, None, last_err
     except Exception as exc:
         err = f"Roboflow inference error: {exc}"
         logger.warning("%s", err)
-        return [], None, err
+        return [], None, None, err
 
 
 def _get_image_dimensions(image_bytes: bytes) -> Optional[Tuple[int, int]]:
@@ -1216,7 +1246,7 @@ def register_image_edge_routes(app: FastAPI) -> None:
             image_bytes, image_size=image_size, analysis_type=analysis_type
         )
         gm_task = _analyze_with_gemini_vision(image_bytes, mime_type, analysis_type=analysis_type)
-        (rf_detections, rf_source, _rf_err), (gemini_parsed, used_model, gemini_err) = await _asyncio.gather(
+        (rf_detections, rf_source, rf_annotated_url, _rf_err), (gemini_parsed, used_model, gemini_err) = await _asyncio.gather(
             rf_task, gm_task
         )
         elapsed_ms = int((time.perf_counter() - started) * 1000)
@@ -1292,6 +1322,8 @@ def register_image_edge_routes(app: FastAPI) -> None:
             fallback_error=gemini_err,
             image_size=image_size,
         )
+        if rf_annotated_url:
+            response_payload["annotated_image_url"] = rf_annotated_url
         if rf_detections and isinstance(response_payload.get("results"), dict):
             res_obj = response_payload["results"]
             res_obj["detections"] = rf_detections

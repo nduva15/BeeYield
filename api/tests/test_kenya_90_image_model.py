@@ -62,12 +62,14 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
 def test_roboflow_serverless_workflow_prediction_parser() -> None:
     from api._image_edge import (
         _convert_roboflow_predictions_to_detections,
+        _extract_roboflow_annotated_image,
         _extract_roboflow_predictions,
     )
 
     sample_workflow_response = {
         "outputs": [
             {
+                "annotated_image": {"type": "base64", "value": "/9j/4AAQSkZJRgABAQAAAQABAAD"},
                 "predictions": {
                     "image": {"width": 800, "height": 600},
                     "predictions": [
@@ -76,7 +78,7 @@ def test_roboflow_serverless_workflow_prediction_parser() -> None:
                         {"x": 120, "y": 400, "width": 64, "height": 48, "confidence": 0.81, "class": "drone"},
                         {"x": 208, "y": 152, "width": 14, "height": 12, "confidence": 0.79, "class": "varroa mite"},
                     ],
-                }
+                },
             }
         ]
     }
@@ -85,3 +87,5 @@ def test_roboflow_serverless_workflow_prediction_parser() -> None:
     dets = _convert_roboflow_predictions_to_detections(preds, image_size=(800, 600))
     assert [d["label"] for d in dets] == ["Pollen Bee", "Queen Bee", "Drone Bee", "Varroa Mite"]
     assert dets[0]["bbox"] == {"x": 160, "y": 120, "width": 80, "height": 60}
+    ann_url = _extract_roboflow_annotated_image(sample_workflow_response)
+    assert ann_url == "data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD"
