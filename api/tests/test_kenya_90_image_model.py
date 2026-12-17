@@ -55,8 +55,11 @@ def test_image_model_status_exposes_kenya_90_training() -> None:
     assert "varroa-mite-detec/5" in body["roboflow_models"]
     assert "honey_bees_dataset/5" in body["roboflow_models"]
     assert body["roboflow_segmentation_workflow"] == "timothy-mathuva/workflows/general-segmentation-api"
-    assert body["roboflow_kenya_distill"]["bee_crops_trained"] >= 400
-    assert body["roboflow_kenya_distill"]["cv_metrics"]["bee_detection_f1"] >= 0.80
+    assert body["roboflow_kenya_distill"]["model_version"] == "roboflow-kenya-varroa-distill-v2.0"
+    assert body["roboflow_kenya_distill"]["bee_crops_trained"] >= 1300
+    assert body["roboflow_kenya_distill"]["varroa_crops_trained"] >= 350
+    assert body["roboflow_kenya_distill"]["cv_metrics"]["bee_detection_f1"] >= 0.88
+    assert body["roboflow_kenya_distill"]["cv_metrics"]["varroa_detection_f1"] >= 0.95
 
 
 def test_roboflow_serverless_workflow_prediction_parser() -> None:

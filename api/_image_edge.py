@@ -360,8 +360,12 @@ def _load_beehealth_status() -> Dict[str, Any]:
             {
                 "model_version": rf_distill.get("model_version"),
                 "trained_at": rf_distill.get("trained_at"),
+                "classes": rf_distill.get("classes"),
                 "teacher_models": rf_distill.get("teacher_models"),
+                "source_datasets": rf_distill.get("source_datasets"),
+                "roboflow_workspace_images_streamed": rf_distill.get("roboflow_workspace_images_streamed"),
                 "bee_crops_trained": rf_distill.get("bee_crops_trained"),
+                "varroa_crops_trained": rf_distill.get("varroa_crops_trained"),
                 "background_crops_trained": rf_distill.get("background_crops_trained"),
                 "teacher_class_counts": rf_distill.get("teacher_class_counts"),
                 "cv_metrics": rf_distill.get("cv_metrics"),

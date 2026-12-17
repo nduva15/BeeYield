@@ -1,24 +1,43 @@
 {
-  "model_version": "roboflow-kenya-distill-v1.0",
-  "trained_at": "2026-12-17T13:51:19.841966+00:00",
+  "model_version": "roboflow-kenya-varroa-distill-v2.0",
+  "trained_at": "2026-12-17T14:03:23.299466+00:00",
+  "classes": [
+    "background_or_comb",
+    "bee_or_caste",
+    "varroa_infected_or_mite"
+  ],
   "teacher_models": [
     "honey_bees_dataset/5",
-    "honey-bee-detection-model-zgjnb/2"
+    "honey-bee-detection-model-zgjnb/2",
+    "varroa-mite-detec/5",
+    "timothy-mathuva/workflows/general-segmentation-api"
+  ],
+  "source_datasets": [
+    "Local Kenyan Apis mellifera scutellata (90 images / 16 scenes)",
+    "Roboflow Workspace `timothy-mathuva/bees-zadyw-apqlf` (25 streamed annotated images)",
+    "BeeImage Varroa-Infected Subset (350 images cross-checked with varroa-mite-detec/5)"
   ],
   "source_kenyan_images": 90,
   "unique_kenyan_scenes": 16,
-  "bee_crops_trained": 454,
-  "background_crops_trained": 467,
+  "roboflow_workspace_images_streamed": 25,
+  "bee_crops_trained": 1394,
+  "varroa_crops_trained": 353,
+  "background_crops_trained": 702,
   "teacher_class_counts": {
-    "queen": 1,
-    "honeybee": 447,
-    "bee": 6
+    "bee": 352,
+    "queen": 5,
+    "honeybee": 1034,
+    "pollenbee": 3,
+    "varroa mite": 3,
+    "varroa_infected_bee": 350
   },
   "feature_dims": 112,
   "cv_folds": 5,
   "cv_metrics": {
-    "accuracy": 0.8241,
-    "weighted_f1": 0.8241,
-    "bee_detection_f1": 0.8251
+    "accuracy": 0.8832,
+    "weighted_f1": 0.8813,
+    "background_f1": 0.7933,
+    "bee_detection_f1": 0.902,
+    "varroa_detection_f1": 0.9742
   }
 }
