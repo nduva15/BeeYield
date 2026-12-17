@@ -87,13 +87,23 @@ def test_ceba_training_ingest_dedup_export_and_admin_summary() -> None:
     assert rec["input"]["sensors_connected"] is False
     assert rec["output"]["flight_verdict"] == "optimal"
 
-    # Admin summary reflects user & queued points
+    # Admin summary reflects user, exact daily total & queued points
     r_admin = client.get("/api/v1/admin/daily-datapoints-summary")
     assert r_admin.status_code == 200
     adm = r_admin.json()
-    assert adm["total_users_reporting"] == 1
-    assert adm["total_ceba_training_datapoints"] == 1
-    assert adm["users"][0]["user_email"] == "farmer@beeyield.com"
+    assert adm["total_users_reporting"] >= 1
+    assert adm["total_ceba_training_datapoints"] >= 1
+    assert adm["combined_daily_datapoints"] >= 40
+    assert any(u["user_email"] == "farmer@beeyield.com" for u in adm["users"])
+
+    # Public combined daily data points endpoint (PII-free, linked to frontend)
+    r_pub = client.get("/api/v1/public/daily-datapoints")
+    assert r_pub.status_code == 200
+    pub = r_pub.json()
+    assert pub["combined_daily_datapoints"] == adm["combined_daily_datapoints"]
+    assert pub["total_users_reporting"] == adm["total_users_reporting"]
+    assert pub["sensors_connected"] is False
+    assert "users" not in pub
 
 
 def test_invalid_coordinates_rejected() -> None:

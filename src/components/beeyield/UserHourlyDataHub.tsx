@@ -30,6 +30,7 @@ import {
   fetchHiveSatelliteForage,
   getCebaTrainedPointCount,
   getStoredUserDailyReports,
+  getUserTodayCombinedDailyTotal,
   syncUserHourlyDataPointsAndTrainCeba,
   type HiveSatelliteForagePayload,
   type HourlyHiveDataPoint,
@@ -201,6 +202,21 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
         ? `${calmNightHours[0].hour_label} – ${calmNightHours[calmNightHours.length - 1].hour_label} (night/calm)`
         : "Check wind & rain before spraying";
 
+    const apiaryDailyTotal = hourlyPoints.reduce(
+      (acc, pt) => acc + (pt.measured_variables_count || 0),
+      0
+    );
+    const avgVarsPerHour =
+      hourlyPoints.length > 0 ? Math.round(apiaryDailyTotal / hourlyPoints.length) : 0;
+    const activeHiveDailyTotal = visibleHourly.reduce(
+      (acc, pt) => acc + (pt.measured_variables_count || 0),
+      0
+    );
+    const userCombined = getUserTodayCombinedDailyTotal(
+      effectiveUserId,
+      visibleHourly[0]?.report_date
+    );
+
     return {
       bestWindow,
       sprayWindow,
@@ -212,8 +228,13 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           ? `${peakRainPt.precip_mm} mm around ${peakRainPt.hour_label}`
           : "No heavy rain expected",
       totalDailyPoints: hourlyPoints.length,
+      apiaryDailyDataPointsTotal: apiaryDailyTotal,
+      activeHiveDailyDataPoints: activeHiveDailyTotal,
+      avgVarsPerHour,
+      userAllApiariesDailyTotal: Math.max(apiaryDailyTotal, userCombined.dailyDataPointsTotal),
+      userApiariesCount: Math.max(1, userCombined.apiariesCount),
     };
-  }, [visibleHourly, hourlyPoints.length]);
+  }, [visibleHourly, hourlyPoints, effectiveUserId]);
 
   const exportCsv = () => {
     if (visibleHourly.length === 0) return;
@@ -381,15 +402,16 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
             </p>
           </div>
 
-          <div className="rounded-xl bg-muted/40 border border-border p-3 space-y-0.5">
-            <p className="text-[11px] font-medium text-muted-foreground flex items-center gap-1.5">
-              <Hexagon className="w-3.5 h-3.5 shrink-0 text-amber-600" /> Data Points Recorded Today
+          <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/25 p-3 space-y-0.5">
+            <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+              <Hexagon className="w-3.5 h-3.5 shrink-0 text-emerald-600" /> Your Daily Data Points Total
             </p>
             <p className="text-xs sm:text-sm font-bold text-foreground tabular-nums">
-              {dayStory.totalDailyPoints.toLocaleString()} hive-hours
+              {dayStory.userAllApiariesDailyTotal.toLocaleString()} live points today
             </p>
             <p className="text-[10px] text-muted-foreground">
-              {hiveChoices.length} hive(s) × 24h × 40 live variables → CEBA AI
+              {hiveChoices.length} hive(s) · {dayStory.totalDailyPoints.toLocaleString()} hive-hrs × ~{dayStory.avgVarsPerHour} live vars
+              {dayStory.userApiariesCount > 1 ? ` · ${dayStory.userApiariesCount} apiaries` : ""}
             </p>
           </div>
         </div>
@@ -403,20 +425,28 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
           </span>
           {hiveChoices.slice(0, 20).map((h) => {
             const selected = h.id === activeHiveId;
+            const hivePtsTotal = hourlyPoints
+              .filter((p) => p.hive_id === h.id)
+              .reduce((acc, p) => acc + (p.measured_variables_count || 0), 0);
             return (
               <button
                 key={h.id}
                 type="button"
                 onClick={() => setSelectedHiveId(h.id)}
                 className={cn(
-                  "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
+                  "shrink-0 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
                   selected
                     ? "bg-amber-600 text-white border-amber-600"
                     : "bg-muted/40 text-foreground border-border hover:bg-muted"
                 )}
               >
                 <Hexagon className="w-3 h-3" />
-                {h.name}
+                <span>{h.name}</span>
+                {hivePtsTotal > 0 && (
+                  <span className={cn("text-[10px] tabular-nums", selected ? "text-amber-100" : "text-muted-foreground")}>
+                    · {hivePtsTotal.toLocaleString()} pts
+                  </span>
+                )}
               </button>
             );
           })}
@@ -653,8 +683,11 @@ export const UserHourlyDataHub: React.FC<UserHourlyDataHubProps> = ({
                       { group: "satellite", label: "Mapped Forage Zones", unit: "count", render: (pt: HourlyHiveDataPoint) => <span>{pt.mapped_forage_features}</span> },
                       { group: "satellite", label: "Sentinel-2 NDVI (250m)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_core_250m !== null ? pt.ndvi_core_250m.toFixed(2) : "—"}</span> },
                       { group: "satellite", label: "Sentinel-2 NDVI (1.5km)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_forage_1500m !== null ? pt.ndvi_forage_1500m.toFixed(2) : "—"}</span> },
+                      { group: "satellite", label: "14-Day NDVI Trend", unit: "ΔNDVI", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndvi_delta_14d !== null ? `${pt.ndvi_delta_14d >= 0 ? "+" : ""}${pt.ndvi_delta_14d.toFixed(3)}` : "—"}</span> },
                       { group: "satellite", label: "Canopy Moisture (NDMI)", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.ndmi_canopy_moisture !== null ? pt.ndmi_canopy_moisture.toFixed(2) : "—"}</span> },
                       { group: "satellite", label: "EVI / Surface Water NDWI", unit: "index", render: (pt: HourlyHiveDataPoint) => <span>{pt.evi_forage_1500m !== null ? `${pt.evi_forage_1500m.toFixed(2)}/${pt.ndwi_surface_water?.toFixed(2) ?? "—"}` : "—"}</span> },
+                      { group: "satellite", label: "Bloom Index / Cloud %", unit: "idx/%", render: (pt: HourlyHiveDataPoint) => <span>{pt.yellowness_bloom_index !== null ? `${pt.yellowness_bloom_index.toFixed(2)} / ${pt.satellite_cloud_cover_pct ?? "—"}%` : "—"}</span> },
+                      { group: "satellite", label: "Live Measurements / Hr", unit: "pts", render: (pt: HourlyHiveDataPoint) => <span className="font-semibold text-emerald-700 dark:text-emerald-400">{pt.measured_variables_count}</span> },
                     ]
                       .filter((m) => metricGroup === "all" || m.group === metricGroup)
                       .map((metric) => (

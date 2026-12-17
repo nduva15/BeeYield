@@ -14,7 +14,9 @@ import {
 } from "lucide-react";
 import { fetchLiveWeather } from "@/services/weatherService";
 import {
+  DAILY_DATAPOINTS_UPDATED_EVENT,
   fetchAdminDailyDataPointsSummary,
+  fetchHiveSatelliteForage,
   syncUserHourlyDataPointsAndTrainCeba,
   type AdminUserDailySummaryRow,
 } from "@/services/hourlyDataPointService";
@@ -43,13 +45,13 @@ interface EnrichedUserRow {
   }>;
   totalHives: number;
   hourlyHiveRecords: number;
-  dailyVariablesPerHive: number;
+  dailyDataPointsTotal: number;
+  avgVarsPerHour: number;
   cebaQueued: number;
   lastSyncedAt: string | null;
   latestLocation: string | null;
 }
 
-const VARIABLES_PER_HOUR = 40;
 const HOURS_PER_DAY = 24;
 
 export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps> = ({
@@ -74,11 +76,16 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
     }
   }, []);
 
-  // Load on mount and auto-refresh every 5 minutes
+  // Load on mount, auto-refresh every 5 minutes, and react immediately to live user sync events
   useEffect(() => {
     loadSummary();
     const timer = setInterval(loadSummary, 5 * 60 * 1000);
-    return () => clearInterval(timer);
+    const onUpdated = () => loadSummary();
+    window.addEventListener(DAILY_DATAPOINTS_UPDATED_EVENT, onUpdated);
+    return () => {
+      clearInterval(timer);
+      window.removeEventListener(DAILY_DATAPOINTS_UPDATED_EVENT, onUpdated);
+    };
   }, [loadSummary]);
 
   // Build unified per-registered-user -> per-apiary -> per-hive daily data-point ledger
@@ -103,7 +110,8 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
           apiaries: [],
           totalHives: 0,
           hourlyHiveRecords: synced?.hourly_datapoints_total ?? 0,
-          dailyVariablesPerHive: HOURS_PER_DAY * VARIABLES_PER_HOUR,
+          dailyDataPointsTotal: synced?.daily_datapoints_total ?? 0,
+          avgVarsPerHour: synced?.avg_variables_per_hour ?? 0,
           cebaQueued: synced?.ceba_training_queued ?? 0,
           lastSyncedAt: synced?.last_synced_at ?? null,
           latestLocation: synced?.latest_location ?? null,
@@ -178,16 +186,19 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
         const row = ensureUser(bu.user_id, bu.user_email, bu.user_email);
         row.totalHives = Math.max(row.totalHives, bu.hives_tracked || 0);
         row.hourlyHiveRecords = bu.hourly_datapoints_total || 0;
+        row.dailyDataPointsTotal = bu.daily_datapoints_total || 0;
+        row.avgVarsPerHour = bu.avg_variables_per_hour || 0;
         row.cebaQueued = bu.ceba_training_queued || 0;
         row.lastSyncedAt = bu.last_synced_at;
         row.latestLocation = bu.latest_location;
       }
     }
 
-    // Compute per-hive daily capacity when synced count is 0
+    // Keep exact synced daily totals (zero fabricated counts for unsynced users)
     const list = Array.from(byId.values()).map((r) => ({
       ...r,
-      hourlyHiveRecords: r.hourlyHiveRecords > 0 ? r.hourlyHiveRecords : r.totalHives * HOURS_PER_DAY,
+      hourlyHiveRecords: r.hourlyHiveRecords,
+      dailyDataPointsTotal: r.dailyDataPointsTotal,
     }));
 
     // Sort users with hives & apiaries first
@@ -204,6 +215,7 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
     setSyncingAll(true);
     try {
       const weatherByCoord = new Map<string, Awaited<ReturnType<typeof fetchLiveWeather>>>();
+      const forageByCoord = new Map<string, Awaited<ReturnType<typeof fetchHiveSatelliteForage>>>();
       const usersWithApiaries = enrichedUsers.filter((u) => u.apiaries.length > 0);
       for (const u of usersWithApiaries) {
         for (const ap of u.apiaries) {
@@ -223,6 +235,15 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
               continue;
             }
           }
+          let f = forageByCoord.get(coordKey);
+          if (!f) {
+            try {
+              f = await fetchHiveSatelliteForage(lat, lon);
+              forageByCoord.set(coordKey, f);
+            } catch {
+              // continue without forage if transient error
+            }
+          }
           await syncUserHourlyDataPointsAndTrainCeba({
             userId: u.userId,
             userEmail: u.email,
@@ -232,6 +253,7 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
             longitude: lon,
             hives: ap.hives.map((h) => ({ id: h.id, name: h.name, hive_code: h.hiveCode })),
             weather: w,
+            forage: f ?? null,
           });
         }
       }
@@ -260,8 +282,9 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
     const totalHivesCount = enrichedUsers.reduce((acc, u) => acc + u.totalHives, 0);
     const totalApiariesCount = enrichedUsers.reduce((acc, u) => acc + u.apiaries.length, 0);
     const totalHiveHours = enrichedUsers.reduce((acc, u) => acc + u.hourlyHiveRecords, 0);
+    const combinedDailyDataPoints = enrichedUsers.reduce((acc, u) => acc + u.dailyDataPointsTotal, 0);
     const totalCeba = enrichedUsers.reduce((acc, u) => acc + u.cebaQueued, 0);
-    return { totalHivesCount, totalApiariesCount, totalHiveHours, totalCeba };
+    return { totalHivesCount, totalApiariesCount, totalHiveHours, combinedDailyDataPoints, totalCeba };
   }, [enrichedUsers]);
 
   return (
@@ -309,25 +332,31 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
 
       {/* Summary KPIs */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-        <div className="rounded-xl bg-muted/35 border border-border p-3 space-y-1">
-          <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Users className="w-3.5 h-3.5 text-amber-600" /> Registered Users
+        <div className="rounded-xl bg-emerald-500/8 border border-emerald-500/25 p-3 space-y-1">
+          <p className="text-[11px] font-medium text-emerald-800 dark:text-emerald-300 flex items-center gap-1.5">
+            <Database className="w-3.5 h-3.5 text-emerald-600" /> Combined Daily Data Points
           </p>
-          <p className="text-xl font-bold text-foreground tabular-nums">{enrichedUsers.length}</p>
-          <p className="text-[10px] text-muted-foreground">{totals.totalApiariesCount} apiaries tracked</p>
+          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+            {totals.combinedDailyDataPoints.toLocaleString()}
+          </p>
+          <p className="text-[10px] text-muted-foreground">
+            All users combined today · Linked live to public frontend
+          </p>
         </div>
         <div className="rounded-xl bg-muted/35 border border-border p-3 space-y-1">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
-            <Hexagon className="w-3.5 h-3.5 text-amber-600" /> Hives Tracked Daily
+            <Users className="w-3.5 h-3.5 text-amber-600" /> Registered Users &amp; Hives
           </p>
-          <p className="text-xl font-bold text-foreground tabular-nums">{totals.totalHivesCount.toLocaleString()}</p>
-          <p className="text-[10px] text-muted-foreground">960 live variables / hive / day</p>
+          <p className="text-xl font-bold text-foreground tabular-nums">
+            {enrichedUsers.length} <span className="text-xs font-normal text-muted-foreground">/ {totals.totalHivesCount.toLocaleString()} hives</span>
+          </p>
+          <p className="text-[10px] text-muted-foreground">{totals.totalApiariesCount} apiaries tracked</p>
         </div>
         <div className="rounded-xl bg-muted/35 border border-border p-3 space-y-1">
           <p className="text-[11px] text-muted-foreground flex items-center gap-1.5">
             <Brain className="w-3.5 h-3.5 text-emerald-600" /> Daily Hive-Hours → CEBA AI
           </p>
-          <p className="text-xl font-bold text-emerald-700 dark:text-emerald-400 tabular-nums">
+          <p className="text-xl font-bold text-foreground tabular-nums">
             {totals.totalHiveHours.toLocaleString()}
           </p>
           <p className="text-[10px] text-muted-foreground">{totals.totalCeba.toLocaleString()} synced to queue</p>
@@ -337,7 +366,7 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
             <Radio className="w-3.5 h-3.5 text-muted-foreground" /> IoT Sensor Policy
           </p>
           <p className="text-xs font-semibold text-foreground pt-1">Zero Fake Sensor Data</p>
-          <p className="text-[10px] text-muted-foreground">Auto-refreshes every 5 min</p>
+          <p className="text-[10px] text-muted-foreground">Live Weather + Sentinel-2 L2A only</p>
         </div>
       </div>
 
@@ -388,9 +417,12 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-3 text-xs tabular-nums shrink-0">
+                  <div className="flex items-center gap-2 text-xs tabular-nums shrink-0 flex-wrap justify-end">
+                    <span className="rounded-full bg-amber-500/10 border border-amber-500/25 px-2.5 py-0.5 font-bold text-amber-800 dark:text-amber-300">
+                      {u.dailyDataPointsTotal > 0 ? `${u.dailyDataPointsTotal.toLocaleString()} pts/day` : "Pending sync"}
+                    </span>
                     <span className="rounded-full bg-card border border-border px-2.5 py-0.5 font-semibold text-foreground">
-                      {u.hourlyHiveRecords.toLocaleString()} hive-hrs/day
+                      {u.hourlyHiveRecords.toLocaleString()} hive-hrs
                     </span>
                     <span className="rounded-full bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-0.5 font-semibold text-emerald-700 dark:text-emerald-400">
                       CEBA: {u.cebaQueued.toLocaleString()}
@@ -426,7 +458,9 @@ export const AdminDailyDataPointsPanel: React.FC<AdminDailyDataPointsPanelProps>
                                     {h.name}
                                   </span>
                                   <span className="text-[10px] text-muted-foreground tabular-nums shrink-0">
-                                    24h × 40 pts · No sensor
+                                    {u.avgVarsPerHour > 0
+                                      ? `${(HOURS_PER_DAY * u.avgVarsPerHour).toLocaleString()} pts/day · No sensor`
+                                      : "Awaiting sync · No sensor"}
                                   </span>
                                 </div>
                               ))}

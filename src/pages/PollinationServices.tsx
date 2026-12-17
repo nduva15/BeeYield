@@ -21,8 +21,10 @@ import {
 } from "@/components/ui/accordion";
 import SEO from "@/components/SEO";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
+import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 const PollinationServices = () => {
+    const liveDaily = useLiveDailyDataPoints();
     return (
         <BeeYieldPageShell className="bg-background">
             <SEO
@@ -569,7 +571,7 @@ const PollinationServices = () => {
                             { value: "9–18%", label: "Observed Yield Lift" },
                             { value: "140+", label: "Managed Hives" },
                             { value: "105+", label: "Acres Pollinated" },
-                            { value: "2,000+", label: "Daily Sensor Datapoints" },
+                            { value: liveDaily.formattedDailyCount, label: liveDaily.isLive ? "Live Daily Data Points" : "Daily Data Points" },
                             { value: "300%", label: "More Colony Visibility" },
                         ].map((dp) => (
                             <div
@@ -625,11 +627,27 @@ const PollinationServices = () => {
                         {/* Data Points Card */}
                         <div className="bg-[#FAEFC8] rounded-2xl p-8 sm:p-10 h-[22rem] sm:h-96 flex flex-col justify-between relative overflow-hidden group transition-transform hover:-translate-y-1 duration-300">
                             <div className="relative z-10">
-                                <h3 className="text-sm font-bold text-neutral-800 mb-4">Data Points</h3>
-                                <p className="text-4xl sm:text-5xl font-bold text-neutral-900 leading-tight">2,000<sup className="text-2xl sm:text-3xl font-bold">+</sup> <br /> Daily</p>
+                                <h3 className="text-sm font-bold text-neutral-800 mb-4 flex items-center gap-2">
+                                    <span>Data Points</span>
+                                    {liveDaily.isLive && (
+                                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600/15 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-600" /> Live Today
+                                        </span>
+                                    )}
+                                </h3>
+                                <p className="text-4xl sm:text-5xl font-bold text-neutral-900 leading-tight tabular-nums">
+                                    {liveDaily.isLive ? (
+                                        <>{liveDaily.formattedDailyCount}</>
+                                    ) : (
+                                        <>2,000<sup className="text-2xl sm:text-3xl font-bold">+</sup></>
+                                    )}{" "}
+                                    <br /> Daily
+                                </p>
                             </div>
-                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[80%]">
-                                Over 2,000 data points daily and growing, collected by BeeYield sensors for colony health and activity.
+                            <p className="text-neutral-800 font-medium leading-relaxed relative z-10 max-w-[85%]">
+                                {liveDaily.isLive
+                                    ? `${liveDaily.formattedDailyCount} live hourly weather, soil, air-quality & Sentinel-2 satellite data points recorded today across ${liveDaily.totalHivesTracked} tracked hive(s) — updated automatically every day.`
+                                    : "Over 2,000 data points daily and growing across live weather, soil, Sentinel-2 satellite, and field monitoring for colony health and pollination activity."}
                             </p>
                         </div>
                     </div>

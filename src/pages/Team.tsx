@@ -52,6 +52,7 @@ import { BeeYieldPageShell } from "@/components/beeyield/BeeYieldUI";
 import { cn } from "@/lib/utils";
 import { YouTubeEmbed } from "@/components/YouTubeEmbed";
 import SEO from "@/components/SEO";
+import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 import TIMOTHY_PHOTO from "@/assets/timothy-nduva.png";
 import LOGO from "@/assets/Logo.png";
@@ -186,10 +187,11 @@ const Team = () => {
         },
     ];
 
+    const liveDaily = useLiveDailyDataPoints();
     const specialistRoles = [
         { title: "Beekeepers", icon: Bug, desc: "Field experts maintaining colony health and biological integrity." },
         { title: "Engineers", icon: Cpu, desc: "Building the hardware and low-latency sensors that power our hives." },
-        { title: "Data Scientists", icon: Binary, desc: "Extracting actionable insights from over 2,000 environmental and hive data points daily and growing." },
+        { title: "Data Scientists", icon: Binary, desc: `Extracting actionable insights from ${liveDaily.formattedDailyCount} live environmental, satellite, and hive data points daily and growing.` },
         { title: "Programmers", icon: Code, desc: "Architecting the distributed OS and AI models that drive pollination." },
         { title: "Researchers", icon: Microscope, desc: "Advancing the frontiers of apicultural science and biodiversity." },
         { title: "Agriculturalists", icon: Leaf, desc: "Bridging the gap between bee health and industrial crop yields." },

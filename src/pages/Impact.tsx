@@ -18,6 +18,7 @@ import {
   IMPACT_PROBLEM_PILLARS,
   type ImpactLiveStats,
 } from "@/lib/impact-report";
+import { useLiveDailyDataPoints } from "@/hooks/useLiveDailyDataPoints";
 
 /* ── Authentic Field Photos (Zero AI Renders) ─────────────────── */
 const IMPACT_IMAGES = {
@@ -38,6 +39,7 @@ const IMPACT_IMAGES = {
 const Impact = () => {
   const [reportModalOpen, setReportModalOpen] = useState(false);
   const [liveStats, setLiveStats] = useState<ImpactLiveStats | null>(null);
+  const liveDaily = useLiveDailyDataPoints();
 
   useEffect(() => {
     beeyieldService.getImpactStats().then((data) => {
@@ -252,7 +254,7 @@ const Impact = () => {
                   Open About Our IoT Fleet &amp; Numbers
                 </h2>
                 <p className="text-base md:text-lg text-muted-foreground leading-relaxed">
-                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) directly inside Kenyan hives—streaming 2,000+ daily data points into our BeeYield Dashboard and Ceba AI.
+                  Through our official partnerships with <strong>Apisense</strong> and <strong>Intelligent Hives</strong> (Poland), BeeYield deploys <strong>21 live IoT devices</strong> (20 Apisense + 1 PLIP) alongside live weather &amp; Sentinel-2 satellite telemetry—streaming <strong>{liveDaily.formattedDailyCount} daily data points</strong> into our BeeYield Dashboard and Ceba AI.
                 </p>
               </div>
 
