@@ -98,11 +98,11 @@ const AdminSidebar: React.FC<AdminSidebarProps> = ({
 
     const handleSelect = (id: string) => {
         setOptimisticTab(id);
-        if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
-            onClose();
-        }
         const runTransition = () => {
             startTransition(() => {
+                if (typeof window !== 'undefined' && window.innerWidth < 1024 && onClose) {
+                    onClose();
+                }
                 onTabChange(id);
                 setOptimisticTab(null);
             });

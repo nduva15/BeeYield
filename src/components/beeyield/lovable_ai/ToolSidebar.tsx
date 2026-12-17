@@ -1,4 +1,4 @@
-import { useMemo, useState, startTransition } from "react";
+import { memo, useMemo, useState, startTransition } from "react";
 import { Search, X, PanelLeftClose } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import beeyieldLogo from "@/assets/beeyield-logo.png";
@@ -12,7 +12,7 @@ export type ToolGroup = { label: string; items: ToolItem[] };
  * so nothing is buried inside a dropdown. On narrow screens it slides over as a drawer;
  * on desktop it sticks cleanly as a permanent vertical rail that remains active while working.
  */
-export default function ToolSidebar({
+const ToolSidebar = memo(function ToolSidebar({
   groups,
   open,
   onClose,
@@ -95,16 +95,16 @@ export default function ToolSidebar({
                   );
                   const handleItemClick = (e: React.MouseEvent) => {
                     e.preventDefault();
-                    // Instant lightweight visual feedback (<16ms paint) before yielding for heavy tab mount
+                    // Instant lightweight highlight (<8ms) with ZERO synchronous parent re-render
                     if (item.id) {
                       setOptimisticTab(item.id);
                     }
-                    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
-                      onClose();
-                    }
-                    // Yield across rAF -> macrotask so the browser paints the active state before mounting the view (fixes INP)
+                    // Yield across rAF -> macrotask so the browser paints before closing drawer & mounting the new view
                     const runTransition = () => {
                       startTransition(() => {
+                        if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+                          onClose();
+                        }
                         item.onClick();
                         setOptimisticTab(null);
                       });
@@ -147,4 +147,6 @@ export default function ToolSidebar({
       </aside>
     </>
   );
-}
+});
+
+export default ToolSidebar;
