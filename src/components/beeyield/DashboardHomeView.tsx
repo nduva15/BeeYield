@@ -849,7 +849,7 @@ const DashboardHomeView: React.FC<DashboardHomeViewProps> = ({
                             apiaryName={primaryApiary?.name || weather?.locationName || 'Apiary'}
                             latitude={Number(liveLat)}
                             longitude={Number(liveLon)}
-                            hives={getHivesForApiary(primaryApiary?.id)}
+                            hives={primaryApiary ? getHivesForApiary(primaryApiary) : loadedHives}
                             weather={weather}
                         />
                     )}
