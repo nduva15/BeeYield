@@ -133,8 +133,6 @@ function parseMinutes(hhmm?: string): number | null {
 
 export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   weather: propWeather,
-  latitude,
-  longitude,
   locationTitle,
   locationSubtitle,
   isLoading = false,
@@ -153,8 +151,6 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   const [expandedForecast, setExpandedForecast] = useState(false);
   const [expandedAqi, setExpandedAqi] = useState(false);
   const [showAgriDetails, setShowAgriDetails] = useState(true);
-  const [radarOverlay, setRadarOverlay] = useState<"rain" | "wind" | "temp" | "clouds" | "pressure">("rain");
-  const [showRadarMap, setShowRadarMap] = useState(!compact);
   const [showSearch, setShowSearch] = useState(false);
   const [searchInput, setSearchInput] = useState("");
   const [searchSuggestions, setSearchSuggestions] = useState<WeatherLocationOption[]>([]);
@@ -454,14 +450,23 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
 
   // Bee foraging status badge
   const beeFlightStatus = useMemo(() => {
-    if (!weather) return { label: "Awaiting Data", tone: "bg-white/15 text-white/80" };
+    if (!weather) return { label: "Awaiting Data", tone: "bg-muted text-muted-foreground border-border" };
     if (weather.currentTemp >= 14 && weather.currentTemp <= 36 && weather.currentWind < 28 && (weather.currentPrecipMm ?? 0) < 0.5) {
-      return { label: "Optimal Bee Flight", tone: "bg-emerald-400/20 text-emerald-100 border-emerald-300/30" };
+      return {
+        label: "Optimal Bee Flight",
+        tone: "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 border-emerald-500/25",
+      };
     }
     if ((weather.currentPrecipMm ?? 0) >= 0.5 || weather.currentWind >= 28) {
-      return { label: "Restricted Flight", tone: "bg-amber-400/20 text-amber-100 border-amber-300/30" };
+      return {
+        label: "Restricted Flight",
+        tone: "bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30",
+      };
     }
-    return { label: "Moderate Flight", tone: "bg-sky-300/20 text-sky-100 border-sky-200/30" };
+    return {
+      label: "Moderate Flight",
+      tone: "bg-stone-500/10 text-stone-700 dark:text-stone-300 border-stone-500/25",
+    };
   }, [weather]);
 
   // Helper for SVG arc path (240° sweep)
@@ -491,20 +496,20 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
   return (
     <div
       className={cn(
-        "rounded-3xl bg-gradient-to-b from-[#254E9B] via-[#3464BA] to-[#5888D0] text-white shadow-xl border border-white/15 overflow-hidden relative",
+        "rounded-3xl bg-card text-foreground shadow-sm border border-border overflow-hidden relative",
         className
       )}
     >
-      {/* Subtle atmospheric glow */}
-      <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-sky-300/20 blur-3xl" />
-      <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-indigo-900/30 blur-3xl" />
+      {/* Subtle warm honey ambient tint */}
+      <div className="pointer-events-none absolute -top-24 -right-24 w-72 h-72 rounded-full bg-amber-500/8 blur-3xl" />
+      <div className="pointer-events-none absolute -bottom-24 -left-24 w-72 h-72 rounded-full bg-emerald-500/6 blur-3xl" />
 
       <div className={cn("relative z-10 space-y-3.5", compact ? "p-4" : "p-4 sm:p-5")}>
         {/* ─── Top Bar (Location + Controls) ─── */}
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="min-w-0">
             <div className="flex items-center gap-2 flex-wrap">
-              <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-white truncate">
+              <h3 className="text-xl sm:text-2xl font-semibold tracking-tight text-foreground truncate">
                 {displayTitle}
               </h3>
               {customWeather && (
@@ -515,7 +520,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                     setActiveCustomLocation(null);
                     setSearchInput("");
                   }}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/15 hover:bg-white/25 px-2 py-0.5 text-[11px] font-medium text-white transition-colors cursor-pointer"
+                  className="inline-flex items-center gap-1 rounded-full bg-muted hover:bg-muted/80 border border-border px-2 py-0.5 text-[11px] font-medium text-foreground transition-colors cursor-pointer"
                   title="Return to apiary weather"
                 >
                   Apiary <X className="w-3 h-3" />
@@ -531,16 +536,16 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 {beeFlightStatus.label}
               </span>
             </div>
-            <p className="text-xs text-white/75 flex items-center gap-1.5 mt-0.5 truncate">
-              <MapPin className="w-3 h-3 shrink-0 text-sky-200" />
+            <p className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5 truncate">
+              <MapPin className="w-3 h-3 shrink-0 text-amber-600 dark:text-amber-400" />
               <span className="truncate">{displaySubtitle || "Open-Meteo Live Telemetry"}</span>
               {weather?.elevationM !== undefined && (
-                <span className="text-white/60 text-[11px] shrink-0">
+                <span className="text-muted-foreground/80 text-[11px] shrink-0">
                   · {weather.elevationM}m asl
                 </span>
               )}
               {weather?.lastUpdated && (
-                <span className="text-white/55 font-mono text-[11px] shrink-0">
+                <span className="text-muted-foreground/75 font-mono text-[11px] shrink-0">
                   · {weather.lastUpdated}
                 </span>
               )}
@@ -557,8 +562,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 className={cn(
                   "h-8 px-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
                   syncedGps
-                    ? "bg-emerald-400/20 border-emerald-300/35 text-emerald-100 hover:bg-emerald-400/30"
-                    : "bg-white/12 border-white/20 text-white hover:bg-white/20"
+                    ? "bg-emerald-500/12 border-emerald-500/30 text-emerald-700 dark:text-emerald-400 hover:bg-emerald-500/20"
+                    : "bg-background border-border text-foreground hover:bg-muted/60"
                 )}
                 title="Sync live GPS location"
               >
@@ -573,8 +578,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 className={cn(
                   "h-8 px-2.5 rounded-full border text-xs font-semibold inline-flex items-center gap-1.5 transition-colors cursor-pointer",
                   showSearch
-                    ? "bg-white/25 border-white/35 text-white"
-                    : "bg-white/12 hover:bg-white/22 border-white/15 text-white"
+                    ? "bg-amber-500/15 border-amber-500/35 text-amber-700 dark:text-amber-400"
+                    : "bg-background hover:bg-muted/60 border-border text-foreground"
                 )}
                 title="Search any city, town, or coordinates worldwide"
               >
@@ -587,7 +592,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 type="button"
                 onClick={handleRefreshClick}
                 disabled={effectiveLoading}
-                className="w-8 h-8 rounded-full bg-white/12 hover:bg-white/22 border border-white/15 flex items-center justify-center transition-colors cursor-pointer"
+                className="w-8 h-8 rounded-full bg-background hover:bg-muted/60 border border-border text-foreground flex items-center justify-center transition-colors cursor-pointer"
                 title="Refresh weather"
               >
                 <RefreshCw className={cn("w-3.5 h-3.5", effectiveLoading && "animate-spin")} />
@@ -609,8 +614,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               className={cn(
                 "shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold border transition-colors cursor-pointer",
                 !customWeather
-                  ? "bg-white text-[#1C3D7A] border-white"
-                  : "bg-white/10 text-white/85 border-white/15 hover:bg-white/20"
+                  ? "bg-[#1B9157] text-white border-[#1B9157]"
+                  : "bg-muted/50 text-foreground border-border hover:bg-muted"
               )}
             >
               <MapPin className="w-3 h-3" />
@@ -625,8 +630,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   className={cn(
                     "shrink-0 inline-flex items-center rounded-full border text-[11px] font-semibold transition-colors",
                     isSelected
-                      ? "bg-white text-[#1C3D7A] border-white"
-                      : "bg-white/10 text-white/90 border-white/15 hover:bg-white/20"
+                      ? "bg-[#1B9157] text-white border-[#1B9157]"
+                      : "bg-muted/50 text-foreground border-border hover:bg-muted"
                   )}
                 >
                   <button
@@ -651,7 +656,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             <button
               type="button"
               onClick={() => setShowSearch((v) => !v)}
-              className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium bg-white/10 hover:bg-white/20 border border-dashed border-white/30 text-white/90 transition-colors cursor-pointer"
+              className="shrink-0 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium bg-background hover:bg-muted/60 border border-dashed border-border text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               <Plus className="w-3 h-3" />
               Add location
@@ -661,47 +666,47 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
 
         {/* Worldwide City / Coordinates Search & Autocomplete Drawer */}
         {showSearch && (
-          <div className="bg-[#163166]/75 border border-white/15 rounded-2xl p-2.5 space-y-2.5">
+          <div className="bg-muted/40 border border-border rounded-2xl p-2.5 space-y-2.5">
             <form onSubmit={handleCitySearch} className="flex items-center gap-2">
-              <Search className="w-4 h-4 text-white/60 ml-1 shrink-0" />
+              <Search className="w-4 h-4 text-muted-foreground ml-1 shrink-0" />
               <input
                 type="text"
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
                 placeholder="Search any city, town, or lat,lon worldwide (e.g. Nairobi, Meru, Arusha, London)..."
-                className="flex-1 bg-transparent text-xs sm:text-sm text-white placeholder:text-white/50 focus:outline-none"
+                className="flex-1 bg-transparent text-xs sm:text-sm text-foreground placeholder:text-muted-foreground/70 focus:outline-none"
                 autoFocus
               />
               <button
                 type="submit"
                 disabled={customSearching}
-                className="px-3 py-1.5 rounded-xl bg-white/20 hover:bg-white/30 text-xs font-semibold text-white transition-colors cursor-pointer"
+                className="px-3 py-1.5 rounded-xl bg-[#1B9157] hover:bg-[#157a48] text-xs font-semibold text-white transition-colors cursor-pointer"
               >
                 {customSearching ? "Loading..." : "Go"}
               </button>
             </form>
 
             {searchingSuggestions && (
-              <p className="text-[11px] text-white/65 px-1">Searching Open-Meteo global locations...</p>
+              <p className="text-[11px] text-muted-foreground px-1">Searching Open-Meteo global locations...</p>
             )}
 
             {searchSuggestions.length > 0 && (
-              <div className="divide-y divide-white/10 rounded-xl bg-[#0F244D]/60 border border-white/10 overflow-hidden">
+              <div className="divide-y divide-border rounded-xl bg-card border border-border overflow-hidden">
                 {searchSuggestions.map((hit) => (
                   <button
                     key={hit.id}
                     type="button"
                     onClick={() => selectLocation(hit, true)}
-                    className="w-full px-3 py-2 text-left hover:bg-white/10 transition-colors flex items-center justify-between gap-2 cursor-pointer"
+                    className="w-full px-3 py-2 text-left hover:bg-muted/60 transition-colors flex items-center justify-between gap-2 cursor-pointer"
                   >
                     <div className="min-w-0">
-                      <p className="text-xs font-semibold text-white truncate">{hit.name}</p>
-                      <p className="text-[10px] text-white/65 truncate">
+                      <p className="text-xs font-semibold text-foreground truncate">{hit.name}</p>
+                      <p className="text-[10px] text-muted-foreground truncate">
                         {[hit.region, hit.country].filter(Boolean).join(", ")}
                         {hit.elevation !== undefined ? ` · ${hit.elevation}m asl` : ""}
                       </p>
                     </div>
-                    <span className="text-[10px] font-mono text-white/55 shrink-0">
+                    <span className="text-[10px] font-mono text-muted-foreground shrink-0">
                       {hit.latitude.toFixed(2)}°, {hit.longitude.toFixed(2)}°
                     </span>
                   </button>
@@ -710,14 +715,14 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             )}
 
             <div className="space-y-1">
-              <p className="text-[10px] uppercase tracking-wider text-white/55 px-1">Quick locations</p>
+              <p className="text-[10px] uppercase tracking-wider text-muted-foreground px-1">Quick locations</p>
               <div className="flex flex-wrap gap-1.5">
                 {QUICK_LOCATIONS.map((loc) => (
                   <button
                     key={loc.id}
                     type="button"
                     onClick={() => selectLocation(loc, true)}
-                    className="rounded-full bg-white/10 hover:bg-white/22 border border-white/15 px-2.5 py-1 text-[11px] font-medium text-white/90 transition-colors cursor-pointer"
+                    className="rounded-full bg-card hover:bg-muted border border-border px-2.5 py-1 text-[11px] font-medium text-foreground transition-colors cursor-pointer"
                   >
                     {loc.name}, {loc.country}
                   </button>
@@ -726,15 +731,15 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             </div>
           </div>
         )}
-        {searchError && <p className="text-xs text-rose-200 px-1">{searchError}</p>}
+        {searchError && <p className="text-xs text-rose-600 dark:text-rose-400 px-1">{searchError}</p>}
         {error && !weather && (
-          <div className="rounded-2xl bg-rose-500/20 border border-rose-300/35 px-3.5 py-2.5 flex items-center justify-between gap-3">
-            <p className="text-xs text-rose-100 leading-snug">{error}</p>
+          <div className="rounded-2xl bg-rose-500/10 border border-rose-500/25 px-3.5 py-2.5 flex items-center justify-between gap-3">
+            <p className="text-xs text-rose-700 dark:text-rose-300 leading-snug">{error}</p>
             {onRefresh && (
               <button
                 type="button"
                 onClick={onRefresh}
-                className="shrink-0 px-3 py-1 rounded-full bg-white/20 hover:bg-white/30 text-xs font-semibold text-white cursor-pointer"
+                className="shrink-0 px-3 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-xs font-semibold text-white cursor-pointer"
               >
                 Retry
               </button>
@@ -745,28 +750,28 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
         {/* Hero Temp Strip */}
         <div className="flex items-end justify-between gap-4 px-1 py-1">
           <div className="flex items-center gap-3.5">
-            <div className="text-5xl sm:text-6xl font-light tracking-tighter tabular-nums leading-none">
+            <div className="text-5xl sm:text-6xl font-light tracking-tighter tabular-nums leading-none text-foreground">
               {weather?.currentTemp !== undefined ? `${weather.currentTemp}°` : "--°"}
             </div>
             <div className="space-y-0.5">
-              <div className="flex items-center gap-1.5 text-sm sm:text-base font-medium text-white">
+              <div className="flex items-center gap-1.5 text-sm sm:text-base font-semibold text-foreground">
                 {weather ? renderConditionGlyph(weather.weatherCode, weather.isDay ?? true, "w-4 h-4") : null}
                 <span>{weather?.conditionText || (isLoading ? "Loading live weather..." : error ? "Weather unavailable" : "Awaiting live data")}</span>
               </div>
-              <p className="text-xs text-white/75 tabular-nums">
+              <p className="text-xs text-muted-foreground tabular-nums">
                 {weather?.todayMin ?? "--"}° / {weather?.todayMax ?? "--"}° · Real feel {feelsLikeVal !== null ? `${feelsLikeVal}°` : "--°"}
               </p>
             </div>
           </div>
 
           {onCropChange && (
-            <div className="flex items-center gap-1.5 bg-[#163166]/45 border border-white/15 rounded-full px-2.5 py-1">
-              <Sprout className="w-3.5 h-3.5 text-emerald-300 shrink-0" />
+            <div className="flex items-center gap-1.5 bg-muted/50 border border-border rounded-full px-2.5 py-1">
+              <Sprout className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
               <select
                 value={selectedCrop}
                 onChange={(e) => onCropChange(e.target.value)}
                 aria-label="Agriculture crop profile"
-                className="bg-transparent text-xs font-medium text-white focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs font-medium text-foreground focus:outline-none cursor-pointer"
               >
                 {SUPPORTED_AGRI_CROPS.map((c) => (
                   <option key={c.id} value={c.id} className="text-neutral-900 bg-white">
@@ -778,24 +783,24 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           )}
         </div>
 
-        {/* ─── Card 1: 5-Day Forecast (Matches Screenshot 1) ─── */}
-        <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 space-y-3">
+        {/* ─── Card 1: 5-Day Forecast ─── */}
+        <div className="rounded-2xl bg-muted/30 border border-border p-4 space-y-3">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-white/75">
-              <Calendar className="w-4 h-4 text-white/75" />
+            <div className="flex items-center gap-2 text-xs sm:text-sm font-medium text-muted-foreground">
+              <Calendar className="w-4 h-4 text-amber-600 dark:text-amber-400" />
               <span>5-day forecast</span>
             </div>
             <button
               type="button"
               onClick={() => setExpandedForecast((v) => !v)}
-              className="inline-flex items-center gap-0.5 text-xs font-medium text-white/75 hover:text-white transition-colors cursor-pointer"
+              className="inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors cursor-pointer"
             >
               {expandedForecast ? "Less details" : "More details"}
               <ChevronRight className={cn("w-3.5 h-3.5 transition-transform", expandedForecast && "rotate-90")} />
             </button>
           </div>
 
-          <div className="divide-y divide-white/10">
+          <div className="divide-y divide-border/70">
             {visibleDays.map((dayItem, idx) => {
               const span = Math.max(1, globalMax - globalMin);
               const leftPct = Math.max(0, Math.min(85, ((dayItem.min - globalMin) / span) * 100));
@@ -809,41 +814,41 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               return (
                 <div key={`${dayItem.day}-${idx}`} className="py-2.5 first:pt-1 last:pb-1 space-y-1.5">
                   <div className="grid grid-cols-12 items-center gap-2 text-sm">
-                    <span className="col-span-4 font-medium text-white truncate">{dayItem.day}</span>
+                    <span className="col-span-4 font-medium text-foreground truncate">{dayItem.day}</span>
                     <div className="col-span-2 flex justify-center">
                       {renderConditionGlyph(dayItem.code, true, "w-5 h-5")}
                     </div>
-                    <span className="col-span-2 text-right text-white/80 font-medium tabular-nums">
+                    <span className="col-span-2 text-right text-muted-foreground font-medium tabular-nums">
                       {dayItem.min}°
                     </span>
                     <div className="col-span-2 px-1">
-                      <div className="h-1.5 w-full rounded-full bg-white/15 relative overflow-visible">
+                      <div className="h-1.5 w-full rounded-full bg-muted relative overflow-visible">
                         <div
-                          className="h-full rounded-full bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 relative"
+                          className="h-full rounded-full bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 relative"
                           style={{ marginLeft: `${leftPct}%`, width: `${widthPct}%` }}
                         >
                           {curDotPct !== null && (
                             <span
-                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-white shadow border border-orange-500"
+                              className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-2.5 h-2.5 rounded-full bg-card shadow border-2 border-amber-500"
                               style={{ left: `${curDotPct}%` }}
                             />
                           )}
                         </div>
                       </div>
                     </div>
-                    <span className="col-span-2 text-right font-semibold text-white tabular-nums">
+                    <span className="col-span-2 text-right font-semibold text-foreground tabular-nums">
                       {dayItem.max}°
                     </span>
                   </div>
 
                   {expandedForecast && (
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-white/70 pl-1">
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-muted-foreground pl-1">
                       {dayItem.conditionText && <span>{dayItem.conditionText}</span>}
                       {dayItem.chanceOfRain !== undefined && <span>Rain {dayItem.chanceOfRain}%</span>}
                       {dayItem.rainMm !== undefined && dayItem.rainMm > 0 && <span>{dayItem.rainMm} mm</span>}
                       {dayItem.gdd !== undefined && <span>GDD {dayItem.gdd.toFixed(1)}</span>}
                       {dayItem.sprayGoodHours !== undefined && (
-                        <span className="text-emerald-200">Safe spray {dayItem.sprayGoodHours}h</span>
+                        <span className="text-emerald-700 dark:text-emerald-400">Safe spray {dayItem.sprayGoodHours}h</span>
                       )}
                       {dayItem.diseaseRisk && (
                         <span className="capitalize">Disease risk: {dayItem.diseaseRisk}</span>
@@ -858,15 +863,15 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           <button
             type="button"
             onClick={() => setExpandedForecast((v) => !v)}
-            className="w-full py-2.5 rounded-2xl bg-white/16 hover:bg-white/24 text-sm font-semibold text-white transition-colors cursor-pointer"
+            className="w-full py-2 rounded-xl bg-background hover:bg-muted border border-border text-xs sm:text-sm font-semibold text-foreground transition-colors cursor-pointer"
           >
             {expandedForecast ? "Collapse 5-day forecast" : "5-day forecast"}
           </button>
         </div>
 
-        {/* ─── Card 2: 24-Hour Forecast with Curved Temperature Spline (Matches Screenshot 1) ─── */}
-        <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 space-y-2">
-          <p className="text-xs sm:text-sm font-medium text-white/75">24-hour forecast</p>
+        {/* ─── Card 2: 24-Hour Forecast with Curved Temperature Spline ─── */}
+        <div className="rounded-2xl bg-muted/30 border border-border p-4 space-y-2">
+          <p className="text-xs sm:text-sm font-medium text-muted-foreground">24-hour forecast</p>
 
           {hourlyPlot.length > 0 ? (
             <div className="overflow-x-auto no-scrollbar pb-1 touch-pan-x -mx-1 px-1">
@@ -877,8 +882,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                     <div key={`lbl-${item.key}`} className="text-center">
                       <span
                         className={cn(
-                          "text-sm font-medium tabular-nums",
-                          item.isSunset ? "text-amber-200 text-xs font-semibold" : "text-white"
+                          "text-sm font-semibold tabular-nums",
+                          item.isSunset ? "text-amber-600 dark:text-amber-400 text-xs font-semibold" : "text-foreground"
                         )}
                       >
                         {item.topLabel}
@@ -887,7 +892,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   ))}
                 </div>
 
-                {/* Smooth Orange/Amber Spline SVG */}
+                {/* Smooth Honey-Amber Spline SVG */}
                 <svg
                   viewBox={`0 0 ${hourlyCurve.width} 58`}
                   className="w-full h-14 overflow-visible"
@@ -895,9 +900,9 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 >
                   <defs>
                     <linearGradient id="tempCurveGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <stop offset="0%" stopColor="#FBBF24" />
-                      <stop offset="50%" stopColor="#F59E0B" />
-                      <stop offset="100%" stopColor="#FB923C" />
+                      <stop offset="0%" stopColor="#F59E0B" />
+                      <stop offset="50%" stopColor="#D97706" />
+                      <stop offset="100%" stopColor="#EA580C" />
                     </linearGradient>
                   </defs>
                   {hourlyCurve.path && (
@@ -916,7 +921,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                         y1={hourlyCurve.points[0].y + 5}
                         x2={hourlyCurve.points[0].x}
                         y2={58}
-                        stroke="rgba(255,255,255,0.4)"
+                        stroke="currentColor"
+                        strokeOpacity="0.25"
                         strokeWidth="1"
                         strokeDasharray="2 3"
                       />
@@ -925,8 +931,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                         cy={hourlyCurve.points[0].y}
                         r="4.2"
                         fill="#FFFFFF"
-                        stroke="#F59E0B"
-                        strokeWidth="1.5"
+                        stroke="#D97706"
+                        strokeWidth="1.8"
                       />
                     </>
                   )}
@@ -939,10 +945,10 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                       <div className="h-6 flex items-center justify-center">
                         {renderConditionGlyph(item.code, item.isDay, "w-5 h-5")}
                       </div>
-                      <span className="text-[11px] text-white/75 tabular-nums whitespace-nowrap">
+                      <span className="text-[11px] text-muted-foreground tabular-nums whitespace-nowrap">
                         {item.windKph.toFixed(1)}km/h
                       </span>
-                      <span className="text-xs font-medium text-white/90 whitespace-nowrap">
+                      <span className="text-xs font-medium text-foreground whitespace-nowrap">
                         {item.label}
                       </span>
                     </div>
@@ -951,28 +957,28 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               </div>
             </div>
           ) : (
-            <p className="text-xs text-white/65 py-4 text-center">
+            <p className="text-xs text-muted-foreground py-4 text-center">
               Sync coordinates to load the 24-hour temperature curve.
             </p>
           )}
         </div>
 
-        {/* ─── Card 3: 2x3 Visual Metric Gauge Grid (Matches Screenshot 2) ─── */}
+        {/* ─── Card 3: 2x3 Visual Metric Gauge Grid ─── */}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
           {/* 1. UV Gauge */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">UV</p>
-              <p className="text-xl font-semibold text-white mt-0.5">{getUvLabel(uvVal)}</p>
+              <p className="text-xs font-medium text-muted-foreground">UV</p>
+              <p className="text-xl font-semibold text-foreground mt-0.5">{getUvLabel(uvVal)}</p>
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 72 68" className="w-16 h-16">
                 <defs>
                   <linearGradient id="uvArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-                    <stop offset="0%" stopColor="#34D399" />
-                    <stop offset="35%" stopColor="#FBBF24" />
-                    <stop offset="68%" stopColor="#F97316" />
-                    <stop offset="100%" stopColor="#A855F7" />
+                    <stop offset="0%" stopColor="#10B981" />
+                    <stop offset="35%" stopColor="#F59E0B" />
+                    <stop offset="68%" stopColor="#EA580C" />
+                    <stop offset="100%" stopColor="#9333EA" />
                   </linearGradient>
                 </defs>
                 <path
@@ -982,8 +988,8 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   strokeWidth="4.5"
                   strokeLinecap="round"
                 />
-                <circle cx={uvDotX} cy={uvDotY} r="4" fill="#34D399" stroke="#FFFFFF" strokeWidth="1.5" />
-                <text x="36" y="44" textAnchor="middle" fill="#FFFFFF" fontSize="17" fontWeight="600">
+                <circle cx={uvDotX} cy={uvDotY} r="4" fill="#10B981" stroke="#FFFFFF" strokeWidth="1.5" />
+                <text x="36" y="44" textAnchor="middle" fill="currentColor" fontSize="17" fontWeight="600">
                   {uvVal !== null ? Math.round(uvVal) : "--"}
                 </text>
               </svg>
@@ -991,10 +997,10 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
 
           {/* 2. Humidity Gauge */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">Humidity</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Humidity</p>
+              <p className="text-2xl font-semibold text-foreground mt-0.5 tabular-nums">
                 {humidityVal !== null ? `${humidityVal}%` : "--%"}
               </p>
             </div>
@@ -1003,86 +1009,87 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 <path
                   d={describeArc(36, 38, 25, -135, 135)}
                   fill="none"
-                  stroke="rgba(255,255,255,0.18)"
+                  stroke="currentColor"
+                  strokeOpacity="0.14"
                   strokeWidth="4.5"
                   strokeLinecap="round"
                 />
                 <path
                   d={describeArc(36, 38, 25, -135, -135 + Math.max(8, ((humidityVal ?? 0) / 100) * 270))}
                   fill="none"
-                  stroke="#38BDF8"
+                  stroke="#1B9157"
                   strokeWidth="4.5"
                   strokeLinecap="round"
                 />
                 <g transform="translate(28, 29)">
-                  <Droplet className="w-4 h-4 text-sky-400 fill-sky-400" />
+                  <Droplet className="w-4 h-4 text-emerald-600 dark:text-emerald-400 fill-emerald-600/20" />
                 </g>
               </svg>
             </div>
           </div>
 
           {/* 3. Real Feel Gauge */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">Real feel</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Real feel</p>
+              <p className="text-2xl font-semibold text-foreground mt-0.5 tabular-nums">
                 {feelsLikeVal !== null ? `${feelsLikeVal}°` : "--°"}
               </p>
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 72 68" className="w-16 h-16">
-                <path d={describeArc(36, 38, 25, -125, -35)} fill="none" stroke="#38BDF8" strokeWidth="4.5" strokeLinecap="round" />
-                <path d={describeArc(36, 38, 25, -25, 35)} fill="none" stroke="#34D399" strokeWidth="4.5" strokeLinecap="round" />
-                <path d={describeArc(36, 38, 25, 45, 125)} fill="none" stroke="#FB923C" strokeWidth="4.5" strokeLinecap="round" />
+                <path d={describeArc(36, 38, 25, -125, -35)} fill="none" stroke="#10B981" strokeWidth="4.5" strokeLinecap="round" />
+                <path d={describeArc(36, 38, 25, -25, 35)} fill="none" stroke="#F59E0B" strokeWidth="4.5" strokeLinecap="round" />
+                <path d={describeArc(36, 38, 25, 45, 125)} fill="none" stroke="#EA580C" strokeWidth="4.5" strokeLinecap="round" />
                 <g transform={`rotate(${feelsAngle} 36 38)`}>
-                  <line x1="36" y1="38" x2="36" y2="17" stroke="#FFFFFF" strokeWidth="2.5" strokeLinecap="round" />
+                  <line x1="36" y1="38" x2="36" y2="17" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" />
                 </g>
-                <circle cx="36" cy="38" r="4" fill="#1C3D7A" stroke="#FFFFFF" strokeWidth="2" />
+                <circle cx="36" cy="38" r="4" fill="#FFFFFF" stroke="currentColor" strokeWidth="2" />
               </svg>
             </div>
           </div>
 
           {/* 4. Wind Compass */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">{windCardinal}</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">{windCardinal}</p>
+              <p className="text-2xl font-semibold text-foreground mt-0.5 tabular-nums">
                 {windSpeedVal !== null ? windSpeedVal.toFixed(1) : "--"}
               </p>
               {weather?.gustKph !== undefined && (
-                <p className="text-[10px] text-white/60 tabular-nums">
+                <p className="text-[10px] text-muted-foreground tabular-nums">
                   Gusts {weather.gustKph.toFixed(1)} km/h
                 </p>
               )}
             </div>
             <div className="flex justify-end">
               <svg viewBox="0 0 76 76" className="w-16 h-16">
-                <circle cx="38" cy="38" r="30" fill="none" stroke="rgba(255,255,255,0.22)" strokeWidth="2" strokeDasharray="2 3" />
-                <text x="38" y="16" textAnchor="middle" fill="rgba(255,255,255,0.85)" fontSize="8" fontWeight="700">N</text>
-                <text x="38" y="65" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="8" fontWeight="600">S</text>
-                <text x="14" y="41" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="8" fontWeight="600">W</text>
-                <text x="62" y="41" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="8" fontWeight="600">E</text>
+                <circle cx="38" cy="38" r="30" fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2" strokeDasharray="2 3" />
+                <text x="38" y="16" textAnchor="middle" fill="currentColor" fillOpacity="0.8" fontSize="8" fontWeight="700">N</text>
+                <text x="38" y="65" textAnchor="middle" fill="currentColor" fillOpacity="0.65" fontSize="8" fontWeight="600">S</text>
+                <text x="14" y="41" textAnchor="middle" fill="currentColor" fillOpacity="0.65" fontSize="8" fontWeight="600">W</text>
+                <text x="62" y="41" textAnchor="middle" fill="currentColor" fillOpacity="0.65" fontSize="8" fontWeight="600">E</text>
                 <g transform={`rotate(${windDeg} 38 38)`}>
-                  <line x1="38" y1="54" x2="38" y2="20" stroke="#38BDF8" strokeWidth="2" />
-                  <polygon points="38,16 34,24 42,24" fill="#38BDF8" />
+                  <line x1="38" y1="54" x2="38" y2="20" stroke="#D97706" strokeWidth="2" />
+                  <polygon points="38,16 34,24 42,24" fill="#D97706" />
                 </g>
-                <circle cx="38" cy="38" r="12" fill="#0EA5E9" />
+                <circle cx="38" cy="38" r="12" fill="#D97706" />
                 <text x="38" y="41" textAnchor="middle" fill="#FFFFFF" fontSize="7.5" fontWeight="700">km/h</text>
               </svg>
             </div>
           </div>
 
           {/* 5. Sunset / Sunrise Arc */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">Sunset</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Sunset</p>
+              <p className="text-2xl font-semibold text-foreground mt-0.5 tabular-nums">
                 {weather?.sunset || "--:--"}
               </p>
             </div>
             <div className="flex flex-col items-end">
               <svg viewBox="0 0 84 56" className="w-20 h-14">
-                <line x1="6" y1="42" x2="78" y2="42" stroke="rgba(255,255,255,0.22)" strokeWidth="1" />
+                <line x1="6" y1="42" x2="78" y2="42" stroke="currentColor" strokeOpacity="0.2" strokeWidth="1" />
                 <path
                   d="M 8 44 Q 42 4, 76 44"
                   fill="none"
@@ -1090,11 +1097,11 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   strokeWidth="3"
                   strokeLinecap="round"
                 />
-                <circle cx={sunDotX} cy={sunDotY} r="4" fill="#FBBF24" stroke="#FFFFFF" strokeWidth="1.5" />
-                <text x="8" y="54" fill="rgba(255,255,255,0.75)" fontSize="8.5" fontWeight="500">
+                <circle cx={sunDotX} cy={sunDotY} r="4" fill="#F59E0B" stroke="#FFFFFF" strokeWidth="1.5" />
+                <text x="8" y="54" fill="currentColor" fillOpacity="0.7" fontSize="8.5" fontWeight="500">
                   {weather?.sunrise || "--:--"}
                 </text>
-                <text x="76" y="54" textAnchor="end" fill="rgba(255,255,255,0.75)" fontSize="8.5" fontWeight="500">
+                <text x="76" y="54" textAnchor="end" fill="currentColor" fillOpacity="0.7" fontSize="8.5" fontWeight="500">
                   {weather?.sunset || "--:--"}
                 </text>
               </svg>
@@ -1102,14 +1109,14 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
 
           {/* 6. Pressure Gauge */}
-          <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 p-4 flex flex-col justify-between min-h-[146px]">
+          <div className="rounded-2xl bg-muted/30 border border-border p-4 flex flex-col justify-between min-h-[146px]">
             <div>
-              <p className="text-xs font-medium text-white/70">Pressure</p>
-              <p className="text-2xl font-semibold text-white mt-0.5 tabular-nums">
+              <p className="text-xs font-medium text-muted-foreground">Pressure</p>
+              <p className="text-2xl font-semibold text-foreground mt-0.5 tabular-nums">
                 {pressureAtm !== null ? pressureAtm.toFixed(2) : "--"}
               </p>
               {weather?.currentPressureHpa !== undefined && (
-                <p className="text-[10px] text-white/65 tabular-nums">
+                <p className="text-[10px] text-muted-foreground tabular-nums">
                   {Math.round(weather.currentPressureHpa)} hPa MSL
                   {weather.pressureDelta3hHpa !== undefined
                     ? ` (${weather.pressureDelta3hHpa > 0 ? "+" : ""}${weather.pressureDelta3hHpa})`
@@ -1117,7 +1124,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 </p>
               )}
               {weather?.surfacePressureHpa !== undefined && (
-                <p className="text-[10px] text-white/50 tabular-nums">
+                <p className="text-[10px] text-muted-foreground/75 tabular-nums">
                   Surface {Math.round(weather.surfacePressureHpa)} hPa
                 </p>
               )}
@@ -1127,14 +1134,15 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 <path
                   d={describeArc(36, 36, 24, -140, 140)}
                   fill="none"
-                  stroke="rgba(255,255,255,0.18)"
+                  stroke="currentColor"
+                  strokeOpacity="0.14"
                   strokeWidth="4"
                   strokeLinecap="round"
                 />
                 <path
                   d={describeArc(36, 36, 24, -140, -140 + pressureNorm * 280)}
                   fill="none"
-                  stroke="#38BDF8"
+                  stroke="#1B9157"
                   strokeWidth="4"
                   strokeLinecap="round"
                 />
@@ -1145,12 +1153,12 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                       : "M 36 28 L 36 44 M 30 38 L 36 44 L 42 38"
                   }
                   fill="none"
-                  stroke="#38BDF8"
+                  stroke="#1B9157"
                   strokeWidth="2.5"
                   strokeLinecap="round"
                   strokeLinejoin="round"
                 />
-                <text x="36" y="61" textAnchor="middle" fill="rgba(255,255,255,0.75)" fontSize="9.5" fontWeight="600">
+                <text x="36" y="61" textAnchor="middle" fill="currentColor" fillOpacity="0.7" fontSize="9.5" fontWeight="600">
                   atm
                 </text>
               </svg>
@@ -1158,32 +1166,32 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
         </div>
 
-        {/* ─── Card 4: Air Quality (AQI) Bar (Matches Screenshot 2) ─── */}
-        <div className="rounded-3xl bg-[#1C3D7A]/48 backdrop-blur-md border border-white/10 overflow-hidden">
+        {/* ─── Card 4: Air Quality (AQI) Bar ─── */}
+        <div className="rounded-2xl bg-muted/30 border border-border overflow-hidden">
           <button
             type="button"
             onClick={() => setExpandedAqi((v) => !v)}
-            className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors cursor-pointer"
+            className="w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-muted/50 transition-colors cursor-pointer"
           >
             <div className="flex items-center gap-2.5">
-              <Leaf className="w-4 h-4 text-emerald-300 shrink-0" />
-              <span className="text-base font-semibold text-white tabular-nums">
+              <Leaf className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              <span className="text-base font-semibold text-foreground tabular-nums">
                 AQI {aqi?.aqiValue ?? "--"}
               </span>
               {aqi?.category && (
-                <span className="rounded-full bg-white/15 px-2 py-0.5 text-[11px] font-medium text-white/90">
+                <span className="rounded-full bg-emerald-500/12 border border-emerald-500/25 px-2 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
                   {aqi.category}
                 </span>
               )}
             </div>
-            <span className="inline-flex items-center gap-1 text-xs font-medium text-white/75">
+            <span className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
               Full air quality forecast
               <ChevronRight className={cn("w-4 h-4 transition-transform", expandedAqi && "rotate-90")} />
             </span>
           </button>
 
           {expandedAqi && aqi && (
-            <div className="px-4 pb-4 pt-1 border-t border-white/10 grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
+            <div className="px-4 pb-4 pt-2 border-t border-border grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
               {[
                 { label: "PM2.5", val: `${aqi.pm2_5} µg/m³` },
                 { label: "PM10", val: `${aqi.pm10} µg/m³` },
@@ -1192,85 +1200,85 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                 { label: "CO", val: `${aqi.co} µg/m³` },
                 { label: "SO₂", val: `${aqi.so2} µg/m³` },
               ].map((m) => (
-                <div key={m.label} className="rounded-2xl bg-white/10 p-2">
-                  <p className="text-[10px] font-semibold text-white/65">{m.label}</p>
-                  <p className="text-xs font-bold text-white mt-0.5 tabular-nums">{m.val}</p>
+                <div key={m.label} className="rounded-xl bg-card border border-border p-2">
+                  <p className="text-[10px] font-semibold text-muted-foreground">{m.label}</p>
+                  <p className="text-xs font-bold text-foreground mt-0.5 tabular-nums">{m.val}</p>
                 </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* ─── Card 5: WeatherAPI Agriculture & Bee Forage Intelligence ─── */}
+        {/* ─── Card 5: Agriculture & Bee Forage Intelligence ─── */}
         {agri && (
-          <div className="rounded-3xl bg-[#16346B]/55 backdrop-blur-md border border-white/12 overflow-hidden">
+          <div className="rounded-2xl bg-muted/30 border border-border overflow-hidden">
             <button
               type="button"
               onClick={() => setShowAgriDetails((v) => !v)}
-              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-white/5 transition-colors cursor-pointer"
+              className="w-full px-4 py-3 flex items-center justify-between gap-2 text-left hover:bg-muted/50 transition-colors cursor-pointer"
             >
               <div className="flex items-center gap-2">
-                <Sprout className="w-4 h-4 text-emerald-300 shrink-0" />
-                <span className="text-xs sm:text-sm font-semibold text-white">
+                <Sprout className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-xs sm:text-sm font-semibold text-foreground">
                   Agriculture &amp; Bee Forage Intelligence
                 </span>
                 {agri.crop && agri.crop !== "none" && (
-                  <span className="rounded-full bg-emerald-400/20 border border-emerald-300/30 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-100">
+                  <span className="rounded-full bg-emerald-500/12 border border-emerald-500/25 px-2 py-0.5 text-[10px] font-semibold uppercase text-emerald-700 dark:text-emerald-400">
                     {agri.crop}
                   </span>
                 )}
               </div>
-              <ChevronRight className={cn("w-4 h-4 text-white/70 transition-transform", showAgriDetails && "rotate-90")} />
+              <ChevronRight className={cn("w-4 h-4 text-muted-foreground transition-transform", showAgriDetails && "rotate-90")} />
             </button>
 
             {showAgriDetails && (
-              <div className="px-4 pb-4 pt-1 border-t border-white/10 grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70 flex items-center gap-1">
-                    <Wind className="w-3 h-3 text-sky-300" /> Spray Window
+              <div className="px-4 pb-4 pt-2 border-t border-border grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <Wind className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Spray Window
                   </p>
-                  <p className="text-sm font-bold text-white capitalize">
+                  <p className="text-sm font-bold text-foreground capitalize">
                     {agri.currentSpray || "Check"} · {agri.sprayGoodHours ?? 0}h good
                   </p>
-                  <p className="text-[10px] text-white/65 truncate">
+                  <p className="text-[10px] text-muted-foreground truncate">
                     {agri.currentSprayReason
                       ? agri.currentSprayReason.replace(/_/g, " ")
                       : `${agri.sprayMarginalHours ?? 0}h marginal`}
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70 flex items-center gap-1">
-                    <Thermometer className="w-3 h-3 text-amber-300" /> Growing Degree Days
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <Thermometer className="w-3 h-3 text-amber-600 dark:text-amber-400" /> Growing Degree Days
                   </p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {agri.todayGdd !== undefined ? `${agri.todayGdd.toFixed(1)} GDD` : "--"}
                   </p>
-                  <p className="text-[10px] text-white/65">
+                  <p className="text-[10px] text-muted-foreground">
                     Heat stress: {agri.heatStressHours ?? 0}h
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70 flex items-center gap-1">
-                    <Droplet className="w-3 h-3 text-cyan-300" /> ET₀ &amp; Water Balance
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <Droplet className="w-3 h-3 text-emerald-600 dark:text-emerald-400" /> ET₀ &amp; Water Balance
                   </p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {agri.et0Mm !== undefined ? `${agri.et0Mm.toFixed(1)} mm` : "--"}
                   </p>
-                  <p className="text-[10px] text-white/65 tabular-nums">
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
                     Balance: {agri.waterBalanceMm !== undefined ? `${agri.waterBalanceMm > 0 ? "+" : ""}${agri.waterBalanceMm.toFixed(1)} mm` : "--"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70 flex items-center gap-1">
-                    <ShieldAlert className="w-3 h-3 text-rose-300" /> Fungal / Leaf Wet
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground flex items-center gap-1">
+                    <ShieldAlert className="w-3 h-3 text-rose-500" /> Fungal / Leaf Wet
                   </p>
-                  <p className="text-sm font-bold text-white capitalize">
+                  <p className="text-sm font-bold text-foreground capitalize">
                     {agri.diseaseRisk || "Low"} risk
                   </p>
-                  <p className="text-[10px] text-white/65">
+                  <p className="text-[10px] text-muted-foreground">
                     Leaf wet: {agri.leafWetHours ?? 0}h today
                   </p>
                 </div>
@@ -1279,22 +1287,22 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
           </div>
         )}
 
-        {/* ─── Card 5b: Open-Meteo Atmospheric, Dew Point, VPD & Soil Microclimate ─── */}
+        {/* ─── Card 5b: Atmospheric, Dew Point, VPD & Soil Microclimate ─── */}
         {weather &&
           (weather.dewpointC !== undefined ||
             weather.vpdKpa !== undefined ||
             weather.soil !== undefined ||
             weather.cloudPct !== undefined) && (
-            <div className="rounded-3xl bg-[#16346B]/55 backdrop-blur-md border border-white/12 p-4 space-y-3">
+            <div className="rounded-2xl bg-muted/30 border border-border p-4 space-y-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
-                  <CloudSun className="w-4 h-4 text-sky-300 shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold text-white">
+                  <CloudSun className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span className="text-xs sm:text-sm font-semibold text-foreground">
                     Atmospheric, Wind &amp; Soil Microclimate
                   </span>
                 </div>
                 {weather.timezone && (
-                  <span className="text-[10px] text-white/65 font-mono">
+                  <span className="text-[10px] text-muted-foreground font-mono">
                     {weather.timezone}
                     {weather.daylightHours !== undefined ? ` · ${weather.daylightHours}h daylight` : ""}
                   </span>
@@ -1302,13 +1310,13 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               </div>
 
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70">Dew Point &amp; VPD</p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground">Dew Point &amp; VPD</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {weather.dewpointC !== undefined ? `${weather.dewpointC}°C` : "--"}
                     {weather.vpdKpa !== undefined ? ` · ${weather.vpdKpa} kPa` : ""}
                   </p>
-                  <p className="text-[10px] text-white/65">
+                  <p className="text-[10px] text-muted-foreground">
                     {weather.vpdKpa === undefined
                       ? "Nectar moisture balance"
                       : weather.vpdKpa < 0.4
@@ -1319,39 +1327,39 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70">Wind Gusts &amp; 80m</p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground">Wind Gusts &amp; 80m</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {weather.gustKph !== undefined ? `${weather.gustKph} km/h` : "--"}
                   </p>
-                  <p className="text-[10px] text-white/65 tabular-nums">
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
                     {weather.wind80mKph !== undefined ? `80m canopy: ${weather.wind80mKph} km/h` : "10m gust peak"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70">Clouds &amp; Visibility</p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground">Clouds &amp; Visibility</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {weather.cloudPct !== undefined ? `${weather.cloudPct}%` : "--"}
                     {weather.visKm !== undefined ? ` · ${weather.visKm} km` : ""}
                   </p>
-                  <p className="text-[10px] text-white/65 tabular-nums">
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
                     {weather.cloudLowPct !== undefined
                       ? `L ${weather.cloudLowPct}% · M ${weather.cloudMidPct ?? 0}% · H ${weather.cloudHighPct ?? 0}%`
                       : "Sky cover"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl bg-white/10 p-3 space-y-1">
-                  <p className="text-[11px] text-white/70">Soil (0–18 cm)</p>
-                  <p className="text-sm font-bold text-white tabular-nums">
+                <div className="rounded-xl bg-card border border-border p-3 space-y-1">
+                  <p className="text-[11px] text-muted-foreground">Soil (0–18 cm)</p>
+                  <p className="text-sm font-bold text-foreground tabular-nums">
                     {weather.soil?.temp6cmC !== undefined
                       ? `${weather.soil.temp6cmC}°C`
                       : weather.soil?.temp0cmC !== undefined
                         ? `${weather.soil.temp0cmC}°C`
                         : "--"}
                   </p>
-                  <p className="text-[10px] text-white/65 tabular-nums">
+                  <p className="text-[10px] text-muted-foreground tabular-nums">
                     {weather.soil?.moisture3to9 !== undefined
                       ? `Moisture ${(weather.soil.moisture3to9 * 100).toFixed(0)}% (3–9cm)`
                       : weather.soil?.moisture0to1 !== undefined
@@ -1363,90 +1371,9 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
             </div>
           )}
 
-        {/* ─── Card 5c: Live Interactive Radar Map (Windy.com Embed) ─── */}
-        {(() => {
-          const mapLat = activeCustomLocation?.latitude ?? latitude;
-          const mapLon = activeCustomLocation?.longitude ?? longitude;
-          if (typeof mapLat !== "number" || typeof mapLon !== "number") return null;
-          const windyUrl =
-            `https://embed.windy.com/embed.html?type=map&location=coordinates&metricRain=mm&metricTemp=%C2%B0C&metricWind=km%2Fh` +
-            `&zoom=9&overlay=${radarOverlay}&product=ecmwf&level=surface` +
-            `&lat=${mapLat.toFixed(4)}&lon=${mapLon.toFixed(4)}&detailLat=${mapLat.toFixed(4)}&detailLon=${mapLon.toFixed(4)}&marker=true`;
-          const overlayOptions: Array<{ id: "rain" | "wind" | "temp" | "clouds" | "pressure"; label: string }> = [
-            { id: "rain", label: "Rain" },
-            { id: "wind", label: "Wind" },
-            { id: "temp", label: "Temp" },
-            { id: "clouds", label: "Clouds" },
-            { id: "pressure", label: "Pressure" },
-          ];
-          return (
-            <div className="rounded-3xl bg-[#16346B]/55 backdrop-blur-md border border-white/12 overflow-hidden">
-              <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setShowRadarMap((v) => !v)}
-                  className="inline-flex items-center gap-2 text-left cursor-pointer"
-                >
-                  <CloudRain className="w-4 h-4 text-sky-300 shrink-0" />
-                  <span className="text-xs sm:text-sm font-semibold text-white">
-                    Live Radar &amp; Wind Map
-                  </span>
-                  <ChevronRight className={cn("w-4 h-4 text-white/70 transition-transform", showRadarMap && "rotate-90")} />
-                </button>
-                {showRadarMap && (
-                  <div className="flex items-center gap-1 flex-wrap">
-                    {overlayOptions.map((opt) => (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setRadarOverlay(opt.id)}
-                        className={cn(
-                          "px-2.5 py-1 rounded-full text-[11px] font-semibold border transition-colors cursor-pointer",
-                          radarOverlay === opt.id
-                            ? "bg-white text-[#1C3D7A] border-white"
-                            : "bg-white/10 text-white/85 border-white/15 hover:bg-white/20"
-                        )}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {showRadarMap && (
-                <div className="px-3 pb-3 space-y-2">
-                  <div className="rounded-2xl overflow-hidden border border-white/15 bg-[#0F244D]">
-                    <iframe
-                      key={`${mapLat.toFixed(3)}-${mapLon.toFixed(3)}-${radarOverlay}`}
-                      title={`Live Windy.com ${radarOverlay} radar map`}
-                      src={windyUrl}
-                      className="w-full h-[300px] sm:h-[360px] border-0 block"
-                      loading="lazy"
-                      allowFullScreen
-                    />
-                  </div>
-                  <p className="text-[11px] text-white/65 leading-relaxed px-1">
-                    The live radar map is an embedded widget from{" "}
-                    <a
-                      href="https://www.windy.com/"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="underline text-sky-200 hover:text-white"
-                    >
-                      Windy.com
-                    </a>
-                    , used under their embed terms. The map, its data and its branding belong to Windy and its own data providers.
-                  </p>
-                </div>
-              )}
-            </div>
-          );
-        })()}
-
         {/* Footer Attribution */}
-        <div className="rounded-2xl bg-[#16346B]/40 border border-white/10 px-3.5 py-2.5 text-[11px] text-white/65 leading-relaxed space-y-1">
-          <p className="font-semibold text-white/85">
+        <div className="rounded-2xl bg-muted/30 border border-border px-3.5 py-2.5 text-[11px] text-muted-foreground leading-relaxed space-y-1">
+          <p className="font-semibold text-foreground">
             Open-Meteo{weather?.source ? ` · ${weather.source}` : ""}
           </p>
           <p>
@@ -1455,7 +1382,7 @@ export const ApiaryWeatherApp: React.FC<ApiaryWeatherAppProps> = ({
               href="https://open-meteo.com/"
               target="_blank"
               rel="noopener noreferrer"
-              className="underline text-sky-200 hover:text-white"
+              className="underline text-amber-700 dark:text-amber-400 hover:text-foreground"
             >
               Open-Meteo
             </a>

@@ -9302,23 +9302,23 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
         </div>
       </div>
 
-      {/* Live WeatherAPI Current & Microclimate Hero Card */}
-      <div className="rounded-2xl bg-gradient-to-b from-[#254E9B] via-[#3464BA] to-[#5282CC] text-white p-4 shadow-md space-y-3.5 border border-white/15">
+      {/* Live Weather Current & Microclimate Hero Card (BeeYield Warm Theme) */}
+      <div className="rounded-2xl bg-white dark:bg-stone-900/80 text-stone-900 dark:text-stone-100 p-4 shadow-xs space-y-3.5 border border-stone-200 dark:border-stone-800">
         <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center text-amber-300 shrink-0">
+            <div className="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/70 dark:border-amber-900/60 flex items-center justify-center text-amber-600 dark:text-amber-400 shrink-0">
               <WeatherIcon className="w-6 h-6 sm:w-7 sm:h-7 pointer-events-none select-none" />
             </div>
             <div className="min-w-0">
               <div className="flex flex-wrap items-baseline gap-1.5">
-                <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-white tabular-nums">
+                <span className="text-3xl sm:text-4xl font-semibold tracking-tight text-stone-900 dark:text-stone-100 tabular-nums">
                   {effectiveWeather?.currentTemp !== undefined ? `${effectiveWeather.currentTemp}°` : "—"}
                 </span>
-                <span className="text-xs text-white/75 font-medium whitespace-nowrap">
+                <span className="text-xs text-stone-500 dark:text-stone-400 font-medium whitespace-nowrap">
                   ({apiary.size_acres} Acres)
                 </span>
               </div>
-              <p className="text-xs font-medium text-white/90 truncate">
+              <p className="text-xs font-medium text-stone-600 dark:text-stone-300 truncate">
                 {currentCondition}
                 {minTemp !== undefined && maxTemp !== undefined ? ` · ${minTemp}° / ${maxTemp}°` : ""}
                 {effectiveWeather?.feelsLikeC !== undefined ? ` · Feels ${effectiveWeather.feelsLikeC}°` : ""}
@@ -9327,30 +9327,30 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           </div>
 
           <div className="flex flex-row sm:flex-col items-center sm:items-end gap-1.5 text-xs shrink-0 flex-wrap">
-            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/15 text-white border border-white/20 font-semibold text-[11px] whitespace-nowrap shrink-0">
-              <Sun className="w-3.5 h-3.5 text-amber-300 pointer-events-none select-none shrink-0" />
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 text-amber-800 dark:text-amber-300 border border-amber-200/80 dark:border-amber-900/60 font-semibold text-[11px] whitespace-nowrap shrink-0">
+              <Sun className="w-3.5 h-3.5 text-amber-500 pointer-events-none select-none shrink-0" />
               {effectiveWeather?.airQuality ? `AQI ${effectiveWeather.airQuality.aqiValue}` : "Outside Hive Temp"}
             </span>
           </div>
         </div>
 
-        {/* Quick 4-metric WeatherAPI pill row: UV, Humidity, Wind, Sunset/Spray */}
+        {/* Quick 4-metric pill row: UV, Humidity, Wind, Sunset/Spray */}
         <div className="grid grid-cols-4 gap-1.5 text-center">
-          <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">UV</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.uvIndex !== undefined ? Math.round(effectiveWeather.uvIndex) : "—"}</p>
+          <div className="rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 py-1.5 px-1">
+            <p className="text-[10px] text-stone-500 dark:text-stone-400">UV</p>
+            <p className="text-xs font-bold text-stone-900 dark:text-stone-100 tabular-nums">{effectiveWeather?.uvIndex !== undefined ? Math.round(effectiveWeather.uvIndex) : "—"}</p>
           </div>
-          <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">Humidity</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.currentHumidity !== undefined ? `${effectiveWeather.currentHumidity}%` : "—"}</p>
+          <div className="rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 py-1.5 px-1">
+            <p className="text-[10px] text-stone-500 dark:text-stone-400">Humidity</p>
+            <p className="text-xs font-bold text-stone-900 dark:text-stone-100 tabular-nums">{effectiveWeather?.currentHumidity !== undefined ? `${effectiveWeather.currentHumidity}%` : "—"}</p>
           </div>
-          <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">{effectiveWeather?.windDir || "Wind"}</p>
-            <p className="text-xs font-bold text-white tabular-nums">{effectiveWeather?.currentWind !== undefined ? `${effectiveWeather.currentWind} km/h` : "—"}</p>
+          <div className="rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 py-1.5 px-1">
+            <p className="text-[10px] text-stone-500 dark:text-stone-400">{effectiveWeather?.windDir || "Wind"}</p>
+            <p className="text-xs font-bold text-stone-900 dark:text-stone-100 tabular-nums">{effectiveWeather?.currentWind !== undefined ? `${effectiveWeather.currentWind} km/h` : "—"}</p>
           </div>
-          <div className="rounded-xl bg-[#1C3D7A]/55 border border-white/10 py-1.5 px-1">
-            <p className="text-[10px] text-white/65">{effectiveWeather?.agriculture ? "Spray" : "Sunset"}</p>
-            <p className="text-xs font-bold text-white truncate capitalize">
+          <div className="rounded-xl bg-stone-50 dark:bg-stone-800/70 border border-stone-200/80 dark:border-stone-700/70 py-1.5 px-1">
+            <p className="text-[10px] text-stone-500 dark:text-stone-400">{effectiveWeather?.agriculture ? "Spray" : "Sunset"}</p>
+            <p className="text-xs font-bold text-stone-900 dark:text-stone-100 truncate capitalize">
               {effectiveWeather?.agriculture
                 ? `${effectiveWeather.agriculture.sprayGoodHours ?? 0}h ok`
                 : effectiveWeather?.sunset || "—"}
@@ -9358,12 +9358,12 @@ export const ApisenseWeatherCard = memo(function ApisenseWeatherCard({
           </div>
         </div>
 
-        <div className="flex items-center justify-between pt-2 border-t border-white/15 text-[11px] text-white/75">
-          <span className="flex items-center gap-1.5 font-medium text-emerald-200">
-            <span className="w-1.5 h-1.5 rounded-full bg-emerald-300 animate-pulse" />
+        <div className="flex items-center justify-between pt-2 border-t border-stone-200/80 dark:border-stone-800 text-[11px] text-stone-500 dark:text-stone-400">
+          <span className="flex items-center gap-1.5 font-medium text-emerald-700 dark:text-emerald-400">
+            <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse" />
             {effectiveWeather?.source || "Awaiting live weather"}
           </span>
-          <span className="font-mono text-white/70">Synced: {effectiveWeather?.lastUpdated || "—"}</span>
+          <span className="font-mono text-stone-500 dark:text-stone-400">Synced: {effectiveWeather?.lastUpdated || "—"}</span>
         </div>
       </div>
 

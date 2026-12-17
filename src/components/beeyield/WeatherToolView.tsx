@@ -153,7 +153,7 @@ export const WeatherToolView: React.FC<{ onTabChange?: (tab: string) => void }> 
                     setSyncedGps(null);
                   }}
                 >
-                  <SelectTrigger className="h-8 rounded-full border border-white/20 bg-white/12 text-xs font-semibold text-white px-3">
+                  <SelectTrigger className="h-8 rounded-full border border-border bg-background text-xs font-semibold text-foreground px-3">
                     <MapPin className="w-3 h-3 mr-1 shrink-0" />
                     <SelectValue placeholder="Select apiary" />
                   </SelectTrigger>
