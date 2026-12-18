@@ -72,7 +72,7 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         label: 'Ceba AI',
         description: 'Apicultural copilot grounded in live telemetry & IPM',
         icon: Hexagon,
-        aliases: ['agro-intelligence'],
+        aliases: ['agro-intelligence', 'ceba-ai'],
         keywords: ['ai', 'chat', 'copilot', 'ceba', 'beegpt'],
       },
       {
@@ -195,7 +195,7 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         label: 'Precision Pollination Grid',
         description: 'Sub-block coverage drilldown & spatial saturation',
         icon: Target,
-        aliases: ['pollination-grid', 'precision-pollination-grid'],
+        aliases: ['pollination-grid', 'precision-pollination-grid', 'precision-pollination'],
         keywords: ['blocks', 'coverage', 'drilldown', 'orchard'],
       },
       {
@@ -248,6 +248,7 @@ export const BEEYIELD_NAV_GROUPS: BeeYieldNavGroup[] = [
         label: 'Hive Placement Map',
         description: 'GPS hive drop placement & decay radius coverage',
         icon: MapPin,
+        aliases: ['hive-placement'],
         keywords: ['map', 'placement', 'gps', 'drops'],
       },
       {

@@ -1960,19 +1960,24 @@ def _extract_json_object(raw_text: str):
     return None
 
 
-@app.post("/api/v1/ai/generate-label-pack")
-@app.post("/api/ai/generate-label-pack")
-async def vercel_generate_label_pack(request: Request):
-    """Generate a structured honey Label Pack using Gemini (primary), OpenAI (fallback), or curated heuristic."""
+async def _build_ai_label_pack(request: Request) -> tuple[dict | None, JSONResponse | None]:
+    """Build a structured honey Label Pack using Gemini (primary), OpenAI (fallback), or curated heuristic."""
     import httpx
 
+    cors = strict_cors_headers(request)
     ip = _get_client_ip(request)
     if not check_rate_limit(f"ai_label_ip:{ip}", max_requests=20, window_seconds=900):
-        return JSONResponse(status_code=429, content={"detail": "Rate limit exceeded. Please try again later."})
+        return None, JSONResponse(
+            status_code=429,
+            content={"detail": "Rate limit exceeded. Please try again later."},
+            headers=cors,
+        )
 
     try:
         payload = await request.json()
     except Exception:
+        payload = {}
+    if not isinstance(payload, dict):
         payload = {}
 
     floral = str(payload.get("floral_type") or "Wildflower").strip() or "Wildflower"
@@ -2024,7 +2029,7 @@ async def vercel_generate_label_pack(request: Request):
                 )
                 ai_pack = _extract_json_object(text)
         except Exception as exc:
-            print(f"[LabelPack] Gemini fallback triggered: {exc}")
+            logger.warning("[LabelPack] Gemini fallback triggered: %s", exc)
 
     # 2. OpenAI Fallback
     if not ai_pack:
@@ -2051,7 +2056,7 @@ async def vercel_generate_label_pack(request: Request):
                     raw = ((data.get("choices") or [{}])[0].get("message") or {}).get("content") or ""
                     ai_pack = _extract_json_object(raw)
             except Exception as exc:
-                print(f"[LabelPack] OpenAI fallback triggered: {exc}")
+                logger.warning("[LabelPack] OpenAI fallback triggered: %s", exc)
 
     # Merge AI output with guaranteed schema keys from fallback_pack
     result = dict(fallback_pack)
@@ -2064,15 +2069,38 @@ async def vercel_generate_label_pack(request: Request):
             elif isinstance(val, str) and val.strip():
                 result[key] = val.strip()
 
-    return result
+    return result, None
+
+
+@app.post("/api/v1/ai/generate-label-pack")
+@app.post("/api/ai/generate-label-pack")
+async def vercel_generate_label_pack(request: Request):
+    """Generate a structured honey Label Pack using Gemini (primary), OpenAI (fallback), or curated heuristic."""
+    _, err = await _require_verified_uid(request)
+    if err is not None:
+        return err
+
+    pack, err_resp = await _build_ai_label_pack(request)
+    if err_resp is not None:
+        return err_resp
+    return JSONResponse(content=pack, headers=strict_cors_headers(request))
 
 
 @app.post("/api/v1/ai/generate-blurb")
 @app.post("/api/ai/generate-blurb")
 async def vercel_generate_blurb(request: Request):
     """Generate a short marketing blurb for honey labels."""
-    pack = await vercel_generate_label_pack(request)
-    return {"blurb": pack.get("short_blurb", "")}
+    _, err = await _require_verified_uid(request)
+    if err is not None:
+        return err
+
+    pack, err_resp = await _build_ai_label_pack(request)
+    if err_resp is not None:
+        return err_resp
+    return JSONResponse(
+        content={"blurb": (pack or {}).get("short_blurb", "")},
+        headers=strict_cors_headers(request),
+    )
 
 
 # Register BeeYield Admin Aggregation Endpoints (live signups, farmers, apiaries, hives, harvests, batches)

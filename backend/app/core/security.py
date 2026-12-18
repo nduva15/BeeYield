@@ -49,8 +49,8 @@ def get_current_user(token: str = Depends(oauth2_scheme)) -> Dict[str, Any]:
             raise credentials_exception
         return payload
     except jwt.PyJWTError:
-        if settings.DEBUG:
-            # Fallback for development where SECRET_KEY might not match Supabase secret.
+        if settings.DEBUG and settings.ALLOW_INSECURE_DEV_JWT:
+            # Explicit opt-in dev-only fallback (disabled by default).
             # If the token itself is malformed, still return a clean 401 instead of a 500.
             try:
                 payload = jwt.decode(token, options={"verify_signature": False})
@@ -79,7 +79,7 @@ def get_optional_current_user(token: Optional[str] = Depends(OAuth2PasswordBeare
         )
         return payload
     except jwt.PyJWTError:
-        if settings.DEBUG:
+        if settings.DEBUG and settings.ALLOW_INSECURE_DEV_JWT:
             try:
                 return jwt.decode(token, options={"verify_signature": False})
             except jwt.PyJWTError:

@@ -119,7 +119,8 @@ class Settings(BaseSettings):
     DB_GATEWAY_URL: str = "http://localhost:9090"
     ML_API_URL: Optional[str] = Field(default=None)
     ML_API_TIMEOUT_SECONDS: float = Field(default=30.0)
-    DEBUG: bool = True
+    DEBUG: bool = False
+    ALLOW_INSECURE_DEV_JWT: bool = False
 
     # Checkouts
     ADMIN_BYPASS_PHONE: Optional[str] = None  # e.g. "2547..."

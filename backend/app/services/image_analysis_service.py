@@ -93,10 +93,18 @@ def normalize_beehealth_label(raw_label: str) -> str:
 
 def _is_bee_detection(det: Dict[str, Any]) -> bool:
     """Return True if a detection represents a bee (not a mite, beetle, ant, wasp, or comb)."""
-    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    raw_label = str(det.get("label") or "").strip().lower()
+    text = raw_label if raw_label else str(det.get("health") or "").strip().lower()
     if any(tok in text for tok in ("varroa", "mite", "beetle", "shb", "ant", "wasp", "hornet", "comb", "cell")):
         return False
     return True
+
+
+def _is_varroa_detection(det: Dict[str, Any]) -> bool:
+    """Return True if a detection is a localized Varroa mite box (not a bee crop's 6-class health label)."""
+    raw_label = str(det.get("label") or "").strip().lower()
+    text = raw_label if raw_label else str(det.get("health") or "").strip().lower()
+    return any(tok in text for tok in ("varroa", "mite"))
 
 
 def _compute_optical_quality(image_rgb: Image.Image) -> Dict[str, Any]:
@@ -160,11 +168,7 @@ def _compute_scientific_metrics(
     """Compute Wilson 95% CI, Shannon entropy, bee-only Varroa ILE, and COLOSS BEEBOOK tier."""
     bee_dets = [d for d in detections if _is_bee_detection(d)]
     total_bees = len(bee_dets)
-    varroa_hits = sum(
-        1
-        for d in detections
-        if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
-    )
+    varroa_hits = sum(1 for d in detections if _is_varroa_detection(d))
     ile_pct = round((varroa_hits / float(total_bees)) * 100.0, 2) if total_bees > 0 else 0.0
     if total_bees > 0:
         z = 1.959963984540054
@@ -515,10 +519,7 @@ class ImageAnalysisService:
         # Zero-fabrication guarantee (FIX-01 / P0-R1): NEVER invoke Rust pixel-blind
         # classify_health() / aggregate_diseases() which fabricated Varroa/DWV/Nosema alerts.
         disease_indicators: List[Dict[str, Any]] = []
-        varroa_dets = [
-            d for d in detections
-            if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
-        ]
+        varroa_dets = [d for d in detections if _is_varroa_detection(d)]
         bee_only_count = sum(1 for d in detections if _is_bee_detection(d))
         varroa_count = len(varroa_dets)
         varroa_rate_pct = round((varroa_count / float(bee_only_count)) * 100.0, 2) if bee_only_count > 0 else 0.0

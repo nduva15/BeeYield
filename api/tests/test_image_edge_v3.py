@@ -421,6 +421,7 @@ def test_backend_service_onnx_tta_typo_normalization_and_crop_classification(
     assert set(res["health_probabilities"].keys()) == set(BEEHEALTH_CLASSES)
     assert res["health_status"] == "Warning"
     assert res["bee_count"] == 2
+    assert res["varroa_count"] == 0
     assert res["detections"][0]["health"] == "Few Varroa / Hive Beetles"
     assert res["detections"][0]["health_confidence"] > 0.7
 

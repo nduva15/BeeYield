@@ -11,6 +11,7 @@ Covers:
 
 from __future__ import annotations
 
+import ast
 import importlib.util
 import io
 import json
@@ -330,16 +331,21 @@ def _can_start_regex(prev_kind: str | None, prev_text: str) -> bool:
 
 def _skip_quoted_string(text: str, idx: int) -> int:
     quote = text[idx]
+    # Apostrophes inside JSX text words (e.g. We've, bees') are never JS string literals.
+    if quote in ("'", '"') and idx > 0 and (text[idx - 1].isalnum() or text[idx - 1] == "_"):
+        return idx + 1
     j = idx + 1
     while j < len(text):
         ch = text[j]
+        if ch in ("\n", "\r"):
+            return idx + 1
         if ch == "\\":
             j += 2
             continue
         if ch == quote:
             return j + 1
         j += 1
-    return j
+    return idx + 1
 
 
 def _skip_regex_literal(text: str, idx: int) -> int:
@@ -651,16 +657,42 @@ def _extract_dangerously_set_inner_html_exprs(text: str) -> list[str]:
 
 
 def _extract_js_function_body(text: str, func_name: str) -> str:
-    """Return the braced body of `function <func_name>(...) { ... }`."""
+    """Return the braced body of `function <func_name>(...) [: ReturnType] { ... }`."""
     match = re.search(rf"\bfunction\s+{re.escape(func_name)}\s*\(", text)
     assert match, f"Expected function '{func_name}' to exist"
     paren_end = _scan_balanced_block(text, match.end(), "(", ")")
-    brace_pos = _skip_ws_and_comments(text, paren_end)
-    assert brace_pos < len(text) and text[brace_pos] == "{", (
+    pos = _skip_ws_and_comments(text, paren_end)
+    if pos < len(text) and text[pos] == ":":
+        pos += 1
+        p_d = k_d = a_d = 0
+        prev_kind: str | None = "punct"
+        prev_text = ":"
+        while pos < len(text):
+            np, npk, npt, _ = _step_js_non_code(text, pos, prev_kind, prev_text)
+            if np != pos:
+                pos, prev_kind, prev_text = np, npk, npt
+                continue
+            ep, ek, et = _read_js_token(text, pos)
+            if et == "{" and p_d == 0 and k_d == 0 and a_d == 0:
+                break
+            if et == "(":
+                p_d += 1
+            elif et == ")":
+                p_d = max(0, p_d - 1)
+            elif et == "[":
+                k_d += 1
+            elif et == "]":
+                k_d = max(0, k_d - 1)
+            elif et == "<":
+                a_d += 1
+            elif et == ">" and prev_text != "=":
+                a_d = max(0, a_d - 1)
+            pos, prev_kind, prev_text = ep, ek, et
+    assert pos < len(text) and text[pos] == "{", (
         f"Expected '{{' opening body for function '{func_name}'"
     )
-    brace_end = _scan_balanced_block(text, brace_pos + 1, "{", "}")
-    return text[brace_pos:brace_end]
+    brace_end = _scan_balanced_block(text, pos + 1, "{", "}")
+    return text[pos:brace_end]
 
 
 def _assert_no_unsafe_dangerously_set_inner_html() -> None:
@@ -706,6 +738,7 @@ def test_extract_window_open_calls_parser_edge_cases() -> None:
 def test_extract_dangerously_set_inner_html_exprs_balanced_braces() -> None:
     sample = """
     // <div dangerouslySetInnerHTML={{ __html: raw }} />
+    <p>We've got news and bees' honey.</p>
     const a = <div dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.html || { a: "}" }.a) }} />;
     const b = <div dangerouslySetInnerHTML={{ __html: `<span>${x}</span>` }} />;
     """
@@ -830,15 +863,45 @@ def test_sanitize_html_strips_style_and_checks_target_case_insensitively() -> No
     ), "sanitizeElementTree in sanitizeHtml.ts must check target attribute case-insensitively with toLowerCase()"
 
 
+def _assert_backend_route_has_auth_dependency(rel_path: str, func_name: str) -> None:
+    """Verify via AST that a backend FastAPI route declares a non-optional auth Depends(...)."""
+    tree = ast.parse((REPO_ROOT / rel_path).read_text(encoding="utf-8"), filename=rel_path)
+    target = next(
+        (
+            node
+            for node in ast.walk(tree)
+            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == func_name
+        ),
+        None,
+    )
+    assert target is not None, f"Route handler '{func_name}' not found in {rel_path}"
+
+    allowed_auth_deps = {"get_current_user", "check_admin_role", "require_admin", "get_user_id"}
+    defaults = [*target.args.defaults, *(d for d in target.args.kw_defaults if d is not None)]
+    for default in defaults:
+        if (
+            isinstance(default, ast.Call)
+            and isinstance(default.func, ast.Name)
+            and default.func.id == "Depends"
+            and default.args
+        ):
+            dep = default.args[0]
+            dep_name = dep.attr if isinstance(dep, ast.Attribute) else (dep.id if isinstance(dep, ast.Name) else "")
+            if dep_name in allowed_auth_deps:
+                return
+
+    raise AssertionError(
+        f"{rel_path}:{func_name} must require authentication via Depends({sorted(allowed_auth_deps)})"
+    )
+
+
 def test_protected_endpoints_require_authentication() -> None:
     """Verify all newly hardened mutation/report/registry endpoints enforce JWT auth."""
+    import api.index as index_mod
+
     client = TestClient(app)
 
-    assert client.post(
-        "/api/v1/sensors/H26110038001/telemetry",
-        json={"temperature_c": 34.5},
-    ).status_code == 401
-
+    # Vercel-native endpoints on api.index.app (always mounted)
     assert client.post(
         "/api/v1/reports/generate",
         json={"type": "season", "file_format": "PDF"},
@@ -848,37 +911,55 @@ def test_protected_endpoints_require_authentication() -> None:
     assert client.post("/api/v1/shop/wishlist/prod-1").status_code == 401
     assert client.delete("/api/v1/shop/wishlist/prod-1").status_code == 401
 
-    assert client.post(
-        "/api/v1/meters/devices",
-        json={"building_id": "b1", "meter_type": "Water", "meter_number": "M-1"},
-    ).status_code in (401, 403)
+    # Backend-router endpoints: always verify auth dependency in AST, and verify live HTTP when mounted
+    backend_targets = (
+        ("backend/app/api/api_v1/endpoints/sensors.py", "update_sensor_telemetry"),
+        ("backend/app/api/api_v1/endpoints/meters.py", "create_meter"),
+        ("backend/app/api/api_v1/endpoints/blog.py", "create_blog_post"),
+        ("backend/app/api/api_v1/endpoints/traceability.py", "record_sensor_data"),
+        ("backend/app/api/api_v1/endpoints/beeyield.py", "update_infrastructure_registry"),
+        ("backend/app/api/api_v1/endpoints/ai.py", "generate_blurb"),
+    )
+    for rel_path, func_name in backend_targets:
+        _assert_backend_route_has_auth_dependency(rel_path, func_name)
 
-    assert client.post(
-        "/api/v1/blog/posts",
-        json={"title": "Test", "excerpt": "Test", "content": "Test", "category": "bees"},
-    ).status_code in (401, 403)
+    if getattr(index_mod, "_api_router_loaded", False):
+        assert client.post(
+            "/api/v1/sensors/H26110038001/telemetry",
+            json={"temperature_c": 34.5},
+        ).status_code == 401
 
-    assert client.post(
-        "/api/v1/traceability/sensors",
-        json={
-            "hive_id": "h1",
-            "temperature_celsius": 34.5,
-            "humidity_percent": 55.0,
-            "weight_kg": 22.0,
-            "sound_level_db": 45.0,
-            "battery_level": 90.0,
-        },
-    ).status_code in (401, 403)
+        assert client.post(
+            "/api/v1/meters/devices",
+            json={"building_id": "b1", "meter_type": "Water", "meter_number": "M-1"},
+        ).status_code in (401, 403)
 
-    assert client.patch(
-        "/api/v1/beeyield/infrastructure-registry/H26110038001",
-        json={"status": "active"},
-    ).status_code in (401, 403)
+        assert client.post(
+            "/api/v1/blog/posts",
+            json={"title": "Test", "excerpt": "Test", "content": "Test", "category": "bees"},
+        ).status_code in (401, 403)
 
-    assert client.post(
-        "/api/v1/ai/generate-blurb",
-        json={"floral_type": "Acacia", "location": "Kenya", "harvest_year": "2026"},
-    ).status_code in (401, 403)
+        assert client.post(
+            "/api/v1/traceability/sensors",
+            json={
+                "hive_id": "h1",
+                "temperature_celsius": 34.5,
+                "humidity_percent": 55.0,
+                "weight_kg": 22.0,
+                "sound_level_db": 45.0,
+                "battery_level": 90.0,
+            },
+        ).status_code in (401, 403)
+
+        assert client.patch(
+            "/api/v1/beeyield/infrastructure-registry/H26110038001",
+            json={"status": "active"},
+        ).status_code in (401, 403)
+
+        assert client.post(
+            "/api/v1/ai/generate-blurb",
+            json={"floral_type": "Acacia", "location": "Kenya", "harvest_year": "2026"},
+        ).status_code in (401, 403)
 
 
 def test_sensors_endpoint_no_synthetic_h261_branch() -> None:

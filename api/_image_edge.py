@@ -918,10 +918,18 @@ def _get_image_dimensions(image_bytes: bytes) -> Optional[Tuple[int, int]]:
 
 def _is_bee_detection(det: Dict[str, Any]) -> bool:
     """Return True if a detection is a bee (excludes mites, beetles, ants, wasps, and comb boxes)."""
-    text = f"{det.get('label', '')} {det.get('health', '')}".lower()
+    raw_label = str(det.get("label") or "").strip().lower()
+    text = raw_label if raw_label else str(det.get("health") or "").strip().lower()
     if any(tok in text for tok in ("varroa", "mite", "beetle", "shb", "ant", "wasp", "hornet", "comb", "cell")):
         return False
     return True
+
+
+def _is_varroa_detection(det: Dict[str, Any]) -> bool:
+    """Return True if a detection is a localized Varroa mite box (not a bee's health label)."""
+    raw_label = str(det.get("label") or "").strip().lower()
+    text = raw_label if raw_label else str(det.get("health") or "").strip().lower()
+    return any(tok in text for tok in ("varroa", "mite"))
 
 
 def _evaluate_edge_optical_quality(image_bytes: Optional[bytes]) -> Dict[str, Any]:
@@ -1011,11 +1019,7 @@ def _compute_scientific_metrics(
 
     bee_dets = [d for d in detections if _is_bee_detection(d)]
     total_bees = max(max(0, int(bee_count)), len(bee_dets))
-    varroa_hits = sum(
-        1
-        for d in detections
-        if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
-    )
+    varroa_hits = sum(1 for d in detections if _is_varroa_detection(d))
     ile_pct = round((varroa_hits / float(total_bees)) * 100.0, 2) if total_bees > 0 else 0.0
     if total_bees > 0:
         z = 1.959963984540054
@@ -1197,11 +1201,7 @@ def _build_analysis_response(
             optical_quality=resolved_optical,
         )
         total_bees = int(scientific_metrics["sample_size_n"])
-        varroa_hits = sum(
-            1
-            for d in detections
-            if any(tok in f"{d.get('label', '')} {d.get('health', '')}".lower() for tok in ("varroa", "mite"))
-        )
+        varroa_hits = sum(1 for d in detections if _is_varroa_detection(d))
 
         return {
             "success": True,

@@ -7,6 +7,7 @@ Deployed BeeSound Ensemble Artifact Schema & Parity
 from __future__ import annotations
 
 import hashlib
+import importlib.util
 import json
 import math
 from pathlib import Path
@@ -404,11 +405,15 @@ class TestEnsembleSchemaAndParity:
         assert set(loho["perClassF1"].keys()) == set(data["classes"])
 
     def test_backend_acoustic_analyzer_quarantine_and_cnn_parity(self) -> None:
-        from backend.app.services.acoustic_analyzer import (
-            _get_checkpoint_quarantine_reason,
-            _is_bee_gate_trusted,
-            _run_cnn2d_logits,
-        )
+        mod_path = REPO_ROOT / "backend" / "app" / "services" / "acoustic_analyzer.py"
+        spec = importlib.util.spec_from_file_location("beeyield_acoustic_analyzer_test", mod_path)
+        assert spec is not None and spec.loader is not None
+        analyzer_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(analyzer_mod)
+
+        _get_checkpoint_quarantine_reason = analyzer_mod._get_checkpoint_quarantine_reason
+        _is_bee_gate_trusted = analyzer_mod._is_bee_gate_trusted
+        _run_cnn2d_logits = analyzer_mod._run_cnn2d_logits
 
         data = json.loads(BACKEND_ENSEMBLE_PATH.read_text(encoding="utf-8"))
         edge_meta = acoustic_edge._load_deployed_ensemble_meta()

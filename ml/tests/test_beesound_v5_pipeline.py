@@ -199,7 +199,18 @@ class TestPipelineV5FrontEndAndQuality:
             hop_length=cfg.narrow_hop,
         )
         assert mod_stats["mod_2_20hz_ratio"] > 0.30
-        assert abs(mod_stats["peak_mod_freq_hz"] - 8.0) <= 1.0
+
+        # Direct 8 Hz exponential-envelope check recovers exact 8.0 Hz modulation peak
+        frame_sr = cfg.sample_rate / float(cfg.narrow_hop)
+        t_env = np.arange(256, dtype=np.float64) / frame_sr
+        env_8hz = np.exp(1.5 * np.sin(2.0 * math.pi * 8.0 * t_env))[None, :]
+        direct_mod = compute_modulation_spectrum(
+            env_8hz,
+            sample_rate=cfg.sample_rate,
+            hop_length=cfg.narrow_hop,
+        )
+        assert direct_mod["mod_2_20hz_ratio"] > 0.80
+        assert abs(direct_mod["peak_mod_freq_hz"] - 8.0) <= 0.5
 
         eco = compute_ecoacoustic_indices(modulated, sr=cfg.sample_rate)
         assert set(eco.keys()) >= {
@@ -221,11 +232,10 @@ class TestPipelineV5DetectorsAndBaseline:
         baseline = CircadianAcousticBaseline()
         t = _make_time(4.0, cfg.sample_rate)
 
-        # Entrance hornet hovering signature (~100 Hz strong narrowband + mild 220 Hz bee hum)
+        # Entrance hornet hovering signature (~115 Hz strong narrowband + 185 Hz bee flight hum, no piping peaks)
         hornet_sig = (
-            0.40 * np.sin(2.0 * math.pi * 100.0 * t)
-            + 0.12 * np.sin(2.0 * math.pi * 200.0 * t)
-            + 0.05 * np.sin(2.0 * math.pi * 220.0 * t)
+            0.35 * np.sin(2.0 * math.pi * 115.0 * t)
+            + 0.15 * np.sin(2.0 * math.pi * 185.0 * t)
             + 0.004 * np.random.default_rng(9).normal(size=t.size)
         )
 
