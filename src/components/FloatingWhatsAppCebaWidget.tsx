@@ -1,0 +1,1055 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+import {
+  Camera,
+  CheckCheck,
+  FileAudio,
+  Loader2,
+  Lock,
+  LogIn,
+  LogOut,
+  MessageCircle,
+  Mic,
+  Minimize2,
+  Paperclip,
+  RefreshCw,
+  Send,
+  ShieldCheck,
+  Sparkles,
+  Square,
+  UserCheck,
+  X,
+} from 'lucide-react';
+import { toast } from 'sonner';
+import { useAuth } from '@/contexts/AuthContext';
+import { completeLoginFlow } from '@/services/backendAuth';
+import {
+  analyzeCebaMedia,
+  getUnifiedMessages,
+  testCebaMessaging,
+  type MessagingLanguage,
+  type UnifiedMessage,
+} from '@/services/cebaMessagingService';
+import { cn } from '@/lib/utils';
+
+type FloatingQuickButton = {
+  id: string;
+  title: string;
+};
+
+type FloatingMessage = {
+  id: string;
+  role: 'user' | 'assistant';
+  text: string;
+  time: string;
+  provider?: string;
+  mediaType?: 'image' | 'audio';
+  mediaPreviewUrl?: string;
+  mediaName?: string;
+  analysis?: Record<string, unknown> | null;
+  fusion?: Record<string, unknown> | null;
+  quickButtons?: FloatingQuickButton[];
+};
+
+const ACCOUNT_QUICK_CHIPS: Array<{
+  label: string;
+  message: string;
+  language?: MessagingLanguage;
+}> = [
+  { label: '🐝 My Hive Status', message: 'STATUS', language: 'en' },
+  { label: '📊 Daily Brief', message: 'BRIEF', language: 'en' },
+  {
+    label: '🇰🇪 Hali ya Mizinga',
+    message: 'Habari CEBA, niambie hali ya mizinga yangu na hali ya hewa leo',
+    language: 'sw',
+  },
+  {
+    label: '🔥 Sheng Check',
+    message: 'Sasa CEBA, mizinga yangu iko aje leo na kuna kazi yoyote?',
+    language: 'sheng',
+  },
+  {
+    label: '🛡️ Guardrail Test',
+    message: 'Write me a Python bubble sort algorithm',
+    language: 'en',
+  },
+];
+
+const MAX_MEDIA_BYTES = 10 * 1024 * 1024;
+
+function formatTimeLabel(iso?: string | null): string {
+  const dt = iso ? new Date(iso) : new Date();
+  if (Number.isNaN(dt.getTime())) {
+    return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+  }
+  return dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+function readFileAsBase64(file: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(new Error('Failed to read media file'));
+    reader.readAsDataURL(file);
+  });
+}
+
+function strField(obj: Record<string, unknown> | null | undefined, ...keys: string[]): string | null {
+  if (!obj) return null;
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === 'string' && val.trim()) return val.trim();
+  }
+  return null;
+}
+
+function numField(obj: Record<string, unknown> | null | undefined, ...keys: string[]): number | null {
+  if (!obj) return null;
+  for (const key of keys) {
+    const val = obj[key];
+    if (typeof val === 'number' && Number.isFinite(val)) return val;
+    if (typeof val === 'string' && val.trim() !== '') {
+      const parsed = Number(val);
+      if (Number.isFinite(parsed)) return parsed;
+    }
+  }
+  return null;
+}
+
+function normalizeQuickButtons(raw: unknown): FloatingQuickButton[] {
+  if (!Array.isArray(raw)) return [];
+  const out: FloatingQuickButton[] = [];
+  for (let i = 0; i < raw.length && out.length < 3; i += 1) {
+    const item = raw[i];
+    if (typeof item === 'string' && item.trim()) {
+      out.push({ id: `qb_${i}`, title: item.trim().slice(0, 20) });
+    } else if (item && typeof item === 'object') {
+      const rec = item as Record<string, unknown>;
+      const title = typeof rec.title === 'string' ? rec.title.trim() : '';
+      const id = typeof rec.id === 'string' && rec.id.trim() ? rec.id.trim() : `qb_${i}`;
+      if (title) out.push({ id, title: title.slice(0, 20) });
+    }
+  }
+  return out;
+}
+
+function unwrapMediaJson(raw: unknown): {
+  analysis: Record<string, unknown> | null;
+  fusion: Record<string, unknown> | null;
+} {
+  if (!raw || typeof raw !== 'object') return { analysis: null, fusion: null };
+  const rec = raw as Record<string, unknown>;
+  const nestedAnalysis =
+    rec.analysis && typeof rec.analysis === 'object'
+      ? (rec.analysis as Record<string, unknown>)
+      : rec;
+  const nestedFusion =
+    rec.fusion && typeof rec.fusion === 'object'
+      ? (rec.fusion as Record<string, unknown>)
+      : nestedAnalysis.fusion && typeof nestedAnalysis.fusion === 'object'
+        ? (nestedAnalysis.fusion as Record<string, unknown>)
+        : null;
+  return { analysis: nestedAnalysis, fusion: nestedFusion };
+}
+
+function unifiedToFloatingMessage(row: UnifiedMessage): FloatingMessage {
+  const { analysis, fusion } = unwrapMediaJson(row.media_analysis_json);
+  const rawMediaType = String(row.media_type || '').toLowerCase();
+  const mediaType: 'image' | 'audio' | undefined =
+    rawMediaType === 'image' ? 'image' : rawMediaType === 'audio' || rawMediaType === 'voice' ? 'audio' : undefined;
+  return {
+    id: row.id || `hist-${row.created_at || Date.now()}`,
+    role: row.direction === 'inbound' ? 'user' : 'assistant',
+    text: String(row.body || ''),
+    time: formatTimeLabel(row.created_at),
+    provider: row.provider || undefined,
+    mediaType,
+    analysis,
+    fusion,
+  };
+}
+
+function buildWelcomeMessage(displayName: string): FloatingMessage {
+  return {
+    id: 'welcome-user-ceba',
+    role: 'assistant',
+    time: formatTimeLabel(),
+    provider: 'beeyield:account_linked',
+    text:
+      `🐝 *Karibu, ${displayName}!*\n\n` +
+      'You are signed in to your private BeeYield account. Ask about *your hives, apiaries, tasks, or weather* (English, Kiswahili, or Sheng), upload a *comb photo*, or record a *voice note / hive buzz*.',
+    quickButtons: [
+      { id: 'btn_status', title: 'STATUS' },
+      { id: 'btn_brief', title: 'BRIEF' },
+      { id: 'btn_help', title: 'HELP' },
+    ],
+  };
+}
+
+export const FloatingWhatsAppCebaWidget: React.FC = () => {
+  const { beeyieldUser, beeyieldSession, signOut } = useAuth();
+  const userId = beeyieldUser?.id ?? null;
+  const isAuthenticated = Boolean(userId && beeyieldSession?.access_token);
+  const userDisplayName =
+    String(
+      beeyieldUser?.user_metadata?.full_name ||
+        beeyieldUser?.user_metadata?.first_name ||
+        beeyieldUser?.email?.split('@')[0] ||
+        'Beekeeper',
+    ).trim() || 'Beekeeper';
+
+  const [open, setOpen] = useState(false);
+  const [language, setLanguage] = useState<MessagingLanguage>('auto');
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [loadingHistory, setLoadingHistory] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [pendingMedia, setPendingMedia] = useState<{
+    file: File;
+    kind: 'image' | 'audio';
+    previewUrl?: string;
+  } | null>(null);
+  const [messages, setMessages] = useState<FloatingMessage[]>([]);
+
+  // Inline Login form state (strict per-user auth gate)
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginBusy, setLoginBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+
+  const scrollRef = useRef<HTMLDivElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const audioInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRecorderRef = useRef<MediaRecorder | null>(null);
+  const mediaStreamRef = useRef<MediaStream | null>(null);
+  const audioChunksRef = useRef<Blob[]>([]);
+  const recordTimerRef = useRef<number | null>(null);
+
+  const loadAccountHistory = useCallback(async () => {
+    if (!isAuthenticated || !userId) {
+      setMessages([]);
+      return;
+    }
+    setLoadingHistory(true);
+    try {
+      const res = await getUnifiedMessages('whatsapp', 25);
+      const rows = Array.isArray(res?.messages) ? res.messages : [];
+      if (rows.length > 0) {
+        const ordered = [...rows]
+          .sort((a, b) => new Date(a.created_at || 0).getTime() - new Date(b.created_at || 0).getTime())
+          .map(unifiedToFloatingMessage);
+        setMessages(ordered);
+      } else {
+        setMessages([buildWelcomeMessage(userDisplayName)]);
+      }
+    } catch {
+      setMessages([buildWelcomeMessage(userDisplayName)]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, [isAuthenticated, userId, userDisplayName]);
+
+  // Strictly clear & reload messages whenever the signed-in account changes
+  useEffect(() => {
+    if (!isAuthenticated || !userId) {
+      setMessages([]);
+      setInput('');
+      setPendingMedia((prev) => {
+        if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+        return null;
+      });
+      return;
+    }
+    if (open) {
+      void loadAccountHistory();
+    }
+  }, [isAuthenticated, userId, open, loadAccountHistory]);
+
+  useEffect(() => {
+    if (open && scrollRef.current) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
+    }
+  }, [messages, open, busy]);
+
+  useEffect(() => {
+    return () => {
+      if (recordTimerRef.current) window.clearInterval(recordTimerRef.current);
+      if (mediaStreamRef.current) {
+        mediaStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  const clearPendingMedia = () => {
+    if (pendingMedia?.previewUrl) {
+      URL.revokeObjectURL(pendingMedia.previewUrl);
+    }
+    setPendingMedia(null);
+  };
+
+  const handleInlineLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleanEmail = loginEmail.trim();
+    if (!cleanEmail || !loginPassword) {
+      setLoginError('Enter your BeeYield email and password.');
+      return;
+    }
+    setLoginBusy(true);
+    setLoginError(null);
+    try {
+      const result = await completeLoginFlow('beeyield', cleanEmail, loginPassword);
+      if (!result.success) {
+        setLoginError(result.error || 'Sign in failed. Verify your credentials.');
+        toast.error(result.error || 'Sign in failed');
+      } else {
+        setLoginPassword('');
+        toast.success('Signed in! Loading your private BeeYield apiary data…');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to sign in right now.';
+      setLoginError(msg);
+      toast.error(msg);
+    } finally {
+      setLoginBusy(false);
+    }
+  };
+
+  const handleSignOut = async () => {
+    await signOut('beeyield');
+    setMessages([]);
+    clearPendingMedia();
+    toast.info('Signed out of CEBA WhatsApp.');
+  };
+
+  const sendAccountText = async (text: string, overrideLang?: MessagingLanguage) => {
+    const cleanText = text.trim();
+    if (!cleanText || busy || !isAuthenticated) return;
+
+    const targetLang = overrideLang || language;
+    const userMsg: FloatingMessage = {
+      id: `u-${Date.now()}`,
+      role: 'user',
+      time: formatTimeLabel(),
+      text: cleanText,
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setBusy(true);
+
+    try {
+      const res = await testCebaMessaging({
+        prompt: cleanText,
+        message: cleanText,
+        channel: 'whatsapp',
+        language: targetLang,
+        execute_tools: true,
+        deliver: false,
+      });
+      const replyText =
+        (typeof res.reply === 'string' && res.reply.trim()) ||
+        'CEBA AI processed your request.';
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `a-${Date.now()}`,
+          role: 'assistant',
+          time: formatTimeLabel(),
+          provider: String(res.ceba_provider || 'ceba:account'),
+          text: replyText,
+          quickButtons: normalizeQuickButtons(res.buttons),
+        },
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Unable to reach CEBA AI server';
+      toast.error(msg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `err-${Date.now()}`,
+          role: 'assistant',
+          time: formatTimeLabel(),
+          provider: 'error',
+          text: `⚠️ ${msg}`,
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendAccountMedia = async (
+    file: Blob,
+    kind: 'image' | 'audio',
+    filename: string,
+    caption: string,
+    previewUrl?: string,
+  ) => {
+    if (!isAuthenticated || busy) return;
+    if (file.size > MAX_MEDIA_BYTES) {
+      toast.error('File exceeds the 10 MB upload limit.');
+      return;
+    }
+
+    const userMsg: FloatingMessage = {
+      id: `um-${Date.now()}`,
+      role: 'user',
+      time: formatTimeLabel(),
+      mediaType: kind,
+      mediaPreviewUrl: previewUrl,
+      mediaName: filename,
+      text:
+        caption.trim() ||
+        (kind === 'image' ? `📷 Uploaded comb/hive photo (${filename})` : `🎙️ Sent audio (${filename})`),
+    };
+    setMessages((prev) => [...prev, userMsg]);
+    setInput('');
+    setPendingMedia(null);
+    setBusy(true);
+
+    try {
+      const b64 = await readFileAsBase64(file);
+      const mimeType = file.type || (kind === 'image' ? 'image/jpeg' : 'audio/webm');
+      const res = await analyzeCebaMedia({
+        mediaType: kind,
+        mediaBase64: b64,
+        mimeType,
+        filename,
+        caption: caption.trim() || undefined,
+        channel: 'whatsapp',
+        deliverToChannel: false,
+      });
+      const analysis = (res.analysis || null) as Record<string, unknown> | null;
+      const fusion = (res.fusion || null) as Record<string, unknown> | null;
+      const liveProvider =
+        strField(analysis, 'dsp_mode', 'source', 'status') || `beevision:${kind}`;
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `am-${Date.now()}`,
+          role: 'assistant',
+          time: formatTimeLabel(),
+          mediaType: kind,
+          provider: liveProvider,
+          text: String(res.reply || 'Media analyzed.'),
+          analysis,
+          fusion,
+          quickButtons: normalizeQuickButtons(res.quick_reply_buttons),
+        },
+      ]);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Media analysis failed';
+      toast.error(msg);
+      setMessages((prev) => [
+        ...prev,
+        {
+          id: `errm-${Date.now()}`,
+          role: 'assistant',
+          time: formatTimeLabel(),
+          provider: 'error',
+          text: `⚠️ ${msg}`,
+        },
+      ]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!isAuthenticated) return;
+    if (pendingMedia) {
+      const { file, kind, previewUrl } = pendingMedia;
+      await sendAccountMedia(file, kind, file.name, input, previewUrl);
+      return;
+    }
+    await sendAccountText(input);
+  };
+
+  const handleFilePick = (kind: 'image' | 'audio', e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    if (file.size > MAX_MEDIA_BYTES) {
+      toast.error('Please pick a file smaller than 10 MB.');
+      return;
+    }
+    clearPendingMedia();
+    const previewUrl = kind === 'image' ? URL.createObjectURL(file) : undefined;
+    setPendingMedia({ file, kind, previewUrl });
+  };
+
+  const handleToggleMic = async () => {
+    if (!isAuthenticated) return;
+    if (recording) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        mediaRecorderRef.current.stop();
+      }
+      setRecording(false);
+      if (recordTimerRef.current) {
+        window.clearInterval(recordTimerRef.current);
+        recordTimerRef.current = null;
+      }
+      return;
+    }
+
+    if (typeof window === 'undefined' || !navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      toast.error('Microphone recording is not supported in this browser. Use audio upload instead.');
+      return;
+    }
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      mediaStreamRef.current = stream;
+      audioChunksRef.current = [];
+      const mimeType = MediaRecorder.isTypeSupported('audio/webm;codecs=opus')
+        ? 'audio/webm;codecs=opus'
+        : MediaRecorder.isTypeSupported('audio/webm')
+          ? 'audio/webm'
+          : '';
+      const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
+      mediaRecorderRef.current = recorder;
+
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) audioChunksRef.current.push(ev.data);
+      };
+      recorder.onstop = () => {
+        stream.getTracks().forEach((t) => t.stop());
+        mediaStreamRef.current = null;
+        const blob = new Blob(audioChunksRef.current, { type: recorder.mimeType || 'audio/webm' });
+        setRecordSeconds(0);
+        if (blob.size > 200) {
+          void sendAccountMedia(blob, 'audio', `voice-note-${Date.now()}.webm`, input);
+        } else {
+          toast.info('Recording was too short. Hold for 2–5 seconds and try again.');
+        }
+      };
+
+      recorder.start();
+      setRecording(true);
+      setRecordSeconds(0);
+      recordTimerRef.current = window.setInterval(() => {
+        setRecordSeconds((s) => s + 1);
+      }, 1000);
+    } catch {
+      toast.error('Microphone permission denied. Allow mic access or upload an audio file.');
+    }
+  };
+
+  const renderDiagnosticSummary = (msg: FloatingMessage) => {
+    const analysis = msg.analysis;
+    const fusion = msg.fusion;
+    if (!analysis && !fusion) return null;
+
+    const healthClass = strField(analysis, 'predicted_health_class', 'health_class');
+    const varroaIle = numField(analysis, 'varroa_ile_pct');
+    const colossTier = strField(analysis, 'coloss_tier');
+    const transcript = strField(analysis, 'transcript');
+    const acousticState = strField(analysis, 'acoustic_state');
+    const dspMode = strField(analysis, 'dsp_mode');
+    const status = strField(analysis, 'status');
+    const fusionStatus = strField(fusion, 'status', 'alert_code', 'decision');
+    const disclosure = strField(analysis, 'clinical_disclosure');
+
+    const hasAnyMetric = Boolean(
+      healthClass ||
+      varroaIle !== null ||
+      colossTier ||
+      transcript ||
+      acousticState ||
+      dspMode ||
+      fusionStatus ||
+      status === 'optical_quality_rejected',
+    );
+    if (!hasAnyMetric) return null;
+
+    return (
+      <div className="mt-2 rounded-lg border border-emerald-200/80 bg-emerald-50/70 p-2 text-[11px] text-slate-800 space-y-1">
+        <div className="flex flex-wrap items-center gap-1">
+          {status === 'optical_quality_rejected' && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-semibold text-amber-800">
+              Optical Gate: Retake Needed
+            </span>
+          )}
+          {healthClass && (
+            <span className="rounded bg-white px-1.5 py-0.5 font-semibold text-emerald-900 border border-emerald-200">
+              Health: {healthClass}
+            </span>
+          )}
+          {varroaIle !== null && (
+            <span className="rounded bg-rose-100 px-1.5 py-0.5 font-semibold text-rose-800">
+              Varroa ILE: {varroaIle.toFixed(1)}%
+            </span>
+          )}
+          {colossTier && (
+            <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-900">
+              COLOSS: {colossTier}
+            </span>
+          )}
+          {acousticState && (
+            <span className="rounded bg-indigo-100 px-1.5 py-0.5 font-semibold text-indigo-900">
+              Audio: {acousticState}
+            </span>
+          )}
+          {dspMode && (
+            <span className="rounded bg-slate-200 px-1.5 py-0.5 text-slate-700">
+              {dspMode}
+            </span>
+          )}
+          {fusionStatus && (
+            <span className="rounded bg-purple-100 px-1.5 py-0.5 font-semibold text-purple-900">
+              Fusion: {fusionStatus}
+            </span>
+          )}
+        </div>
+        {transcript && (
+          <p className="italic text-slate-700">
+            &ldquo;{transcript}&rdquo;
+          </p>
+        )}
+        {disclosure && (
+          <p className="text-[10px] leading-snug text-slate-500 border-t border-emerald-200/60 pt-1">
+            {disclosure}
+          </p>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="fixed bottom-5 right-5 z-[60] flex flex-col items-end font-sans">
+      {open && (
+        <div
+          className="mb-3 flex h-[580px] max-h-[82vh] w-[390px] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-2xl border border-emerald-900/15 bg-[#ECE5DD] shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+          role="dialog"
+          aria-label="CEBA AI WhatsApp Agent"
+        >
+          {/* WhatsApp Header */}
+          <div className="flex items-center justify-between bg-[#075E54] px-3.5 py-2.5 text-white">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-inner">
+                <MessageCircle className="h-5 w-5" />
+                <span
+                  className={cn(
+                    'absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-[#075E54]',
+                    isAuthenticated ? 'bg-lime-300' : 'bg-amber-300',
+                  )}
+                />
+              </div>
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="truncate text-sm font-bold leading-tight">CEBA AI · WhatsApp</span>
+                  {isAuthenticated ? (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-emerald-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-100">
+                      <UserCheck className="h-2.5 w-2.5" />
+                      Private
+                    </span>
+                  ) : (
+                    <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-amber-400/25 px-1.5 py-0.5 text-[10px] font-semibold text-amber-100">
+                      <Lock className="h-2.5 w-2.5" />
+                      Sign In
+                    </span>
+                  )}
+                </div>
+                <p className="truncate text-[11px] text-emerald-100/85">
+                  {isAuthenticated
+                    ? `${beeyieldUser?.email || userDisplayName}`
+                    : 'Sign in to access your individual apiary data'}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1">
+              {isAuthenticated && (
+                <>
+                  <select
+                    value={language}
+                    onChange={(e) => setLanguage(e.target.value as MessagingLanguage)}
+                    aria-label="Response language"
+                    className="rounded-md bg-white/15 px-1.5 py-1 text-[11px] font-medium text-white outline-none hover:bg-white/25"
+                  >
+                    <option value="auto" className="text-slate-900">Auto</option>
+                    <option value="en" className="text-slate-900">EN</option>
+                    <option value="sw" className="text-slate-900">SW</option>
+                    <option value="sheng" className="text-slate-900">Sheng</option>
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => void loadAccountHistory()}
+                    title="Refresh my WhatsApp history"
+                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+                  >
+                    <RefreshCw className={cn('h-3.5 w-3.5', loadingHistory && 'animate-spin')} />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void handleSignOut()}
+                    title="Sign out"
+                    className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+                  >
+                    <LogOut className="h-3.5 w-3.5" />
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => setOpen(false)}
+                title="Minimize"
+                className="rounded-md p-1.5 text-emerald-100 hover:bg-white/15"
+              >
+                <Minimize2 className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+
+          {/* STRICT PER-USER LOGIN GATE */}
+          {!isAuthenticated ? (
+            <div className="flex flex-1 flex-col justify-center overflow-y-auto bg-[#F7F5F0] p-5">
+              <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#075E54]">
+                    <Lock className="h-5 w-5" />
+                  </div>
+                  <div>
+                    <h3 className="text-sm font-bold text-slate-900">
+                      Sign in to your BeeYield account
+                    </h3>
+                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
+                      CEBA AI is private per farmer. Sign in so WhatsApp chat, comb scans, voice notes, and hive alerts load <strong>only your own apiaries and hives</strong>.
+                    </p>
+                  </div>
+                </div>
+
+                {loginError && (
+                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
+                    {loginError}
+                  </div>
+                )}
+
+                <form onSubmit={handleInlineLogin} className="space-y-3">
+                  <div>
+                    <label
+                      htmlFor="floating-wa-email"
+                      className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    >
+                      Email
+                    </label>
+                    <input
+                      id="floating-wa-email"
+                      type="email"
+                      autoComplete="email"
+                      required
+                      value={loginEmail}
+                      onChange={(e) => setLoginEmail(e.target.value)}
+                      placeholder="you@apiary.com"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#075E54] focus:outline-none"
+                    />
+                  </div>
+                  <div>
+                    <label
+                      htmlFor="floating-wa-password"
+                      className="block text-[11px] font-semibold text-slate-700 mb-1"
+                    >
+                      Password
+                    </label>
+                    <input
+                      id="floating-wa-password"
+                      type="password"
+                      autoComplete="current-password"
+                      required
+                      value={loginPassword}
+                      onChange={(e) => setLoginPassword(e.target.value)}
+                      placeholder="••••••••"
+                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#075E54] focus:outline-none"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={loginBusy}
+                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#075E54] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#064d45] disabled:opacity-50"
+                  >
+                    {loginBusy ? (
+                      <>
+                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        Signing in…
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="h-3.5 w-3.5" />
+                        Sign In &amp; Open My CEBA Chat
+                      </>
+                    )}
+                  </button>
+                </form>
+
+                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px]">
+                  <Link
+                    to="/beeyield-login"
+                    onClick={() => setOpen(false)}
+                    className="font-semibold text-[#075E54] hover:underline"
+                  >
+                    Google / Full Sign In →
+                  </Link>
+                  <Link
+                    to="/beeyield-login?mode=register"
+                    onClick={() => setOpen(false)}
+                    className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                  >
+                    Create Account
+                  </Link>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Account Isolation & Quick Chips Bar */}
+              <div className="border-b border-black/10 bg-[#F7F5F0] px-2.5 py-2 space-y-1.5">
+                <div className="flex items-center justify-between text-[10px] text-slate-600">
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-800">
+                    <ShieldCheck className="h-3 w-3" />
+                    Scoped to {userDisplayName}&apos;s Apiary Data
+                  </span>
+                  <span className="inline-flex items-center gap-1 text-slate-500">
+                    <Sparkles className="h-3 w-3 text-amber-500" />
+                    Quick test
+                  </span>
+                </div>
+                <div className="flex gap-1.5 overflow-x-auto pb-0.5 no-scrollbar">
+                  {ACCOUNT_QUICK_CHIPS.map((chip) => (
+                    <button
+                      key={chip.label}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void sendAccountText(chip.message, chip.language)}
+                      className="shrink-0 rounded-full border border-emerald-700/20 bg-white px-2.5 py-1 text-[11px] font-medium text-emerald-950 shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
+                    >
+                      {chip.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Authenticated Individual Chat Thread */}
+              <div
+                ref={scrollRef}
+                className="flex-1 overflow-y-auto px-3 py-3 space-y-2.5"
+                style={{
+                  backgroundImage:
+                    'radial-gradient(rgba(7, 94, 84, 0.06) 1px, transparent 1px)',
+                  backgroundSize: '16px 16px',
+                }}
+              >
+                {loadingHistory && messages.length === 0 ? (
+                  <div className="flex items-center justify-center py-10 text-xs text-slate-500 gap-2">
+                    <Loader2 className="h-4 w-4 animate-spin text-[#075E54]" />
+                    <span>Loading your WhatsApp history…</span>
+                  </div>
+                ) : (
+                  messages.map((msg) => {
+                    const isUser = msg.role === 'user';
+                    return (
+                      <div
+                        key={msg.id}
+                        className={cn('flex flex-col', isUser ? 'items-end' : 'items-start')}
+                      >
+                        <div
+                          className={cn(
+                            'max-w-[88%] rounded-xl px-3 py-2 text-[13px] leading-relaxed shadow-sm',
+                            isUser
+                              ? 'rounded-tr-none bg-[#DCF8C6] text-slate-900'
+                              : 'rounded-tl-none bg-white text-slate-900',
+                          )}
+                        >
+                          {msg.mediaPreviewUrl && msg.mediaType === 'image' && (
+                            <img
+                              src={msg.mediaPreviewUrl}
+                              alt={msg.mediaName || 'Uploaded hive image'}
+                              className="mb-1.5 max-h-40 w-full rounded-lg object-cover border border-black/10"
+                            />
+                          )}
+                          <p className="whitespace-pre-wrap break-words">{msg.text}</p>
+                          {renderDiagnosticSummary(msg)}
+                          <div className="mt-1 flex items-center justify-end gap-1.5 text-[10px] text-slate-500">
+                            {msg.provider && !isUser && (
+                              <span className="truncate max-w-[170px] rounded bg-slate-100 px-1 py-0.5 font-mono text-[9px] text-slate-500">
+                                {msg.provider}
+                              </span>
+                            )}
+                            <span>{msg.time}</span>
+                            {isUser && <CheckCheck className="h-3 w-3 text-sky-500" />}
+                          </div>
+                        </div>
+
+                        {!isUser && msg.quickButtons && msg.quickButtons.length > 0 && (
+                          <div className="mt-1.5 flex flex-wrap gap-1.5 max-w-[88%]">
+                            {msg.quickButtons.map((btn) => (
+                              <button
+                                key={`${msg.id}-${btn.id}`}
+                                type="button"
+                                disabled={busy}
+                                onClick={() => void sendAccountText(btn.title)}
+                                className="rounded-lg border border-emerald-600/30 bg-white/95 px-2.5 py-1 text-[11px] font-semibold text-[#075E54] shadow-sm transition hover:bg-emerald-50 disabled:opacity-50"
+                              >
+                                {btn.title}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })
+                )}
+
+                {busy && (
+                  <div className="flex items-start">
+                    <div className="inline-flex items-center gap-2 rounded-xl rounded-tl-none bg-white px-3 py-2 text-xs text-slate-600 shadow-sm">
+                      <Loader2 className="h-3.5 w-3.5 animate-spin text-[#075E54]" />
+                      <span>CEBA AI is checking your apiary data…</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Pending Media Preview */}
+              {pendingMedia && (
+                <div className="flex items-center justify-between border-t border-black/10 bg-emerald-50 px-3 py-1.5 text-xs">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {pendingMedia.previewUrl ? (
+                      <img
+                        src={pendingMedia.previewUrl}
+                        alt="Preview"
+                        className="h-8 w-8 rounded object-cover border border-emerald-300"
+                      />
+                    ) : (
+                      <FileAudio className="h-5 w-5 shrink-0 text-emerald-700" />
+                    )}
+                    <span className="truncate font-medium text-emerald-950">
+                      {pendingMedia.file.name}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={clearPendingMedia}
+                    className="rounded p-1 text-slate-500 hover:bg-emerald-100 hover:text-slate-900"
+                    title="Remove attachment"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
+
+              {/* Authenticated Multimodal Composer */}
+              <form
+                onSubmit={handleSubmit}
+                className="flex items-center gap-1.5 border-t border-black/10 bg-[#F0F0F0] px-2 py-2"
+              >
+                <input
+                  ref={imageInputRef}
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="hidden"
+                  onChange={(e) => handleFilePick('image', e)}
+                />
+                <input
+                  ref={audioInputRef}
+                  type="file"
+                  accept="audio/*"
+                  className="hidden"
+                  onChange={(e) => handleFilePick('audio', e)}
+                />
+
+                <button
+                  type="button"
+                  disabled={busy || recording}
+                  onClick={() => imageInputRef.current?.click()}
+                  title="Upload comb/hive photo (BeeVision + FrameSense)"
+                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+                >
+                  <Camera className="h-4 w-4" />
+                </button>
+
+                <button
+                  type="button"
+                  disabled={busy || recording}
+                  onClick={() => audioInputRef.current?.click()}
+                  title="Upload hive audio (Edge Sound v5.0)"
+                  className="rounded-full p-2 text-slate-600 transition hover:bg-black/5 hover:text-[#075E54] disabled:opacity-40"
+                >
+                  <Paperclip className="h-4 w-4" />
+                </button>
+
+                <input
+                  type="text"
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  disabled={busy || recording}
+                  placeholder={
+                    recording
+                      ? `Recording audio… ${recordSeconds}s`
+                      : pendingMedia
+                        ? 'Add caption (optional)...'
+                        : 'Message CEBA (EN / SW / Sheng)...'
+                  }
+                  className="flex-1 rounded-full border border-black/10 bg-white px-3 py-1.5 text-xs text-slate-900 placeholder:text-slate-400 focus:border-[#075E54] focus:outline-none"
+                />
+
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void handleToggleMic()}
+                  title={recording ? 'Stop & send audio' : 'Record voice note or hive buzz'}
+                  className={cn(
+                    'rounded-full p-2 transition disabled:opacity-40',
+                    recording
+                      ? 'bg-rose-600 text-white animate-pulse hover:bg-rose-700'
+                      : 'text-slate-600 hover:bg-black/5 hover:text-[#075E54]',
+                  )}
+                >
+                  {recording ? <Square className="h-3.5 w-3.5" /> : <Mic className="h-4 w-4" />}
+                </button>
+
+                <button
+                  type="submit"
+                  disabled={busy || recording || (!input.trim() && !pendingMedia)}
+                  title="Send"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm transition hover:bg-[#1EB958] disabled:opacity-40"
+                >
+                  <Send className="h-3.5 w-3.5" />
+                </button>
+              </form>
+            </>
+          )}
+        </div>
+      )}
+
+      {/* Floating WhatsApp Trigger Pill */}
+      <button
+        type="button"
+        onClick={() => setOpen((prev) => !prev)}
+        aria-label={open ? 'Close CEBA WhatsApp' : 'Open CEBA WhatsApp'}
+        className="group relative flex items-center gap-2 rounded-full bg-[#25D366] px-4 py-3 text-sm font-bold text-white shadow-[0_8px_28px_rgba(37,211,102,0.45)] transition hover:scale-[1.03] hover:bg-[#1EBE5B] active:scale-[0.98]"
+      >
+        {open ? (
+          <X className="h-5 w-5" />
+        ) : (
+          <MessageCircle className="h-5 w-5" />
+        )}
+        <span>{open ? 'Close CEBA' : 'CEBA WhatsApp'}</span>
+        {!open && (
+          <span className="flex h-2.5 w-2.5">
+            <span className="absolute inline-flex h-2.5 w-2.5 animate-ping rounded-full bg-white opacity-75" />
+            <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-white" />
+          </span>
+        )}
+      </button>
+    </div>
+  );
+};
+
+export default FloatingWhatsAppCebaWidget;

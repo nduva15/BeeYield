@@ -160,6 +160,7 @@ const SharedRun = lazy(() => retryLazyImport(() => import('@/pages/SharedRun')))
 const OAuthConsent = lazy(() => retryLazyImport(() => import('@/pages/OAuthConsent')))
 const Auth = lazy(() => retryLazyImport(() => import('@/pages/Auth')))
 const WhatsAppOnboarding = lazy(() => retryLazyImport(() => import('@/pages/WhatsAppOnboarding')))
+const FloatingWhatsAppCebaWidget = lazy(() => retryLazyImport(() => import('@/components/FloatingWhatsAppCebaWidget')))
 
 import { PageLoader } from './components/PageLoader'
 
@@ -227,6 +228,9 @@ root.render(
                                             <Toaster />
                                             <Sonner />
                                             <ScrollToTop />
+                                            <Suspense fallback={null}>
+                                                <FloatingWhatsAppCebaWidget />
+                                            </Suspense>
                                             <Layout>
                                                 <Suspense fallback={<PageLoader />}>
                                                     <Routes>
