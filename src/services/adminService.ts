@@ -3,7 +3,7 @@ import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
 // Prioritize CEBA client for admin operations, fallback to shop if not available (though unlikely)
 const supabase = supabaseCEBA || supabaseShop;
 // Dedicated BeeYield client for direct fallback queries on BeeYield directory & operations tables
-const beeyieldSupabase = supabaseBeeYield || supabaseCEBA || supabaseShop;
+const beeyieldSupabase = supabaseCEBA || supabaseBeeYield || supabaseShop;
 import { apiGet, apiPost, apiPut, apiDelete } from './api';
 
 function extractMissingColumn(err: any): string | null {
