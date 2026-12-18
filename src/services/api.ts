@@ -1,4 +1,5 @@
 import { supabaseShop, supabaseBeeYield, supabaseCEBA } from '@/lib/supabase';
+import { PRIVATE_ADMIN_PATH } from '@/config/constants';
 
 const RAW_API_URL = import.meta.env.VITE_API_URL || (import.meta.env.PROD ? "/api/v1" : "http://localhost:8000");
 const RAW_RUST_API_URL = import.meta.env.VITE_RUST_API_URL || (import.meta.env.PROD ? "/api/v1" : "http://localhost:9091");
@@ -25,17 +26,38 @@ const PUBLIC_API_PATH_PREFIXES = [
 ];
 
 /**
- * Get the active Supabase client based on URL path
+ * Get the active Supabase client based on endpoint and URL path
  */
-function getActiveClient() {
-    if (typeof window === 'undefined') return supabaseShop;
-    const path = window.location.pathname;
-    // Special handling for admin/ceba paths
-    if (path.includes('/ceba') || path.includes('/admin') || path.startsWith('/admin')) {
-        return supabaseCEBA || supabaseShop;
+function isAdminEndpointPath(endpoint?: string): boolean {
+    if (!endpoint) return false;
+    const normalized = normalizeEndpointPath(endpoint).toLowerCase();
+    return normalized.startsWith('/admin') || normalized.startsWith('/api/v1/admin');
+}
+
+function getActiveClient(endpoint?: string) {
+    if (isAdminEndpointPath(endpoint)) {
+        return supabaseCEBA || supabaseBeeYield || supabaseShop;
     }
-    // Special handling for beeyield
-    if (path.includes('beeyield')) {
+    if (typeof window === 'undefined') return supabaseShop;
+    const path = window.location.pathname.toLowerCase();
+    // Special handling for admin/ceba paths (including secret VITE_PRIVATE_ADMIN_PATH)
+    if (
+        (PRIVATE_ADMIN_PATH && path.startsWith(PRIVATE_ADMIN_PATH.toLowerCase())) ||
+        path.includes('/ceba') ||
+        path.includes('/admin') ||
+        path.startsWith('/admin')
+    ) {
+        return supabaseCEBA || supabaseBeeYield || supabaseShop;
+    }
+    // Special handling for beeyield portal routes (parity with AuthContext)
+    if (
+        path.includes('beeyield') ||
+        path.startsWith('/assistant') ||
+        path.startsWith('/bee-calculator') ||
+        path.startsWith('/calculator-suite') ||
+        path.startsWith('/measurements') ||
+        path === '/auth'
+    ) {
         return supabaseBeeYield || supabaseShop;
     }
     return supabaseShop;
@@ -49,8 +71,7 @@ type SessionCacheEntry = {
 
 const sessionCache = new Map<string, SessionCacheEntry>();
 
-function getClientCacheKey() {
-    const activeClient = getActiveClient();
+function getClientCacheKey(activeClient = getActiveClient()) {
     if (activeClient === supabaseBeeYield) return 'beeyield';
     if (activeClient === supabaseCEBA) return 'ceba';
     return 'shop';
@@ -71,12 +92,12 @@ function getSessionCacheEntry(cacheKey: string): SessionCacheEntry {
 
 /**
  * Get authentication headers from Supabase session with caching and concurrency protection
- * CRITICAL: Does NOT fall back to other backends - enforces backend isolation
+ * CRITICAL: Enforces backend isolation across shop, beeyield, and ceba
  */
-export async function getAuthHeaders(): Promise<Record<string, string>> {
-    const activeClient = getActiveClient();
+export async function getAuthHeaders(endpoint?: string): Promise<Record<string, string>> {
+    const activeClient = getActiveClient(endpoint);
     if (!activeClient) return {};
-    const cacheKey = getClientCacheKey();
+    const cacheKey = getClientCacheKey(activeClient);
     const cacheEntry = getSessionCacheEntry(cacheKey);
 
     const now = Date.now();
@@ -96,7 +117,7 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
                 'Authorization': `Bearer ${session.access_token}`,
                 'X-Backend': cacheKey,
             };
-        } catch (e) {
+        } catch {
             // If promise fails, fall through to create a new one
         }
     }
@@ -104,13 +125,19 @@ export async function getAuthHeaders(): Promise<Record<string, string>> {
     // Create a new session fetch promise
     cacheEntry.sessionPromise = (async () => {
         try {
-            // ENFORCED ISOLATION: Only use the active client, never fall back to other backends
+            // ENFORCED ISOLATION: Use the active client; for admin endpoints, allow verified BeeYield session fallback if CEBA is signed out
             const { data: { session } } = await activeClient.auth.getSession();
 
             if (session?.access_token) {
                 cacheEntry.session = session;
                 cacheEntry.lastSessionFetch = Date.now();
                 return session;
+            }
+            if (isAdminEndpointPath(endpoint) && supabaseBeeYield && activeClient !== supabaseBeeYield) {
+                const { data: { session: fallbackSession } } = await supabaseBeeYield.auth.getSession();
+                if (fallbackSession?.access_token) {
+                    return fallbackSession;
+                }
             }
             return null;
         } catch (error) {
@@ -202,7 +229,7 @@ export async function apiRequest<T>(
         url = `${baseUrl}${path}`;
     }
 
-    const authHeaders = isPublicApiEndpoint(endpoint) ? {} : await getAuthHeaders();
+    const authHeaders = isPublicApiEndpoint(endpoint) ? {} : await getAuthHeaders(endpoint);
 
     try {
         const fetchOptions: RequestInit = {
@@ -344,7 +371,7 @@ export async function apiDownload(
 ): Promise<Blob> {
     const baseUrl = getBaseUrl(endpoint);
     const url = endpoint.startsWith('http') ? endpoint : `${baseUrl}${endpoint.startsWith('/') ? endpoint : `/${endpoint}`}`;
-    const authHeaders = await getAuthHeaders();
+    const authHeaders = await getAuthHeaders(endpoint);
 
     const response = await fetch(url, {
         method: "POST", // Most downloads use POST with body data

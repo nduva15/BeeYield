@@ -240,6 +240,49 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         return false;
     };
 
+    const resolveBeeYieldAccess = useCallback(async (uid: string, email?: string | null, metadata?: Record<string, any>): Promise<boolean> => {
+        if (isSoleAdminEmail(email)) return true;
+        if (!supabaseBeeYield) return false;
+
+        try {
+            const { data, error } = await withAuthTimeout(
+                'beeyield access check',
+                (supabaseBeeYield as any)
+                    .from('profiles')
+                    .select('beeyield_access')
+                    .eq('id', uid)
+                    .maybeSingle(),
+                4000,
+            ) as { data: { beeyield_access?: boolean } | null; error: any };
+
+            if (!error && data?.beeyield_access === true) {
+                return true;
+            }
+
+            // Preserve access for existing signed-up users who already own apiaries/hives/beeyield_profiles
+            // (even if the SQL backfill hasn't run yet or the profiles query experienced a transient RLS/network issue)
+            const [apiaryCheck, hiveCheck, bpCheck] = await Promise.allSettled([
+                (supabaseBeeYield as any).from('apiaries').select('id').eq('user_id', uid).limit(1),
+                (supabaseBeeYield as any).from('hives').select('id').eq('user_id', uid).limit(1),
+                (supabaseBeeYield as any).from('beeyield_profiles').select('id').eq('id', uid).limit(1),
+            ]);
+            const ownsOperationalData = [apiaryCheck, hiveCheck, bpCheck].some(
+                (res) => res.status === 'fulfilled' && !res.value?.error && Array.isArray(res.value?.data) && res.value.data.length > 0
+            );
+            if (ownsOperationalData) return true;
+
+            if (error || !data) {
+                const meta = metadata || {};
+                return meta.beeyield_active === true || meta.auth_backend === 'beeyield';
+            }
+            return false;
+        } catch (err) {
+            console.warn('Unable to verify BeeYield workspace access:', err);
+            const meta = metadata || {};
+            return meta.beeyield_active === true || meta.auth_backend === 'beeyield';
+        }
+    }, []);
+
     const fetchBeeYieldAccessForUser = useCallback(async (targetUser: User | null): Promise<boolean> => {
         if (!targetUser) {
             setBeeyieldAccess(null);
@@ -258,28 +301,11 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
 
         setBeeyieldAccessLoading(true);
-        try {
-            const { data, error } = await withAuthTimeout(
-                'beeyield access check',
-                (supabaseBeeYield as any)
-                    .from('profiles')
-                    .select('beeyield_access')
-                    .eq('id', targetUser.id)
-                    .maybeSingle(),
-                4000,
-            ) as { data: { beeyield_access?: boolean } | null; error: any };
-
-            const allowed = !error && data?.beeyield_access === true;
-            setBeeyieldAccess(allowed);
-            setBeeyieldAccessLoading(false);
-            return allowed;
-        } catch (err) {
-            console.warn('Unable to verify BeeYield workspace access:', err);
-            setBeeyieldAccess(false);
-            setBeeyieldAccessLoading(false);
-            return false;
-        }
-    }, []);
+        const allowed = await resolveBeeYieldAccess(targetUser.id, targetUser.email, targetUser.user_metadata);
+        setBeeyieldAccess(allowed);
+        setBeeyieldAccessLoading(false);
+        return allowed;
+    }, [resolveBeeYieldAccess]);
 
     const refreshBeeYieldAccess = useCallback(async () => {
         return fetchBeeYieldAccessForUser(beeyieldUser);
@@ -287,6 +313,7 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
 
     const beeyieldUserId = beeyieldUser?.id ?? null;
     const beeyieldUserEmail = beeyieldUser?.email ?? null;
+    const beeyieldUserMetadata = beeyieldUser?.user_metadata;
 
     useEffect(() => {
         let cancelled = false;
@@ -302,38 +329,16 @@ export const AuthProvider: React.FC<AuthProviderProps> = ({ children }) => {
         }
         setBeeyieldAccessLoading(true);
         void (async () => {
-            if (!supabaseBeeYield) {
-                if (!cancelled) {
-                    setBeeyieldAccess(false);
-                    setBeeyieldAccessLoading(false);
-                }
-                return;
-            }
-            try {
-                const { data, error } = await withAuthTimeout(
-                    'beeyield access check',
-                    (supabaseBeeYield as any)
-                        .from('profiles')
-                        .select('beeyield_access')
-                        .eq('id', beeyieldUserId)
-                        .maybeSingle(),
-                    4000,
-                ) as { data: { beeyield_access?: boolean } | null; error: any };
-                if (!cancelled) {
-                    setBeeyieldAccess(!error && data?.beeyield_access === true);
-                    setBeeyieldAccessLoading(false);
-                }
-            } catch {
-                if (!cancelled) {
-                    setBeeyieldAccess(false);
-                    setBeeyieldAccessLoading(false);
-                }
+            const allowed = await resolveBeeYieldAccess(beeyieldUserId, beeyieldUserEmail, beeyieldUserMetadata);
+            if (!cancelled) {
+                setBeeyieldAccess(allowed);
+                setBeeyieldAccessLoading(false);
             }
         })();
         return () => {
             cancelled = true;
         };
-    }, [beeyieldUserId, beeyieldUserEmail]);
+    }, [beeyieldUserId, beeyieldUserEmail, beeyieldUserMetadata, resolveBeeYieldAccess]);
 
     const requirePlatformMembership = async (client: SupabaseClient, backend: AuthBackend, user: User) => {
         if (backend === 'beeyield') {
