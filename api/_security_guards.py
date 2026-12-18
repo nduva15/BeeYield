@@ -68,7 +68,7 @@ def strict_cors_headers(request: Optional[Request] = None) -> Dict[str, str]:
     return {
         "Access-Control-Allow-Origin": resolved,
         "Access-Control-Allow-Methods": "GET, POST, PUT, PATCH, DELETE, OPTIONS",
-        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-CSRF-Token",
+        "Access-Control-Allow-Headers": "Authorization, Content-Type, X-CSRF-Token, X-Backend",
         "Access-Control-Allow-Credentials": "true",
         "Vary": "Origin",
     }

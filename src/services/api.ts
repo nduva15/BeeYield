@@ -28,15 +28,39 @@ const PUBLIC_API_PATH_PREFIXES = [
 /**
  * Get the active Supabase client based on endpoint and URL path
  */
+const BEEYIELD_API_PREFIXES = [
+    '/whatsapp',
+    '/messaging',
+    '/beeyield',
+    '/ceba',
+    '/satellite',
+    '/kitchen',
+];
+
 function isAdminEndpointPath(endpoint?: string): boolean {
     if (!endpoint) return false;
     const normalized = normalizeEndpointPath(endpoint).toLowerCase();
     return normalized.startsWith('/admin') || normalized.startsWith('/api/v1/admin');
 }
 
+function isBeeYieldEndpointPath(endpoint?: string): boolean {
+    if (!endpoint) return false;
+    const normalized = normalizeEndpointPath(endpoint).toLowerCase();
+    return BEEYIELD_API_PREFIXES.some(
+        (prefix) =>
+            normalized === prefix ||
+            normalized.startsWith(`${prefix}/`) ||
+            normalized === `/api/v1${prefix}` ||
+            normalized.startsWith(`/api/v1${prefix}/`)
+    );
+}
+
 function getActiveClient(endpoint?: string) {
     if (isAdminEndpointPath(endpoint)) {
         return supabaseCEBA || supabaseBeeYield || supabaseShop;
+    }
+    if (isBeeYieldEndpointPath(endpoint)) {
+        return supabaseBeeYield || supabaseShop;
     }
     if (typeof window === 'undefined') return supabaseShop;
     const path = window.location.pathname.toLowerCase();
@@ -52,6 +76,7 @@ function getActiveClient(endpoint?: string) {
     // Special handling for beeyield portal routes (parity with AuthContext)
     if (
         path.includes('beeyield') ||
+        path.startsWith('/whatsapp') ||
         path.startsWith('/assistant') ||
         path.startsWith('/bee-calculator') ||
         path.startsWith('/calculator-suite') ||
@@ -63,15 +88,18 @@ function getActiveClient(endpoint?: string) {
     return supabaseShop;
 }
 
+type BackendCacheKey = 'shop' | 'beeyield' | 'ceba';
+
 type SessionCacheEntry = {
     session: any | null;
     lastSessionFetch: number;
-    sessionPromise: Promise<any> | null;
+    sessionPromise: Promise<{ session: any | null; backend: BackendCacheKey }> | null;
 };
 
 const sessionCache = new Map<string, SessionCacheEntry>();
+let authListenersAttached = false;
 
-function getClientCacheKey(activeClient = getActiveClient()) {
+function getClientCacheKey(activeClient = getActiveClient()): BackendCacheKey {
     if (activeClient === supabaseBeeYield) return 'beeyield';
     if (activeClient === supabaseCEBA) return 'ceba';
     return 'shop';
@@ -90,33 +118,119 @@ function getSessionCacheEntry(cacheKey: string): SessionCacheEntry {
     return entry;
 }
 
+function isSessionFresh(session: any): boolean {
+    if (!session?.access_token) return false;
+    if (typeof session.expires_at === 'number') {
+        return session.expires_at * 1000 > Date.now() + 30_000;
+    }
+    return true;
+}
+
+export function clearApiSessionCache(cacheKey?: BackendCacheKey): void {
+    if (!cacheKey) {
+        sessionCache.clear();
+        return;
+    }
+    const entry = sessionCache.get(cacheKey);
+    if (entry) {
+        entry.session = null;
+        entry.lastSessionFetch = 0;
+        entry.sessionPromise = null;
+    }
+}
+
+function ensureAuthCacheListeners(): void {
+    if (authListenersAttached || typeof window === 'undefined') return;
+    authListenersAttached = true;
+
+    const pairs: Array<[BackendCacheKey, any]> = [
+        ['shop', supabaseShop],
+        ['beeyield', supabaseBeeYield],
+        ['ceba', supabaseCEBA],
+    ];
+    for (const [key, client] of pairs) {
+        if (!client?.auth?.onAuthStateChange) continue;
+        client.auth.onAuthStateChange((event: string, session: any) => {
+            const entry = getSessionCacheEntry(key);
+            if (event === 'SIGNED_OUT' || !session?.access_token) {
+                entry.session = null;
+                entry.lastSessionFetch = 0;
+                return;
+            }
+            entry.session = session;
+            entry.lastSessionFetch = Date.now();
+        });
+    }
+}
+
+async function resolveClientSession(client: any, forceRefresh: boolean): Promise<any | null> {
+    if (!client?.auth) return null;
+    if (forceRefresh) {
+        try {
+            const { data } = await client.auth.refreshSession();
+            if (data?.session?.access_token) {
+                return data.session;
+            }
+        } catch {
+            // Fall through to getSession
+        }
+    }
+    const { data: { session } } = await client.auth.getSession();
+    if (isSessionFresh(session)) {
+        return session;
+    }
+    if (session?.refresh_token) {
+        try {
+            const { data } = await client.auth.refreshSession();
+            if (data?.session?.access_token) {
+                return data.session;
+            }
+        } catch {
+            // Ignore refresh errors and evaluate raw session below
+        }
+    }
+    if (session?.access_token && (typeof session.expires_at !== 'number' || session.expires_at * 1000 > Date.now())) {
+        return session;
+    }
+    return null;
+}
+
 /**
  * Get authentication headers from Supabase session with caching and concurrency protection
  * CRITICAL: Enforces backend isolation across shop, beeyield, and ceba
  */
-export async function getAuthHeaders(endpoint?: string): Promise<Record<string, string>> {
+export async function getAuthHeaders(endpoint?: string, forceRefresh = false): Promise<Record<string, string>> {
+    ensureAuthCacheListeners();
     const activeClient = getActiveClient(endpoint);
     if (!activeClient) return {};
     const cacheKey = getClientCacheKey(activeClient);
     const cacheEntry = getSessionCacheEntry(cacheKey);
 
     const now = Date.now();
-    // Cache session for 60 seconds to reduce overhead on concurrent requests
-    if (cacheEntry.session && (now - cacheEntry.lastSessionFetch < 60000)) {
+    // Cache session for 60 seconds only while token remains fresh
+    if (!forceRefresh && isSessionFresh(cacheEntry.session) && (now - cacheEntry.lastSessionFetch < 60000)) {
         return {
             'Authorization': `Bearer ${cacheEntry.session.access_token}`,
             'X-Backend': cacheKey,
         };
     }
 
+    if (forceRefresh) {
+        cacheEntry.session = null;
+        cacheEntry.lastSessionFetch = 0;
+        cacheEntry.sessionPromise = null;
+    }
+
     // If a request is already in flight, wait for it
     if (cacheEntry.sessionPromise) {
         try {
-            const session = await cacheEntry.sessionPromise;
-            if (session) return {
-                'Authorization': `Bearer ${session.access_token}`,
-                'X-Backend': cacheKey,
-            };
+            const resolved = await cacheEntry.sessionPromise;
+            if (resolved.session?.access_token) {
+                return {
+                    'Authorization': `Bearer ${resolved.session.access_token}`,
+                    'X-Backend': resolved.backend,
+                };
+            }
         } catch {
             // If promise fails, fall through to create a new one
         }
@@ -125,42 +239,45 @@ export async function getAuthHeaders(endpoint?: string): Promise<Record<string, 
     // Create a new session fetch promise
     cacheEntry.sessionPromise = (async () => {
         try {
-            // ENFORCED ISOLATION: Use the active client; for admin endpoints, allow verified BeeYield session fallback if CEBA is signed out
-            const { data: { session } } = await activeClient.auth.getSession();
-
+            const session = await resolveClientSession(activeClient, forceRefresh);
             if (session?.access_token) {
                 cacheEntry.session = session;
                 cacheEntry.lastSessionFetch = Date.now();
-                return session;
+                return { session, backend: cacheKey };
             }
+
+            // Admin fallback: allow verified BeeYield session if CEBA client is signed out
             if (isAdminEndpointPath(endpoint) && supabaseBeeYield && activeClient !== supabaseBeeYield) {
-                const { data: { session: fallbackSession } } = await supabaseBeeYield.auth.getSession();
+                const fallbackSession = await resolveClientSession(supabaseBeeYield, forceRefresh);
                 if (fallbackSession?.access_token) {
-                    return fallbackSession;
+                    return { session: fallbackSession, backend: 'beeyield' as BackendCacheKey };
                 }
             }
-            return null;
+
+            // BeeYield endpoints (including WhatsApp/Messaging): allow CEBA sole-admin fallback, never Shop
+            if (isBeeYieldEndpointPath(endpoint) && supabaseCEBA && activeClient !== supabaseCEBA) {
+                const cebaFallback = await resolveClientSession(supabaseCEBA, forceRefresh);
+                if (cebaFallback?.access_token) {
+                    return { session: cebaFallback, backend: 'ceba' as BackendCacheKey };
+                }
+            }
+
+            cacheEntry.session = null;
+            cacheEntry.lastSessionFetch = 0;
+            return { session: null, backend: cacheKey };
         } catch (error) {
             console.error('Error getting auth headers:', error);
-            return null;
+            return { session: null, backend: cacheKey };
         } finally {
             cacheEntry.sessionPromise = null;
         }
     })();
 
-    const session = await cacheEntry.sessionPromise;
-    if (session) {
+    const resolved = await cacheEntry.sessionPromise;
+    if (resolved.session?.access_token) {
         return {
-            'Authorization': `Bearer ${session.access_token}`,
-            'X-Backend': cacheKey,
-        };
-    }
-
-    // Fallback to previously cached session if available even if expired, to prevent blocking
-    if (cacheEntry.session) {
-        return {
-            'Authorization': `Bearer ${cacheEntry.session.access_token}`,
-            'X-Backend': cacheKey,
+            'Authorization': `Bearer ${resolved.session.access_token}`,
+            'X-Backend': resolved.backend,
         };
     }
 
@@ -229,14 +346,15 @@ export async function apiRequest<T>(
         url = `${baseUrl}${path}`;
     }
 
-    const authHeaders = isPublicApiEndpoint(endpoint) ? {} : await getAuthHeaders(endpoint);
+    const isPublic = isPublicApiEndpoint(endpoint);
+    const authHeaders = isPublic ? {} : await getAuthHeaders(endpoint);
 
-    try {
+    const executeFetch = (resolvedAuthHeaders: Record<string, string>) => {
         const fetchOptions: RequestInit = {
             ...options,
             headers: {
                 "Content-Type": "application/json",
-                ...authHeaders,
+                ...resolvedAuthHeaders,
                 ...options?.headers,
             },
         };
@@ -245,7 +363,19 @@ export async function apiRequest<T>(
             fetchOptions.signal = AbortSignal.timeout(15000);
         }
 
-        const response = await fetch(url, fetchOptions);
+        return fetch(url, fetchOptions);
+    };
+
+    try {
+        let response = await executeFetch(authHeaders);
+
+        // Single transparent refresh + retry if an edge JWT just expired or crossed routes
+        if (response.status === 401 && !isPublic) {
+            const refreshedHeaders = await getAuthHeaders(endpoint, true);
+            if (refreshedHeaders.Authorization && refreshedHeaders.Authorization !== authHeaders.Authorization) {
+                response = await executeFetch(refreshedHeaders);
+            }
+        }
 
         if (!response.ok) {
             let errorData: any = {};
@@ -255,7 +385,7 @@ export async function apiRequest<T>(
             } catch (e) {
                 errorData = { detail: `API Error ${response.status}: ${response.statusText}` };
             }
-            const err = new Error(errorData.detail || errorData.message || `API Error: ${response.status}`);
+            const err = new Error(errorData.detail || errorData.error || errorData.message || `API Error: ${response.status}`);
             (err as Error & { status?: number; responseBody?: unknown }).status = response.status;
             (err as Error & { status?: number; responseBody?: unknown }).responseBody = errorData;
             throw err;
