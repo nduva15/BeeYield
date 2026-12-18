@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 import {
   Camera,
   CheckCheck,
@@ -8,7 +8,6 @@ import {
   Link2,
   Loader2,
   Lock,
-  LogIn,
   LogOut,
   MessageCircle,
   Mic,
@@ -24,7 +23,11 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/contexts/AuthContext';
-import { completeLoginFlow } from '@/services/backendAuth';
+import { isSoleAdminEmail } from '@/config/constants';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
+import BeeYieldLoginForm from '@/components/auth/beeyield/BeeYieldLoginForm';
+import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterForm';
+import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
 import {
   analyzeCebaMedia,
   getUnifiedMessages,
@@ -197,9 +200,33 @@ function buildWelcomeMessage(displayName: string): FloatingMessage {
 }
 
 export const FloatingWhatsAppCebaWidget: React.FC = () => {
-  const { beeyieldUser, beeyieldSession, signOut } = useAuth();
+  const location = useLocation();
+  const { beeyieldUser, beeyieldSession, beeyieldAccess, beeyieldAccessLoading, signOut } = useAuth();
   const userId = beeyieldUser?.id ?? null;
-  const isAuthenticated = Boolean(userId && beeyieldSession?.access_token);
+  const hasVerifiedBeeYieldUser = Boolean(
+    userId && beeyieldSession?.access_token && isEmailVerifiedUser(beeyieldUser),
+  );
+  const isAuthenticated = Boolean(
+    hasVerifiedBeeYieldUser &&
+      (isSoleAdminEmail(beeyieldUser?.email) || beeyieldAccess === true),
+  );
+  const needsBeeYieldActivation = Boolean(
+    hasVerifiedBeeYieldUser &&
+      !beeyieldAccessLoading &&
+      !isSoleAdminEmail(beeyieldUser?.email) &&
+      beeyieldAccess === false,
+  );
+  const currentRoute = `${location.pathname}${location.search}`;
+  const widgetReturnTo =
+    currentRoute &&
+    currentRoute.startsWith('/') &&
+    !currentRoute.startsWith('//') &&
+    !['/beeyield-login', '/login', '/signup', '/auth'].some(
+      (p) => currentRoute === p || currentRoute.startsWith(`${p}?`),
+    )
+      ? currentRoute
+      : '/beeyield-dashboard?tab=whatsapp';
+  const whatsappReturnToQuery = encodeURIComponent('/beeyield-dashboard?tab=whatsapp');
   const userDisplayName =
     String(
       beeyieldUser?.user_metadata?.full_name ||
@@ -222,11 +249,8 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
   } | null>(null);
   const [messages, setMessages] = useState<FloatingMessage[]>([]);
 
-  // Inline Login form state (strict per-user auth gate)
-  const [loginEmail, setLoginEmail] = useState('');
-  const [loginPassword, setLoginPassword] = useState('');
-  const [loginBusy, setLoginBusy] = useState(false);
-  const [loginError, setLoginError] = useState<string | null>(null);
+  // BeeYield Dashboard auth mode inside widget (uses BeeYieldLoginForm / BeeYieldRegisterForm)
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot-password'>('login');
 
   // Linked BeeYield Dashboard Account <-> WhatsApp Phone state
   const [accountLink, setAccountLink] = useState<WhatsAppAccountSyncResponse | null>(null);
@@ -331,33 +355,6 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
       URL.revokeObjectURL(pendingMedia.previewUrl);
     }
     setPendingMedia(null);
-  };
-
-  const handleInlineLogin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const cleanEmail = loginEmail.trim();
-    if (!cleanEmail || !loginPassword) {
-      setLoginError('Enter your BeeYield email and password.');
-      return;
-    }
-    setLoginBusy(true);
-    setLoginError(null);
-    try {
-      const result = await completeLoginFlow('beeyield', cleanEmail, loginPassword);
-      if (!result.success) {
-        setLoginError(result.error || 'Sign in failed. Verify your credentials.');
-        toast.error(result.error || 'Sign in failed');
-      } else {
-        setLoginPassword('');
-        toast.success('Signed in! Loading your private BeeYield apiary data…');
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Unable to sign in right now.';
-      setLoginError(msg);
-      toast.error(msg);
-    } finally {
-      setLoginBusy(false);
-    }
   };
 
   const handleLinkPhoneSubmit = async (e: React.FormEvent) => {
@@ -768,104 +765,137 @@ export const FloatingWhatsAppCebaWidget: React.FC = () => {
             </div>
           </div>
 
-          {/* STRICT PER-USER LOGIN GATE */}
+          {/* STRICT PER-USER BEEYIELD DASHBOARD SIGN-IN & SIGN-UP GATE */}
           {!isAuthenticated ? (
-            <div className="flex flex-1 flex-col justify-center overflow-y-auto bg-[#F7F5F0] p-5">
-              <div className="rounded-2xl border border-emerald-900/10 bg-white p-5 shadow-sm space-y-4">
-                <div className="flex items-start gap-3">
-                  <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#075E54]">
-                    <Lock className="h-5 w-5" />
+            <div className="flex flex-1 flex-col overflow-y-auto bg-[#F7F5F0] p-4">
+              {needsBeeYieldActivation ? (
+                <div className="my-auto rounded-2xl border border-amber-300/80 bg-white p-5 shadow-sm space-y-4">
+                  <div className="flex items-start gap-3">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-800">
+                      <Lock className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        Activate your BeeYield Dashboard workspace
+                      </h3>
+                      <p className="mt-1 text-xs leading-relaxed text-slate-600">
+                        Signed in as <strong>{beeyieldUser?.email}</strong>. Activate your BeeYield Dashboard workspace to access CEBA AI WhatsApp, apiaries, and hives.
+                      </p>
+                    </div>
                   </div>
-                  <div>
-                    <h3 className="text-sm font-bold text-slate-900">
-                      Sign in to your BeeYield account
-                    </h3>
-                    <p className="mt-0.5 text-xs leading-relaxed text-slate-600">
-                      CEBA AI is private per farmer. Sign in so WhatsApp chat, comb scans, voice notes, and hive alerts load <strong>only your own apiaries and hives</strong>.
-                    </p>
+                  <div className="flex flex-col gap-2">
+                    <Link
+                      to="/beeyield-dashboard?tab=whatsapp"
+                      onClick={() => setOpen(false)}
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-beeyield-green px-4 py-2.5 text-xs font-bold text-white shadow-sm hover:bg-beeyield-green/90"
+                    >
+                      Activate BeeYield Workspace
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleSignOut()}
+                      className="w-full rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50"
+                    >
+                      Sign in with a different BeeYield account
+                    </button>
                   </div>
                 </div>
-
-                {loginError && (
-                  <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-800">
-                    {loginError}
+              ) : (
+                <div className="rounded-2xl border border-emerald-900/10 bg-white p-4 shadow-sm space-y-3.5">
+                  <div className="flex items-start gap-2.5">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-100 text-[#075E54]">
+                      <Lock className="h-4 w-4" />
+                    </div>
+                    <div>
+                      <h3 className="text-sm font-bold text-slate-900">
+                        BeeYield Dashboard {authMode === 'register' ? 'Sign Up' : authMode === 'forgot-password' ? 'Reset Password' : 'Sign In'}
+                      </h3>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-slate-600">
+                        CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so hive alerts, comb scans, and hourly reports stay linked to your apiaries.
+                      </p>
+                    </div>
                   </div>
-                )}
 
-                <form onSubmit={handleInlineLogin} className="space-y-3">
-                  <div>
-                    <label
-                      htmlFor="floating-wa-email"
-                      className="block text-[11px] font-semibold text-slate-700 mb-1"
-                    >
-                      Email
-                    </label>
-                    <input
-                      id="floating-wa-email"
-                      type="email"
-                      autoComplete="email"
-                      required
-                      value={loginEmail}
-                      onChange={(e) => setLoginEmail(e.target.value)}
-                      placeholder="you@apiary.com"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#075E54] focus:outline-none"
+                  {authMode !== 'forgot-password' && (
+                    <div className="grid grid-cols-2 rounded-xl bg-slate-100 p-1 text-xs font-bold">
+                      <button
+                        type="button"
+                        onClick={() => setAuthMode('login')}
+                        className={cn(
+                          'rounded-lg py-1.5 transition-colors cursor-pointer',
+                          authMode === 'login'
+                            ? 'bg-white text-[#075E54] shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900',
+                        )}
+                      >
+                        Sign In
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setAuthMode('register')}
+                        className={cn(
+                          'rounded-lg py-1.5 transition-colors cursor-pointer',
+                          authMode === 'register'
+                            ? 'bg-white text-[#075E54] shadow-xs'
+                            : 'text-slate-600 hover:text-slate-900',
+                        )}
+                      >
+                        Sign Up
+                      </button>
+                    </div>
+                  )}
+
+                  {authMode === 'login' && (
+                    <BeeYieldLoginForm
+                      compact
+                      idPrefix="wa-widget-login"
+                      returnTo={widgetReturnTo}
+                      onSuccess={() => toast.success('Signed in to BeeYield! Loading your CEBA WhatsApp…')}
+                      onSwitchToRegister={() => setAuthMode('register')}
+                      onForgotPassword={() => setAuthMode('forgot-password')}
                     />
-                  </div>
-                  <div>
-                    <label
-                      htmlFor="floating-wa-password"
-                      className="block text-[11px] font-semibold text-slate-700 mb-1"
-                    >
-                      Password
-                    </label>
-                    <input
-                      id="floating-wa-password"
-                      type="password"
-                      autoComplete="current-password"
-                      required
-                      value={loginPassword}
-                      onChange={(e) => setLoginPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-900 focus:border-[#075E54] focus:outline-none"
+                  )}
+
+                  {authMode === 'register' && (
+                    <BeeYieldRegisterForm
+                      compact
+                      idPrefix="wa-widget-reg"
+                      returnTo={widgetReturnTo}
+                      onSuccess={() => {
+                        toast.success('BeeYield account created! Sign in to open CEBA WhatsApp.');
+                        setAuthMode('login');
+                      }}
+                      onSwitchToLogin={() => setAuthMode('login')}
                     />
+                  )}
+
+                  {authMode === 'forgot-password' && (
+                    <BeeYieldForgotPasswordForm
+                      compact
+                      idPrefix="wa-widget-forgot"
+                      onBackToLogin={() => setAuthMode('login')}
+                    />
+                  )}
+
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-2.5 text-[11px]">
+                    <Link
+                      to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                      onClick={() => setOpen(false)}
+                      className="font-semibold text-[#075E54] hover:underline"
+                    >
+                      Open BeeYield Sign In Page →
+                    </Link>
+                    <Link
+                      to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
+                      onClick={() => setOpen(false)}
+                      className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
+                    >
+                      Full Sign Up
+                    </Link>
                   </div>
-
-                  <button
-                    type="submit"
-                    disabled={loginBusy}
-                    className="flex w-full items-center justify-center gap-2 rounded-lg bg-[#075E54] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition hover:bg-[#064d45] disabled:opacity-50"
-                  >
-                    {loginBusy ? (
-                      <>
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        Signing in…
-                      </>
-                    ) : (
-                      <>
-                        <LogIn className="h-3.5 w-3.5" />
-                        Sign In &amp; Open My CEBA Chat
-                      </>
-                    )}
-                  </button>
-                </form>
-
-                <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-[11px]">
-                  <Link
-                    to="/beeyield-login"
-                    onClick={() => setOpen(false)}
-                    className="font-semibold text-[#075E54] hover:underline"
-                  >
-                    Google / Full Sign In →
-                  </Link>
-                  <Link
-                    to="/beeyield-login?mode=register"
-                    onClick={() => setOpen(false)}
-                    className="font-medium text-slate-600 hover:text-slate-900 hover:underline"
-                  >
-                    Create Account
-                  </Link>
                 </div>
-              </div>
+              )}
             </div>
           ) : (
             <>

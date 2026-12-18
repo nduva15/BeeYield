@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BellRing,
@@ -9,6 +9,8 @@ import {
   CheckCheck,
   Code2,
   Flower2,
+  Lock,
+  LogIn,
   MapPin,
   MessageCircle,
   Mic,
@@ -16,10 +18,18 @@ import {
   Radio,
   ShieldAlert,
   Sparkles,
+  UserPlus,
   Zap,
 } from 'lucide-react';
+import { toast } from 'sonner';
 import SEO from '@/components/SEO';
 import { WhatsAppPhoneConnectCard } from '@/components/beeyield/messaging/WhatsAppPhoneConnectCard';
+import BeeYieldLoginForm from '@/components/auth/beeyield/BeeYieldLoginForm';
+import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterForm';
+import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
+import { useAuth } from '@/contexts/AuthContext';
+import { isSoleAdminEmail } from '@/config/constants';
+import { isEmailVerifiedUser } from '@/lib/emailVerification';
 import { cn } from '@/lib/utils';
 
 type DemoScenario = {
@@ -153,8 +163,8 @@ const POKE_STEPS = [
   },
   {
     step: '02',
-    title: 'Text, Speak, or Drop a Farm Pin',
-    desc: 'No extra app or password required. Speak English or Kiswahili voice notes, share a Location Pin, or connect ApiSense, PLIP, and FrameSense nodes.',
+    title: 'Sign In or Sign Up via BeeYield',
+    desc: 'Sign in or sign up with your BeeYield Dashboard account so CEBA links directly to your apiaries, hives, and daily briefings.',
     icon: MapPin,
   },
   {
@@ -247,6 +257,19 @@ const CAPABILITIES = [
 ];
 
 const WhatsAppOnboarding: React.FC = () => {
+  const navigate = useNavigate();
+  const { beeyieldUser, beeyieldSession, beeyieldAccess, beeyieldAccessLoading } = useAuth();
+  const isBeeYieldAuthenticated = Boolean(
+    beeyieldUser?.id &&
+      beeyieldSession?.access_token &&
+      isEmailVerifiedUser(beeyieldUser) &&
+      !beeyieldAccessLoading &&
+      (isSoleAdminEmail(beeyieldUser?.email) || beeyieldAccess === true),
+  );
+  const [authMode, setAuthMode] = useState<'login' | 'register' | 'forgot-password'>('login');
+  const whatsappReturnTo = '/beeyield-dashboard?tab=whatsapp';
+  const whatsappReturnToQuery = encodeURIComponent(whatsappReturnTo);
+
   const [activeScenarioId, setActiveScenarioId] = useState<string>(DEMO_SCENARIOS[0].id);
   const scenario =
     DEMO_SCENARIOS.find((s) => s.id === activeScenarioId) || DEMO_SCENARIOS[0];
@@ -285,22 +308,53 @@ const WhatsAppOnboarding: React.FC = () => {
               </p>
 
               <div className="flex flex-wrap items-center gap-3 pt-1">
-                <a
-                  href="#get-ceba-whatsapp"
-                  className="h-11 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-sm inline-flex items-center gap-2 shadow-lg transition-colors"
-                >
-                  <MessageCircle className="w-4 h-4" />
-                  <span>Get CEBA on My Phone</span>
-                  <ArrowRight className="w-4 h-4" />
-                </a>
+                {isBeeYieldAuthenticated ? (
+                  <>
+                    <a
+                      href="#get-ceba-whatsapp"
+                      className="h-11 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-sm inline-flex items-center gap-2 shadow-lg transition-colors"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      <span>Connect My WhatsApp</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </a>
 
-                <Link
-                  to="/beeyield-dashboard?tab=whatsapp"
-                  className="h-11 px-5 rounded-full border border-white/25 bg-white/10 hover:bg-white/18 text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors"
-                >
-                  <Bot className="w-4 h-4 text-emerald-300" />
-                  <span>Open 5-Pillar Hub</span>
-                </Link>
+                    <Link
+                      to={whatsappReturnTo}
+                      className="h-11 px-5 rounded-full border border-white/25 bg-white/10 hover:bg-white/18 text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+                    >
+                      <Bot className="w-4 h-4 text-emerald-300" />
+                      <span>Open BeeYield WhatsApp Hub</span>
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                      className="h-11 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-sm inline-flex items-center gap-2 shadow-lg transition-colors"
+                    >
+                      <LogIn className="w-4 h-4" />
+                      <span>Sign In to BeeYield</span>
+                      <ArrowRight className="w-4 h-4" />
+                    </Link>
+
+                    <Link
+                      to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
+                      className="h-11 px-5 rounded-full border border-white/25 bg-white/10 hover:bg-white/18 text-white font-semibold text-sm inline-flex items-center gap-2 transition-colors"
+                    >
+                      <UserPlus className="w-4 h-4 text-emerald-300" />
+                      <span>Sign Up for BeeYield</span>
+                    </Link>
+
+                    <a
+                      href="#get-ceba-whatsapp"
+                      className="h-11 px-4 rounded-full text-emerald-100/85 hover:text-white font-semibold text-xs inline-flex items-center gap-1.5 transition-colors"
+                    >
+                      <span>Sign In Below</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </a>
+                  </>
+                )}
               </div>
 
               <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-emerald-100/75 pt-2">
@@ -404,10 +458,118 @@ const WhatsAppOnboarding: React.FC = () => {
         </div>
       </section>
 
-      {/* Main Acquisition / Phone Onboarding Card */}
+      {/* Main Acquisition / BeeYield Dashboard Auth + Phone Onboarding */}
       <section id="get-ceba-whatsapp" className="py-14 sm:py-16">
         <div className="container mx-auto max-w-5xl px-4 sm:px-6 space-y-12">
-          <WhatsAppPhoneConnectCard isAuthenticated={false} />
+          {isBeeYieldAuthenticated ? (
+            <WhatsAppPhoneConnectCard
+              isAuthenticated={true}
+              initialPhone={String(
+                beeyieldUser?.user_metadata?.whatsapp_phone ||
+                  beeyieldUser?.user_metadata?.phone ||
+                  '',
+              )}
+            />
+          ) : (
+            <div className="rounded-3xl border border-emerald-200/80 bg-white p-6 sm:p-8 shadow-sm grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+              <div className="lg:col-span-5 space-y-4">
+                <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                  <Lock className="w-3.5 h-3.5 text-[#075E54]" />
+                  <span>BeeYield Dashboard Account Required</span>
+                </div>
+                <h2 className="text-2xl font-bold tracking-tight text-stone-900">
+                  Sign in or sign up with BeeYield Dashboard for CEBA AI WhatsApp
+                </h2>
+                <p className="text-sm text-stone-600 leading-relaxed">
+                  CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account so your apiaries, hives, hourly datapoints, and proactive alerts remain privately synced to you.
+                </p>
+                <div className="rounded-2xl border border-stone-200 bg-[#FAF8F3] p-4 space-y-2 text-xs text-stone-700">
+                  <p className="font-bold text-stone-900">After signing in you unlock:</p>
+                  <ul className="space-y-1.5 text-stone-600">
+                    <li>• Personal 1-tap <code className="font-mono font-bold text-emerald-800">CONNECT</code> link &amp; QR code</li>
+                    <li>• WhatsApp phone number OTP verification &amp; 7 AM daily briefings</li>
+                    <li>• Full 5-pillar CEBA AI chat, comb scans &amp; hive hourly reports</li>
+                  </ul>
+                </div>
+                <div className="flex flex-wrap gap-2.5 pt-1">
+                  <Link
+                    to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                    className="h-10 px-4 rounded-xl bg-beeyield-green hover:bg-beeyield-green/90 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <LogIn className="w-3.5 h-3.5" />
+                    <span>Open BeeYield Sign In</span>
+                  </Link>
+                  <Link
+                    to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
+                    className="h-10 px-4 rounded-xl border border-stone-300 bg-white hover:bg-stone-50 text-stone-800 text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <UserPlus className="w-3.5 h-3.5" />
+                    <span>Open BeeYield Sign Up</span>
+                  </Link>
+                </div>
+              </div>
+
+              <div className="lg:col-span-7 rounded-2xl border border-stone-200 bg-[#FDFCF9] p-5 sm:p-6 space-y-5">
+                {authMode !== 'forgot-password' && (
+                  <div className="grid grid-cols-2 rounded-xl bg-stone-200/70 p-1 text-xs font-bold">
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('login')}
+                      className={cn(
+                        'rounded-lg py-2 transition-colors cursor-pointer',
+                        authMode === 'login'
+                          ? 'bg-white text-stone-900 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900',
+                      )}
+                    >
+                      Sign In
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('register')}
+                      className={cn(
+                        'rounded-lg py-2 transition-colors cursor-pointer',
+                        authMode === 'register'
+                          ? 'bg-white text-stone-900 shadow-xs'
+                          : 'text-stone-600 hover:text-stone-900',
+                      )}
+                    >
+                      Sign Up
+                    </button>
+                  </div>
+                )}
+
+                {authMode === 'login' && (
+                  <BeeYieldLoginForm
+                    idPrefix="wa-page-login"
+                    returnTo={whatsappReturnTo}
+                    onSuccess={() => navigate(whatsappReturnTo)}
+                    onSwitchToRegister={() => setAuthMode('register')}
+                    onForgotPassword={() => setAuthMode('forgot-password')}
+                  />
+                )}
+
+                {authMode === 'register' && (
+                  <BeeYieldRegisterForm
+                    idPrefix="wa-page-reg"
+                    returnTo={whatsappReturnTo}
+                    onSuccess={() => {
+                      toast.success('BeeYield account created! Sign in to connect WhatsApp.');
+                      setAuthMode('login');
+                    }}
+                    onSwitchToLogin={() => setAuthMode('login')}
+                  />
+                )}
+
+                {authMode === 'forgot-password' && (
+                  <BeeYieldForgotPasswordForm
+                    idPrefix="wa-page-forgot"
+                    onBackToLogin={() => setAuthMode('login')}
+                  />
+                )}
+              </div>
+            </div>
+          )}
 
           {/* 3-Step Poke-Style Flow */}
           <div className="space-y-4">
@@ -557,19 +719,40 @@ const WhatsAppOnboarding: React.FC = () => {
           <div className="rounded-3xl bg-[#12261E] text-white p-6 sm:p-8 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="space-y-1">
               <h3 className="text-lg sm:text-xl font-bold">
-                Already have hives, ApiSense nodes, or a co-op on BeeYield?
+                {isBeeYieldAuthenticated
+                  ? 'Manage CEBA AI WhatsApp inside your BeeYield Dashboard'
+                  : 'Use your BeeYield Dashboard account for CEBA AI WhatsApp'}
               </h3>
               <p className="text-xs sm:text-sm text-emerald-100/80">
-                Sign in to generate your 1-tap <code className="font-mono text-[#25D366]">CONNECT</code> link, configure Co-op Recipes, schedule pollination/spray alerts, and connect CEBA Kitchen hardware hooks.
+                Sign in or create your BeeYield Dashboard account to generate your 1-tap <code className="font-mono text-[#25D366]">CONNECT</code> link, configure Co-op Recipes, schedule pollination/spray alerts, and connect CEBA Kitchen hardware hooks.
               </p>
             </div>
-            <Link
-              to="/beeyield-dashboard?tab=whatsapp"
-              className="h-10 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-xs inline-flex items-center gap-2 shrink-0 self-start sm:self-center transition-colors"
-            >
-              <span>Open WhatsApp Hub</span>
-              <ArrowRight className="w-4 h-4" />
-            </Link>
+            {isBeeYieldAuthenticated ? (
+              <Link
+                to={whatsappReturnTo}
+                className="h-10 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-xs inline-flex items-center gap-2 shrink-0 self-start sm:self-center transition-colors"
+              >
+                <span>Open WhatsApp Hub</span>
+                <ArrowRight className="w-4 h-4" />
+              </Link>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start sm:self-center">
+                <Link
+                  to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                  className="h-10 px-5 rounded-full bg-[#25D366] hover:bg-[#1ebe5c] text-[#0B1F16] font-bold text-xs inline-flex items-center gap-2 transition-colors"
+                >
+                  <LogIn className="w-3.5 h-3.5" />
+                  <span>Sign In to BeeYield</span>
+                </Link>
+                <Link
+                  to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
+                  className="h-10 px-4 rounded-full border border-white/25 bg-white/10 hover:bg-white/20 text-white font-bold text-xs inline-flex items-center gap-2 transition-colors"
+                >
+                  <UserPlus className="w-3.5 h-3.5" />
+                  <span>Create BeeYield Account</span>
+                </Link>
+              </div>
+            )}
           </div>
         </div>
       </section>

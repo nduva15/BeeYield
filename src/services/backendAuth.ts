@@ -91,7 +91,8 @@ export async function completeSignupFlow(
     firstName: string,
     lastName: string,
     _clientRole: string = 'user',
-    metadata?: Record<string, any>
+    metadata?: Record<string, any>,
+    returnTo?: string
 ): Promise<{
     success: boolean;
     error?: string;
@@ -119,8 +120,11 @@ export async function completeSignupFlow(
 
         void isolateBackendSession(backend).catch(() => {});
 
-        const defaultReturnTo = getDefaultReturnTo(backend);
-        const emailRedirectTo = getEmailVerificationRedirectUrl(backend, defaultReturnTo);
+        const resolvedReturnTo =
+            returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')
+                ? returnTo
+                : getDefaultReturnTo(backend);
+        const emailRedirectTo = getEmailVerificationRedirectUrl(backend, resolvedReturnTo);
 
         // Strip privileged fields from any caller-supplied metadata to block role/access injection
         const safeMeta: Record<string, any> = {};
@@ -210,7 +214,7 @@ export async function completeSignupFlow(
             email: cleanEmail,
             fullName,
             backend,
-            returnTo: defaultReturnTo,
+            returnTo: resolvedReturnTo,
         });
 
         if (verifyDispatch.verificationRequired) {

@@ -736,10 +736,10 @@ async def _handle_guest_whatsapp_turn(
         hives_txt = f"{merged_guest['hive_count']} hives" if merged_guest.get("hive_count") else "your colonies"
         reply_text = (
             f"✅ Got it{', ' + merged_guest['display_name'] if merged_guest.get('display_name') else ''}! I've noted *{hives_txt}* at *{loc_label}*.\n\n"
-            "Ask me anything about your bees, pollination timing, pests/varroa, or weather — or connect your full BeeYield account anytime at *beeyield.com/whatsapp*."
+            "Ask me anything about your bees, pollination timing, pests/varroa, or weather — or sign in/sign up to your BeeYield Dashboard anytime at *beeyield.com/beeyield-login* to link your hives and WhatsApp."
             if lang != "sw"
             else f"✅ Nimepokea{', ' + merged_guest['display_name'] if merged_guest.get('display_name') else ''}! Nimehifadhi *{hives_txt}* ({loc_label}).\n\n"
-            "Niulize kuhusu nyuki, uchavushaji, wadudu/varroa, au hali ya hewa — au unganisha akaunti yako ya BeeYield kupitia *beeyield.com/whatsapp*."
+            "Niulize kuhusu nyuki, uchavushaji, wadudu/varroa, au hali ya hewa — au ingia/jisajili kwenye BeeYield Dashboard kupitia *beeyield.com/beeyield-login* kuunganisha mizinga yako na WhatsApp."
         )
         await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
     else:
@@ -796,9 +796,9 @@ async def _handle_guest_whatsapp_turn(
         chunks = format_for_whatsapp(raw_reply)
         formatted = "\n\n".join(chunks) if chunks else raw_reply
         sync_tip = (
-            "\n\n_Tip: Sync your full BeeYield hives & daily 7am briefings at beeyield.com/whatsapp_"
+            "\n\n_Tip: Sign in or sign up at beeyield.com/beeyield-login to link your hives & daily 7am briefings in your BeeYield Dashboard_"
             if lang != "sw"
-            else "\n\n_Kidokezo: Unganisha mizinga yako na ripoti za saa 1 asubuhi kupitia beeyield.com/whatsapp_"
+            else "\n\n_Kidokezo: Ingia au jisajili kupitia beeyield.com/beeyield-login kuunganisha mizinga yako na ripoti za saa 1 asubuhi kwenye BeeYield Dashboard_"
         )
         reply_text = f"{formatted}{sync_tip}"
         await _upsert_guest_farmer(phone, {"onboarding_step": "active_guest", "last_outbound_at": now_iso})
@@ -3827,7 +3827,7 @@ async def process_inbound_whatsapp_message(
             }
         invalid_msg = (
             "❌ That connect link has expired or was already used. "
-            "Open *beeyield.com/whatsapp* to tap Connect again, or just ask me any beekeeping question right here!"
+            "Sign in at *beeyield.com/beeyield-login* to open your BeeYield Dashboard and tap Connect again, or ask me any beekeeping question right here!"
         )
         send_res = await send_whatsapp_text(phone, invalid_msg)
         return {"ok": True, "linked": False, "action": "invalid_connect_token", "reply": invalid_msg, "delivery": send_res}

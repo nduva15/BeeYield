@@ -29,21 +29,41 @@ import BeeYieldRegisterForm from '@/components/auth/beeyield/BeeYieldRegisterFor
 import BeeYieldForgotPasswordForm from '@/components/auth/beeyield/BeeYieldForgotPasswordForm';
 type AuthMode = 'login' | 'register' | 'forgot-password';
 
+const sanitizeReturnTo = (candidate: string | null | undefined): string | null => {
+    if (!candidate || !candidate.startsWith('/') || candidate.startsWith('//')) return null;
+    if (candidate === '/beeyield-login' || candidate.startsWith('/beeyield-login?')) return null;
+    return candidate;
+};
+
 const ProfessionalAuth: React.FC = () => {
     const navigate = useNavigate();
     const { loading: authLoading, beeyieldUser, beeyieldAccess, beeyieldAccessLoading } = useAuth();
     const location = useLocation();
     const searchParams = new URLSearchParams(location.search);
     const modeParam = searchParams.get('mode');
-    const [authMode, setAuthMode] = useState<AuthMode>(
-        modeParam === 'register' || modeParam === 'forgot-password' ? modeParam : 'login'
-    );
+    const resolvedMode: AuthMode =
+        modeParam === 'register' || modeParam === 'signup'
+            ? 'register'
+            : modeParam === 'forgot-password'
+                ? 'forgot-password'
+                : 'login';
+    const [authMode, setAuthMode] = useState<AuthMode>(resolvedMode);
+
+    const fromState = (location.state as { from?: { pathname?: string; search?: string } } | null)?.from;
+    const fromCandidate = fromState?.pathname ? `${fromState.pathname}${fromState.search || ''}` : null;
+    const safeReturnTo =
+        sanitizeReturnTo(searchParams.get('returnTo')) ||
+        sanitizeReturnTo(fromCandidate) ||
+        '/beeyield-dashboard';
+    const isWhatsAppReturn = safeReturnTo.toLowerCase().includes('whatsapp');
 
     const justVerified = searchParams.get('verified') === '1';
     const verifyRequired = searchParams.get('verify_required') === '1';
 
     useEffect(() => {
-        if (modeParam === 'register' || modeParam === 'forgot-password' || modeParam === 'login') {
+        if (modeParam === 'register' || modeParam === 'signup') {
+            setAuthMode('register');
+        } else if (modeParam === 'forgot-password' || modeParam === 'login') {
             setAuthMode(modeParam);
         }
     }, [modeParam]);
@@ -56,9 +76,9 @@ const ProfessionalAuth: React.FC = () => {
             !beeyieldAccessLoading &&
             (isSoleAdminEmail(beeyieldUser.email) || beeyieldAccess === true)
         ) {
-            navigate('/beeyield-dashboard');
+            navigate(safeReturnTo, { replace: true });
         }
-    }, [beeyieldUser, beeyieldAccess, beeyieldAccessLoading, authLoading, navigate]);
+    }, [beeyieldUser, beeyieldAccess, beeyieldAccessLoading, authLoading, navigate, safeReturnTo]);
 
     if (authLoading) {
         return (
@@ -111,6 +131,12 @@ const ProfessionalAuth: React.FC = () => {
                         className="max-w-md w-full"
                     >
                         <div className="text-center mb-12 space-y-4">
+                            {isWhatsAppReturn && (
+                                <div className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1 text-xs font-bold text-emerald-800">
+                                    <span className="h-2 w-2 rounded-full bg-[#25D366]" />
+                                    <span>CEBA AI WhatsApp uses your BeeYield Dashboard account</span>
+                                </div>
+                            )}
                             <h2 className="text-4xl font-bold tracking-tight text-gray-900 leading-tight">
                                 {authMode === 'login' ? 'Sign in' : authMode === 'register' ? 'Create an account' : 'Reset password'}
                             </h2>
@@ -139,7 +165,8 @@ const ProfessionalAuth: React.FC = () => {
                                     {authMode === 'login' && (
                                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
                                             <BeeYieldLoginForm
-                                                onSuccess={() => navigate('/beeyield-dashboard')}
+                                                returnTo={safeReturnTo}
+                                                onSuccess={() => navigate(safeReturnTo, { replace: true })}
                                                 onSwitchToRegister={() => setAuthMode('register')}
                                                 onForgotPassword={() => setAuthMode('forgot-password')}
                                             />
@@ -149,6 +176,7 @@ const ProfessionalAuth: React.FC = () => {
                                     {authMode === 'register' && (
                                         <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.2 }}>
                                             <BeeYieldRegisterForm
+                                                returnTo={safeReturnTo}
                                                 onSuccess={() => {
                                                     toast.success("Account created successfully");
                                                     setAuthMode('login');

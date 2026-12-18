@@ -8,11 +8,16 @@ import { Loader2, Mail, ArrowLeft } from "lucide-react";
 
 interface BeeYieldForgotPasswordFormProps {
     onBackToLogin?: () => void;
+    compact?: boolean;
+    idPrefix?: string;
 }
 
 const BeeYieldForgotPasswordForm: React.FC<BeeYieldForgotPasswordFormProps> = ({
-    onBackToLogin
+    onBackToLogin,
+    compact = false,
+    idPrefix,
 }) => {
+    const prefix = idPrefix || 'beeyield-forgot';
     const { resetPassword } = useAuth();
     const [email, setEmail] = useState('');
     const [loading, setLoading] = useState(false);
@@ -70,28 +75,31 @@ const BeeYieldForgotPasswordForm: React.FC<BeeYieldForgotPasswordFormProps> = ({
     }
 
     return (
-        <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="text-center space-y-2 mb-8">
-                <div className="w-12 h-12 rounded-full bg-beeyield-green/10 flex items-center justify-center mx-auto mb-4">
-                    <Mail className="h-6 w-6 text-beeyield-green" />
+        <form onSubmit={handleSubmit} className={compact ? "space-y-3.5" : "space-y-6"}>
+            <div className={compact ? "text-center space-y-1.5 mb-3" : "text-center space-y-2 mb-8"}>
+                <div className={compact ? "w-10 h-10 rounded-full bg-beeyield-green/10 flex items-center justify-center mx-auto mb-2" : "w-12 h-12 rounded-full bg-beeyield-green/10 flex items-center justify-center mx-auto mb-4"}>
+                    <Mail className={compact ? "h-5 w-5 text-beeyield-green" : "h-6 w-6 text-beeyield-green"} />
                 </div>
-                <p className="text-sm text-gray-500 font-medium">
+                <p className={compact ? "text-xs text-gray-500 font-medium" : "text-sm text-gray-500 font-medium"}>
                     Enter your email and we'll send you a link to reset your password.
                 </p>
             </div>
 
-            <div className="space-y-2">
-                <Label htmlFor="beeyield-forgot-email" className="text-xs font-bold text-gray-500 ml-1 uppercase tracking-wider">Email Address</Label>
+            <div className={compact ? "space-y-1" : "space-y-2"}>
+                <Label htmlFor={`${prefix}-email`} className="text-xs font-bold text-gray-500 ml-1 uppercase tracking-wider">Email Address</Label>
                 <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
                     <Input
-                        id="beeyield-forgot-email"
+                        id={`${prefix}-email`}
                         name="email"
                         type="email"
                         placeholder="name@example.com"
                         value={email}
                         onChange={(e) => setEmail(e.target.value)}
-                        className="pl-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
+                        className={compact
+                            ? "pl-9 h-10 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl text-xs font-medium"
+                            : "pl-10 h-12 bg-gray-50 border-gray-200 focus:border-beeyield-green focus:ring-beeyield-green/20 rounded-xl font-medium"
+                        }
                         required
                         autoComplete="email"
                     />
@@ -100,7 +108,10 @@ const BeeYieldForgotPasswordForm: React.FC<BeeYieldForgotPasswordFormProps> = ({
 
             <Button
                 type="submit"
-                className="w-full h-12 bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold rounded-xl shadow-lg shadow-beeyield-green/20 transition-all active:scale-95"
+                className={compact
+                    ? "w-full h-10 bg-beeyield-green hover:bg-beeyield-green/90 text-white text-xs font-bold rounded-xl shadow-md shadow-beeyield-green/15 transition-all active:scale-95"
+                    : "w-full h-12 bg-beeyield-green hover:bg-beeyield-green/90 text-white font-bold rounded-xl shadow-lg shadow-beeyield-green/20 transition-all active:scale-95"
+                }
                 disabled={loading || !email}
             >
                 {loading ? (

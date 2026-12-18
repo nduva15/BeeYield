@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   Check,
@@ -7,11 +8,14 @@ import {
   Download,
   ExternalLink,
   Loader2,
+  Lock,
+  LogIn,
   MessageCircle,
   Phone,
   QrCode,
   Send,
   Sparkles,
+  UserPlus,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
@@ -19,11 +23,9 @@ import {
   createWhatsAppConnectLink,
   getWhatsAppPublicInfo,
   getWhatsAppVCardUrl,
-  startWhatsAppOnPhone,
+  requestWhatsAppVerification,
   type WhatsAppConnectLinkResponse,
-  type WhatsAppLanguage,
   type WhatsAppPublicInfo,
-  type WhatsAppPublicStartResponse,
 } from '@/services/whatsappService';
 
 export interface WhatsAppPhoneConnectCardProps {
@@ -46,12 +48,9 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
   const [copiedLink, setCopiedLink] = useState(false);
 
   const [phoneInput, setPhoneInput] = useState(initialPhone || '');
-  const [nameInput, setNameInput] = useState('');
-  const [countyInput, setCountyInput] = useState('');
-  const [langInput, setLangInput] = useState<WhatsAppLanguage>('auto');
   const [sendingStart, setSendingStart] = useState(false);
-  const [startResult, setStartResult] = useState<WhatsAppPublicStartResponse | null>(null);
   const [authOtpPreview, setAuthOtpPreview] = useState<string | null>(null);
+  const whatsappReturnToQuery = encodeURIComponent('/beeyield-dashboard?tab=whatsapp');
 
   useEffect(() => {
     if (initialPhone && !phoneInput) {
@@ -141,39 +140,30 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
     document.body.removeChild(a);
   };
 
-  const handleTextMeFirst = async (e: React.FormEvent) => {
+  const handleRequestCode = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isAuthenticated) return;
     const cleaned = phoneInput.trim();
     if (!cleaned) {
       toast.error('Enter your WhatsApp phone number');
       return;
     }
     setSendingStart(true);
-    setStartResult(null);
     setAuthOtpPreview(null);
     try {
-      if (isAuthenticated && onRequestVerification) {
+      if (onRequestVerification) {
         const dryCode = await onRequestVerification(cleaned);
         setAuthOtpPreview(dryCode);
       } else {
-        const res = await startWhatsAppOnPhone({
-          phone: cleaned,
-          name: nameInput.trim() || undefined,
-          county: countyInput.trim() || undefined,
-          language: langInput,
-        });
-        setStartResult(res);
-        toast.success(
-          res.delivery?.sent
-            ? `CEBA just texted ${res.phone_e164} on WhatsApp!`
-            : `WhatsApp welcome prepared for ${res.phone_e164}`
-        );
+        const res = await requestWhatsAppVerification(cleaned);
+        setAuthOtpPreview(res.dry_run_code || null);
+        toast.success(`Verification code prepared for ${res.phone_e164 || cleaned}`);
       }
     } catch (err: any) {
       const msg =
         err?.responseBody?.error ||
         err?.message ||
-        'Could not send WhatsApp starter message';
+        'Could not send WhatsApp verification code';
       toast.error(msg);
     } finally {
       setSendingStart(false);
@@ -315,25 +305,52 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
           </div>
         </div>
 
-        {/* Right: "Have CEBA Text Me First" Phone Form */}
-        <form
-          onSubmit={handleTextMeFirst}
-          className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-3.5"
-        >
-          <div className="space-y-1">
-            <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
-              <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              <span>2. Have CEBA Text Your WhatsApp First</span>
-            </h4>
-            <p className="text-xs text-muted-foreground">
-              {isAuthenticated
-                ? 'Enter your WhatsApp number to receive a 6-digit verification code on your phone.'
-                : 'Enter your phone number and CEBA will start the WhatsApp conversation like a human assistant.'}
-            </p>
-          </div>
+        {/* Right: Verify Linked WhatsApp Phone (or BeeYield Dashboard Sign In / Sign Up Gate) */}
+        {!isAuthenticated ? (
+          <div className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-4">
+            <div className="space-y-2">
+              <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <Lock className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>2. Sign In or Sign Up with BeeYield Dashboard</span>
+              </h4>
+              <p className="text-xs text-muted-foreground leading-relaxed">
+                CEBA AI WhatsApp uses your <strong>BeeYield Dashboard</strong> account. Sign in or sign up to generate your personal 1-tap <code className="font-mono font-semibold">CONNECT</code> code, verify your WhatsApp number, and receive daily apiary briefings.
+              </p>
+            </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-            <div className={cn(!isAuthenticated ? 'sm:col-span-2' : 'sm:col-span-2')}>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                to={`/beeyield-login?returnTo=${whatsappReturnToQuery}`}
+                className="h-10 px-4 rounded-xl bg-beeyield-green hover:bg-beeyield-green/90 text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <LogIn className="w-3.5 h-3.5" />
+                <span>Sign In to BeeYield</span>
+              </Link>
+              <Link
+                to={`/beeyield-login?mode=register&returnTo=${whatsappReturnToQuery}`}
+                className="h-10 px-4 rounded-xl border border-border bg-background hover:bg-muted text-foreground text-xs font-bold inline-flex items-center gap-1.5 transition-colors"
+              >
+                <UserPlus className="w-3.5 h-3.5" />
+                <span>Sign Up for BeeYield</span>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <form
+            onSubmit={handleRequestCode}
+            className="lg:col-span-6 rounded-2xl border border-border bg-card p-4 sm:p-5 flex flex-col justify-between gap-3.5"
+          >
+            <div className="space-y-1">
+              <h4 className="text-sm font-bold text-foreground flex items-center gap-1.5">
+                <Phone className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                <span>2. Verify Your WhatsApp Number</span>
+              </h4>
+              <p className="text-xs text-muted-foreground">
+                Enter your WhatsApp number to receive a 6-digit verification code on your phone.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-2.5">
               <input
                 type="tel"
                 value={phoneInput}
@@ -343,95 +360,32 @@ export const WhatsAppPhoneConnectCard: React.FC<WhatsAppPhoneConnectCardProps> =
               />
             </div>
 
-            {!isAuthenticated && (
-              <>
-                <input
-                  type="text"
-                  value={nameInput}
-                  onChange={(e) => setNameInput(e.target.value)}
-                  placeholder="Your name (optional)"
-                  className="h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                />
-                <input
-                  type="text"
-                  value={countyInput}
-                  onChange={(e) => setCountyInput(e.target.value)}
-                  placeholder="County / Town (e.g. Kibwezi)"
-                  className="h-9 px-3 rounded-xl border border-border bg-background text-xs text-foreground placeholder:text-muted-foreground/60 focus:outline-none focus:ring-2 focus:ring-emerald-500/30"
-                />
-              </>
-            )}
-          </div>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            {!isAuthenticated ? (
-              <div className="flex items-center gap-1 rounded-xl border border-border bg-muted/40 p-1">
-                {(
-                  [
-                    { id: 'auto', label: 'Auto' },
-                    { id: 'en', label: 'English' },
-                    { id: 'sw', label: 'Kiswahili' },
-                  ] as const
-                ).map((opt) => (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setLangInput(opt.id)}
-                    className={cn(
-                      'px-2.5 py-1 rounded-lg text-[11px] font-semibold transition-colors cursor-pointer',
-                      langInput === opt.id
-                        ? 'bg-stone-900 text-white dark:bg-emerald-600'
-                        : 'text-muted-foreground hover:text-foreground'
-                    )}
-                  >
-                    {opt.label}
-                  </button>
-                ))}
-              </div>
-            ) : (
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-[11px] text-muted-foreground">
                 Or reply <code className="font-mono font-bold">VERIFY</code> from WhatsApp
               </span>
-            )}
 
-            <button
-              type="submit"
-              disabled={sendingStart || !phoneInput.trim()}
-              className="h-10 px-4 rounded-xl bg-[#12261E] hover:bg-[#1B9157] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
-            >
-              {sendingStart ? (
-                <Loader2 className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Send className="w-3.5 h-3.5" />
-              )}
-              <span>{isAuthenticated ? 'Send Code to WhatsApp' : 'Text Me on WhatsApp'}</span>
-            </button>
-          </div>
+              <button
+                type="submit"
+                disabled={sendingStart || !phoneInput.trim()}
+                className="h-10 px-4 rounded-xl bg-[#12261E] hover:bg-[#1B9157] text-white text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50 cursor-pointer"
+              >
+                {sendingStart ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5" />
+                )}
+                <span>Send Code to WhatsApp</span>
+              </button>
+            </div>
 
-          {startResult && (
-            <div className="rounded-xl border border-emerald-200 dark:border-emerald-800/60 bg-emerald-50/70 dark:bg-emerald-950/30 p-3 space-y-1.5 text-xs">
-              <div className="flex items-center justify-between gap-2 font-semibold text-emerald-800 dark:text-emerald-300">
-                <span>
-                  {startResult.delivery?.sent
-                    ? `Message sent to ${startResult.phone_e164}`
-                    : `Dry-Run Preview for ${startResult.phone_e164}`}
-                </span>
-                <span className="font-mono text-[10px] uppercase">
-                  {startResult.delivery?.provider || 'dry_run'}
-                </span>
+            {authOtpPreview && (
+              <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-xs text-amber-900 dark:text-amber-200">
+                Sandbox/Dry-Run verification code: <strong className="font-mono">{authOtpPreview}</strong>
               </div>
-              <p className="text-muted-foreground whitespace-pre-line leading-relaxed text-[11px]">
-                {startResult.preview_message}
-              </p>
-            </div>
-          )}
-
-          {authOtpPreview && (
-            <div className="rounded-xl border border-amber-200 dark:border-amber-800/60 bg-amber-50/70 dark:bg-amber-950/30 p-2.5 text-xs text-amber-900 dark:text-amber-200">
-              Sandbox/Dry-Run verification code: <strong className="font-mono">{authOtpPreview}</strong>
-            </div>
-          )}
-        </form>
+            )}
+          </form>
+        )}
       </div>
     </div>
   );
