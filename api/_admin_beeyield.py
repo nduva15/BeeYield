@@ -121,17 +121,14 @@ def _is_email_verified(user_data: Dict[str, Any]) -> bool:
 
 def _is_admin_user_payload(user_data: Dict[str, Any]) -> bool:
     """
-    Verified admin check: checks sole verified admin allowlist OR server-controlled
-    app_metadata.role (never client-modifiable user_metadata).
+    Strict single-admin check: NEVER trusts JWT user_metadata/app_metadata role claims.
+    Requires both a verified email and an exact match against the sole admin allowlist.
+    (Secondary DB-backed admin roles are verified separately via _is_db_admin_user.)
     """
     email = str(user_data.get("email") or "").strip().lower()
     if not email or not _is_email_verified(user_data):
         return False
-    if email in _allowed_admin_emails():
-        return True
-    app_meta = user_data.get("app_metadata") if isinstance(user_data.get("app_metadata"), dict) else {}
-    app_role = str(app_meta.get("role") or "").strip().lower()
-    return app_role in ("admin", "super_admin", "superadmin")
+    return email in _allowed_admin_emails()
 
 
 async def _is_db_admin_user(client: httpx.AsyncClient, user_id: str) -> bool:

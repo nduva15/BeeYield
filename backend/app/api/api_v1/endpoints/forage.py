@@ -1,5 +1,6 @@
 import json
 import logging
+import math
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Optional
@@ -10,6 +11,11 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from app.core import security
 from app.db.supabase_db import db_delete, db_insert, db_select, db_update
 from app.schemas import forage as schemas
+from app.services.spatial_optimizer import (
+    OptimizationRequestV4,
+    OptimizationResultV4,
+    SpatialOptimizer,
+)
 from app.services.weather_summary_service import fetch_provider_weather, get_weather_summary_for_apiary
 
 logger = logging.getLogger(__name__)
@@ -1160,3 +1166,111 @@ async def get_apiary_weather_summary(
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except PermissionError as exc:
         raise HTTPException(status_code=403, detail=str(exc)) from exc
+
+
+# ============================================
+# PRECISION POLLINATION SPATIAL OPTIMIZER (PRD-10 v4.0)
+# ============================================
+
+
+def _validate_polygon_ring_coords(ring: Any) -> float:
+    """Validate a GeoJSON ring [[lng, lat], ...] and return its unsigned degree^2 area."""
+    if not isinstance(ring, (list, tuple)) or len(ring) < 3:
+        raise ValueError("Invalid orchard_geojson: polygon ring must contain at least 3 coordinates.")
+
+    points: list[tuple[float, float]] = []
+    for pt in ring:
+        if not isinstance(pt, (list, tuple)) or len(pt) < 2:
+            raise ValueError("Invalid orchard_geojson: each coordinate must be a [lng, lat] pair.")
+        raw_lng, raw_lat = pt[0], pt[1]
+        if isinstance(raw_lng, bool) or isinstance(raw_lat, bool):
+            raise ValueError("Invalid orchard_geojson: coordinate values must be numeric.")
+        try:
+            lng = float(raw_lng)
+            lat = float(raw_lat)
+        except (TypeError, ValueError) as exc:
+            raise ValueError("Invalid orchard_geojson: coordinate values must be numeric.") from exc
+        if not (math.isfinite(lng) and math.isfinite(lat)):
+            raise ValueError("Invalid orchard_geojson: coordinates must be finite numbers.")
+        if not (-180.0 <= lng <= 180.0 and -90.0 <= lat <= 90.0):
+            raise ValueError(f"Invalid orchard_geojson: coordinate out of WGS84 bounds ({lng}, {lat}).")
+        points.append((lng, lat))
+
+    if points[0] != points[-1]:
+        points.append(points[0])
+
+    if len(points) < 4:
+        raise ValueError("Invalid orchard_geojson: polygon ring must contain at least 3 distinct vertices.")
+
+    double_area = 0.0
+    for i in range(len(points) - 1):
+        x1, y1 = points[i]
+        x2, y2 = points[i + 1]
+        double_area += x1 * y2 - x2 * y1
+    return 0.5 * abs(double_area)
+
+
+def _validate_orchard_geojson(orchard_geojson: Any) -> None:
+    """Validate that orchard_geojson contains a non-degenerate Polygon or MultiPolygon."""
+    if not isinstance(orchard_geojson, dict):
+        raise ValueError("Invalid orchard_geojson: expected a GeoJSON object.")
+
+    gtype = orchard_geojson.get("type")
+    geometry: Optional[dict[str, Any]] = None
+    if gtype in ("Polygon", "MultiPolygon"):
+        geometry = orchard_geojson
+    elif gtype == "Feature":
+        geom = orchard_geojson.get("geometry")
+        if isinstance(geom, dict) and geom.get("type") in ("Polygon", "MultiPolygon"):
+            geometry = geom
+    elif gtype == "FeatureCollection":
+        features = orchard_geojson.get("features")
+        if isinstance(features, list):
+            for feature in features:
+                if not isinstance(feature, dict):
+                    continue
+                geom = feature.get("geometry")
+                if isinstance(geom, dict) and geom.get("type") in ("Polygon", "MultiPolygon"):
+                    geometry = geom
+                    break
+
+    if geometry is None:
+        raise ValueError("Invalid orchard_geojson: must contain a Polygon or MultiPolygon geometry.")
+
+    coords = geometry.get("coordinates")
+    if not isinstance(coords, list) or not coords:
+        raise ValueError("Invalid orchard_geojson: geometry coordinates must be non-empty.")
+
+    raw_polygons = [coords] if geometry["type"] == "Polygon" else coords
+    valid_polygon_count = 0
+    for poly in raw_polygons:
+        if not isinstance(poly, list) or not poly:
+            raise ValueError("Invalid orchard_geojson: polygon must contain an exterior ring.")
+        area_deg2 = _validate_polygon_ring_coords(poly[0])
+        for hole in poly[1:]:
+            _validate_polygon_ring_coords(hole)
+        if area_deg2 > 1e-12:
+            valid_polygon_count += 1
+
+    if valid_polygon_count == 0:
+        raise ValueError("Invalid orchard_geojson: polygon area is degenerate (must be non-zero).")
+
+
+@router.post("/optimize-v4", response_model=OptimizationResultV4)
+async def optimize_forage_placement_v4(
+    payload: OptimizationRequestV4,
+) -> OptimizationResultV4:
+    """
+    Execute the PRD-10 (BV-GEO-v4.0) Spatial Optimizer engine.
+    Computes 4-factor MCE suitability, enforces hard exclusion polygons and <=18% slope,
+    optimizes pad placement via Nemhauser-Wolsey submodular coverage, and returns
+    wind/solar entrance bearings, 3 km carrying capacity, and Grade-A hive assignments.
+    """
+    try:
+        _validate_orchard_geojson(payload.orchard_geojson)
+        return SpatialOptimizer().optimize_placement_v4(payload)
+    except (ValueError, TypeError) as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=str(exc),
+        ) from exc

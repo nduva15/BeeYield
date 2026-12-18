@@ -14,6 +14,8 @@ from datetime import datetime
 from pathlib import Path
 import io
 import logging
+import os
+import re
 import uuid
 import json
 
@@ -34,6 +36,7 @@ REPORTS_FILES_DIR = DATA_DIR / "generated_reports_files"
 
 def _ensure_dirs():
     DATA_DIR.mkdir(parents=True, exist_ok=True)
+    REPORTS_FILE_PATH.parent.mkdir(parents=True, exist_ok=True)
     REPORTS_FILES_DIR.mkdir(parents=True, exist_ok=True)
     if not REPORTS_FILE_PATH.exists():
         REPORTS_FILE_PATH.write_text("[]", encoding="utf-8")
@@ -260,6 +263,102 @@ async def get_report_status(
     }
 
 
+_SAFE_FILENAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+
+
+def _validate_safe_filename(filename: str) -> str:
+    """Validate and return a safe report filename free of path traversal."""
+    safe_filename = os.path.basename(filename)
+    if (
+        not safe_filename
+        or safe_filename in (".", "..")
+        or safe_filename != filename
+        or not _SAFE_FILENAME_RE.fullmatch(safe_filename)
+    ):
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    return safe_filename
+
+
+def _safe_user_subdir(user_id: str) -> Optional[Path]:
+    """Return a safe per-user subdirectory inside REPORTS_FILES_DIR, or None if invalid."""
+    safe_uid = re.sub(r"[^A-Za-z0-9._-]", "_", str(user_id or ""))
+    if not safe_uid or safe_uid in (".", "..") or os.path.basename(safe_uid) != safe_uid:
+        return None
+    base_dir = REPORTS_FILES_DIR.resolve()
+    candidate = (REPORTS_FILES_DIR / safe_uid).resolve()
+    if not candidate.is_relative_to(base_dir) or candidate == base_dir:
+        return None
+    return candidate
+
+
+def _resolve_safe_report_file(base_subdir: Path, safe_filename: str) -> Path:
+    """Resolve a filename inside base_subdir and verify it stays within REPORTS_FILES_DIR."""
+    base_dir = REPORTS_FILES_DIR.resolve()
+    candidate = (base_subdir / safe_filename).resolve()
+    if not candidate.is_relative_to(base_dir):
+        raise HTTPException(status_code=400, detail="Invalid filename")
+    return candidate
+
+
+def _record_matches_filename(record: dict, safe_filename: str) -> bool:
+    """Check whether a report metadata record corresponds to safe_filename."""
+    if record.get("file_name") == safe_filename:
+        return True
+    file_url = str(record.get("file_url") or "")
+    if not file_url:
+        return False
+    url_path = file_url.split("?", 1)[0].rstrip("/")
+    return url_path.endswith(f"/{safe_filename}") or url_path == safe_filename
+
+
+async def _find_report_ownership(
+    safe_filename: str,
+    user_id: str,
+    token: Optional[str],
+) -> tuple[Optional[dict], bool]:
+    """Look up report ownership for safe_filename in local metadata and Supabase."""
+    other_owner_found = False
+
+    for record in load_local_reports():
+        if _record_matches_filename(record, safe_filename):
+            if str(record.get("user_id") or "") == user_id:
+                return record, False
+            other_owner_found = True
+
+    try:
+        user_db_records = await db_select(
+            "generated_reports",
+            filters={"user_id": user_id},
+            order_by="created_at",
+            ascending=False,
+            token=token,
+        )
+        for record in user_db_records or []:
+            if _record_matches_filename(record, safe_filename):
+                if str(record.get("user_id") or "") == user_id:
+                    return record, False
+                other_owner_found = True
+    except Exception as exc:
+        logger.warning("Failed querying user reports for %s: %s", safe_filename, exc)
+
+    if not other_owner_found:
+        try:
+            matched_db_records = await db_select(
+                "generated_reports",
+                filters={"file_url": f"like.*/{safe_filename}"},
+                token=token,
+            )
+            for record in matched_db_records or []:
+                if _record_matches_filename(record, safe_filename):
+                    if str(record.get("user_id") or "") == user_id:
+                        return record, False
+                    other_owner_found = True
+        except Exception as exc:
+            logger.warning("Failed querying report ownership by file_url for %s: %s", safe_filename, exc)
+
+    return None, other_owner_found
+
+
 @router.get("/download/{filename}")
 @router.get("/download/{filename}/")
 @router.post("/download/{filename}")
@@ -270,59 +369,38 @@ async def download_report(
     token: Optional[str] = Depends(get_token)
 ):
     """
-    Download report file by filename. Streams local file if cached, or regenerates dynamically.
+    Download report file by filename after verifying strict user ownership.
     """
     user_id = resolve_user_id(current_user)
-    safe_filename = Path(filename).name
-    if safe_filename != filename:
-        raise HTTPException(status_code=400, detail="Invalid filename")
+    safe_filename = _validate_safe_filename(filename)
+
+    _ensure_dirs()
+    owned_record, other_owner_found = await _find_report_ownership(safe_filename, user_id, token)
+
+    if not owned_record:
+        if other_owner_found:
+            raise HTTPException(status_code=403, detail="Not authorized to download this report")
+        raise HTTPException(status_code=404, detail="Report file not found")
+
+    candidate_paths: List[Path] = []
+    user_subdir = _safe_user_subdir(user_id)
+    if user_subdir is not None:
+        candidate_paths.append(_resolve_safe_report_file(user_subdir, safe_filename))
+    # Check legacy flat path ONLY after ownership verification succeeds
+    candidate_paths.append(_resolve_safe_report_file(REPORTS_FILES_DIR, safe_filename))
+
+    target_file = next((p for p in candidate_paths if p.exists() and p.is_file()), None)
+    if target_file is None:
+        raise HTTPException(status_code=404, detail="Report file not found")
+
     is_excel = safe_filename.endswith(".xlsx")
     content_type = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" if is_excel else "application/pdf"
-
-    # 1. Check local cached file on disk
-    _ensure_dirs()
-    local_file = REPORTS_FILES_DIR / safe_filename
-    if local_file.exists():
-        file_bytes = local_file.read_bytes()
-        return StreamingResponse(
-            io.BytesIO(file_bytes),
-            media_type=content_type,
-            headers={"Content-Disposition": f"attachment; filename={safe_filename}"}
-        )
-
-    # 2. Generate on-the-fly using current user's aggregated data
-    try:
-        agg = DataAggregator(user_id, token)
-        kpis = await agg.compute_kpis(365)
-        apiaries = await agg.get_apiaries()
-        hives = await agg.get_hives()
-        harvests = await agg.get_harvests(365)
-        billing = await agg.get_billing(365)
-        inspections = await agg.get_inspections(365)
-        sections = ["apiaries", "hives", "harvests", "inspections", "overview"]
-
-        if is_excel:
-            gen = ExcelReportGenerator()
-            file_bytes = gen.generate(kpis, apiaries, hives, harvests, billing, inspections, sections)
-        else:
-            gen = PDFReportGenerator()
-            file_bytes = gen.generate(kpis, apiaries, hives, harvests, billing, inspections, sections)
-
-        try:
-            local_file.write_bytes(file_bytes)
-        except Exception as exc:
-            logger.warning("Failed caching report file %s: %s", safe_filename, exc)
-
-        return StreamingResponse(
-            io.BytesIO(file_bytes),
-            media_type=content_type,
-            headers={"Content-Disposition": f"attachment; filename={safe_filename}"}
-        )
-    except HTTPException:
-        raise
-    except Exception as gen_err:
-        logger.exception("Failed generating report download: %s", gen_err)
-        raise HTTPException(status_code=500, detail="Failed generating report download")
+    file_bytes = target_file.read_bytes()
+    return StreamingResponse(
+        io.BytesIO(file_bytes),
+        media_type=content_type,
+        headers={"Content-Disposition": f"attachment; filename={safe_filename}"}
+    )
 
 
 # =======================
@@ -476,7 +554,7 @@ async def _run_report_generation(
 ):
     """Background task that runs the full report generation pipeline."""
     try:
-        save_local_report({"id": job_id, "status": "processing"})
+        save_local_report({"id": job_id, "user_id": user_id, "status": "processing"})
         try:
             await db_update(
                 "generated_reports",
@@ -513,12 +591,16 @@ async def _run_report_generation(
             ext = "pdf"
             content_type = "application/pdf"
 
-        filename = f"beeyield_{report_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{ext}"
+        safe_type = re.sub(r"[^A-Za-z0-9_-]", "_", report_type or "report") or "report"
+        filename = f"beeyield_{safe_type}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.{ext}"
 
-        # Cache file locally on disk
+        # Cache file locally in a per-user subdirectory on disk
         _ensure_dirs()
         try:
-            (REPORTS_FILES_DIR / filename).write_bytes(file_bytes)
+            user_subdir = _safe_user_subdir(user_id)
+            if user_subdir is not None:
+                user_subdir.mkdir(parents=True, exist_ok=True)
+                _resolve_safe_report_file(user_subdir, filename).write_bytes(file_bytes)
         except Exception as disk_err:
             print(f"[REPORT] Could not cache to local disk: {disk_err}")
 
@@ -536,6 +618,7 @@ async def _run_report_generation(
         # Mark completed
         save_local_report({
             "id": job_id,
+            "user_id": user_id,
             "status": "completed",
             "file_url": file_url,
             "file_name": filename,
@@ -555,7 +638,7 @@ async def _run_report_generation(
 
     except Exception as e:
         print(f"[REPORT] Report {job_id} failed: {str(e)}")
-        save_local_report({"id": job_id, "status": "failed", "error": str(e)})
+        save_local_report({"id": job_id, "user_id": user_id, "status": "failed", "error": str(e)})
         try:
             await db_update(
                 "generated_reports",

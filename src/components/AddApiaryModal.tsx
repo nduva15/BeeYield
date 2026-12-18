@@ -89,24 +89,22 @@ export function AddApiaryModal({
   const [isDetectingGps, setIsDetectingGps] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
-  // Form State initialized from initialApiary or defaults
+  // Form State initialized from initialApiary or neutral defaults (zero hardcoded tenant data)
   const [formData, setFormData] = useState(() => ({
     name: initialApiary?.name || "",
-    location_name: initialApiary?.location_name || "Kiunduani, Kibwezi, Makueni, Kenya",
-    county: initialApiary?.county || "Makueni",
-    region: initialApiary?.region || "Kibwezi East",
+    location_name: initialApiary?.location_name || "",
+    county: initialApiary?.county || "",
+    region: initialApiary?.region || "",
     latitude: initialApiary?.latitude ?? -2.409,
     longitude: initialApiary?.longitude ?? 37.967,
     elevation_m: 820,
-    size_acres: initialApiary?.size_acres ?? 5.0,
-    total_hives: initialApiary?.total_hives ?? 140,
-    active_hives: initialApiary?.active_hives ?? 150,
-    forage_type: initialApiary?.forage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral",
+    size_acres: initialApiary?.size_acres ?? 1.0,
+    total_hives: initialApiary?.total_hives ?? 1,
+    active_hives: initialApiary?.active_hives ?? 1,
+    forage_type: initialApiary?.forage_type || "",
     type: initialApiary?.type || "Commercial Apiary",
     status: initialApiary?.status || "Optimal",
-    notes:
-      initialApiary?.notes ||
-      "Lead Beekeeper: Timothy Nduva. 140+ managed Langstroth hives in Kibwezi ecosystem, Kenya.",
+    notes: initialApiary?.notes || "",
   }));
 
   // Re-sync only if initialApiary actually changes after mount
@@ -116,16 +114,16 @@ export function AddApiaryModal({
       prevInitialApiaryIdRef.current = initialApiary.id;
       setFormData({
         name: initialApiary.name || "",
-        location_name: initialApiary.location_name || "Kiunduani, Kibwezi, Makueni, Kenya",
-        county: initialApiary.county || "Makueni",
-        region: initialApiary.region || "Kibwezi East",
+        location_name: initialApiary.location_name || "",
+        county: initialApiary.county || "",
+        region: initialApiary.region || "",
         latitude: initialApiary.latitude ?? -2.409,
         longitude: initialApiary.longitude ?? 37.967,
         elevation_m: 820,
-        size_acres: initialApiary.size_acres ?? 5.0,
-        total_hives: initialApiary.total_hives ?? 140,
-        active_hives: initialApiary.active_hives ?? 150,
-        forage_type: initialApiary.forage_type || "Acacia, Neem, Maize, Mango & Forest Multifloral",
+        size_acres: initialApiary.size_acres ?? 1.0,
+        total_hives: initialApiary.total_hives ?? 1,
+        active_hives: initialApiary.active_hives ?? 1,
+        forage_type: initialApiary.forage_type || "",
         type: initialApiary.type || "Commercial Apiary",
         status: initialApiary.status || "Optimal",
         notes: initialApiary.notes || "",
@@ -206,9 +204,9 @@ export function AddApiaryModal({
     const newSite: ApiarySite = {
       id: apiaryId,
       name: formData.name.trim(),
-      location_name: formData.location_name.trim() || "Kiunduani, Kibwezi, Makueni, Kenya",
-      county: formData.county.trim() || "Makueni",
-      region: formData.region.trim() || "Kibwezi East",
+      location_name: formData.location_name.trim(),
+      county: formData.county.trim(),
+      region: formData.region.trim(),
       latitude: formData.latitude,
       longitude: formData.longitude,
       type: formData.type,
@@ -222,31 +220,39 @@ export function AddApiaryModal({
       add_mode: addMode,
     };
 
-    // 1. Backend REST API Sync
+    // 1. Backend REST API Sync (authenticated when session token exists)
     try {
-      await fetch("/api/v1/apiaries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: newSite.id,
-          user_id: user?.id || null,
-          device_id: deviceId,
-          name: newSite.name,
-          location_name: newSite.location_name,
-          county: newSite.county,
-          region: newSite.region,
-          latitude: newSite.latitude,
-          longitude: newSite.longitude,
-          size_acres: newSite.size_acres,
-          total_hives: newSite.total_hives,
-          active_hives: newSite.active_hives,
-          forage_type: newSite.forage_type,
-          notes: newSite.notes,
-          type: newSite.type,
-          status: newSite.status,
-          add_mode: addMode,
-        }),
-      }).catch(() => undefined);
+      const authSb = (supabaseBeeYield || supabase) as any;
+      const sessRes = authSb ? await authSb.auth.getSession() : null;
+      const accessToken = sessRes?.data?.session?.access_token;
+      if (accessToken) {
+        await fetch("/api/v1/apiaries", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${accessToken}`,
+          },
+          body: JSON.stringify({
+            id: newSite.id,
+            user_id: user?.id || null,
+            device_id: deviceId,
+            name: newSite.name,
+            location_name: newSite.location_name,
+            county: newSite.county,
+            region: newSite.region,
+            latitude: newSite.latitude,
+            longitude: newSite.longitude,
+            size_acres: newSite.size_acres,
+            total_hives: newSite.total_hives,
+            active_hives: newSite.active_hives,
+            forage_type: newSite.forage_type,
+            notes: newSite.notes,
+            type: newSite.type,
+            status: newSite.status,
+            add_mode: addMode,
+          }),
+        }).catch(() => undefined);
+      }
     } catch {
       // Non-blocking
     }

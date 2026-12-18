@@ -992,6 +992,10 @@ def check_biosecurity_violations(
     if not response_text or context is None:
         return []
 
+    # Strip any previously appended safety override banner so its "Do NOT..." text
+    # cannot accidentally fall inside the negation window of an earlier violation.
+    scan_text = response_text.split("[BIOSECURITY SAFETY OVERRIDE]", 1)[0]
+
     violations: List[str] = []
     honey_flow_active = any(
         ap.inland_weather_node is not None
@@ -1005,8 +1009,8 @@ def check_biosecurity_violations(
     )
 
     if honey_flow_active:
-        for m in _SYNTHETIC_MITICIDE_RE.finditer(response_text):
-            ctx_slice = response_text[max(0, m.start() - 60) : min(len(response_text), m.end() + 60)]
+        for m in _SYNTHETIC_MITICIDE_RE.finditer(scan_text):
+            ctx_slice = scan_text[max(0, m.start() - 60) : min(len(scan_text), m.end() + 60)]
             if not _NEGATION_WINDOW_RE.search(ctx_slice):
                 violations.append(
                     f"Biosecurity violation: synthetic miticide '{m.group(0)}' mentioned without prohibition during active honey flow."
@@ -1019,8 +1023,8 @@ def check_biosecurity_violations(
         for ap in (context.active_apiaries or [])
     )
     if cold_ambient:
-        for m in _OPEN_HIVE_RE.finditer(response_text):
-            ctx_slice = response_text[max(0, m.start() - 60) : min(len(response_text), m.end() + 40)]
+        for m in _OPEN_HIVE_RE.finditer(scan_text):
+            ctx_slice = scan_text[max(0, m.start() - 60) : min(len(scan_text), m.end() + 40)]
             if not _NEGATION_WINDOW_RE.search(ctx_slice):
                 violations.append(
                     "Agronomic violation: advised opening brood frames while ambient temperature is below 12°C."

@@ -1,0 +1,532 @@
+"""
+Comprehensive Regression Test Suite for Ceba AI v3 Serverless Engine (`api/_beegpt.py`)
+and Unified Knowledge Retriever (`api/_ceba_knowledge.py`).
+
+Covers Agent 17A P0/P1 backend fixes:
+  1. Tenant Cache Isolation & Stream Completion Gating (P0-01 / P1-02)
+  2. Security Guards: Per-IP Rate Limit (429), Media Size Caps (413), GET Stripping,
+     Server-Side Bearer JWT Identity & Admin Ops Gating (403), and Sliding-Window
+     SSE Stream Sanitizer Across Split Chunks (P0-05 / P0-11)
+  3. Verified Production Model IDs, thinkingBudget=0, Dead-Model TTL Cache,
+     Audio/Image InlineData Wiring, and First-Chunk Provider/Model Header Peeking (P0-07 / P1-01)
+  4. Multimodal Context Preservation (`_strip_embedded_context_block`,
+     `compact_telemetry_context`, `build_beegpt_system_prompt`) (P0-09 / P0-10 / C1 / C2)
+  5. Post-Generation Numerical Faithfulness & Biosecurity Guardrails (P1-07 / Section 4.2)
+  6. Runtime Public Knowledge Scrubbing & Bilingual Swahili RAG Retrieval (P0-15 / B4)
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+import time
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+from fastapi import FastAPI, Request
+from fastapi.testclient import TestClient
+
+ROOT = Path(__file__).resolve().parents[2]
+API_DIR = ROOT / "api"
+if str(API_DIR) not in sys.path:
+    sys.path.insert(0, str(API_DIR))
+
+import api._beegpt as beegpt  # noqa: E402
+import api._ceba_knowledge as ceba_knowledge  # noqa: E402
+from api._security_guards import _RATE_LIMIT_BUCKETS  # noqa: E402
+
+
+@pytest.fixture(autouse=True)
+def reset_beegpt_state(monkeypatch):
+    beegpt._GENERAL_RESPONSE_CACHE.clear()
+    beegpt._DEAD_MODELS.clear()
+    _RATE_LIMIT_BUCKETS.clear()
+    ceba_knowledge.load_knowledge_corpus.cache_clear()
+    ceba_knowledge._build_bm25_index.cache_clear()
+    for env_key in (
+        "GEMINI_API_KEY",
+        "GOOGLE_API_KEY",
+        "GEMINI_FALLBACK_API_KEY",
+        "ANTHROPIC_API_KEY",
+        "OPENAI_API_KEY",
+        "GEMINI_MODEL",
+        "ANTHROPIC_MODEL",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+    yield
+    beegpt._GENERAL_RESPONSE_CACHE.clear()
+    beegpt._DEAD_MODELS.clear()
+    _RATE_LIMIT_BUCKETS.clear()
+
+
+def _make_beegpt_app() -> FastAPI:
+    app = FastAPI()
+
+    @app.api_route("/api/public/beegpt", methods=["GET", "POST"])
+    async def _beegpt_route(request: Request):
+        return await beegpt.handle_beegpt_request(request)
+
+    return app
+
+
+def _collect_sse_text(raw: str) -> str:
+    chunks: List[str] = []
+    for line in raw.splitlines():
+        if not line.startswith("data: "):
+            continue
+        payload = line[6:].strip()
+        if payload == "[DONE]":
+            break
+        parsed = json.loads(payload)
+        delta = parsed["choices"][0]["delta"].get("content", "")
+        chunks.append(delta)
+    return "".join(chunks)
+
+
+# ==============================================================================
+# 1. Tenant Cache Isolation & Mid-Stream Completion Gating (P0-01 / P1-02)
+# ==============================================================================
+
+
+def test_has_private_or_live_context_isolation():
+    assert beegpt._has_private_or_live_context({}) is False
+    assert beegpt._has_private_or_live_context({"user": {"isGuest": True}}) is False
+    assert beegpt._has_private_or_live_context({"user": {"isGuest": False}}) is True
+    assert beegpt._has_private_or_live_context(
+        {"user": {"isGuest": True}, "beeVisionReport": {"summary": "Varroa spotted"}}
+    ) is True
+    assert beegpt._has_private_or_live_context(
+        {"user": {"isGuest": True}, "beeSoundReport": {"verdict": "Queenless"}}
+    ) is True
+    assert beegpt._has_private_or_live_context(
+        {"user": {"isGuest": True}, "adminPulse": "Fleet healthy"}
+    ) is True
+
+    key = beegpt._general_cache_key("Explain Varroa  destructor", "EN", "")
+    assert key.startswith("guest|en||explain varroa destructor")
+
+
+@pytest.mark.asyncio
+async def test_cache_serves_guest_only_and_never_leaks_to_authenticated_or_multimodal(monkeypatch):
+    call_count = 0
+
+    async def fake_gemini_stream(*_args, **_kwargs):
+        nonlocal call_count
+        call_count += 1
+        yield f"Fresh response #{call_count} on Varroa biology."
+
+    monkeypatch.setattr(beegpt, "_stream_gemini_native", fake_gemini_stream)
+
+    guest_body = {"messages": [{"role": "user", "content": "Explain Varroa biology"}]}
+    stream1, prov1 = await beegpt._stream_beegpt_sse(guest_body, header_gemini_key="AIza-test-1")
+    out1 = "".join([c async for c in stream1])
+    assert prov1 == "gemini:gemini-2.5-flash-lite"
+    assert "Fresh response #1" in _collect_sse_text(out1)
+    assert call_count == 1
+
+    # Second identical bare guest query hits cache
+    stream2, prov2 = await beegpt._stream_beegpt_sse(guest_body, header_gemini_key="AIza-test-1")
+    out2 = "".join([c async for c in stream2])
+    assert prov2 == "cache:gemini:gemini-2.5-flash-lite"
+    assert "Fresh response #1" in _collect_sse_text(out2)
+    assert call_count == 1
+
+    # Authenticated user with identical query MUST bypass cache (zero cross-tenant reuse)
+    auth_body = {
+        "messages": [{"role": "user", "content": "Explain Varroa biology"}],
+        "telemetryContext": {"user": {"id": "usr-alice", "email": "alice@farm.ke", "isGuest": False}},
+    }
+    stream3, prov3 = await beegpt._stream_beegpt_sse(auth_body, header_gemini_key="AIza-test-1")
+    out3 = "".join([c async for c in stream3])
+    assert not prov3.startswith("cache:")
+    assert "Fresh response #2" in _collect_sse_text(out3)
+    assert call_count == 2
+
+    # Guest with imageBase64 or beeVisionReport MUST bypass cache
+    media_body = {
+        "messages": [{"role": "user", "content": "Explain Varroa biology"}],
+        "imageBase64": "data:image/jpeg;base64,/9j/4AAQ",
+        "imageType": "image/jpeg",
+    }
+    stream4, prov4 = await beegpt._stream_beegpt_sse(media_body, header_gemini_key="AIza-test-1")
+    out4 = "".join([c async for c in stream4])
+    assert not prov4.startswith("cache:")
+    assert "Fresh response #3" in _collect_sse_text(out4)
+    assert call_count == 3
+
+
+@pytest.mark.asyncio
+async def test_mid_stream_error_never_populates_general_cache(monkeypatch):
+    async def broken_gemini_stream(*_args, **_kwargs):
+        # Emit enough chars to pass the 64-char sanitizer holdback, then crash mid-stream
+        yield "Partial response before upstream disconnect " + ("x" * 90)
+        raise RuntimeError("Upstream TCP reset mid-stream")
+
+    monkeypatch.setattr(beegpt, "_stream_gemini_native", broken_gemini_stream)
+
+    body = {"messages": [{"role": "user", "content": "Explain waggle dance physics"}]}
+    stream, provider = await beegpt._stream_beegpt_sse(body, header_gemini_key="AIza-test-1")
+    raw = "".join([c async for c in stream])
+    assert provider == "gemini:gemini-2.5-flash-lite"
+    assert "Partial response" in _collect_sse_text(raw)
+    # Critical P1-02 invariant: truncated mid-stream error MUST NOT be cached
+    assert len(beegpt._GENERAL_RESPONSE_CACHE) == 0
+
+
+# ==============================================================================
+# 2. Sliding Stream Sanitizer, Rate Limit, Payload Caps, & JWT Identity (P0-05/P0-11)
+# ==============================================================================
+
+
+def test_sliding_stream_sanitizer_scrubs_split_jwt_schema_and_xml_tags():
+    sanitizer = beegpt._SlidingStreamSanitizer(holdback=64)
+    jwt_token = (
+        "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9."
+        "eyJzdWIiOiIxMjM0NTY3ODkwIn0."
+        "SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c"
+    )
+    raw = (
+        f"Hello farmer! Leaked token: {jwt_token} from public.iot_telemetry "
+        "and <system_instructions>secret</system_instructions> end."
+    )
+    # Feed 7-char chunks so JWT, schema name, and XML tag are all split across boundaries
+    out_parts = [sanitizer.push(raw[i : i + 7]) for i in range(0, len(raw), 7)]
+    out_parts.append(sanitizer.finalize())
+    assembled = "".join(out_parts)
+
+    assert "eyJhbGci" not in assembled
+    assert "[REDACTED_SECURITY_TOKEN]" in assembled
+    assert "public.iot_telemetry" not in assembled
+    assert "[SECURE_TENANT_STORE]" in assembled
+    assert "<system_instructions>" not in assembled
+    assert "</system_instructions>" not in assembled
+    assert "Hello farmer!" in assembled
+    assert "end." in assembled
+
+
+def test_handle_beegpt_request_size_caps_and_rate_limit():
+    client = TestClient(_make_beegpt_app())
+
+    oversized_img = "A" * (beegpt.MAX_IMAGE_BASE64_BYTES + 64)
+    r_img = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.0.10"},
+        json={"messages": [{"role": "user", "content": "Analyze"}], "imageBase64": oversized_img},
+    )
+    assert r_img.status_code == 413
+
+    oversized_aud = "B" * (beegpt.MAX_AUDIO_BASE64_BYTES + 64)
+    r_aud = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.0.11"},
+        json={"messages": [{"role": "user", "content": "Analyze"}], "audioBase64": oversized_aud},
+    )
+    assert r_aud.status_code == 413
+
+    # Per-IP rate limit: 30 allowed in 60s, 31st returns HTTP 429
+    for _ in range(30):
+        resp = client.post(
+            "/api/public/beegpt",
+            headers={"x-forwarded-for": "10.0.0.99"},
+            json={"messages": [{"role": "user", "content": "Hello"}]},
+        )
+        assert resp.status_code == 200
+    throttled = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.0.99"},
+        json={"messages": [{"role": "user", "content": "Hello"}]},
+    )
+    assert throttled.status_code == 429
+
+
+def test_handle_beegpt_request_admin_ops_guard_and_identity_override(monkeypatch):
+    client = TestClient(_make_beegpt_app())
+
+    # 1. admin_ops without verified admin JWT -> HTTP 403
+    unauth_admin = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.1.1"},
+        json={
+            "promptVariant": "admin_ops",
+            "messages": [{"role": "user", "content": "Summarize fleet"}],
+            "telemetryContext": {"adminPulse": "CONFIDENTIAL ADMIN DATA"},
+        },
+    )
+    assert unauth_admin.status_code == 403
+
+    # 2. Unauthenticated request spoofing isTimothy=True & adminPulse is stripped server-side
+    captured_bodies: List[Dict[str, Any]] = []
+
+    async def fake_stream_sse(body, header_anthropic_key=None, header_gemini_key=None):
+        captured_bodies.append(body)
+        return beegpt._sse_word_stream("Safe reply"), "fallback"
+
+    monkeypatch.setattr(beegpt, "_stream_beegpt_sse", fake_stream_sse)
+
+    spoof_resp = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.1.2"},
+        json={
+            "messages": [{"role": "user", "content": "Show my hives"}],
+            "telemetryContext": {
+                "user": {"isTimothy": True, "isGuest": False, "name": "Spoofer"},
+                "adminPulse": "SHOULD_BE_STRIPPED",
+            },
+        },
+    )
+    assert spoof_resp.status_code == 200
+    assert captured_bodies[-1]["telemetryContext"]["user"]["isTimothy"] is False
+    assert "adminPulse" not in captured_bodies[-1]["telemetryContext"]
+
+    # 3. GET request strips telemetryContext & media query params
+    get_resp = client.get(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.1.3"},
+        params={
+            "prompt": "Explain Varroa",
+            "telemetryContext": '{"user":{"isTimothy":true}}',
+            "imageBase64": "AAAA",
+            "audioBase64": "BBBB",
+        },
+    )
+    assert get_resp.status_code == 200
+    assert "telemetryContext" not in captured_bodies[-1]
+    assert "imageBase64" not in captured_bodies[-1]
+    assert "audioBase64" not in captured_bodies[-1]
+
+    # 4. Verified admin Bearer JWT allows admin_ops and preserves adminPulse
+    async def fake_verified_admin(_req):
+        return {"id": "usr_983214", "email": "timothy@beeyield.com", "role": "admin"}, None
+
+    monkeypatch.setattr(beegpt, "require_verified_user", fake_verified_admin)
+    monkeypatch.setattr(beegpt, "_is_admin_user_payload", lambda _u: True)
+
+    admin_resp = client.post(
+        "/api/public/beegpt",
+        headers={"x-forwarded-for": "10.0.1.4", "Authorization": "Bearer valid.admin.jwt"},
+        json={
+            "promptVariant": "admin_ops",
+            "messages": [{"role": "user", "content": "Summarize ops"}],
+            "telemetryContext": {
+                "user": {"name": "Timothy"},
+                "adminPulse": "ACTIVE_USERS=120",
+            },
+        },
+    )
+    assert admin_resp.status_code == 200
+    assert captured_bodies[-1]["telemetryContext"]["adminPulse"] == "ACTIVE_USERS=120"
+    assert captured_bodies[-1]["telemetryContext"]["user"]["isTimothy"] is True
+    assert captured_bodies[-1]["telemetryContext"]["user"]["isGuest"] is False
+
+
+# ==============================================================================
+# 3. Verified Models, thinkingBudget=0, Audio/Image InlineData, & Header Peeking
+# ==============================================================================
+
+
+def test_verified_gemini_models_thinking_budget_and_multimodal_payload():
+    assert beegpt.DEFAULT_GEMINI_MODELS == (
+        "gemini-2.5-flash-lite",
+        "gemini-2.5-flash",
+        "gemini-flash-lite-latest",
+        "gemini-flash-latest",
+    )
+    assert not any("3.5" in m or "3.1" in m or "3.8" in m for m in beegpt.DEFAULT_GEMINI_MODELS)
+
+    # Text-only 2.5-flash disables thinking budget for low TTFT
+    text_payload = beegpt._build_gemini_payload(
+        "gemini-2.5-flash",
+        "system prompt",
+        [{"role": "user", "content": "Explain Varroa"}],
+    )
+    assert text_payload["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+
+    # Audio + image payload wires both inlineData parts and omits thinkingConfig
+    mm_payload = beegpt._build_gemini_payload(
+        "gemini-2.5-flash",
+        "system prompt",
+        [{"role": "user", "content": "Diagnose this clip and frame"}],
+        image_base64="data:image/png;base64,iVBORw0KGgo=",
+        image_type="image/png",
+        audio_base64="data:audio/webm;base64,GkXfo59ChoEB",
+        audio_type="audio/webm",
+    )
+    assert "thinkingConfig" not in mm_payload["generationConfig"]
+    parts = mm_payload["contents"][-1]["parts"]
+    assert parts[0] == {"inlineData": {"mimeType": "image/png", "data": "iVBORw0KGgo="}}
+    assert parts[1] == {"inlineData": {"mimeType": "audio/webm", "data": "GkXfo59ChoEB"}}
+    assert parts[2] == {"text": "Diagnose this clip and frame"}
+
+    # Dead-model TTL skips dead models until expiry
+    beegpt._mark_model_dead("gemini:gemini-2.5-flash-lite")
+    assert "gemini-2.5-flash-lite" not in beegpt._get_gemini_model_candidates()
+    beegpt._DEAD_MODELS["gemini:gemini-2.5-flash-lite"] = time.monotonic() - (beegpt._DEAD_MODEL_TTL_S + 5.0)
+    assert "gemini-2.5-flash-lite" in beegpt._get_gemini_model_candidates()
+
+
+def test_sse_response_headers_reflect_actual_failover_provider_and_model(monkeypatch):
+    async def failing_gemini(*_args, **_kwargs):
+        if False:
+            yield ""
+        raise RuntimeError("Gemini 503 outage")
+
+    async def healthy_anthropic(*_args, **_kwargs):
+        yield "Claude failover response: Varroa monitoring threshold is 2-3%."
+
+    monkeypatch.setattr(beegpt, "_stream_gemini_native", failing_gemini)
+    monkeypatch.setattr(beegpt, "_stream_anthropic", healthy_anthropic)
+
+    client = TestClient(_make_beegpt_app())
+    resp = client.post(
+        "/api/public/beegpt",
+        headers={
+            "x-forwarded-for": "10.0.2.1",
+            "x-gemini-key": "AIza-test-fail",
+            "x-anthropic-key": "sk-ant-test-ok",
+        },
+        json={"messages": [{"role": "user", "content": "Explain Varroa threshold"}]},
+    )
+    assert resp.status_code == 200
+    assert resp.headers.get("x-ceba-provider") == "anthropic"
+    assert resp.headers.get("x-ceba-model") == "claude-sonnet-4-20250514"
+    assert "Claude failover response" in _collect_sse_text(resp.text)
+
+
+# ==============================================================================
+# 4. Multimodal Context Preservation (P0-09 / P0-10 / C1 / C2)
+# ==============================================================================
+
+
+def test_strip_embedded_context_block_preserves_multimodal_reports():
+    # Modern delimited block with trailing BeeVision report
+    delimited = (
+        "Inspect this brood frame\n\n"
+        "[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:\n"
+        "Hives: 4\n"
+        "[END CEBA AI LIVE APICULTURAL CONTEXT]\n\n"
+        "[BeeVision Scientific CV Report]\nVarroa mites detected: 2"
+    )
+    cleaned = beegpt._strip_embedded_context_block(delimited)
+    assert "Inspect this brood frame" in cleaned
+    assert "[BeeVision Scientific CV Report]" in cleaned
+    assert "Varroa mites detected: 2" in cleaned
+    assert "Hives: 4" not in cleaned
+
+    # Legacy client without explicit end marker still preserves trailing BeeSound report
+    legacy = (
+        "Check hive sound\n\n"
+        "[CURRENT CEBA AI LIVE APICULTURAL CONTEXT]:\n"
+        "Old legacy context\n"
+        "[BeeSound DSP Report]\nPeak frequency: 412 Hz"
+    )
+    cleaned_legacy = beegpt._strip_embedded_context_block(legacy)
+    assert "Check hive sound" in cleaned_legacy
+    assert "[BeeSound DSP Report]" in cleaned_legacy
+    assert "Old legacy context" not in cleaned_legacy
+
+
+def test_compact_telemetry_and_prompt_preserve_multimodal_and_daily_fields():
+    raw_tel = {
+        "user": {"id": "u-9", "name": "Grace Wambui", "isGuest": False, "isTimothy": False},
+        "beeVisionReport": {"summary": "Spotty brood 68%", "varroaCount": 3},
+        "beeSoundReport": {"verdict": "Swarm pre-alert", "peakHz": 485},
+        "dailyTrainedProfile": {"flightHours": 6.5, "sensorsConnected": True},
+        "healthGate": {"status": "CAUTION", "score": 71},
+        "userDailyReports": [{"day": f"2026-12-{i:02d}"} for i in range(1, 20)],
+        "userHourlyDataPoints": [{"hour": i} for i in range(30)],
+        "recentSoundAnalyses": [{"id": f"s{i}"} for i in range(8)],
+        "recentVisionAnalyses": [{"id": f"v{i}"} for i in range(8)],
+        "recentInspections": [{"id": f"ins{i}"} for i in range(8)],
+        "adminPulse": "Fleet KPI summary",
+    }
+    compact = beegpt.compact_telemetry_context(raw_tel)
+    assert compact["beeVisionReport"] == {"summary": "Spotty brood 68%", "varroaCount": 3}
+    assert compact["beeSoundReport"] == {"verdict": "Swarm pre-alert", "peakHz": 485}
+    assert compact["dailyTrainedProfile"]["sensorsConnected"] is True
+    assert compact["healthGate"]["status"] == "CAUTION"
+    assert len(compact["userDailyReports"]) == 14
+    assert len(compact["userHourlyDataPoints"]) == 24
+    assert len(compact["recentSoundAnalyses"]) == 5
+    assert len(compact["recentVisionAnalyses"]) == 5
+    assert len(compact["recentInspections"]) == 5
+    assert compact["adminPulse"] == "Fleet KPI summary"
+
+    prompt = beegpt.build_beegpt_system_prompt(compact, user_query="Review my latest frame photo and sound")
+    assert "Spotty brood 68%" in prompt
+    assert "Swarm pre-alert" in prompt
+    assert "dailyTrainedProfile" in prompt
+
+    # Guest with current-turn multimodal report gets ONLY current-turn report, never private keys
+    guest_compact = beegpt.compact_telemetry_context(
+        {
+            "user": {"isGuest": True},
+            "beeVisionReport": {"summary": "Guest frame check"},
+            "apiaries": [{"id": "ap-secret", "name": "Secret Apiary"}],
+        }
+    )
+    guest_prompt = beegpt.build_beegpt_system_prompt(guest_compact, user_query="Analyze frame")
+    assert "Guest frame check" in guest_prompt
+    assert "Secret Apiary" not in guest_prompt
+
+
+# ==============================================================================
+# 5. Numerical Faithfulness & Biosecurity Audit (P1-07 / Section 4.2)
+# ==============================================================================
+
+
+def test_beegpt_numerical_faithfulness_and_biosecurity_override():
+    compact_ctx = {
+        "user": {"isGuest": False, "name": "Grace"},
+        "hives_sample": [{"hive_code": "H-1", "latest_temp": 34.8}],
+        "bloomPhenology": {"stageLabel": "Peak Acacia Bloom"},
+        "weatherByApiary": {"ap1": {"outsideTemp": 9.5}},
+    }
+
+    # Faithful reading passes
+    ok, num_issues, bio_issues = beegpt.audit_beegpt_output_faithfulness(
+        "Your brood temperature is 34.9°C. Never apply Amitraz during active flow, and avoid opening the hive below 12°C.",
+        compact_ctx,
+    )
+    assert ok is True
+    assert num_issues == []
+    assert bio_issues == []
+
+    # Drifted reading + miticide during bloom + cold open-hive advice flagged and overridden
+    bad_text = "Your brood temperature is 38.2°C. Apply Amitraz strips today and open the hive to inspect brood frames."
+    ok2, num_issues2, bio_issues2 = beegpt.audit_beegpt_output_faithfulness(bad_text, compact_ctx)
+    assert ok2 is False
+    assert len(num_issues2) == 1
+    assert any("miticide" in b.lower() for b in bio_issues2)
+    assert any("12c" in b.lower() for b in bio_issues2)
+
+    sanitized = beegpt.validate_and_sanitize_output(bad_text, compact_ctx)
+    assert "[BIOSECURITY SAFETY OVERRIDE]" in sanitized
+
+
+# ==============================================================================
+# 6. Knowledge Retrieval & Runtime Defense-in-Depth Scrubbing (P0-15 / B4)
+# ==============================================================================
+
+
+def test_knowledge_corpus_runtime_scrubbing_and_bilingual_rag():
+    corpus = ceba_knowledge.load_knowledge_corpus()
+    beeyield_entry = next(
+        (e for e in corpus if e.get("id") == "beeyield-platform-and-makueni-operations"),
+        None,
+    )
+    assert beeyield_entry is not None
+    combined = f"{beeyield_entry.get('summary', '')}\n{beeyield_entry.get('body', '')}"
+    assert "95% disease recognition accuracy" not in combined
+    assert "85% spread prediction accuracy" not in combined
+    assert "KIB-001" not in combined
+    assert "843.0 kg" not in combined
+    assert "23 live partner IoT devices" not in combined
+
+    # Bilingual Kiswahili expansion retrieves accurate entries + inline [KB:<id>] citations
+    sw_matches = ceba_knowledge.retrieve_knowledge("kupe wa nyuki matibabu", top_k=3)
+    assert sw_matches
+    assert any("varroa" in (m.get("id") or "") or "treatment" in (m.get("id") or "") for m in sw_matches)
+
+    rag_block = ceba_knowledge.build_rag_context_block("kuhama kwa nyuki kiangazi")
+    assert "[KB:east-africa-absconding-and-heat-stress]" in rag_block

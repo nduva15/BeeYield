@@ -371,9 +371,12 @@ class ComplexityRouter:
             )
 
         # Sanitize output through security, numerical faithfulness, and biosecurity rules
+        raw_biosecurity_issues = check_biosecurity_violations(response_text, context)
         sanitized_response = validate_and_sanitize_output(response_text, context=context)
         is_faithful, faithfulness_issues = verify_numerical_faithfulness(sanitized_response, context)
-        biosecurity_issues = check_biosecurity_violations(sanitized_response, context)
+        biosecurity_issues = raw_biosecurity_issues or check_biosecurity_violations(sanitized_response, context)
+        if "[BIOSECURITY SAFETY OVERRIDE]" in sanitized_response and not biosecurity_issues:
+            biosecurity_issues = ["Biosecurity safety override triggered by teacher output."]
 
         # PRD-14 Distillation Hygiene: NEVER log fallbacks or unverified/unsafe responses
         if escalated_to_teacher and not is_fallback and is_faithful and not biosecurity_issues:

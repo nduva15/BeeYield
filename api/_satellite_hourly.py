@@ -1499,3 +1499,13 @@ def register_satellite_hourly_routes(app: FastAPI) -> None:
             },
             headers=cors,
         )
+
+    # Mount PRD-10 Pillar A clipped farm-polygon Sentinel-2 L2A grid routes once
+    existing_paths = {getattr(route, "path", None) for route in app.routes}
+    if "/api/v1/satellite/polygon-grid" not in existing_paths:
+        try:
+            from api._satellite_polygon_grid import register_satellite_polygon_routes
+        except ImportError:
+            from _satellite_polygon_grid import register_satellite_polygon_routes  # type: ignore
+
+        register_satellite_polygon_routes(app)
